@@ -28,7 +28,6 @@ const LibraryPage: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const isTablet = useMediaQuery(theme.breakpoints.down('md'));
 
   const fetchBookmarkedNovels = async (pageNum = 1) => {
     try {
