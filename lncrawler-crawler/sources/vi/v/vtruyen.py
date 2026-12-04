@@ -47,6 +47,7 @@ class VtruyenCrawler(Crawler):
     base_url = "https://vtruyen.vn/"
     language = "vi"
     has_mtl = False
+    is_disabled = True
 
     def initialize(self) -> None:
         self._work_id: Optional[int] = None

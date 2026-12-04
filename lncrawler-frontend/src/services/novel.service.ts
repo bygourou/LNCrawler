@@ -9,14 +9,19 @@ export const defaultSortOrder = (sortBy: string): 'asc' | 'desc' => (sortBy === 
 // Novel service functions updated for the new URL structure
 export const novelService = {
   // Get novel details by slug
-  getNovelDetail: async (novelSlug: string) => {
-    const response = await api.get(`/novels/${novelSlug}/`);
+  getNovelDetail: async (novelSlug: string, languages: string[] = []) => {
+    const response = await api.get(`/novels/${novelSlug}/`, { params: { languages } });
     return response.data;
   },
   
   // Get source details by slug
-  getSourceDetail: async (novelSlug: string, sourceSlug: string): Promise<SourceDetailResponse> => {
-    const response = await api.get(`/novels/${novelSlug}/${sourceSlug}/`);
+  getSourceDetail: async (
+    novelSlug: string,
+    sourceSlug: string,
+    languages: string[] = [],
+  ): Promise<SourceDetailResponse> => {
+    // `languages` restricts the similar-novel recommendations to those content languages.
+    const response = await api.get(`/novels/${novelSlug}/${sourceSlug}/`, { params: { languages } });
     return response.data;
   },
   

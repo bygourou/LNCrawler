@@ -141,6 +141,7 @@ class PratilipiCrawler(Crawler):
     ]
     language = "hi"
     has_mtl = False
+    is_disabled = True
 
     def initialize(self) -> None:
         # chapter.id -> (pratilipiId, chapter slugId or None). The slugId is None

@@ -6,6 +6,7 @@ import { userService } from '@services/user.service';
 import { useNotification } from '@context/NotificationContext';
 import { SourceView, NovelDetail as INovelDetail, Novel as INovel } from '@models/novels_types';
 import { isFullSource } from './sourceView';
+import { useLanguage } from '@context/LanguageContext';
 
 export type NovelRatingState = { avg_rating: number | null, rating_count: number, user_rating: number | null };
 
@@ -20,6 +21,9 @@ export const clearSourceDetailCache = () => lastSourceDetails.clear();
 export function useSourceDetail(novelSlug: string | undefined, sourceSlug: string | undefined) {
   const { t } = useTranslation();
   const { notify } = useNotification();
+  const { contentLanguages, languageFilterEnabled } = useLanguage();
+  const languages = languageFilterEnabled ? contentLanguages : [];
+  const languagesKey = languages.join(',');
   const location = useLocation();
   const navigationType = useNavigationType();
   // Router state from the card that navigated here: any part of the novel, and the source (a library
@@ -93,7 +97,7 @@ export function useSourceDetail(novelSlug: string | undefined, sourceSlug: strin
       try {
         // The source response embeds the novel detail, so the page no longer
         // needs a second request.
-        const data = await novelService.getSourceDetail(novelSlug, sourceSlug);
+        const data = await novelService.getSourceDetail(novelSlug, sourceSlug, languagesKey ? languagesKey.split(',') : []);
         setSource(data);
         setSourceRoute(`${novelSlug}/${sourceSlug}`);
         setNovel(data.novel);
@@ -115,7 +119,7 @@ export function useSourceDetail(novelSlug: string | undefined, sourceSlug: strin
     };
 
     fetchSourceDetail();
-  }, [novelSlug, sourceSlug, getPrefetchedSource, cached, t]);
+  }, [novelSlug, sourceSlug, languagesKey, getPrefetchedSource, cached, t]);
 
   const handleToggleBookmark = async () => {
     if (!novelSlug || bookmarking) return;

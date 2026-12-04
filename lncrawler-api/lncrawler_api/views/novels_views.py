@@ -68,7 +68,11 @@ def novel_detail_by_slug(request, novel_slug):
         Novel.objects.filter(pk=novel.pk), request.user,
         profile='detail', ip=get_client_ip(request),
     ).get()
-    serializer = NovelSerializer(novel, context={"request": request}, profile='detail')
+    serializer = NovelSerializer(
+        novel,
+        context={"request": request, "languages": parse_languages(request.GET.getlist("languages"))},
+        profile='detail',
+    )
     return Response(serializer.data)
 
 

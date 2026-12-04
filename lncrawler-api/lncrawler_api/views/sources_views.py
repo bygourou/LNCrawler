@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator
 import os
 
+from ..languages import parse_languages
 from ..models import Novel, SourceVote, WeeklySourceView
 from ..models.source_helpers import resolve_output_path
 from ..serializers import NovelSerializer, NovelSourceSerializer, ChapterSerializer
@@ -100,7 +101,9 @@ def source_detail(request, novel_slug, source_slug):
         profile='detail', ip=get_client_ip(request),
     ).get()
     data["novel"] = NovelSerializer(
-        novel, context={"request": request}, profile='detail'
+        novel,
+        context={"request": request, "languages": parse_languages(request.GET.getlist("languages"))},
+        profile='detail',
     ).data
 
     return Response(data)

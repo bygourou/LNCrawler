@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from ..models import (
     Novel,
+    NovelFromSource,
     NovelBookmark
 )
 from django.core.cache import cache
@@ -277,6 +278,10 @@ class NovelSerializer(NovelAggregatesMixin, ProfileFieldsMixin, serializers.Mode
         similar_qs = obj.similar_to.filter(
             to_novel__is_dmca=False, similarity__gt=0,
         )
+        if languages:
+            similar_qs = similar_qs.filter(
+                to_novel__in=NovelFromSource.objects.filter(language__in=languages).values('novel')
+            )
         similar_qs = exclude_adult(similar_qs, user, 'to_novel__')
         similar_novels = list(
             similar_qs
@@ -295,10 +300,15 @@ class NovelSerializer(NovelAggregatesMixin, ProfileFieldsMixin, serializers.Mode
             # Most-viewed novel ids, cached briefly: ordering every novel on each
             # detail page scales with the catalogue size. Reads the indexed
             # rank_total_views projection (refreshed by the scheduler).
-            most_viewed_key = f"similar:most_viewed:v3:{int(adult_allowed(user))}"
+            most_viewed_key = f"similar:most_viewed:v4:{','.join(sorted(languages or []))}:{int(adult_allowed(user))}"
             most_viewed_ids = cache.get(most_viewed_key)
             if most_viewed_ids is None:
-                most_viewed_ids = most_viewed_novel_ids(user, 40)
+                candidates = None
+                if languages:
+                    candidates = Novel.objects.filter(
+                        pk__in=NovelFromSource.objects.filter(language__in=languages).values('novel')
+                    )
+                most_viewed_ids = most_viewed_novel_ids(user, 40, novels=candidates)
                 cache.set(most_viewed_key, most_viewed_ids, 600)
 
             # Pick the most viewed novels not already in our list, keeping the cached order

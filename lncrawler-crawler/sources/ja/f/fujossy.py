@@ -21,6 +21,7 @@ class FujossyCrawler(Crawler):
     has_mtl = False
     is_adult = True
     version = 2
+    is_disabled = True
 
     def search_novel(self, query):
         soup = self.get_soup("https://fujossy.jp/books/search", params={"q": query})

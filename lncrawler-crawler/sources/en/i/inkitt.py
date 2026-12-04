@@ -22,6 +22,7 @@ _STATUSES = {
 
 class InkittCrawler(Crawler):
     base_url = ["https://www.inkitt.com/"]
+    is_disabled = True
 
     def search_novel(self, query) -> List[SearchResult]:
         search_json = self.get_json(
