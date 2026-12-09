@@ -57,6 +57,11 @@ def _author(body) -> str:
 
 class SilkScrollsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     base_url = ["https://silkscrolls.wordpress.com/"]
+    is_disabled = True
+    disable_reason = (
+        "Site moved to ravenarchives.com (checked 2026-12-09): every novel here is "
+        "continued there with more chapters. Use the ravenarchives source."
+    )
     language = "en"
     locked_re = _LOCKED
 
