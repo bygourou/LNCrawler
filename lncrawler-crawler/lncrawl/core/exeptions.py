@@ -9,6 +9,10 @@ class LNException(Exception):
     """Base exception for all crawler errors."""
 
 
+class LockedChapter(LNException):
+    """Chapter behind a paywall or lock. Skipped and logged, not a download failure."""
+
+
 class FallbackToBrowser(LNException):
     """Raised by a soup parser when the request backend cannot fetch the page,
     so the crawler should retry using the Playwright browser backend."""

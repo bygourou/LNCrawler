@@ -25,8 +25,8 @@ _STATUS_MAP = {
     "hiatus": NovelStatus.hiatus,
     "on hold": NovelStatus.hiatus,
     "on-hold": NovelStatus.hiatus,
-    "canceled": NovelStatus.unknown,
-    "cancelled": NovelStatus.unknown,
+    "canceled": NovelStatus.cancelled,
+    "cancelled": NovelStatus.cancelled,
 }
 
 

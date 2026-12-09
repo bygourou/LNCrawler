@@ -9,7 +9,7 @@ from bs4 import Tag
 
 from ..models import Chapter, SearchResult, Volume
 from .cleaner import TextCleaner
-from .exeptions import RetryErrorGroup
+from .exeptions import LockedChapter, RetryErrorGroup
 from .scraper import Scraper
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,8 @@ class Crawler(Scraper):
     # Set True on sources whose content is adult (R18/NSFW). Written to
     # meta.json and loaded by the DB importer.
     is_adult = False
+    # Platform the novel was originally published on, when the site shows it.
+    original_publisher: Optional[str] = None
     language = ""
     # Bump when a fix changes what the source extracts: the next update of each
     # novel then redownloads its chapters instead of only the new ones.
@@ -213,7 +215,11 @@ class Crawler(Scraper):
                 except KeyboardInterrupt:
                     raise
                 except Exception as e:
-                    if isinstance(e, RetryErrorGroup):
+                    if isinstance(e, LockedChapter):
+                        # Paywalled chapter: expected, skipped, not a failure.
+                        chapter.locked = True
+                        logger.info("Skipped locked chapter %s: %s", chapter.url, e)
+                    elif isinstance(e, RetryErrorGroup):
                         # Expected per-chapter network/IO failure. Tolerated
                         # (chapter marked failed, download continues), so it is
                         # noise for the issue reporter.

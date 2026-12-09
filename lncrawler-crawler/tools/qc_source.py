@@ -58,7 +58,7 @@ PLACEHOLDER_RE = re.compile(
 )
 SYNOPSIS_JUNK_RE = re.compile(
     r"read more|show more|show less|\bmore\b\s*$|click here|read (it )?(online|free)|"
-    r"alternative names?:|author\(s\)?:|genres?:|status:|tags?:|views?:|rating|"
+    r"alternative names?:|author\(s\)?:|genres?:|status:|tags?:|views?:|\brating\b|"
     r"https?://|\bchapters?\s*\d+|latest chapter|bookmark|add to library|"
     r"translated by|translator:|publisher:|release[ds]?:",
     re.I,
@@ -292,6 +292,11 @@ def pick_novels(cls, urls):
 def run_novel(cls, url, out_dir, n, n_chapters):
     c = cls()
     c.initialize()
+    # Same as lncrawl.core.sources: log in before reading when the source needs it.
+    if getattr(c, "login_required", False):
+        username, password = c.get_credentials()
+        if username:
+            c.login(username, password)
     c.novel_url = url
     c.read_novel_info()
     raw = {

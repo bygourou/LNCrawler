@@ -1,0 +1,250 @@
+# -*- coding: utf-8 -*-
+"""royaltywrites.com.ng (Royalty Writes): English translations of Chinese web novels, Blogger.
+
+Novel discovery: the landing posts under the ``Novel`` label (one per novel).
+Each landing post carries the novel's metadata as ``Field:`` lines (name,
+alternative titles, type, genre, tags, author, translator, status,
+description). The novel's chapters are posted under a label that repeats the
+novel's title: the chapter label is the landing post's own category whose
+normalised text matches the landing title (or the landing ``Name:``) by whole words or prefix,
+so truncated titles still match. A novel whose label has no posts is not listed.
+
+Chapters are read from the label's summary feed (``BloggerLabelTemplate``).
+"""
+import logging
+import re
+from typing import Dict, List, Optional
+
+from lncrawl.models import Chapter, NovelStatus
+from lncrawl.templates.blogger import BloggerLabelTemplate
+
+logger = logging.getLogger(__name__)
+_MAX_PAGES = 5
+_PAGE_SIZE = 150
+_MIN_KEY = 6
+_PREFIX_MIN = 20
+_SYNOPSIS_MAX_LEN = 4000
+# Field lines of the landing post (site-level labels, not novel data).
+_FIELD_RE = re.compile(
+    r"^(Name|Alternative\(s\)|Language|Type|Genre\(s\)|Tag\(s\)|Author|Translator\(s\)"
+    r"|Year|Status in COO|Completely Translated|External Links|Description/Summary):$",
+    re.I,
+)
+# Site-level footer paragraphs (support asks, navigation, notices, dividers).
+# Only short paragraphs are dropped, so ordinary prose is never removed.
+_FOOTER_RE = re.compile(
+    r"read only on|updated on royaltywrites|show support|support (us|this site)|enjoyed this chapter|vote for this novel|novel updates|disabling your ad-?blocker|ko-?fi"
+    r"|advance chapters|\[notice\]|table of contents|previous\s+next|next\s*→|←\s*previous"
+    r"|^[\s\-–—=*_~|.•]*$",
+    re.I,
+)
+_FOOTER_MAX_LEN = 160
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "complete": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
+
+
+def _key(text: str) -> str:
+    """Lowercase letters and digits only (punctuation and spaces dropped)."""
+    return re.sub(r"[^0-9a-zÀ-￿]", "", (text or "").lower())
+
+
+def _words(text: str) -> List[str]:
+    return re.findall(r"[0-9a-zÀ-￿]+", (text or "").lower())
+
+
+def _has_run(outer: List[str], inner: List[str]) -> bool:
+    """True if the words of ``inner`` appear in ``outer`` as a whole-word run."""
+    n = len(inner)
+    return n > 0 and any(outer[i:i + n] == inner for i in range(len(outer) - n + 1))
+
+
+def _same_title(ck: str, cw: List[str], k: str, nw: List[str]) -> bool:
+    """A category and a title name are the same novel when their keys are equal,
+    when one key is a prefix of the other (a truncated title or label; needs
+    _PREFIX_MIN shared characters, so a short genre label never claims a novel),
+    or when one side holds the other's 2+ words as a whole-word run (a label
+    inside a longer title, or the reverse). A single word never matches by run."""
+    short = min(len(ck), len(k))
+    if ck == k or (short >= _PREFIX_MIN and (ck.startswith(k) or k.startswith(ck))):
+        return True
+    if min(len(cw), len(nw)) < 2:
+        return False
+    return _has_run(nw, cw) or _has_run(cw, nw)
+
+
+def _match_label(names: List[str], cats: List[str]) -> Optional[str]:
+    """The category that repeats the novel's title (see _same_title). The longest
+    matching category wins."""
+    best, best_len = None, 0
+    pairs = []
+    for n in names:
+        k = _key(n)
+        if len(k) >= _MIN_KEY:
+            pairs.append((k, _words(n)))
+    for cat in cats:
+        ck = _key(cat)
+        if len(ck) < _MIN_KEY:
+            continue
+        cw = _words(cat)
+        if any(_same_title(ck, cw, k, nw) for k, nw in pairs) and len(ck) > best_len:
+            best, best_len = cat, len(ck)
+    return best
+
+
+class RoyaltyWritesCrawler(BloggerLabelTemplate):
+    base_url = ["https://www.royaltywrites.com.ng/"]
+    language = "en"
+
+    # -- catalog ------------------------------------------------------- #
+
+    def _catalog(self) -> List[str]:
+        """The site's label list (exact spelling: label lookup is case-sensitive)."""
+        cache = self._cache()
+        if "catalog" not in cache:
+            data = self.get_json(f"{self.home_url}feeds/posts/summary?alt=json&max-results=0")
+            cache["catalog"] = [c.get("term", "") for c in data.get("feed", {}).get("category", []) if c.get("term")]
+        return cache["catalog"]
+
+    def _landing(self) -> Dict[str, dict]:
+        """chapter label -> the novel's landing post (one request per host)."""
+        cache = self._cache()
+        if "landing" not in cache:
+            entries: List[dict] = []
+            start = 1
+            for _ in range(_MAX_PAGES):
+                data = self.get_json(
+                    f"{self.home_url}feeds/posts/default/-/Novel?alt=json"
+                    f"&max-results={_PAGE_SIZE}&start-index={start}"
+                )
+                batch = (data.get("feed", {}) or {}).get("entry") or []
+                entries.extend(batch)
+                if len(batch) < _PAGE_SIZE:
+                    break
+                start += len(batch)
+            novels: Dict[str, dict] = {}
+            for e in entries:
+                title = e.get("title", {}).get("$t", "").strip()
+                cats = [c.get("term", "") for c in e.get("category", [])]
+                fields = self._fields(e)
+                names = [title, re.sub(r"\s*\([^)]*\)\s*", " ", title)]
+                names += re.findall(r"\(([^()]*)\)", title)  # the title's acronym, e.g. (TROTDES)
+                # the title's segments: "NAME ~ long pitch" names the novel by its first part
+                names += [s for s in re.split(r"\s*(?:~|:|\||\s[-–—]\s)\s*", title) if s]
+                if fields.get("Name"):
+                    names.append(fields["Name"])
+                label = _match_label(names, cats + self._catalog())
+                if not label:
+                    logger.warning("No chapter label for landing post %r", title)
+                elif label in novels:
+                    logger.warning("Two landing posts map to label %r", label)
+                else:
+                    novels[label] = e
+            cache["landing"] = novels
+        return cache["landing"]
+
+    def list_labels(self) -> List[str]:
+        return list(self._landing().keys())
+
+    def label_title(self, label: str) -> str:
+        entry = self._landing().get(label)
+        if entry is None:
+            return super().label_title(label)
+        title = re.sub(r"\s+", " ", entry.get("title", {}).get("$t", "")).strip()
+        if title.isupper():
+            # str.title() mangles apostrophes (LEAD'S -> Lead'S)
+            title = " ".join(w[:1].upper() + w[1:].lower() for w in title.split(" "))
+        return title or label
+
+    # -- landing post -------------------------------------------------- #
+
+    def _fields(self, entry: dict) -> Dict[str, str]:
+        """``Field:`` name -> its value (lines up to the next field), from the
+        landing post's text."""
+        html = entry.get("content", {}).get("$t", "")
+        text = self.make_soup(html).get_text("\n", strip=True)
+        fields: Dict[str, List[str]] = {}
+        current = None
+        for raw in text.split("\n"):
+            line = raw.strip()
+            m = _FIELD_RE.match(line)
+            if m:
+                current = m.group(1)
+                fields[current] = []
+            elif current is not None and line:
+                fields[current].append(line)
+        return {k: "\n".join(v).strip() for k, v in fields.items()}
+
+    def read_novel_info(self) -> None:
+        super().read_novel_info()
+        # An unnumbered post (a synopsis, a notice) is not a chapter when the
+        # novel's other posts are numbered.
+        numbered = [c for c in self.chapters if re.search(r"\d", c.title or "")]
+        if numbered and len(numbered) < len(self.chapters):
+            self.chapters = [
+                Chapter(id=i, title=c.title, url=c.url, volume=c.volume)
+                for i, c in enumerate(numbered, 1)
+            ]
+
+    def parse_novel_extras(self, label: str) -> None:
+        entry = self._landing().get(label)
+        if entry is None:
+            return
+        fields = self._fields(entry)
+
+        # an "Adult" tag on the landing post or on the novel's chapter posts
+        posts = [entry] + self.label_posts(label)
+        tagged = [c.get("term", "") for e in posts for c in e.get("category", [])]
+        tagged += re.split(r"[,\n]", fields.get("Tag(s)", ""))
+        if any(t.strip().lower() == "adult" for t in tagged):
+            self.is_adult = True
+
+        author = fields.get("Author", "")
+        authors = [x.strip() for x in author.split("\n") if x.strip()]
+        if authors:
+            self.novel_author = ", ".join(authors)
+
+        translator = fields.get("Translator(s)", "")
+        translator = re.sub(r"\s*[-—–]+\s*$", "", translator).strip()
+        if translator:
+            self.translators = [translator]
+
+        alt = [x.strip() for x in fields.get("Alternative(s)", "").split("\n") if x.strip()]
+        self.alternative_titles = alt
+
+        genre = fields.get("Genre(s)", "")
+        tags = [g.strip() for g in re.split(r"\s+-\s+", genre.replace("\n", " ")) if g.strip()]
+        content_tags = fields.get("Tag(s)", "").replace("\n", " ")
+        content_tags = re.sub(r"^\s*content tags:\s*", "", content_tags, flags=re.I)
+        tags += [t.strip() for t in content_tags.split(",") if t.strip()]
+        self.novel_tags = list(dict.fromkeys(tags))
+
+        kind = fields.get("Type", "").replace("\n", " ").strip()
+        if kind:
+            self.novel_edition = kind.title()
+
+        status_text = fields.get("Status in COO", "").replace("\n", " ").lower()
+        status_word = re.split(r"[\s(]+", status_text.strip(), maxsplit=1)[0] if status_text else ""
+        self.status = _STATUS.get(status_word, NovelStatus.unknown)
+
+        desc = fields.get("Description/Summary", "")
+        self.novel_synopsis = desc[:_SYNOPSIS_MAX_LEN].strip() or None
+
+        soup = self.make_soup(entry.get("content", {}).get("$t", ""))
+        for img in soup.select("img"):
+            src = self.image_url(img)
+            if src and "88x31" not in src:
+                self.novel_cover = src
+                break
+
+    def download_chapter_body(self, chapter: Chapter) -> str:
+        """The template's body without the footer paragraphs."""
+        soup = self.make_soup(super().download_chapter_body(chapter))
+        for p in list(soup.find_all("p")):
+            text = p.get_text(" ", strip=True)
+            if len(text) <= _FOOTER_MAX_LEN and _FOOTER_RE.search(text):
+                p.decompose()
+        return "".join(str(x) for x in (soup.body or soup).contents)

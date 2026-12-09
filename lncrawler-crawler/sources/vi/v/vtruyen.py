@@ -35,9 +35,9 @@ _STATUSES = {
     "completed": NovelStatus.completed,
     "complete": NovelStatus.completed,
     "finished": NovelStatus.completed,
-    "canceled": NovelStatus.hiatus,
-    "cancelled": NovelStatus.hiatus,
-    "dropped": NovelStatus.hiatus,
+    "canceled": NovelStatus.cancelled,
+    "cancelled": NovelStatus.cancelled,
+    "dropped": NovelStatus.cancelled,
     "hiatus": NovelStatus.hiatus,
     "paused": NovelStatus.hiatus,
 }

@@ -33,7 +33,7 @@ _STATUS_MAP = {
     "hiatus": NovelStatus.hiatus,
     "hiato": NovelStatus.hiatus,
     "pausado": NovelStatus.hiatus,
-    "dropped": NovelStatus.hiatus,
+    "dropped": NovelStatus.cancelled,
 }
 
 _VOLUME_RE = re.compile(r"\bvol(?:ume)?\.?\s*(\d+)", re.IGNORECASE)

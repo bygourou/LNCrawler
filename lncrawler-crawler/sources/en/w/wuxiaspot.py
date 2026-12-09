@@ -8,7 +8,13 @@ _TABOOLA = "_taboola"
 
 
 class WuxiaSpotCrawler(NovelMTLTemplate):
-    has_mtl = False
+    is_disabled = True
+    disable_reason = (
+        "Machine-translated (MTL) content — extremely low quality, intentionally excluded. "
+        "Bulk catalog of Chinese web novels with no translator credits, updated every few "
+        "minutes; chapters show MT tells (inconsistent name renderings, pronoun and kinship errors)."
+    )
+    has_mtl = True
     has_manga = False
     base_url = "https://www.wuxiaspot.com/"
     version = 2

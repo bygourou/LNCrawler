@@ -1,0 +1,104 @@
+# -*- coding: utf-8 -*-
+"""nirvanatales.com - English web novel translations, self-hosted WordPress.
+
+One post category = one novel; posts are chapters. Chapters behind the site's coin paywall
+show only a "Please Login to Buy Points" prompt in place of the text. The list call already
+returns each post's body, so these are skipped when the list is read and counted in the log
+(per novel). A novel with some locked chapters stays listed. Chapter titles lose the novel
+name prefix. The cover comes from the novel's category page; the site exposes no per-novel genres.
+"""
+import logging
+import re
+from html import unescape
+from typing import List
+from urllib.parse import quote_plus, urljoin
+
+from lncrawl.models import Chapter, Volume
+from lncrawl.templates.wp_categories import WPCategoryTemplate
+
+logger = logging.getLogger(__name__)
+
+# Coin-paywall prompt that replaces the text of a locked chapter.
+_LOCKED = re.compile(r"Please Login to Buy Points", re.I)
+# A locked post's whole text is the prompt; a longer text is a real chapter that quotes it.
+_LOCKED_MAX = 300
+
+
+class NirvanaTalesCrawler(WPCategoryTemplate):
+    base_url = ["https://nirvanatales.com/"]
+    language = "en"
+    locked_body_re = _LOCKED
+
+    def read_novel_info(self) -> None:
+        cat = self.novel_category()
+        self.novel_title = unescape(cat["name"]).strip()
+        if cat.get("description"):
+            self.novel_synopsis = cat["description"].strip()
+        locked = 0
+        seen = set()
+        for p in self._category_posts(cat):
+            title = unescape(p.get("title", {}).get("rendered", "")).strip()
+            if (
+                (p.get("content") or {}).get("protected")
+                or (self.locked_title_re and self.locked_title_re.search(title))
+                or self._is_locked_post(p)
+            ):
+                locked += 1
+                continue
+            if p["link"] in seen:
+                continue
+            seen.add(p["link"])
+            self.chapters.append(
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=_strip_novel_prefix(title, self.novel_title),
+                    url=p["link"],
+                    volume=1,
+                    extra={"post_id": p["id"]},
+                )
+            )
+        if locked:
+            logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
+        self.volumes = [Volume(id=1)]
+        self.parse_novel_extras(cat)
+
+    def _category_posts(self, cat: dict) -> List[dict]:
+        """Every post of the category, oldest first, with the body in the list call."""
+        posts: List[dict] = []
+        for page in range(1, 51):
+            data = self.get_json(
+                f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
+                "&orderby=date&order=asc&_fields=id,link,title,content.protected,content.rendered"
+            )
+            if not isinstance(data, list) or not data:
+                break
+            posts += data
+            # Stop at the category's post count too: when it is a multiple of 100,
+            # WordPress answers the page after the last one with HTTP 400.
+            if len(data) < 100 or len(posts) >= cat.get("count", float("inf")):
+                break
+        return posts
+
+    def _is_locked_post(self, p: dict) -> bool:
+        html = (p.get("content") or {}).get("rendered") or ""
+        text = " ".join(self.make_soup(html).get_text(" ", strip=True).split())
+        return len(text) <= _LOCKED_MAX and bool(_LOCKED.search(text))
+
+    def parse_novel_extras(self, cat: dict) -> None:
+        """Cover from the novel's category page: the image whose alt text is the novel's name.
+        Genres are not set: the site's genre links are in a sidebar shared by every page, and the
+        posts carry no genre field in the API, so no per-novel genre is available."""
+        soup = self.get_soup(self.novel_url)
+        name = (self.novel_title or "").strip().lower()
+        for img in soup.find_all("img"):
+            alt = unescape(img.get("alt") or "").strip().lower()
+            if alt and alt == name and img.get("src"):
+                self.novel_cover = urljoin(self.novel_url, img["src"])
+                break
+
+
+def _strip_novel_prefix(title: str, novel: str) -> str:
+    if not novel:
+        return title
+    rest = re.sub(rf"^\s*{re.escape(novel)}\s*[-–—:|]*\s*", "", title, flags=re.I).strip()
+    return rest or title

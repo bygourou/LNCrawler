@@ -1,0 +1,150 @@
+# -*- coding: utf-8 -*-
+"""ensjtrans.wordpress.com: Ensj Translations, WordPress.com blog of human translations of Korean web novels.
+
+Route: WordPress.com public API (wpcom_api). Each novel is a category. The series' project page
+(home menu: /projects/<slug>/ or /projects/dropped/<slug>/) gives 'Written by:', the 'Synopsis:'
+blurb and the cover. Non-novel buckets are dropped by name. Every other category with posts is a novel, listed at
+<home>category/<slug>/. A project page whose slug names no category takes the category its chapter links point to;
+a page with no linked post, or a category of one post, is not used for that category.
+"""
+import difflib
+import re
+from collections import Counter
+from html import unescape
+from urllib.parse import urlparse
+
+from slugify import slugify
+
+from lncrawl.models import NovelStatus
+from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+
+_NON_NOVEL = re.compile(
+    r"^(?:uncategorized|no-category|announcement|comics|random-stuff|short-stories|short-story|tutorials|teaser)$"
+)
+# A post that announces a series, not a chapter.
+_NOT_CHAPTER = re.compile(r"^(?:new series|announcement|teaser|recruit|ebook)", re.I)
+_PROJECT = re.compile(r"/projects/(?:dropped/)?[^/]+$")
+_AUTHOR = re.compile(r"(?:Written by|Author)\s*:\s*([^\n]+)", re.I)
+_SYN_LABEL = re.compile(r"^(?:Synopsis|Summary)\s*:\s*(.*)", re.I)
+_END = re.compile(r"^(?:Raws? |TOC|Table of Content|Characters|Chapter\s*\d|Links?:|Credits?:|Share this|[—–\-\s]+$)", re.I)
+_PLACEHOLDER = re.compile(r"gravatar|blavatar", re.I)
+_SIMILAR = 0.85
+# The date path of a post URL, also on the old ensjtrans.com links: 2018/07/25/rmb-prologue
+_DATE_PATH = re.compile(r"/(\d{4}/\d{2}/\d{2}/[^/]+)/?$")
+
+
+class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
+    base_url = ["https://ensjtrans.wordpress.com/"]
+    language = "en"
+    non_novel_re = _NON_NOVEL
+    category_fallback = True
+
+    def novel_key(self, post):
+        if _NOT_CHAPTER.match(unescape(post.get("title") or "").strip()):
+            return None
+        for c in (post.get("categories") or {}).values():
+            if not self.non_novel_re.match(c["slug"]):
+                return unescape(c["name"]).strip()
+        return None
+
+    def _posts(self):
+        if getattr(self, "_post_cache", None) is None:
+            self._post_cache = super()._posts()
+        return self._post_cache
+
+    def _project_cats(self):
+        """Category slug -> project page URL, for the categories that have a series page."""
+        if getattr(self, "_proj_cats", None) is None:
+            cats = {c["slug"]: c for c in self._categories()}
+            out, unmatched = {}, {}
+            for slug, url in self._project_pages().items():
+                hit = [s for s, c in cats.items() if slug in (s, slugify(c.get("name", "")))]
+                if hit:
+                    out.setdefault(hit[0], url)
+                else:
+                    unmatched[slug] = url
+            by_path = {}
+            for po in self._posts():
+                m = _DATE_PATH.search(urlparse(po["URL"]).path)
+                if m:
+                    by_path[m.group(1)] = po
+            for url in unmatched.values():
+                body = self.get_soup(url).select_one("div.entry-content")
+                if body is None:
+                    continue
+                linked = set()
+                for a in body.select("a[href]"):
+                    m = _DATE_PATH.search(urlparse(a["href"]).path)
+                    if m and m.group(1) in by_path:
+                        linked.add(m.group(1))
+                votes = Counter(
+                    c["slug"]
+                    for k in linked
+                    for c in (by_path[k].get("categories") or {}).values()
+                    if c["slug"] in cats
+                )
+                if not votes:
+                    continue
+                cat, _ = votes.most_common(1)[0]
+                if cats[cat]["post_count"] < 2 or cat in out:
+                    continue
+                out[cat] = url
+            self._proj_cats = out
+        return self._proj_cats
+
+    def _page_for(self, cat, pages):
+        return f"{self.home_url}category/{cat['slug']}/"
+
+    def _project_pages(self):
+        """Project pages from the home menu, keyed by slug."""
+        if getattr(self, "_projects", None) is None:
+            base = self.home_url.rstrip("/")
+            pages = {}
+            for a in self.get_soup(self.home_url).select("a[href]"):
+                href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+                if href.startswith(base + "/") and _PROJECT.search(href):
+                    pages.setdefault(href.rsplit("/", 1)[-1], href + "/")
+            self._projects = pages
+        return self._projects
+
+    def _project_url(self, slug):
+        pages = self._project_pages()
+        if slug in pages:
+            return pages[slug]
+        if slug in self._project_cats():
+            return self._project_cats()[slug]
+        best = max(pages, key=lambda s: difflib.SequenceMatcher(None, slug, s).ratio(), default=None)
+        if best and difflib.SequenceMatcher(None, slug, best).ratio() >= _SIMILAR:
+            return pages[best]
+        return None
+
+    def read_novel_info(self):
+        super().read_novel_info()
+        self.status = NovelStatus.unknown
+        url = self._project_url(self.novel_url.rstrip("/").split("/")[-1])
+        if not url:
+            return
+        soup = self.get_soup(url)
+        body = soup.select_one("div.entry-content")
+        if body is None:
+            return
+        lines = [ln.strip() for ln in body.get_text("\n", strip=True).split("\n") if ln.strip()]
+        text = "\n".join(lines)
+        author = _AUTHOR.search(text)
+        self.novel_author = author.group(1).strip() if author else ""
+        syn = []
+        for i, ln in enumerate(lines):
+            m = _SYN_LABEL.match(ln)
+            if not m:
+                continue
+            if m.group(1).strip():
+                syn.append(m.group(1).strip())
+            for nxt in lines[i + 1 :]:
+                if _END.match(nxt) or len(syn) >= 8:
+                    break
+                syn.append(nxt)
+            break
+        self.novel_synopsis = "\n".join(s for s in syn if s)
+        og = soup.select_one("meta[property='og:image']")
+        cover = og["content"] if og else None
+        self.novel_cover = None if not cover or _PLACEHOLDER.search(cover) else cover

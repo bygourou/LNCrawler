@@ -395,6 +395,10 @@ def fetch_chapter_body(app) -> None:
     for done, chapter in enumerate(app.crawler.download_chapters(pending_chapters), 1):
         app.progress += 1
         file_name = file_names.get(chapter.id)
+        if getattr(chapter, "locked", False):
+            # Paywalled: nothing is written, and the chapter is dropped from the book below.
+            chapter.body = None
+            continue
         if chapter.id in stale_chapters and not chapter.success:
             # The refetch failed: keep the previous text on disk, still on the old
             # version, so the next update retries this chapter.
@@ -417,6 +421,10 @@ def fetch_chapter_body(app) -> None:
         # without this dead pages pile up between automatic collections.
         if done % collect_every == 0:
             gc.collect()
+    locked = [chapter for chapter in app.chapters if getattr(chapter, "locked", False)]
+    if locked:
+        logger.info("Skipped %d locked chapter(s) of %s", len(locked), app.crawler.novel_url)
+        app.chapters[:] = [chapter for chapter in app.chapters if not getattr(chapter, "locked", False)]
     if not app.cancelled.is_set():
         _insert_volume_covers(app)
 

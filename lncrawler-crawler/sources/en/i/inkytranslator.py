@@ -1,0 +1,244 @@
+# -*- coding: utf-8 -*-
+"""inkytranslator.blogspot.com (Inky Translator): English translations, Blogger.
+
+One novel per label. Labels are opaque codes, so a novel's title, author and
+synopsis come from its intro post, "Title (CODE)". A label is listed when at
+least one of its posts is a chapter with text: intro posts, announcements and
+chapters the translator moved to another site (stubs) do not count. Stubs are
+not read; they are skipped as locked. Status comes from the site's
+translated-novels page. Translator notes stay; the watermark lines and the
+"Title (CODE)" header are removed.
+"""
+import re
+from datetime import timedelta
+from typing import Dict, List, Optional, Tuple
+from urllib.parse import quote
+
+from lncrawl.core.catalog_cache import cached_catalog
+from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.templates.blogger import BloggerLabelTemplate, _alt_link
+
+_SUMMARY: Dict[str, List[dict]] = {}  # "home|label" -> summary feed entries
+_INTRO: Dict[str, Optional[dict]] = {}  # "home|label" -> {"title", "link"} or None
+_STATUS: Dict[str, Dict[str, NovelStatus]] = {}  # home -> {title key: status}
+_STATUS_WORDS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "complete": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+    "dropped": NovelStatus.cancelled,
+}
+_TITLE_LINE = re.compile(r"^(.+?)\s*\(([^()]{1,20})\)\s*$")
+# Site lines to drop from bodies: nav, ornaments, Ko-fi begging, and the
+# "Title (CODE)" header that starts each chapter. Matched with .search, which is
+# case-sensitive here, so letters are written as classes.
+_WATERMARKS = [
+    r"Previous/Next Buttons",
+    r"^[^A-Za-z0-9]{5,}$",
+    r"please consider supporting me on [Kk]o-?[Ff]i",
+    r"available in my [Kk]o-?[Ff]i page",
+    r"〔(?:PREV|NEXT|TOC)〕",
+    r"^[^()]{2,80}\([A-Z][A-Z0-9 ]{1,19}\)\s*$",
+]
+
+# The "Title (CODE)" line that opens a chapter body, with any wrapping tags.
+_HEADER = re.compile(r"^\s*(?:<[^>]+>\s*)*[^<>()\n]{2,80}\([A-Z][A-Z0-9 ]{1,19}\)\s*(?:</[^>]+>\s*)*")
+
+
+def _key(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def _intro_title(text: str, label: str) -> str:
+    """The novel title from a "Title (LABEL)" line, or ""."""
+    m = _TITLE_LINE.match(text.strip())
+    if m and m.group(2).strip().upper() == label.strip().upper():
+        return m.group(1).strip()
+    return ""
+
+
+def _intro_fields(lines: List[str]) -> Tuple[str, str]:
+    """(author, synopsis) from an intro post's text lines. The author is the
+    value after "Author:"; the synopsis is the lines after "Synopsis:" or
+    "Description:" up to "Another Synopsis:" or the all-caps chapter heading."""
+    author = ""
+    synopsis: List[str] = []
+    in_synopsis = False
+    for i, line in enumerate(lines):
+        low = line.lower()
+        if not author and low.startswith("author:"):
+            author = line[len("author:"):].strip() or (lines[i + 1] if i + 1 < len(lines) else "")
+        if low in ("synopsis:", "description:"):
+            in_synopsis = True
+        elif in_synopsis:
+            if low.startswith("another synopsis") or re.fullmatch(r"[A-Z ]{4,}", line):
+                break
+            synopsis.append(line)
+    return author.strip(), "\n".join(x for x in synopsis if x)
+
+
+class InkyTranslatorCrawler(BloggerLabelTemplate):
+    base_url = ["https://inkytranslator.blogspot.com/"]
+    language = "en"
+    # Moved off-site: the chapter text is a stub here, so the chapter is locked.
+    locked_re = re.compile(r"no longer available on this website|moved to Wattpad", re.I)
+    skip_title_re = re.compile(
+        r"^\s*(announcement|notice|index|table of contents)\b|\([A-Z][A-Z0-9 ]{1,19}\)\s*$",
+        re.I,
+    )
+
+    # The feed copy of a post stops at the "more" break, so the stub text is only
+    # on the post page: _is_locked_entry reads that page (one GET per post).
+    skip_locked_in_feed = True
+
+    def initialize(self) -> None:
+        super().initialize()
+        for pattern in _WATERMARKS:
+            self.cleaner.bad_text_regex.add(pattern)
+
+    def _is_locked_entry(self, entry: dict) -> bool:
+        link = _alt_link(entry)
+        return bool(link) and bool(self.locked_re.search(self._body_text(link)))
+
+    # -- catalog ------------------------------------------------------- #
+
+    def _summary(self, label: str) -> List[dict]:
+        """Summary feed entries of a label, newest first (cached)."""
+        key = f"{self.home_url}|{label}"
+        if key not in _SUMMARY:
+            entries: List[dict] = []
+            start = 1
+            while True:
+                feed = (self.get_json(
+                    f"{self.home_url}feeds/posts/summary/-/{quote(label, safe='')}"
+                    f"?alt=json&max-results=150&start-index={start}"
+                ).get("feed") or {})
+                batch = feed.get("entry") or []
+                entries += batch
+                start += len(batch)
+                total = int((feed.get("openSearch$totalResults") or {}).get("$t", 0) or 0)
+                if not batch or start > total:
+                    break
+            _SUMMARY[key] = entries
+        return _SUMMARY[key]
+
+    def _intro(self, label: str) -> Optional[dict]:
+        """The label's intro post: {"title", "link"}, or None (cached)."""
+        key = f"{self.home_url}|{label}"
+        if key not in _INTRO:
+            found = None
+            for e in self._summary(label):
+                title = _intro_title(e.get("title", {}).get("$t", ""), label)
+                if title:
+                    found = {"title": title, "link": _alt_link(e)}
+                    break
+            _INTRO[key] = found
+        return _INTRO[key]
+
+    def _body_text(self, url: str) -> str:
+        body = self.get_soup(url).select_one(self.body_selector)
+        return body.get_text("\n", strip=True) if body else ""
+
+    def _live_title(self, label: str) -> Optional[str]:
+        """The novel title when the label has a chapter with text, else None.
+        Posts are read newest first and the walk stops at the first chapter."""
+        for e in self._summary(label):
+            link = _alt_link(e)
+            if not link or self.skip_title_re.search(e.get("title", {}).get("$t", "")):
+                continue
+            text = self._body_text(link)
+            if not text or self.locked_re.search(text):
+                continue
+            intro = self._intro(label)
+            if intro:
+                return intro["title"]
+            return _intro_title(text.split("\n", 1)[0], label) or label
+        return None
+
+    def _rows(self, build: bool = False) -> List[dict]:
+        return cached_catalog(
+            "inkytranslator_labels",
+            self._build_catalog,
+            ttl=timedelta(days=7),
+            build=build,
+        )
+
+    def _build_catalog(self) -> List[dict]:
+        rows = []
+        for label in self.list_labels():
+            title = self._live_title(label)
+            if title is not None:
+                rows.append({"label": label, "title": title})
+        if not rows:
+            raise LNException("No label with a chapter of text on the site")
+        return rows
+
+    def warm_catalog(self) -> int:
+        return len(self._rows(build=True))
+
+    def _result(self, row: dict) -> SearchResult:
+        return SearchResult(title=row["title"], url=self.label_url(row["label"]))
+
+    def search_novel(self, query: str) -> List[SearchResult]:
+        words = query.lower().split()
+        return [
+            self._result(r)
+            for r in self._rows()
+            if all(w in f"{r['label']} {r['title']}".lower() for w in words)
+        ][:50]
+
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+        return [self._result(r) for r in self._rows()[offset : offset + limit]]
+
+    def label_title(self, label: str) -> str:
+        intro = self._intro(label)
+        return intro["title"] if intro else super().label_title(label)
+
+    # -- novel --------------------------------------------------------- #
+
+    def _status_map(self) -> Dict[str, NovelStatus]:
+        """Title key -> status from the site's translated-novels page (cached).
+        Entries read "➺ Title (Status)"; the status may be split over lines."""
+        if self.home_url not in _STATUS:
+            table: Dict[str, NovelStatus] = {}
+            slug = next(
+                (s for s, t in self.pages().items() if re.search(r"translated novels", t, re.I)),
+                None,
+            )
+            if slug:
+                text = " ".join(self.get_soup(f"{self.home_url}p/{slug}").get_text("\n", strip=True).split("\n"))
+                for chunk in text.split("➺")[1:]:
+                    m = re.match(r"\s*(.+?)\s*\(\s*([^()]+?)\s*\)", chunk)
+                    if not m:
+                        continue
+                    word = re.sub(r"[^a-z ]", "", m.group(2).lower()).split()
+                    status = _STATUS_WORDS.get(word[0]) if word else None
+                    if status:
+                        table[_key(m.group(1))] = status
+            _STATUS[self.home_url] = table
+        return _STATUS[self.home_url]
+
+    def parse_novel_extras(self, label: str) -> None:
+        status = self._status_map().get(_key(self.novel_title))
+        if status:
+            self.status = status
+        intro = self._intro(label)
+        if intro and intro["link"]:
+            body = self.get_soup(intro["link"]).select_one(self.body_selector)
+            lines = [x.strip() for x in (body.get_text("\n", strip=True) if body else "").split("\n")]
+            author, synopsis = _intro_fields(lines)
+            if author:
+                self.novel_author = author
+            if synopsis:
+                self.novel_synopsis = synopsis
+
+    def download_chapter_body(self, chapter) -> str:
+        soup = self.get_soup(chapter.url)
+        body = soup.select_one(self.body_selector)
+        if body is None:
+            raise LNException(f"No chapter body at {chapter.url}")
+        if self.locked_re.search(body.get_text(" ", strip=True)):
+            raise LockedChapter(f"Moved off-site, not read: {chapter.url}")
+        text = self.cleaner.extract_contents(body)
+        return _HEADER.sub("", text, count=1)

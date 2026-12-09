@@ -1,0 +1,346 @@
+# -*- coding: utf-8 -*-
+"""dreamsofjianghu.ca (wwyxhqc.wordpress.com redirects here) - fan translations, WordPress REST API.
+
+One WordPress category = one novel, posts = chapters (WPCategoryTemplate).
+
+Quirks handled here:
+- Category slugs are opaque codes, so the novel title comes from the chapter
+  post titles: the text before "Chapter N", "Prologue", "Volume N"... When that
+  text is itself a code, the English name is read from the novel's index post
+  (the text before "Author:").
+- A category with fewer than _MIN_CHAPTERS chapter posts (meta, pictures,
+  empty buckets) is not a novel and is left out of the catalog.
+- Two categories can hold the same novel (an older and a newer one): the one
+  with more chapters is kept.
+- Index / summary posts ("... - Summary and Chapters") are not chapters. The
+  first post with an "Author:" line gives author, status, synopsis and cover.
+- A chapter post whose title names another novel (fuzzy match) is cross-filed:
+  it is left out of this novel.
+- The translator credit ("brought to you by ...") gives the translators and is
+  removed from chapter text.
+- A CJK-only category name gets its English title from the WordPress page of the
+  same name; the CJK name is kept as an alternative title.
+- The catalog is cached (cached_catalog) and built by warm_catalog.
+"""
+
+import difflib
+import logging
+import re
+import unicodedata
+from collections import Counter
+from datetime import timedelta
+from html import unescape
+from typing import List, Optional, Tuple
+from urllib.parse import quote_plus
+
+from lncrawl.core.catalog_cache import cached_catalog
+from lncrawl.core.exeptions import LNException
+from lncrawl.models import Chapter, NovelStatus, SearchResult
+from lncrawl.templates.wp_categories import WPCategoryTemplate
+
+logger = logging.getLogger(__name__)
+
+_CATALOG_KEY = "dreamsofjianghu_novels"
+_MIN_CHAPTERS = 3
+_MAX_POST_PAGES = 10
+
+_CHAPTER_LIKE = re.compile(
+    r"\b(?:Chapter\s*\d|Chapters?\b|Ch\.|Prologue|Epilogue|Volume|Vol\.|Part\s+\d+|Extra\s+\d+|Interlude|Afterword|Preface|Side Story|V\d+-S\d+-C\d+)\b",
+    re.I,
+)
+_INDEX_LIKE = re.compile(r"\b(?:Summary|Index|Table of Contents|Chapter List)\b", re.I)
+_NUMBERED = re.compile(r"\bChapters?\s+(?!List\b|Summary\b|and\b|&)(?:\d+|[A-Z][a-z]+)\b")
+_SPLIT = re.compile(
+    r"\s*[–—:|]?\s*\b(?:Chapter\s*\d|Chapters?|Ch\.|Prologue|Epilogue|Volume|Vol\.|Part\s+\d+|Extra\s+\d+|Interlude"
+    r"|Afterword|Preface|Side Story|Summary|Table of Contents|V\d+-S\d+-C\d+)\b.*$",
+    re.I,
+)
+_CODE = re.compile(r"[A-Z0-9]{2,}")
+_HEAD = re.compile(r"^(.*?)\s*(?:Author|作者|Summary|Status)\s*[:：]", re.S)
+_AUTHOR = re.compile(
+    r"Author\s*[:：]\s*([^\n]{1,80}?)(?=\s+(?:Status|Summary|Blurb|Length|Genre|Tags?|One line"
+    r"|link|Cp link|CP link|Novel updates|Copyright|Translator|Original|Chapters?)\b|\s*[(\[]|\s*$)",
+    re.I,
+)
+_SYNOPSIS = re.compile(
+    r"Summary\s*[:：]\s*(.{20,4000}?)(?=\s+(?:Copyright|Translator|Translation|Note|Table of Contents"
+    r"|Glossary|Previous)\b|\s+Chapters?\s*[:：]?\s*(?:\d|Chapter\b)|\s+Status\s*[:：]|\s*$)",
+    re.I,
+)
+_STATUS = re.compile(r"Status\s*[:：]\s*(.{1,60}?)(?=\s+(?:Summary|Author|Blurb|Genre)\b|\s*$)", re.I)
+_NOTE = re.compile(r"^\s*(?:[^\n]{0,80}\s)?(?:Author|Status|Summary)\s*[:：]|ko-?fi|patreon|early access|support this translation|brought to you by|^\s*(?:Previous Chapter|Next Chapter|Prev\s*\|\s*TOC\s*\|\s*Next|Chapter\s*\d+\s*\|\s*Table of Contents)|^\s*Next\s*$", re.I)
+_CJK = re.compile(r"[⺀-鿿＀-￯　-〿]+")
+
+
+_CREDIT = re.compile(r"brought to you by ([^.]{1,200})\.", re.I)
+
+
+def _norm(text: str) -> str:
+    """Lowercase name without CJK or accents, for comparing titles."""
+    s = unicodedata.normalize("NFKD", _strip_cjk(text))
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    return " ".join(re.findall(r"[a-z0-9]+", s))
+
+
+def _cross_filed(prefix: str, own: str, others: List[str]) -> bool:
+    """True when a chapter's novel name fits another novel better (difflib >= 0.9)."""
+    p = _norm(prefix)
+    if not p:
+        return False
+
+    def score(name: str) -> float:
+        n = _norm(name)
+        if not n:
+            return 0.0
+        if len(p) >= 3 and p == "".join(w[0] for w in n.split()):  # acronym of the name
+            return 1.0
+        return difflib.SequenceMatcher(None, p, n).ratio()
+
+    best = max((score(o) for o in others), default=0.0)
+    return best >= 0.9 and best > score(own)
+
+
+def _credit_names(text: str) -> List[str]:
+    """Translator names from "me, A, and B"."""
+    parts = re.split(r",\s*(?:and\s+)?|\s+and\s+", text)
+    return [n.strip() for n in parts if n.strip() and n.strip().lower() not in ("me", "i")]
+
+
+def _strip_cjk(text: str) -> str:
+    return " ".join(_CJK.sub(" ", text).split()).strip(" -–—:|/,")
+
+
+def _has_latin(text: str) -> bool:
+    return bool(re.search(r"[A-Za-z]{2}", text))
+
+
+def _is_index(title: str) -> bool:
+    return bool(_INDEX_LIKE.search(title)) and not _NUMBERED.search(title)
+
+
+def _is_chapter(title: str) -> bool:
+    return bool(_CHAPTER_LIKE.search(title)) and not _is_index(title)
+
+
+def _prefix(title: str) -> str:
+    """The novel name in a chapter title: the text before the chapter marker."""
+    cut = _SPLIT.sub("", title).strip(" \t –—-:|\"“”'‘’")
+    return cut if len(cut) >= 2 else ""
+
+
+def _status(text: str) -> NovelStatus:
+    if re.search(r"finish|complete", text, re.I):
+        return NovelStatus.completed
+    if re.search(r"hiatus", text, re.I):
+        return NovelStatus.hiatus
+    if re.search(r"ongoing|updating", text, re.I):
+        return NovelStatus.ongoing
+    return NovelStatus.unknown
+
+
+class DreamsOfJiangHuCrawler(WPCategoryTemplate):
+    base_url = ["https://dreamsofjianghu.ca/", "https://wwyxhqc.wordpress.com/"]
+    language = "en"
+    has_mtl = False
+    is_adult = False
+
+    # -- catalog ------------------------------------------------------- #
+
+    def _catalog(self, build: bool = False) -> List[dict]:
+        return cached_catalog(
+            _CATALOG_KEY,
+            self._build_catalog,
+            ttl=timedelta(days=7),
+            min_interval=timedelta(hours=1),
+            build=build,
+        )
+
+    def warm_catalog(self) -> int:
+        return len(self._catalog(build=True))
+
+    def _build_catalog(self) -> List[dict]:
+        cats = []
+        for cat in self._categories("", 5):
+            if (cat.get("count") or 0) < _MIN_CHAPTERS:
+                continue
+            posts = self._titled_posts(cat["id"])
+            titles = [t for _, t in posts if _is_chapter(t)]
+            if len(titles) < _MIN_CHAPTERS:
+                logger.info("Category %s has %d chapter posts: not a novel", cat.get("slug"), len(titles))
+                continue
+            cats.append((cat, posts, self._title_for(cat, posts, titles)))
+        found = {}
+        for i, (cat, posts, name) in enumerate(cats):
+            others = [n for j, (_, _, n) in enumerate(cats) if j != i]
+            chapters = [t for _, t in posts if _is_chapter(t) and not _cross_filed(_prefix(t), name, others)]
+            if len(chapters) < _MIN_CHAPTERS:
+                logger.info("Category %s: %d chapters after cross-filing check", cat.get("slug"), len(chapters))
+                continue
+            key = re.sub(r"\W+", "", name.lower())
+            if not key:
+                continue
+            rec = {
+                "name": name,
+                "url": cat.get("link") or f"{self.home_url}category/{cat['slug']}/",
+                "chapters": len(chapters),
+            }
+            if key not in found or rec["chapters"] > found[key]["chapters"]:
+                found[key] = rec
+        if not found:
+            raise LNException("No novel categories found")
+        return sorted(found.values(), key=lambda r: (-r["chapters"], r["name"]))
+
+    def _result(self, rec: dict) -> SearchResult:
+        return SearchResult(title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters")
+
+    def search_novel(self, query: str) -> List[SearchResult]:
+        terms = [t for t in query.lower().split() if t]
+        if not terms:
+            return []
+        results = []
+        for rec in self._catalog():
+            if all(t in rec["name"].lower() for t in terms):
+                results.append(self._result(rec))
+                if len(results) >= 50:
+                    break
+        return results
+
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+        return [self._result(r) for r in self._catalog()[offset : offset + limit]]
+
+    # -- helpers ------------------------------------------------------- #
+
+    def _titled_posts(self, cat_id: int) -> List[Tuple[int, str]]:
+        """(post id, title) of every post in the category, oldest first."""
+        out: List[Tuple[int, str]] = []
+        for page in range(1, _MAX_POST_PAGES + 1):
+            data = self.get_json(
+                f"{self.api}posts?categories={cat_id}&per_page=100&page={page}"
+                "&orderby=date&order=asc&_fields=id,title"
+            )
+            if not isinstance(data, list) or not data:
+                break
+            out += [
+                (p["id"], unescape((p.get("title") or {}).get("rendered", "")).strip())
+                for p in data
+                if isinstance(p, dict) and "id" in p
+            ]
+            if len(data) < 100:
+                break
+        return out
+
+    def _post_text(self, post_id: int) -> Tuple[dict, str]:
+        data = self.get_json(f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media")
+        if not isinstance(data, dict):
+            return {}, ""
+        html = (data.get("content") or {}).get("rendered", "")
+        if not html:
+            return data, ""
+        return data, " ".join(self.make_soup(html).body.get_text(" ", strip=True).split())
+
+    def _title_for(self, cat: dict, posts: List[Tuple[int, str]], chapters: List[str]) -> str:
+        # A non-chapter post titled with the novel name (e.g. "Dawn and Dusk").
+        for _, title in posts[:3]:
+            if not _is_chapter(title) and not _is_index(title) and _has_latin(title) and not _CODE.fullmatch(title):
+                return title
+        counts = Counter(p for p in (_prefix(t) for t in chapters) if p)
+        mode = counts.most_common(1)[0][0] if counts else ""
+        if mode and _has_latin(mode) and not _CODE.fullmatch(mode):
+            return mode
+        if mode and not _has_latin(mode):
+            # CJK-only name: the English name is in the WordPress page of the same name.
+            page = self._page_title(mode)
+            if page:
+                return page
+        # Opaque code (or no Latin name): read the English name from an index post.
+        for pid, title in posts[:3]:
+            if _is_chapter(title):
+                continue
+            _, text = self._post_text(pid)
+            m = _HEAD.match(text)
+            head = _strip_cjk(m.group(1) if m else text[:200])
+            if _has_latin(head):
+                return head[:120]
+        if mode:
+            return mode
+        return unescape(cat.get("name") or "").strip() or cat.get("slug", "")
+
+    def _page_title(self, cjk: str) -> str:
+        """English part of the WordPress page titled "<CJK name> <English name>"."""
+        data = self.get_json(f"{self.api}pages?search={quote_plus(cjk)}&_fields=title")
+        for page in data if isinstance(data, list) else []:
+            title = unescape((page.get("title") or {}).get("rendered", "")).strip()
+            english = _strip_cjk(title) if title.startswith(cjk) else ""
+            if _has_latin(english):
+                return english[:120]
+        return ""
+
+    def _media_url(self, media_id: Optional[int]) -> Optional[str]:
+        if not media_id:
+            return None
+        data = self.get_json(f"{self.api}media/{media_id}?_fields=source_url")
+        return data.get("source_url") if isinstance(data, dict) else None
+
+    # -- novel --------------------------------------------------------- #
+
+    def parse_novel_extras(self, cat: dict) -> None:
+        posts = self._titled_posts(cat["id"])
+        chapters = [t for _, t in posts if _is_chapter(t)]
+        if chapters:
+            self.novel_title = self._title_for(cat, posts, chapters)
+        cjk = next((p for p, _ in Counter(_prefix(t) for t in chapters).most_common() if _CJK.search(p)), "")
+        if cjk and cjk != self.novel_title:
+            self.alternative_titles = [cjk]
+        # The credit appears only in some chapters: sample the list and union the names.
+        names: List[str] = []
+        step = max(1, len(chapters) // 12)
+        for pid, _ in [p for p in posts if _is_chapter(p[1])][::step][:12]:
+            _, body = self._post_text(pid)
+            m = _CREDIT.search(body)
+            if m:
+                names += [n for n in _credit_names(m.group(1)) if n not in names]
+        self.translators = names or None
+
+        meta, text = {}, ""
+        for pid, _ in posts[:3]:
+            data, body = self._post_text(pid)
+            if re.search(r"Author\s*[:：]", body):
+                meta, text = data, body
+                break
+        if not text:
+            logger.info("No metadata post for %s", cat.get("slug"))
+            return
+
+        m = _AUTHOR.search(text)
+        if m:
+            self.novel_author = re.sub(r"\s+Author$", "", _strip_cjk(m.group(1)))
+        m = _SYNOPSIS.search(text)
+        if m:
+            self.novel_synopsis = m.group(1).strip()
+        m = _STATUS.search(text)
+        if m:
+            self.status = _status(m.group(1))
+        self.novel_cover = self._media_url(meta.get("featured_media")) or None
+
+    def download_chapter_body(self, chapter: Chapter) -> str:
+        html = super().download_chapter_body(chapter)
+        soup = self.make_soup(html).body
+        for p in soup.find_all("p"):
+            text = p.get_text(" ", strip=True)
+            if len(text) < 600 and _NOTE.search(text):
+                p.decompose()
+        return soup.decode_contents()
+
+    def read_novel_info(self) -> None:
+        super().read_novel_info()
+        own = self.novel_title
+        others = [r["name"] for r in self._catalog(build=True) if r["name"] != own]
+        kept = [
+            c for c in self.chapters
+            if _is_chapter(c.title or "") and not _cross_filed(_prefix(c.title or ""), own, others)
+        ]
+        if not kept:
+            raise LNException("No chapter posts (only index or meta posts)")
+        for idx, ch in enumerate(kept, 1):
+            ch.id = idx
+        self.chapters = kept

@@ -11,6 +11,7 @@ class NovelStatus(str, Enum):
     ongoing = "Ongoing"
     completed = "Completed"
     hiatus = "Hiatus"
+    cancelled = "Cancelled"
 
 
 class Novel(Model):

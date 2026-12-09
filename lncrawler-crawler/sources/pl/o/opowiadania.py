@@ -1,31 +1,100 @@
 # -*- coding: utf-8 -*-
 """opowiadania.pl — Polish original short stories and serialized fiction.
 
-Server-rendered Next.js app. The catalogue lives at ``/katalog`` (``?q=`` for
-search, ``?porcje=N`` for paging, 24 per page); each text has a description page
-at ``/opowiadania/<slug>`` and a reader at ``/czytaj/<slug>``. Reader pages embed
-the story metadata in JSON-LD and render the free preview (first 50% for
-anonymous readers) inside ``.reader-copy``.
+Server-rendered Next.js app. The catalogue lives at ``/katalog``: ``?q=`` returns
+the first 24 hits of a search, and ``?porcje=N`` returns the first N x 24 texts of
+the ranking (cumulative: each step adds 24). Each text has a description page at
+``/opowiadania/<slug>`` and a reader at ``/czytaj/<slug>``. Reader pages embed
+the story metadata in JSON-LD and render the text inside ``.reader-copy``.
+
+Access
+------
+Anonymous readers only get the first 50% of each text, so the source is
+login-gated. Logged-in free accounts read texts up to about 3000 characters in
+full. Longer texts draw from a small monthly pool of full reads; once the pool
+is used up (or for texts that need a paid plan) the reader renders a paywall
+(``aside.paywall`` / ``.reader-ending--preview``) instead of the full text.
+Locked texts are skipped and counted in the log.
+
+Login
+-----
+``GET /api/session/csrf`` returns ``{"csrfToken": ...}``; ``POST
+/api/session/login`` (JSON ``{"email", "password"}``, header ``X-CSRF-Token``)
+returns ``{"user": {...}}`` and sets the session cookie. Accounts do not need
+email verification to log in. Credentials come from
+``LNCRAWL_OPOWIADANIA_USERNAME`` (the account e-mail address) and
+``LNCRAWL_OPOWIADANIA_PASSWORD``.
 """
 
 import json
 import logging
-from typing import List, Optional
+import os
+from typing import List, Optional, Tuple
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.core.exeptions import LNException
+from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
 
 class OpowiadaniaCrawler(Crawler):
-    is_disabled = True
-    disable_reason = "Anonymous readers only get the first 50 percent of each text; the rest needs an account"
     base_url = "https://opowiadania.pl/"
+    login_required = True
+
+    def initialize(self) -> None:
+        self.init_executor(ratelimit=1)
+        self._logged_in = False
+
+    def _ensure_login(self) -> None:
+        # Tools such as qc_source.py call the entry points without calling login(),
+        # so log in lazily from the environment before the first request.
+        if self._logged_in:
+            return
+        username, password = self.get_credentials()
+        if not (username and password):
+            raise LNException(
+                "opowiadania.pl needs an account: set LNCRAWL_OPOWIADANIA_USERNAME "
+                "and LNCRAWL_OPOWIADANIA_PASSWORD"
+            )
+        self.login(username, password)
+
+    # -- auth ---------------------------------------------------------- #
+
+    def get_credentials(self) -> Tuple[str, str]:
+        return (
+            os.getenv("LNCRAWL_OPOWIADANIA_USERNAME", ""),
+            os.getenv("LNCRAWL_OPOWIADANIA_PASSWORD", ""),
+        )
+
+    def login(self, email: str, password: str) -> None:
+        if not email or not password:
+            raise LNException("Missing opowiadania.pl credentials")
+        csrf = (self.get_json(f"{self.home_url}api/session/csrf") or {}).get(
+            "csrfToken", ""
+        )
+        if not csrf:
+            raise LNException("opowiadania.pl: no CSRF token from /api/session/csrf")
+        response = self.post_response(
+            f"{self.home_url}api/session/login",
+            json={"email": email, "password": password},
+            headers={"X-CSRF-Token": csrf, "Referer": f"{self.home_url}zaloguj"},
+        )
+        try:
+            data = response.json()
+        except (ValueError, TypeError):
+            data = {}
+        user = data.get("user") if isinstance(data, dict) else None
+        if response.status_code != 200 or not isinstance(user, dict):
+            message = data.get("message") if isinstance(data, dict) else None
+            raise LNException(
+                f"opowiadania.pl login failed (HTTP {response.status_code}): {message or 'no session'}"
+            )
+        self._logged_in = True
+        logger.info("Logged in to opowiadania.pl as %s", user.get("displayName") or "user")
 
     # -- helpers ------------------------------------------------------- #
 
@@ -47,6 +116,12 @@ class OpowiadaniaCrawler(Crawler):
                 return data
         return {}
 
+    @staticmethod
+    def _is_locked(soup: BeautifulSoup) -> bool:
+        return isinstance(soup.select_one("aside.paywall"), Tag) or isinstance(
+            soup.select_one(".reader-ending--preview"), Tag
+        )
+
     def _search_result(self, card: Tag) -> Optional[SearchResult]:
         link = card.select_one("h3.story-cover__title a[href]")
         if not isinstance(link, Tag) or not link.get("href"):
@@ -67,22 +142,32 @@ class OpowiadaniaCrawler(Crawler):
     # -- search / browse ---------------------------------------------- #
 
     def search_novel(self, query: str) -> List[SearchResult]:
+        # One page only: the search serves 24 hits, and the core keeps 50 per source.
+        self._ensure_login()
         soup = self.get_soup(f"{self.home_url}katalog?q={quote(query)}")
         results = [self._search_result(c) for c in soup.select(".story-cover")]
         return [r for r in results if r is not None]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+        self._ensure_login()
         results: List[SearchResult] = []
+        seen = set()
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}katalog?sort=ranking&porcje={page}")
             cards = soup.select(".story-cover")
             if not cards:
                 break
+            added = 0
             for card in cards:
                 item = self._search_result(card)
-                if item is not None:
-                    results.append(item)
+                if item is None or item.url in seen:
+                    continue
+                seen.add(item.url)
+                results.append(item)
+                added += 1
+            if added == 0:
+                break
             page += 1
             if page > 500:
                 break
@@ -91,12 +176,18 @@ class OpowiadaniaCrawler(Crawler):
     # -- novel info ---------------------------------------------------- #
 
     def read_novel_info(self) -> None:
+        self._ensure_login()
         slug = self._slug(self.novel_url)
         if not slug:
             raise LNException(f"Cannot determine story slug from {self.novel_url!r}")
         reader_url = f"{self.home_url}czytaj/{slug}"
         soup = self.get_soup(reader_url)
         self.novel_url = reader_url
+
+        if self._is_locked(soup):
+            # One text is one chapter: a locked text leaves nothing to download.
+            logger.warning("Locked for this account (paid or monthly full-read pool used up): %s", slug)
+            raise LockedChapter(f"opowiadania.pl text {slug!r} is locked for this account")
 
         article = self._ld_json(soup, "Article")
         self.novel_title = article.get("headline") or ""
@@ -129,12 +220,7 @@ class OpowiadaniaCrawler(Crawler):
                     for part in parts
                     if part.strip() and "czytania" not in part
                 )
-        self.genres = genres
-        self.novel_tags = list(genres)
-
-        published = soup.select_one("time[datetime]")
-        if isinstance(published, Tag):
-            self.published = published.get("datetime") or published.get_text(strip=True)
+        self.novel_tags = genres
 
         self.chapters = [
             Chapter(
@@ -147,8 +233,18 @@ class OpowiadaniaCrawler(Crawler):
     # -- chapter body -------------------------------------------------- #
 
     def download_chapter_body(self, chapter: Chapter) -> str:
+        self._ensure_login()
         soup = self.get_soup(chapter.url)
+        # The monthly pool can run out after read_novel_info: the reader then shows
+        # a preview, which must not be stored as the chapter text.
+        if self._is_locked(soup):
+            raise LNException(
+                f"opowiadania.pl text {self._slug(chapter.url)!r} is locked for this account"
+            )
         body = soup.select_one("article.reader-paper .reader-copy")
         if not isinstance(body, Tag):
-            return ""
-        return self.cleaner.extract_contents(body)
+            raise LNException(f"opowiadania.pl: no reader text at {chapter.url}")
+        text = self.cleaner.extract_contents(body)
+        if not text.strip():
+            raise LNException(f"opowiadania.pl: empty reader text at {chapter.url}")
+        return text

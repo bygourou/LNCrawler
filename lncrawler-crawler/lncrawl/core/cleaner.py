@@ -68,7 +68,7 @@ class TextCleaner:
         self._subs_cache: Optional[tuple] = None
         self._tag_pattern_cache: Dict[str, tuple] = {}
         self._blacklist_key: Optional[frozenset] = None
-        self._blacklist_: Optional[re.Pattern] = None
+        self._blacklist_: List[re.Pattern] = []
 
     # ------------------------------------------------------------------ #
 
@@ -275,7 +275,9 @@ class TextCleaner:
         blacklist_key = frozenset(self.bad_text_regex)
         if self._blacklist_key != blacklist_key:
             self._blacklist_key = blacklist_key
-            self._blacklist_ = re.compile(
-                "|".join("(%s)" % p for p in self.bad_text_regex)
-            )
-        return bool(self._blacklist_.search(text))
+            # Strings are joined into one pattern; compiled patterns keep their own flags.
+            strings = [p for p in self.bad_text_regex if isinstance(p, str)]
+            self._blacklist_ = [p for p in self.bad_text_regex if isinstance(p, re.Pattern)]
+            if strings:
+                self._blacklist_.append(re.compile("|".join("(%s)" % p for p in strings)))
+        return any(p.search(text) for p in self._blacklist_)

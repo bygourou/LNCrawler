@@ -35,10 +35,9 @@ class OmoFictionsCrawler(Crawler):
 
     is_disabled = True
     disable_reason = (
-        "Chapter bodies are login-gated, not blocked: tested with curl_cffi "
-        "browser impersonation (chrome), the API returns 200 for metadata but "
-        "GET /api/v1/books/{id}/chapters/{id}/content is HTTP 401 login_required "
-        "for every chapter, including the 3 is_free ones. The /viewer page has no "
-        "prose in its HTML. Chapter files are EPUB-backed (content_file_url null). "
-        "Not tested in a full headless browser. Still unusable anonymously."
+        "Mostly paywalled: 97.3% of chapters are locked and paid on 12 "
+        "series, 1154 chapters, measured anonymously via /api/v1/books/{id}; only "
+        "about 3 chapters per series are free. Logged in with a free account the "
+        "share is the same: 3 free chapters per series, the rest must be bought "
+        "with ducats, checked on 3 popular series."
     )
