@@ -15,8 +15,10 @@ import importlib.util
 import json
 import os
 import sys
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -27,6 +29,7 @@ ensure_crawler_on_path()
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.novel_info import format_novel
+from lncrawl.core.record import Record
 from lncrawl.core.sources import get_crawler_by_url, load_sources, prepare_crawler
 from lncrawl.legacy_v2.adapter import adapt_crawler
 
@@ -98,7 +101,7 @@ def _chapter_count(path: Path) -> int:
     return len(chapters) if isinstance(chapters, list) else 0
 
 
-def build_crawler_class(source: str, name: str | None = None):
+def build_crawler_class(source: str, name: str | None = None) -> type[Crawler]:
     """The `Crawler` subclass a live run drives: a source file, a key or a URL."""
     path = Path(str(source)).expanduser()
     if path.is_file() and path.suffix == ".py":
@@ -109,7 +112,7 @@ def build_crawler_class(source: str, name: str | None = None):
     return cls
 
 
-def _load_class_from_file(path, name=None):
+def _load_class_from_file(path: str, name: str | None = None) -> type[Crawler]:
     """The `Crawler` subclass a source file defines, loaded from that file alone.
 
     This is what `verify --live <file.py>` needs: a source file that is not in the
@@ -120,6 +123,8 @@ def _load_class_from_file(path, name=None):
     """
     module_name = "verify_" + os.path.basename(str(path)).replace(".py", "")
     spec = importlib.util.spec_from_file_location(module_name, str(path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load a crawler class from {path}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
@@ -137,7 +142,7 @@ def _load_class_from_file(path, name=None):
     return classes[0]
 
 
-def _class_from_file(path: Path, name: str | None = None):
+def _class_from_file(path: Path, name: str | None = None) -> type[Crawler]:
     """The first (or the named) `Crawler` subclass a source file defines.
 
     See `_load_class_from_file`: the file is imported as its own module and the
@@ -151,17 +156,17 @@ def _class_from_file(path: Path, name: str | None = None):
         raise VerifyError(str(error)) from error
 
 
-def _module_name(cls) -> str:
+def _module_name(cls: Any) -> str:
     """A source's path under `sources/` without the suffix (``en/w/witchculttranslation``)."""
     path = getattr(cls, "file_path", "") or ""
     marker = os.sep + "sources" + os.sep
     if marker in path:
         path = path.split(marker, 1)[1]
     path = path.removesuffix(".py")
-    return normalize_source(path)
+    return normalize_source(cast(str, path))
 
 
-def _class_from_registry(source: str):
+def _class_from_registry(source: str) -> type[Crawler] | None:
     """The registered crawler of a host, a key, a source path or a URL."""
     if source.startswith(("http://", "https://")):
         return get_crawler_by_url(source)
@@ -180,7 +185,7 @@ def _class_from_registry(source: str):
     return None
 
 
-def _instantiate(cls, url: str | None = None):
+def _instantiate(cls: type[Crawler], url: str | None = None) -> Crawler:
     """A crawler ready to fetch, with `novel_url` set when it is already known.
 
     Uses `lncrawl.core.sources.prepare_crawler` (the downloader's own instantiation:
@@ -192,14 +197,14 @@ def _instantiate(cls, url: str | None = None):
     if url:
         try:
             prepared = prepare_crawler(url)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- fall back to manual instantiation below
             prepared = None
         if prepared is not None and isinstance(prepared, cls):
             return prepared
         if prepared is not None:
             try:
                 prepared.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- close failure is irrelevant here
                 pass
     crawler = cls()
     if url:
@@ -213,7 +218,7 @@ def _instantiate(cls, url: str | None = None):
     return crawler
 
 
-def _results(call):
+def _results(call: Callable[[], Any]) -> list[Any] | None:
     """The list a listing method returns, or None when the source does not implement it."""
     try:
         return list(call() or [])
@@ -221,7 +226,7 @@ def _results(call):
         return None
 
 
-def _first_url(results):
+def _first_url(results: Iterable[Any] | None) -> str | None:
     for result in results or []:
         url = (
             result.get("url")
@@ -229,7 +234,7 @@ def _first_url(results):
             else getattr(result, "url", None)
         )
         if url:
-            return url
+            return cast(str, url)
     return None
 
 
@@ -237,10 +242,10 @@ def _first_url(results):
 class LiveCrawl:
     """What one live run collected: the record, its sample bodies and the live-only evidence."""
 
-    record: object
+    record: Record
     bodies: Bodies
-    search_results: list | None = None
-    browse_results: list | None = None
+    search_results: list[Any] | None = None
+    browse_results: list[Any] | None = None
     cover: Cover | None = None
     crawler: Crawler | None = None
 
@@ -312,11 +317,11 @@ def run_live(
     finally:
         try:
             crawler.close()
-        except Exception:  # a close failure must not hide the run or its error
+        except Exception:  # noqa: BLE001, S110 -- a close failure must not hide the run or its error
             pass
 
 
-def _live_bodies(crawler, record) -> Bodies:
+def _live_bodies(crawler: Crawler, record: Record) -> Bodies:
     """The first, middle and last chapter body of a live crawl (the 3 samples)."""
     count = len(record.chapters)
     bodies = Bodies(chapters=count, sample_indexes=sample_indexes(count))
@@ -330,19 +335,19 @@ def _live_bodies(crawler, record) -> Bodies:
         body = ""
         try:
             body = crawler.download_chapter_body(crawler.chapters[index]) or ""
-        except Exception as error:  # one chapter must not lose the whole scorecard
+        except Exception as error:  # noqa: BLE001 -- one chapter must not lose the whole scorecard
             bodies.error = f"{type(error).__name__}: {error}"
         bodies.attempt(index, record.chapters[index], body)
     return bodies
 
 
-def _download_cover(crawler, url: str) -> Cover | None:
+def _download_cover(crawler: Crawler, url: str | None) -> Cover | None:
     """The novel cover as a `Cover` result: None when the record names none (live only)."""
     if not url:
         return None
     try:
         image = crawler.download_image(url)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 -- a cover download failure is scorecard evidence, not a run failure
         return Cover(url=url, error=f"{type(error).__name__}: {error}")
     return Cover(
         url=url,

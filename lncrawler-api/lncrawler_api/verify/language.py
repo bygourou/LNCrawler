@@ -11,23 +11,24 @@ is then `n/a` with the reason, not an ImportError.
 """
 
 import logging
+from typing import Any, cast
 
 from ..languages import SUPPORTED_LANGUAGES
 
 logger = logging.getLogger(__name__)
 
-_detector = None
+_detector: Any = None
 _unavailable = ""
 
 
-def _strip_tags(text):
+def _strip_tags(text: str) -> str:
     """The text lingua reads: the fingerprint normalizer, tags and digits removed."""
     from lncrawl.core.fingerprint import normalize
 
-    return normalize(text)
+    return cast(str, normalize(text))  # type: ignore[no-untyped-call]  # normalize is untyped in lncrawl.core.fingerprint (cross-group)
 
 
-def detector():
+def detector() -> Any:
     """The shared detector, built on first use over the catalogue's languages."""
     global _detector, _unavailable
     if _detector is not None or _unavailable:
@@ -43,7 +44,7 @@ def detector():
     languages = [
         language
         for language in Language.all()
-        if language.iso_code_639_1 and language.iso_code_639_1.name.lower() in supported
+        if language.iso_code_639_1 and language.iso_code_639_1.name.lower() in supported  # ty: ignore[redundant-condition]  # lingua may return None here at runtime (stub says always truthy)
     ]
     missing = supported - {
         language.iso_code_639_1.name.lower() for language in languages
@@ -64,7 +65,7 @@ def unavailable() -> str:
     return _unavailable
 
 
-def detect(body):
+def detect(body: str) -> str | None:
     """The ISO 639-1 code lingua reads in one body, or None when it cannot say."""
     detector_ = detector()
     if detector_ is None:
@@ -72,4 +73,4 @@ def detect(body):
     language = detector_.detect_language_of(_strip_tags(body))
     if language is None or not language.iso_code_639_1:
         return None
-    return language.iso_code_639_1.name.lower()
+    return cast(str, language.iso_code_639_1.name.lower())

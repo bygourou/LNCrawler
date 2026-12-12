@@ -16,7 +16,9 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from html import unescape
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 from ..utils import chapter_utils
 from ..utils.chapter_access import body_path as chapter_body_path
@@ -25,6 +27,7 @@ from ..utils.crawler_path import ensure_crawler_on_path
 ensure_crawler_on_path()
 
 from lncrawl.core.fingerprint import fingerprint as simhash
+from lncrawl.core.record import ChapterRecord, Record
 from lncrawl.utils.words import count_words
 
 # The first, middle and last body (the 3 samples; live mode fetches the same three).
@@ -43,7 +46,7 @@ _BREAK_RE = re.compile(
 _SPACES_RE = re.compile(r"\s+")
 
 
-def body_name(chapter, position):
+def body_name(chapter: ChapterRecord, position: int) -> str:
     """The folder-relative name of a record chapter's body.
 
     A record chapter carries `body_file`, which is what an imported row's `body_ref` holds;
@@ -56,10 +59,10 @@ def body_name(chapter, position):
     )
 
 
-def text_lines(body):
+def text_lines(body: Any) -> set[str]:
     """The normalized lines of a body: tags out, whitespace collapsed, lowercased."""
     text = _TAG_RE.sub(" ", _BREAK_RE.sub("\n", str(body or "")))
-    lines = set()
+    lines: set[str] = set()
     for line in unescape(text).split("\n"):
         line = _SPACES_RE.sub(" ", line).strip().lower()
         if len(line) >= MIN_LINE_CHARS:
@@ -67,7 +70,7 @@ def text_lines(body):
     return lines
 
 
-def sample_indexes(count):
+def sample_indexes(count: int) -> set[int]:
     """The indexes of the bodies kept as samples: first, middle, last."""
     if count <= 0:
         return set()
@@ -81,20 +84,20 @@ class Bodies:
     chapters: int = 0
     read: int = 0
     # Chapter indexes a body was *asked* for (offline: every chapter; live: the samples).
-    attempted: set = field(default_factory=set)
+    attempted: set[int] = field(default_factory=set)
     # Chapter indexes a non-empty body came back for.
-    body_indexes: set = field(default_factory=set)
-    word_counts: dict = field(default_factory=dict)
+    body_indexes: set[int] = field(default_factory=set)
+    word_counts: dict[int, int] = field(default_factory=dict)
     # (index, fingerprint, norm_length) for every body with a usable fingerprint.
-    fingerprints: list = field(default_factory=list)
-    line_counts: Counter = field(default_factory=Counter)
+    fingerprints: list[tuple[int, int, int]] = field(default_factory=list)
+    line_counts: Counter[str] = field(default_factory=Counter)
     # (index, text) of the sample bodies, kept for the language and MTL checks.
-    samples: list = field(default_factory=list)
-    sample_indexes: set = field(default_factory=set)
+    samples: list[tuple[int, str]] = field(default_factory=list)
+    sample_indexes: set[int] = field(default_factory=set)
     # A whole-source read failure (a corrupt archive): every body-based check is n/a.
     error: str = ""
 
-    def attempt(self, index, chapter, body) -> None:
+    def attempt(self, index: int, chapter: ChapterRecord, body: Any) -> None:
         """Add the body the source gave for `index`'s chapter; an empty one is no body."""
         self.attempted.add(index)
         text = str(body or "")
@@ -106,8 +109,8 @@ class Bodies:
         # `fingerprint` / `norm_length` are claims about the body, and catching a record
         # that lies about its bodies is the point of the body checks. A record value is
         # never substituted for the measurement.
-        self.word_counts[index] = count_words(text)
-        hashed = simhash(text)
+        self.word_counts[index] = count_words(text)  # type: ignore[no-untyped-call]  # count_words is untyped in lncrawl.utils.words (cross-group)
+        hashed = simhash(text)  # type: ignore[no-untyped-call]  # fingerprint is untyped in lncrawl.core.fingerprint (cross-group)
         if hashed is not None:
             self.fingerprints.append((index, hashed[0], hashed[1]))
         for line in text_lines(text):
@@ -116,7 +119,7 @@ class Bodies:
             self.samples.append((index, text))
 
 
-def collect_offline(record, source_dir) -> Bodies:
+def collect_offline(record: Record, source_dir: str | Path | None) -> Bodies:
     """Every body of a record, read in one pass out of its source folder.
 
     A record's chapter order is the crawl's order, so the body of chapter *i* is asked for
@@ -131,7 +134,7 @@ def collect_offline(record, source_dir) -> Bodies:
     # A body_file may be shared by several chapters (e.g. a locked chapter pointing at
     # the same file as its neighbour): every chapter sharing a name is attempted with
     # the body read under that name, so `locked` sees them too.
-    indexes = {}
+    indexes: dict[str, list[int]] = {}
     for index, chapter in enumerate(chapters):
         indexes.setdefault(body_name(chapter, index + 1), []).append(index)
     if not source_dir:
@@ -142,7 +145,7 @@ def collect_offline(record, source_dir) -> Bodies:
     # `short_chapters` count a missing body as 0 words.
     bodies.attempted.update(index for group in indexes.values() for index in group)
     try:
-        for name, entry in chapter_utils.iter_source_chapters(
+        for name, entry in chapter_utils.iter_source_chapters(  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
             str(source_dir), wanted_names=list(indexes)
         ):
             for index in indexes.get(name) or []:
