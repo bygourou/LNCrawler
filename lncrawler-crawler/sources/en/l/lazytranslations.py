@@ -12,6 +12,7 @@ the summary and the status: the "Status:" genre label, else the menu group the n
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -35,7 +36,7 @@ _VOLUME_RE = re.compile(r"^VOLUME\s+[IVXLCDM\d]+\b", re.IGNORECASE)
 _CHAPTER_NUM_RE = re.compile(r"chapter\s+(\d+[a-z]?(?:\.\d+[a-z]?)?)", re.IGNORECASE)
 
 
-def _chapter_key(text: str) -> tuple | None:
+def _chapter_key(text: str) -> tuple[Any, ...] | None:
     """The chapter number in a title or link label, leading zeros dropped: 'Chapter 01.1' and
     'Chapter 1.1: ...' both give ('1', '1'). The novel page's links use other permalinks than
     the API, so the number is the only key both sides share."""
@@ -46,7 +47,7 @@ def _chapter_key(text: str) -> tuple | None:
 
 
 class LazyTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://lazytranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lazytranslations.com/"]
     language = "en"
     locked_body_re = re.compile(
         r"Membership Required|You must be a member to access this content",
@@ -84,13 +85,13 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
                 c["id"] for c in full if _TIER_RE.search(c.get("slug", ""))
             }
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         # Paging, search and browse sorting come from the template; this only drops
         # tiers, numbered section names and group parents.
         self._load_meta()
         return [c for c in super()._categories(query, pages) if self._is_novel(c)]
 
-    def _is_novel(self, c: dict) -> bool:
+    def _is_novel(self, c: dict[str, Any]) -> bool:
         return (
             c["id"] not in self._parent_ids
             and c["id"] not in self._tier_ids
@@ -98,7 +99,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             and c.get("count", 0) > 0
         )
 
-    def _cat_result(self, c: dict) -> SearchResult:
+    def _cat_result(self, c: dict[str, Any]) -> SearchResult:
         # No chapter count: the category count includes membership-only posts.
         return SearchResult(
             title=unescape(c.get("name", "")).strip(),
@@ -111,7 +112,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         cat = self.novel_category()
         self._load_meta()
         self.novel_title = unescape(cat["name"]).strip()
-        posts = []
+        posts: list[Any] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
@@ -152,7 +153,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             )
         self.parse_novel_extras(cat)
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         soup = self.get_soup(f"{self.home_url}{cat['slug']}/")
         body = soup.select_one(".entry-content")
         if body is None:
@@ -167,7 +168,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             self.novel_cover = self.image_url(img)
 
         # The page lists "Label:" then its value, either on the same line or on the next one.
-        sections: dict = {}
+        sections: dict[str, Any] = {}
         cur = None
         for line in body.get_text("\n", strip=True).split("\n"):
             m = _LABEL_RE.match(line.strip())
@@ -208,17 +209,19 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             if group
             else None
         )
+        assert group is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert group is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         label = status_text[0] if status_text else None
         if label is None and group is not None and group.find("a") is not None:
             label = group.find("a").get_text(" ", strip=True).lower()
         self.status = _STATUS.get(label, NovelStatus.unknown)
         self._apply_volumes(body)
 
-    def _apply_volumes(self, body) -> None:
+    def _apply_volumes(self, body: str) -> None:
         """Volumes are the page's "VOLUME N: ..." headings; a chapter link belongs to the
         last heading above it, matched to a chapter by its number. Chapters the page does not
         link keep the previous volume."""
-        vol_of: dict[tuple, str] = {}
+        vol_of: dict[tuple[Any, ...], str] = {}
         current = None
         for el in body.find_all(
             ["h1", "h2", "h3", "h4", "h5", "h6", "p", "strong", "li", "a"]

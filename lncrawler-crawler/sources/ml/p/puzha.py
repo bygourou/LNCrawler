@@ -11,6 +11,7 @@ several were posted out of order. Posts that repeat an instalment are dropped.
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -37,7 +38,7 @@ _GENERIC_CATEGORIES = {
     "puzha-magazine",
 }
 _POST_FIELDS = "id,slug,link,title,date,categories,tags,featured_media"
-_ZERO_WIDTH = re.compile(r"[​-‏﻿]")
+_ZERO_WIDTH = re.compile(r"[\u200b-‏﻿]")  # noqa: PLE2502 -- character class for the zero-width/bidi marks present in source text
 _SPACES = re.compile(r"\s+")
 # Trailing instalment numbers, Malayalam or Arabic digits, e.g. " – 41".
 _TRAILING_NUMBER = re.compile(r"[\s\-,–—]*[0-9൦-൯]+\S*$")
@@ -191,14 +192,14 @@ def _slug_stem(slug: str) -> str:
     return re.sub(r"([_-]last|[_-]?[0-9]+)$", "", unquote(slug or ""))
 
 
-def _series_keys(posts: list[dict]) -> dict[int, str]:
+def _series_keys(posts: list[dict[str, Any]]) -> dict[int, str]:
     """Serial key per post id.
 
     A post whose title carries no serial name (a bare number, or text in a
     legacy font) joins the one serial whose posts share its slug stem.
     """
     keys = {post["id"]: _series_key(post["title"]["rendered"]) for post in posts}
-    stems: dict[str, set] = {}
+    stems: dict[str, set[Any]] = {}
     for post in posts:
         if _has_name(keys[post["id"]]):
             stems.setdefault(_slug_stem(post["slug"]), set()).add(keys[post["id"]])
@@ -210,9 +211,9 @@ def _series_keys(posts: list[dict]) -> dict[int, str]:
     return keys
 
 
-def _group(posts: list[dict]) -> dict[str, list[dict]]:
+def _group(posts: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     keys = _series_keys(posts)
-    groups: dict[str, list[dict]] = {}
+    groups: dict[str, list[dict[str, Any]]] = {}
     for post in posts:
         groups.setdefault(keys[post["id"]], []).append(post)
     return groups
@@ -264,7 +265,7 @@ def _chapter_title(rendered: str, series: str) -> str:
     return title
 
 
-def _instalment_order(posts: list[dict], series: str) -> list[dict]:
+def _instalment_order(posts: list[dict[str, Any]], series: str) -> list[dict[str, Any]]:
     """One post per instalment, in reading order.
 
     The number comes from the title when the title is only a number, else from
@@ -272,7 +273,7 @@ def _instalment_order(posts: list[dict], series: str) -> list[dict]:
     posts carry the same number, the canonical ``name_N`` slug wins, then the
     older post. Posts with no number at all go where their publish date puts them.
     """
-    entries = []
+    entries: list[Any] = []
     for post in posts:
         slug = unquote(post.get("slug") or "")
         number = _title_number(_chapter_title(post["title"]["rendered"], series))
@@ -284,8 +285,8 @@ def _instalment_order(posts: list[dict], series: str) -> list[dict]:
     numbered = [n for n, last, _, _ in entries if n is not None and not last]
     final = max(numbered) if numbered else None
 
-    chosen: dict[int, tuple] = {}
-    unnumbered: list[dict] = []
+    chosen: dict[int, tuple[Any, ...]] = {}
+    unnumbered: list[dict[str, Any]] = []
     for number, is_last, slug, post in entries:
         if number is None and is_last:
             number = final
@@ -326,12 +327,15 @@ def _is_end_of_pages(error: Exception) -> bool:
         return True
     try:
         return response.json().get("code") == "rest_post_invalid_page_number"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
         return False
 
 
 class PuzhaCrawler(Crawler):
-    base_url = ["https://www.puzha.com/", "https://puzha.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.puzha.com/",
+        "https://puzha.com/",
+    ]
     language = "ml"
     has_manga = False
     has_mtl = False
@@ -339,21 +343,21 @@ class PuzhaCrawler(Crawler):
 
     # -- REST helpers -------------------------------------------------- #
 
-    def _api(self, path: str, **params):
+    def _api(self, path: str, **params: Any):
         return self.get_json(f"{API}{path}", params=params)
 
     @staticmethod
     def _slug_from_url(url: str) -> str:
         return unquote(urlparse(url or "").path.strip("/").rsplit("/", 1)[-1])
 
-    def _novel_posts(self) -> list[dict]:
+    def _novel_posts(self) -> list[dict[str, Any]]:
         """Every novel-section instalment (cached per instance).
 
         Paged by id: several posts share one publish second, and paging by date
         drops or repeats posts between pages.
         """
         if getattr(self, "_novel_cache", None) is None:
-            posts: list[dict] = []
+            posts: list[dict[str, Any]] = []
             for page in range(1, 21):
                 try:
                     batch = self._api(
@@ -388,7 +392,7 @@ class PuzhaCrawler(Crawler):
                 per_page=100,
                 _fields="name,slug",
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return []
         names: list[str] = []
         for term in terms:
@@ -401,7 +405,7 @@ class PuzhaCrawler(Crawler):
                 names.append(name)
         return names
 
-    def _cover(self, post: dict) -> str | None:
+    def _cover(self, post: dict[str, Any]) -> str | None:
         media_id = post.get("featured_media")
         if not media_id:
             return None
@@ -409,7 +413,7 @@ class PuzhaCrawler(Crawler):
             media = self.get_json(
                 f"{API}/media/{media_id}", params={"_fields": "source_url"}
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return None
         return media.get("source_url") or None
 
@@ -426,7 +430,7 @@ class PuzhaCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _novels(self) -> list[dict]:
+    def _novels(self) -> list[dict[str, Any]]:
         """Serial groups with at least two instalments, in site order."""
         groups = _group(self._novel_posts())
         return [

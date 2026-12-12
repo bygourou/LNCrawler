@@ -13,7 +13,10 @@
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -32,7 +35,7 @@ _STATUS = {
 
 
 class BedboundedPotatoCrawler(Crawler):
-    base_url = ["https://bedboundedpotato.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://bedboundedpotato.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -44,20 +47,20 @@ class BedboundedPotatoCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _series(self) -> list[dict]:
+    def _series(self) -> list[dict[str, Any]]:
         data = self.get_json(
             f"{self.api}series?per_page=100&_fields=id,slug,link,title,class_list"
         )
         return data if isinstance(data, list) else []
 
     @staticmethod
-    def _title(rec: dict) -> str:
+    def _title(rec: dict[str, Any]) -> str:
         from html import unescape
 
         return unescape(rec.get("title", {}).get("rendered", "")).strip()
 
     @staticmethod
-    def _result(rec: dict) -> SearchResult:
+    def _result(rec: dict[str, Any]) -> SearchResult:
         classes = rec.get("class_list", [])
         genres = [
             c[len("genre-") :].replace("-", " ").title()
@@ -118,13 +121,13 @@ class BedboundedPotatoCrawler(Crawler):
             raise LNException("No free chapters are available for this novel")
 
     @staticmethod
-    def _section_label(soup, name: str):
+    def _section_label(soup: BeautifulSoup, name: str) -> None:
         for span in soup.select(".bn-series-section-label"):
             if span.get_text(strip=True).lower() == name.lower():
                 return span.parent
         return None
 
-    def _section_text(self, soup, name: str) -> str:
+    def _section_text(self, soup: BeautifulSoup, name: str) -> str:
         box = self._section_label(soup, name)
         if box is None:
             return ""
@@ -134,7 +137,7 @@ class BedboundedPotatoCrawler(Crawler):
             if p.get_text(strip=True)
         )
 
-    def _section_list(self, soup, name: str, selector: str) -> list[str]:
+    def _section_list(self, soup: BeautifulSoup, name: str, selector: str) -> list[str]:
         box = self._section_label(soup, name)
         el = box.select_one(selector) if box is not None else None
         if el is None:
@@ -143,8 +146,8 @@ class BedboundedPotatoCrawler(Crawler):
             x.strip() for x in el.get_text(" / ", strip=True).split("/") if x.strip()
         ]
 
-    def _read_chapters(self, soup) -> None:
-        volumes = {}
+    def _read_chapters(self, soup: BeautifulSoup) -> None:
+        volumes: dict[Any, Any] = {}
         locked = 0
         for row in soup.select("li.bn-chapter-list__item"):
             a = row.select_one("a.bn-chapter-list__title[href]")

@@ -1,16 +1,17 @@
 import logging
 import re
 from time import sleep, time
+from typing import ClassVar, cast
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
 
 class WattpadCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.wattpad.com/",
         "https://my.w.tt/",
     ]
@@ -18,7 +19,7 @@ class WattpadCrawler(Crawler):
     def initialize(self) -> None:
         self.home_url = "https://www.wattpad.com/"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         # The API returns a serialized PHP array instead of JSON when the
         # request carries the JSON Accept header, so force a plain one.
         for _ in range(3):
@@ -36,12 +37,12 @@ class WattpadCrawler(Crawler):
                     }
                     for s in data["stories"]
                 ]
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 sleep(1)
         return []
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         url = f"{self.home_url}api/v3/stories?fields=stories(id,title,url,cover)&limit=50&filter=hot"
         page = 0
         while url and len(results) < offset + limit and page < 40:
@@ -71,25 +72,26 @@ class WattpadCrawler(Crawler):
         )
         apiAuthKey = re.findall(r"wattpad\.apiAuthKey = '([^']+)';", resp.text)
         if not apiAuthKey:
-            raise Exception("Failed to login")
-        logger.info("authorization", apiAuthKey[0])
+            raise Exception("Failed to login")  # noqa: TRY002 -- site/login failure surfaced as a plain Exception; callers catch Exception
+        logger.info("authorization=%s", apiAuthKey[0])
         self.set_header("authorization", apiAuthKey[0])
 
         data = self.get_json(
             f"{self.home_url}api/v3/internal/current_user?fields=email,username,name",
         )
-        logger.debug("current user", data)
+        logger.debug("current user: %s", data)
         if email.lower() != data["username"].lower():
-            raise Exception("Failed to login")
-        print(
-            "Logged in as {}[{}]<{}>".format(
-                data["name"], data["username"], data["email"]
-            )
+            raise Exception("Failed to login")  # noqa: TRY002 -- site/login failure surfaced as a plain Exception; callers catch Exception
+        logger.info(
+            "Logged in as %s[%s]<%s>",
+            data["name"],
+            data["username"],
+            data["email"],
         )
 
     def read_novel_info(self) -> None:
         search_id = re.compile(r"(\d+)")
-        id_no = search_id.search(self.novel_url)
+        id_no = cast("re.Match[str]", search_id.search(self.novel_url))
         response = self.get_response(f"{self.home_url}api/v3/stories/{id_no.group()}")
         story_info = response.json()
 
@@ -122,7 +124,7 @@ class WattpadCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         chapter_id = urlparse(chapter["url"]).path.split("-")[0].strip("/")
         info_url = f"{self.home_url}v4/parts/{chapter_id}?fields=id,title,pages,text_url&_={int(time() * 1000)}"
 

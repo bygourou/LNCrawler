@@ -12,9 +12,12 @@ split note and a leading heading repeating the chapter title are removed.
 
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LockedChapter
-from lncrawl.models import NovelStatus, Volume
+from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
@@ -47,7 +50,7 @@ _STATUS = {
 
 
 class NovelScrollCrawler(WPCategoryTemplate):
-    base_url = ["https://novelscroll.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelscroll.com/"]
     language = "en"
     has_mtl = False
     # Site labels that are not novels: status tags, a blog tag, a layout tag, a TOC tag.
@@ -59,14 +62,14 @@ class NovelScrollCrawler(WPCategoryTemplate):
         "toc",
     }
 
-    def _categories(self, query: str, pages: int) -> list:
+    def _categories(self, query: str, pages: int) -> list[Any]:
         # The template asks for hide_empty=true already; this keeps a category
         # with no published posts out of search and browse even if the API returns one.
         return [
             c for c in super()._categories(query, pages) if int(c.get("count") or 0) > 0
         ]
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         html = data["content"]["rendered"]
@@ -76,6 +79,7 @@ class NovelScrollCrawler(WPCategoryTemplate):
         if m:
             html = html[: m.start()]
         body = self.make_soup(html).body
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for p in body.find_all("p"):
             text = p.get_text(" ", strip=True)
             if (
@@ -95,12 +99,12 @@ class NovelScrollCrawler(WPCategoryTemplate):
             first.decompose()
         return _JUNK_P_RE.sub("", self.cleaner.extract_contents(body))
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         try:
             toc = self._toc_url()
             if toc:
                 self._parse_novel_page(self.get_soup(toc))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Novel page not parsed for %s: %s", self.novel_url, e)
 
     def _toc_url(self) -> str:
@@ -115,7 +119,7 @@ class NovelScrollCrawler(WPCategoryTemplate):
                 return a["href"]
         return ""
 
-    def _parse_novel_page(self, soup) -> None:
+    def _parse_novel_page(self, soup: BeautifulSoup) -> None:
         cover = soup.select_one(".ns-cv")
         m = re.search(r"url\(([^)]+)\)", cover.get("style", "")) if cover else None
         if m:
@@ -128,7 +132,7 @@ class NovelScrollCrawler(WPCategoryTemplate):
                     value.get_text(strip=True).lower(), NovelStatus.unknown
                 )
 
-        paras = []
+        paras: list[Any] = []
         block = soup.select_one(".ns-sum")
         for p in block.find_all("p") if block else []:
             if p.find_parent(class_=re.compile(r"accordion")):
@@ -141,19 +145,19 @@ class NovelScrollCrawler(WPCategoryTemplate):
         if paras:
             self.novel_synopsis = "\n".join(paras)
 
-        groups = []
+        groups: list[Any] = []
         for item in soup.select(".wp-block-coblocks-accordion-item"):
             title = item.select_one(".wp-block-coblocks-accordion-item__title")
             if title is None:
                 continue
             name = re.sub(r"\s+", " ", title.get_text(" ", strip=True))
             name = re.sub(r"^(Chapter [\d.]+)\s*[-–]\s*(?=\d)", r"\1 – ", name)
-            urls = [a["href"].split("#")[0] for a in item.select("a[href]")]
+            urls = [str(a["href"]).split("#")[0] for a in item.select("a[href]")]
             groups.append((name, urls))
         if not groups:
             return
 
-        index = {}
+        index: dict[str, Any] = {}
         for i, (_, urls) in enumerate(groups):
             for u in urls:
                 index.setdefault(u, i)

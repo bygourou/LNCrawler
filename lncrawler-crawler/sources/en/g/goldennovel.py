@@ -14,10 +14,11 @@ Gravitytales.com serves the same content and is not registered separately.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
 from xml.etree import ElementTree
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
@@ -32,7 +33,7 @@ class GoldenNovelCrawler(Crawler):
     base_url = "https://goldennovel.com/"
     language = "en"
 
-    _genres: list[str] = []
+    _genres: ClassVar[list[str]] = []
 
     # -- helpers ----------------------------------------------------------
 
@@ -45,8 +46,8 @@ class GoldenNovelCrawler(Crawler):
         genre, slug = m.group(1), m.group(2)
         return self.absolute_url(f"/index.php/category/{genre}/{slug}/")
 
-    def _cards_to_results(self, soup) -> list[SearchResult]:
-        results = []
+    def _cards_to_results(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for card in soup.select(".np-novel-card"):
             a = card.select_one(".np-novel-card__title a[href]")
@@ -61,7 +62,7 @@ class GoldenNovelCrawler(Crawler):
             seen.add(a["href"])
             author = card.select_one(".np-novel-card__author")
             genre = card.select_one(".np-novel-card__genre")
-            info_parts = []
+            info_parts: list[Any] = []
             if author:
                 info_parts.append(author.get_text(" ", strip=True))
             if genre:
@@ -79,7 +80,7 @@ class GoldenNovelCrawler(Crawler):
     def _genre_slugs(self) -> list[str]:
         if not self._genres:
             soup = self.get_soup(self.home_url)
-            slugs = []
+            slugs: list[Any] = []
             for a in soup.select(".np-catbar__link[href]"):
                 m = re.search(r"/category/([^/]+)/?$", urlparse(a["href"]).path)
                 if m and m.group(1) not in slugs:
@@ -138,7 +139,7 @@ class GoldenNovelCrawler(Crawler):
         if cover and cover.get("src"):
             self.novel_cover = self.absolute_url(cover["src"])
 
-        genres = []
+        genres: list[Any] = []
         for li in soup.select(".np-novel__facts li"):
             label = li.select_one(".np-fact-label")
             if not label:
@@ -171,7 +172,7 @@ class GoldenNovelCrawler(Crawler):
             for bad in synopsis.select(".np-novel__original"):
                 bad.extract()
             # One line per paragraph, as plain text (not HTML).
-            lines = []
+            lines: list[Any] = []
             for node in synopsis.children:
                 if isinstance(node, Tag):
                     line = node.get_text(" ", strip=True)
@@ -191,7 +192,7 @@ class GoldenNovelCrawler(Crawler):
 
     def _read_chapters_from_feed(self, feed_url: str) -> None:
         response = self.get_response(feed_url)
-        root = ElementTree.fromstring(response.content)
+        root = ElementTree.fromstring(response.content)  # noqa: S314 -- see code
         items = root.findall("./channel/item")
         # Feed is newest first; chapters are numbered oldest first.
         for item in reversed(items):

@@ -13,8 +13,10 @@ novel categories. The category archive page carries none of it.
 import logging
 import re
 from html import unescape
-from typing import NamedTuple
+from typing import Any, ClassVar, NamedTuple
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -69,7 +71,7 @@ def _name_key(name: str) -> str:
 
 
 class _Item(NamedTuple):
-    post: dict
+    post: dict[str, Any]
     title: str
     arc: str  # "" for the main story
     label: str  # arc name as written in the title
@@ -77,11 +79,11 @@ class _Item(NamedTuple):
     part: int
 
 
-def _post_title(post: dict) -> str:
+def _post_title(post: dict[str, Any]) -> str:
     return unescape((post.get("title") or {}).get("rendered", "")).strip()
 
 
-def _newest(post: dict) -> tuple[str, int]:
+def _newest(post: dict[str, Any]) -> tuple[str, int]:
     return post.get("date") or "", post.get("id") or 0
 
 
@@ -156,9 +158,9 @@ def _chapter_title(title: str, novel: str) -> str:
     return title
 
 
-def _own_link_text(link) -> str:
+def _own_link_text(link: Tag) -> str:
     """Text belonging to this link, excluding any nested links."""
-    parts = []
+    parts: list[Any] = []
     for child in link.children:
         if getattr(child, "name", None) == "a":
             continue
@@ -173,15 +175,15 @@ def _own_link_text(link) -> str:
 
 
 class NoveoStoriesCrawler(WPCategoryTemplate):
-    base_url = ["https://noveostories.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://noveostories.com/"]
     language = "en"
     has_mtl = False
     locked_body_re = re.compile(r"This chapter is locked\.", re.IGNORECASE)
 
     @staticmethod
-    def _one_per_name(cats: list[dict]) -> list[dict]:
+    def _one_per_name(cats: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """One category per normalised name: the one with most posts (listed in place)."""
-        best = {}
+        best: dict[str, Any] = {}
         for c in cats:
             key = _name_key(c.get("name", ""))
             if key not in best or (c.get("count", 0), c["id"]) > (
@@ -202,7 +204,7 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         )
         return [self._cat_result(c) for c in cats][offset : offset + limit]
 
-    def _same_name_cats(self, cat: dict) -> list[dict]:
+    def _same_name_cats(self, cat: dict[str, Any]) -> list[dict[str, Any]]:
         """All categories holding this novel (a re-created category keeps the name)."""
         key = _name_key(cat.get("name", ""))
         found = self._categories(f"&search={quote_plus(unescape(cat['name']))}", 1)
@@ -219,7 +221,7 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         if cat.get("description"):
             self.novel_synopsis = cat["description"].strip()
 
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         for sib in self._same_name_cats(cat):
             for page in range(1, _MAX_PAGES + 1):
                 data = self.get_json(
@@ -250,7 +252,7 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
             items.append(_Item(p, title, *_series(title)))
 
         # A repost of the same (arc, number, part) keeps its newest post.
-        newest = {}
+        newest: dict[Any, Any] = {}
         for it in items:
             if it.num is not None:
                 key = (it.arc, it.num, it.part)
@@ -267,7 +269,7 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
             )
 
         # Main story first, then each side arc in order of first appearance.
-        labels = {}
+        labels: dict[str, Any] = {}
         for it in kept:
             labels.setdefault(it.arc, it.label)
         self.volumes = []
@@ -299,13 +301,13 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         )
         self.parse_novel_extras(cat)
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         # make_soup(get_response()) instead of get_soup(): last_soup stays unset,
         # so the core og:description fallback cannot copy a blurb from this page.
         url = f"{self.home_url}series/{cat['slug']}/"
         try:
             soup = self.make_soup(self.get_response(url))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("No series page for %s: %s", self.novel_title, e)
             return
 
@@ -320,10 +322,10 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         genre_links = [a for a in tags if "/genre/" in a["href"]]
         genres = [_own_link_text(a) for a in genre_links]
         self.is_adult = any(
-            a["href"].rstrip("/").rsplit("/", 1)[-1] in _ADULT_GENRES
+            str(a["href"]).rstrip("/").rsplit("/", 1)[-1] in _ADULT_GENRES
             for a in genre_links
         )
-        labels = []
+        labels: list[Any] = []
         for a in tags:
             if "/tag/" in a["href"]:
                 labels += [

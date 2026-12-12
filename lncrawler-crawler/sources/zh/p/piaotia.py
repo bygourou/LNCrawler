@@ -10,9 +10,10 @@ text at ``/html/<dir>/<id>/<cid>.html``.  Search uses
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
-from bs4 import Comment, Tag
+from bs4 import BeautifulSoup, Comment, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -28,7 +29,10 @@ BOOK_HREF_RE = re.compile(r"/bookinfo/\d+/\d+\.html$")
 
 class PiaotiaCrawler(Crawler):
     # www.ptwxz.com is an alias that serves the same site (links point to piaotia.com).
-    base_url = ["https://www.piaotia.com", "https://www.ptwxz.com"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.piaotia.com",
+        "https://www.ptwxz.com",
+    ]
     language = "zh"
     has_mtl = False
 
@@ -42,7 +46,7 @@ class PiaotiaCrawler(Crawler):
         )
         return self._book_results(soup)
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for genre in GENRE_IDS:
@@ -66,8 +70,8 @@ class PiaotiaCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def _book_results(self, soup) -> list[SearchResult]:
-        out = []
+    def _book_results(self, soup: BeautifulSoup) -> list[SearchResult]:
+        out: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/bookinfo/"]'):
             href = self.absolute_url(a.get("href", ""))
@@ -79,7 +83,7 @@ class PiaotiaCrawler(Crawler):
         return out
 
     @staticmethod
-    def _last_page(soup) -> int:
+    def _last_page(soup: BeautifulSoup) -> int:
         """Total page count from the pager text, e.g. '1/141'."""
         stats = soup.select_one("#pagestats")
         if stats:
@@ -151,11 +155,11 @@ class PiaotiaCrawler(Crawler):
             )
 
     @staticmethod
-    def _synopsis(soup) -> str:
+    def _synopsis(soup: BeautifulSoup) -> str:
         marker = soup.find("span", class_="hottext", string=re.compile("内容简介"))
         if not marker:
             return ""
-        parts = []
+        parts: list[Any] = []
         for node in marker.next_siblings:
             if isinstance(node, Tag):
                 if node.name == "br":
@@ -182,7 +186,7 @@ class PiaotiaCrawler(Crawler):
         if top is None or bottom is None:
             return ""
 
-        parts = []
+        parts: list[Any] = []
         for node in top.next_siblings:
             if node is bottom:
                 break

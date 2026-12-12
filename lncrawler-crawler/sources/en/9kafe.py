@@ -13,7 +13,7 @@ import logging
 import re
 from urllib.parse import quote
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import SearchResult, Volume
@@ -71,7 +71,7 @@ class NineKafeCrawler(EpubCrawler):
 
     # -- metadata ------------------------------------------------------ #
 
-    def _parse_meta(self, soup) -> None:
+    def _parse_meta(self, soup: BeautifulSoup) -> None:
         title = soup.select_one("h1.book-title")
         if isinstance(title, Tag):
             self.novel_title = title.get_text(" ", strip=True)
@@ -119,12 +119,12 @@ class NineKafeCrawler(EpubCrawler):
     def _resolve_epub(self, chunk_url: str) -> str | None:
         try:
             soup = self.get_soup(chunk_url)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("Failed to open %s: %s", chunk_url, e)
             return None
         fallback: str | None = None
         for a in soup.select("a[href]"):
-            href = a.get("href") or ""
+            href = str(a.get("href") or "")
             if any(host in href for host in _DRIVE_HOSTS):
                 return href
             if fallback is None and (
@@ -180,7 +180,7 @@ class NineKafeCrawler(EpubCrawler):
                     next_id = max(next_id, chapter["id"] + 1)
 
         for index, (label, url) in enumerate(volumes, start=1):
-            book_key = "v" + hashlib.md5(url.encode("utf-8")).hexdigest()[:10]
+            book_key = "v" + hashlib.md5(url.encode("utf-8")).hexdigest()[:10]  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
             self._volume_urls_by_key[book_key] = url
 
             chapters = self._reused_chapters(book_key, index, existing)

@@ -10,6 +10,7 @@ feed. The "Advanced Chapters" are sold ahead of release and are not in it.
 import logging
 import re
 import time
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -35,7 +36,7 @@ _STATUS = [
     ("ongoing", NovelStatus.ongoing),
 ]
 _INFO_TTL = 12 * 3600
-_INFO: dict[str, dict] = {}
+_INFO: dict[str, dict[str, Any]] = {}
 
 
 def _clean(text: str) -> str:
@@ -48,7 +49,7 @@ def _norm(text: str) -> str:
 
 
 class SodaDaysCrawler(BloggerLabelTemplate):
-    base_url = ["https://sodadays.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://sodadays.blogspot.com/"]
     language = "en"
     excluded_label_re = _NON_NOVEL
     body_selector = "article#reader"
@@ -67,11 +68,11 @@ class SodaDaysCrawler(BloggerLabelTemplate):
                 return True
         return False
 
-    def _info(self) -> list[dict]:
+    def _info(self) -> list[dict[str, Any]]:
         """The type-label posts (novel info pages): title, link, labels."""
         hit = _INFO.get(self.home_url)
         if hit is None or time.time() - hit["ts"] > _INFO_TTL:
-            posts: list[dict] = []
+            posts: list[dict[str, Any]] = []
             start = 1
             for _ in range(20):
                 data = self.get_json(
@@ -103,7 +104,7 @@ class SodaDaysCrawler(BloggerLabelTemplate):
             hit = _INFO[self.home_url] = {"ts": time.time(), "posts": posts}
         return hit["posts"]
 
-    def _info_of(self, label: str) -> dict:
+    def _info_of(self, label: str) -> dict[str, Any]:
         """The one info post carrying the label, or None."""
         hits = [p for p in self._info() if label in p["cats"]]
         return hits[0] if len(hits) == 1 else None
@@ -121,7 +122,7 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         names = {_norm(x): x for x in labels if _norm(x)}
         # A post belongs to the novel its title starts with ("Heart Chapter 42"
         # filed under Baby goes to Heart); with no such novel, to its own label.
-        posts = []
+        posts: list[Any] = []
         for lab in labels:
             for e in self._feed(lab):
                 if self._home(e.get("title", {}).get("$t", ""), lab, names) == label:
@@ -157,9 +158,9 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         self.volumes = [Volume(id=1)]
         self.parse_novel_extras(label)
 
-    def _feed(self, label: str) -> list[dict]:
+    def _feed(self, label: str) -> list[dict[str, Any]]:
         """Every entry of a label's summary feed."""
-        entries: list[dict] = []
+        entries: list[dict[str, Any]] = []
         start = 1
         for _ in range(20):
             data = self.get_json(

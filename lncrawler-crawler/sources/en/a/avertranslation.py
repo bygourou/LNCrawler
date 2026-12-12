@@ -15,6 +15,7 @@ reader-view notes) are removed. The novel page supplies the synopsis.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -55,7 +56,7 @@ _AUTHOR_RE = re.compile(
 
 
 class AverTranslationCrawler(BloggerLabelTemplate):
-    base_url = ["https://avertranslation.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://avertranslation.blogspot.com/"]
     language = "en"
     chapter_page_re = _CHAPTER_PAGE_RE
 
@@ -63,7 +64,7 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         title = _RELEASE_PREFIX_RE.sub("", super().label_title(label)).strip()
         return title or label
 
-    def novel_page_slug(self, label: str, entries=None) -> str | None:
+    def novel_page_slug(self, label: str, entries: Any = None) -> str | None:
         """The template reads only the label's five newest posts, and those
         often do not link the novel page. Use the full label feed instead."""
         if entries is None:
@@ -86,12 +87,12 @@ class AverTranslationCrawler(BloggerLabelTemplate):
                 return True
         return False
 
-    def _site_page_href(self, node) -> str | None:
+    def _site_page_href(self, node: Any) -> str | None:
         """The first link to a same-site ``/p/`` page inside ``node``."""
         prefix = self.home_url + "p/"
         for a in node.find_all("a"):
             href = a.get("href") or ""
-            if href.startswith(prefix) or href.startswith("/p/"):
+            if href.startswith(prefix) or href.startswith("/p/"):  # noqa: PIE810 -- see code
                 return (
                     href
                     if href.startswith("http")
@@ -128,7 +129,7 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n")]
         for i, line in enumerate(lines):
             if _SYNOPSIS_HEAD_RE.match(line):
-                out = []
+                out: list[Any] = []
                 for nxt in lines[i + 1 :]:
                     if not nxt or _SYNOPSIS_STOP_RE.match(nxt):
                         break
@@ -162,11 +163,11 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         return self.cleaner.extract_contents(body)
 
 
-def _word_count(node) -> int:
+def _word_count(node: Any) -> int:
     return len(node.get_text(" ", strip=True).split())
 
 
-def _strip_footers(node) -> None:
+def _strip_footers(node: Any) -> None:
     for el in node.find_all(["p", "div", "span", "li", "h2", "h3", "a", "b", "i"]):
         text = el.get_text(" ", strip=True)
         if text and len(text) <= _FOOTER_MAX_LEN and _FOOTER_RE.fullmatch(text):

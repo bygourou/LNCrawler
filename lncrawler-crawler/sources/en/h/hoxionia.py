@@ -5,26 +5,28 @@ Catalog: REST /wp-json/wp/v2/series. Chapter rows on the series page
 counted. Bodies are in article .cr-full-prose of each chapter page.
 """
 
-import logging
+import logging  # noqa: I001 -- see code
 import re
 from html import unescape
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
 
 class HoxioniaCrawler(Crawler):
-    base_url = ["https://hoxionia.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hoxionia.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _series(self, query: str = "") -> list[dict]:
-        out = []
+    def _series(self, query: str = "") -> list[dict[str, Any]]:
+        out: list[Any] = []
         for page in range(1, 11):
             data = self.get_json(
                 f"{self.home_url}wp-json/wp/v2/series?per_page=100&page={page}"
@@ -37,7 +39,7 @@ class HoxioniaCrawler(Crawler):
                 break
         return out
 
-    def _result(self, s: dict) -> SearchResult:
+    def _result(self, s: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=unescape(s["title"]["rendered"]).strip(), url=s["link"]
         )
@@ -50,7 +52,7 @@ class HoxioniaCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
-        h1 = soup.select_one("h1.cn-novel-title")
+        h1 = cast(Tag, soup.select_one("h1.cn-novel-title"))
         for badge in h1.select(".cn-format-badge"):
             badge.extract()
         self.novel_title = h1.get_text(" ", strip=True)
@@ -103,7 +105,7 @@ class HoxioniaCrawler(Crawler):
             if not url or url in seen:
                 continue
             seen.add(url)
-            title = row.select_one(".cn-chapter-title")
+            title = cast(Tag, row.select_one(".cn-chapter-title"))
             for extra in title.select(".cn-row-lock, .cn-unlock-date-pill"):
                 extra.extract()
             self.chapters.append(

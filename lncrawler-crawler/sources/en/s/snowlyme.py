@@ -11,7 +11,11 @@ not read. Locked (password-protected) chapters are skipped.
 
 import logging
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
 from urllib.parse import urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wpcom_html import WPComHTMLTemplate
@@ -36,13 +40,8 @@ _PAGE_ID_RE = re.compile(r"page_id=\d+")
 # The chapter index that follows the summary ("Table of contents", then ranges).
 _TOC_RE = re.compile(r"^Table of contents\b", re.IGNORECASE)
 # Comment threads and reply forms that follow the chapter text.
-_COMMENT_CSS = ", ".join(
-    [
-        "div.wp-block-comments",
-        "div.wp-block-post-comments-form",
-        "#comments",
-        "#respond",
-    ]
+_COMMENT_CSS = (
+    "div.wp-block-comments, div.wp-block-post-comments-form, #comments, #respond"
 )
 
 
@@ -51,9 +50,9 @@ def _split(value: str) -> list[str]:
 
 
 class SnowlymeCrawler(WPComHTMLTemplate):
-    base_url = ["https://snowlyme.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://snowlyme.com/"]
     language = "en"
-    novel_index = ["https://snowlyme.com/ongoing-translations/"]
+    novel_index: ClassVar[list[str]] = ["https://snowlyme.com/ongoing-translations/"]
     novel_link_selector = "figure a[href]"
     chapter_link_re = (
         r"/(?:chapter-\d+(?:-part-\d+)?-[^/]+|[^/]+-chapter-\d+(?:-part-\d+)?)/?$"
@@ -62,14 +61,14 @@ class SnowlymeCrawler(WPComHTMLTemplate):
     # Block theme: the novel name is the post title; the first h1 is the site logo.
     title_selectors = ("h2.wp-block-post-title", "h1.entry-title", "h1")
 
-    def _crawl_novels(self) -> list[dict]:
+    def _crawl_novels(self) -> list[dict[str, Any]]:
         # The ongoing list gives covers, authors and latest chapters but no novel
         # names, so each title is read from its novel page (sequential, once per warm).
         rows = super()._crawl_novels()
         for row in rows:
             try:
                 soup = self.get_soup(row["url"])
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Could not read %s for its title: %s", row["url"], e)
                 continue
             for sel in self.title_selectors:
@@ -79,7 +78,9 @@ class SnowlymeCrawler(WPComHTMLTemplate):
                     break
         return rows
 
-    def _chapter_href(self, href: str, page_url: str) -> str | None:
+    def _chapter_href(
+        self, href: str | Sequence[str] | None, page_url: str
+    ) -> str | None:
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
         if (
@@ -90,7 +91,9 @@ class SnowlymeCrawler(WPComHTMLTemplate):
             return url  # resolved in _chapter_links
         return super()._chapter_href(href, page_url)
 
-    def _chapter_links(self, soup, page_url: str) -> list[tuple[str, str]]:
+    def _chapter_links(
+        self, soup: BeautifulSoup, page_url: str
+    ) -> list[tuple[str, str]]:
         found, seen = [], set()
         for url, title in super()._chapter_links(soup, page_url):
             if urlparse(url).query:
@@ -106,12 +109,12 @@ class SnowlymeCrawler(WPComHTMLTemplate):
         """The chapter post a ``?page_id=N`` page redirects to; one request, None if not a chapter."""
         try:
             resp = self.get_response(url)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Could not follow %s: %s", url, e)
             return None
         return super()._chapter_href(resp.url, self.home_url)
 
-    def _strip_chrome(self, body) -> None:
+    def _strip_chrome(self, body: str) -> None:
         super()._strip_chrome(body)
         # Comment threads and the empty Next button block sit inside the entry content.
         for el in body.select(_COMMENT_CSS):

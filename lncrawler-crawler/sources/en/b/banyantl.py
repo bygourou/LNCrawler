@@ -15,10 +15,13 @@
 
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote_plus
 
+from bs4 import BeautifulSoup
+
 from lncrawl.core.exeptions import LNException
-from lncrawl.models import NovelStatus
+from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wp_webnovel import WPWebnovelTemplate
 
 logger = logging.getLogger(__name__)
@@ -28,7 +31,7 @@ _STATUS_RE = re.compile(r"status-(ongoing|completed|hiatus)", re.IGNORECASE)
 
 
 class BanyanTLCrawler(WPWebnovelTemplate):
-    base_url = ["https://banyantl.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://banyantl.com/"]
     language = "en"
     credit_site = "banyantl"
     extra_bad_css = frozenset(
@@ -58,7 +61,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
 
         self._load_toc(novel_id)
 
-    def _parse_novel_page(self, soup) -> None:
+    def _parse_novel_page(self, soup: BeautifulSoup) -> None:
         h1 = soup.select_one("h1")
         if h1 is not None:
             self.novel_title = h1.get_text(" ", strip=True)
@@ -75,7 +78,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
             names = [a.get("name", "").strip() for a in author if isinstance(a, dict)]
             self.novel_author = ", ".join(n for n in names if n)
 
-        meta = soup.select_one('meta[property="og:image"]')
+        meta = str(soup.select_one('meta[property="og:image"]') or "")
         cover = meta.get("content", "").strip() if meta is not None else ""
         if cover and not _PLACEHOLDER_RE.search(cover):
             self.novel_cover = self.absolute_url(cover)
@@ -100,7 +103,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
         self.status = NovelStatus(m.group(1).capitalize()) if m else NovelStatus.unknown
 
     @staticmethod
-    def _field_links(soup, label: str) -> list[str]:
+    def _field_links(soup: BeautifulSoup, label: str) -> list[str]:
         for span in soup.select("span.jt-field-label"):
             if (
                 span.get_text(strip=True).lower() == label.lower()
@@ -110,7 +113,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
                 return [x for x in links if x]
         return []
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         root = soup.select_one(".chapter-content")
         if root is None:

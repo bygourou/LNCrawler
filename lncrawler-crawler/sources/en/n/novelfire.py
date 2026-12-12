@@ -43,7 +43,7 @@ class NovelFireCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}ranking")
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("li.novel-item"):
             a = item.select_one(".title a") or item.select_one("h2 a")
             if not a:

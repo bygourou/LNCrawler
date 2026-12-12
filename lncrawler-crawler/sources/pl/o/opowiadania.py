@@ -28,6 +28,7 @@ email verification to log in. Credentials come from
 import json
 import logging
 import os
+from typing import Any
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -84,7 +85,7 @@ class OpowiadaniaCrawler(Crawler):
         try:
             data = response.json()
         except ValueError, TypeError:
-            data = {}
+            data: dict[str, Any] = {}
         user = data.get("user") if isinstance(data, dict) else None
         if response.status_code != 200 or not isinstance(user, dict):
             message = data.get("message") if isinstance(data, dict) else None
@@ -106,7 +107,7 @@ class OpowiadaniaCrawler(Crawler):
         return parts[-1] if parts else ""
 
     @staticmethod
-    def _ld_json(soup: BeautifulSoup, kind: str) -> dict:
+    def _ld_json(soup: BeautifulSoup, kind: str) -> dict[str, Any]:
         for tag in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(tag.string or "")

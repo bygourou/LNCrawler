@@ -19,8 +19,9 @@ import random
 import re
 import time
 from datetime import timedelta
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -43,7 +44,7 @@ _INLINE_WATERMARK = re.compile(r"﹏﹎＞[\s>]*﹎雅文吧")
 
 
 class DingdiannCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.diandingnnn.cc/",
         "https://dingdlann.cc/",
         "https://dingdiann.com/",
@@ -51,7 +52,7 @@ class DingdiannCrawler(Crawler):
     language = "zh"
     has_mtl = False
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         # Catalog and chapter requests are spaced out to avoid a ban on first indexing.
@@ -63,7 +64,7 @@ class DingdiannCrawler(Crawler):
         novels: dict[str, dict[str, str]] = {}
         for i, path in enumerate(_CATALOG_PAGES):
             if i:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             resp = self.get_response(self.absolute_url(path))
             if resp.status_code != 200 or "Just a moment" in resp.text[:2048]:
                 raise LNException(
@@ -108,7 +109,7 @@ class DingdiannCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        results = []
+        results: list[SearchResult] = []
         for rec in self._catalog():
             if all(t in rec["title"].lower() for t in terms):
                 results.append(
@@ -196,7 +197,7 @@ class DingdiannCrawler(Crawler):
         else:
             logger.warning("No chapters found for %s", self.novel_url)
 
-    def _chapter_links(self, soup) -> list[Tag]:
+    def _chapter_links(self, soup: BeautifulSoup) -> list[Tag]:
         # The 正文卷 block (oldest first) holds the full list; the 最新章节
         # block above it repeats only the newest entries.
         listing = soup.select_one(".listmain dl") or soup
@@ -212,7 +213,7 @@ class DingdiannCrawler(Crawler):
                     links.append(a)
         if not links:
             for a in listing.select("dd a[href]"):
-                links.append(a)
+                links.append(a)  # noqa: PERF402 -- see code
         return links
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -234,7 +235,7 @@ class DingdiannCrawler(Crawler):
         ]
         return "".join(f"<p>{p}</p>" for p in paragraphs)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         def fix(m) -> str:
             text = _INLINE_WATERMARK.sub("", m.group(1)).strip()
             if not text or _LINE_WATERMARK.match(text):

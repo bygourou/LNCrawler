@@ -16,6 +16,7 @@ counts, status and the one-line summary.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -27,7 +28,7 @@ _STATUS = {"completed": NovelStatus.completed, "ongoing": NovelStatus.ongoing}
 
 
 class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
-    base_url = ["https://zhuzhiteahouse.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://zhuzhiteahouse.com/"]
     language = "en"
     has_mtl = False
 
@@ -39,7 +40,7 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
     def read_novel_info(self) -> None:
         cat = self.novel_category()
         self.novel_title = cat["name"].strip()
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         for page in range(1, 51):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
@@ -78,7 +79,7 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
         self.volumes = [Volume(id=1)]
         self.parse_novel_extras(cat)
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         slug = cat["slug"]
         soup = self.get_soup(f"{self.home_url}{slug}/")
         body = soup.select_one("div.entry-content")

@@ -21,6 +21,7 @@ import time
 from collections import OrderedDict
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -73,11 +74,11 @@ def _is_nav(t: str) -> bool:
 _NAME = re.compile(r"^[A-Z][\w'’.\-]*(?:\s+[A-Z][\w'’.\-]*){0,2}$")
 
 
-def _credits(t: str) -> list[tuple]:
+def _credits(t: str) -> list[tuple[Any, ...]]:
     """(role, [names]) pairs of a credit line; a translator's note is not a credit."""
     if not _CREDIT.match(t):
         return []
-    out = []
+    out: list[Any] = []
     for label, value in _CREDIT_PAIR.findall(t):
         names = [x.strip(" .") for x in re.split(r"\s*(?:&|/|,|\band\b)\s*", value)]
         names = [x for x in names if x and _NAME.match(x) and not re.search(r"\d", x)]
@@ -86,7 +87,7 @@ def _credits(t: str) -> list[tuple]:
     return out
 
 
-def _name_and_number(title: str) -> tuple:
+def _name_and_number(title: str) -> tuple[Any, ...]:
     """(novel name, chapter number text or '') for a post title, or (None, '')."""
     t = unescape(title or "").strip()
     m = _MARKER.match(t)
@@ -115,13 +116,13 @@ def _text(el) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
-def _alt_link(entry: dict) -> str | None:
+def _alt_link(entry: dict[str, Any]) -> str | None:
     return next(
         (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"), None
     )
 
 
-def _order(ch: dict) -> tuple:
+def _order(ch: dict[str, Any]) -> tuple[Any, ...]:
     n = float(ch["n"]) if ch.get("n") else None
     return (0, n, ch["p"]) if n is not None else (1, 0.0, ch["p"])
 
@@ -130,7 +131,7 @@ def _words(s: str) -> list[str]:
     return re.findall(r"\w+", s.lower())
 
 
-def _owner(title: str, groups: dict[str, dict]) -> dict | None:
+def _owner(title: str, groups: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
     """The novel whose name (two words or more) the title starts with, word by word; the longest wins."""
     tw = _words(title)
     best, best_len = None, 0
@@ -141,7 +142,7 @@ def _owner(title: str, groups: dict[str, dict]) -> dict | None:
     return best
 
 
-def _insert_by_date(chapters: list[dict], post: dict) -> None:
+def _insert_by_date(chapters: list[dict[str, Any]], post: dict[str, Any]) -> None:
     """Insert after the last chapter published on or before the post; first if there is none."""
     pos = 0
     for i, ch in enumerate(chapters):
@@ -151,7 +152,7 @@ def _insert_by_date(chapters: list[dict], post: dict) -> None:
 
 
 class MaroonCloudCrawler(Crawler):
-    base_url = ["https://marooncloud.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://marooncloud.blogspot.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -159,14 +160,14 @@ class MaroonCloudCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _walk_feed(self) -> list[dict]:
-        entries: list[dict] = []
+    def _walk_feed(self) -> list[dict[str, Any]]:
+        entries: list[dict[str, Any]] = []
         seen = set()
         start = 1
         total: int | None = None
         for page in range(_MAX_PAGES):
             if page:
-                time.sleep(random.uniform(0.5, 1.5))
+                time.sleep(random.uniform(0.5, 1.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             data = self.get_json(
                 f"{self.home_url}feeds/posts/default?alt=json&max-results=150&start-index={start}"
             )
@@ -190,15 +191,17 @@ class MaroonCloudCrawler(Crawler):
             raise LNException(f"Post feed incomplete: {len(entries)} of {total} posts")
         return entries
 
-    def _add_credits(self, g: dict, content: str) -> None:
+    def _add_credits(self, g: dict[str, Any], content: str) -> None:
         for el in self.make_soup(content).find_all(["p", "div", "span"]):
             for label, names in _credits(_text(el)):
                 target = g["tl"] if label.upper().startswith("TL") else g["ed"]
                 target.extend(x for x in names if x not in target)
 
-    def _build_catalog(self) -> list[dict]:
-        groups: OrderedDict[str, dict] = OrderedDict()
-        loose: list[tuple] = []  # (post, body) of posts with no chapter marker
+    def _build_catalog(self) -> list[dict[str, Any]]:
+        groups: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        loose: list[
+            tuple[Any, ...]
+        ] = []  # (post, body) of posts with no chapter marker
         for e in self._walk_feed():
             raw = e.get("title", {}).get("$t", "")
             name, number = _name_and_number(raw)
@@ -226,7 +229,7 @@ class MaroonCloudCrawler(Crawler):
                 continue
             self._add_credits(g, content)
             g["loose"].append(post)
-        out = []
+        out: list[Any] = []
         for g in groups.values():
             chapters = sorted(g["chapters"], key=_order)
             for post in sorted(g["loose"], key=lambda c: c["p"]):
@@ -240,7 +243,7 @@ class MaroonCloudCrawler(Crawler):
             raise LNException("No novels found in the post feed")
         return out
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "marooncloud_novels_v2",  # v2: unnumbered posts attached; older caches lack them
             self._build_catalog,
@@ -255,7 +258,7 @@ class MaroonCloudCrawler(Crawler):
     def _novel_url(self, name: str) -> str:
         return f"{self.home_url}{slugify(name)}/"
 
-    def _result(self, g: dict) -> SearchResult:
+    def _result(self, g: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=g["name"],
             url=self._novel_url(g["name"]),

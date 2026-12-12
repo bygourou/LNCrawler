@@ -10,6 +10,7 @@ chapter number (``gpod-c01``, ``gpod-c02``, ...), ordered by that number.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -72,14 +73,14 @@ def _label(title: str) -> str:
 
 
 class CandyTreatsCrawler(WPComHTMLTemplate):
-    base_url = ["https://candytreatstl.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://candytreatstl.wordpress.com/"]
     language = "en"
-    novel_index = ["https://candytreatstl.wordpress.com/candies/"]
+    novel_index: ClassVar[list[str]] = ["https://candytreatstl.wordpress.com/candies/"]
     novel_link_selector = "div.entry-content a[href]"
     chapter_link_re = r"/\d{4}/\d{2}/\d{2}/[^/]+/?$"
     body_selector = "div.entry-content"
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return _NAV_P_RE.sub("", super().download_chapter_body(chapter))
 
     def _blog_posts(self) -> list[tuple[str, str]]:
@@ -117,10 +118,12 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         """
         page = [(c.url, c.title) for c in self.chapters]
         nos = [_chapter_no(u) for u, _ in page]
+        assert nos is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert nos is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if not nos or None in nos or len({s for s, _ in nos}) != 1:
             return
         series = nos[0][0]
-        rows = {}
+        rows: dict[str, Any] = {}
         for url, title in self._blog_posts():
             no = _chapter_no(url)
             if no and no[0] == series:
@@ -157,7 +160,7 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
                 return unescape(name).strip()
         return None
 
-    def _crawl_novels(self) -> list[dict]:
+    def _crawl_novels(self) -> list[dict[str, Any]]:
         """The /candies/ links, plus each WordPress category with posts that no link covers.
 
         A category is covered when a link title spells its slug (GPOD, MRP, ABFMPBH, TVKWHB).
@@ -167,7 +170,7 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         try:
             rows = super()._crawl_novels()
         except LNException:
-            rows = []
+            rows: list[Any] = []
         keys: set[str] = set()
         for r in rows:
             keys |= _initials(r["title"])

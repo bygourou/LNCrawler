@@ -13,6 +13,7 @@ Taxonomy categories (genre and status buckets) are excluded from the catalog.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
@@ -46,7 +47,7 @@ def _playwright_importable() -> bool:
 
 
 class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
-    base_url = ["https://beereads.space/"]
+    base_url: ClassVar[str | list[str]] = ["https://beereads.space/"]
     language = "en"
     has_mtl = False
     is_adult = False
@@ -77,18 +78,18 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
                 num = re.search(r"\d+(?:\.\d+)?", m.group(1))
                 ch.title = f"Chapter {num.group(0)}" if num else m.group(1).strip()
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self.status = NovelStatus.unknown
         slug = self.novel_url.rstrip("/").split("/")[-1]
         soup = None
-        errors = []
+        errors: list[Any] = []
         for path in (f"{slug}-toc/", f"{slug}/"):
             try:
                 # make_soup, not get_soup: get_soup would set last_soup and let core's
                 # meta-description fallback read this page into the synopsis.
                 soup = self.make_soup(self.get_response(f"{self.home_url}{path}"))
                 break
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 errors.append(f"{path}: {type(e).__name__}: {e}")
         if soup is None:
             e = Exception("; ".join(errors))
@@ -145,7 +146,7 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         ]
         if len(rules) < 2:
             return
-        lines = []
+        lines: list[Any] = []
         for el in els[rules[0] + 1 : rules[1]]:
             text = el.get_text(" ", strip=True)
             if el.name == "details" or _STOP.match(text):

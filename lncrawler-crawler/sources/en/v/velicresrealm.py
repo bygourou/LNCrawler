@@ -15,7 +15,10 @@
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote, quote_plus, unquote, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -35,13 +38,13 @@ _NUM = re.compile(r"(?i)^ch(?:apter)?\s*([\d.]+)")
 
 
 class VelicresRealmCrawler(Crawler):
-    base_url = ["https://velicresrealm.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://velicresrealm.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._genres: dict | None = None
-        self._translators: dict = {}
+        self._genres: dict[str, Any] | None = None
+        self._translators: dict[str, Any] = {}
 
     @property
     def api(self) -> str:
@@ -49,7 +52,7 @@ class VelicresRealmCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _cover(self, n: dict) -> str | None:
+    def _cover(self, n: dict[str, Any]) -> str | None:
         covers = (n.get("meta_box") or {}).get("novel_cover") or []
         if (
             covers
@@ -59,7 +62,7 @@ class VelicresRealmCrawler(Crawler):
             return _UPLOADS + covers[0]["file"]
         return None
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         mb = n.get("meta_box") or {}
         return SearchResult(
             title=unescape(n["title"]["rendered"]).strip(),
@@ -68,7 +71,7 @@ class VelicresRealmCrawler(Crawler):
             cover=self._cover(n),
         )
 
-    def _genre_names(self) -> dict:
+    def _genre_names(self) -> dict[str, Any]:
         if self._genres is None:
             data = self.get_json(f"{self.api}genre?per_page=100&_fields=id,name") or []
             self._genres = {g["id"]: unescape(g["name"]).strip() for g in data}
@@ -83,7 +86,7 @@ class VelicresRealmCrawler(Crawler):
             self._translators[tid] = unescape(name).strip()
         return self._translators[tid]
 
-    def _blurb(self, n: dict) -> str:
+    def _blurb(self, n: dict[str, Any]) -> str:
         html = (n.get("content") or {}).get("rendered") or ""
         soup = self.make_soup(html)
         paras = [" ".join(p.stripped_strings) for p in soup.find_all("p")]
@@ -93,8 +96,8 @@ class VelicresRealmCrawler(Crawler):
         return "\n\n".join(x for x in paras if not _READER_COMMENT.match(x))
 
     @staticmethod
-    def _arcs(mb: dict) -> list:
-        arcs = []
+    def _arcs(mb: dict[str, Any]) -> list[Any]:
+        arcs: list[Any] = []
         for line in (mb.get("novel_arcs") or "").splitlines():
             parts = [x.strip() for x in line.split("|")]
             # "Name|start|end"; some rows are "Name 68|82", where the start is
@@ -177,7 +180,7 @@ class VelicresRealmCrawler(Crawler):
         )
 
         # Chapter list: the novel page index, in page order.
-        rows = []
+        rows: list[Any] = []
         for a in soup.select(".kv-novel-index-v5 a.kv-index-chapter[href]"):
             label_el = a.select_one(".kv-index-number")
             label = label_el.get_text(strip=True) if label_el else ""
@@ -233,7 +236,7 @@ class VelicresRealmCrawler(Crawler):
     # -- body ---------------------------------------------------------- #
 
     @staticmethod
-    def _strip_promo(soup) -> None:
+    def _strip_promo(soup: BeautifulSoup) -> None:
         for p in reversed(soup.find_all("p")):
             text = p.get_text(" ", strip=True)
             if text and not _PROMO.search(text):

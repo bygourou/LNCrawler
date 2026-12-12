@@ -18,7 +18,7 @@ class QuanbenCrawler(Crawler):
         soup = self.get_soup(
             f"{self.home_url}index.php?c=book&a=search&keywords={quote(query)}"
         )
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select(".list2[itemtype='http://schema.org/Book']"):
             a = item.select_one("h3 a")
             if not isinstance(a, Tag):
@@ -32,7 +32,7 @@ class QuanbenCrawler(Crawler):
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit:

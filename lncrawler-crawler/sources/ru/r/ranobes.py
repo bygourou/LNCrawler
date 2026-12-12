@@ -1,10 +1,13 @@
 import json
 import logging
 import re
+from typing import Any
 from urllib.parse import urljoin
 
+from bs4 import BeautifulSoup
+
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +21,7 @@ _TRANSLATION_STATUS = {
 }
 
 
-def _toc_data(soup) -> dict:
+def _toc_data(soup: BeautifulSoup) -> dict[str, Any]:
     # Chapter lists are rendered by Vue from an inline JSON blob.
     for script in soup.find_all("script"):
         text = script.string or ""
@@ -40,13 +43,13 @@ class RanobesComCrawler(Crawler):
         # A chapter list is one request per 25 chapters; the site answers 429.
         self.init_executor(ratelimit=1)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.submit_form_for_soup(
             self.home_url,
             data={"do": "search", "subaction": "search", "story": query},
             headers={"Referer": self.home_url},
         )
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
@@ -66,9 +69,9 @@ class RanobesComCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}popular.html")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select(".poplist-items article.popshort h2.title a[href]"):
             results.append(
                 SearchResult(
@@ -81,7 +84,7 @@ class RanobesComCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        desc = soup.select_one('meta[property="og:title"]')
+        desc = str(soup.select_one('meta[property="og:title"]') or "")
         if desc:
             self.novel_title = desc.get("content", "").strip()
         if not self.novel_title:
@@ -105,9 +108,11 @@ class RanobesComCrawler(Crawler):
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
         # Translation status ("Перевод: Активен"), else the original one.
-        status_link = soup.select_one(
-            '.r-fullstory-spec a[href*="/tags/status-trs/"]'
-        ) or soup.select_one('.r-fullstory-spec a[href*="/tags/status-end/"]')
+        status_link = str(
+            soup.select_one('.r-fullstory-spec a[href*="/tags/status-trs/"]')
+            or soup.select_one('.r-fullstory-spec a[href*="/tags/status-end/"]')
+            or ""
+        )
         self.status = NovelStatus.unknown
         if status_link is not None:
             key = status_link.get("href", "").rstrip("/").split("/")[-1].lower()
@@ -139,11 +144,11 @@ class RanobesComCrawler(Crawler):
             return
 
         seen = set()
-        entries = []
+        entries: list[Any] = []
         page = 1
         pages_count = 1
         while page <= min(pages_count, 300):
-            url = toc_url if page == 1 else "%spage/%d/" % (toc_url, page)
+            url = toc_url if page == 1 else f"{toc_url}page/{page}/"
             data = _toc_data(self.get_soup(url))
             pages_count = int(data.get("pages_count") or 1)
             items = data.get("chapters") or []
@@ -170,7 +175,7 @@ class RanobesComCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         title = soup.select_one("h1")
         if title:

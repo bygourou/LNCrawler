@@ -7,7 +7,10 @@ published and are skipped (logged)."""
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -36,7 +39,10 @@ SYNOPSIS_END = re.compile(
 
 
 class MidnightRamblesCrawler(Crawler):
-    base_url = ["https://midnightrambles.in/", "https://www.midnightrambles.in/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://midnightrambles.in/",
+        "https://www.midnightrambles.in/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -46,8 +52,8 @@ class MidnightRamblesCrawler(Crawler):
     def api(self) -> str:
         return f"{self.home_url}wp-json/wp/v2/"
 
-    def _novels(self, query: str = "") -> list:
-        out = []
+    def _novels(self, query: str = "") -> list[Any]:
+        out: list[Any] = []
         for page in range(1, 11):  # page cap
             data = self.get_json(
                 f"{self.api}posts?categories={NOVEL_CAT}&per_page=100&page={page}"
@@ -60,13 +66,13 @@ class MidnightRamblesCrawler(Crawler):
                 break
         return out
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         return [
             SearchResult(title=unescape(d["title"]["rendered"]).strip(), url=d["link"])
             for d in self._novels(f"&search={quote_plus(query)}")
         ]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = self._novels()[offset : offset + limit]
         return [
             SearchResult(title=unescape(d["title"]["rendered"]).strip(), url=d["link"])
@@ -82,13 +88,14 @@ class MidnightRamblesCrawler(Crawler):
             raise LNException(f"No novel post for {self.novel_url}")
         post = data[0]
         soup = self.make_soup(post["content"]["rendered"]).body
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = unescape(post["title"]["rendered"]).strip()
         self.status = next(
             (STATUS[c] for c in post.get("categories", []) if c in STATUS),
             NovelStatus.unknown,
         )
         self.novel_synopsis = self._synopsis(soup)
-        tags = []
+        tags: list[Any] = []
         for p in soup.find_all("p"):
             m = re.match(
                 r"^Tags?\s*:\s*(.+)$", p.get_text(" ", strip=True), re.IGNORECASE
@@ -97,7 +104,7 @@ class MidnightRamblesCrawler(Crawler):
                 tags = [t.strip() for t in m.group(1).split(",") if t.strip()]
         self.novel_tags = tags
         for img in soup.find_all("img"):
-            src = (
+            src = str(
                 img.get("data-src") or img.get("data-orig-file") or img.get("src") or ""
             )
             if src and not PLACEHOLDER.search(src):
@@ -108,7 +115,7 @@ class MidnightRamblesCrawler(Crawler):
         self._chapters(soup)
         self.volumes = [Volume(id=1)]
 
-    def _synopsis(self, soup) -> str:
+    def _synopsis(self, soup: BeautifulSoup) -> str:
         lines = [
             p.get_text(" ", strip=True) for p in soup.find_all(["p", "h2", "h3", "h4"])
         ]
@@ -122,7 +129,7 @@ class MidnightRamblesCrawler(Crawler):
         )
         if start is None:
             return ""
-        out = []
+        out: list[Any] = []
         for t in lines[start:]:
             if SYNOPSIS_END.match(t):
                 break
@@ -130,7 +137,7 @@ class MidnightRamblesCrawler(Crawler):
                 out.append(t)
         return "\n".join(out)
 
-    def _chapters(self, soup) -> None:
+    def _chapters(self, soup: BeautifulSoup) -> None:
         seen = set()
         for a in soup.find_all("a", href=True):
             u = urlparse(a["href"])
@@ -164,12 +171,13 @@ class MidnightRamblesCrawler(Crawler):
                 self.novel_url,
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         slug = urlparse(chapter.url).path.rstrip("/").split("/")[-1]
         data = self.get_json(
             f"{self.api}posts?slug={quote_plus(slug)}&_fields=content.rendered"
         )
         soup = self.make_soup(data[0]["content"]["rendered"]).body
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for el in soup.find_all(["p", "hr"]):
             text = el.get_text(" ", strip=True)
             if el.name == "hr" or (len(text) < 400 and NOISE.search(text)):

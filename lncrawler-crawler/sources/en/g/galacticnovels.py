@@ -13,6 +13,7 @@ alternative titles.
 
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.models import Chapter
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -33,7 +34,7 @@ _DASHES = re.compile(r"^[—–\-\s]*$")
 
 
 class GalacticNovelsCrawler(FictioneerTemplate):
-    base_url = ["https://galacticnovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://galacticnovels.com/"]
     language = "en"
 
     def download_chapter_body(self, chapter: Chapter) -> str:

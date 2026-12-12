@@ -13,6 +13,8 @@ translation source, not MTL.
 
 import logging
 import re
+from collections.abc import Iterable
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -42,11 +44,11 @@ _LANGUAGE_GENRES = {"chinese", "korean", "japanese", "english"}
 _NOVEL_PREFIX = re.compile(r"^[A-Z][A-Z.]*\s+(?=Chapter\b)")
 
 
-def _has_gravatar(tag: Tag, images: dict) -> bool:
+def _has_gravatar(tag: Tag, images: dict[str, Any]) -> bool:
     """True if the block shows a gravatar: the src, or the original URL of a stored image."""
     imgs = [tag] if tag.name == "img" else tag.find_all("img")
     for img in imgs:
-        src = img.get("src") or ""
+        src = str(img.get("src") or "")
         if "gravatar.com" in src or "gravatar.com" in images.get(
             src.rsplit("/", 1)[-1], ""
         ):
@@ -58,7 +60,7 @@ class TranslatinOtakuCrawler(MadaraTemplate):
     base_url = "https://translatinotaku.net/"
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         super().initialize()
@@ -74,12 +76,12 @@ class TranslatinOtakuCrawler(MadaraTemplate):
         super().read_novel_info()
         self.novel_edition = "Web Novel"
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         # The translator's author box is the last block: drop it and everything after.
         images = chapter.get("images") or {}
         dropping = False
 
-        def drop(text, tag):
+        def drop(text: str, tag: Tag):
             nonlocal dropping
             dropping = dropping or _has_gravatar(tag, images)
             return dropping
@@ -93,7 +95,7 @@ class TranslatinOtakuCrawler(MadaraTemplate):
             url=self.absolute_url(tag["href"]),
         )
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         genres = [
             g for g in super().parse_genres(soup) if g.lower() not in _LANGUAGE_GENRES
         ]
@@ -127,7 +129,7 @@ class TranslatinOtakuCrawler(MadaraTemplate):
             return self.cleaner.extract_contents(node)
         return ""
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results, seen = [], set()
         page = 1
         while len(results) < offset + limit:

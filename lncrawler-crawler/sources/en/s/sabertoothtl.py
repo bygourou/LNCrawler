@@ -17,6 +17,7 @@ empty.
 """
 
 import logging
+from typing import ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class SabertoothTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
-    base_url = ["https://sabertoothtl.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://sabertoothtl.com/"]
     language = "en"
     rest_story_catalog = True
     # card fallback reads the home page (see module docstring)
@@ -37,7 +38,7 @@ class SabertoothTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         try:
             return self._browse_rest_catalog(offset, limit)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning(
                 "REST story list unavailable (%s); reading the home-page cards", e
             )

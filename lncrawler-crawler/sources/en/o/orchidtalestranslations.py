@@ -19,11 +19,13 @@ skipped and counted, and translator notes stay in the body.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlparse
 
-from bs4 import NavigableString
+from bs4 import BeautifulSoup, NavigableString
 from slugify import slugify
 
+from lncrawl.models import Chapter
 from lncrawl.templates.wpcom_api import (
     WordPressComBlogTemplate,
     WordPressComCatalogMixin,
@@ -58,17 +60,20 @@ _WATERMARK = [
 ]
 
 
-def _lines(soup) -> list:
+def _lines(soup: BeautifulSoup) -> list[Any]:
     root = (
         soup.select_one("div.entry-content") or soup.select_one("article") or soup.body
     )
+    assert root is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
     return [l.strip() for l in root.get_text("\n", strip=True).split("\n") if l.strip()]
 
 
 class OrchidTalesTranslationsCrawler(
     WordPressComCatalogMixin, WordPressComBlogTemplate
 ):
-    base_url = ["https://orchidtalestranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://orchidtalestranslations.wordpress.com/"
+    ]
     language = "en"
     non_novel_re = _NON_NOVEL
     adult_re = _ADULT
@@ -77,19 +82,19 @@ class OrchidTalesTranslationsCrawler(
     category_fallback = True
     catalog_info = None
 
-    def _categories(self):
+    def _categories(self) -> list[Any]:
         cats = super()._categories()
         # A category that is the parent of another novel's category is an author bucket, not a novel.
         parents = {c.get("parent") for c in cats if c.get("parent")}
         return [c for c in cats if c.get("ID") not in parents]
 
-    def _raw_categories(self) -> list:
+    def _raw_categories(self) -> list[Any]:
         """Every category with posts, buckets included (cached)."""
         if getattr(self, "_raw_cache", None) is None:
             self._raw_cache = super()._categories()
         return self._raw_cache
 
-    def _bucket_children(self) -> dict[int, list]:
+    def _bucket_children(self) -> dict[int, list[Any]]:
         """Child novel names of each bucket category, keyed by the bucket's category ID."""
         if getattr(self, "_children_cache", None) is None:
             self._children_cache = {}
@@ -121,7 +126,7 @@ class OrchidTalesTranslationsCrawler(
             return f"category={quote(bucket['slug'], safe='')}"
         return term
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         html = getattr(self, "_bodies", {}).pop(chapter.url, "")
         if not html:
             return super().download_chapter_body(chapter)
@@ -165,10 +170,10 @@ class OrchidTalesTranslationsCrawler(
                 p.decompose()
         return self.cleaner.extract_contents(root)
 
-    def _page_for(self, cat: dict, pages: dict[str, str]) -> str | None:
+    def _page_for(self, cat: dict[str, Any], pages: dict[str, str]) -> str | None:
         return f"{self.home_url}category/{cat['slug']}/" if cat.get("slug") else None
 
-    def novel_key(self, post: dict) -> str | None:
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         cats = [
             c
             for c in (post.get("categories") or {}).values()
@@ -202,12 +207,12 @@ class OrchidTalesTranslationsCrawler(
             return
         try:
             soup = self.get_soup(page)
-        except Exception as e:  # metadata is optional
+        except Exception as e:  # metadata is optional  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("No series page for %s: %s", self.novel_url, e)
             return
         lines = _lines(soup)
         author, synopsis, syn_on = "", [], False
-        tags = []
+        tags: list[Any] = []
         for i, line in enumerate(lines):
             m = _AUTHOR.match(line)
             if m and not author:

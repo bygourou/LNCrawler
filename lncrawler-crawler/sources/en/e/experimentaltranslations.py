@@ -19,11 +19,13 @@ import logging
 import random
 import re
 import time
+from collections.abc import Generator
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urljoin, urlparse
 
-from bs4 import NavigableString, Tag
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -92,7 +94,7 @@ def _clean_space(text: str) -> str:
 
 
 class ExperimentalTranslationsCrawler(Crawler):
-    base_url = ["https://experimentaltranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://experimentaltranslations.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -107,12 +109,15 @@ class ExperimentalTranslationsCrawler(Crawler):
         """Section pages: the defaults plus the section links in the home nav."""
         urls = [urljoin(self.home_url, p) for p in _INDEX_PAGES]
         soup = self.get_soup(self.home_url)  # a failure aborts the build
-        time.sleep(random.uniform(1.0, 2.5))
+        time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
         for a in soup.select("a[href]"):
             url = self._internal(a.get("href"), self.home_url)
-            if url and _INDEX_SLUG_RE.match(urlparse(url).path.strip("/")):
-                if url not in urls:
-                    urls.append(url)
+            if (
+                url
+                and _INDEX_SLUG_RE.match(urlparse(url).path.strip("/"))
+                and url not in urls
+            ):
+                urls.append(url)
         return urls
 
     def _internal(self, href: str | None, page_url: str) -> str | None:
@@ -136,10 +141,10 @@ class ExperimentalTranslationsCrawler(Crawler):
         path = urlparse(url).path.strip("/")
         return bool(_INDEX_SLUG_RE.match(path)) and "/" not in path
 
-    def _content(self, soup) -> Tag | None:
+    def _content(self, soup: BeautifulSoup) -> Tag | None:
         return soup.select_one(".entry-content")
 
-    def _walk_toc(self, root: Tag, page_url: str):
+    def _walk_toc(self, root: Tag, page_url: str) -> Generator[Any]:
         """Yield ('volume', title) and ('chapter', url, text) in document order."""
         for node in root.descendants:
             if isinstance(node, NavigableString):
@@ -153,7 +158,7 @@ class ExperimentalTranslationsCrawler(Crawler):
                 if url and not self._is_index(url):
                     yield ("chapter", url, _clean_space(node.get_text(" ")))
 
-    def _landing_info(self, root: Tag, soup, page_url: str):
+    def _landing_info(self, root: Tag, soup: BeautifulSoup, page_url: str):
         """Title, author, alternative titles, synopsis, cover of a landing page."""
         title = ""
         # The page title sits in <main>, above the post content.
@@ -217,7 +222,7 @@ class ExperimentalTranslationsCrawler(Crawler):
         with no chapter link under them are dropped.
         """
         headings: list[str] = []
-        entries = []  # (heading index 1-based or 0, url, title)
+        entries: list[Any] = []  # (heading index 1-based or 0, url, title)
         seen = set()
         current = 0
         for item in self._walk_toc(root, page_url):
@@ -237,7 +242,7 @@ class ExperimentalTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _candidates(self, soup, index_url: str) -> list[str]:
+    def _candidates(self, soup: BeautifulSoup, index_url: str) -> list[str]:
         """Landing-page URLs linked from an index page (chapter, news and gallery posts removed)."""
         out: list[str] = []
         for a in soup.select("a[href]"):
@@ -257,7 +262,7 @@ class ExperimentalTranslationsCrawler(Crawler):
             out.append(url)
         return out
 
-    def _build_catalog(self) -> list[dict]:
+    def _build_catalog(self) -> list[dict[str, Any]]:
         candidates: list[str] = []
         for index_url in self._index_urls():
             try:
@@ -268,15 +273,15 @@ class ExperimentalTranslationsCrawler(Crawler):
             candidates += [
                 u for u in self._candidates(soup, index_url) if u not in candidates
             ]
-            time.sleep(random.uniform(1.0, 2.5))
+            time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
 
-        novels: list[dict] = []
+        novels: list[dict[str, Any]] = []
         failed = 0
         for url in candidates:
-            time.sleep(random.uniform(1.0, 2.5))
+            time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             try:
                 soup = self.get_soup(url)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Landing page %s failed: %s", url, e)
                 failed += 1
                 continue
@@ -305,7 +310,7 @@ class ExperimentalTranslationsCrawler(Crawler):
             raise LNException("No novel landing pages found on the index pages")
         return novels
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -319,7 +324,7 @@ class ExperimentalTranslationsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _record(self, rec: dict) -> SearchResult:
+    def _record(self, rec: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=rec["title"],
             url=rec["url"],
@@ -330,7 +335,7 @@ class ExperimentalTranslationsCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        results = []
+        results: list[Any] = []
         for rec in self._catalog():
             hay = " ".join(
                 [rec["title"], rec.get("author") or ""] + rec.get("alt", [])
@@ -390,8 +395,10 @@ class ExperimentalTranslationsCrawler(Crawler):
         # Share / like footer: cut from its first element to the end of the content.
         for s in root.find_all(string=re.compile(r"^\s*Share this:")):
             node = s.parent
+            assert node is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             while node.parent is not None and node.parent is not root:
                 node = node.parent
+                assert node is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             if node is root or node.parent is not root:
                 break
             for sib in list(node.find_next_siblings()):

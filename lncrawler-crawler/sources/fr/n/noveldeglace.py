@@ -14,6 +14,7 @@ as the chapter URL and as the body source.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -27,7 +28,7 @@ TOME_RE = re.compile(r"Tome\s*(\d+)", re.IGNORECASE)
 META_CATEGORIES = {"publication", "special", "test", "annonce"}
 
 
-def _is_meta_category(cat: dict) -> bool:
+def _is_meta_category(cat: dict[str, Any]) -> bool:
     name = unescape(cat.get("name") or "").strip().lower()
     slug = (cat.get("slug") or "").strip().lower()
     return name in META_CATEGORIES or slug in META_CATEGORIES
@@ -37,14 +38,14 @@ class NoveldeglaceCrawler(Crawler):
     base_url = "https://noveldeglace.com/"
     language = "fr"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     # -- helpers ------------------------------------------------------- #
 
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}roman/{slug}/"
 
-    def _fetch_categories(self, ids: list[int]) -> dict[int, dict]:
+    def _fetch_categories(self, ids: list[int]) -> dict[int, dict[str, Any]]:
         if not ids:
             return {}
         data = self.get_json(
@@ -200,8 +201,8 @@ class NoveldeglaceCrawler(Crawler):
 
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body, chapter):
-        # The box is removed by class (div.index), which the stored body no longer has.
+    def _migrate_v2(self, body: str, chapter: Chapter):
+        # The box is removed by class (div.index) -> None -> None, which the stored body no longer has.
         if "Table des mati" in body:
             return None
         return body

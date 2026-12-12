@@ -7,7 +7,10 @@ Catalog: /novels/ paginated (/novels/page/N/). Novel page lists every chapter in
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urljoin
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -34,7 +37,7 @@ def _chapter_no(url: str) -> float:
 
 
 class TSLilyArchiveCrawler(Crawler):
-    base_url = ["https://tslilyarchive.store/"]
+    base_url: ClassVar[str | list[str]] = ["https://tslilyarchive.store/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -43,14 +46,16 @@ class TSLilyArchiveCrawler(Crawler):
 
     # -- listing ------------------------------------------------------- #
 
-    def _novel_cards(self, soup) -> list[SearchResult]:
-        out = []
+    def _novel_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
+        out: list[SearchResult] = []
         for a in soup.select('a[href*="/novels/"]'):
             url = urljoin(self.home_url, a.get("href", ""))
             if not re.fullmatch(re.escape(self.home_url) + r"novels/[^/?#]+/", url):
                 continue
             img = a.find("img", alt=True)
-            title = (img["alt"] if img else "").strip() or a.get_text(" ", strip=True)
+            title = (str(img["alt"] if img else "")).strip() or a.get_text(
+                " ", strip=True
+            )
             if not title:
                 node = a
                 for _ in range(3):
@@ -73,7 +78,7 @@ class TSLilyArchiveCrawler(Crawler):
     def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache:
             return self._catalog_cache
-        seen = {}
+        seen: dict[str, Any] = {}
         for page in range(1, _MAX_PAGES + 1):
             url = f"{self.home_url}novels/" + (f"page/{page}/" if page > 1 else "")
             new = 0
@@ -98,7 +103,7 @@ class TSLilyArchiveCrawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}&post_type=novel")
-        seen = {}
+        seen: dict[str, Any] = {}
         for r in self._novel_cards(soup):
             seen.setdefault(r.url, r)
         return list(seen.values())[:50]
@@ -125,7 +130,7 @@ class TSLilyArchiveCrawler(Crawler):
 
         self.status = _status(getattr(soup.select_one(".status-seal"), "text", ""))
 
-        tags = []
+        tags: list[Any] = []
         for e in soup.select(".novel-tags a, .novel-tags span"):
             if "section-label" in (e.get("class") or []):
                 continue
@@ -156,7 +161,7 @@ class TSLilyArchiveCrawler(Crawler):
         if locked:
             logger.info("Skipped %d paid chapter(s) of %s", locked, self.novel_url)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         slug = chapter.url.rstrip("/").split("/")[-1]
         data = self.get_json(
             f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content"

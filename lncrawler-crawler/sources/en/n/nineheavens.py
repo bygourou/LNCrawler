@@ -10,7 +10,10 @@
 
 import logging
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LockedChapter
@@ -34,14 +37,14 @@ _WATERMARK_RE = re.compile(
 
 
 class NineHeavensCrawler(Crawler):
-    base_url = [SITE + "/"]
+    base_url: ClassVar[list[Any]] = [SITE + "/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _cards(self, soup) -> list[SearchResult]:
-        out = []
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
+        out: list[SearchResult] = []
         for card in soup.select("article.novel-card"):
             a = card.select_one("h3 a")
             if a is None:
@@ -83,7 +86,8 @@ class NineHeavensCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         base = self.novel_url.rstrip("/") + "/"
-        soup = self.get_soup(base)
+        soup = cast(Tag, self.get_soup(base))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.novel_title = soup.select_one("h1").get_text(strip=True)
         kv = {

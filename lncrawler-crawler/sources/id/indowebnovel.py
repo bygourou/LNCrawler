@@ -1,10 +1,11 @@
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import NavigableString
+from bs4 import NavigableString, Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 _WATERMARK_RE = re.compile(r"n[oô]velfire(?:\.net)?", re.IGNORECASE)
 
 
-def _strip_watermark(root) -> None:
+def _strip_watermark(root: Any) -> None:
     for text in root.find_all(string=_WATERMARK_RE):
         holder = text.parent
         remainder = _WATERMARK_RE.sub("", text).strip()
@@ -29,22 +30,27 @@ def _strip_watermark(root) -> None:
 class IndowebnovelCrawler(Crawler):
     base_url = "https://indowebnovel.id/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.home_url = "https://indowebnovel.id/"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={query}")
 
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("div.flexbox2-item"):
             a = item.select_one("a[href*='/series/']")
             if not a:
                 continue
             title_tag = item.select_one("div.flexbox2-title span")
-            title = a.get("title") or (
-                title_tag.get_text(strip=True) if title_tag else a.get_text(strip=True)
+            title = str(
+                a.get("title")
+                or (
+                    title_tag.get_text(strip=True)
+                    if title_tag
+                    else a.get_text(strip=True)
+                )
             )
             results.append(
                 SearchResult(
@@ -55,8 +61,8 @@ class IndowebnovelCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             query = "?s=&advanced-search=1&order=popular"
@@ -72,10 +78,13 @@ class IndowebnovelCrawler(Crawler):
                 if not a:
                     continue
                 title_tag = item.select_one("div.flexbox2-title span")
-                title = a.get("title") or (
-                    title_tag.get_text(strip=True)
-                    if title_tag
-                    else a.get_text(strip=True)
+                title = str(
+                    a.get("title")
+                    or (
+                        title_tag.get_text(strip=True)
+                        if title_tag
+                        else a.get_text(strip=True)
+                    )
                 )
                 results.append(
                     SearchResult(
@@ -94,7 +103,7 @@ class IndowebnovelCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         possible_title = soup.select_one("div.series-title")
-        assert possible_title, "No novel title"
+        assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         h2 = possible_title.select_one("h2")
         self.novel_title = (h2 or possible_title).get_text(strip=True)
         logger.info("Novel title: %s", self.novel_title)
@@ -143,7 +152,7 @@ class IndowebnovelCrawler(Crawler):
                 }
             )
 
-    def _chapter_title(self, link) -> str:
+    def _chapter_title(self, link: Tag) -> str:
         # The link holds "<series> – Chapter N <language>" and a date <span>.
         span = link.find("span") or link
         title = re.sub(r"\s+", " ", span.get_text(" ", strip=True)).strip()
@@ -154,7 +163,7 @@ class IndowebnovelCrawler(Crawler):
             )
         return title
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         content = soup.select_one("#content")
         if content is not None:
@@ -163,7 +172,7 @@ class IndowebnovelCrawler(Crawler):
         # Each <p> is already a paragraph: join them as-is (no <p> inside <p>).
         return "".join(str(p) for p in contents if p.text.strip())
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = self.make_soup(body)
         # The old body wrapped every <p> in a second <p>: keep the inner one.
         for inner in [p for p in soup.find_all("p") if p.parent.name == "p"]:

@@ -13,6 +13,7 @@ locked stays in browse: ``read_novel_info`` logs it and returns 0 chapters.
 
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.templates.blogger import BloggerKofiTemplate
@@ -26,7 +27,7 @@ _GATE_RE = re.compile(r"instant access to all chapters\b", re.IGNORECASE)
 
 
 class QuillOfChaosCrawler(BloggerKofiTemplate):
-    base_url = ["https://www.quillofchaos.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.quillofchaos.com/"]
     language = "en"
 
     def _scan_entry(self, content: str):

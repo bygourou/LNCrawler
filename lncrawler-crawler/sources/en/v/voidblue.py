@@ -9,6 +9,7 @@ title is only a badge, so it is removed.
 """
 
 import re
+from typing import ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -21,7 +22,7 @@ _LOCK_BADGE = re.compile(r"\s*🔒\s*")
 
 
 class VoidBlueCrawler(FictioneerTemplate):
-    base_url = ["https://voidblue.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://voidblue.com/"]
     language = "en"
     stories_path = ""
     # /page/N/ repeats the same 10 cards: the story list comes from the REST catalog

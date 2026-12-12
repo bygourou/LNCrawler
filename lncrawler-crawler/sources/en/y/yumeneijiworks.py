@@ -6,6 +6,7 @@ Bodies are plain ``.entry-content``. All free. Index posts are excluded by title
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urljoin
 
 from lncrawl.core.crawler import Crawler
@@ -22,7 +23,7 @@ _CREDIT = re.compile(r"^\W*This is translated by Yume Neiji\b", re.IGNORECASE)
 
 
 class YumeNeijiWorksCrawler(Crawler):
-    base_url = ["https://yumeneijiworks.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://yumeneijiworks.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -34,7 +35,7 @@ class YumeNeijiWorksCrawler(Crawler):
     def _catalog(self) -> list[SearchResult]:
         if not self._catalog_cache:
             soup = self.get_soup(f"{self.home_url}novels/")
-            seen = {}
+            seen: dict[str, Any] = {}
             for a in soup.select("a[href]"):
                 url = (
                     _ALIAS.sub(self.home_url, urljoin(self.home_url, a["href"]))
@@ -83,7 +84,7 @@ class YumeNeijiWorksCrawler(Crawler):
         if cover is not None and cover.get("src"):
             self.novel_cover = self.absolute_url(cover["src"])
 
-        paras = []
+        paras: list[Any] = []
         for p in body.select("p"):
             t = p.get_text(" ", strip=True)
             if (
@@ -119,7 +120,7 @@ class YumeNeijiWorksCrawler(Crawler):
                 )
             )
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         content = soup.select_one(".entry-content")
         if content is None:

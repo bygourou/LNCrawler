@@ -12,6 +12,7 @@ Discord and ad-free promo lines are removed from the body.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -45,7 +46,7 @@ def _key(text: str) -> str:
 
 
 class MattReadingCrawler(WPCategoryTemplate):
-    base_url = ["https://mattreadingtranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mattreadingtranslations.com/"]
     language = "en"
     has_mtl = False
     excluded_categories = WPCategoryTemplate.excluded_categories | {"novels"}
@@ -69,6 +70,7 @@ class MattReadingCrawler(WPCategoryTemplate):
         if self.locked_body_re.search(html[:3000]):
             raise LockedChapter(f"Locked chapter: {chapter.url}")
         body = self.make_soup(html).body
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         # the post repeats its chapter heading as the first paragraph
         paras = [p for p in body.find_all("p") if p.get_text(strip=True)]
         if paras and re.match(
@@ -84,7 +86,7 @@ class MattReadingCrawler(WPCategoryTemplate):
             p.decompose()
         return self.cleaner.extract_contents(body)
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         """Title, status, cover and synopsis; chapter titles lose the novel name."""
         name = None
         for ch in self.chapters:
@@ -121,7 +123,7 @@ class MattReadingCrawler(WPCategoryTemplate):
         if paras:
             self.novel_synopsis = "\n".join(paras)
 
-    def _list_entry(self, name: str) -> tuple | None:
+    def _list_entry(self, name: str) -> tuple[Any, ...] | None:
         """(novel page URL, status word) of the /novels/ entry titled ``name``."""
         wanted = _key(name)
         for a in self.get_soup(f"{self.home_url}novels/").select("a[href]"):

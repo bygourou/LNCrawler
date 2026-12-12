@@ -18,6 +18,7 @@ email). Credentials come from ``LNCRAWL_MZNOVELS_USERNAME`` /
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -41,7 +42,7 @@ _STATUS = {
 
 
 class MZNovelsCrawler(Crawler):
-    base_url = ["https://mznovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mznovels.com/"]
     language = "en"
     login_required = True
 
@@ -77,7 +78,7 @@ class MZNovelsCrawler(Crawler):
     # -- listings ------------------------------------------------------ #
 
     def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("a.search-result-title-link"):
             href = a.get("href")
             title = " ".join(a.get_text(" ").split())
@@ -95,7 +96,7 @@ class MZNovelsCrawler(Crawler):
                 f"{path}&page={page}" if "?" in path else f"{path}?page={page}"
             )
             # Each card is listed twice on a page (desktop and mobile block), so dedupe as we go.
-            fresh = []
+            fresh: list[Any] = []
             for c in self._cards(self.get_soup(url)):
                 if c.url not in seen:
                     seen.add(c.url)
@@ -123,7 +124,7 @@ class MZNovelsCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
-            self.novel_cover = cover["content"].strip()
+            self.novel_cover = str(cover["content"]).strip()
 
         author = soup.select_one("p.novel-author a")
         name = " ".join(author.get_text(" ").split()) if isinstance(author, Tag) else ""
@@ -145,14 +146,14 @@ class MZNovelsCrawler(Crawler):
             try:
                 genres = [str(g) for g in json.loads(m.group(1))]
             except ValueError:
-                genres = []
+                genres: list[Any] = []
         self.novel_tags = genres
         self.is_adult = "Adult" in genres
 
         self.chapters = self._chapters()
         logger.info("mznovels: %d chapters", len(self.chapters))
 
-    def _site_name(self, soup) -> str:
+    def _site_name(self, soup: BeautifulSoup) -> str:
         meta = soup.select_one('meta[property="og:site_name"]')
         return str(meta.get("content") or "").strip() if isinstance(meta, Tag) else ""
 

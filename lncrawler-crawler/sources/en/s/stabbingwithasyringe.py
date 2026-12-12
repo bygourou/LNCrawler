@@ -16,9 +16,13 @@ Translator credit lines are removed from each body.
 """
 
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
 from urllib.parse import urlparse, urlunparse
 
-from lncrawl.models import SearchResult, Volume
+from bs4 import BeautifulSoup
+
+from lncrawl.models import Chapter, SearchResult, Volume
 from lncrawl.templates.wpcom_html import WPComHTMLTemplate
 
 _SECTION = "stabbingwithasyringe-translated-works"
@@ -76,10 +80,10 @@ def _rank(ch) -> int:
 
 
 class StabbingWithASyringeCrawler(WPComHTMLTemplate):
-    base_url = ["https://stabbingwithasyringe.home.blog/"]
+    base_url: ClassVar[str | list[str]] = ["https://stabbingwithasyringe.home.blog/"]
     language = "en"
 
-    novel_index = [
+    novel_index: ClassVar[list[str]] = [
         "https://stabbingwithasyringe.home.blog/stabbingwithasyringe-translated-works/"
     ]
     novel_link_selector = "div.entry-content a[href]"
@@ -89,7 +93,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
     )
     body_selector = "div.entry-content"
 
-    def _own_novel_href(self, href, page_url):
+    def _own_novel_href(self, href: str | Sequence[str] | None, page_url: str) -> None:
         """A novel page: <section>/<novel>/ on this blog, canonical form. Not the index or a query link."""
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
@@ -100,17 +104,17 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             return None
         return _canonical(url).rstrip("/")
 
-    def _chapter_href(self, href, page_url):
+    def _chapter_href(self, href: str | Sequence[str] | None, page_url: str):
         url = super()._chapter_href(href, page_url)
         return _canonical(url) if url else None
 
-    def is_chapter(self, url, title):
+    def is_chapter(self, url: str, title: str):
         return (
             not _FULL_TEXT.search(urlparse(url).path)
             and title.strip().lower() != "full text"
         )
 
-    def _novel_links(self, soup, page_url):
+    def _novel_links(self, soup: BeautifulSoup, page_url: str):
         """Index links with titles from their link text. Image-only anchors have none, so the
         text is taken from all anchors of a novel; a novel with no text takes its own heading."""
         texts, order = {}, []
@@ -123,7 +127,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             text = " ".join(a.get_text(" ", strip=True).split())
             if text:
                 texts.setdefault(url, text)
-        found = []
+        found: list[Any] = []
         for url in order:
             title = texts.get(url)
             if not title:
@@ -145,11 +149,11 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             ]
         return self._novels
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [r for r in self._live_novels() if q in r.title.lower()][:50]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._live_novels()[offset : offset + limit]
 
     def read_novel_info(self) -> None:
@@ -159,7 +163,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             for ch in self.chapters
             if not _FULL_TEXT.search(ch.url) and not _NO_NUMBER.search(ch.url)
         ]
-        keyed = []
+        keyed: list[Any] = []
         for i, ch in enumerate(self.chapters):
             m = _VOLUME.search(ch.url)
             if m:
@@ -197,7 +201,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             if not m:
                 continue
             self.novel_author = m.group(1).strip()
-            blurb = []
+            blurb: list[Any] = []
             for para in paras[i + 1 :]:
                 if _BLURB_END.match(para):
                     break
@@ -205,7 +209,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             self.novel_synopsis = "\n".join(blurb)
             break
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         html = _NAV_P.sub("", _CREDIT_P.sub("", html))
         return _CREDIT_SENTENCE.sub("", html)

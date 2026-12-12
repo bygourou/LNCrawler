@@ -14,6 +14,7 @@ posted in several editions under a label, its newest post is kept.
 
 import re
 import unicodedata
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -49,7 +50,7 @@ def _field(flat: str, name: str, stop: str) -> str | None:
 
 
 class PolterGlastCrawler(BloggerLabelTemplate):
-    base_url = ["https://polterglast.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://polterglast.blogspot.com/"]
     language = "en"
     require_novel_page = True
     excluded_label_re = _NON_NOVEL
@@ -69,7 +70,7 @@ class PolterGlastCrawler(BloggerLabelTemplate):
         return super()._clean_page_title(_FORMAT_TAG.sub("", title or ""))
 
     def novel_page_slug(
-        self, label: str, entries: list[dict] | None = None
+        self, label: str, entries: list[dict[str, Any]] | None = None
     ) -> str | None:
         return self._named_page(label) or super().novel_page_slug(label, entries)
 
@@ -100,7 +101,7 @@ class PolterGlastCrawler(BloggerLabelTemplate):
             chapter.title = _chapter_title(chapter.title)
         # One chapter number is posted once per edition: keep the newest post
         # of each (feed order is oldest first).
-        newest = {}
+        newest: dict[str, Any] = {}
         for chapter in self.chapters:
             newest[_chapter_key(chapter.title) or chapter.url] = chapter
         self.chapters = [

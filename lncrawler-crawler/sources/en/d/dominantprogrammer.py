@@ -13,11 +13,12 @@ Series Status, Translator and Genre (Fetish/Tags); its "Summary" row is the syno
 
 import html
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from bs4 import Tag
 
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 _SITE = "dominantprogrammer.wordpress.com"
@@ -45,7 +46,7 @@ def _cell_text(el: Tag | None) -> str:
 
 
 class DominantProgrammerCrawler(WordPressComBlogTemplate):
-    base_url = ["https://dominantprogrammer.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dominantprogrammer.wordpress.com/"]
     language = "en"
 
     def _categories(self):
@@ -53,7 +54,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
         return self.get_json(url).get("categories") or []
 
     @staticmethod
-    def _is_novel(cat: dict) -> bool:
+    def _is_novel(cat: dict[str, Any]) -> bool:
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
@@ -66,7 +67,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
         ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         # The category slug: the base class matches it against the novel URL.
         cats = [c for c in (post.get("categories") or {}).values() if self._is_novel(c)]
         if not cats:
@@ -77,7 +78,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
                 return unquote(c["slug"])
         return unquote(cats[0]["slug"])
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)
         root = self.make_soup(body).body if body else None
         if root is None:
@@ -99,7 +100,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
             strings[-1].replace_with(_NAV_END.sub("", strings[-1], count=1))
         return "".join(str(el) for el in root.contents)
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = [
             c
             for c in self._categories()
@@ -196,7 +197,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
                 td = nxt.find("td") if nxt else None
                 lines = td.get_text("\n").split("\n") if td else []
             else:
-                lines = []
+                lines: list[Any] = []
                 for sib in el.find_next_siblings():
                     if sib.name in ("h1", "h2", "h3", "h4", "table", "hr", "figure"):
                         break

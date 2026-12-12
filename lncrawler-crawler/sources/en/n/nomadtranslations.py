@@ -12,6 +12,7 @@ page's body is the article content.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -44,7 +45,7 @@ def _status(word: str) -> NovelStatus:
 
 
 class NomadTranslationsCrawler(Crawler):
-    base_url = ["https://nomad-translations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://nomad-translations.com/"]
     language = "en"
     has_mtl = False
 
@@ -89,7 +90,7 @@ class NomadTranslationsCrawler(Crawler):
                     out[full] = title
             if len(out) == before:
                 break
-        rows = []
+        rows: list[SearchResult] = []
         for url, title in out.items():
             if not title:
                 title = url.rstrip("/").split("/")[-1].replace("-", " ").title()
@@ -138,7 +139,7 @@ class NomadTranslationsCrawler(Crawler):
         try:
             posts = self.get_json(f"{_API}/posts?slug={slug}&_fields=categories")
             cats = self.get_json(f"{_API}/categories?per_page=100&_fields=id,name")
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return NovelStatus.unknown  # the bucket is optional
         names = {c["id"]: c["name"] for c in cats}
         for cid in posts[0]["categories"] if posts else []:
@@ -147,8 +148,8 @@ class NomadTranslationsCrawler(Crawler):
                 return status
         return NovelStatus.unknown
 
-    def _synopsis(self, content) -> str:
-        parts = []
+    def _synopsis(self, content: Any) -> str:
+        parts: list[Any] = []
         for el in content.find_all(["p", "h3"]):
             if el.name == "h3":
                 break
@@ -157,7 +158,7 @@ class NomadTranslationsCrawler(Crawler):
                 parts.append(t)
         return "\n".join(parts[:8])
 
-    def _chapters_from(self, content, novel_url: str) -> None:
+    def _chapters_from(self, content: Any, novel_url: str) -> None:
         host = urlparse(novel_url).netloc
         base = urlparse(novel_url).path.rstrip("/") + "/"
         titles: dict[str, str] = {}

@@ -1,5 +1,7 @@
 import logging
 import re
+from collections.abc import Iterable
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, NavigableString, Tag
@@ -21,7 +23,7 @@ def _strip_nav(body: str) -> str:
 class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
     base_url = "https://snowycodex.com/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update(
@@ -38,10 +40,10 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
             }
         )
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.base_url[0]}/novels/")
         query = query.lower()
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("a[href]"):
             title = a.text.strip()
             path = urlparse(a["href"]).path
@@ -53,9 +55,9 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
                 results.append({"title": title, "url": self.absolute_url(a["href"])})
         return results[:10]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels/")
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             title = a.text.strip()
@@ -75,10 +77,10 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
     def parse_chapter_body(self, tag: Tag) -> str:
         return _strip_nav(super().parse_chapter_body(tag))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return _strip_nav(body)
 
-    def get_novel_soup(self):
+    def get_novel_soup(self) -> BeautifulSoup:
         # Keep the novel page soup so read_novel_info can read the status from it.
         self._novel_soup = super().get_novel_soup()
         return self._novel_soup
@@ -107,7 +109,7 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".entry-content h2")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.text.strip()
 
     def parse_summary(self, soup: BeautifulSoup) -> str:
@@ -115,7 +117,7 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
         label = soup.find("strong", string=re.compile(r"^\s*Summary:"))
         if not isinstance(label, Tag) or not isinstance(label.parent, Tag):
             return ""
-        paragraphs = []
+        paragraphs: list[Any] = []
         inline = " ".join(
             node.get_text(" ", strip=True)
             if isinstance(node, Tag)
@@ -144,18 +146,18 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".entry-content img")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if tag.has_attr("data-src"):
             return self.absolute_url(tag["data-src"])
         elif tag.has_attr("src"):
             return self.absolute_url(tag["src"])
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         tag = soup.find("strong", string="Author:")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         yield tag.next_sibling.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         tag = soup.find("strong", string=re.compile(r"^Tags"))
         if not isinstance(tag, Tag) or not isinstance(tag.parent, Tag):
             return
@@ -164,7 +166,7 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
             if part.strip():
                 yield part.strip()
 
-    def select_chapter_tags(self, soup: BeautifulSoup):
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Iterable[Tag]:
         yield from soup.select(".entry-content a[href*='/chapter']")
 
     def parse_chapter_item(self, tag: Tag, id: int) -> Chapter:

@@ -10,6 +10,7 @@
 import html
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -21,10 +22,13 @@ MAX_BROWSE_PAGES = 50
 
 
 class JpXs123Crawler(Crawler):
-    base_url = ["https://jpxs123.cc/", "https://jpxs123.top/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://jpxs123.cc/",
+        "https://jpxs123.top/",
+    ]
     language = "zh"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.submit_form_for_soup(
             self.absolute_url("/e/search/indexsearch.php"),
             data={
@@ -35,7 +39,7 @@ class JpXs123Crawler(Crawler):
             headers={"Referer": self.home_url},
             encoding=ENCODING,
         )
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for h3 in soup.select(".bk_right h3"):
             a = h3.select_one("a[href]")
@@ -57,8 +61,8 @@ class JpXs123Crawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= MAX_BROWSE_PAGES:
@@ -112,7 +116,7 @@ class JpXs123Crawler(Crawler):
         if cover and cover.get("src"):
             self.novel_cover = self.absolute_url(cover["src"])
 
-        tags = []
+        tags: list[Any] = []
         crumbs = soup.select(".readTop a[href]")
         if len(crumbs) >= 2:
             tags.append(crumbs[1].get_text(strip=True))
@@ -124,7 +128,7 @@ class JpXs123Crawler(Crawler):
                 for line in intro.get_text("\n", strip=True).split("\n")
                 if line.strip()
             ]
-            synopsis_lines = []
+            synopsis_lines: list[Any] = []
             # Some pages have no "简介：" label: the untagged lines are the blurb.
             has_label = any(line.startswith("简介：") for line in lines)
             in_synopsis = not has_label
@@ -179,7 +183,7 @@ class JpXs123Crawler(Crawler):
             )
         logger.info("Found %d chapters", len(self.chapters))
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"], encoding=ENCODING)
         contents = soup.select_one(".read_chapterDetail")
         if contents is None:

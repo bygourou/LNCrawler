@@ -6,6 +6,7 @@ include the category's first or last post. Categories with no novel page keep th
 """
 
 import re
+from typing import Any, ClassVar
 
 from lncrawl.models import SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -13,22 +14,22 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 _POST_LINK = re.compile(r"https://akatsukitranslations\.com/([a-z0-9-]+)/")
 
 
-def _slugs(page: dict) -> set:
+def _slugs(page: dict[str, Any]) -> set[Any]:
     return set(_POST_LINK.findall(page["content"]["rendered"]))
 
 
 class AkatsukiCrawler(WPCategoryTemplate):
-    base_url = ["https://akatsukitranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://akatsukitranslations.com/"]
     language = "en"
     excluded_categories = WPCategoryTemplate.excluded_categories | {"update"}
 
     def initialize(self) -> None:
         super().initialize()
-        self._pages: list[dict] | None = None
-        self._by_cat: dict[int, dict | None] = {}
+        self._pages: list[dict[str, Any]] | None = None
+        self._by_cat: dict[int, dict[str, Any] | None] = {}
         self._catalog: list[SearchResult] | None = None
 
-    def _novel_pages(self) -> list[dict]:
+    def _novel_pages(self) -> list[dict[str, Any]]:
         if self._pages is None:
             data = self.get_json(
                 f"{self.api}pages?per_page=100&_fields=slug,title,content.rendered"
@@ -36,7 +37,7 @@ class AkatsukiCrawler(WPCategoryTemplate):
             self._pages = [p for p in data or [] if _slugs(p)]
         return self._pages
 
-    def _novel_page(self, cat_id: int) -> dict | None:
+    def _novel_page(self, cat_id: int) -> dict[str, Any] | None:
         if cat_id not in self._by_cat:
             found = None
             for order in ("asc", "desc"):
@@ -55,7 +56,7 @@ class AkatsukiCrawler(WPCategoryTemplate):
             self._by_cat[cat_id] = found
         return self._by_cat[cat_id]
 
-    def _named(self, cat: dict) -> dict:
+    def _named(self, cat: dict[str, Any]) -> dict[str, Any]:
         page = self._novel_page(cat["id"])
         if page:
             cat["name"] = page["title"]["rendered"]
@@ -74,10 +75,10 @@ class AkatsukiCrawler(WPCategoryTemplate):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._results()[offset : offset + limit]
 
-    def novel_category(self) -> dict:
+    def novel_category(self) -> dict[str, Any]:
         return self._named(super().novel_category())
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         page = self._novel_page(cat["id"])
         if not page:
             return

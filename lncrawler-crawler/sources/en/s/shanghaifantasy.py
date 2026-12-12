@@ -11,7 +11,10 @@
 
 import logging
 from html import unescape
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -29,7 +32,7 @@ _STATUS = {
 
 
 class ShanghaiFantasyCrawler(Crawler):
-    base_url = ["https://shanghaifantasy.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://shanghaifantasy.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -40,12 +43,12 @@ class ShanghaiFantasyCrawler(Crawler):
     def api(self) -> str:
         return f"{self.home_url}wp-json/fiction/v1/"
 
-    def _novels(self, page: int, query: str = "") -> list:
+    def _novels(self, page: int, query: str = "") -> list[Any]:
         q = f"&query={quote_plus(query)}" if query else ""
         data = self.get_json(f"{self.api}novels/?page={page}{q}")
         return data if isinstance(data, list) else []
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=unescape(n.get("title", "")).strip(),
             url=n.get("permalink", ""),
@@ -53,8 +56,8 @@ class ShanghaiFantasyCrawler(Crawler):
             cover=n.get("novelImage") or None,
         )
 
-    def search_novel(self, query: str) -> list:
-        out = []
+    def search_novel(self, query: str) -> list[Any]:
+        out: list[Any] = []
         for page in range(1, 6):
             items = self._novels(page, query)
             out += [self._result(n) for n in items]
@@ -62,10 +65,10 @@ class ShanghaiFantasyCrawler(Crawler):
                 break
         return out[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> list:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[Any]:
         first = offset // _PAGE_SIZE + 1
         last = min((offset + limit - 1) // _PAGE_SIZE + 1, first + 9)
-        items = []
+        items: list[Any] = []
         for page in range(first, last + 1):
             got = self._novels(page)
             items += got
@@ -76,7 +79,7 @@ class ShanghaiFantasyCrawler(Crawler):
 
     # -- novel --------------------------------------------------------- #
 
-    def _field(self, soup, label: str) -> str:
+    def _field(self, soup: BeautifulSoup, label: str) -> str:
         """Value of an info-grid row ``<p><span class="font-bold">Label: </span>value</p>``."""
         for span in soup.select("p > span.font-bold"):
             if span.get_text(strip=True).rstrip(":").strip() == label:
@@ -85,7 +88,8 @@ class ShanghaiFantasyCrawler(Crawler):
         return ""
 
     def read_novel_info(self) -> None:
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         chapter_list = soup.select_one("#chapterList")
         if not chapter_list or not chapter_list.get("data-cat"):
             raise LNException(f"No chapter list on {self.novel_url}")
@@ -117,7 +121,7 @@ class ShanghaiFantasyCrawler(Crawler):
         syn = soup.select_one('div[x-show*="Synopsis"]')
         self.novel_synopsis = syn.get_text("\n", strip=True) if syn else ""
 
-        rows = []
+        rows: list[Any] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}chapters?category={cat}&order=asc&page={page}&per_page=100"

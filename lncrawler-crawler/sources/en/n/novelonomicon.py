@@ -17,6 +17,7 @@ galleries and other non-chapter posts are not.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -46,7 +47,7 @@ _STATUS_MAP = {
 
 
 class NovelonomiconCrawler(Crawler):
-    base_url = ["https://novelonomicon.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelonomicon.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -55,8 +56,8 @@ class NovelonomiconCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _fetch_categories(self, query: str) -> list[dict]:
-        cats: list[dict] = []
+    def _fetch_categories(self, query: str) -> list[dict[str, Any]]:
+        cats: list[dict[str, Any]] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -71,8 +72,8 @@ class NovelonomiconCrawler(Crawler):
             page += 1
         return cats
 
-    def _fetch_posts(self, category_id: int) -> list[dict]:
-        posts: list[dict] = []
+    def _fetch_posts(self, category_id: int) -> list[dict[str, Any]]:
+        posts: list[dict[str, Any]] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -106,7 +107,7 @@ class NovelonomiconCrawler(Crawler):
             return None
         return title or slug.replace("-", " ").title()
 
-    def _to_results(self, cats: list[dict]) -> list[SearchResult]:
+    def _to_results(self, cats: list[dict[str, Any]]) -> list[SearchResult]:
         return [
             SearchResult(
                 title=unescape(c["name"]).strip(),
@@ -215,9 +216,9 @@ class NovelonomiconCrawler(Crawler):
         tags = [a.get_text(" ", strip=True) for a in soup.select(".ag-novel-home-tag")]
         self.novel_tags = list(dict.fromkeys(t for t in tags if t))
 
-        listed = []
+        listed: list[Any] = []
         for card in soup.select("a.ag-novel-chapter-card[href]"):
-            href = card["href"].split("#")[0]
+            href = str(card["href"]).split("#")[0]
             if self._chapter_label(href, card.get("title") or "") is not None:
                 listed.append(href)
         return list(dict.fromkeys(listed))

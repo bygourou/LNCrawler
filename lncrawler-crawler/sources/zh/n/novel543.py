@@ -25,6 +25,7 @@ import random
 import re
 import time
 from datetime import timedelta
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from bs4 import Tag
@@ -50,7 +51,7 @@ class Novel543Crawler(Crawler):
     base_url = "https://www.novel543.com/"
     language = "zh"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     # -- helpers ------------------------------------------------------- #
 
@@ -66,8 +67,8 @@ class Novel543Crawler(Crawler):
         return m.group(1) if m else None
 
     @staticmethod
-    def _cards(soup: Tag) -> list[dict]:
-        out: list[dict] = []
+    def _cards(soup: Tag) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
         for li in soup.select("li.media"):
             a = li.select_one("h3 a[href]")
             if not isinstance(a, Tag):
@@ -101,7 +102,7 @@ class Novel543Crawler(Crawler):
         # a Cloudflare layer and bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "novel543_listings",
             self._download_catalog,
@@ -110,16 +111,16 @@ class Novel543Crawler(Crawler):
             build=build,
         )
 
-    def _download_catalog(self) -> list[dict]:
+    def _download_catalog(self) -> list[dict[str, Any]]:
         """Walk the ongoing and completed listings, one page at a time.
 
         Raises on a challenge page so a partial catalog is never cached.
         """
-        entries: dict[str, dict] = {}
+        entries: dict[str, dict[str, Any]] = {}
         for end, status in (("1", "ongoing"), ("2", "completed")):
             for page in range(1, _MAX_LIST_PAGES + 1):
                 if page > 1:
-                    time.sleep(random.uniform(1.0, 2.5))
+                    time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
                 soup = self._page(f"{_BASE}/bookstack/?end={end}&page={page}")
                 cards = self._cards(soup)
                 if not cards:
@@ -183,7 +184,7 @@ class Novel543Crawler(Crawler):
         seen = set()
         for page in range(1, pages_needed + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             soup = self._page(f"{_BASE}/bookstack/?page={page}")
             cards = self._cards(soup)
             fresh = [c for c in cards if c["id"] not in seen]
@@ -228,7 +229,7 @@ class Novel543Crawler(Crawler):
             if lines:
                 self.novel_synopsis = "\n".join(lines)
 
-        tags = []
+        tags: list[Any] = []
         for a in soup.select("p.meta a[href^='/bookstack/?cid=']"):
             name = a.get_text(strip=True)
             if name and name not in tags:
@@ -258,7 +259,7 @@ class Novel543Crawler(Crawler):
             ".chaplist a[href]"
         )
         seen = set()
-        found = []
+        found: list[Any] = []
         for a in links:
             url = self.absolute_url(a["href"], book_url)
             m = _CHAPTER_NUM.search(url)
@@ -332,7 +333,7 @@ class Novel543Crawler(Crawler):
                 banner.decompose()
         return self.cleaner.extract_contents(container)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return re.sub(
             r"<p>(.*?)</p>",
             lambda m: (

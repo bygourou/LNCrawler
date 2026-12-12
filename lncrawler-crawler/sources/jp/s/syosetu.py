@@ -1,11 +1,12 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
 from urllib.parse import quote_plus
 
-from bs4 import element
+from bs4 import element, Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
+from typing import cast
 
 logger = logging.getLogger(__name__)
 search_url = "https://yomou.syosetu.com/search.php?word=%s"
@@ -18,11 +19,11 @@ class SyosetuCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(2)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(search_url % quote_plus(query))
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".searchkekka_box"):
-            a = tab.select_one(".novel_h a")
+            a = cast(Tag, tab.select_one(".novel_h a"))
             latest = (
                 tab.select_one(".left").get_text(separator=" ").strip()
             )  # e.g.: 連載中 (全604部分)
@@ -33,13 +34,13 @@ class SyosetuCrawler(Crawler):
                 {
                     "title": a.text.strip(),
                     "url": self.absolute_url(a["href"]),
-                    "info": "{} | {}".format(latest, votes),
+                    "info": f"{latest} | {votes}",
                 }
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(
@@ -64,7 +65,8 @@ class SyosetuCrawler(Crawler):
     def read_novel_info(self) -> None:
         self.novel_edition = "Web Novel"
         self.init_parser("lxml")
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.novel_title = soup.select_one(".p-novel__title").text.strip()
         logger.debug("Novel title: %s", self.novel_title)
@@ -91,7 +93,7 @@ class SyosetuCrawler(Crawler):
         # Syosetu calls parts "chapters"
         pager_last = soup.select_one(".c-pager__item--last")
         if pager_last and "href" in pager_last.attrs:
-            page_num = int(pager_last["href"].split("=")[-1])
+            page_num = int(str(pager_last["href"]).split("=")[-1])
             calls = [
                 (self.get_soup, f"{self.novel_url}?p={x}")
                 for x in range(1, page_num + 1)
@@ -157,7 +159,7 @@ class SyosetuCrawler(Crawler):
             for chapter in self.chapters:
                 chapter["volume"] = 1
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".p-novel__body")
         contents = self.cleaner.extract_contents(contents)

@@ -14,6 +14,7 @@ the novel.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
 from lncrawl.core.exeptions import LNException
@@ -50,7 +51,7 @@ _SYNOPSIS_END = re.compile(
 
 
 class HowDeadHowDeadCrawler(BloggerLabelTemplate):
-    base_url = ["https://howdeadhowdead.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://howdeadhowdead.blogspot.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -70,7 +71,7 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _chapter_links(self, root) -> list[tuple[str, str]]:
+    def _chapter_links(self, root: Any) -> list[tuple[str, str]]:
         """(absolute url, link text) of the chapter pages linked from ``root``,
         in document order, without duplicates or site navigation."""
         host = urlsplit(self.home_url).netloc.removeprefix("www.")
@@ -96,9 +97,9 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
             out.append((url, text or slug[:-5]))
         return out
 
-    def _index_posts(self) -> list[dict]:
+    def _index_posts(self) -> list[dict[str, Any]]:
         """Blog posts whose body is a chapter index (feed order, newest first)."""
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -117,7 +118,7 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
                 "Stopped after %d feed pages: later posts not read", _MAX_PAGES
             )
 
-        indexes = []
+        indexes: list[Any] = []
         for e in posts:
             html = e.get("content", {}).get("$t", "")
             if len(self._chapter_links(self.make_soup(html))) >= MIN_CHAPTER_LINKS:
@@ -125,7 +126,7 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
         return indexes
 
     @staticmethod
-    def _post_url(entry: dict) -> str | None:
+    def _post_url(entry: dict[str, Any]) -> str | None:
         for link in entry.get("link", []):
             if link.get("rel") == "alternate":
                 return link.get("href")
@@ -149,7 +150,7 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
         return self._catalog()[offset : offset + limit]
 
     def _catalog(self) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         for e in self._index_posts():
             url = self._post_url(e)
             if not url:

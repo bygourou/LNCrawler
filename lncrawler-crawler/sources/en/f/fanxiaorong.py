@@ -10,6 +10,7 @@ raised as locked and skipped.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from slugify import slugify
@@ -48,27 +49,27 @@ _TAGS_END = re.compile(r"\[([^\[\]]*,[^\[\]]*)\]\s*$")
 
 
 class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://fanxiaorong.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://fanxiaorong.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not self.non_novel_re.match(c.get("slug", "")):
                 return unescape(c["name"]).strip()
         return None
 
-    def _page_for(self, cat, pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages) -> str:
         """Every novel category is read by its category URL (the posts), not by its menu page."""
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def _chapter_link(self, html: str):
+    def _chapter_link(self, html: str) -> None:
         """The chapter page an announcement post links to, or None for a non-chapter post."""
         if not html:
             return None
         host = urlparse(self.home_url).netloc
         for a in self.make_soup(html).select("a[href]"):
-            href = a["href"].split("#")[0]
+            href = str(a["href"]).split("#")[0]
             if urlparse(href).netloc == host and _CHAPTER_HREF.search(href):
                 return href
         return None
@@ -112,7 +113,9 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         key = _key(self.novel_title)
         for img in soup.select("img[alt][src]"):
             if _key(img["alt"]) == key:
-                self.novel_cover = self.absolute_url(img["src"].split("?")[0], page)
+                self.novel_cover = self.absolute_url(
+                    str(img["src"]).split("?")[0], page
+                )
                 break
         body = soup.select_one("div.entry-content") or soup.select_one("article")
         text = " ".join(body.get_text(" ", strip=True).split()) if body else ""

@@ -1,12 +1,16 @@
 import html
 import logging
 import re
+from itertools import pairwise
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -16,20 +20,20 @@ crypt = "rhbndjzvqkiexcwsfpogytumalVUQXWSAZKBJNTLEDGIRHCPFOMY"
 decrypt_table = dict(zip(clear, crypt))
 
 
-def decrypt_string(crypted_string):
-    return "".join((decrypt_table.get(c, c) for c in list(crypted_string)))
+def decrypt_string(crypted_string) -> str:
+    return "".join(decrypt_table.get(c, c) for c in list(crypted_string))
 
 
 class SecondLifeTransCrawler(Crawler):
     base_url = "https://secondlifetranslations.com/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         # The "Support <translator> on Ko-fi" call-to-action block at the end of some chapters.
         self.cleaner.bad_css.update([".jmbl-disclaimer", ".wp-block-buttons"])
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(
             f"{self.base_url[0]}/wp-json/wp/v2/novel"
             f"?search={quote_plus(query)}&per_page=10"
@@ -38,8 +42,8 @@ class SecondLifeTransCrawler(Crawler):
             {"title": item["title"]["rendered"], "url": item["link"]} for item in data
         ]
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             data = self.get_json(
@@ -60,7 +64,9 @@ class SecondLifeTransCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        self.novel_title = soup.select_one('meta[property="og:title"]')["content"]
+        self.novel_title = cast(Tag, soup.select_one('meta[property="og:title"]'))[
+            "content"
+        ]
 
         possible_cover = soup.select_one('meta[property="og:image"]')
         if possible_cover:
@@ -81,11 +87,11 @@ class SecondLifeTransCrawler(Crawler):
         self.is_adult = "Adult" in self.novel_tags
 
         # "Label:" lines followed by their value, e.g. "Translation Status:" / "Ongoing".
-        lines = []
+        lines: list[Any] = []
         if novelcontent:
             lines = novelcontent.get_text("\n", strip=True).split("\n")
-        fields = {}
-        for label, value in zip(lines, lines[1:]):
+        fields: dict[str, Any] = {}
+        for label, value in pairwise(lines):
             if label.endswith(":") and not value.endswith(":"):
                 fields.setdefault(label[:-1].lower(), value)
 
@@ -101,7 +107,7 @@ class SecondLifeTransCrawler(Crawler):
         # sometimes the translator's note; only the blurb paragraphs are kept.
         summary = soup.select_one("div.novel-entry-content")
         if summary:
-            paragraphs = []
+            paragraphs: list[Any] = []
             for p in summary.find_all("p"):
                 text = p.get_text(" ", strip=True)
                 if (
@@ -129,15 +135,15 @@ class SecondLifeTransCrawler(Crawler):
                     }
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
-        contents = soup.select_one(".entry-content.clr")
+        contents = cast(Tag, soup.select_one(".entry-content.clr"))
         for span in contents.select("span.jmbl"):
             span.string = decrypt_string(span.text)
 
         return self.cleaner.extract_contents(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return body_migrations.drop_matching(
             body, r"^Support .{1,40} on Ko-fi$", max_length=60
         )

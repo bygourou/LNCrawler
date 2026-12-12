@@ -11,6 +11,7 @@ illustration and manga pages are not chapters and are left out.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -45,7 +46,7 @@ def _status(label: str) -> NovelStatus:
 
 
 class BakapervertCrawler(Crawler):
-    base_url = ["https://bakapervert.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://bakapervert.wordpress.com/"]
     language = "en"
     has_mtl = False
 
@@ -71,7 +72,7 @@ class BakapervertCrawler(Crawler):
                 continue
             for a in group.select("ul.sub-menu a[href]"):
                 title = " ".join(a.get_text(" ", strip=True).split())
-                url = a["href"].split("?")[0].split("#")[0]
+                url = str(a["href"]).split("?")[0].split("#")[0]
                 if not title or re.match(r"^\[.*\]$", title) or url in seen:
                     continue
                 seen.add(url)
@@ -125,8 +126,8 @@ class BakapervertCrawler(Crawler):
         self.novel_synopsis = self._synopsis(content)
         self._chapters_from(content, url)
 
-    def _synopsis(self, content) -> str:
-        parts = []
+    def _synopsis(self, content: Any) -> str:
+        parts: list[Any] = []
         for el in content.find_all(["h2", "p"]):
             if el.name == "h2" and parts:
                 break
@@ -141,7 +142,7 @@ class BakapervertCrawler(Crawler):
                 parts.append(t)
         return "\n".join(parts[:4])
 
-    def _chapters_from(self, content, novel_url: str) -> None:
+    def _chapters_from(self, content: Any, novel_url: str) -> None:
         host = urlparse(self.home_url).netloc
         novel_path = urlparse(novel_url).path.rstrip("/")
         index: dict[str, int] = {}

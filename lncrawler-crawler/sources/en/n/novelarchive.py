@@ -14,6 +14,7 @@ download challenge.
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -32,7 +33,7 @@ _STATUSES = {
 
 
 class NovelArchiveCrawler(Crawler):
-    base_url = ["https://novelarchive.cc/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelarchive.cc/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -56,7 +57,7 @@ class NovelArchiveCrawler(Crawler):
             return match.group(1)
         return parsed.path.rsplit("/", 1)[-1]
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         info = " | ".join(
             str(value)
             for value in (item.get("author"), item.get("release_status"))
@@ -130,7 +131,7 @@ class NovelArchiveCrawler(Crawler):
 
         names = novel.get("chapter_names")
         if not isinstance(names, list):
-            names = []
+            names: list[Any] = []
         try:
             total = int(novel.get("total_chapters") or 0)
         except TypeError, ValueError:

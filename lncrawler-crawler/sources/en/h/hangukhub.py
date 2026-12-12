@@ -16,6 +16,7 @@ Next.js App Router (RSC):
 import logging
 import re
 from datetime import UTC, datetime
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -45,7 +46,7 @@ def _iso(value: str | None) -> datetime | None:
         return None
 
 
-def _is_locked(chapter: dict, now: datetime) -> bool:
+def _is_locked(chapter: dict[str, Any], now: datetime) -> bool:
     gating = chapter.get("patreonGating")
     if not isinstance(gating, dict) or not gating.get("isEnabled"):
         return bool(chapter.get("isPremium"))
@@ -54,7 +55,7 @@ def _is_locked(chapter: dict, now: datetime) -> bool:
 
 
 class HangukHubCrawler(Crawler):
-    base_url = ["https://hangukhub.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hangukhub.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -62,14 +63,14 @@ class HangukHubCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _novels(self) -> list[dict]:
+    def _novels(self) -> list[dict[str, Any]]:
         page = self.get_response(f"{_SITE}/series").text
         novels = rsc_value(rsc_payload(page), '"novels":[')
         if not isinstance(novels, list):
             raise LNException("Catalog payload not found on /series")
         return [n for n in novels if isinstance(n, dict) and n.get("slug")]
 
-    def _result(self, novel: dict) -> SearchResult:
+    def _result(self, novel: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(novel.get("title") or "").strip(),
             url=f"{_SITE}/series/{novel['slug']}",
@@ -148,8 +149,8 @@ class HangukHubCrawler(Crawler):
                 )
             )
 
-    def _chapter_rows(self, slug: str) -> list[dict]:
-        rows: list[dict] = []
+    def _chapter_rows(self, slug: str) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
         seen = set()
         total = None
         for page in range(1, _MAX_CHAPTER_PAGES + 1):
@@ -179,7 +180,7 @@ class HangukHubCrawler(Crawler):
 
     # ---- chapter body ------------------------------------------------
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         article = soup.select_one("article.chapter-content")
         if article is None:

@@ -9,6 +9,7 @@ all posts (968 at review time).
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -40,11 +41,11 @@ _TOC_LABELS = {"table of contents", "table of content"}
 _BLOCKS = ["p", "li", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 
-def _info_fields(root) -> dict[str, str]:
+def _info_fields(root: Any) -> dict[str, str]:
     """Label values of an info post. A label's value is the text after "Label:" or the
     following lines up to the next label; the synopsis ends at a separator line or at the
     table of contents. Without a synopsis label, the text after the author is the synopsis."""
-    parsed = []
+    parsed: list[Any] = []
     for el in root.find_all(_BLOCKS):
         text = el.get_text(" ", strip=True)
         if not text:
@@ -58,7 +59,7 @@ def _info_fields(root) -> dict[str, str]:
             parsed.append((None, text))
 
     after_author = None if any(key == "synopsis" for key, _ in parsed) else "synopsis"
-    fields: dict[str, list] = {}
+    fields: dict[str, list[Any]] = {}
     current = None
     for key, value in parsed:
         if key is not None:
@@ -89,13 +90,13 @@ def _slug_of_url(url: str) -> str:
     return slugify(unquote(urlparse(url or "").path.rstrip("/").rsplit("/", 1)[-1]))
 
 
-def _is_info_post(post: dict, name: str) -> bool:
+def _is_info_post(post: dict[str, Any], name: str) -> bool:
     """Info post: its title is the novel's name."""
     return slugify(unescape(post.get("title") or "")) == slugify(name)
 
 
 class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://yunyuntranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://yunyuntranslations.wordpress.com/"]
     language = "en"
     category_fallback = True
     locked_re = re.compile(
@@ -106,7 +107,7 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         super().initialize()
         self.cleaner.bad_text_regex.add(_PROMO)
 
-    def novel_key(self, post: dict):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for cat in (post.get("categories") or {}).values():
             name = unescape(cat.get("name") or "").strip()
             cat_slug = cat.get("slug", "")
@@ -122,7 +123,7 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             return name
         return None
 
-    def _page_for(self, cat, pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages) -> str:
         # The novel's category page: menu links can point at a dated info post instead.
         return f"{self.home_url}category/{cat['slug']}/"
 

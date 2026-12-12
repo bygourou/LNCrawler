@@ -13,6 +13,7 @@ too, so those pages are rejected with an error rather than returning empty text.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
@@ -28,7 +29,7 @@ _HOME_LABEL = "BACK TO HOME PAGE"
 
 
 class ApnaCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://apnaorg.com/",
         "http://apnaorg.com/",
         "https://www.apnaorg.com/",
@@ -36,7 +37,7 @@ class ApnaCrawler(Crawler):
     ]
     language = "pa"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def read_novel_info(self) -> None:
         page_url = self.novel_url.split("#", 1)[0].rstrip("/")
@@ -87,6 +88,6 @@ class ApnaCrawler(Crawler):
             label.extract()
         return self.cleaner.extract_contents(content)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         # The label can be merged into the last line of a poem: cut it out of the text.
         return body_migrations.sub_text(body, r"\s*" + re.escape(_HOME_LABEL), "")

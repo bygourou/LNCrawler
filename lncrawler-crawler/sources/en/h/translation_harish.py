@@ -13,8 +13,9 @@ search endpoint, so search filters the home-page catalog by title.
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -29,7 +30,7 @@ def _clean(text: str) -> str:
 
 
 class TranslationHarishCrawler(Crawler):
-    base_url = [_BASE]
+    base_url: ClassVar[list[Any]] = [_BASE]
     language = "en"
 
     def initialize(self) -> None:
@@ -61,7 +62,7 @@ class TranslationHarishCrawler(Crawler):
                 latest_span = card.find("span", title="Early access only")
                 if latest_span:
                     latest = _clean(latest_span.get_text(" ")).split(" ")[0]
-            info_parts = []
+            info_parts: list[Any] = []
             if author:
                 info_parts.append(author)
             if latest:
@@ -146,7 +147,7 @@ class TranslationHarishCrawler(Crawler):
 
         self._list_chapters(soup)
 
-    def _list_chapters(self, soup) -> None:
+    def _list_chapters(self, soup: BeautifulSoup) -> None:
         rows = soup.select("#chapterList .chapter-item")
         locked = 0
         stray = 0

@@ -1,7 +1,10 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
@@ -34,16 +37,16 @@ def _strip_watermark(body: str) -> str:
 
 
 class NovelBinCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://novel-bin.com",
         "https://novel-bin.net",
         "https://novelbin.cc",
     ]
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[str, Any]] = {2: "_migrate_v2"}
 
     @staticmethod
-    def __book_json(soup):
+    def __book_json(soup: BeautifulSoup) -> dict[str, Any]:
         for tag in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(tag.string or "")
@@ -53,7 +56,7 @@ class NovelBinCrawler(Crawler):
                 return data
         return {}
 
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         url = f"{self.home_url.rstrip('/')}/search/api?keyword={quote(query)}"
         data = self.get_json(url)
         return [
@@ -65,8 +68,8 @@ class NovelBinCrawler(Crawler):
             for item in (data.get("hits") or [])
         ]
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url.rstrip('/')}/allvisit/?page={page}")
@@ -89,7 +92,7 @@ class NovelBinCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
         book = self.__book_json(soup)
 
-        def meta(name):
+        def meta(name: str):
             tag = soup.select_one(f'meta[property="{name}"]')
             return (tag.get("content") or "").strip() if tag else ""
 
@@ -155,12 +158,12 @@ class NovelBinCrawler(Crawler):
                 )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         body = soup.select_one("#chr-content")
         if not body:
             return ""
         return _strip_watermark(self.cleaner.extract_contents(body))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return _strip_watermark(body)

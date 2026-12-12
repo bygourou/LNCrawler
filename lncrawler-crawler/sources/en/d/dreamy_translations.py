@@ -23,6 +23,7 @@ the result. They are kept identical to the copy in ``penguin_squad.py``.
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -40,7 +41,7 @@ _OBJ_START = re.compile(r'\{"id":\d+,"title":')
 # -- helpers --------------------------------------------------------------- #
 
 
-def _names(value) -> list[str]:
+def _names(value: Any) -> list[str]:
     """Names from a list of strings or dicts with a ``name`` key."""
     if isinstance(value, str):
         value = [s for s in value.split(",")]
@@ -66,7 +67,7 @@ def _paragraphs(raw: str) -> str:
 
 
 class DreamyTranslationsCrawler(Crawler):
-    base_url = ["https://dreamy-translations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dreamy-translations.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -76,12 +77,12 @@ class DreamyTranslationsCrawler(Crawler):
         match = re.search(r"/novel/([^/?#]+)", url or self.novel_url)
         return match.group(1) if match else ""
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         html = self.get_response(f"{self.home_url}series").text
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         seen = set()
         for obj in rsc_objects(rsc_payload(html), _OBJ_START):
             slug = obj.get("slug")
@@ -94,7 +95,7 @@ class DreamyTranslationsCrawler(Crawler):
         self._catalog_cache = rows
         return rows
 
-    def _result(self, item: dict) -> SearchResult:
+    def _result(self, item: dict[str, Any]) -> SearchResult:
         slug = item["slug"]
         author = item.get("author")
         return SearchResult(
@@ -163,7 +164,7 @@ class DreamyTranslationsCrawler(Crawler):
         if isinstance(meta, Tag) and meta.get("content"):
             self.novel_cover = self.absolute_url(meta["content"])
 
-        rows: dict = {}
+        rows: dict[str, Any] = {}
         for obj in objects:
             if "index" in obj and "free" in obj and isinstance(obj.get("index"), int):
                 rows.setdefault(obj["index"], obj)
@@ -194,7 +195,7 @@ class DreamyTranslationsCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.make_soup(self.get_response(chapter.url).text)
-        paragraphs = []
+        paragraphs: list[Any] = []
         for para in soup.select("div.paragraph p.line"):
             text = para.get_text(" ", strip=True)
             # Skip illustration-only lines, the "View Cover" link and the

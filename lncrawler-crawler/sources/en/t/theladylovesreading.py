@@ -10,6 +10,7 @@ prefix is stripped. Bodies are free; the site adds a Patreon footer
 import logging
 import re
 from html import escape, unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -30,12 +31,12 @@ _FOOT_RE = re.compile(
 
 
 class TheLadyLovesReadingCrawler(WPCategoryTemplate):
-    base_url = ["https://theladylovesreading.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://theladylovesreading.com/"]
     language = "en"
     has_mtl = False
 
     def _categories(self, query: str, pages: int):
-        out = []
+        out: list[Any] = []
         for page in range(1, pages + 1):
             data = self.get_json(
                 f"{self.api}series?per_page=100&page={page}&hide_empty=true"
@@ -48,7 +49,7 @@ class TheLadyLovesReadingCrawler(WPCategoryTemplate):
                 break
         return out
 
-    def novel_category(self) -> dict:
+    def novel_category(self) -> dict[str, Any]:
         slug = self.novel_url.rstrip("/").split("/")[-1]
         data = self.get_json(
             f"{self.api}series?slug={quote_plus(slug)}&_fields=id,name,slug,link,count,description"
@@ -60,7 +61,7 @@ class TheLadyLovesReadingCrawler(WPCategoryTemplate):
     def read_novel_info(self) -> None:
         ser = self.novel_category()
         self.novel_title = unescape(ser["name"]).strip()
-        posts = []
+        posts: list[Any] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?series={ser['id']}&per_page=100&page={page}"
@@ -97,6 +98,8 @@ class TheLadyLovesReadingCrawler(WPCategoryTemplate):
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         soup = self.make_soup(data["content"]["rendered"])
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         # The header ("This entry is part N of M ... Table of Content") and the
         # Patreon footer ("Enjoyed the chapter? ...") share paragraphs with the
         # text, so they are cut from the plain text, not by element.

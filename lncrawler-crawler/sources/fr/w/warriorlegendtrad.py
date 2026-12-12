@@ -11,6 +11,7 @@ a password are skipped and counted in the log.
 import logging
 import re
 from html import unescape
+from typing import Any
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -34,11 +35,11 @@ class WarriorlegendtradCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._cats: list[dict] | None = None
+        self._cats: list[dict[str, Any]] | None = None
 
     # -- helpers ------------------------------------------------------- #
 
-    def _categories(self) -> list[dict]:
+    def _categories(self) -> list[dict[str, Any]]:
         if self._cats is None:
             data = self.get_json(f"{API}categories?number=100")
             self._cats = data.get("categories", [])
@@ -51,7 +52,7 @@ class WarriorlegendtradCrawler(Crawler):
                 )
         return self._cats
 
-    def _novel_cats(self) -> list[dict]:
+    def _novel_cats(self) -> list[dict[str, Any]]:
         return [
             c
             for c in self._categories()
@@ -71,7 +72,7 @@ class WarriorlegendtradCrawler(Crawler):
         words = [w.lower() for w in query.split() if w]
         if not words:
             return []
-        results = []
+        results: list[SearchResult] = []
         for c in self._novel_cats():
             name = self._clean(c["name"])
             if all(w in name.lower() for w in words):
@@ -106,7 +107,7 @@ class WarriorlegendtradCrawler(Crawler):
         self.novel_cover = None
 
         # Series-level category holds the posts of every tome.
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         handle = None
         while True:
             url = (
@@ -166,7 +167,7 @@ class WarriorlegendtradCrawler(Crawler):
             )
         self.volumes = [volumes[k] for k in sorted(volumes)]
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         m = POST_ID_RE.search(chapter.url)
         if not m:
             raise LNException(f"No post id in chapter url: {chapter.url}")

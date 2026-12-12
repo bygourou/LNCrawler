@@ -14,6 +14,7 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -45,7 +46,7 @@ def _chapter_no(url: str) -> float:
 
 
 class PieNovelsCrawler(Crawler):
-    base_url = ["https://pienovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://pienovels.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -56,7 +57,7 @@ class PieNovelsCrawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._download_catalog,
@@ -65,12 +66,12 @@ class PieNovelsCrawler(Crawler):
             build=build,
         )
 
-    def _download_catalog(self) -> list[dict]:
+    def _download_catalog(self) -> list[dict[str, Any]]:
         novel_re = re.escape(self.home_url) + r"novels/[^/?#]+/"
-        seen: dict[str, dict] = {}
+        seen: dict[str, dict[str, Any]] = {}
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             url = f"{self.home_url}novels/feed/" + (
                 f"?paged={page}" if page > 1 else ""
             )
@@ -164,7 +165,7 @@ class PieNovelsCrawler(Crawler):
         if locked:
             logger.info("Skipped %d paid chapter(s) of %s", locked, self.novel_url)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         slug = chapter.url.rstrip("/").split("/")[-1]
         data = self.get_json(
             f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content"

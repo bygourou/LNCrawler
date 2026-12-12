@@ -1,12 +1,13 @@
 import logging
 import math
 import re
+from typing import Any, ClassVar
 
 from bs4 import Comment, NavigableString, Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -32,15 +33,15 @@ class TruyenYyCrawler(Crawler):
     language = "vi"
     has_mtl = False
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         # Polite on first indexing: one request per second across all jobs.
         self.init_executor(ratelimit=1)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(API, params={"search": query, "per_page": 20})
-        results = []
+        results: list[SearchResult] = []
         for item in data or []:
             title = self._clean_title(item.get("title", {}).get("rendered", ""))
             link = item.get("link", "")
@@ -49,7 +50,7 @@ class TruyenYyCrawler(Crawler):
             results.append(SearchResult(title=title, url=self.absolute_url(link)))
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # One WP REST call: the API caps per_page at 100, so bound limit to it.
         per_page = max(1, min(limit, 100))
         data = self.get_json(
@@ -61,7 +62,7 @@ class TruyenYyCrawler(Crawler):
                 "order": "desc",
             },
         )
-        results = []
+        results: list[SearchResult] = []
         for item in (data or [])[:limit]:
             title = self._clean_title(item.get("title", {}).get("rendered", ""))
             link = item.get("link", "")
@@ -104,7 +105,7 @@ class TruyenYyCrawler(Crawler):
             # field on its own line, and `_CONVERT_CREDIT_RE` anchors on that line start.
             credit_text = desc.get_text("\n", strip=True).split("Văn án", 1)[0]
             paragraphs = [p.get_text(" ", strip=True) for p in desc.select("p")]
-            blurb = []
+            blurb: list[Any] = []
             for text in paragraphs or [desc.get_text(" ", strip=True)]:
                 # First paragraph is site boilerplate shared by every novel.
                 if not text or text.startswith(SITE_BOILERPLATE):
@@ -144,6 +145,7 @@ class TruyenYyCrawler(Crawler):
                 seen.add(href)
                 new += 1
                 title = a.get("title") or a.get_text(" ", strip=True)
+                assert title is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 self.chapters.append(
                     {
                         "id": len(self.chapters) + 1,
@@ -158,7 +160,7 @@ class TruyenYyCrawler(Crawler):
             if total and len(self.chapters) >= total:
                 break
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         body = soup.select_one("#chapter-c")
         if not isinstance(body, Tag):
@@ -183,7 +185,7 @@ class TruyenYyCrawler(Crawler):
             paragraphs = paragraphs[::2]
         return "".join(str(p) for p in paragraphs if p.get_text(strip=True))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         for node in list(soup.find_all(string=True)):
             single = self._undouble(node)
@@ -192,7 +194,7 @@ class TruyenYyCrawler(Crawler):
         return str(soup)
 
     @staticmethod
-    def _undouble(node):
+    def _undouble(node: Any) -> None:
         """Return one copy when a text node is the same passage written twice, else None."""
         if isinstance(node, Comment):
             return None
@@ -206,7 +208,7 @@ class TruyenYyCrawler(Crawler):
         return None
 
     @staticmethod
-    def _parse_status(label):
+    def _parse_status(label: str):
         low = (label or "").lower()
         if "hoàn thành" in low or "full" in low:
             return NovelStatus.completed
@@ -217,7 +219,7 @@ class TruyenYyCrawler(Crawler):
         return NovelStatus.unknown
 
     @staticmethod
-    def _clean_title(raw):
+    def _clean_title(raw) -> str:
         from html import unescape
 
         return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", raw or ""))).strip()

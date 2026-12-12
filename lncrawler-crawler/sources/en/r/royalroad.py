@@ -13,6 +13,7 @@ Quirks:
 import logging
 import math
 import re
+from typing import Any, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -47,14 +48,14 @@ class RoyalRoadCrawler(Crawler):
     # -- listings ------------------------------------------------------- #
 
     def _parse_listing(self, soup: BeautifulSoup) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select(".fiction-list-item"):
             a = item.select_one(".fiction-title a[href]") or item.select_one(
                 "h2 a[href]"
             )
             if not a:
                 continue
-            info_parts = []
+            info_parts: list[Any] = []
             stats = item.select_one(".stats")
             if stats:
                 m = _CHAPTERS_RE.search(stats.get_text(" ", strip=True))
@@ -149,7 +150,8 @@ class RoyalRoadCrawler(Crawler):
             self.status = status
 
         # Authors declare AI-assisted fictions in a content warning list.
-        warning = soup.find("strong", string=re.compile(r"^\s*Warning\s*$"))
+        warning = cast(Tag, soup.find("strong", string=re.compile(r"^\s*Warning\s*$")))
+        assert warning is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if isinstance(warning, Tag):
             warnings = [
                 li.get_text(strip=True) for li in warning.parent.select("ul li")

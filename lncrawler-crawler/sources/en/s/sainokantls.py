@@ -9,21 +9,27 @@ decoding every chunk in order and dropping the decoys.
 
 import base64
 import logging
+from typing import ClassVar
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
 
 class SainoKanTLSCrawler(Crawler):
-    base_url = ["https://sainokantls.com/", "https://www.sainokantls.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://sainokantls.com/",
+        "https://www.sainokantls.com/",
+    ]
     language = "en"
 
-    def _parse_cards(self, soup):
-        results = []
+    def _parse_cards(self, soup: BeautifulSoup):
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("main .grid a[href*='/novel/']"):
             url = self.absolute_url(a["href"])
@@ -44,12 +50,12 @@ class SainoKanTLSCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.base_url[0]}/novels?search={quote_plus(query)}")
         return self._parse_cards(soup)
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.base_url[0]}/novels?page={page}")
@@ -119,7 +125,7 @@ class SainoKanTLSCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one("#chapter-content")
         if contents is None:
@@ -131,7 +137,7 @@ class SainoKanTLSCrawler(Crawler):
         for chunk in contents.select(".cdh-chunk"):
             try:
                 text = base64.b64decode(chunk.get("data-content") or "").decode("utf-8")
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 text = ""
             chunk.replace_with(text)
 

@@ -16,6 +16,7 @@ Two site quirks handled here:
 import logging
 import re
 from collections.abc import Generator
+from typing import ClassVar, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -43,7 +44,7 @@ def _chapter_number(li: Tag) -> int | None:
 class NascentScansCrawler(MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://nascentscans.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://nascentscans.com/"]
     language = "en"
 
     def parse_summary(self, soup: BeautifulSoup) -> str:
@@ -62,7 +63,11 @@ class NascentScansCrawler(MangaStreamTLTemplate):
     def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
         rows = [li for li in tag.select(".eplister li") if li.select_one("a[href]")]
         markers = [li for li in rows if _MARKER_CLASSES & set(li.get("class") or [])]
+        assert markers is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert markers is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         body = [li for li in rows if not _MARKER_CLASSES & set(li.get("class") or [])]
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if not body:
             return
         # The full list is newest first and ends with chapter 1, which is also
@@ -81,7 +86,7 @@ class NascentScansCrawler(MangaStreamTLTemplate):
         seen = set()
         locked = 0
         for li in ordered:
-            link = li.select_one("a[href]")
+            link = cast(Tag, li.select_one("a[href]"))
             url = self.absolute_url(link["href"])
             if url in seen:
                 continue

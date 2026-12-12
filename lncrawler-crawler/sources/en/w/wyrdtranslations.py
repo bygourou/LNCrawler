@@ -10,12 +10,13 @@ lists only some novels). Genre and non-novel labels are excluded by a site-level
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from slugify import slugify
 
 from lncrawl.core.exeptions import LNException, LockedChapter
-from lncrawl.models import NovelStatus
+from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 logger = logging.getLogger(__name__)
@@ -45,11 +46,11 @@ _STATUS = {
 _INDEX_RE = re.compile(r"(?<![a-z])(ongoing|completed)(?![a-z])", re.IGNORECASE)
 
 
-def _info_fields(root) -> dict[str, str]:
+def _info_fields(root: Any) -> dict[str, str]:
     """Label values of a novel page: a label's value is the text after "Label:" or the
     following lines up to the next label. The synopsis ends at a separator line or at the
     table of contents. Blank separator lines and undecorated text are ignored."""
-    parsed = []
+    parsed: list[Any] = []
     for el in root.find_all(_BLOCKS):
         if (
             el.find(_BLOCKS) is not None
@@ -68,7 +69,7 @@ def _info_fields(root) -> dict[str, str]:
 
     # Without a synopsis label, the text after the author line is the synopsis.
     after_author = None if any(key == "synopsis" for key, _ in parsed) else "synopsis"
-    fields: dict[str, list] = {}
+    fields: dict[str, list[Any]] = {}
     current = None
     for key, value in parsed:
         if key is not None:
@@ -96,7 +97,7 @@ def _info_fields(root) -> dict[str, str]:
 
 
 class WyrdTranslationsCrawler(BloggerLabelTemplate):
-    base_url = ["https://wyrdtranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://wyrdtranslations.blogspot.com/"]
     language = "en"
     excluded_label_re = re.compile(r"^(bl|fyi|amazon)$", re.IGNORECASE)
     # Chapter navigation line ("<Prev> / ToC / <Next>") and the Patreon promo line.
@@ -112,7 +113,7 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
         super().initialize()
         self.cleaner.bad_text_regex.add(self._NAV)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         # Prev / ToC / Next links sit inside the text, so they are removed as links.
         soup = self.get_soup(chapter.url)
         body = soup.select_one(self.body_selector)
@@ -136,7 +137,7 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
         cache = self._cache()["slugs"]
         if cache.get(label):
             return cache[label]
-        paths = []
+        paths: list[Any] = []
         for e in self.label_posts(label):
             href = next(
                 (
@@ -199,7 +200,7 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
     def _index_status(self, slug: str) -> NovelStatus:
         """Status from the static index pages whose titles say Ongoing or Completed. Used
         only as a fallback; unknown unless exactly one index lists the novel page."""
-        found = []
+        found: list[Any] = []
         for page, title in self.pages().items():
             m = _INDEX_RE.search(title or "")
             if not m:

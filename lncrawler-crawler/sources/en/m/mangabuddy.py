@@ -1,10 +1,14 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
+from PIL import Image
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -13,21 +17,21 @@ search_url = "%ssearch?q=%s"
 
 class MangaBuddyCrawler(Crawler):
     has_manga = True
-    base_url = ["https://comizy.io/"]
+    base_url: ClassVar[str | list[str]] = ["https://comizy.io/"]
 
     @staticmethod
-    def __next_data(soup):
+    def __next_data(soup: BeautifulSoup) -> dict[str, Any]:
         tag = soup.find("script", id="__NEXT_DATA__")
         if not tag or not tag.string:
             return {}
         return json.loads(tag.string).get("props", {}).get("pageProps", {})
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower().replace(" ", "+")
         soup = self.get_soup(search_url % (self.home_url, query))
         page = self.__next_data(soup)
 
-        results = []
+        results: list[SearchResult] = []
         for book in page.get("ssrItems") or []:
             results.append(
                 {
@@ -39,8 +43,8 @@ class MangaBuddyCrawler(Crawler):
 
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}popular?page={page}")
@@ -115,7 +119,7 @@ class MangaBuddyCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         page = self.__next_data(soup)
         images = (page.get("initialChapter") or {}).get("images") or []
@@ -124,7 +128,9 @@ class MangaBuddyCrawler(Crawler):
 
         return "<p>" + "</p><p>".join(image_urls) + "</p>"
 
-    def download_image(self, url: str, **kwargs):
+    def download_image(
+        self, url: str, headers: Any = None, **kwargs: Any
+    ) -> Image.Image:
         return super().download_image(
             url,
             headers={

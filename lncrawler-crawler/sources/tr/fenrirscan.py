@@ -1,12 +1,13 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +44,13 @@ def _promo_tail(paragraphs):
 
 class FenrirScans(Crawler):
     version = 2
-    body_migrations = {2: "_migrate_v2"}
-    base_url = ["https://fenrirscans.com/"]
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    base_url: ClassVar[str | list[str]] = ["https://fenrirscans.com/"]
     search_url = "https://fenrirscans.com/wp-admin/admin-ajax.php"
     has_manga = False
     has_mtl = False
 
-    def _starlab_ajax(self, soup):
+    def _starlab_ajax(self, soup: BeautifulSoup):
         # The StarLab theme exposes its AJAX url + nonce in a starlab_ajax object.
         match = re.search(r"starlab_ajax\s*=\s*(\{.*?\});", str(soup), re.DOTALL)
         if not match:
@@ -57,7 +58,7 @@ class FenrirScans(Crawler):
         data = json.loads(match.group(1))
         return data.get("ajax_url", self.search_url), data.get("nonce", "")
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         """
         Uses the site's live search AJAX endpoint to find novels.
         """
@@ -71,10 +72,10 @@ class FenrirScans(Crawler):
             "nonce": nonce,
         }
         response = self.post_response(ajax_url, data=data)
-        novels = []
+        novels: list[Any] = []
         try:
             results = response.json()["data"]["results"]
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return novels
         for item in results:
             title = item.get("title")
@@ -89,9 +90,9 @@ class FenrirScans(Crawler):
                 )
         return novels
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup("https://fenrirscans.com/rankings/")
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select(
             "#rk-panel-weekly li.rk-podium-item, #rk-panel-weekly li.rk-row"
         ):
@@ -177,7 +178,7 @@ class FenrirScans(Crawler):
             )
             try:
                 data = response.json()["data"]
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 break
             for item in data.get("chapters", []):
                 self.chapters.append(
@@ -192,7 +193,7 @@ class FenrirScans(Crawler):
                 break
             page += 1
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         """
         Downloads the body of a single chapter.
         """
@@ -209,7 +210,7 @@ class FenrirScans(Crawler):
             p.decompose()
         return self.cleaner.extract_contents(content)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         for p in _promo_tail(soup.find_all("p")):
             p.decompose()

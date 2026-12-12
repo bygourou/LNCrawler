@@ -12,8 +12,10 @@ import logging
 import re
 from html import unescape
 from itertools import islice
+from typing import Any, ClassVar
 from urllib.parse import unquote
 
+from bs4 import BeautifulSoup
 from slugify import slugify
 
 from lncrawl.models import NovelStatus, SearchResult
@@ -64,14 +66,14 @@ _STATUS = {"ON HIATUS": NovelStatus.hiatus, "DROPPED": NovelStatus.cancelled}
 
 
 class TranzgeekCrawler(WordPressComBlogTemplate):
-    base_url = ["https://tranzgeek.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://tranzgeek.wordpress.com/"]
     language = "en"
 
     def _categories(self):
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not _NON_NOVEL.search(c["name"].strip()):
                 return c["name"]
@@ -88,7 +90,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
             self._bodies[url] = self._cut(html)
         self._read_info()
 
-    def _category_url(self):
+    def _category_url(self) -> str:
         """The category URL of the novel. A slug may be the English title, not the WordPress term slug."""
         want = slugify(unquote(self.novel_url.rstrip("/").split("/")[-1]))
         for c in self._categories():
@@ -107,7 +109,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
                 el.decompose()
         return str(root)
 
-    def _cut_tail(self, node) -> bool:
+    def _cut_tail(self, node: Any) -> bool:
         """Remove the first end line under ``node``, and everything after it, at any depth."""
         kids = node.find_all(recursive=False)
         for i, el in enumerate(kids):
@@ -129,11 +131,11 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
             for path in _INDEX_PAGES:
                 try:
                     soup = self.get_soup(self.home_url + path)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                     logger.debug("No index page %s: %s", path, e)
                     continue
                 for a in soup.select("a[href]"):
-                    href = a["href"].split("?")[0].split("#")[0]
+                    href = str(a["href"]).split("?")[0].split("#")[0]
                     if href.startswith(self.home_url) and "/category/" not in href:
                         self._links.append(
                             (a.get_text(" ", strip=True), href.rstrip("/") + "/")
@@ -156,7 +158,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
                 continue
             try:
                 soup = self.get_soup(url)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("No novel page %s: %s", url, e)
                 continue
             author_line = soup.find(string=_AUTHOR_LABEL)
@@ -165,11 +167,11 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
             self._apply_page(soup, author_line.find_parent("p"), text)
             return
 
-    def _apply_page(self, soup, author_p, link_text) -> None:
+    def _apply_page(self, soup: BeautifulSoup, author_p, link_text) -> None:
         m = _AUTHOR.search(author_p.get_text(" ", strip=True))
         if m:
             self.novel_author = m.group(1)
-        paras = []
+        paras: list[Any] = []
         for p in islice(author_p.find_all_next("p"), _SYNOPSIS_MAX):
             t = p.get_text(" ", strip=True).replace("\xa0", " ").strip()
             if _PAGE_END.match(t):
@@ -185,7 +187,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
             if tag.upper() in _STATUS:
                 self.status = _STATUS[tag.upper()]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = [
             c
             for c in self._categories()

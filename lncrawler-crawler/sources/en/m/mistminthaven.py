@@ -10,6 +10,7 @@
 """
 
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -29,16 +30,16 @@ _STATUS_TEXT = {1: "Ongoing", 0: "Completed", -1: "Dropped"}
 
 
 class MistMintHavenCrawler(Crawler):
-    base_url = [SITE + "/"]
+    base_url: ClassVar[list[Any]] = [SITE + "/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _api(self, path: str) -> dict:
+    def _api(self, path: str) -> dict[str, Any]:
         return self.get_json(f"{API}/{path}", headers=HEADERS)
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         genres = ", ".join(g["name"] for g in n.get("genres") or [] if g.get("name"))
         info = " · ".join(
             x for x in [_STATUS_TEXT.get(n.get("status"), ""), genres] if x
@@ -58,7 +59,7 @@ class MistMintHavenCrawler(Crawler):
         return [self._result(n) for n in data]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        items = []
+        items: list[Any] = []
         for page in range(min((offset + limit) // _PAGE + 1, _MAX_PAGES)):
             data = self._api(f"novel?skipPage={page}&limit={_PAGE}&sort=popular")[
                 "data"
@@ -88,7 +89,7 @@ class MistMintHavenCrawler(Crawler):
         locked = 0
         seen = set()
         for g in groups:
-            free = []
+            free: list[Any] = []
             for c in g.get("chapters") or []:
                 if c.get("isHidden"):
                     continue

@@ -16,6 +16,7 @@ author, status or tag fields.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core import body_migrations
@@ -48,7 +49,9 @@ def _plain(url: str) -> str:
 
 
 class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
-    base_url = ["https://chipoholictranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://chipoholictranslations.blogspot.com/"
+    ]
     language = "en"
     #: the blog's nav bar links "homepage.html" from every post; it is not a novel page
     excluded_page_re = re.compile(
@@ -63,7 +66,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         self.cleaner.bad_text_regex.add(
             r"^(Previous|TOC|Next|┃)(\s*┃?\s*(Previous|TOC|Next))*$"
         )
-        self._oldest: dict[str, dict | None] = {}
+        self._oldest: dict[str, dict[str, Any] | None] = {}
         self._members: dict[str, set[str]] = {}
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -87,14 +90,14 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
                 title = found
         return _SHOT_TAG_RE.sub("", title).strip()
 
-    def _label_feed(self, label: str, start: int, size: int) -> dict:
+    def _label_feed(self, label: str, start: int, size: int) -> dict[str, Any]:
         url = (
             f"{self.home_url}feeds/posts/default/-/{quote(label, safe='')}"
             f"?alt=json&max-results={size}&start-index={start}"
         )
         return self.get_json(url).get("feed", {}) or {}
 
-    def _oldest_post(self, label: str) -> dict | None:
+    def _oldest_post(self, label: str) -> dict[str, Any] | None:
         """The label's oldest post: the feed entry at start-index = total (the feed is newest first)."""
         if label not in self._oldest:
             total = int(
@@ -128,7 +131,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
     def _home_links(self):
         if not hasattr(self, "_home_link_list"):
             soup = self.get_soup(self.home_url)
-            links = []
+            links: list[Any] = []
             for a in soup.select("a[href]"):
                 href, text = a["href"], a.get_text(" ", strip=True)
                 if not href.startswith(self.home_url) or "/search/" in href or not text:
@@ -184,7 +187,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
             self.novel_cover = cover
         post = soup.select_one("div.post-body, div.post")
         lines = post.get_text("\n", strip=True).split("\n") if post else []
-        blurb = []
+        blurb: list[Any] = []
         for line in lines:
             if _BLURB_STOP_RE.match(line.strip()):
                 break

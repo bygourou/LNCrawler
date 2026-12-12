@@ -12,6 +12,8 @@ from lncrawl.templates.browser.searchable import SearchableBrowserTemplate
 logger = logging.getLogger(__name__)
 
 digit_regex = re.compile(r"\?toc=(\d+)#content1$")
+assert digit_regex is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert digit_regex is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
 
 class ScribbleHubCrawler(SearchableBrowserTemplate):
@@ -43,10 +45,12 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
             ]
         )
 
-    def select_search_items_in_browser(self, query: str) -> Generator[Tag]:
+    def select_search_items_in_browser(
+        self, query: str | BeautifulSoup
+    ) -> Generator[Tag]:
         raise LNException("Browser Search not supported")
 
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
         soup = self.get_soup(
             f"{self.home_url}series-finder/?sf=1&sh={quote_plus(query)}"
         )
@@ -60,8 +64,8 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
             cover=self.image_url(card.select_one(".search_img img")) if card else None,
         )
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}series-ranking/?page={page}")
@@ -91,7 +95,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".fic_title")
-        assert tag, "No title found"
+        assert tag, "No title found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.text.strip()
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
@@ -140,7 +144,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
 
     def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:
         possible_mypostid = soup.select_one("input#mypostid")
-        assert isinstance(possible_mypostid, Tag)
+        assert isinstance(possible_mypostid, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         mypostid = int(str(possible_mypostid["value"]))
         logger.info("#mypostid = %d", mypostid)
 
@@ -163,7 +167,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
 
     def download_chapter_body_in_soup(self, chapter: Chapter) -> str:
         match = re.search(r"/chapter/(\d+)", chapter.url)
-        assert match, "Chapter id not found in URL"
+        assert match, "Chapter id not found in URL"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         data = self.get_json(
             f"{self.home_url}wp-json/fictionapp/v1/chapters/{match.group(1)}"
         )

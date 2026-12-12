@@ -17,6 +17,7 @@ are skipped and counted by the template.
 import logging
 import re
 import unicodedata
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -52,23 +53,23 @@ def _is_past_last_page(error: Exception) -> bool:
         return False
     try:
         return response.json().get("code") == "rest_post_invalid_page_number"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
         return False
 
 
-def _drop_reposts(chapters: list) -> list:
+def _drop_reposts(chapters: list[Any]) -> list[Any]:
     """Drop exact duplicate URLs and true reposts.
 
     A post at ``<stem>-N`` (N = 2-9, after a digit) is a repost only when the post at ``<stem>``
     exists and both titles are equal after ``_norm_title`` and are not empty. Anything else,
     including a ``-2`` that is a Part 2 with its own title, is kept as its own chapter.
     """
-    first: dict = {}
+    first: dict[str, Any] = {}
     for ch in chapters:
         first.setdefault(_clean_url(ch.url), ch)
 
     seen = set()
-    kept = []
+    kept: list[Any] = []
     for ch in chapters:
         url = _clean_url(ch.url)
         if url in seen:
@@ -85,14 +86,14 @@ def _drop_reposts(chapters: list) -> list:
 
 
 class Mixer3007Crawler(WPCategoryTemplate):
-    base_url = ["https://mixer3007.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mixer3007.wordpress.com/"]
     language = "en"
 
     @property
     def api(self) -> str:
         return "https://public-api.wordpress.com/wp/v2/sites/mixer3007.wordpress.com/"
 
-    def get_json(self, url: str, headers=None, **kwargs):
+    def get_json(self, url: str, headers: Any = None, **kwargs: Any):
         # The chapter list pages until a short page. A category whose post count is a multiple
         # of 100 gets one more request past the last page, which WordPress answers with HTTP 400
         # ("invalid page number"). That is the end of the list, not an error.
@@ -103,13 +104,13 @@ class Mixer3007Crawler(WPCategoryTemplate):
                 return []
             raise
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         # The site states no status. A category whose novel page is a 404 stays without
         # author and cover (see the except below).
         self.status = NovelStatus.unknown
         try:
             soup = self.get_soup(f"{self.home_url}{cat['slug']}/")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.info("No novel page for %s: %s", cat["slug"], e)
             return
         og = soup.find("meta", property="og:image")

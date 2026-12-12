@@ -18,6 +18,7 @@ import logging
 import re
 from difflib import SequenceMatcher
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -90,8 +91,8 @@ def _same_title(a: str, b: str) -> bool:
 
 
 class PurplelyTranslations(WPCategoryTemplate):
-    base_url = ["https://purplelytranslations.com/"]
-    excluded_categories = {"updates", "art", "bl-misc"}
+    base_url: ClassVar[str | list[str]] = ["https://purplelytranslations.com/"]
+    excluded_categories: ClassVar[set[str]] = {"updates", "art", "bl-misc"}
 
     def initialize(self) -> None:
         super().initialize()
@@ -105,7 +106,7 @@ class PurplelyTranslations(WPCategoryTemplate):
                 return p.get("link")
         return None
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         url = self._novel_page(cat["name"])
         if not url:
             logger.warning("No novel page found for %s", cat["name"])

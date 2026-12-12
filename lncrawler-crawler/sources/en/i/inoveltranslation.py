@@ -13,7 +13,7 @@
 
 import html
 import logging
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -80,7 +80,7 @@ def _novel_id(url: str) -> str:
 
 
 class InoveTranslationCrawler(Crawler):
-    base_url = ["https://inoveltranslation.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://inoveltranslation.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -88,8 +88,8 @@ class InoveTranslationCrawler(Crawler):
 
     # ---- API helpers -------------------------------------------------
 
-    def _paged(self, collection: str, query: str) -> list[dict]:
-        docs: list[dict] = []
+    def _paged(self, collection: str, query: str) -> list[dict[str, Any]]:
+        docs: list[dict[str, Any]] = []
         for page in range(1, _MAX_PAGES + 1):
             url = f"{_API}/{collection}?limit={_PAGE_LIMIT}&page={page}&{query}"
             data = self.get_json(url)
@@ -98,18 +98,18 @@ class InoveTranslationCrawler(Crawler):
                 break
         return docs
 
-    def _catalog(self, query: str = "") -> list[dict]:
+    def _catalog(self, query: str = "") -> list[dict[str, Any]]:
         docs = self._paged("novels", "depth=1&" + query if query else "depth=1")
         return [d for d in docs if d.get("_status", "published") == "published"]
 
     def _novel_url(self, nid: str) -> str:
         return f"{_SITE}/novels/{nid}"
 
-    def _cover(self, doc: dict) -> str | None:
+    def _cover(self, doc: dict[str, Any]) -> str | None:
         url = (doc.get("cover") or {}).get("url")
         return self.absolute_url(url) if url else None
 
-    def _search_result(self, doc: dict) -> SearchResult:
+    def _search_result(self, doc: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(doc.get("title") or "").strip(),
             url=self._novel_url(doc["id"]),
@@ -145,8 +145,8 @@ class InoveTranslationCrawler(Crawler):
                 return [s.strip() for s in text.split(",") if s.strip()]
         return []
 
-    def _chapters(self, nid: str) -> list[dict]:
-        raw: list[dict] = []
+    def _chapters(self, nid: str) -> list[dict[str, Any]]:
+        raw: list[dict[str, Any]] = []
         for page in range(1, _MAX_PAGES + 1):
             url = (
                 f"{_API}/chapters?where[novel][equals]={nid}&sort=chapter&depth=0"
@@ -158,7 +158,7 @@ class InoveTranslationCrawler(Crawler):
                 break
 
         locked = drafts = 0
-        keep: list[dict] = []
+        keep: list[dict[str, Any]] = []
         for c in raw:
             if c.get("tier"):
                 locked += 1
@@ -222,7 +222,7 @@ class InoveTranslationCrawler(Crawler):
 
     # ---- chapter body ------------------------------------------------
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         text = rsc_payload(self.get_response(chapter.url).text)
         obj = rsc_value(text, '"chapter":{')
         if not isinstance(obj, dict):

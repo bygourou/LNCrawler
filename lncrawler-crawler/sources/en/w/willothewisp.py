@@ -12,13 +12,15 @@ The Night the Runaway Grand Duchess Is Tamed 86/137 — 194 of 490 overall
 (about 40%), so the site is not treated as mostly paywalled.
 """
 
+from typing import ClassVar
+
 from bs4 import BeautifulSoup
 
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
 
 class WillotheWispCrawler(FictioneerTemplate):
-    base_url = ["https://willothewisp.to/"]
+    base_url: ClassVar[str | list[str]] = ["https://willothewisp.to/"]
     language = "en"
 
     def parse_chapter_groups(self, soup: BeautifulSoup) -> None:

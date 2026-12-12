@@ -22,6 +22,9 @@ import logging
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -36,12 +39,12 @@ _NAV_LINE = re.compile(
 )
 
 
-def _toc_sections(soup) -> list[tuple]:
+def _toc_sections(soup: BeautifulSoup) -> list[tuple[Any, ...]]:
     """(name, [chapter urls]) per table-of-contents section with links, in order.
 
     A name used by several sections gets its arc position appended.
     """
-    sections: list[tuple] = []
+    sections: list[tuple[Any, ...]] = []
     for el in soup.select(".sh-link, .sh-content"):
         if "sh-link" in (el.get("class") or []):
             name = re.sub(
@@ -50,7 +53,7 @@ def _toc_sections(soup) -> list[tuple]:
             sections.append((name, []))
         elif sections:
             for a in el.select("a[href]"):
-                sections[-1][1].append(a["href"].split("#")[0])
+                sections[-1][1].append(str(a["href"]).split("#")[0])
     kept = [(n, u) for n, u in sections if n and u]
     counts = Counter(n for n, _ in kept)
     return [
@@ -60,16 +63,16 @@ def _toc_sections(soup) -> list[tuple]:
 
 
 class LillyTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://lilly-translations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lilly-translations.com/"]
     language = "en"
 
     _META_BLOCK = ".wp-block-media-text__content"
 
     def initialize(self) -> None:
         super().initialize()
-        self._menu: list[dict] | None = None
-        self._cats: list[dict] | None = None
-        self._fields: dict = {}
+        self._menu: list[dict[str, Any]] | None = None
+        self._cats: list[dict[str, Any]] | None = None
+        self._fields: dict[str, Any] = {}
 
     # -- site structure ------------------------------------------------ #
 
@@ -88,7 +91,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
             return None
         return path
 
-    def _all_categories(self) -> list[dict]:
+    def _all_categories(self) -> list[dict[str, Any]]:
         if self._cats is None:
             self._cats = []
             for page in range(1, 6):
@@ -103,12 +106,12 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
                     break
         return self._cats
 
-    def _category_for(self, slug: str, title: str) -> dict | None:
+    def _category_for(self, slug: str, title: str) -> dict[str, Any] | None:
         """Top-level, non-empty category of a novel page (slug first, then name)."""
         cats = self._all_categories()
         counts = {c["id"]: c.get("count", 0) for c in cats}
 
-        def top(c: dict) -> bool:
+        def top(c: dict[str, Any]) -> bool:
             return c.get("parent", 0) == 0 or counts.get(c.get("parent"), 0) == 0
 
         live = [c for c in cats if c.get("count", 0) > 0 and top(c)]
@@ -123,12 +126,12 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
 
     # -- novel page ---------------------------------------------------- #
 
-    def _fetch_novel_page(self, url: str) -> dict | None:
+    def _fetch_novel_page(self, url: str) -> dict[str, Any] | None:
         soup = self.get_soup(url)
         block = soup.select_one(self._META_BLOCK)
         if not block or "Author" not in block.get_text():
             return None
-        fields: dict = {}
+        fields: dict[str, Any] = {}
         key = None
         for el in block.find_all("p"):
             strong = el.find("strong")
@@ -152,13 +155,14 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
             "toc": _toc_sections(soup),
         }
 
-    def _novel_menu(self) -> list[dict]:
+    def _novel_menu(self) -> list[dict[str, Any]]:
         if self._menu is not None:
             return self._menu
         home = self.get_soup(self.home_url)
         header = home.select_one("header") or home.body
+        assert header is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         seen = set()
-        out = []
+        out: list[SearchResult] = []
         for a in header.select("a[href]"):
             slug = self._slug_of(a["href"])
             if not slug or slug in seen:
@@ -171,8 +175,8 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         self._menu = out
         return out
 
-    def _results(self, entries: list[dict]) -> list[SearchResult]:
-        out = []
+    def _results(self, entries: list[dict[str, Any]]) -> list[SearchResult]:
+        out: list[SearchResult] = []
         for e in entries:
             cat = self._category_for(e["slug"], e["title"])
             if not cat:
@@ -196,7 +200,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._results(self._novel_menu())[offset : offset + limit]
 
-    def novel_category(self) -> dict:
+    def novel_category(self) -> dict[str, Any]:
         slug = self.novel_url.rstrip("/").split("/")[-1]
         page = self._fetch_novel_page(f"{self.home_url}{slug}/")
         if not page:
@@ -209,7 +213,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         self._toc = page["toc"]
         return cat
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self.novel_title = self._page_title or self.novel_title
         f = self._fields
         if f.get("author"):
@@ -224,7 +228,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         sections = getattr(self, "_toc", [])
         if not sections:
             return
-        where = {}
+        where: dict[str, Any] = {}
         for idx, (_, urls) in enumerate(sections):
             for u in urls:
                 where.setdefault(u.rstrip("/"), idx)
@@ -238,6 +242,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)
         soup = self.make_soup(body).body
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for p in soup.select("p"):
             if _NAV_LINE.match(p.get_text(" ", strip=True)):
                 p.decompose()

@@ -16,6 +16,7 @@ import html as htmllib
 import json
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -45,7 +46,7 @@ _STATUS = {
 }
 
 
-def _num(value) -> str:
+def _num(value: Any) -> str:
     value = float(value)
     return str(int(value)) if value.is_integer() else str(value)
 
@@ -83,7 +84,7 @@ def _strip_leading_title(body: str, title: str) -> str:
 
 
 class NovelsOceanCrawler(Crawler):
-    base_url = ["https://novelsocean.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelsocean.com/"]
     language = "en"
 
     # Per-instance caches, filled on first use.
@@ -95,9 +96,9 @@ class NovelsOceanCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         if self._novels is None:
-            out: list[dict] = []
+            out: list[dict[str, Any]] = []
             seen = set()
             for page in range(1, _MAX_CATALOG_PAGES + 1):
                 data = self.get_json(
@@ -117,7 +118,7 @@ class NovelsOceanCrawler(Crawler):
             self._novels = out
         return self._novels
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(n.get("title") or n["slug"]).strip(),
             url=f"{_SITE}/novel/{n['slug']}",
@@ -150,8 +151,8 @@ class NovelsOceanCrawler(Crawler):
             self._action = action.group(1)
         return self._action
 
-    def _chapter_rows(self, slug: str, action: str) -> list[dict]:
-        rows: list[dict] = []
+    def _chapter_rows(self, slug: str, action: str) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
         page, pages = 1, 1
         while page <= pages:
             text = self.post_response(
@@ -194,7 +195,7 @@ class NovelsOceanCrawler(Crawler):
         self.is_adult = "18+" in self.novel_tags
         self.volumes = [Volume(id=1)]
 
-        rows = {}
+        rows: dict[str, Any] = {}
         for r in self._chapter_rows(slug, self._action_id(slug)):
             rows.setdefault(float(r["number"]), r)
 

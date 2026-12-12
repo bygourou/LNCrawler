@@ -15,6 +15,8 @@ Audio chapters open with an [ai_playlist] shortcode line, and text chapters
 end with a Ko-fi footer line; both are removed from the body.
 """
 
+from typing import ClassVar
+
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
@@ -24,7 +26,7 @@ from lncrawl.templates.mangastream import MangaStreamTLTemplate
 class RedpandaTranslations(PassiveChallengeMixin, MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://redpanda-translations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://redpanda-translations.com/"]
     language = "en"
 
     def initialize(self) -> None:

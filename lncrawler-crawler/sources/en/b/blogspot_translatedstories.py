@@ -13,6 +13,7 @@ whose posts carry the NSFW or SMUT label is marked adult.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, urlparse
 
 from slugify import slugify
@@ -97,7 +98,7 @@ def _status_of(word: str) -> NovelStatus | None:
     return None
 
 
-def _body_status(body) -> NovelStatus | None:
+def _body_status(body: str) -> NovelStatus | None:
     """A bracketed status word on the novel page's first lines, e.g. "Title (On Hiatus)"."""
     lines = [
         x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
@@ -110,7 +111,7 @@ def _body_status(body) -> NovelStatus | None:
     return None
 
 
-def _strip_promo(body) -> None:
+def _strip_promo(body: str) -> None:
     """Remove shoutout paragraphs and patron lists. A translator's note stays: only its
     promo sentence goes, and the note is dropped only when nothing else is left."""
     for el in body.find_all(["p", "div", "li"]):
@@ -141,7 +142,7 @@ def _page_code(title: str) -> str:
     )
 
 
-def _page_synopsis(body) -> str:
+def _page_synopsis(body: str) -> str:
     """The lines under the synopsis heading, up to the table of contents or the next field."""
     lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n")]
     start = next(
@@ -149,7 +150,7 @@ def _page_synopsis(body) -> str:
     )
     if start is None:
         return ""
-    out = []
+    out: list[Any] = []
     for x in lines[start:]:
         if not x:
             continue
@@ -160,7 +161,9 @@ def _page_synopsis(body) -> str:
 
 
 class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
-    base_url = ["https://blogspot-translatedstories.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://blogspot-translatedstories.blogspot.com/"
+    ]
     language = "en"
     #: content tags and mixed tags, not novels
     excluded_label_re = re.compile(
@@ -200,7 +203,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
             soup = self.get_soup(f"{self.home_url}p/novel-lists.html")
             titles: dict[str, str] = {}
             for a in soup.select("a[href*='/p/']"):
-                slug = a["href"].rsplit("/p/", 1)[-1].split("?")[0].split("#")[0]
+                slug = str(a["href"]).rsplit("/p/", 1)[-1].split("?")[0].split("#")[0]
                 title = a.get_text(" ", strip=True)
                 if slug.endswith(".html") and title:
                     titles.setdefault(slug, title)
@@ -244,7 +247,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
         self._fill_from_novel_page(label)
 
     def novel_page_slug(
-        self, label: str, entries: list[dict] | None = None
+        self, label: str, entries: list[dict[str, Any]] | None = None
     ) -> str | None:
         """The page the template matches from the label's posts; else the novel page whose
         text links to the label's posts (novel pages link their chapters, not the reverse)."""

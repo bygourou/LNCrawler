@@ -9,6 +9,7 @@ site's own account name is not used as the author.
 """
 
 import re
+from typing import ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -21,7 +22,7 @@ _norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
 
 
 class BlleattlCrawler(FictioneerTemplate):
-    base_url = ["https://blleattl.site/"]
+    base_url: ClassVar[str | list[str]] = ["https://blleattl.site/"]
     language = "en"
     has_mtl = False
     # story list comes from the WP REST fcn_story collection (see the template)

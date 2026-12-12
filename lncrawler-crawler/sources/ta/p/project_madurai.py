@@ -9,6 +9,7 @@ sharing the same ``pmuniNNNN`` work id become its chapters.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
@@ -35,7 +36,7 @@ _BOILERPLATE = (
 _CATALOG = None
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return tag.get_text(" ", strip=True) if isinstance(tag, Tag) else ""
 
 
@@ -59,17 +60,17 @@ class ProjectMaduraiCrawler(Crawler):
     has_mtl = False
     # v2: the usage notice and empty paragraphs are no longer kept in bodies.
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     # -- catalogue ----------------------------------------------------- #
 
-    def _load_catalog(self) -> list[dict]:
+    def _load_catalog(self) -> list[dict[str, Any]]:
         global _CATALOG
         if _CATALOG is not None:
             return _CATALOG
 
         soup = self.get_soup(WORKS_URL)
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         for tr in soup.select("table.sortable tbody tr"):
             cells = tr.find_all("td")
             if len(cells) < 6:
@@ -94,7 +95,7 @@ class ProjectMaduraiCrawler(Crawler):
         return _CATALOG
 
     @staticmethod
-    def _results(rows: list[dict]) -> list[SearchResult]:
+    def _results(rows: list[dict[str, Any]]) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for row in rows:
@@ -135,14 +136,17 @@ class ProjectMaduraiCrawler(Crawler):
             if exact["genre"]:
                 self.novel_tags = [exact["genre"]]
 
-            others = []
+            others: list[Any] = []
             for row in rows:
-                if row["title"] and row["title"] != self.novel_title:
-                    if row["title"] not in others:
-                        others.append(row["title"])
+                if (
+                    row["title"]
+                    and row["title"] != self.novel_title
+                    and row["title"] not in others
+                ):
+                    others.append(row["title"])
             self.alternative_titles = others
 
-            links = []
+            links: list[Any] = []
             for row in rows:
                 for link in row["links"]:
                     if link not in links:
@@ -192,7 +196,7 @@ class ProjectMaduraiCrawler(Crawler):
         end = body.find(string=re.compile(r"freely distribute this file"))
         if start is not None and end is not None:
             # Collect the run only if the end line follows the start line.
-            run = []
+            run: list[Any] = []
             for node in start.next_elements:
                 if node is end:
                     break
@@ -221,7 +225,7 @@ class ProjectMaduraiCrawler(Crawler):
 
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         soup = body_migrations.parse(body)
         blocks = soup.find_all(recursive=False)
         texts = [body_migrations.block_text(b) for b in blocks]

@@ -8,9 +8,10 @@ original works (not machine or fan translations), so no translator is set.
 
 import logging
 import re
+from typing import Any
 from urllib.parse import quote
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -39,11 +40,11 @@ class TheBukuzCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _series_links(self, soup) -> list[SearchResult]:
+    def _series_links(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/series/"]'):
-            href = a.get("href") or ""
+            href = str(a.get("href") or "")
             # Skip the listing/filter links; keep only single-series URLs.
             if "?" in href or href.rstrip("/").endswith("/series"):
                 continue
@@ -94,7 +95,7 @@ class TheBukuzCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one("h1.entry-title")
-        assert isinstance(title, Tag), "No novel title found"
+        assert isinstance(title, Tag), "No novel title found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = title.get_text(" ", strip=True)
 
         authors: list[str] = []
@@ -129,9 +130,9 @@ class TheBukuzCrawler(Crawler):
 
         self._read_chapters(soup)
 
-    def _read_chapters(self, soup) -> None:
+    def _read_chapters(self, soup: BeautifulSoup) -> None:
         volumes: dict[int, Volume] = {}
-        entries = []
+        entries: list[Any] = []
         seen = set()
         for a in soup.select(".eplister li a[href], .eplister a[href]"):
             href = a.get("href") or ""

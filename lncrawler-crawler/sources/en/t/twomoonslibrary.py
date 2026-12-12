@@ -20,9 +20,10 @@ profiles and the blurb stay.
 
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote_plus
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -49,11 +50,11 @@ _STORY_HREF = re.compile(r"/stories/[^/?#]+/?$")
 # country-of-origin labels that the site files under genre taxonomy (e.g. KR)
 _ORIGIN_TAGS = {"kr", "cn", "jp", "tw"}
 # zero-width and word-joiner characters the site inserts into some titles
-_INVISIBLE = re.compile(r"[​-‍⁠-⁤﻿]")
+_INVISIBLE = re.compile(r"[\u200b-‍⁠-⁤﻿]")
 
 
 class TwoMoonsLibraryCrawler(FictioneerTemplate):
-    base_url = ["https://twomoonslibrary.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://twomoonslibrary.com/"]
     language = "en"
 
     stories_path = "stories/"
@@ -177,7 +178,7 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
                 el.contents[-1].extract()
         return self.cleaner.extract_contents(root)
 
-    def parse_volumes(self, soup) -> None:
+    def parse_volumes(self, soup: BeautifulSoup) -> None:
         """Walk the chapter list in document order; each "Volume N" heading opens a volume."""
         heading_title: str | None = None
         need_volume = True

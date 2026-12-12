@@ -9,6 +9,7 @@ rewayat.com) are now parked; rewayat.club is the live site.
 """
 
 import logging
+from typing import Any
 from urllib.parse import quote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -47,7 +48,7 @@ class RewayatClubCrawler(Crawler):
         )
 
     @staticmethod
-    def _search_result(item: dict) -> SearchResult:
+    def _search_result(item: dict[str, Any]) -> SearchResult:
         slug = item.get("slug") or ""
         return SearchResult(
             title=(item.get("arabic") or item.get("english") or slug).strip(),
@@ -84,7 +85,7 @@ class RewayatClubCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         slug = self._slug(self.novel_url)
-        assert slug, "Could not find a novel slug in the URL"
+        assert slug, "Could not find a novel slug in the URL"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         data = self.get_json(f"{API}/novels/{slug}/", headers=HEADERS)
 
         self.novel_title = (data.get("arabic") or data.get("english") or slug).strip()

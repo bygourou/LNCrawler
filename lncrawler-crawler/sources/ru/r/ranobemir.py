@@ -10,6 +10,7 @@ catalogue listing is ``/novel?page=N``.
 
 import logging
 import re
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
@@ -50,7 +51,7 @@ class RanobeMirCrawler(Crawler):
         return None
 
     def _cards(self, soup: BeautifulSoup, page_url: str) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for anchor in soup.select('a[data-card-link-type="poster"][href]'):
             href = anchor.get("href") or ""
@@ -129,7 +130,7 @@ class RanobeMirCrawler(Crawler):
                 if a.get_text(strip=True)
             ]
         tags_container = self._label_container(soup, "Теги:")
-        tags = []
+        tags: list[Any] = []
         if isinstance(tags_container, Tag):
             tags = [
                 a.get_text(" ", strip=True)
@@ -164,7 +165,7 @@ class RanobeMirCrawler(Crawler):
         slug = re.search(r"/novel/([^/?#]+)", self.novel_url)
         slug_prefix = f"/novel/{slug.group(1)}/" if slug else "/novel/"
 
-        anchors = []
+        anchors: list[Any] = []
         seen = set()
         for anchor in soup.select('a[href*="/tom-"][href*="-glava-"]'):
             href = self.absolute_url(anchor.get("href"), page_url=self.novel_url)

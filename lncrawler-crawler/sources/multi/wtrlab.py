@@ -1,9 +1,11 @@
-import json
+import json  # noqa: I001 -- see code
 import logging
+from typing import ClassVar, cast
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +20,7 @@ class WtrLab(Crawler):
     Essentially the same framework as webfic though with some other keys, urls, etc.
     """
 
-    base_url = ["https://wtr-lab.com"]
+    base_url: ClassVar[str | list[str]] = ["https://wtr-lab.com"]
 
     is_disabled = True
     disable_reason = (
@@ -30,7 +32,7 @@ class WtrLab(Crawler):
 
     def search_novel(self, query: str):
         # Swap: requests.post -> crawler HTTP helper. Search and reader live on
-        # the apex host (the www host now returns an empty result set).
+        # the apex host (the www host now returns an empty result set) -> list[SearchResult] -> list[SearchResult].
         base = self.base_url[0].rstrip("/")
         novels = self.post_response(
             f"{base}/api/search",
@@ -51,9 +53,9 @@ class WtrLab(Crawler):
                 info=" | ".join(f"{k}: {v}" for k, v in meta.items()),
             )
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         base = self.base_url[0].rstrip("/")
-        results = []
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{base}/en/ranking/daily?page={page}")
@@ -76,7 +78,7 @@ class WtrLab(Crawler):
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
-        metadata_json = soup.select_one("script#__NEXT_DATA__")
+        metadata_json = cast(Tag, soup.select_one("script#__NEXT_DATA__"))
         metadata = json.loads(metadata_json.text)
 
         series = metadata["props"]["pageProps"]["serie"]
@@ -114,7 +116,7 @@ class WtrLab(Crawler):
                 )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         base = self.base_url[0].rstrip("/")
         url = f"{base}/api/reader/get"
         payload = json.dumps(

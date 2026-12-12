@@ -15,6 +15,8 @@ A novel URL may be either the series landing page or the table-of-contents page.
 
 import logging
 import re
+from collections.abc import Generator
+from typing import Any, ClassVar
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -58,7 +60,7 @@ class EatApplePiesCrawler(Crawler):
     base_url = "https://eatapplepies.com/"
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     @property
     def _api(self) -> str:
@@ -87,9 +89,9 @@ class EatApplePiesCrawler(Crawler):
         data = self.get_json(f"{self._api}/pages?slug={quote(slug)}")
         return data[0] if isinstance(data, list) and data else None
 
-    def _chapter_links(self, soup: BeautifulSoup, seen: set):
+    def _chapter_links(self, soup: BeautifulSoup, seen: set[Any]) -> Generator[Any]:
         for a in soup.select("a[href]"):
-            href = a["href"]
+            href = str(a["href"])
             if not href.startswith(self.home_url) or "wp-login" in href or href in seen:
                 continue
             text = a.get_text(" ", strip=True)
@@ -159,7 +161,7 @@ class EatApplePiesCrawler(Crawler):
         if synopsis:
             self.novel_synopsis = synopsis
 
-        seen: set = set()
+        seen: set[Any] = set()
         links = list(self._chapter_links(info_soup, seen))
         if len(links) < 2:
             toc = info_soup.select_one('a[href*="table-of-contents"]')
@@ -196,5 +198,5 @@ class EatApplePiesCrawler(Crawler):
                 el.decompose()
         return _strip_site_lines(self.cleaner.extract_contents(body))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return _strip_site_lines(body)

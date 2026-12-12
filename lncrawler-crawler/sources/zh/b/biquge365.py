@@ -12,8 +12,9 @@ Reprints of web novels, chapters copied from readers' uploads. Not MTL.
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -36,7 +37,7 @@ class Biquge365Crawler(Crawler):
     language = "zh"
     has_mtl = False
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         # Search and chapter-list requests are spaced out: bursts can return
@@ -47,14 +48,14 @@ class Biquge365Crawler(Crawler):
         # absolute_url() strips the trailing slash, which these pages 404 without.
         return self.home_url.rstrip("/") + path
 
-    def _novel_results(self, soup) -> list[SearchResult]:
-        results = []
+    def _novel_results(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         # ul.search: search results; ul.gengxin: /sort/ and /full/ lists.
         for li in soup.select("ul.search li, ul.gengxin li"):
             a = li.select_one("span.name a[href^='/book/']")
             if not isinstance(a, Tag):
                 continue
-            info_parts = []
+            info_parts: list[Any] = []
             for sel in ("span.lei", "span.jie", "span.zuo", "span.time"):
                 part = li.select_one(sel)
                 if isinstance(part, Tag):
@@ -197,6 +198,6 @@ class Biquge365Crawler(Crawler):
         html = _PAGE_NOTE.sub("", html)
         return _PAGE_HEADING.sub("", html)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         body = _PAGE_NOTE.sub("", body)
         return _PAGE_HEADING.sub("", body)

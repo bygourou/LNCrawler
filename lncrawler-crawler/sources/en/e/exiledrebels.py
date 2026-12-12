@@ -1,8 +1,10 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
+from typing import Any, cast
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -22,9 +24,9 @@ class ExiledRebelsCrawler(Crawler):
         self.user_agent = ua
         self.set_header("User-Agent", ua)
 
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.home_url + "?s=" + query.replace(" ", "+"))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href*='/novels/']"):
             url = self.absolute_url(a["href"])
@@ -37,9 +39,9 @@ class ExiledRebelsCrawler(Crawler):
             results.append(SearchResult(title=title, url=url, info="Exiled Rebels"))
         return results[:10]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.home_url + "novels/")
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href*='/novels/']"):
             url = self.absolute_url(a["href"])
@@ -72,7 +74,7 @@ class ExiledRebelsCrawler(Crawler):
         if desc:
             self.novel_synopsis = desc.get("content", "")
 
-        contents = soup.select_one(".entry-content")
+        contents = cast(Tag, soup.select_one(".entry-content"))
         seen = set()
         for p in contents.select("p"):
             text = p.get_text(" ", strip=True)
@@ -90,7 +92,7 @@ class ExiledRebelsCrawler(Crawler):
                 ]
                 continue
             if re.match(r"^SUMMARY\s*:", text, re.IGNORECASE):
-                summary = []
+                summary: list[Any] = []
                 for sib in p.find_next_siblings():
                     body = sib.get_text(" ", strip=True)
                     if not body:
@@ -100,7 +102,7 @@ class ExiledRebelsCrawler(Crawler):
                 break
 
         for a in contents.select("a[href]"):
-            href = a["href"]
+            href = str(a["href"])
             text = a.get_text(strip=True)
             if href.rstrip("/") == self.novel_url.rstrip("/"):
                 continue
@@ -118,7 +120,7 @@ class ExiledRebelsCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".entry-content")
         self.cleaner.clean_contents(contents)

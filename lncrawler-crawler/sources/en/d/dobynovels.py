@@ -13,9 +13,10 @@ repeat the first and latest chapters; the full list follows, newest first.
 import copy
 import logging
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
+from typing import Any, ClassVar, cast
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import Chapter, Volume
 from lncrawl.templates.mangastream import MangaStreamTLTemplate
@@ -47,14 +48,14 @@ def _chapter_number(li: Tag) -> int | None:
 class DobyNovelsCrawler(MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://dobynovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dobynovels.com/"]
     language = "en"
 
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_css.update(_BODY_JUNK_CSS)
 
-    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume) -> Chapter:
+    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume | None) -> Chapter:
         chapter = super().parse_chapter_item(tag, id, vol)
         # The row reads "<novel title> 114": after the novel name is stripped only
         # the number is left. Label it the way the chapter body heading does.
@@ -63,7 +64,7 @@ class DobyNovelsCrawler(MangaStreamTLTemplate):
             chapter.title = f"Chapter {title}"
         return chapter
 
-    def parse_summary(self, soup):
+    def parse_summary(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".entry-content")
         if not isinstance(tag, Tag):
             return ""
@@ -77,12 +78,12 @@ class DobyNovelsCrawler(MangaStreamTLTemplate):
                 el.decompose()
         return self.cleaner.extract_contents(tag)
 
-    def parse_genres(self, soup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         yield from super().parse_genres(soup)
         yield from self._content_tags(soup)
 
     @staticmethod
-    def _content_tags(soup):
+    def _content_tags(soup: BeautifulSoup) -> Generator[Any]:
         """Content tags line of the blurb ("Content Tags: A | B | C")."""
         tag = soup.select_one(".entry-content")
         if not isinstance(tag, Tag):
@@ -99,7 +100,11 @@ class DobyNovelsCrawler(MangaStreamTLTemplate):
     def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
         rows = [li for li in tag.select(".eplister li") if li.select_one("a[href]")]
         markers = [li for li in rows if _MARKER_CLASSES & set(li.get("class") or [])]
+        assert markers is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert markers is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         body = [li for li in rows if not _MARKER_CLASSES & set(li.get("class") or [])]
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if not body:
             return
         # The full list is newest first and ends with chapter 1, which is also
@@ -118,7 +123,7 @@ class DobyNovelsCrawler(MangaStreamTLTemplate):
         seen = set()
         locked = 0
         for li in ordered:
-            link = li.select_one("a[href]")
+            link = cast(Tag, li.select_one("a[href]"))
             url = self.absolute_url(link["href"])
             if url in seen:
                 continue

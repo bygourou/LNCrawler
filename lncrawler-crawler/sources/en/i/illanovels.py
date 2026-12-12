@@ -8,6 +8,7 @@ Chapters are free text with no lock on the site.
 """
 
 import re
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
@@ -31,7 +32,7 @@ _JUNK = "script, style, noscript, ins, .adsbygoogle"
 
 
 class IllaNovelsCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.illanovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.illanovels.com/"]
     language = "en"
     has_mtl = False
     require_novel_page = True
@@ -71,7 +72,7 @@ class IllaNovelsCrawler(BloggerLabelTemplate):
         )
         if head is None:
             return ""
-        lines = []
+        lines: list[Any] = []
         for sib in head.find_next_siblings():
             if sib.name in _JUNK_TAGS or "adsbygoogle" in (sib.get("class") or []):
                 continue

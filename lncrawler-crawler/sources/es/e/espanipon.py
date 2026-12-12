@@ -14,6 +14,7 @@ Not to be confused with the disabled novelasligeras.net ("NOVA") source.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -53,7 +54,7 @@ STATUS_MAP = {
 
 
 class EspaniponCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.novelasligeras.com/",
         "https://novelasligeras.com/",
     ]
@@ -65,7 +66,7 @@ class EspaniponCrawler(Crawler):
 
     @staticmethod
     def _meta(soup: BeautifulSoup, name: str) -> str:
-        tag = soup.select_one(f'meta[property="{name}"]')
+        tag = str(soup.select_one(f'meta[property="{name}"]'))
         return (tag.get("content") or "").strip() if tag else ""
 
     @staticmethod
@@ -78,7 +79,9 @@ class EspaniponCrawler(Crawler):
     def _synopsis_label(body: Tag):
         return body.find(string=SYNOPSIS_LABEL_RE)
 
-    def _chapter_anchors(self, body: Tag, label=None) -> list[tuple[str, str]]:
+    def _chapter_anchors(
+        self, body: Tag, label: str | None = None
+    ) -> list[tuple[str, str]]:
         anchors: list[tuple[str, str]] = []
         seen = set()
         novel_url = self.novel_url.rstrip("/")
@@ -133,8 +136,8 @@ class EspaniponCrawler(Crawler):
                 chapters.append((entry_title, alt))
         return chapters
 
-    def _synopsis(self, body: Tag, chapter_urls, label=None) -> str:
-        parts = []
+    def _synopsis(self, body: Tag, chapter_urls, label: str | None = None) -> str:
+        parts: list[Any] = []
         nodes = body.find_all(string=True)
         if label is not None:
             # Start after the "Sinopsis:" label, not at the header fields above it.
@@ -222,7 +225,7 @@ class EspaniponCrawler(Crawler):
                 if labels:
                     self.genres = labels
                     self.novel_tags = list(labels)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("Failed to read genres: %s", e)
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -245,7 +248,7 @@ class EspaniponCrawler(Crawler):
             page = f"listado-de-novelas-{first}"
         try:
             soup = self.get_soup(f"{self.home_url}p/{page}.html")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("Catalogue lookup failed: %s", e)
             return []
         body = self._body(soup) or soup
@@ -253,7 +256,7 @@ class EspaniponCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in body.select("a[href]"):
-            href = a["href"]
+            href = str(a["href"])
             if "novelasligeras.com" not in href or "/p/" not in href:
                 continue
             url = self.absolute_url(href)

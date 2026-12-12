@@ -14,7 +14,10 @@ import random
 import re
 import time
 from datetime import timedelta
+from typing import Any
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -61,14 +64,14 @@ class HjwzwCrawler(Crawler):
         # Listing pages are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _download_all_novels(self) -> list[dict]:
-        novels: list[dict] = []
+    def _download_all_novels(self) -> list[dict[str, Any]]:
+        novels: list[dict[str, Any]] = []
         seen = set()
         first = True
         for genre in GENRES:
             for page in range(1, MAX_PAGES_PER_GENRE + 1):
                 if not first:
-                    time.sleep(random.uniform(1.0, 2.5))
+                    time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
                 first = False
                 resp = self.get_response(
                     self.absolute_url(f"/Channel/{quote(genre)}/{page}")
@@ -108,7 +111,7 @@ class HjwzwCrawler(Crawler):
             )
         return novels
 
-    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "hjwzw_catalog",
             self._download_all_novels,
@@ -139,7 +142,7 @@ class HjwzwCrawler(Crawler):
                     break
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results: dict[str, SearchResult] = {}
         ordered: list[SearchResult] = []
         for genre in GENRES:
@@ -169,7 +172,7 @@ class HjwzwCrawler(Crawler):
         return ordered[offset : offset + limit]
 
     @staticmethod
-    def _book_links(soup) -> list[tuple]:
+    def _book_links(soup: BeautifulSoup) -> list[tuple[Any, ...]]:
         """Return (book_id, title) pairs; the title link is often an empty image link."""
         found: dict[str, str] = {}
         for a in soup.select('a[href^="/Book/"]'):
@@ -186,7 +189,7 @@ class HjwzwCrawler(Crawler):
                     found[book_id] = title_attr
         return list(found.items())
 
-    def _covers(self, soup) -> dict[str, str]:
+    def _covers(self, soup: BeautifulSoup) -> dict[str, str]:
         """Cover of each book whose listing card shows one; most cards are text only."""
         covers: dict[str, str] = {}
         for a in soup.select('a[href^="/Book/"]'):
@@ -206,7 +209,7 @@ class HjwzwCrawler(Crawler):
         soup = self.get_soup(self.absolute_url(f"/Book/{book_id}"))
 
         def meta(name: str) -> str:
-            tag = soup.select_one(f'meta[property="{name}"]')
+            tag = str(soup.select_one(f'meta[property="{name}"]'))
             return (tag.get("content") or "").strip() if tag else ""
 
         self.novel_title = meta("og:novel:book_name") or meta("og:title")
@@ -224,7 +227,7 @@ class HjwzwCrawler(Crawler):
         elif "完結" in status or "完本" in status:
             self.status = NovelStatus.completed
 
-        tags = []
+        tags: list[Any] = []
         category = meta("og:novel:category")
         if category:
             tags.append(category)
@@ -251,7 +254,7 @@ class HjwzwCrawler(Crawler):
             )
 
     @staticmethod
-    def _synopsis(soup) -> str:
+    def _synopsis(soup: BeautifulSoup) -> str:
         marker = soup.find(string=re.compile("【內容簡介】"))
         if not marker:
             return ""

@@ -11,6 +11,7 @@ Without a "Synopsis" line, the blurb is the prose after the page's header fields
 """
 
 import re
+from typing import ClassVar
 
 from slugify import slugify
 
@@ -52,7 +53,7 @@ def _blurb(lines: list[str]) -> str:
     return "\n".join(keep)
 
 
-def _heading(title: str) -> re.Pattern:
+def _heading(title: str) -> re.Pattern[str][str]:
     """A body line that repeats the chapter title: the title without a trailing
     parenthesis, then end of line or a separator."""
     core = re.sub(r"\s*\(.*\)$", "", title.strip())
@@ -60,7 +61,7 @@ def _heading(title: str) -> re.Pattern:
 
 
 class BarnnnCrawler(BloggerLabelTemplate):
-    base_url = ["https://barnnn.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://barnnn.blogspot.com/"]
     language = "en"
     excluded_label_re = re.compile(
         r"^(?:japanese|voice drama|short stor(?:y|ies))$", re.IGNORECASE

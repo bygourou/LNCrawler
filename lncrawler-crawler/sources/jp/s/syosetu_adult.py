@@ -1,11 +1,12 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
+from typing import ClassVar, cast
 from urllib.parse import quote_plus
 
-from bs4 import element
+from bs4 import element, Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ search_url = "https://noc.syosetu.com/search/search/?word=%s"
 class SyosetuAdultCrawler(Crawler):
     has_mtl = False
     is_adult = True
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://novel18.syosetu.com/",
         "https://nocturne.syosetu.com/",
         "https://moonlight.syosetu.com/",
@@ -30,9 +31,9 @@ class SyosetuAdultCrawler(Crawler):
         # The R18 reading domain gates content behind an age cookie.
         self.set_cookie("over18", "yes")
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(search_url % quote_plus(query))
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".searchkekka_box"):
             a = tab.select_one(".novel_h a")
             if not a:
@@ -47,9 +48,9 @@ class SyosetuAdultCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup("https://noc.syosetu.com/rank/list/type/daily_total/")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("#rank_box a.tl"):
             results.append(
                 SearchResult(
@@ -61,7 +62,8 @@ class SyosetuAdultCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         self.novel_edition = "Web Novel"
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.novel_title = soup.select_one(".p-novel__title").text.strip()
         logger.debug("Novel title: %s", self.novel_title)
@@ -85,7 +87,7 @@ class SyosetuAdultCrawler(Crawler):
         soups = [soup]
         pager_last = soup.select_one(".c-pager__item--last")
         if pager_last and "href" in pager_last.attrs:
-            page_num = int(pager_last["href"].split("=")[-1])
+            page_num = int(str(pager_last["href"]).split("=")[-1])
             soups += [
                 self.get_soup(f"{self.novel_url}?p={x}") for x in range(2, page_num + 1)
             ]
@@ -164,7 +166,7 @@ class SyosetuAdultCrawler(Crawler):
             elif "キーワード" in label:
                 self.tags = [x for x in dd.get_text(" ", strip=True).split() if x]
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".p-novel__body")
         return self.cleaner.extract_contents(contents)

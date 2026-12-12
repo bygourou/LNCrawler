@@ -10,6 +10,7 @@ volume: their part headings are only reachable through AJAX-expanded TOC nodes.
 
 import logging
 import re
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
@@ -34,7 +35,7 @@ class ShamelaCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     @staticmethod
-    def _card_fields(soup: BeautifulSoup) -> dict:
+    def _card_fields(soup: BeautifulSoup) -> dict[str, Any]:
         """Parse the 'بطاقة الكتاب' block into ``{label: value}``."""
         heading = soup.find("h3", string=re.compile("بطاقة الكتاب"))
         card = heading.find_next_sibling("div") if isinstance(heading, Tag) else None
@@ -42,7 +43,7 @@ class ShamelaCrawler(Crawler):
             return {}
         for br in card.find_all("br"):
             br.replace_with("\n")
-        fields = {}
+        fields: dict[str, Any] = {}
         for line in card.get_text().splitlines():
             label, sep, value = line.partition(":")
             if sep and value.strip():

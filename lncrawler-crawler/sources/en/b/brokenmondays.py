@@ -10,8 +10,9 @@ synopsis. Search cards are labelled "Novel" (the template only accepts
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import SearchResult
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -26,11 +27,11 @@ _STORY_LABELS = {"story", "stories", "novel", "novels"}
 
 
 class BrokenMondaysCrawler(FictioneerTemplate):
-    base_url = ["https://brokenmondays.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://brokenmondays.com/"]
     language = "en"
 
-    def parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        results = []
+    def parse_cards(self, soup: BeautifulSoup | Tag) -> list[SearchResult]:
+        results: list[Any] = []
         for card in soup.select("li.card, .card-list > li"):
             label = card.select_one(".card__label")
             if label and label.get_text(strip=True).lower() not in _STORY_LABELS:

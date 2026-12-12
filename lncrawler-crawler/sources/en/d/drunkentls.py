@@ -23,13 +23,14 @@ Catalog: WordPress.com categories with posts, minus MTL novels (search and brows
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.core.mtl_flags import DISCLOSURE_RE
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.wpcom_api import (
     WordPressComBlogTemplate,
     WordPressComCatalogMixin,
@@ -62,16 +63,16 @@ _NAV_PHRASE_RE = re.compile(
 
 
 class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://drunkentls.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://drunkentls.wordpress.com/"]
     language = "en"
     category_fallback = True
     locked_re = re.compile(r"\b(?:early access|available on patreon)\b", re.IGNORECASE)
     _mtl_slugs_cache = None
-    _posts_cache: list[dict] | None = None
-    _groups_cache: dict[str, dict] | None = None
+    _posts_cache: list[dict[str, Any]] | None = None
+    _groups_cache: dict[str, dict[str, Any]] | None = None
 
-    def novel_key(self, post: dict):
-        # The post's first category that is a novel (the template's default bucket is skipped).
+    def novel_key(self, post: dict[str, Any]):
+        # The post's first category that is a novel (the template's default bucket is skipped) -> str | None -> str | None.
         for term in (post.get("categories") or {}).values():
             if term.get("name") and not self.non_novel_re.match(term.get("slug", "")):
                 return term["name"]
@@ -83,18 +84,18 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         # No category filter: Uncategorized chapters are matched by their title, so all posts are read.
         return None
 
-    def _posts(self) -> list[dict]:
+    def _posts(self) -> list[dict[str, Any]]:
         # Read once per crawler: the catalog and a novel's info both need every post.
         if self._posts_cache is None:
             self._posts_cache = super()._posts()
         return self._posts_cache
 
-    def _novel_groups(self) -> dict[str, dict]:
+    def _novel_groups(self) -> dict[str, dict[str, Any]]:
         """Novels read from all posts, keyed by slug: {"name", "titles"}. MTL novels are left out."""
         if self._groups_cache is not None:
             return self._groups_cache
         mtl = self._mtl_slugs()
-        groups: dict[str, dict] = {}
+        groups: dict[str, dict[str, Any]] = {}
         for post in self._posts():
             name = self.novel_key(post)
             key = slugify(name) if name else ""
@@ -156,7 +157,7 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
             logger.info("MTL novels left out: %s", sorted(self._mtl_slugs_cache))
         return self._mtl_slugs_cache
 
-    def _categories(self):
+    def _categories(self) -> list[Any]:
         mtl = self._mtl_slugs()
         return [
             c
@@ -164,7 +165,7 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
             if slugify(unquote(c.get("slug", ""))) not in mtl
         ]
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         html = getattr(self, "_bodies", {}).get(chapter.url)
         if html:
             soup = self.make_soup(html)

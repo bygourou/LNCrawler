@@ -14,6 +14,7 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -40,9 +41,9 @@ def _cover(path: str | None) -> str | None:
     return path if path.startswith("http") else f"{_SITE}{path}"
 
 
-def _cards(payload: str) -> list[dict]:
+def _cards(payload: str) -> list[dict[str, Any]]:
     decoder = json.JSONDecoder()
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     seen = set()
     for m in _CARD.finditer(payload):
         try:
@@ -60,7 +61,7 @@ def _cards(payload: str) -> list[dict]:
 
 
 class OpheliaScansCrawler(Crawler):
-    base_url = ["https://opheliascans.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://opheliascans.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -68,14 +69,14 @@ class OpheliaScansCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         payload = rsc_payload(self.get_response(f"{_SITE}/novels").text)
         cards = _cards(payload)
         if not cards:
             raise LNException("Novel cards not found on /novels")
         return cards
 
-    def _result(self, card: dict) -> SearchResult:
+    def _result(self, card: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(card.get("title") or "").strip(),
             url=f"{_SITE}/novel/{card['slug']}",
@@ -147,7 +148,7 @@ class OpheliaScansCrawler(Crawler):
                 )
             )
 
-    def _series_ld(self, payload: str) -> dict:
+    def _series_ld(self, payload: str) -> dict[str, Any]:
         index = payload.find(_LD_SERIES)
         if index < 0:
             return {}
@@ -159,7 +160,7 @@ class OpheliaScansCrawler(Crawler):
 
     # ---- chapter body ------------------------------------------------
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         article = soup.select_one("article.novel-reader-article")
         if article is None:

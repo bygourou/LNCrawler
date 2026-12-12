@@ -15,6 +15,7 @@ Metadata: ``publisher`` is the English publisher, ``licensor`` the original one.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -35,15 +36,15 @@ _ADULT_RATINGS = {"rated r", "adults only (18+)"}
 
 
 class NitsikanCrawler(SupabaseSPATemplate):
-    base_url = ["https://nitsikan.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://nitsikan.com/"]
     language = "en"
     chapter_table = "chapters"
     body_column = "content"
 
-    def _novel_url(self, n: dict) -> str:
+    def _novel_url(self, n: dict[str, Any]) -> str:
         return f"{self.home_url}novel/{quote(n.get('slug') or n['id'])}"
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(n.get("title") or "").strip(),
             url=self._novel_url(n),
@@ -75,7 +76,7 @@ class NitsikanCrawler(SupabaseSPATemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def _find_novel(self, slug: str) -> dict:
+    def _find_novel(self, slug: str) -> dict[str, Any]:
         rows = self.rest(
             "novels", f"select={_NOVEL_COLS}&slug=eq.{quote(slug)}&limit=1"
         )

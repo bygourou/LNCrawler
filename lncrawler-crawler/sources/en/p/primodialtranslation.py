@@ -7,6 +7,7 @@ translator ("Renegade ( TL )"). No locked chapters seen in the list.
 """
 
 import re
+from typing import ClassVar
 
 from bs4 import Tag
 
@@ -57,7 +58,7 @@ def _strip_promo(root: Tag) -> None:
 class PrimodialTranslation(MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://primodialtranslation.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://primodialtranslation.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -66,7 +67,7 @@ class PrimodialTranslation(MangaStreamTLTemplate):
         # inline-styled "Rate on NovelUpdates" and a related-series button.
         self.cleaner.bad_css.update({'.entry-content div[style*="display: flex"]'})
 
-    def parse_chapter_body(self, tag):
+    def parse_chapter_body(self, tag: Tag):
         # A missing body must fail loudly, never save an empty chapter.
         if tag is None:
             raise LNException("No chapter body found")

@@ -15,6 +15,9 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar, cast
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -31,7 +34,7 @@ _LOCKED_TEXT = "This chapter is locked"
 _MAX_BROWSE_PAGES = 10
 
 
-def _toc_data(html: str) -> dict:
+def _toc_data(html: str) -> dict[str, Any]:
     i = html.find("window.KaySeriesTOCData")
     if i < 0:
         return {}
@@ -48,13 +51,13 @@ def _toc_data(html: str) -> dict:
 
 
 class KaysTLCrawler(Crawler):
-    base_url = ["https://kaystls.site/"]
+    base_url: ClassVar[str | list[str]] = ["https://kaystls.site/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _ajax(self, data: dict) -> dict:
+    def _ajax(self, data: dict[str, Any]) -> dict[str, Any]:
         headers = {
             "Referer": f"{self.home_url}browse/",
             "X-Requested-With": "XMLHttpRequest",
@@ -64,7 +67,7 @@ class KaysTLCrawler(Crawler):
         ).json()
 
     def _cards(self, html: str) -> list[SearchResult]:
-        out = []
+        out: list[SearchResult] = []
         for card in self.make_soup(html).select(".kay-card"):
             a = card.select_one(".kay-card-title a[href]") or card.select_one("a[href]")
             if a is None:
@@ -89,9 +92,9 @@ class KaysTLCrawler(Crawler):
         ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        nonce = self.get_soup(f"{self.home_url}browse/").select_one("#kay-browse-grid")[
-            "data-nonce"
-        ]
+        nonce = cast(
+            Tag, self.get_soup(f"{self.home_url}browse/").select_one("#kay-browse-grid")
+        )["data-nonce"]
         items: list[SearchResult] = []
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             res = self._ajax(
@@ -112,7 +115,8 @@ class KaysTLCrawler(Crawler):
         return items[offset : offset + limit]
 
     def read_novel_info(self) -> None:
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         html = str(soup)
         toc = _toc_data(html)
         if not toc.get("chapters"):
@@ -127,14 +131,14 @@ class KaysTLCrawler(Crawler):
         self.status = _STATUS.get(toc.get("statusKey", ""), NovelStatus.unknown)
 
         h4 = soup.find(lambda t: t.name == "h4" and "Synopsis" in t.get_text())
-        synopsis = []
+        synopsis: list[Any] = []
         for p in h4.find_next_siblings("p") if h4 else []:
             if p.select_one("a[href]"):
                 break
             synopsis.append(p.get_text(" ", strip=True))
         self.novel_synopsis = "\n".join(s for s in synopsis if s)
 
-        lock_input = soup.select_one("input.lockedChapters")
+        lock_input = str(soup.select_one("input.lockedChapters"))
         locked = (
             set((lock_input.get("value") or "").split(",")) if lock_input else set()
         )
@@ -160,7 +164,7 @@ class KaysTLCrawler(Crawler):
         )
         self.volumes = [Volume(id=1)]
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         ec = self.get_soup(chapter.url).select_one(".entry-content")
         if ec is None:
             raise LNException(f"No content at {chapter.url}")

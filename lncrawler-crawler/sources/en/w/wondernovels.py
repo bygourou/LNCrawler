@@ -1,10 +1,12 @@
 import logging
 import re
+from collections.abc import Iterable
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core import body_migrations
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.madara import MadaraTemplate
 
 logger = logging.getLogger(__name__)
@@ -41,13 +43,13 @@ def _is_junk(p: Tag) -> bool:
 class WonderNovels(MadaraTemplate):
     base_url = "https://wondernovels.com/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower().replace(" ", "+")
         soup = self.get_soup(search_url % query)
 
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content"):
             a = tab.select_one(".post-title h3 a")
             if not a:
@@ -65,14 +67,14 @@ class WonderNovels(MadaraTemplate):
 
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
-            url = self.home_url if page == 1 else "%spage/%d/" % (self.home_url, page)
+            url = self.home_url if page == 1 else f"{self.home_url}page/{page}/"
             try:
                 soup = self.get_soup(url, params={"m_orderby": "views"})
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 break
             items = soup.select(".page-item-detail")
             if not items:
@@ -92,7 +94,7 @@ class WonderNovels(MadaraTemplate):
                 break
         return results[offset : offset + limit]
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         names = [
             a.text.strip() for a in soup.select('.author-content a[href*="translator"]')
         ]
@@ -112,7 +114,7 @@ class WonderNovels(MadaraTemplate):
             if match:
                 yield match.group(1)
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         yield from (
             a.get_text(strip=True)
             for a in soup.select(".genres-content a[rel='tag']")
@@ -139,19 +141,19 @@ class WonderNovels(MadaraTemplate):
                 status = content.get_text(strip=True).lower()
                 self.status = _STATUSES.get(status, NovelStatus.unknown)
 
-    def parse_summary(self, soup: BeautifulSoup):
+    def parse_summary(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".summary__content")
         if isinstance(tag, Tag):
             return self.cleaner.extract_contents(tag)
         return ""
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         paragraphs = [
             str(p) for p in soup.select(".reading-content p") if not _is_junk(p)
         ]
         return WATERMARK_RE.sub("", "".join(paragraphs))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         body = body_migrations.drop_blocks(body, lambda _, p: _is_junk(p))
         return WATERMARK_RE.sub("", body)

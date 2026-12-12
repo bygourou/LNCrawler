@@ -15,7 +15,7 @@ class Qb23Crawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search.html?searchkey={quote(query)}")
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select(".module-search-item"):
             a = item.select_one("h3 a")
             if not isinstance(a, Tag):
@@ -57,9 +57,11 @@ class Qb23Crawler(Crawler):
                 Chapter(
                     id=len(self.chapters) + 1,
                     title=(
-                        a.get("title")
-                        or a.get_text(strip=True)
-                        or f"Chapter {len(self.chapters) + 1}"
+                        str(
+                            a.get("title")
+                            or a.get_text(strip=True)
+                            or f"Chapter {len(self.chapters) + 1}"
+                        )
                     ).strip(),
                     url=self.absolute_url(href),
                 )

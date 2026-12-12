@@ -11,6 +11,8 @@ it in the same element are cut before the base extracts it.
 
 import logging
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -60,7 +62,7 @@ def _strip_trailing_keywords(summary: BeautifulSoup) -> None:
 
 
 class NovelibCrawler(FictioneerTemplate):
-    base_url = ["https://novelib.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelib.com/"]
     language = "en"
     stories_path = "browse/"
 
@@ -70,7 +72,7 @@ class NovelibCrawler(FictioneerTemplate):
         super().initialize()
         self.cleaner.bad_css.update([".code-block", ".wordads-tag", ".jp-relatedposts"])
 
-    def get_soup(self, url, *args, **kwargs):
+    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
         # The base parser fetches the novel page itself; hand it the page
         # already fetched and trimmed in read_novel_info.
         if self._story_page is not None and url == self.novel_url:

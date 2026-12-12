@@ -25,6 +25,7 @@ import json
 import logging
 import re
 from collections import Counter
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -71,12 +72,12 @@ def _strip_text(el) -> str:
 
 
 class ZzzNovelsCrawler(Crawler):
-    base_url = ["https://zzznovels.wixsite.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://zzznovels.wixsite.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._index_cache: dict | None = None
+        self._index_cache: dict[str, Any] | None = None
         self._catalog_cache: list[SearchResult] | None = None
 
     # -- index --------------------------------------------------------- #
@@ -85,17 +86,20 @@ class ZzzNovelsCrawler(Crawler):
     def _sitemap_urls(soup: BeautifulSoup) -> list[str]:
         return [loc.get_text(strip=True) for loc in soup.select("loc")]
 
-    def _post_info(self, url: str) -> tuple[str, str, dict] | None:
+    def _post_info(self, url: str) -> tuple[str, str, dict[str, Any]] | None:
         """(category slug, novel name, post data) for one post, or None when it has no novel category."""
         soup = self.get_soup(url)
         foot = soup.select_one("[data-hook='post-footer']")
         if foot is None:
             return None
-        cat_links = {}
+        cat_links: dict[str, Any] = {}
         for a in foot.select("a[href]"):
-            if a["href"].startswith(_CATEGORY_PREFIX):
+            if str(a["href"]).startswith(_CATEGORY_PREFIX):
                 cat_links.setdefault(
-                    a["href"].split(_CATEGORY_PREFIX, 1)[1].split("?")[0].strip("/"),
+                    str(a["href"])
+                    .split(_CATEGORY_PREFIX, 1)[1]
+                    .split("?")[0]
+                    .strip("/"),
                     _strip_text(a),
                 )
         if len(cat_links) != 1:
@@ -105,7 +109,7 @@ class ZzzNovelsCrawler(Crawler):
         tags = [
             _strip_text(a)
             for a in foot.select("a[href]")
-            if a["href"].startswith(_TAG_PREFIX)
+            if str(a["href"]).startswith(_TAG_PREFIX)
         ]
         ld = None
         for s in soup.select("script[type='application/ld+json']"):
@@ -130,14 +134,14 @@ class ZzzNovelsCrawler(Crawler):
             },
         )
 
-    def _index(self) -> dict:
+    def _index(self) -> dict[str, Any]:
         """Built once per run: novel slug -> posts, plus the catalog names and static pages."""
         cached = getattr(self, "_index_cache", None)
         if cached is not None:
             return cached
 
         names: dict[str, str] = {}
-        posts_by_slug: dict[str, list[dict]] = {}
+        posts_by_slug: dict[str, list[dict[str, Any]]] = {}
         post_slug: dict[str, str] = {}
         for url in self._sitemap_urls(self.get_soup(_POSTS_SITEMAP)):
             if not url.startswith(_SITE + "/"):
@@ -154,7 +158,7 @@ class ZzzNovelsCrawler(Crawler):
         # the posts it links: the category most of them belong to.
         page_slug: dict[str, str] = {}
         for a in self.get_soup(_LIBRARY_PAGE).select("a[href]"):
-            href = a["href"].split("#")[0].split("?")[0].rstrip("/")
+            href = str(a["href"]).split("#")[0].split("?")[0].rstrip("/")
             if not href.startswith(_SITE + "/") or href == _SITE:
                 continue
             seg = href[len(_SITE) + 1 :]
@@ -172,7 +176,7 @@ class ZzzNovelsCrawler(Crawler):
             votes = Counter(
                 post_slug[u]
                 for a in soup.select("a[href]")
-                for u in [a["href"].split("#")[0]]
+                for u in [str(a["href"]).split("#")[0]]
                 if u in post_slug
             )
             if not votes:
@@ -235,7 +239,7 @@ class ZzzNovelsCrawler(Crawler):
                 None,
             )
             self.novel_cover = img["src"] if img else None
-            fields = {}
+            fields: dict[str, Any] = {}
             for lab, rx in _FIELD_RE.items():
                 m = rx.search(text)
                 if m and m.group(1).strip():

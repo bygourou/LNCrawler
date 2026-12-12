@@ -15,6 +15,7 @@ ahead of the last posted number, and those are the paid ones.
 
 import logging
 import re
+from typing import Any
 from urllib.parse import quote, urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -48,7 +49,7 @@ class RaeiNovelsCrawler(Crawler):
             return match.group(1)
         return url.rstrip("/").rsplit("/", 1)[-1]
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         info = " | ".join(
             str(value)
             for value in (item.get("novelAuthor"), item.get("novelStatus"))

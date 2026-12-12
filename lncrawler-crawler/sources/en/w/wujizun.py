@@ -1,11 +1,13 @@
 import logging
 import re
+from collections.abc import Generator
+from typing import Any, ClassVar
 
 from bs4.element import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult, Volume
+from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +20,7 @@ _LABEL_RE = re.compile(
 class Wujizun(Crawler):
     base_url = "https://wujizun.com/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_text_regex.update(
@@ -31,10 +33,10 @@ class Wujizun(Crawler):
             ]
         )
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.base_url)
         query = query.lower()
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("#primary-menu a[href]"):
             title = a.text.strip()
             href = a["href"]
@@ -49,7 +51,7 @@ class Wujizun(Crawler):
         soup = self.get_soup(self.novel_url)
 
         possible_title = soup.select_one('meta[property="og:title"]')
-        assert isinstance(possible_title, Tag)
+        assert isinstance(possible_title, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = possible_title["content"]
         logger.info("Novel title: %s", self.novel_title)
 
@@ -60,7 +62,7 @@ class Wujizun(Crawler):
 
         # Removes none TOC links from bottom of page.
         toc_parts = soup.select_one("div.entry-content")
-        assert isinstance(toc_parts, Tag)
+        assert isinstance(toc_parts, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for notoc in toc_parts.select(
             ".sharedaddy, .ezoic-adpicker-ad, .ezoic-ad-adaptive, .ezoic-ad"
         ):
@@ -68,7 +70,7 @@ class Wujizun(Crawler):
 
         self._read_header(toc_parts)
 
-        volume_ids = {}
+        volume_ids: dict[str, Any] = {}
         seen = set()
         for volume_title, a in self._chapter_links(toc_parts):
             url = self.absolute_url(a["href"])
@@ -94,7 +96,7 @@ class Wujizun(Crawler):
     def _read_header(self, content: Tag) -> None:
         """Author, genre, tags and synopsis from the lines above the first heading."""
         block = None
-        tags = []
+        tags: list[Any] = []
         synopsis, original, plain = [], [], []
         for el in content.find_all(recursive=False):
             if el.name in ("h2", "h3", "h4", "h5", "h6"):
@@ -133,7 +135,7 @@ class Wujizun(Crawler):
             self.novel_synopsis = "\n".join(synopsis or plain or original)
 
     @staticmethod
-    def _chapter_links(content: Tag):
+    def _chapter_links(content: Tag) -> Generator[Any]:
         """Yield (volume title or None, link) for each link under "Chapter List".
 
         Without a "Chapter List" heading, yields every chapter link in the content.
@@ -159,12 +161,12 @@ class Wujizun(Crawler):
             for a in content.select('p a[href*="wujizun.com/2"]'):
                 yield None, a
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         body_parts = soup.select_one("div.entry-content")
         return self.cleaner.extract_contents(body_parts)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> None:
         # The stored body is the cleaned wrapper div: extract it like the new download does.
         div = body_migrations.parse(body).find("div")
         if div is None:

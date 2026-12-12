@@ -14,9 +14,9 @@ class XxsyCrawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/search/" + quote(query)))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("div.result-list a[href^='/book/']"):
             href = a["href"]
@@ -35,9 +35,9 @@ class XxsyCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/rank"))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("ul.ranking-list a[href^='/book/']"):
             href = a["href"]
@@ -136,7 +136,7 @@ class XxsyCrawler(Crawler):
             )
         logger.info("Skipped %d VIP-locked chapter(s)", vip_skipped)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         container = soup.select_one("#reader-content")
         if not container:

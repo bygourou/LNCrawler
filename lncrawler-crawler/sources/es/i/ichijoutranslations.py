@@ -21,7 +21,7 @@ import re
 import time
 from datetime import timedelta
 from html import escape
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -57,7 +57,7 @@ def _text(node: Any) -> str:
 
 
 class IchijouTranslationsCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://ichijoutranslations.com/",
         "https://www.ichijoutranslations.com/",
     ]
@@ -68,31 +68,33 @@ class IchijouTranslationsCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _api(self, path: str) -> dict:
+    def _api(self, path: str) -> dict[str, Any]:
         return self.get_json(f"{API}{path}", headers=HEADERS)
 
-    def _work_url(self, work: dict) -> str:
+    def _work_url(self, work: dict[str, Any]) -> str:
         return f"{SITE}/obras/{work['id']}-{work['slug']}"
 
-    def _is_novel(self, work: dict) -> bool:
+    def _is_novel(self, work: dict[str, Any]) -> bool:
         return (work.get("type") or {}).get("code") in NOVEL_TYPES and not work.get(
             "isPrivate"
         )
 
-    def _catalog_page(self, page: int, limit: int = 100, search: str = "") -> dict:
+    def _catalog_page(
+        self, page: int, limit: int = 100, search: str = ""
+    ) -> dict[str, Any]:
         q = f"&search={quote_plus(search)}" if search else ""
         return self._api(
             f"/home/works-catalog?page={page}&limit={limit}"
             f"&sortBy=title&sortOrder=ASC{q}"
         )["data"]
 
-    def _volumes(self, work_id: int) -> list[dict]:
+    def _volumes(self, work_id: int) -> list[dict[str, Any]]:
         content = self._api(
             f"/home/getContentWork/work/{work_id}?mode=chapter&page=1&limit=100"
         )["data"]
         return content.get("volumes") or []
 
-    def _record(self, rec: dict) -> SearchResult:
+    def _record(self, rec: dict[str, Any]) -> SearchResult:
         info = f"{rec['chapters']} chapters"
         if rec.get("status"):
             info = f"{rec['status']}, {info}"
@@ -102,8 +104,8 @@ class IchijouTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _build_catalog(self) -> list[dict]:
-        works: list[dict] = []
+    def _build_catalog(self) -> list[dict[str, Any]]:
+        works: list[dict[str, Any]] = []
         page = 1
         while True:
             data = self._catalog_page(page)
@@ -118,12 +120,12 @@ class IchijouTranslationsCrawler(Crawler):
                     "Ichijou works catalog has more pages than the cap; catalog not updated"
                 )
             page += 1
-            time.sleep(random.uniform(1.0, 2.5))
+            time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
 
-        novels: list[dict] = []
+        novels: list[dict[str, Any]] = []
         skipped = 0
         for work in works:
-            time.sleep(random.uniform(1.0, 2.5))
+            time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             # A failed request raises: a partial catalog must not be cached.
             chapters = sum(
                 len(v.get("chapters") or []) for v in self._volumes(work["id"])
@@ -152,7 +154,7 @@ class IchijouTranslationsCrawler(Crawler):
             )
         return novels
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -244,7 +246,7 @@ class IchijouTranslationsCrawler(Crawler):
 
     # -- TipTap -> HTML ------------------------------------------------ #
 
-    def _tiptap_to_html(self, node: dict) -> str:
+    def _tiptap_to_html(self, node: dict[str, Any]) -> str:
         kind = node.get("type")
         children = "".join(self._tiptap_to_html(c) for c in node.get("content") or [])
         if kind == "doc":

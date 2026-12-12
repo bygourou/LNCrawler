@@ -21,6 +21,7 @@ type labels, not tags, and are dropped.
 import logging
 import re
 from collections.abc import Generator
+from typing import ClassVar
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -40,7 +41,7 @@ _CARD = ".manga__content_item, .page-item-detail"
 
 
 class StoriesRealmCrawler(MadaraTLTemplate):
-    base_url = ["https://storiesrealm.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://storiesrealm.com/"]
     language = "en"
 
     _listing = "manga/"
@@ -72,7 +73,7 @@ class StoriesRealmCrawler(MadaraTLTemplate):
 
     # -- discovery ----------------------------------------------------- #
 
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
         params = {
             "s": query,
             "post_type": "wp-manga",
@@ -97,7 +98,7 @@ class StoriesRealmCrawler(MadaraTLTemplate):
             path = self._listing if page == 1 else f"{self._listing}page/{page}/"
             try:
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Browse page %d failed: %s", page, e)
                 break
             fresh = [c for c in self._parse_cards(soup) if c.url not in seen]
@@ -110,7 +111,7 @@ class StoriesRealmCrawler(MadaraTLTemplate):
         return results[skip:wanted]
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        out = []
+        out: list[SearchResult] = []
         for card in soup.select(_CARD):
             a = card.select_one(".post-title a[href]")
             if not a:

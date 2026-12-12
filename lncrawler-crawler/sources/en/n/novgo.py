@@ -1,21 +1,25 @@
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
 
 class NovgoCrawler(Crawler):
-    base_url = ["https://novgo.net/", "https://allnovelfull.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://novgo.net/",
+        "https://allnovelfull.com/",
+    ]
     language = "en"
     version = 2
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search?keyword={quote_plus(query)}")
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
@@ -31,8 +35,8 @@ class NovgoCrawler(Crawler):
             results.append({"title": title, "url": url, "cover": cover})
         return results[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}most-popular?page={page}")
@@ -100,7 +104,7 @@ class NovgoCrawler(Crawler):
             if match:
                 last_page = max(last_page, int(match.group(1)))
 
-        found = {}
+        found: dict[str, Any] = {}
         for page in range(1, last_page + 1):
             page_soup = (
                 soup
@@ -111,12 +115,13 @@ class NovgoCrawler(Crawler):
                 url = self.absolute_url(a["href"])
                 if url not in found:
                     title = a.get("title") or a.get_text(" ", strip=True)
+                    assert title is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                     title = " ".join(title.replace("\u200b", "").split())
                     found[url] = re.sub(r"^Chapter\s*[–-]\s*(\d)", r"Chapter \1", title)
 
         # The number comes from the title: decimal chapters (392.1) have
         # "3921" in their URL.
-        def order(item):
+        def order(item: Any):
             match = re.match(r"Chapter (\d+(?:\.\d+)?)", item[1])
             return float(match.group(1)) if match else float("inf")
 
@@ -131,7 +136,7 @@ class NovgoCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         # .m-read also holds the reader settings, navigation and comments
         contents = (

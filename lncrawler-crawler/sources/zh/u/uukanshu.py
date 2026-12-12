@@ -17,8 +17,9 @@ crawler's curl_cffi (Chrome impersonation) scraper gets 200 responses.
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -33,7 +34,7 @@ MAX_QUANBEN_PAGE = (
 
 
 class UukanshuCrawler(Crawler):
-    base_url = ["https://uukanshu.cc/"]
+    base_url: ClassVar[str | list[str]] = ["https://uukanshu.cc/"]
     language = "zh"
     has_mtl = False
 
@@ -46,7 +47,7 @@ class UukanshuCrawler(Crawler):
     def _book_url(self, book_id: str) -> str:
         return f"{self.home_url.rstrip('/')}/book/{book_id}/"
 
-    def _parse_listing(self, soup) -> list[SearchResult]:
+    def _parse_listing(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: list[SearchResult] = []
         for item in soup.select(".bookinfo"):
             a = item.select_one(".bookname a[href]")
@@ -64,7 +65,7 @@ class UukanshuCrawler(Crawler):
                 for x in item.select(".author")
                 if "字數" in x.get_text()
             ]
-            info_parts = []
+            info_parts: list[Any] = []
             if author:
                 info_parts.append(author.get_text(" ", strip=True))
             info_parts.extend(words)
@@ -92,7 +93,7 @@ class UukanshuCrawler(Crawler):
                     "Referer": self.home_url,
                 },
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Search failed: %s", e)
             return []
 
@@ -129,7 +130,7 @@ class UukanshuCrawler(Crawler):
             url = f"{self.home_url.rstrip('/')}/quanben/{page}.html"
             try:
                 soup = self.get_soup(url)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Browse page %d failed: %s", page, e)
                 break
             items = self._parse_listing(soup)
@@ -156,7 +157,7 @@ class UukanshuCrawler(Crawler):
 
         title = soup.select_one("h1.booktitle")
         if not isinstance(title, Tag):
-            raise ValueError(f"Novel title not found: {self.novel_url}")
+            raise ValueError(f"Novel title not found: {self.novel_url}")  # noqa: TRY004 -- a missing title/element is a value problem here, not a type error
         self.novel_title = title.get_text("", strip=True)
 
         authors = [

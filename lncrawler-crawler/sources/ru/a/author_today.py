@@ -23,9 +23,9 @@ class AuthorTodayCrawler(Crawler):
     def initialize(self) -> None:
         self.set_cookie("AdultUser", "true")
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search?q={quote_plus(query)}")
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select(".bookcard")[:10]:
             a = card.select_one(".bookcard-title a[href^='/work/']")
             if not a:
@@ -41,8 +41,8 @@ class AuthorTodayCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(

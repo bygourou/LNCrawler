@@ -9,6 +9,7 @@ Patreon blocks (those live in the theme, outside ``content.rendered``).
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -24,11 +25,11 @@ _STATUS = {
 
 
 class VritraScansCrawler(WPCategoryTemplate):
-    base_url = ["https://vritrascans.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://vritrascans.com/"]
     language = "en"
     has_mtl = False
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         soup = self.get_soup(
             cat.get("link") or f"{self.home_url}category/{cat['slug']}/"
         )

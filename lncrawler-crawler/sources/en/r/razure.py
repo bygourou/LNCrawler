@@ -8,6 +8,7 @@ counted. Bodies are in article .cr-full-prose of each chapter page.
 
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 class RazureCrawler(Crawler):
-    base_url = ["https://razure.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://razure.org/"]
     language = "en"
 
     def initialize(self) -> None:

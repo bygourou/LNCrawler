@@ -13,6 +13,7 @@ Synopses are returned as plain text, one paragraph per line.
 import logging
 import re
 from collections.abc import Generator
+from typing import ClassVar
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -30,7 +31,7 @@ _EXTRA_RE = re.compile(r"^ch\.?\s*extra\b", re.IGNORECASE)
 class AbyssWhispersCrawler(MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://abysswhispers.in/"]
+    base_url: ClassVar[str | list[str]] = ["https://abysswhispers.in/"]
     language = "en"
     browse_path = "novels/"
 

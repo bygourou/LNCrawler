@@ -15,6 +15,7 @@ the Chinese translates, the other edits). Left empty when that line does not par
 import logging
 import re
 from collections import Counter
+from typing import Any, ClassVar
 
 from bs4 import NavigableString
 
@@ -42,7 +43,7 @@ _STOP_RE = re.compile(
 )
 
 
-def _lines(node) -> list:
+def _lines(node: Any) -> list[Any]:
     return [
         s
         for s in (
@@ -59,7 +60,7 @@ def _key(text: str) -> str:
 
 
 class DhhWorkshopCrawler(BloggerLabelTemplate):
-    base_url = ["https://dhh-workshop.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dhh-workshop.blogspot.com/"]
     language = "en"
     #: genre and tag labels of the site (never a novel)
     excluded_label_re = re.compile(
@@ -72,7 +73,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
 
     def _novel_pages(self) -> dict[str, tuple[str, str]]:
         """Novel pages of the static-pages feed: title key -> (slug, cleaned title)."""
-        pages = {}
+        pages: dict[str, Any] = {}
         for slug, title in self.pages().items():
             if self.excluded_page_re.search(slug[:-5]):
                 continue
@@ -87,7 +88,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         if "owners" in cache:
             return cache["owners"]
         pages = self._novel_pages()
-        best: dict[str, tuple] = {}
+        best: dict[str, tuple[Any, ...]] = {}
         for label in self._candidate_labels():
             sample = self.label_posts(label)
             if len(sample) < 2:
@@ -130,7 +131,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         cache["owners"] = owners
         return owners
 
-    def _candidate_labels(self):
+    def _candidate_labels(self) -> list[Any]:
         data = self._summary()
         terms = [c.get("term", "") for c in data.get("feed", {}).get("category", [])]
         return [
@@ -141,14 +142,14 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             and not self.excluded_label_re.search(t)
         ]
 
-    def list_labels(self):
+    def list_labels(self) -> list[Any]:
         return list(self._owners())
 
     def label_title(self, label: str) -> str:
         owned = self._owners().get(label)
         return owned[1] if owned else super().label_title(label)
 
-    def _summary(self) -> dict:
+    def _summary(self) -> dict[str, Any]:
         """Blog feed summary (no entries), read once per instance: labels and blog title."""
         if not hasattr(self, "_summary_feed"):
             self._summary_feed = self.get_json(
@@ -170,10 +171,10 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             self._team_cache = self._read_team()
         return self._team_cache
 
-    def _read_team(self):
+    def _read_team(self) -> None:
         try:
             text = self.get_soup(self._about_url()).get_text(" ", strip=True)
-        except Exception as e:  # 404, network or bot wall: the credits stay empty
+        except Exception as e:  # 404, network or bot wall: the credits stay empty  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning(
                 "About page unavailable, translator and editor left empty: %s", e
             )
@@ -206,7 +207,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             self._signoff_cache = pattern
         return self._signoff_cache
 
-    def _strip_signoff(self, body) -> None:
+    def _strip_signoff(self, body: str) -> None:
         """Removes the team sign-off ("Best regards," and the team line) wherever it sits."""
         team_re = self._signoff_re()
         if team_re is None:
@@ -223,7 +224,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             if isinstance(prev, NavigableString) and _CLOSING_RE.match(prev):
                 gap.append(prev)
             else:
-                gap = []  # no closing line: only the team line goes
+                gap: list[Any] = []  # no closing line: only the team line goes
             for n in gap + [node]:
                 n.extract()
             if (
@@ -262,7 +263,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 break
         start = next((i + 1 for i, l in enumerate(lines) if _WORDS_RE.match(l)), None)
         if start is not None:
-            para = []
+            para: list[Any] = []
             for l in lines[start:]:
                 if _STOP_RE.match(l):
                     break

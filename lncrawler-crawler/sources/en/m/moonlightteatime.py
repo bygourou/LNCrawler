@@ -25,6 +25,7 @@ The chapter body is the HTML of one RSC text block (``<id>:T<hex-bytes>,``):
 import html as html_lib
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -46,7 +47,7 @@ _BR_RUN = re.compile(r"(?:<br\s*/?>\s*)+", re.IGNORECASE)
 # -- helpers --------------------------------------------------------------- #
 
 
-def _clean(value) -> str:
+def _clean(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
@@ -73,7 +74,7 @@ def _strip_summary(synopsis: str, title: str) -> str:
 
 def _body_html(block: str) -> str:
     """Chapter HTML block to one ``<p>`` per ``<br />`` run."""
-    paragraphs = []
+    paragraphs: list[Any] = []
     for piece in _BR_RUN.split(block):
         text = _clean(BeautifulSoup(piece, "html.parser").get_text(" ", strip=True))
         if text:
@@ -81,7 +82,7 @@ def _body_html(block: str) -> str:
     return "\n".join(paragraphs)
 
 
-def _is_locked(chapter: dict) -> bool:
+def _is_locked(chapter: dict[str, Any]) -> bool:
     price = chapter.get("coin_price") or 0
     return (
         price > 0
@@ -91,7 +92,7 @@ def _is_locked(chapter: dict) -> bool:
 
 
 class MoonlightTeatimeCrawler(Crawler):
-    base_url = ["https://moonlightteatime.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://moonlightteatime.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -104,7 +105,7 @@ class MoonlightTeatimeCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novel/{quote(slug)}"
 
-    def _result(self, item: dict) -> SearchResult | None:
+    def _result(self, item: dict[str, Any]) -> SearchResult | None:
         slug = str(item.get("slug") or "").strip()
         if not slug:
             return None
@@ -176,7 +177,7 @@ class MoonlightTeatimeCrawler(Crawler):
         )
 
         html = self.get_response(url).text
-        chapters = {}
+        chapters: dict[str, Any] = {}
         for obj in rsc_objects(rsc_payload(html), _CHAPTER_START):
             number = obj.get("chapter_number")
             if not isinstance(number, int):

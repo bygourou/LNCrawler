@@ -3,7 +3,7 @@ import logging
 import re
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -14,9 +14,9 @@ class NovelismCrawler(Crawler):
     base_url = "https://novelism.jp/"
     has_mtl = False
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup("https://novelism.jp/search", params={"search": query})
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
@@ -29,8 +29,8 @@ class NovelismCrawler(Crawler):
             results.append({"title": title, "url": self.absolute_url(href)})
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit:
@@ -58,7 +58,7 @@ class NovelismCrawler(Crawler):
         if title:
             self.novel_title = title.get_text(" ", strip=True)
 
-        synopsis = soup.select_one('meta[name="description"]')
+        synopsis = str(soup.select_one('meta[name="description"]') or "")
         if synopsis:
             self.novel_synopsis = synopsis.get("content", "").strip()
 
@@ -97,7 +97,7 @@ class NovelismCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         response = self.get_response(chapter["url"])
         matches = CONTENT_RE.findall(response.text)
         if not matches:
@@ -114,7 +114,5 @@ class NovelismCrawler(Crawler):
         )
         text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
         return "".join(
-            "<p>{}</p>".format(line.strip())
-            for line in text.split("\n")
-            if line.strip()
+            f"<p>{line.strip()}</p>" for line in text.split("\n") if line.strip()
         )

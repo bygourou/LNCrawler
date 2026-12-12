@@ -1,11 +1,13 @@
 import logging
 import re
+from collections.abc import Iterable
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 
 from lncrawl.core import body_migrations
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.madara import MadaraTemplate
 
 logger = logging.getLogger(__name__)
@@ -28,26 +30,26 @@ _STATUSES = {
 class WuxiaSiteCrawler(MadaraTemplate):
     base_url = "https://wuxiaworld.site/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_text_regex.add(_SITE_LINE)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower().replace(" ", "+")
         soup = self.get_soup(search_url % query)
 
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content"):
-            a = tab.select_one(".post-title h3 a")
+            a = cast(Tag, tab.select_one(".post-title h3 a"))
             latest = tab.select_one(".latest-chap .chapter a").text
             votes = tab.select_one(".rating .total_votes").text
             results.append(
                 {
                     "title": a.text.strip(),
                     "url": self.absolute_url(a["href"]),
-                    "info": "{} | Rating: {}".format(latest, votes),
+                    "info": f"{latest} | Rating: {votes}",
                     "cover": self.image_url(tab.select_one(".tab-thumb img")),
                 }
             )
@@ -57,11 +59,11 @@ class WuxiaSiteCrawler(MadaraTemplate):
 
     # end def
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
-            url = self.home_url if page == 1 else "%spage/%d/" % (self.home_url, page)
+            url = self.home_url if page == 1 else f"{self.home_url}page/{page}/"
             soup = self.get_soup(url, params={"m_orderby": "views"})
             items = soup.select(".page-item-detail")
             if not items:
@@ -83,21 +85,21 @@ class WuxiaSiteCrawler(MadaraTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         possible_title = soup.select_one(".post-title")
-        assert isinstance(possible_title, Tag)
+        assert isinstance(possible_title, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         possible_title = possible_title.select_one("h1, h2, h3")
-        assert isinstance(possible_title, Tag)
+        assert isinstance(possible_title, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return " ".join(
             [str(x) for x in possible_title.contents if not isinstance(x, Tag)]
         ).strip()
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         authors = soup.select(".author-content a")
         if len(authors) == 2:
             yield authors[0].text + " (" + authors[1].text + ")"
         elif len(authors) == 1:
             yield authors[0].text
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select(".genres-content a"):
             yield a.text.strip()
 
@@ -119,7 +121,7 @@ class WuxiaSiteCrawler(MadaraTemplate):
                     if edition.lower() in value.lower():
                         self.novel_edition = edition
 
-    def parse_summary(self, soup: BeautifulSoup):
+    def parse_summary(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".summary__content")
         if isinstance(tag, Tag):
             for p in tag.find_all("p"):
@@ -137,7 +139,7 @@ class WuxiaSiteCrawler(MadaraTemplate):
             content = soup.select_one(".reading-content")
         return content
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         site_line = re.compile(_SITE_LINE)
         return body_migrations.drop_blocks(
             body, lambda _, p: bool(site_line.search(p.decode_contents().strip()))

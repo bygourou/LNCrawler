@@ -16,9 +16,10 @@ status line). Translator credit lines in chapter bodies are dropped.
 import html
 import re
 from collections import Counter
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 _SITE = "hui3r.wordpress.com"
@@ -61,10 +62,10 @@ def _same_novel(name_key: str, title_key: str) -> bool:
 
 
 class Hui3rCrawler(WordPressComBlogTemplate):
-    base_url = ["https://hui3r.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hui3r.wordpress.com/"]
     language = "en"
 
-    def _categories(self) -> list[dict]:
+    def _categories(self) -> list[dict[str, Any]]:
         if getattr(self, "_cats", None) is None:
             url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
             self._cats = self.get_json(url).get("categories") or []
@@ -77,7 +78,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
                 return c.get("ID")
         return None
 
-    def _novel_cats(self) -> list[dict]:
+    def _novel_cats(self) -> list[dict[str, Any]]:
         """Child categories of the books category: one per novel."""
         books = self._books_id()
         if books is None:
@@ -95,7 +96,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
-    def _book_names(self, post: dict) -> list[str]:
+    def _book_names(self, post: dict[str, Any]) -> list[str]:
         books = self._books_id()
         if books is None:
             return []
@@ -105,7 +106,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
             if c.get("parent") == books and c.get("name")
         ]
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         title = html.unescape(post.get("title") or "")
         if _NON_CHAPTER.search(title):
             return None
@@ -123,7 +124,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
                 return name
         return names[0]
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)
         root = self.make_soup(body).body if body else None
         if root is None:
@@ -134,7 +135,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
                 el.decompose()
         return "".join(str(el) for el in root.contents)
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = [c for c in self._novel_cats() if (c.get("post_count") or 0) > 0]
         return [
             SearchResult(
@@ -205,7 +206,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         return ""
 
     @staticmethod
-    def _blurb(root) -> str:
+    def _blurb(root: Any) -> str:
         lines: list[str] = []
         seen_title = False
         for el in root.find_all(recursive=False):

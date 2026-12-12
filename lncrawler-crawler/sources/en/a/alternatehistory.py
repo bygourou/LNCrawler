@@ -1,9 +1,12 @@
 import logging
 import re
+from typing import Any, cast
 from urllib.parse import quote
 
+from bs4 import BeautifulSoup
+
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -29,21 +32,21 @@ class XenForoMixinAH:
         slug = match.group(1)
         if match.group(2):
             slug += "." + match.group(2)
-        return "{}/threads/{}/".format(self._forum_base(), slug)
+        return f"{self._forum_base()}/threads/{slug}/"
 
-    def _max_page(self, soup) -> int:
-        pages = []
+    def _max_page(self, soup: BeautifulSoup) -> int:
+        pages: list[Any] = []
         for node in soup.select(".pageNav-page"):
             text = node.get_text(strip=True)
             if text.isdigit():
                 pages.append(int(text))
         return max(pages) if pages else 1
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
-            "{}/search/search?keywords={}".format(self._forum_base(), quote(query))
+            f"{self._forum_base()}/search/search?keywords={quote(query)}"
         )
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for row in soup.select(".contentRow"):
             a = row.select_one(".contentRow-title a[href*='/threads/']")
@@ -83,8 +86,7 @@ class XenForoMixinAH:
         # separate opening post can serve as the synopsis.
         op_id = (first.get("data-content") or "")[len("post-") :] if first else ""
         opens_story = bool(op_id) and any(
-            c["url"].rstrip("/").endswith("/posts/{}".format(op_id))
-            for c in self.chapters
+            c["url"].rstrip("/").endswith(f"/posts/{op_id}") for c in self.chapters
         )
         body = first.select_one(".message-content .bbWrapper") if first else None
         if body and not opens_story:
@@ -94,12 +96,12 @@ class XenForoMixinAH:
         page = 1
         seen = set()
         while True:
-            url = "{}threadmarks".format(base)
+            url = f"{base}threadmarks"
             if page > 1:
-                url += "?page=%d" % page
+                url += f"?page={page}"
             try:
                 soup = self.get_soup(url)
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 break
             found = False
             for a in soup.select("a[href*='#post-']"):
@@ -116,7 +118,7 @@ class XenForoMixinAH:
                     {
                         "id": len(self.chapters) + 1,
                         "title": a.get_text(strip=True) or ("Post " + post_id),
-                        "url": "{}/posts/{}/".format(self._forum_base(), post_id),
+                        "url": f"{self._forum_base()}/posts/{post_id}/",
                     }
                 )
             if not found or page >= self._max_page(soup):
@@ -127,12 +129,12 @@ class XenForoMixinAH:
         page = 1
         seen = set()
         while True:
-            url = "{}reader/".format(base)
+            url = f"{base}reader/"
             if page > 1:
-                url += "?page=%d" % page
+                url += f"?page={page}"
             try:
                 soup = self.get_soup(url)
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 self._parse_posts(base)
                 return
             arts = soup.select("article.message[data-content^='post-']")
@@ -149,7 +151,7 @@ class XenForoMixinAH:
                         "id": len(self.chapters) + 1,
                         "title": (label.get_text(strip=True) if label else "")
                         or ("Post " + post_id),
-                        "url": "{}/posts/{}/".format(self._forum_base(), post_id),
+                        "url": f"{self._forum_base()}/posts/{post_id}/",
                     }
                 )
             if page >= self._max_page(soup):
@@ -163,10 +165,10 @@ class XenForoMixinAH:
         while True:
             url = base
             if page > 1:
-                url += "page-%d" % page
+                url += f"page-{page}"
             try:
                 soup = self.get_soup(url)
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 break
             arts = soup.select("article.message[data-content^='post-']")
             if not arts:
@@ -180,22 +182,20 @@ class XenForoMixinAH:
                     {
                         "id": len(self.chapters) + 1,
                         "title": "Post " + post_id,
-                        "url": "{}/posts/{}/".format(self._forum_base(), post_id),
+                        "url": f"{self._forum_base()}/posts/{post_id}/",
                     }
                 )
             if page >= self._max_page(soup):
                 break
             page += 1
 
-    def download_chapter_body(self, chapter):
-        post = self._post_re.search(chapter["url"])
+    def download_chapter_body(self, chapter: Chapter) -> str:
+        post = cast("re.Match[str]", self._post_re.search(chapter["url"]))
         post_id = post.group(1)
         soup = self.get_soup(chapter["url"])
-        node = soup.select_one(
-            "article.message[data-content='post-{}']".format(post_id)
-        )
+        node = soup.select_one(f"article.message[data-content='post-{post_id}']")
         if node is None:
-            node = soup.select_one("#post-{}".format(post_id))
+            node = soup.select_one(f"#post-{post_id}")
         contents = node.select_one(".message-content .bbWrapper") if node else None
         self.cleaner.clean_contents(contents)
         return str(contents)

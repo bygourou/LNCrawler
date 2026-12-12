@@ -9,9 +9,10 @@ spine document of the EPUB becomes a chapter via :class:`EpubCrawler`.
 
 import logging
 import re
+from typing import Any
 from urllib.parse import quote
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import NovelStatus, SearchResult
@@ -53,7 +54,7 @@ class LiberLiberCrawler(EpubCrawler):
                     fields[key] = strings[index + 1]
         return fields
 
-    def _work_results(self, soup) -> list[SearchResult]:
+    def _work_results(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/autori/"]'):
@@ -82,7 +83,7 @@ class LiberLiberCrawler(EpubCrawler):
             if len(results) >= offset + limit:
                 break
             index = self.get_soup(f"{self.home_url}autori/autori-{letter}/")
-            author_urls = []
+            author_urls: list[Any] = []
             for a in index.select('a[href*="/autori/autori-"]'):
                 href = self.absolute_url(a.get("href") or "").rstrip("/") + "/"
                 if (

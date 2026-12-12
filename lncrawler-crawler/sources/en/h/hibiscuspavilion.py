@@ -24,6 +24,8 @@ Catalog: the landing posts linked from the library page (search and browse read 
 
 import logging
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
 from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
@@ -63,7 +65,7 @@ _TAG_BLOCK_RE = re.compile(
 )
 
 
-def _clean_body(body) -> None:
+def _clean_body(body: str) -> None:
     """Cut the comment thread (it follows the chapter) and remove nav-only blocks."""
     _cut_comments(body)
     for el in body.find_all(["p", "div", "h1", "h2", "h3", "h4"]):
@@ -72,9 +74,11 @@ def _clean_body(body) -> None:
 
 
 class HibiscusPavilionCrawler(WPComHTMLTemplate):
-    base_url = ["https://hibiscuspavilion.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hibiscuspavilion.wordpress.com/"]
     language = "en"
-    novel_index = ["https://hibiscuspavilion.wordpress.com/2024/12/08/all-titles/"]
+    novel_index: ClassVar[list[str]] = [
+        "https://hibiscuspavilion.wordpress.com/2024/12/08/all-titles/"
+    ]
     novel_link_selector = "div.entry-content a[href]"
     chapter_link_re = r"/\d{4}/\d{2}/\d{2}/[^/]+/?$"
     body_selector = "div.entry-content"
@@ -85,7 +89,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _own_novel_href(self, href: str, page_url: str):
+    def _own_novel_href(self, href: str | Sequence[str] | None, page_url: str) -> None:
         # Landing posts are dated paths, unlike the template's single-segment novel pages.
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
@@ -101,9 +105,9 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
             return None
         return url.rstrip("/")
 
-    def _crawl_novels(self) -> list[dict]:
+    def _crawl_novels(self) -> list[dict[str, Any]]:
         # A landing post that discloses machine translation is left out of the catalog.
-        kept = []
+        kept: list[Any] = []
         for row in super()._crawl_novels():
             if self._landing_is_mtl(row["url"]):
                 logger.info("Skipped %s: machine-translated", row["url"])
@@ -118,7 +122,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         return bool(area and _MTL_DISCLOSURE_RE.search(area.get_text("\n", strip=True)))
 
     def _novel_links(self, soup: BeautifulSoup, page_url: str):
-        out = []
+        out: list[Any] = []
         for url, title in super()._novel_links(soup, page_url):
             # "Ongoing" / "Completed" links are status labels, not titles: use the URL.
             if _STATUS_TEXT_RE.match(title):

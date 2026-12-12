@@ -1,10 +1,13 @@
 import logging
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -27,21 +30,21 @@ class XenForoMixin:
             slug += "." + match.group(2)
         return "{}/threads/{}/".format(self.home_url.rstrip("/"), slug)
 
-    def _max_page(self, soup) -> int:
-        pages = []
+    def _max_page(self, soup: BeautifulSoup) -> int:
+        pages: list[Any] = []
         for node in soup.select(".pageNav-page"):
             text = node.get_text(strip=True)
             if text.isdigit():
                 pages.append(int(text))
         return max(pages) if pages else 1
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             "{}/search/search?keywords={}".format(
                 self.home_url.rstrip("/"), quote(query)
             )
         )
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for row in soup.select(".contentRow"):
             a = row.select_one(".contentRow-title a[href*='/threads/']")
@@ -86,7 +89,7 @@ class XenForoMixin:
         if not self.chapters:
             self._parse_reader(base)
 
-    def _synopsis(self, soup, first):
+    def _synopsis(self, soup: BeautifulSoup, first) -> str:
         # The first post is the blurb, cut at the first rule. A first post with
         # no rule is the first chapter itself: the threadmark index header then
         # carries the blurb.
@@ -116,7 +119,7 @@ class XenForoMixin:
         return re.sub(r"^(<p>)\s*Synopsis:\s*", r"\1", html, flags=re.IGNORECASE)
 
     @staticmethod
-    def _status(soup):
+    def _status(soup: BeautifulSoup):
         for dt in soup.select("dl.pairs dt"):
             if dt.get_text(strip=True).lower() != "status":
                 continue
@@ -134,9 +137,9 @@ class XenForoMixin:
         page = 1
         seen = set()
         while True:
-            url = "{}threadmarks".format(base)
+            url = f"{base}threadmarks"
             if page > 1:
-                url += "?page=%d" % page
+                url += f"?page={page}"
             soup = self.get_soup(url)
             found = False
             for a in soup.select("a[href*='#post-']"):
@@ -166,9 +169,9 @@ class XenForoMixin:
         page = 1
         seen = set()
         while True:
-            url = "{}reader/".format(base)
+            url = f"{base}reader/"
             if page > 1:
-                url += "?page=%d" % page
+                url += f"?page={page}"
             soup = self.get_soup(url)
             arts = soup.select("article.message[data-content^='post-']")
             if not arts:
@@ -193,15 +196,13 @@ class XenForoMixin:
                 break
             page += 1
 
-    def download_chapter_body(self, chapter):
-        post = self._post_re.search(chapter["url"])
+    def download_chapter_body(self, chapter: Chapter) -> str:
+        post = cast("re.Match[str]", self._post_re.search(chapter["url"]))
         post_id = post.group(1)
         soup = self.get_soup(chapter["url"])
-        node = soup.select_one(
-            "article.message[data-content='post-{}']".format(post_id)
-        )
+        node = soup.select_one(f"article.message[data-content='post-{post_id}']")
         if node is None:
-            node = soup.select_one("#post-{}".format(post_id))
+            node = soup.select_one(f"#post-{post_id}")
         contents = node.select_one(".message-content .bbWrapper") if node else None
         if contents is not None:
             # [EXPAND] blocks keep their text; drop the "Click to expand/shrink" links.
@@ -220,10 +221,10 @@ class SufficientVelocityCrawler(XenForoMixin, Crawler):
     base_url = "https://forums.sufficientvelocity.com/"
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.set_header("Accept-Language", "en-US,en;q=0.9")
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return body_migrations.sub_text(body, _EXPAND_LABEL_RE, "")

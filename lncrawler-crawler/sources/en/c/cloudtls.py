@@ -11,6 +11,10 @@ Some series are only partly on the site; the chapter list is what the archive sh
 
 import logging
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wpcom_html import WPComHTMLTemplate
@@ -52,7 +56,7 @@ def _fields(lines):
     A label alone on its line ('Author') takes the following ': value' line, and a
     leading '[' ('[TL Status :') is ignored.
     """
-    out = {}
+    out: dict[str, Any] = {}
     for i, line in enumerate(lines):
         line = line.lstrip("[").strip()
         if (
@@ -75,9 +79,9 @@ def _fields(lines):
 
 
 class CloudTLSCrawler(WPComHTMLTemplate):
-    base_url = ["https://cloudtls.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://cloudtls.wordpress.com/"]
     language = "en"
-    novel_index = ["https://cloudtls.wordpress.com/projects/"]
+    novel_index: ClassVar[list[str]] = ["https://cloudtls.wordpress.com/projects/"]
     novel_link_selector = "div.entry-content a[href]"
     body_selector = "div.entry-content"
 
@@ -106,7 +110,7 @@ class CloudTLSCrawler(WPComHTMLTemplate):
             }
         )
 
-    def get_soup(self, url, **kwargs):
+    def get_soup(self, url: str | Sequence[str] | None, **kwargs: Any):
         # The series page is read for chapters and for metadata: fetch it once.
         if url != self.novel_url:
             return super().get_soup(url, **kwargs)
@@ -114,7 +118,7 @@ class CloudTLSCrawler(WPComHTMLTemplate):
             self._novel_page = (url, super().get_soup(url, **kwargs))
         return self._novel_page[1]
 
-    def _archive_links(self, soup, page_url):
+    def _archive_links(self, soup: BeautifulSoup, page_url: str):
         # A post appears as a title link and a comments link; keep the title link.
         out, seen = [], set()
         for a in soup.select("a[href]"):
@@ -160,7 +164,7 @@ class CloudTLSCrawler(WPComHTMLTemplate):
         ]
         fields = _fields(lines)
 
-        syn = []
+        syn: list[Any] = []
         for i, line in enumerate(lines):
             m = _FIELD_RE.match(line)
             if not m or m.group(1).strip().lower() not in ("description", "synopsis"):

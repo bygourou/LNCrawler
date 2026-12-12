@@ -15,9 +15,12 @@ Adult: a genre line on a novel's index page that contains R-18 sets is_adult.
 
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core import body_migrations
-from lncrawl.models import NovelStatus, Volume
+from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 logger = logging.getLogger(__name__)
@@ -50,13 +53,13 @@ def _page_tail(link: str) -> str:
     return re.sub(r"\.html?$", "", link.rsplit("/p/", 1)[-1], flags=re.IGNORECASE)
 
 
-def _index_link(crawler, label: str) -> str | None:
+def _index_link(crawler: Any, label: str) -> str | None:
     """Novel index page of a label: its slug holds the label, or its title is the label."""
     if crawler.home_url not in _PAGES:
         data = crawler.get_json(
             f"{crawler.home_url}feeds/pages/default?alt=json&max-results=500"
         )
-        pages = []
+        pages: list[Any] = []
         for e in data.get("feed", {}).get("entry") or []:
             link = next(
                 (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
@@ -77,7 +80,7 @@ def _index_link(crawler, label: str) -> str | None:
     return None
 
 
-def _lines(soup) -> list[str]:
+def _lines(soup: BeautifulSoup) -> list[str]:
     post = soup.select_one("div.post-body") or soup
     return [x.strip() for x in post.get_text("\n", strip=True).split("\n") if x.strip()]
 
@@ -126,11 +129,11 @@ def _clean_body(body: str) -> str:
 
 
 class OneFourthAssedCrawler(BloggerLabelTemplate):
-    base_url = ["https://one-fourthassed.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://one-fourthassed.blogspot.com/"]
     language = "en"
     body_selector = "div.post-body.entry-content, div.post-body"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def label_title(self, label: str) -> str:
         """The index page's title: its last non-empty h1 (the first h1 is the blog name).
@@ -209,8 +212,8 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
             rf"^{re.escape(self.novel_label())}\s*-\s*", re.IGNORECASE
         )
         # Feed order is publish order, which is what decides where an unnumbered chapter goes.
-        feed = []  # [vol, num, title, chapter] in feed order
-        numbered = []
+        feed: list[Any] = []  # [vol, num, title, chapter] in feed order
+        numbered: list[Any] = []
         for ch in self.chapters:
             title = label_re.sub("", re.sub(r"\s+", " ", ch.title).strip(), count=1)
             m = _NUMBERED.match(title)
@@ -230,8 +233,8 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
         # feed order and is placed right after it; with none before it (the Prologue), it
         # goes first, in the first volume.
         first_vol = numbered[0][0] if numbered else 1
-        front = []
-        after: dict[int, list] = {}
+        front: list[Any] = []
+        after: dict[int, list[Any]] = {}
         anchor = None
         for row in feed:
             if row[0] is not None:
@@ -253,8 +256,8 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
             Volume(id=v, title=f"Volume {v}") for v in sorted({r[0] for r in rows})
         ]
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return _clean_body(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return _clean_body(body)

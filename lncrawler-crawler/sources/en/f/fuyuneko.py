@@ -38,6 +38,7 @@ import random
 import re
 import time
 from datetime import timedelta
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -121,7 +122,10 @@ def _fields(text: str) -> tuple[str, str]:
 
 
 class FuyunekoCrawler(Crawler):
-    base_url = ["https://www.fuyuneko.org/", "https://fuyuneko.org/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.fuyuneko.org/",
+        "https://fuyuneko.org/",
+    ]
     language = "en"
 
     # -- catalog ------------------------------------------------------- #
@@ -132,7 +136,7 @@ class FuyunekoCrawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "fuyuneko_novels",
             self._download_catalog,
@@ -150,9 +154,9 @@ class FuyunekoCrawler(Crawler):
             raise LNException("No collections found in the site navigation")
         return slugs
 
-    def _toc_cards(self, work: BeautifulSoup) -> list[dict]:
+    def _toc_cards(self, work: BeautifulSoup) -> list[dict[str, Any]]:
         """TOC pages named on /work: project cards and teaser pages."""
-        tocs: dict[str, dict] = {}
+        tocs: dict[str, dict[str, Any]] = {}
         for card in work.select("div.project[data-url]"):
             slug = _slug(card.get("data-url"))
             if not slug or slug in tocs:
@@ -169,12 +173,12 @@ class FuyunekoCrawler(Crawler):
                 tocs[slug] = {"slug": slug, "card_text": "", "card_cover": None}
         return list(tocs.values())
 
-    def _walk(self, slug: str) -> list[dict]:
-        items: list[dict] = []
+    def _walk(self, slug: str) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
         path: str | None = f"/{slug}?format=json"
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             data = self.get_json(_BASE + path)
             batch = [x for x in (data.get("items") or []) if isinstance(x, dict)]
             items.extend(batch)
@@ -189,9 +193,9 @@ class FuyunekoCrawler(Crawler):
             )
         return items
 
-    def _items(self, slugs: list[str]) -> tuple[int, list[dict]]:
+    def _items(self, slugs: list[str]) -> tuple[int, list[dict[str, Any]]]:
         """Every chapter post: name, key, number, label, url."""
-        out: list[dict] = []
+        out: list[dict[str, Any]] = []
         seen_urls = set()
         seen_keys = set()
         total = 0
@@ -228,19 +232,21 @@ class FuyunekoCrawler(Crawler):
                 )
         return total, out
 
-    def _load_tocs(self, cards: list[dict], items: list[dict]) -> list[dict]:
+    def _load_tocs(
+        self, cards: list[dict[str, Any]], items: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         """Fetch each TOC page: its title, metadata and the chapters it links."""
         by_path = {it["path"]: it for it in items}
         claimed = set()
-        tocs: list[dict] = []
+        tocs: list[dict[str, Any]] = []
         for card in cards:
             slug = card["slug"]
             try:
                 soup = self.get_soup(f"{_BASE}/{slug}")
-            except Exception as e:  # a TOC that cannot be read is skipped
+            except Exception as e:  # a TOC that cannot be read is skipped  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.info("TOC page /%s unavailable: %s", slug, e)
                 continue
-            linked = []
+            linked: list[Any] = []
             for a in soup.select("a[href]"):
                 it = by_path.get(_path(self.absolute_url(a["href"])))
                 if it and it["path"] not in claimed:
@@ -274,7 +280,7 @@ class FuyunekoCrawler(Crawler):
         return tocs
 
     @staticmethod
-    def _synopsis_text(card: dict) -> str:
+    def _synopsis_text(card: dict[str, Any]) -> str:
         m = re.search(
             r"\bSummary:\s*\|?\s*(.+)$", card.get("card_text", ""), re.IGNORECASE
         )
@@ -284,7 +290,7 @@ class FuyunekoCrawler(Crawler):
         return f"<p>{html.escape(text)}</p>" if text else ""
 
     @staticmethod
-    def _assign(key: str, tocs: list[dict]) -> int | None:
+    def _assign(key: str, tocs: list[dict[str, Any]]) -> int | None:
         """Index of the one TOC whose names best match a chapter key, else None."""
         best = 0
         winners: list[int] = []
@@ -297,7 +303,7 @@ class FuyunekoCrawler(Crawler):
                 winners.append(i)
         return winners[0] if best > 0 and len(winners) == 1 else None
 
-    def _download_catalog(self) -> list[dict]:
+    def _download_catalog(self) -> list[dict[str, Any]]:
         work = self.get_soup(f"{_BASE}/work")
         total, items = self._items(self._collections(work))
         if total < _MIN_ITEMS:
@@ -305,12 +311,12 @@ class FuyunekoCrawler(Crawler):
 
         cards = self._toc_cards(work)
         tocs = self._load_tocs(cards, items)
-        toc_of = {}
+        toc_of: dict[str, Any] = {}
         for i, toc in enumerate(tocs):
             for it in toc["linked"]:
                 toc_of[it["path"]] = i
 
-        groups: dict[tuple, dict] = {}
+        groups: dict[tuple[Any, ...], dict[str, Any]] = {}
         for it in items:
             i = toc_of.get(it["path"])
             if i is None:
@@ -324,7 +330,7 @@ class FuyunekoCrawler(Crawler):
                 {"url": it["url"], "title": it["label"], "num": it["num"]}
             )
 
-        novels = []
+        novels: list[Any] = []
         for gid, group in groups.items():
             chapters = sorted(group["chapters"], key=lambda c: c["num"])
             toc = tocs[gid[1]] if gid[0] == "toc" else None
@@ -347,7 +353,7 @@ class FuyunekoCrawler(Crawler):
             raise LNException(f"Catalog holds only {len(novels)} novels")
         return novels
 
-    def _find(self, url: str) -> dict | None:
+    def _find(self, url: str) -> dict[str, Any] | None:
         for rec in self._catalog():
             if rec["url"] == url:
                 return rec

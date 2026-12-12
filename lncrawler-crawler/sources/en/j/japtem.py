@@ -18,7 +18,10 @@ takedown notice is not listed or searched, and its chapters are not read.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -85,7 +88,7 @@ def _norm_title(text: str) -> str:
 
 
 class JapTemCrawler(WPCategoryTemplate):
-    base_url = ["https://japtem.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://japtem.com/"]
     language = "en"
     has_mtl = False
 
@@ -96,7 +99,7 @@ class JapTemCrawler(WPCategoryTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         # The template sets the synopsis from the category description before this
         # hook runs, so the "Posts about" guard must also clear it here.
         if _POSTS_ABOUT_RE.match(self.novel_synopsis or ""):
@@ -117,14 +120,14 @@ class JapTemCrawler(WPCategoryTemplate):
             # that page this novel's own ToC, not a category page or another ToC.
             self.last_soup = toc
 
-    def _toc_soup(self, title: str | None = None):
+    def _toc_soup(self, title: str | None = None) -> None:
         """The ToC page of a novel: the /projects/ entry whose heading is its title."""
         want = _norm_title(self.novel_title if title is None else title)
         if not want:
             return None
         if getattr(self, "_toc_cache", None) is None:
             index = self.get_soup(self.home_url + "projects/")
-            urls = []
+            urls: list[Any] = []
             for a in index.find_all("a", href=True):
                 href = self.absolute_url(a["href"]).rstrip("/")
                 if "/projects/" in href and href.endswith("-toc") and href not in urls:
@@ -152,7 +155,7 @@ class JapTemCrawler(WPCategoryTemplate):
             for t in toc.find_all(string=_REMOVAL_RE)
         )
 
-    def _toc_blurb(self, soup) -> str:
+    def _toc_blurb(self, soup: BeautifulSoup) -> str:
         """The ToC page's og:description is the novel's blurb, led by its title line."""
         tag = soup.select_one('meta[property="og:description"]')
         lines = [
@@ -165,7 +168,7 @@ class JapTemCrawler(WPCategoryTemplate):
         return " ".join(lines)
 
     @staticmethod
-    def _toc_author(soup) -> str:
+    def _toc_author(soup: BeautifulSoup) -> str:
         for text in soup.find_all(string=_WRITTEN_BY_TEXT_RE):
             m = _WRITTEN_BY_RE.match(str(text))
             if m and len(m.group("name")) <= _MAX_AUTHOR_LEN:
@@ -207,7 +210,7 @@ class JapTemCrawler(WPCategoryTemplate):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # A removed novel is not listed. A category whose posts are all removal
         # notices has no chapters: not listed either.
-        listed = []
+        listed: list[Any] = []
         for cat in self._categories("&orderby=count&order=desc", 5):
             if self._is_removed(cat.get("name")):
                 continue
@@ -269,7 +272,7 @@ class JapTemCrawler(WPCategoryTemplate):
                 p.decompose()
         return "".join(str(node) for node in soup.contents)
 
-    def _clean_body(self, root) -> None:
+    def _clean_body(self, root: Any) -> None:
         blocks = [
             el
             for el in root.find_all(
@@ -306,9 +309,13 @@ class JapTemCrawler(WPCategoryTemplate):
             if _LINK_RE.search(text) or _SIGNOFF_RE.search(text):
                 el.decompose()
                 continue
-            if brand and len(text) <= 200 and brand in text.lower().replace(" ", ""):
-                if _SITE_CREDIT_RE.search(text) or _SITE_VOICE_RE.search(text):
-                    el.decompose()
+            if (
+                brand
+                and len(text) <= 200
+                and brand in text.lower().replace(" ", "")
+                and (_SITE_CREDIT_RE.search(text) or _SITE_VOICE_RE.search(text))
+            ):
+                el.decompose()
 
     def _record_credit(self, role: str, name: str) -> None:
         name = name.strip().rstrip(" .;,")
@@ -320,7 +327,7 @@ class JapTemCrawler(WPCategoryTemplate):
         attr = "editors" if _EDITOR_ROLE_RE.search(role) else "translators"
         names = getattr(self, attr, None)
         if names is None:
-            names = []
+            names: list[Any] = []
             setattr(self, attr, names)
         if name not in names:
             names.append(name)

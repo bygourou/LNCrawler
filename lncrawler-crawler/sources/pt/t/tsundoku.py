@@ -8,6 +8,7 @@ and the readable text sits in ``#readerarea``. Search (``?s=``) and the
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -50,7 +51,7 @@ _SUPPORTER_LINE_MAX = 80
 class TsundokuCrawler(Crawler):
     base_url = "https://tsundoku.com.br/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     @staticmethod
     def _clean_title(text: str) -> str:
@@ -227,7 +228,7 @@ class TsundokuCrawler(Crawler):
                 block.decompose()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         # Same cut as download_chapter_body, anchored on the text only: the
         # supporter list class is gone from stored bodies.
         soup = body_migrations.parse(body)
@@ -251,7 +252,7 @@ class TsundokuCrawler(Crawler):
         # story paragraph on the way means the thanks block is not the footer.
         # Then climb over the thanks blocks right above it (heading, then
         # "Agradecemos a todos").
-        def is_thanks(text):
+        def is_thanks(text: str) -> bool:
             return len(text) <= 300 and (
                 "Agradecimentos" in text or "Agradecemos a todos" in text
             )

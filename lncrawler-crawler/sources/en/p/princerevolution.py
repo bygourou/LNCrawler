@@ -25,6 +25,7 @@ import logging
 import re
 import time
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -33,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 #: site pages list, cached for the process (one scan per host)
 _PAGE_CACHE_TTL = 12 * 3600
-_PAGES_CACHE: dict = {}
+_PAGES_CACHE: dict[str, Any] = {}
 
 
 def _key(text: str) -> str:
@@ -42,7 +43,7 @@ def _key(text: str) -> str:
 
 
 class PrinceRevolutionCrawler(WPCategoryTemplate):
-    base_url = ["https://www.princerevolution.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.princerevolution.org/"]
     language = "en"
 
     excluded_categories = WPCategoryTemplate.excluded_categories | {
@@ -55,16 +56,16 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         r"^\s*(Protected|Private):|^\s*List of\b", re.IGNORECASE
     )
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         # child categories are side stories, prologues or spin-offs, not novels
         return [c for c in super()._categories(query, pages) if not c.get("parent")]
 
-    def _site_pages(self) -> list[dict]:
+    def _site_pages(self) -> list[dict[str, Any]]:
         """Every WordPress page as {id, slug, title}, cached per host."""
         cached = _PAGES_CACHE.get(self.home_url)
         if cached and time.time() - cached["ts"] < _PAGE_CACHE_TTL:
             return cached["pages"]
-        out: list[dict] = []
+        out: list[dict[str, Any]] = []
         for page_no in range(1, 21):
             data = self._json_or_none(
                 f"{self.api}pages?per_page=20&page={page_no}&_fields=id,slug,title"
@@ -84,7 +85,7 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         _PAGES_CACHE[self.home_url] = {"pages": out, "ts": time.time()}
         return out
 
-    def _json_or_none(self, url: str):
+    def _json_or_none(self, url: str) -> None:
         """get_json, retried once; None on an HTML error page instead of raising."""
         for _ in range(2):
             try:
@@ -94,7 +95,7 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         logger.warning("No JSON from %s", url)
         return None
 
-    def _owned_by_smaller(self, cat: dict) -> set:
+    def _owned_by_smaller(self, cat: dict[str, Any]) -> set[Any]:
         """Links of the category's posts that also sit in a smaller novel category."""
         smaller = {
             c["id"]
@@ -131,7 +132,7 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
                 self.novel_url,
             )
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         want = _key(cat.get("name", ""))
         match = next(
             (

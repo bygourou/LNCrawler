@@ -9,8 +9,10 @@ Password: ..."): those are skipped and counted, not read.
 """
 
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.models import Chapter
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 #: site boilerplate: the support-me footer and a bare "Next" nav link
@@ -38,7 +40,7 @@ _SYNOPSIS_RE = re.compile(
 _LOCK_MARK_RE = re.compile(r"\s*🔒\s*")
 
 
-def _is_announcement(entry: dict) -> bool:
+def _is_announcement(entry: dict[str, Any]) -> bool:
     terms = [c.get("term", "") for c in entry.get("category", [])]
     title = entry.get("title", {}).get("$t", "")
     return bool(_ANNOUNCE_RE.search(title)) or any(
@@ -47,7 +49,7 @@ def _is_announcement(entry: dict) -> bool:
 
 
 class LiliesAreFlowersCrawler(BloggerLabelTemplate):
-    base_url = ["https://liliesareflowers.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://liliesareflowers.blogspot.com/"]
     language = "en"
     has_mtl = False
     require_novel_page = True
@@ -98,7 +100,7 @@ class LiliesAreFlowersCrawler(BloggerLabelTemplate):
     def label_title(self, label: str) -> str:
         return _LOCK_MARK_RE.sub(" ", super().label_title(label)).strip()
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         body = soup.select_one(self.body_selector)
         if body is None:

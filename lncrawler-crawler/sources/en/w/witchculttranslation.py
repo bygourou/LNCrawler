@@ -1,7 +1,9 @@
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -9,10 +11,10 @@ TOC_URL = "https://witchculttranslation.com/table-of-content/"
 
 
 class WitchCultTranslationsCrawler(Crawler):
-    base_url = ["https://witchculttranslation.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://witchculttranslation.com/"]
     language = "en"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         return [{"title": "Re:Zero - Starting Life in Another World", "url": TOC_URL}]
 
     def read_novel_info(self) -> None:
@@ -43,7 +45,7 @@ class WitchCultTranslationsCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".entry-content") or soup.select_one("article")
         return self.cleaner.extract_contents(contents)

@@ -22,6 +22,7 @@ import logging
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -56,12 +57,14 @@ def _part_title(part: str) -> str:
 
 
 class MofuMofuTranslationCrawler(Crawler):
-    base_url = ["https://mofumofutranslationblog.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://mofumofutranslationblog.wordpress.com/"
+    ]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._novels_cache: list[dict] | None = None
+        self._novels_cache: list[dict[str, Any]] | None = None
 
     # -- site structure ------------------------------------------------ #
 
@@ -85,7 +88,7 @@ class MofuMofuTranslationCrawler(Crawler):
             return None
         return path.rsplit("/", 1)[-1]
 
-    def _novel_page(self, slug: str) -> dict | None:
+    def _novel_page(self, slug: str) -> dict[str, Any] | None:
         soup = self.get_soup(f"{self.home_url}{slug}/")
         body = soup.select_one(".entry-content") or soup.body
         if body is None:
@@ -93,7 +96,7 @@ class MofuMofuTranslationCrawler(Crawler):
         text = body.get_text(" ", strip=True)
 
         seen = set()
-        chapters = []
+        chapters: list[Any] = []
         for a in body.select("a[href]"):
             cslug = self._chapter_slug_of(a["href"])
             if not cslug or cslug == slug or cslug in seen:
@@ -106,7 +109,7 @@ class MofuMofuTranslationCrawler(Crawler):
         if not chapters:
             return None
 
-        vol_names = {}
+        vol_names: dict[Any, Any] = {}
         for el in body.find_all(["h1", "h2", "h3", "h4", "h5", "p", "strong"]):
             hm = re.match(
                 r"\s*Volume\s+(\d+)\s*[:：]\s*(.+)", el.get_text(" ", strip=True)
@@ -138,12 +141,12 @@ class MofuMofuTranslationCrawler(Crawler):
             "chapters": chapters,
         }
 
-    def _novels(self) -> list[dict]:
+    def _novels(self) -> list[dict[str, Any]]:
         if self._novels_cache is not None:
             return self._novels_cache
         home = self.get_soup(self.home_url)
         seen = set()
-        out = []
+        out: list[Any] = []
         for a in home.select("a[href]"):
             slug = self._slug_of(a["href"])
             if not slug or slug in seen or _CHAPTER_SLUG.search(slug):
@@ -185,8 +188,8 @@ class MofuMofuTranslationCrawler(Crawler):
         self.novel_author = page["author"]
         self.novel_synopsis = page["synopsis"]
 
-        vols = {}
-        rows = []
+        vols: dict[str, Any] = {}
+        rows: list[Any] = []
         for cslug, vol, part in page["chapters"]:
             if vol not in vols:
                 name = page["vol_names"].get(vol, f"Volume {vol}")

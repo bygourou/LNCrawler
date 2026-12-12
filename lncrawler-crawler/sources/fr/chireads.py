@@ -1,28 +1,30 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
 
 class Chireads(Crawler):
-    base_url = ["https://chireads.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://chireads.com/"]
     has_manga = False
     has_mtl = False
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower().replace(" ", "+")
 
         # Swap: requests.get + make_soup -> crawler get_soup helper
         soup = self.get_soup("https://chireads.com/search?x=0&y=0&name=" + query)
 
-        result = []
-        content = soup.find("div", {"id": "content"})
+        result: list[Any] = []
+        content = cast(Tag, soup.find("div", {"id": "content"}))
 
         for novel in content.find_all("li"):
-            content = novel.find("a")
+            content = cast(Tag, novel.find("a"))
             result.append(
                 {
                     "title": content.get("title"),
@@ -33,8 +35,8 @@ class Chireads(Crawler):
 
         return result
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = "https://chireads.com/category/translatedtales/"
@@ -64,7 +66,9 @@ class Chireads(Crawler):
         # Site redesigned: the container is now <main class="conteiner"> using
         # refresh-detail-* classes instead of the old div/inform-* markup.
         content = soup.select_one("main.conteiner") or soup.select_one("div.conteiner")
-        metadata = content.select_one(".refresh-detail-hero-copy")
+        assert content is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        metadata = cast(Tag, content.select_one(".refresh-detail-hero-copy"))
+        assert metadata is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         summary = content.select_one(".refresh-detail-summary-content")
         if summary:
@@ -94,7 +98,7 @@ class Chireads(Crawler):
 
         # "Traducteur" (or "Fantrad" for fan translations). The Fantrad cell can
         # also hold "Check : <name>" after a "|", which is the proofreader.
-        translators = []
+        translators: list[Any] = []
         for row in content.select(".refresh-detail-meta > div"):
             dt = row.select_one("dt")
             dd = row.select_one("dd")
@@ -118,14 +122,12 @@ class Chireads(Crawler):
         seen = set()
         segments = content.select(".refresh-detail-segment-panel")
         if segments:
-            groups = []
+            groups: list[Any] = []
             for vol_id, segment in enumerate(segments, start=1):
                 title = ""
                 panel_id = segment.get("id")
                 if panel_id:
-                    button = content.select_one(
-                        'button[aria-controls="{}"]'.format(panel_id)
-                    )
+                    button = content.select_one(f'button[aria-controls="{panel_id}"]')
                     span = button.select_one("span") if button else None
                     if span:
                         title = span.get_text(" ", strip=True)
@@ -154,7 +156,7 @@ class Chireads(Crawler):
                     }
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         content = soup.find(
             "div",

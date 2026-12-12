@@ -11,6 +11,7 @@ import json
 import logging
 import re
 from html import unescape
+from typing import ClassVar
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -48,7 +49,7 @@ FOOTER_RE = re.compile(
 
 
 class SaitouTlCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://saitoutl.com/",
     ]
     language = "es"
@@ -66,7 +67,7 @@ class SaitouTlCrawler(Crawler):
         soup = self.get_soup(self.home_url)
         slugs: list[str] = []
         for a in soup.select("a[href]"):
-            m = GROUP_HREF_RE.match(a["href"].split("?")[0])
+            m = GROUP_HREF_RE.match(str(a["href"]).split("?")[0])
             if m and m.group(1) not in slugs:
                 slugs.append(m.group(1))
         return slugs[:MAX_GROUPS]
@@ -150,7 +151,7 @@ class SaitouTlCrawler(Crawler):
 
         numbered: dict[int, str] = {}
         for a in soup.select("a[href]"):
-            m = CHAPTER_HREF_RE.match(a["href"].split("?")[0])
+            m = CHAPTER_HREF_RE.match(str(a["href"]).split("?")[0])
             if not m or m.group(1) != slug:
                 continue
             num = int(m.group(2))

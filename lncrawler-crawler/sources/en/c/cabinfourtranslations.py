@@ -9,8 +9,12 @@ missing. No synopsis, author or cover is published, so none is set.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
+from bs4 import BeautifulSoup, Tag
+
+from lncrawl.models import Chapter
 from lncrawl.templates.wpcom_html import WPComHTMLTemplate
 from lncrawl.templates.wpcom_html import page_base as archive_page1
 from lncrawl.templates.wpcom_html import page_url as archive_page
@@ -47,14 +51,14 @@ _PROLOGUE_RE = re.compile(r"prologue\b", re.IGNORECASE)
 _POST_DATE_RE = re.compile(r"/(\d{4})/(\d{2})/(\d{2})/")
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split())
 
 
 def _drop_blurbs(body: str) -> str:
     """Remove the credit line and bare next/previous paragraphs; keep everything else."""
 
-    def keep(m: re.Match) -> str:
+    def keep(m: re.Match[str][str]) -> str:
         text = " ".join(unescape(_TAG_RE.sub("", m.group(0))).split())
         if len(text) < _BLURB_MAX_LEN and (
             _CREDIT_RE.search(text) or _NAV_ONLY_RE.fullmatch(text)
@@ -65,21 +69,23 @@ def _drop_blurbs(body: str) -> str:
     return _P_RE.sub(keep, body)
 
 
-def _post_date(url: str) -> tuple:
+def _post_date(url: str) -> tuple[Any, ...]:
     m = _POST_DATE_RE.search(url)
     return m.groups() if m else ()
 
 
 class CabinFourTranslationsCrawler(WPComHTMLTemplate):
-    base_url = ["https://cabinfourtranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://cabinfourtranslations.wordpress.com/"
+    ]
     language = "en"
-    novel_index = ["https://cabinfourtranslations.wordpress.com/"]
+    novel_index: ClassVar[list[str]] = ["https://cabinfourtranslations.wordpress.com/"]
     novel_link_selector = ".widget_categories a[href]"
     body_selector = "div.entry-content"
     title_selectors = ("h1.page-title", "h1.archive-title", "h1.entry-title", "h1")
     max_pages = 120  # 5 posts a page: the longest novel (~430 chapters) needs ~90
 
-    def _strip_chrome(self, body) -> None:
+    def _strip_chrome(self, body: str) -> None:
         super()._strip_chrome(body)
         for p in body.find_all("p"):
             text = _text(p)
@@ -93,11 +99,11 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
             ):
                 p.decompose()
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return _drop_blurbs(super().download_chapter_body(chapter))
 
-    def _novel_links(self, soup, page_url):
-        out = []
+    def _novel_links(self, soup: BeautifulSoup, page_url: str):
+        out: list[Any] = []
         for a in soup.select(self.novel_link_selector):
             url = self.absolute_url(a.get("href", ""), page_url).rstrip("/")
             if (
@@ -114,11 +120,11 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
             out.append((url, _text(a)))
         return out
 
-    def _post_key(self, href, page_url) -> str:
+    def _post_key(self, href: str, page_url: str) -> str:
         return self.absolute_url(href, page_url).split("#")[0].split("?")[0].rstrip("/")
 
-    def _chapter_links(self, soup, page_url):
-        out = []
+    def _chapter_links(self, soup: BeautifulSoup, page_url: str):
+        out: list[Any] = []
         for a in soup.select("article h2 a[href]"):
             # Titles read "<Novel> — <chapter title>": only the part after the last dash is searched,
             # so a novel name that contains "Chapter" or "Extra" does not hide its chapters.

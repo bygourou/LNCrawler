@@ -1,24 +1,25 @@
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
 
 class IsotlsCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://isotls.com/",
         "https://www.isotls.com/",
     ]
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.base_url[0]}/novels/")
         query = query.lower()
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("a[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if not re.match(r"^/novel/[0-9a-f]+/?$", href):
                 continue
             title = a.text.strip()
@@ -32,11 +33,11 @@ class IsotlsCrawler(Crawler):
                 )
         return results[:10]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels/")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("a[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if not re.match(r"^/novel/[0-9a-f]+/?$", href):
                 continue
             title = a.text.strip()
@@ -57,7 +58,7 @@ class IsotlsCrawler(Crawler):
             )
 
         possible_title = soup.select_one('meta[property="og:title"]')
-        assert possible_title, "No novel title"
+        assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = possible_title["content"]
 
         possible_novel_author = soup.select_one('meta[name="twitter:data1"]')
@@ -81,7 +82,7 @@ class IsotlsCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one("div.content")
         return self.cleaner.extract_contents(contents)

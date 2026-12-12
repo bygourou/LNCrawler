@@ -24,6 +24,7 @@ Volumes are labelled "Volume N" from the ``volumes`` list (names are null on the
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, urljoin
 
 from bs4 import BeautifulSoup
@@ -55,7 +56,7 @@ def rsc_payload(html: str) -> str:
     return "".join(parts)
 
 
-def rsc_array(payload: str, key: str) -> list:
+def rsc_array(payload: str, key: str) -> list[Any]:
     """The JSON array that follows ``"<key>":[`` in ``payload`` (first match)."""
     index = payload.find(f'"{key}":[')
     if index < 0:
@@ -107,7 +108,7 @@ def rsc_body_html(payload: str) -> list[str]:
     for mark in re.finditer(re.escape(_BODY_MARK), payload):
         end = payload.find(_SUPPORT_MARK, mark.end())
         segment = payload[mark.end() : end if end > 0 else len(payload)]
-        found = []
+        found: list[Any] = []
         for raw in _HTML_VALUE.findall(segment):
             try:
                 found.append(json.loads(f'"{raw}"'))
@@ -121,7 +122,7 @@ def rsc_body_html(payload: str) -> list[str]:
 # -- helpers --------------------------------------------------------------- #
 
 
-def _clean(value) -> str:
+def _clean(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
@@ -139,7 +140,7 @@ def _paragraph_html(raw: str) -> str:
     return f"<p>{text}</p>" if text else ""
 
 
-def _chapter_title(row: dict) -> str:
+def _chapter_title(row: dict[str, Any]) -> str:
     title = _clean(row.get("title"))
     base = row.get("chapterBase")
     if base:
@@ -152,7 +153,7 @@ def _chapter_title(row: dict) -> str:
 
 
 class LorePressCrawler(Crawler):
-    base_url = ["https://lorepress.net/"]
+    base_url: ClassVar[str | list[str]] = ["https://lorepress.net/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -173,7 +174,7 @@ class LorePressCrawler(Crawler):
         rows: list[SearchResult] = []
         seen = set()
         for card in soup.select('a.bw-gcard[href^="/novel/"]'):
-            slug = card["href"].split("/novel/", 1)[1].split("?")[0].split("/")[0]
+            slug = str(card["href"]).split("/novel/", 1)[1].split("?")[0].split("/")[0]
             if not slug or slug in seen:
                 continue
             seen.add(slug)
@@ -233,7 +234,7 @@ class LorePressCrawler(Crawler):
         heading = about.select_one("h1")
         self.novel_title = _clean(heading.get_text(" ", strip=True) if heading else "")
 
-        fields = {}
+        fields: dict[str, Any] = {}
         genres: list[str] = []
         for label in about.select("dt"):
             value = label.find_next_sibling("dd")
@@ -279,7 +280,7 @@ class LorePressCrawler(Crawler):
         rows = rsc_array(payload, "chapters")
         volumes = rsc_array(payload, "volumes")
 
-        volume_numbers = {}
+        volume_numbers: dict[str, Any] = {}
         for vol in volumes:
             number = vol.get("number")
             if isinstance(number, int):

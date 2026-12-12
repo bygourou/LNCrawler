@@ -8,6 +8,7 @@ takedown notice is skipped as LockedChapter.
 """
 
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -25,17 +26,19 @@ _AUTHOR_LABEL = r"(?:auth(?:or|ore)?|a\s?uth(?:or|ore)?)"
 # A removed chapter's body is a short notice; the phrase alone is also prose in some chapters.
 _DMCA_RE = re.compile(r"disabled on .{0,40} as a result of a DMCA takedown notice")
 _DMCA_MAX_LEN = 500
-_AUTHOR_RE = re.compile(r"^{}\s*:\s*(.+)$".format(_AUTHOR_LABEL), re.IGNORECASE)
+_AUTHOR_RE = re.compile(rf"^{_AUTHOR_LABEL}\s*:\s*(.+)$", re.IGNORECASE)
 _META_RE = re.compile(
-    r"^({}|artist|translator|illustrator)\s*:".format(_AUTHOR_LABEL), re.IGNORECASE
+    rf"^({_AUTHOR_LABEL}|artist|translator|illustrator)\s*:", re.IGNORECASE
 )
 
 
 class CapriciousOnlineCrawler(WPComHTMLTemplate):
-    base_url = ["https://capriciousonline.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://capriciousonline.wordpress.com/"]
     language = "en"
 
-    novel_index = ["https://capriciousonline.wordpress.com/series/"]
+    novel_index: ClassVar[list[str]] = [
+        "https://capriciousonline.wordpress.com/series/"
+    ]
     novel_link_selector = "div.wp-block-media-text a[href], ul.sub-menu a[href]"
     # Dated posts of the table of contents; character-portrait posts are not chapters.
     chapter_link_re = r"/\d{4}/\d{2}/\d{2}/(?![^/]*portraits)[^/]+/?$"
@@ -44,7 +47,7 @@ class CapriciousOnlineCrawler(WPComHTMLTemplate):
         # Keep a series only when its page has chapter posts: a series whose chapters
         # are hosted elsewhere has none. The cover gives the full title (the menu gives
         # an abbreviation).
-        rows = []
+        rows: list[Any] = []
         for row in super()._crawl_novels():
             soup = self.get_soup(row["url"])
             if not self._paged(row["url"], self._chapter_links, first_soup=soup):

@@ -11,11 +11,9 @@ class HoneyfeedCrawler(Crawler):
     base_url = "https://www.honeyfeed.fm/"
     language = "multi"
 
-    def search_novel(self, query: str):
-        soup = self.get_soup(
-            "{}search/novel_title?k={}".format(self.home_url, quote_plus(query))
-        )
-        results = []
+    def search_novel(self, query: str) -> list[SearchResult]:
+        soup = self.get_soup(f"{self.home_url}search/novel_title?k={quote_plus(query)}")
+        results: list[SearchResult] = []
         for item in soup.select(".novel-unit-type-h"):
             a = item.select_one('a[href^="/novels/"]')
             if not a:
@@ -34,8 +32,8 @@ class HoneyfeedCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}ranking/weekly?page={page}")
@@ -68,7 +66,7 @@ class HoneyfeedCrawler(Crawler):
 
         title = soup.select_one('meta[property="og:title"]')
         if title and title.get("content"):
-            self.novel_title = title["content"].strip()
+            self.novel_title = str(title["content"]).strip()
 
         author = soup.select_one('a[href^="/u/"]')
         if author:
@@ -80,7 +78,7 @@ class HoneyfeedCrawler(Crawler):
 
         synopsis = soup.select_one('meta[property="og:description"]')
         if synopsis and synopsis.get("content"):
-            self.novel_synopsis = synopsis["content"].strip()
+            self.novel_synopsis = str(synopsis["content"]).strip()
 
         seen = set()
         for a in soup.select(".list-chapter a[href*='/chapters/']"):

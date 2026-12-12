@@ -1,6 +1,7 @@
 import logging
 import re
 import unicodedata
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlencode
 
 from bs4 import Tag
@@ -51,7 +52,7 @@ STOLEN_RE = re.compile(
 )
 
 
-def _strip_watermark(match: re.Match) -> str:
+def _strip_watermark(match: re.Match[str][str]) -> str:
     name = next(g for g in match.groups()[2:7] if g is not None)
     name = unicodedata.normalize("NFKC", name)
     # NFKC turns "Ⅰ" into "I". A capital "I" can stand for a lowercase "l" (a
@@ -69,12 +70,12 @@ def _strip_watermark(match: re.Match) -> str:
 class NoveLightCrawler(Crawler):
     base_url = "https://novelight.net/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update(["div.advertisment"])
 
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}catalog/?search={quote_plus(query.lower())}"
         )
@@ -90,7 +91,7 @@ class NoveLightCrawler(Crawler):
         ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(
@@ -223,7 +224,7 @@ class NoveLightCrawler(Crawler):
                 "WARNING: Paid chapters are not supported and will be skipped."
             )
 
-    def download_chapter_body(self, chapter: Chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         url = chapter.url.replace("/book/chapter/", "/book/ajax/read-chapter/")
         data = self.get_json(
             url,
@@ -241,7 +242,7 @@ class NoveLightCrawler(Crawler):
 
         return str(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         body = body_migrations.sub_text(
             body, WATERMARK_RE, _strip_watermark, drop_empty=False
         )

@@ -17,6 +17,7 @@ Human translators; the site has no per-novel page.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import NavigableString
@@ -60,7 +61,7 @@ _NON_LATIN_RE = re.compile(r"\s*[⺀-鿿　-〿＀-￯].*$")
 _NOVEL_PREFIX = "Novel:"
 
 
-def _genres(lines):
+def _genres(lines) -> list[Any]:
     """Genre tags from the info post's "Genre" line, without the CJK gloss."""
     for i, ln in enumerate(lines):
         m = _GENRE_RE.match(ln)
@@ -72,14 +73,14 @@ def _genres(lines):
 
 
 class BlTranslationCrawler(BloggerLabelTemplate):
-    base_url = ["https://bltranslation.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://bltranslation.blogspot.com/"]
     language = "en"
 
     def initialize(self) -> None:
         super().initialize()
         self._info = {}
 
-    def list_labels(self):
+    def list_labels(self) -> list[Any]:
         """Novel labels: the "Novel: <title>" labels with at least one chapter
         post (not only the info record). Manhua, Author, Short Story and the
         other prefixes are not novels."""
@@ -180,11 +181,11 @@ class BlTranslationCrawler(BloggerLabelTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         """The template's body without the ayszhang credit lines."""
         soup = self.make_soup(super().download_chapter_body(chapter))
-        credited = {}  # id(<p>) -> <p> that lost a credit line
+        credited: dict[Any, Any] = {}  # id(<p>) -> <p> that lost a credit line
         seen = 0  # non-empty lines so far, for the head-credit check
         for s in list(soup.find_all(string=True)):
             lines = str(s).split("\n")
-            kept = []
+            kept: list[Any] = []
             for ln in lines:
                 t = ln.strip()
                 if not t:

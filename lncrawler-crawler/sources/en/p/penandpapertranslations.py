@@ -10,6 +10,7 @@ is trimmed. Body: ``.entry-content`` of the post via the REST API.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
@@ -42,7 +43,7 @@ def _chapter_title(title: str) -> str:
 
 
 class PenAndPaperTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://penandpapertranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://penandpapertranslations.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -54,7 +55,7 @@ class PenAndPaperTranslationsCrawler(WPCategoryTemplate):
         for chapter in self.chapters:
             chapter.title = _chapter_title(chapter.title or "")
 
-    def _novel_page_url(self, cat: dict) -> str | None:
+    def _novel_page_url(self, cat: dict[str, Any]) -> str | None:
         want = _tokens(cat.get("slug", ""))
         if not want:
             return None
@@ -72,7 +73,7 @@ class PenAndPaperTranslationsCrawler(WPCategoryTemplate):
                 best = page
         return best["link"] if best else None
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         url = self._novel_page_url(cat)
         if not url:
             logger.info("No novel page found for %s", cat.get("slug"))
@@ -84,9 +85,9 @@ class PenAndPaperTranslationsCrawler(WPCategoryTemplate):
 
         og = soup.select_one("meta[property='og:image']")
         if og and og.get("content"):
-            self.novel_cover = og["content"].strip()
+            self.novel_cover = str(og["content"]).strip()
 
-        blurb = []
+        blurb: list[Any] = []
         for p in content.find_all("p"):
             text = p.get_text(" ", strip=True).strip("\xa0 ")
             if not text:

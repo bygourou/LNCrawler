@@ -14,7 +14,10 @@ pages are never fetched.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -32,8 +35,11 @@ PROMO_MARKERS = ("กดเก็บเข้าชั้น", "อยากอ�
 
 class NovelDekDCrawler(Crawler):
     version = 2
-    body_migrations = {2: "_migrate_v2"}
-    base_url = ["https://novel.dek-d.com/", "https://writer.dek-d.com/"]
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    base_url: ClassVar[str | list[str]] = [
+        "https://novel.dek-d.com/",
+        "https://writer.dek-d.com/",
+    ]
     language = "th"
     has_manga = False
     has_mtl = False
@@ -49,8 +55,8 @@ class NovelDekDCrawler(Crawler):
             match = re.search(r"(\d{4,})", url or "")
         return match.group(1) if match else ""
 
-    def _cards(self, soup) -> list[SearchResult]:
-        results = []
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         for card in soup.select("article.writer-novel-full-card"):
             link = card.select_one("a[href*='writer/view.php?id=']")
             if not link:
@@ -92,7 +98,7 @@ class NovelDekDCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         novel_id = self._novel_id(self.novel_url)
-        assert novel_id, "Could not find a novel id in the URL"
+        assert novel_id, "Could not find a novel id in the URL"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         data = self.get_json(f"{DETAIL_API}/novel/{novel_id}", headers=REFERER)["data"]
 
@@ -186,6 +192,6 @@ class NovelDekDCrawler(Crawler):
             p.decompose()
         return soup.body.decode_contents() if soup.body else str(soup)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         # Stored bodies are the raw API HTML, the same input _strip_promos gets.
         return self._strip_promos(body)

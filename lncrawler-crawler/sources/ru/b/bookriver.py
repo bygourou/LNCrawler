@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -31,7 +31,10 @@ EMPTY_P_RE = re.compile(
 
 
 class BookriverCrawler(Crawler):
-    base_url = ["https://bookriver.ru/", "https://api.bookriver.ru/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://bookriver.ru/",
+        "https://api.bookriver.ru/",
+    ]
     language = "ru"
 
     def initialize(self) -> None:

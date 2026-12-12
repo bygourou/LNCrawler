@@ -12,7 +12,10 @@ this can only be seen when the chapter is downloaded.
 
 import logging
 import re
+from typing import Any
 from urllib.parse import unquote, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -32,7 +35,7 @@ DIMENSIONS_RE = re.compile(r"^(\d+)x(\d+)$")
 MIN_COVER_SIDE = 500
 
 
-def _synopsis_text(soup) -> str:
+def _synopsis_text(soup: BeautifulSoup) -> str:
     """Paragraphs between the "Synopsis:" label and the "Tags:" line."""
     lines: list[str] = []
     inside = False
@@ -52,7 +55,7 @@ def _synopsis_text(soup) -> str:
     return "\n".join(lines)
 
 
-def _tags(soup) -> list[str]:
+def _tags(soup: BeautifulSoup) -> list[str]:
     """Comma-separated tags in the paragraph after the "Tags:" label."""
     texts = [el.get_text(" ", strip=True) for el in soup.find_all("p")]
     for i, text in enumerate(texts[:-1]):
@@ -61,7 +64,7 @@ def _tags(soup) -> list[str]:
     return []
 
 
-def _cover_img(soup):
+def _cover_img(soup: BeautifulSoup) -> Any:
     """The book cover: the first large image above the first volume heading."""
     for el in soup.find_all(["img", "h3"]):
         if el.name == "h3":
@@ -88,7 +91,7 @@ class ThesylthorianCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/web-novels-1/"]'):
-            href = a.get("href") or ""
+            href = str(a.get("href") or "")
             slug = href.rstrip("/").split("/web-novels-1/")[-1]
             if not slug or "/" in slug or slug in seen:
                 continue
@@ -131,8 +134,8 @@ class ThesylthorianCrawler(Crawler):
 
         # Walk headings and chapter links in document order.
         volume_id = 1
-        volumes = {}
-        chapter_links = []
+        volumes: dict[str, Any] = {}
+        chapter_links: list[Any] = []
         for el in soup.select("h1, h2, h3, h4, a[href]"):
             if el.name != "a":
                 heading = el.get_text(" ", strip=True)
@@ -141,7 +144,7 @@ class ThesylthorianCrawler(Crawler):
                     volume_id = int(m.group(1))
                     volumes.setdefault(volume_id, Volume(id=volume_id, title=heading))
                 continue
-            href = el.get("href") or ""
+            href = str(el.get("href") or "")
             if "/latest-chapters/" not in href or href.rstrip("/").endswith(
                 "latest-chapters"
             ):
@@ -163,9 +166,9 @@ class ThesylthorianCrawler(Crawler):
             )
         self.volumes = [volumes[k] for k in sorted(volumes)]
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
-        blocks = []
+        blocks: list[Any] = []
         for block in soup.select(".sqs-html-content"):
             text = block.get_text(" ", strip=True)
             if not text or COPYRIGHT_RE.search(text):

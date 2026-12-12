@@ -15,6 +15,7 @@ full list is read from that payload.
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -48,7 +49,7 @@ _RSC_PUSH = re.compile(r'self\.__next_f\.push\(\[1,\s*"((?:[^"\\]|\\.)*)"\]\)')
 
 
 class WoopReadCrawler(Crawler):
-    base_url = ["https://woopread.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://woopread.com/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -58,7 +59,7 @@ class WoopReadCrawler(Crawler):
         match = re.search(r"/series/([^/?#]+)", url)
         return match.group(1) if match else ""
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         slug = item.get("slug") or ""
         info = " | ".join(
             str(value)
@@ -93,7 +94,7 @@ class WoopReadCrawler(Crawler):
         return values
 
     @staticmethod
-    def _rsc_chapters(soup: BeautifulSoup) -> list[dict]:
+    def _rsc_chapters(soup: BeautifulSoup) -> list[dict[str, Any]]:
         """Pull the full chapter array out of the RSC flight payload."""
         data = ""
         for script in soup.find_all("script"):
@@ -229,7 +230,7 @@ class WoopReadCrawler(Crawler):
             # Fallback: the dozen chapter links present in the rendered DOM.
             seen = set()
             for a in soup.select('a[href*="/series/"][href*="/chapter-"]'):
-                href = a.get("href") or ""
+                href = str(a.get("href") or "")
                 if href in seen:
                     continue
                 seen.add(href)

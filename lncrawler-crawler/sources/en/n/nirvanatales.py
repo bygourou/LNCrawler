@@ -10,6 +10,7 @@ name prefix. The cover comes from the novel's category page; the site exposes no
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urljoin
 
 from lncrawl.models import Chapter, Volume
@@ -24,7 +25,7 @@ _LOCKED_MAX = 300
 
 
 class NirvanaTalesCrawler(WPCategoryTemplate):
-    base_url = ["https://nirvanatales.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://nirvanatales.com/"]
     language = "en"
     locked_body_re = _LOCKED
 
@@ -61,9 +62,9 @@ class NirvanaTalesCrawler(WPCategoryTemplate):
         self.volumes = [Volume(id=1)]
         self.parse_novel_extras(cat)
 
-    def _category_posts(self, cat: dict) -> list[dict]:
+    def _category_posts(self, cat: dict[str, Any]) -> list[dict[str, Any]]:
         """Every post of the category, oldest first, with the body in the list call."""
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         for page in range(1, 51):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
@@ -78,12 +79,12 @@ class NirvanaTalesCrawler(WPCategoryTemplate):
                 break
         return posts
 
-    def _is_locked_post(self, p: dict) -> bool:
+    def _is_locked_post(self, p: dict[str, Any]) -> bool:
         html = (p.get("content") or {}).get("rendered") or ""
         text = " ".join(self.make_soup(html).get_text(" ", strip=True).split())
         return len(text) <= _LOCKED_MAX and bool(_LOCKED.search(text))
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         """Cover from the novel's category page: the image whose alt text is the novel's name.
         Genres are not set: the site's genre links are in a sidebar shared by every page, and the
         posts carry no genre field in the API, so no per-novel genre is available."""

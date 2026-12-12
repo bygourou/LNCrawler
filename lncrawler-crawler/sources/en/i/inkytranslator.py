@@ -11,15 +11,18 @@ translated-novels page. Translator notes stay; the watermark lines and the
 
 import re
 from datetime import timedelta
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.exeptions import LNException, LockedChapter
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.blogger import BloggerLabelTemplate, _alt_link
 
-_SUMMARY: dict[str, list[dict]] = {}  # "home|label" -> summary feed entries
-_INTRO: dict[str, dict | None] = {}  # "home|label" -> {"title", "link"} or None
+_SUMMARY: dict[str, list[dict[str, Any]]] = {}  # "home|label" -> summary feed entries
+_INTRO: dict[
+    str, dict[str, Any] | None
+] = {}  # "home|label" -> {"title", "link"} or None
 _STATUS: dict[str, dict[str, NovelStatus]] = {}  # home -> {title key: status}
 _STATUS_WORDS = {
     "ongoing": NovelStatus.ongoing,
@@ -82,7 +85,7 @@ def _intro_fields(lines: list[str]) -> tuple[str, str]:
 
 
 class InkyTranslatorCrawler(BloggerLabelTemplate):
-    base_url = ["https://inkytranslator.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://inkytranslator.blogspot.com/"]
     language = "en"
     # Moved off-site: the chapter text is a stub here, so the chapter is locked.
     locked_re = re.compile(
@@ -102,17 +105,17 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
         for pattern in _WATERMARKS:
             self.cleaner.bad_text_regex.add(pattern)
 
-    def _is_locked_entry(self, entry: dict) -> bool:
+    def _is_locked_entry(self, entry: dict[str, Any]) -> bool:
         link = _alt_link(entry)
         return bool(link) and bool(self.locked_re.search(self._body_text(link)))
 
     # -- catalog ------------------------------------------------------- #
 
-    def _summary(self, label: str) -> list[dict]:
+    def _summary(self, label: str) -> list[dict[str, Any]]:
         """Summary feed entries of a label, newest first (cached)."""
         key = f"{self.home_url}|{label}"
         if key not in _SUMMARY:
-            entries: list[dict] = []
+            entries: list[dict[str, Any]] = []
             start = 1
             while True:
                 feed = (
@@ -133,7 +136,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             _SUMMARY[key] = entries
         return _SUMMARY[key]
 
-    def _intro(self, label: str) -> dict | None:
+    def _intro(self, label: str) -> dict[str, Any] | None:
         """The label's intro post: {"title", "link"}, or None (cached)."""
         key = f"{self.home_url}|{label}"
         if key not in _INTRO:
@@ -166,7 +169,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             return _intro_title(text.split("\n", 1)[0], label) or label
         return None
 
-    def _rows(self, build: bool = False) -> list[dict]:
+    def _rows(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "inkytranslator_labels",
             self._build_catalog,
@@ -174,8 +177,8 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             build=build,
         )
 
-    def _build_catalog(self) -> list[dict]:
-        rows = []
+    def _build_catalog(self) -> list[dict[str, Any]]:
+        rows: list[Any] = []
         for label in self.list_labels():
             title = self._live_title(label)
             if title is not None:
@@ -187,7 +190,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
     def warm_catalog(self) -> int:
         return len(self._rows(build=True))
 
-    def _result(self, row: dict) -> SearchResult:
+    def _result(self, row: dict[str, Any]) -> SearchResult:
         return SearchResult(title=row["title"], url=self.label_url(row["label"]))
 
     def search_novel(self, query: str) -> list[SearchResult]:
@@ -254,7 +257,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             if synopsis:
                 self.novel_synopsis = synopsis
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         body = soup.select_one(self.body_selector)
         if body is None:

@@ -21,6 +21,7 @@ import random
 import time
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -46,7 +47,10 @@ def _tag_id(novel_code: int) -> int:
 
 
 class MvlempyrIoCrawler(Crawler):
-    base_url = ["https://www.mvlempyr.io/", "https://mvlempyr.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.mvlempyr.io/",
+        "https://mvlempyr.com/",
+    ]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -54,7 +58,7 @@ class MvlempyrIoCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novel/{slug}"
 
-    def _novel_record(self, rec: dict) -> SearchResult:
+    def _novel_record(self, rec: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=unescape(rec.get("name") or "").strip(),
             url=self._novel_url(rec["slug"]),
@@ -64,7 +68,7 @@ class MvlempyrIoCrawler(Crawler):
             else None,
         )
 
-    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "mvlempyr_novels",
             self._download_all_novels,
@@ -80,13 +84,13 @@ class MvlempyrIoCrawler(Crawler):
         # Catalog and chapter requests are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _download_all_novels(self) -> list[dict]:
-        novels: list[dict] = []
+    def _download_all_novels(self) -> list[dict[str, Any]]:
+        novels: list[dict[str, Any]] = []
         expected: int | None = None
         fetched = 0
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             resp = self.get_response(
                 f"{_API}/mvl-novels?per_page=100&page={page}&orderby=id&order=asc"
             )
@@ -109,15 +113,15 @@ class MvlempyrIoCrawler(Crawler):
             )
         return novels
 
-    def _fetch_novel_by_slug(self, slug: str) -> dict | None:
+    def _fetch_novel_by_slug(self, slug: str) -> dict[str, Any] | None:
         found = self.get_json(f"{_API}/mvl-novels?slug={slug}&per_page=1")
         for rec in found if isinstance(found, list) else []:
             if isinstance(rec, dict) and rec.get("slug") == slug:
                 return rec
         return None
 
-    def _fetch_chapter_posts(self, novel_code: int) -> list[dict]:
-        posts: list[dict] = []
+    def _fetch_chapter_posts(self, novel_code: int) -> list[dict[str, Any]]:
+        posts: list[dict[str, Any]] = []
         tag = _tag_id(novel_code)
         for page in range(1, _MAX_CHAPTER_PAGES + 1):
             resp = self.get_response(
@@ -138,7 +142,7 @@ class MvlempyrIoCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        results = []
+        results: list[Any] = []
         for rec in self._fetch_all_novels():
             name = unescape(rec.get("name") or "").lower()
             alt = (rec.get("associated-names") or "").lower()
@@ -187,7 +191,7 @@ class MvlempyrIoCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(soup)
 
         posts = self._fetch_chapter_posts(code)
-        numbered: dict[int, dict] = {}
+        numbered: dict[int, dict[str, Any]] = {}
         for post in posts:
             acf = post.get("acf") or {}
             try:

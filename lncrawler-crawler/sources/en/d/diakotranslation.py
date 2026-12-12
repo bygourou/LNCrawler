@@ -12,6 +12,7 @@ newest is kept (an older translation of the same chapter). Bodies come from the 
 import logging
 import re
 from collections import Counter, defaultdict
+from typing import Any, ClassVar
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -51,7 +52,7 @@ def _norm(text: str) -> str:
     return re.sub(r"\W+", " ", text).strip().lower()
 
 
-def _lines(node) -> list[str]:
+def _lines(node: Any) -> list[str]:
     return [
         s
         for s in (
@@ -95,7 +96,7 @@ _QUAL = re.compile(
 )
 
 
-def _slot(title: str):
+def _slot(title: str) -> Any:
     """(chapter number, qualifiers) of a numbered chapter post, else None. Qualifiers are the
     part / special / side-story words in the title, so "Special Episode 1" is not chapter 1."""
     m = re.search(
@@ -114,18 +115,18 @@ def _part(title: str) -> int:
 
 
 class DiakoCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.diakotranslation.xyz/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.diakotranslation.xyz/"]
     language = "en"
 
     def initialize(self) -> None:
         super().initialize()
         self._bodies: dict[str, str] = {}
 
-    def _feed(self) -> list[dict]:
+    def _feed(self) -> list[dict[str, Any]]:
         """Every post of the site, with content (read once per cache lifetime)."""
         cache = self._cache()
         if "feed" not in cache:
-            posts: list[dict] = []
+            posts: list[dict[str, Any]] = []
             start = 1
             for _ in range(_MAX_PAGES):
                 feed = self.get_json(
@@ -140,14 +141,14 @@ class DiakoCrawler(BloggerLabelTemplate):
             cache["feed"] = posts
         return cache["feed"]
 
-    def _nsfw_slugs(self) -> set:
+    def _nsfw_slugs(self) -> set[Any]:
         soup = self.get_soup(_NSFW_PAGE)
         body = soup.select_one(".post-body") or soup
         return {
             s for a in body.select("a[href]") for s in _PAGE_LINK.findall(a["href"])
         }
 
-    def _groups(self) -> dict[str, dict]:
+    def _groups(self) -> dict[str, dict[str, Any]]:
         """Novel key -> {title, url, slug, adult, chapters: [(title, link, body)]}, by title."""
         cache = self._cache()
         if "groups" in cache:
@@ -155,7 +156,7 @@ class DiakoCrawler(BloggerLabelTemplate):
         pages = self.pages()
         page_ok = {s for s in pages if not self.excluded_page_re.search(s[:-5])}
         page_by_title = {_norm(self._clean_page_title(pages[s])): s for s in page_ok}
-        rows = []
+        rows: list[Any] = []
         for e in self._feed():
             title = e.get("title", {}).get("$t", "").strip()
             link = _alt_link(e)
@@ -175,11 +176,11 @@ class DiakoCrawler(BloggerLabelTemplate):
                 )
             )
         # a prefix that a linked post names belongs to that post's page
-        votes: dict[str, Counter] = defaultdict(Counter)
+        votes: dict[str, Counter[Any]] = defaultdict(Counter)
         for slug, prefix, *_ in rows:
             if slug and prefix:
                 votes[_norm(prefix)][slug] += 1
-        groups: dict[str, dict] = {}
+        groups: dict[str, dict[str, Any]] = {}
         for slug, prefix, title, link, published, body in rows:
             pk = _norm(prefix)
             owner = slug or (
@@ -196,7 +197,7 @@ class DiakoCrawler(BloggerLabelTemplate):
                 g["names"][prefix] += 1
             g["rows"].append((title, link, published, body))
         adult_slugs = self._nsfw_slugs()
-        out: dict[str, dict] = {}
+        out: dict[str, dict[str, Any]] = {}
         for key, g in groups.items():
             slug = g["slug"]
             if slug:
@@ -305,7 +306,7 @@ class DiakoCrawler(BloggerLabelTemplate):
             return
         if start < len(lines) and lines[start].lower().rstrip(":") == "synopsis":
             start += 1
-        para = []
+        para: list[Any] = []
         for line in lines[start:]:
             if _STOP.match(line):
                 break

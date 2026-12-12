@@ -12,6 +12,7 @@ lines ('As chosen by Patreon Vote...', 'Bonus Ko-Fi Update!...') are dropped.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -113,7 +114,7 @@ def _is_name_block(p) -> bool:
     return bool(lines) and all(_is_name_line(t) for t in lines)
 
 
-def _drop_supporter_blocks(paras: list) -> None:
+def _drop_supporter_blocks(paras: list[Any]) -> None:
     """Drop a shout-out paragraph with the name-only paragraphs after it.
 
     A block counts when names follow the shout-out or when it is the post's last
@@ -147,7 +148,7 @@ def _is_promo(text: str) -> bool:
     )
 
 
-def _strip_promo(soup) -> bool:
+def _strip_promo(soup: BeautifulSoup) -> bool:
     """Drop credit/promo paragraphs and credit-wrapped spans; True if anything went."""
     notes = set()
     for para in soup.find_all("p"):
@@ -174,21 +175,24 @@ def _text(html: str) -> str:
 
 
 class VMNovelsCrawler(WPCategoryTemplate):
-    base_url = ["https://www.vmnovels.com/", "https://vmnovels.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.vmnovels.com/",
+        "https://vmnovels.com/",
+    ]
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
     # Non-novel buckets are matched by _NON_NOVEL_RE, not by the template's set.
-    excluded_categories: set = set()
+    excluded_categories: set[Any] = set()  # noqa: RUF012 -- see code
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         cats = super()._categories(query, pages)
         return [
             c for c in cats if not _NON_NOVEL_RE.fullmatch(c.get("slug", "").lower())
         ]
 
-    def _posts(self, cat: dict) -> list[dict]:
-        posts: list[dict] = []
+    def _posts(self, cat: dict[str, Any]) -> list[dict[str, Any]]:
+        posts: list[dict[str, Any]] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"

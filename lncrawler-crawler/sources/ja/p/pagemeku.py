@@ -9,8 +9,9 @@ DOM.  Search and listings are plain GET pages.
 import json
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -31,7 +32,10 @@ _CONTENT_RE = re.compile(r"chapterContent\s*=\s*(\{.*?\})\s*;", re.DOTALL)
 
 
 class PageMekuCrawler(Crawler):
-    base_url = ["https://www.pagemeku.com/", "https://pagemeku.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.pagemeku.com/",
+        "https://pagemeku.com/",
+    ]
     language = "ja"
 
     # -- helpers ------------------------------------------------------- #
@@ -40,7 +44,7 @@ class PageMekuCrawler(Crawler):
         link = card.select_one('h6 a[href*="/books/"]')
         if not isinstance(link, Tag):
             return None
-        info = []
+        info: list[Any] = []
         author = card.select_one('a[href*="/users/profile"]')
         if isinstance(author, Tag):
             info.append(author.get_text(" ", strip=True))
@@ -60,7 +64,7 @@ class PageMekuCrawler(Crawler):
             cover=cover if cover and "default_book_cover" not in cover else None,
         )
 
-    def _collect(self, soup, page_url: str, seen: set) -> int:
+    def _collect(self, soup: BeautifulSoup, page_url: str, seen: set[Any]) -> int:
         added = 0
         for card in soup.select("div.d-flex.justify-content-start.p-2"):
             item = self._card(card, page_url)
@@ -114,7 +118,7 @@ class PageMekuCrawler(Crawler):
         if isinstance(synopsis, Tag):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
-        genres = []
+        genres: list[Any] = []
         status = NovelStatus.ongoing
         for badge in soup.select("span.badge"):
             link = badge.select_one('a[href*="/genres/"]')
@@ -130,7 +134,7 @@ class PageMekuCrawler(Crawler):
 
         # The "最初から読む" button links to the first chapter too, without a
         # title attribute: keep the titled chapter-list entry for that URL.
-        links = {}
+        links: dict[Any, Any] = {}
         for anchor in soup.select('a[href*="/chapters/"]'):
             href = anchor.get("href") or ""
             if not href:
@@ -168,7 +172,5 @@ class PageMekuCrawler(Crawler):
         )
         text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
         return "".join(
-            "<p>{}</p>".format(line.strip())
-            for line in text.split("\n")
-            if line.strip()
+            f"<p>{line.strip()}</p>" for line in text.split("\n") if line.strip()
         )

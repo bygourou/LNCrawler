@@ -1,7 +1,9 @@
-import logging
+import logging  # noqa: I001 -- see code
+from typing import Any, cast
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 search_url = "https://wbnovel.com/?s=%s&post_type=wp-manga&author=&artist=&release="
@@ -10,28 +12,28 @@ search_url = "https://wbnovel.com/?s=%s&post_type=wp-manga&author=&artist=&relea
 class WBNovelCrawler(Crawler):
     base_url = "https://wbnovel.com/"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower().replace(" ", "+")
         soup = self.get_soup(search_url % query)
 
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content")[:20]:
-            a = tab.select_one(".post-title h3 a")
+            a = cast(Tag, tab.select_one(".post-title h3 a"))
             latest = tab.select_one(".latest-chap .chapter a").text
             votes = tab.select_one(".rating .total_votes").text
             results.append(
                 {
                     "title": a.text.strip(),
                     "url": self.absolute_url(a["href"]),
-                    "info": "{} | Rating: {}".format(latest, votes),
+                    "info": f"{latest} | Rating: {votes}",
                     "cover": self.image_url(tab.select_one("img")),
                 }
             )
 
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = "https://wbnovel.com/?m_orderby=views"
@@ -58,7 +60,8 @@ class WBNovelCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         logger.debug("Visiting %s", self.novel_url)
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.novel_title = " ".join(
             [
@@ -82,7 +85,7 @@ class WBNovelCrawler(Crawler):
         logger.info("Novel author: %s", self.novel_author)
 
         # Summary rows: "Alternative", "Genre(s)", "Tag(s)", "Type", "Status".
-        info = {}
+        info: dict[str, Any] = {}
         for item in soup.select(".post-content_item"):
             heading = item.select_one(".summary-heading")
             value = item.select_one(".summary-content")
@@ -103,7 +106,7 @@ class WBNovelCrawler(Crawler):
         if "web novel" in info.get("type", "").lower():
             self.novel_edition = "Web Novel"
 
-        tags = []
+        tags: list[Any] = []
         for key in ("genre(s)", "tag(s)"):
             for tag in info.get(key, "").split(","):
                 tag = tag.strip()
@@ -118,7 +121,7 @@ class WBNovelCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis_tag)
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
-        content_area = soup.select_one(" .page-content-listing")
+        content_area = cast(Tag, soup.select_one(" .page-content-listing"))
 
         for span in content_area.findAll("span"):
             span.extract()
@@ -133,14 +136,14 @@ class WBNovelCrawler(Crawler):
                 {
                     "id": chap_id,
                     "url": self.absolute_url(a["href"]),
-                    "title": a.text.strip() or ("Chapter %d" % chap_id),
+                    "title": a.text.strip() or (f"Chapter {chap_id}"),
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
 
-        contents = soup.select_one("div.text-left")
+        contents = cast(Tag, soup.select_one("div.text-left"))
 
         for img in contents.findAll("img"):
             if img.has_attr("data-lazy-src"):

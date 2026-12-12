@@ -1,10 +1,11 @@
 import logging
 import re
+from typing import Any
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import NovelStatus, SearchResult, Volume
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -12,9 +13,9 @@ logger = logging.getLogger(__name__)
 class DivineDaoLibraryCrawler(Crawler):
     base_url = "https://www.divinedaolibrary.com/"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/?s=" + quote_plus(query)))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
@@ -32,9 +33,9 @@ class DivineDaoLibraryCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/novels/"))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href*='/story/']"):
             url = self.absolute_url(a["href"]).split("#")[0]
@@ -53,8 +54,8 @@ class DivineDaoLibraryCrawler(Crawler):
         # account (the translator team), not the author.
         if summary is None:
             return
-        alt_titles = []
-        paragraphs = []
+        alt_titles: list[Any] = []
+        paragraphs: list[Any] = []
         section = ""
         for el in summary.find_all(recursive=False):
             if el.name == "h3":
@@ -158,7 +159,7 @@ class DivineDaoLibraryCrawler(Crawler):
                     }
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".chapter__content") or soup.select_one(
             "article.chapter__article"

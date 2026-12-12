@@ -25,6 +25,9 @@ Catalog: the novels listed on ``/projects/`` that have an on-site chapter (built
 
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.core.mtl_flags import DISCLOSURE_RE
@@ -38,6 +41,8 @@ logger = logging.getLogger(__name__)
 _MTL_DISCLOSURE_RE = DISCLOSURE_RE
 _CHAPTER_TEXT_RE = re.compile(r"^\s*chapter\b", re.IGNORECASE)
 _CHAPTER_NUM_RE = re.compile(r"^\s*chapter\s+(\d+)\b", re.IGNORECASE)
+assert _CHAPTER_NUM_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _CHAPTER_NUM_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 # A chapter-page line made only of navigation words ("Table of Contents | Next").
 _NAV_WORDS = {"previous", "next", "table", "of", "contents", "toc", "index", "|"}
 _STATUS = {
@@ -60,7 +65,7 @@ _SYNOPSIS_END_RE = re.compile(
 )
 
 
-def _synopsis(soup) -> str | None:
+def _synopsis(soup: BeautifulSoup) -> str | None:
     """The blurb under the "Synopsis" label, one line per paragraph; None when the page has no label."""
     body = soup.select_one("div.entry-content")
     if body is None:
@@ -69,7 +74,7 @@ def _synopsis(soup) -> str | None:
     labels = [i for i, t in enumerate(lines) if _SYNOPSIS_LABEL_RE.match(t)]
     if not labels:
         return None
-    out = []
+    out: list[Any] = []
     for t in lines[labels[0] + 1 :]:
         if _SYNOPSIS_END_RE.match(t):
             break
@@ -79,10 +84,12 @@ def _synopsis(soup) -> str | None:
 
 
 class WoCTranslationsCrawler(WPComHTMLTemplate):
-    base_url = ["https://woctranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://woctranslations.wordpress.com/"]
     language = "en"
 
-    novel_index = ["https://woctranslations.wordpress.com/projects/"]
+    novel_index: ClassVar[list[str]] = [
+        "https://woctranslations.wordpress.com/projects/"
+    ]
     novel_link_selector = "div.entry-content a[href]"
     chapter_link_re = r"/[^/]+/?$"
     body_selector = "div.entry-content"
@@ -98,7 +105,7 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
         if url not in listable:
             try:
                 items = self._paged(url, self._chapter_links)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Not listed, novel page unreadable: %s (%s)", url, e)
                 return False
             listable[url] = any(self.is_chapter(u, t) for u, t in items)
@@ -106,7 +113,7 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
-        out = []
+        out: list[Any] = []
         for r in self._all_novels():
             if q in r.title.lower() and self._has_chapters(r.url):
                 out.append(r)

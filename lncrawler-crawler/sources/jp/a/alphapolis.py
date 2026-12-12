@@ -1,7 +1,10 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
@@ -24,12 +27,12 @@ class AlphapolisCrawler(Crawler):
     base_url = "https://www.alphapolis.co.jp/"
     language = "ja"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        tag = soup.select_one("#app-cover-data")
+        tag = cast(Tag, soup.select_one("#app-cover-data"))
         data = json.loads(tag.string)
         content = data["content"]
         self.novel_title = content["title"].strip()
@@ -46,7 +49,7 @@ class AlphapolisCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
         # Genre and serialization status are badges in the sidebar ("ファンタジー 連載中 長編").
-        genres = []
+        genres: list[Any] = []
         status = NovelStatus.unknown
         for badge in soup.select(".p-sidebar-content-info__summary .c-attribute-tag"):
             text = badge.get_text(" ", strip=True)
@@ -84,11 +87,11 @@ class AlphapolisCrawler(Crawler):
                 junk.decompose()
         return self.cleaner.extract_contents(body)
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             "https://www.alphapolis.co.jp/search?query=" + quote_plus(query)
         )
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select("div.section.novels.content-block")[:10]:
             a = card.select_one("h2.title a")
             if not a:
@@ -103,9 +106,9 @@ class AlphapolisCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup("https://www.alphapolis.co.jp/novel/ranking/hot")
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select("section.c-content"):
             a = card.select_one("h2.c-content__title a")
             if not a:
@@ -118,7 +121,7 @@ class AlphapolisCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> bool:
         # v1 bodies came from the whole episode box: scroll buttons, page counter, title.
         title = " ".join((chapter.get("title") or "").split())
         images = chapter.get("images") or {}
@@ -129,7 +132,7 @@ class AlphapolisCrawler(Crawler):
             original = images.get(src.rsplit("/", 1)[-1], "")
             return _SCROLL_IMG_RE.search(src) or _SCROLL_IMG_RE.search(original)
 
-        def drop(text, tag):
+        def drop(text: str, tag: Tag) -> bool:
             if _PAGE_COUNTER_RE.fullmatch(text) or (title and text == title):
                 return True
             # Only an image-only block is the button; a story line keeps its place.

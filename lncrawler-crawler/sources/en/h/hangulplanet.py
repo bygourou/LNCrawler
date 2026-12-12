@@ -20,6 +20,7 @@ listed for logged-out readers. They are skipped and their count is logged.
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -50,7 +51,7 @@ _STATUSES = {
 }
 
 
-def _names(value) -> list[str]:
+def _names(value: Any) -> list[str]:
     """Names from a JSON-LD value: a string, a Person/Organization dict, or a list of either."""
     if not value:
         return []
@@ -66,14 +67,14 @@ def _names(value) -> list[str]:
     return []
 
 
-def _split_keywords(value) -> list[str]:
+def _split_keywords(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(v).strip() for v in value if str(v).strip()]
     return [k.strip() for k in str(value or "").split(",") if k.strip()]
 
 
 class HangulPlanetCrawler(Crawler):
-    base_url = ["https://hangulplanet.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hangulplanet.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -81,7 +82,7 @@ class HangulPlanetCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _json_ld_book(self, soup: BeautifulSoup) -> dict:
+    def _json_ld_book(self, soup: BeautifulSoup) -> dict[str, Any]:
         for tag in soup.select('script[type="application/ld+json"]'):
             try:
                 data = json.loads(tag.get_text() or "")
@@ -126,7 +127,7 @@ class HangulPlanetCrawler(Crawler):
         self, soup: BeautifulSoup, slug: str
     ) -> list[tuple[int, str, str]]:
         """(number, url, title) for each chapter link of this novel on the page."""
-        rows = []
+        rows: list[Any] = []
         pattern = re.compile(rf"^/novel/{re.escape(slug)}/chapter-(\d+)/?$")
         for a in soup.select('a[href*="/chapter-"]'):
             href = str(a.get("href") or "").split("?")[0].split("#")[0]

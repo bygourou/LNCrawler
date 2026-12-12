@@ -1,10 +1,11 @@
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult, Volume
+from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 # Per-chapter navigation blocks ("Lanjut ke -> ...", "Baca Semua Volume -> ...").
@@ -16,14 +17,17 @@ nav_anywhere_regex = re.compile(
 
 
 class ZhiEnd(Crawler):
-    base_url = ["http://zhi-end.blogspot.com/", "http://zhi-end.blogspot.co.id/"]
+    base_url: ClassVar[str | list[str]] = [
+        "http://zhi-end.blogspot.com/",
+        "http://zhi-end.blogspot.co.id/",
+    ]
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.home_url = "http://zhi-end.blogspot.com/"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}search?q={quote_plus(query)}&max-results=20"
         )
@@ -33,7 +37,7 @@ class ZhiEnd(Crawler):
             r"(?i)chapter|volume|\bvol\b|\bbab\b|\barc\b|\bpart\b|catatan|prolog|epilog"
             r"|lirik|review|anime|ost|opening|ending|soundtrack"
         )
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("h3.post-title a[href], h2.post-title a[href]"):
             title = a.text.strip()
             if not title or skip_markers.search(title):
@@ -46,7 +50,7 @@ class ZhiEnd(Crawler):
         soup = self.get_soup(self.novel_url)
 
         possible_title = soup.select_one("h1.entry-title")
-        assert possible_title, "No novel title"
+        assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = possible_title.text.strip()
         logger.info("Novel title: %s", self.novel_title)
 
@@ -71,7 +75,7 @@ class ZhiEnd(Crawler):
 
         # Index post: "~> Volume N" headings (bold) followed by chapter links.
         # Walk both in document order; links before any heading stay volume-less.
-        volume_ids = {}
+        volume_ids: dict[Any, Any] = {}
         current_volume = None
         seen = set()
         for node in soup.select(
@@ -109,7 +113,7 @@ class ZhiEnd(Crawler):
                 chapter["volume"] = current_volume
             self.chapters.append(chapter)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
 
         body_parts = soup.select_one("div.post-body")
@@ -124,7 +128,7 @@ class ZhiEnd(Crawler):
 
         return self.cleaner.extract_contents(body_parts)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> None:
         fixed = body_migrations.drop_matching(body, nav_regex, max_length=249)
         for node in body_migrations.parse(fixed).children:
             match = nav_anywhere_regex.search(body_migrations.block_text(node))

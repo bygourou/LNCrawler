@@ -22,6 +22,7 @@ Ko-fi / Saweria donation lines, and the "Toc Next" button row. Protected or
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
@@ -70,18 +71,18 @@ _EDGE_JUNK_RE = re.compile(
 )
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split())
 
 
 class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
-    base_url = ["https://dasuitl.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dasuitl.com/"]
     language = "en"
     excluded_categories = WPCategoryTemplate.excluded_categories | {"wn"}
 
     # -- novel page metadata ------------------------------------------- #
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         page_url = f"{self.home_url}{cat['slug']}/"
         soup = self.get_soup(page_url)
         ec = soup.select_one("div.entry-content")
@@ -171,7 +172,7 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         # volume number instead of reusing an earlier one.
         self.volumes = []
         unmapped = 0
-        current: str | None = None
+        current = None
         for ch in self.chapters:
             t = url_to_vol.get(ch.url.rstrip("/"))
             if t is None:
@@ -195,7 +196,7 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             return html
         title = " ".join((getattr(self, "novel_title", "") or "").split()).lower()
 
-        drop = []
+        drop: list[Any] = []
         # The kakuyomu credit is a pullquote: "Source" and the URL sit in
         # separate paragraphs, so drop the top-level block that holds it.
         for fig in soup.body.find_all("figure"):

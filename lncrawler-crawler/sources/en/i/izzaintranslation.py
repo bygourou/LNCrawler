@@ -10,8 +10,9 @@ Astro server-rendered HTML, no paywall and no lock markers:
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
@@ -27,7 +28,7 @@ def _clean(text: str) -> str:
 
 
 class IzzainTranslationCrawler(Crawler):
-    base_url = [_BASE]
+    base_url: ClassVar[list[Any]] = [_BASE]
     language = "en"
 
     def initialize(self) -> None:
@@ -35,7 +36,7 @@ class IzzainTranslationCrawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url(f"/search/?q={query}"))
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select("article.novel-row"):
             link = card.select_one("h3 a[href]")
             if link is None:
@@ -56,7 +57,7 @@ class IzzainTranslationCrawler(Crawler):
         if limit <= 0:
             return []
         soup = self.get_soup(self.absolute_url("/novels/"))
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select("li.novel-card"):
             link = card.select_one("h3 a[href]")
             if link is None:
@@ -92,7 +93,7 @@ class IzzainTranslationCrawler(Crawler):
             if alt_text:
                 self.alternative_titles = [alt_text]
 
-        facts = {}
+        facts: dict[str, Any] = {}
         for dt in soup.select("dl.facts dt"):
             dd = dt.find_next_sibling("dd")
             if dd is None:
@@ -137,7 +138,7 @@ class IzzainTranslationCrawler(Crawler):
 
         self._list_chapters(soup)
 
-    def _list_chapters(self, soup) -> None:
+    def _list_chapters(self, soup: BeautifulSoup) -> None:
         chapters: list[Chapter] = []
         seen = set()
         for item in soup.select("#chapters ol.chapter-list > li"):

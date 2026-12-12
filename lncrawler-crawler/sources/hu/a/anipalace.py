@@ -15,9 +15,10 @@ import logging
 import re
 import threading
 import zipfile
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -31,12 +32,15 @@ _NUMBER_RE = re.compile(r"#chapter(\d+)")
 
 
 class AniPalaceCrawler(Crawler):
-    base_url = ["https://tgcf.anipalace.hu/", "https://anipalace.hu/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://tgcf.anipalace.hu/",
+        "https://anipalace.hu/",
+    ]
     language = "hu"
     has_manga = False
     has_mtl = False
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._lock = threading.Lock()
         self._epubs: dict[str, bytes] = {}
@@ -84,7 +88,7 @@ class AniPalaceCrawler(Crawler):
         self.volumes.append(Volume(id=1, title="Volume 1"))
         self._read_chapters()
 
-    def _home_info(self, soup) -> dict[str, str]:
+    def _home_info(self, soup: BeautifulSoup) -> dict[str, str]:
         info: dict[str, str] = {}
         for li in soup.select(".markdown-content li"):
             strong = li.find("strong")

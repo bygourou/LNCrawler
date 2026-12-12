@@ -8,7 +8,10 @@ returns the same list) and /search?q=<keyword>.
 
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -20,13 +23,13 @@ STORY_RE = re.compile(r"^/p/([a-z0-9]+)/?$")
 
 
 class TuuhCrawler(Crawler):
-    base_url = ["https://tuuh.mn/"]
+    base_url: ClassVar[str | list[str]] = ["https://tuuh.mn/"]
     language = "mn"
     has_mtl = False
 
-    def _story_links(self, soup):
+    def _story_links(self, soup: BeautifulSoup):
         """Ordered, de-duplicated (url, title, cover) triples for /p/<id> story links."""
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/p/"]'):
             href = a.get("href", "")
@@ -42,22 +45,22 @@ class TuuhCrawler(Crawler):
             results.append((url, title, cover))
         return results
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Site search at /search?q=. Returns the stories the site lists for the query."""
         soup = self.get_soup(f"{SITE}/search?q={quote(query)}")
-        results = []
+        results: list[SearchResult] = []
         for url, title, cover in self._story_links(soup):
             results.append(
                 SearchResult(title=title or url, url=url, info="Өгүүллэг", cover=cover)
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Home page story list. The site ignores ?page=N, so only offset 0 yields data."""
         if offset > 0:
             return []
         soup = self.get_soup(SITE)
-        results = []
+        results: list[SearchResult] = []
         for url, title, cover in self._story_links(soup):
             results.append(
                 SearchResult(title=title or url, url=url, info="Өгүүллэг", cover=cover)
@@ -69,8 +72,9 @@ class TuuhCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         def meta(prop):
-            tag = soup.select_one(f'meta[property="{prop}"]') or soup.select_one(
-                f'meta[name="{prop}"]'
+            tag = str(
+                soup.select_one(f'meta[property="{prop}"]')
+                or soup.select_one(f'meta[name="{prop}"]')
             )
             return (tag.get("content") or "").strip() if tag else ""
 
@@ -78,7 +82,7 @@ class TuuhCrawler(Crawler):
         if not title:
             h1 = soup.select_one("h1")
             title = h1.get_text(strip=True) if h1 else ""
-        assert title, "No story title found"
+        assert title, "No story title found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = title
 
         author = meta("article:author")
@@ -102,7 +106,7 @@ class TuuhCrawler(Crawler):
         self.chapters.append(Chapter(id=1, url=self.novel_url, title=title, volume=1))
         logger.info("Story %s has %d chapter(s)", self.novel_url, len(self.chapters))
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         container = soup.select_one("article.prose")
         if not container:

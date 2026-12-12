@@ -11,6 +11,7 @@
 
 import logging
 import re
+from typing import Any
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -47,7 +48,7 @@ class KonilaCrawler(Crawler):
     # -- listings ------------------------------------------------------ #
 
     def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        results = {}
+        results: dict[str, Any] = {}
         for a in soup.select('a[href^="/novels/"]'):
             if not re.fullmatch(r"/novels/[^/?#]+", a.get("href", "")):
                 continue
@@ -133,7 +134,7 @@ class KonilaCrawler(Crawler):
 
     def _read_chapters(self) -> None:
         soup = self.get_soup(f"{self.novel_url.rstrip('/')}/chapters")
-        rows = []
+        rows: list[Any] = []
         for a in soup.select("a[data-chapter-number]"):
             h3 = a.select_one("h3")
             title = re.sub(r"^\d+\.\s*", "", h3.get_text(" ", strip=True)) if h3 else ""

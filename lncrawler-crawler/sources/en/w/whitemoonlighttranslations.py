@@ -18,6 +18,7 @@ import logging
 import re
 from difflib import SequenceMatcher
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
@@ -91,8 +92,8 @@ def _same_title(a: str, b: str) -> bool:
 
 
 class WhiteMoonLightTranslations(WPCategoryTemplate):
-    base_url = ["https://whitemoonlighttranslations.com/"]
-    excluded_categories = {"uncategorized"}
+    base_url: ClassVar[str | list[str]] = ["https://whitemoonlighttranslations.com/"]
+    excluded_categories: ClassVar[set[str]] = {"uncategorized"}
 
     def initialize(self) -> None:
         super().initialize()
@@ -122,7 +123,7 @@ class WhiteMoonLightTranslations(WPCategoryTemplate):
                 return p.get("link")
         return None
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         url = self._novel_page(cat["name"])
         if not url:
             logger.warning("No novel page found for %s", cat["name"])

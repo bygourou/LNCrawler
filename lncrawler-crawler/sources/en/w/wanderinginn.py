@@ -3,7 +3,7 @@ from html import unescape
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -24,21 +24,19 @@ class WanderingInnCrawler(Crawler):
     def _ensure_category(self) -> None:
         if self._writing_category is None:
             cats = self.get_json(
-                "{}wp-json/wp/v2/categories?slug=writing&_fields=id,name".format(
-                    self.home_url
-                )
+                f"{self.home_url}wp-json/wp/v2/categories?slug=writing&_fields=id,name"
             )
             self._writing_category = cats[0]["id"] if cats else 349
 
     def _chapters_url(self, params: str = "") -> str:
         self._ensure_category()
-        base = "{}wp-json/wp/v2/posts".format(self.home_url)
-        return "{}?categories={}&{}".format(base, self._writing_category, params)
+        base = f"{self.home_url}wp-json/wp/v2/posts"
+        return f"{base}?categories={self._writing_category}&{params}"
 
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         posts = self.get_json(
             self._chapters_url(
-                "search={}&per_page=10&_fields=id,title,link".format(quote(query))
+                f"search={quote(query)}&per_page=10&_fields=id,title,link"
             )
         )
         return [
@@ -69,15 +67,15 @@ class WanderingInnCrawler(Crawler):
         # The site tags its story posts; drop one-off noise tags.
         try:
             tags = self.get_json(
-                "{}wp-json/wp/v2/tags?per_page=100&orderby=count&order=desc"
-                "&_fields=name,count".format(self.home_url)
+                f"{self.home_url}wp-json/wp/v2/tags?per_page=100&orderby=count&order=desc"
+                "&_fields=name,count"
             )
             self.novel_tags = [
                 tag["name"]
                 for tag in tags
                 if tag.get("count", 0) >= 10 and tag["name"].lower() not in _NOT_TAGS
             ]
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("wanderinginn tags fetch failed: %s", e)
         logger.info("Novel tags: %s", self.novel_tags)
 
@@ -85,8 +83,7 @@ class WanderingInnCrawler(Crawler):
         while True:
             response = self.get_response(
                 self._chapters_url(
-                    "per_page=100&order=asc&orderby=date&page=%d"
-                    "&_fields=id,title,link" % page
+                    f"per_page=100&order=asc&orderby=date&page={page}&_fields=id,title,link"
                 )
             )
             for post in response.json():
@@ -103,7 +100,7 @@ class WanderingInnCrawler(Crawler):
                 break
             page += 1
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         post = self.get_json(
             "{}wp-json/wp/v2/posts/{}?_fields=content".format(
                 self.home_url, chapter["wp_id"]

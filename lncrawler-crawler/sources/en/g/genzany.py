@@ -19,6 +19,7 @@ import re
 from collections import Counter
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.exeptions import LNException
@@ -103,14 +104,14 @@ def _status(text: str) -> NovelStatus:
 
 
 class GenzanyCrawler(WPCategoryTemplate):
-    base_url = ["https://genzany.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://genzany.com/"]
     language = "en"
     has_mtl = False
     is_adult = False
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -122,8 +123,8 @@ class GenzanyCrawler(WPCategoryTemplate):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _build_catalog(self) -> list[dict]:
-        found = {}
+    def _build_catalog(self) -> list[dict[str, Any]]:
+        found: dict[str, Any] = {}
         for cat in self._categories("", 5):
             if _NON_NOVEL.search(
                 f"{cat.get('name') or ''} {cat.get('description') or ''}"
@@ -154,7 +155,7 @@ class GenzanyCrawler(WPCategoryTemplate):
             raise LNException("No novel categories found")
         return sorted(found.values(), key=lambda r: (-r["chapters"], r["name"]))
 
-    def _result(self, rec: dict) -> SearchResult:
+    def _result(self, rec: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters"
         )
@@ -163,7 +164,7 @@ class GenzanyCrawler(WPCategoryTemplate):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        results = []
+        results: list[Any] = []
         for rec in self._catalog():
             if all(t in rec["name"].lower() for t in terms):
                 results.append(self._result(rec))
@@ -195,7 +196,7 @@ class GenzanyCrawler(WPCategoryTemplate):
                 break
         return out
 
-    def _post_text(self, post_id: int) -> tuple[dict, str]:
+    def _post_text(self, post_id: int) -> tuple[dict[str, Any], str]:
         data = self.get_json(
             f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media"
         )
@@ -209,7 +210,7 @@ class GenzanyCrawler(WPCategoryTemplate):
         )
 
     def _title_for(
-        self, cat: dict, posts: list[tuple[int, str]], chapters: list[str]
+        self, cat: dict[str, Any], posts: list[tuple[int, str]], chapters: list[str]
     ) -> str:
         # A non-chapter post titled with the novel name (e.g. "Dawn and Dusk").
         for _, title in posts[:3]:
@@ -253,7 +254,7 @@ class GenzanyCrawler(WPCategoryTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         posts = self._titled_posts(cat["id"])
         chapters = [t for _, t in posts if _is_chapter(t)]
         if chapters:
@@ -283,6 +284,7 @@ class GenzanyCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html).body
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for p in soup.find_all("p"):
             text = p.get_text(" ", strip=True)
             if len(text) < 600 and _NOTE.search(text):

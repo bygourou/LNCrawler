@@ -6,8 +6,9 @@ is nothing to skip. Novel page gives cover, status (badge) and a synopsis.
 """
 
 import re
+from typing import Any, ClassVar
 
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 _TITLE_RE = re.compile(r"^.*?[–—-]\s*(Chapter\s*\d+(?:\.\d+)?)\s*$")
@@ -15,11 +16,11 @@ _HEAD_RE = re.compile(r"^Chapter\s*\d+(?:\.\d+)?\b.{0,120}$")
 
 
 class BlackLotusNovelCrawler(WPCategoryTemplate):
-    base_url = ["https://blacklotusnovel.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://blacklotusnovel.com/"]
     language = "en"
     has_mtl = False
 
-    def _cat_result(self, c: dict) -> SearchResult:
+    def _cat_result(self, c: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=c.get("name", "").strip(),
             url=f"{self.home_url}{c['slug']}/",
@@ -33,10 +34,12 @@ class BlackLotusNovelCrawler(WPCategoryTemplate):
             if m:
                 chapter.title = m.group(1)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         soup = self.make_soup(data["content"]["rendered"])
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         first = next(
             (
                 el
@@ -49,7 +52,7 @@ class BlackLotusNovelCrawler(WPCategoryTemplate):
             first.decompose()
         return self.cleaner.extract_contents(soup.body)
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         soup = self.get_soup(self.novel_url)
         body = soup.select_one(".entry-content")
         if body is None:

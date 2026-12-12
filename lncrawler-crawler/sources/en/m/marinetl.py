@@ -14,6 +14,9 @@ browser" (server: hcdn); the PassiveChallengeMixin passes it in a headless brows
 """
 
 import re
+from typing import ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -23,14 +26,14 @@ _CHAPTER_LABEL = re.compile(r"^.*?\b(C\d+)\s*(?:\([^)]*\))?$")
 
 
 class MarineTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
-    base_url = ["https://marinetl.xyz/"]
+    base_url: ClassVar[str | list[str]] = ["https://marinetl.xyz/"]
     language = "en"
 
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_css.add(".marinetl-chapter-ad")
 
-    def parse_chapter_groups(self, soup) -> None:
+    def parse_chapter_groups(self, soup: BeautifulSoup) -> None:
         super().parse_chapter_groups(soup)
         for chapter in self.chapters:
             m = _CHAPTER_LABEL.match(chapter.title or "")

@@ -11,6 +11,7 @@
 import html
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -29,13 +30,16 @@ _STATUS = {
 }
 
 
-def _num(value) -> str:
+def _num(value: Any) -> str:
     value = float(value)
     return str(int(value)) if value.is_integer() else str(value)
 
 
 class StarlitTalesCrawler(Crawler):
-    base_url = ["https://starlit-tales.com/", "https://www.starlit-tales.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://starlit-tales.com/",
+        "https://www.starlit-tales.com/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -43,8 +47,8 @@ class StarlitTalesCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _catalog(self) -> list[dict]:
-        items: list[dict] = []
+    def _catalog(self) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(f"{_API}/novels?page={page}&pageSize={_PAGE_SIZE}")
             batch = data.get("items") or []
@@ -53,7 +57,7 @@ class StarlitTalesCrawler(Crawler):
                 break
         return items
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(n.get("title") or "").strip(),
             url=f"{_SITE}/novel/{n['slug']}",

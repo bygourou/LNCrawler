@@ -16,6 +16,7 @@ import re
 import time
 from collections.abc import Iterator
 from datetime import timedelta
+from typing import Any, ClassVar
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
@@ -61,7 +62,10 @@ CHAPTER_HREF_RE = re.compile(r"^\d+\.html$")
 
 
 class Kanunu8Crawler(Crawler):
-    base_url = ["https://www.kanunu8.com", "https://kanunu8.com"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.kanunu8.com",
+        "https://kanunu8.com",
+    ]
     language = "zh"
     has_mtl = False
 
@@ -83,15 +87,15 @@ class Kanunu8Crawler(Crawler):
             raise LNException(f"Listing {url} is a bot challenge, catalog not built")
         return soup
 
-    def _download_all_novels(self) -> list[dict]:
-        novels: list[dict] = []
+    def _download_all_novels(self) -> list[dict[str, Any]]:
+        novels: list[dict[str, Any]] = []
         seen = set()
         first = True
         for cat_path in CATEGORY_PATHS:
             # Keep the trailing slash: pager links are relative ("29-2.html").
             cat_url = self.absolute_url(cat_path).rstrip("/") + "/"
             if not first:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             first = False
             soup = self._listing_soup(cat_url)
             pager = sorted(
@@ -107,7 +111,7 @@ class Kanunu8Crawler(Crawler):
             ]
             for index, page_url in enumerate(page_urls):
                 if index > 0:
-                    time.sleep(random.uniform(1.0, 2.5))
+                    time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
                     soup = self._listing_soup(page_url)
                 new_items = 0
                 for a in soup.find_all("a", href=True):
@@ -126,7 +130,7 @@ class Kanunu8Crawler(Crawler):
                     break
         return novels
 
-    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "kanunu8_catalog",
             self._download_all_novels,
@@ -242,7 +246,7 @@ class Kanunu8Crawler(Crawler):
         # Chapters sit under <div class="mulu-title"><h2> part headings (in document
         # order); a book without headings is one "正文" volume.
         volumes: list[Volume] = []
-        chapters = []
+        chapters: list[Chapter] = []
         seen = set()
         heading = "正文"
         for el in soup.select(".mulu-title h2, a[href]"):
@@ -271,7 +275,7 @@ class Kanunu8Crawler(Crawler):
         self.chapters = chapters
         logger.info("kanunu8: %d chapters for %s", len(chapters), self.novel_title)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url, encoding="gbk")
 
         body = soup.select_one("div.neirong")

@@ -21,6 +21,7 @@ the group of English posts whose normalised series title matches.
 import logging
 import re
 import unicodedata
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -74,13 +75,13 @@ def _order(title: str) -> int:
 
 
 class NovelSetRomansCrawler(Crawler):
-    base_url = [_SITE + "/"]
+    base_url: ClassVar[list[Any]] = [_SITE + "/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self.cleaner.bad_text_regex.update(_BAD_TEXT)
-        self._catalog_cache: dict[str, dict] | None = None
+        self._catalog_cache: dict[str, dict[str, Any]] | None = None
         self._key_by_post: dict[int, str] = {}
 
     # -- catalog ------------------------------------------------------- #
@@ -88,12 +89,12 @@ class NovelSetRomansCrawler(Crawler):
     def _listing_page(self, page: int) -> list[tuple[str, str]]:
         url = f"{_SITE}/" if page == 1 else f"{_SITE}/page/{page}"
         soup = self.make_soup(self.get_response(url).text)
-        out = []
+        out: list[SearchResult] = []
         for h in soup.select("h2.Post-title a[href]"):
             out.append((h["href"], h.get_text(" ", strip=True)))
         return out
 
-    def _catalog(self) -> dict[str, dict]:
+    def _catalog(self) -> dict[str, dict[str, Any]]:
         if self._catalog_cache is not None:
             return self._catalog_cache
 
@@ -112,7 +113,7 @@ class NovelSetRomansCrawler(Crawler):
             if not new:
                 break
 
-        groups: dict[str, dict] = {}
+        groups: dict[str, dict[str, Any]] = {}
         for url, title in seen.values():
             if _NON_ENGLISH.search(title):
                 continue
@@ -174,7 +175,7 @@ class NovelSetRomansCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         groups = self._catalog()
         items = sorted(groups.values(), key=lambda g: g["title"].lower())
-        out = []
+        out: list[SearchResult] = []
         for g in items[offset : offset + limit]:
             first = g["posts"][0]
             out.append(
@@ -206,7 +207,7 @@ class NovelSetRomansCrawler(Crawler):
 
     # -- body ---------------------------------------------------------- #
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.make_soup(self.get_response(chapter.url).text)
         body = soup.select_one("div.ob-section.ob-section-html")
         if body is None:

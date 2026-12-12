@@ -10,6 +10,7 @@ single chapter. All the MediaWiki logic lives in the generic crawler in
 
 import importlib.util
 import os
+from typing import ClassVar
 
 from lncrawl.models import Chapter
 
@@ -22,7 +23,7 @@ _spec.loader.exec_module(_base)
 
 
 class GadyaKoshCrawler(_base.WikisourceCrawler):
-    base_url = ["https://www.gadyakosh.org/gk/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.gadyakosh.org/gk/"]
     language = "hi"
     version = 2
 
@@ -36,7 +37,7 @@ class GadyaKoshCrawler(_base.WikisourceCrawler):
         "#gk-article-cust-heading-div",
     ]
     # Type label set by the {{GKCatLekh}} template ("article"), not a genre.
-    type_tags = {"लेख"}
+    type_tags: ClassVar[set[str]] = {"लेख"}
 
     def _site(self) -> str:
         # Fixed root: prepare_crawler() overwrites home_url with the bare host,

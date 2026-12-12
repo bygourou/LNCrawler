@@ -16,8 +16,10 @@ import re
 import time
 from datetime import timedelta
 from html import escape
+from typing import Any, ClassVar
 
-from bs4 import NavigableString
+from bs4 import BeautifulSoup
+from bs4.element import NavigableString
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -71,7 +73,7 @@ MAX_CHAPTERS = 500
 
 
 class HaodooCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://haodoo.net/",
     ]
     language = "zh"
@@ -81,7 +83,7 @@ class HaodooCrawler(Crawler):
         # Listing pages are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _catalog_entries(self, cat, page):
+    def _catalog_entries(self, cat: dict[str, Any], page: int):
         """Like _listing_entries, but fails fast on a bot challenge page."""
         resp = self.get_response(f"{SITE}/?M=hd&P={cat}-{page}")
         if any(marker in resp.text[:4096] for marker in _CHALLENGE_MARKERS):
@@ -90,22 +92,22 @@ class HaodooCrawler(Crawler):
             )
         return self._parse_entries(self.make_soup(resp))
 
-    def _download_all_novels(self) -> list[dict]:
+    def _download_all_novels(self) -> list[dict[str, Any]]:
         """Walk every category listing sequentially. The same held-page rule as
         browse_novels drops the generic repeated page past the last real one."""
-        records: list[dict] = []
+        records: list[dict[str, Any]] = []
         seen = set()
         first = True
         for cat in BROWSE_CATEGORIES:
             held, held_ids = [], set()
             for page in range(1, MAX_BROWSE_PAGES + 1):
                 if not first:
-                    time.sleep(random.uniform(1.0, 2.5))
+                    time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
                 first = False
                 entries = self._catalog_entries(cat, page)
                 ids = {sid for sid, _ in entries}
                 if ids and ids == held_ids:
-                    held = []
+                    held: list[Any] = []
                     break
                 self._add_records(held, records, seen)
                 held, held_ids = entries, ids
@@ -121,14 +123,14 @@ class HaodooCrawler(Crawler):
         return records
 
     @staticmethod
-    def _add_records(entries, records, seen) -> None:
+    def _add_records(entries: Any, records, seen) -> None:
         for sid, title in entries:
             if sid in seen:
                 continue
             seen.add(sid)
             records.append({"title": title, "url": f"{SITE}/?M=book&P={sid}"})
 
-    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "haodoo_catalog",
             self._download_all_novels,
@@ -140,13 +142,13 @@ class HaodooCrawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._fetch_all_novels(build=True))
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         """haodoo.net search is client-side (Google CSE) with no endpoint, so match the
         query against the cached category catalog. No request is made on a warm cache."""
         terms = [_normalize(t) for t in query.split() if t.strip()]
         if not terms:
             return []
-        results = []
+        results: list[SearchResult] = []
         for rec in self._fetch_all_novels():
             if all(term in _normalize(rec.get("title", "")) for term in terms):
                 results.append(SearchResult(title=rec["title"], url=rec["url"]))
@@ -154,11 +156,11 @@ class HaodooCrawler(Crawler):
                     break
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Walk the category listings in order, skipping audio and Share entries,
         deduplicated by series id. Stops once offset+limit results are collected."""
         need = offset + limit
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for cat in BROWSE_CATEGORIES:
             # The previous page is held back until the next page confirms it is real.
@@ -171,7 +173,7 @@ class HaodooCrawler(Crawler):
                 # Past the last page the site repeats one generic listing. If this page
                 # matches the held one, the held page is that generic copy: drop it.
                 if ids and ids == held_ids:
-                    held = []
+                    held: list[Any] = []
                     break
                 self._add_entries(entries=held, cat=cat, results=results, seen=seen)
                 held, held_ids = entries, ids
@@ -182,13 +184,13 @@ class HaodooCrawler(Crawler):
                 self._add_entries(entries=held, cat=cat, results=results, seen=seen)
         return results[offset : offset + limit]
 
-    def _listing_entries(self, cat, page):
+    def _listing_entries(self, cat: dict[str, Any], page: int):
         """(series id, title) for each book link on one listing page; audio is skipped."""
         return self._parse_entries(self.get_soup(f"{SITE}/?M=hd&P={cat}-{page}"))
 
     @staticmethod
-    def _parse_entries(soup):
-        entries = []
+    def _parse_entries(soup: BeautifulSoup):
+        entries: list[Any] = []
         for a in soup.select("a[href]"):
             m = BOOK_ID_RE.search(a["href"])
             if not m or m.group(1).startswith("audio"):
@@ -199,7 +201,7 @@ class HaodooCrawler(Crawler):
         return entries
 
     @staticmethod
-    def _add_entries(entries, cat, results, seen) -> None:
+    def _add_entries(entries: Any, cat: dict[str, Any], results: Any, seen) -> None:
         for sid, title in entries:
             if sid in seen:
                 continue
@@ -224,7 +226,7 @@ class HaodooCrawler(Crawler):
 
         # The title is set by an inline script as SetTitle("作者【书名】").
         m = SET_TITLE_RE.search(str(soup))
-        assert m, "No title found"
+        assert m, "No title found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         raw = m.group(1).strip()
         author, title = "", raw
         if "【" in raw:
@@ -256,7 +258,7 @@ class HaodooCrawler(Crawler):
             self.novel_cover = self.absolute_url(img["src"])
 
         logger.info("Getting volumes and chapters...")
-        volumes = []
+        volumes: list[Any] = []
         seen = set()
         for btn in soup.select("input[onclick]"):
             m = READ_ONLINE_RE.search(btn.get("onclick", ""))
@@ -264,7 +266,7 @@ class HaodooCrawler(Crawler):
                 continue
             seen.add(m.group(1))
             volumes.append((m.group(1), self._volume_label(btn)))
-        assert volumes, "No volumes found"
+        assert volumes, "No volumes found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if len(volumes) > MAX_VOLUMES:
             logger.warning(
                 "Book %s: dropping %d volumes beyond MAX_VOLUMES=%d",
@@ -290,7 +292,7 @@ class HaodooCrawler(Crawler):
                 else [l for l in toc if CHAPTER_HEAD_RE.search(l)]
             )
             if len(titles) != max_id:
-                titles = []
+                titles: list[Any] = []
 
             start = len(self.chapters) + 1
             for n in range(1, max_id + 1):
@@ -323,19 +325,19 @@ class HaodooCrawler(Crawler):
                     chapter_count=count,
                 )
             )
-        assert self.chapters, "No chapters found"
+        assert self.chapters, "No chapters found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         logger.info(
             "Found %d chapters in %d volumes", len(self.chapters), len(self.volumes)
         )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         pre = soup.select_one("pre#SourceText")
         if not pre:
             logger.warning("No reader body in %s", chapter["url"])
             return ""
 
-        parts = []
+        parts: list[Any] = []
         leading = True
         for line in pre.get_text("\n").split("\n"):
             line = line.replace("　", " ").strip()
@@ -364,7 +366,7 @@ class HaodooCrawler(Crawler):
                 found - MAX_CHAPTERS,
                 MAX_CHAPTERS,
             )
-        toc = []
+        toc: list[Any] = []
         pre = soup.select_one("pre#SourceText")
         if pre:
             for line in pre.get_text("\n").split("\n"):
@@ -374,7 +376,7 @@ class HaodooCrawler(Crawler):
                     toc.append(line)
         return max_id, toc
 
-    def _title_from_body(self, url):
+    def _title_from_body(self, url: str) -> str:
         """Fallback chapter title: the first 第…回 heading in the reader body."""
         soup = self.get_soup(url)
         pre = soup.select_one("pre#SourceText")
@@ -386,7 +388,7 @@ class HaodooCrawler(Crawler):
         return ""
 
     @staticmethod
-    def _author_fallback(soup):
+    def _author_fallback(soup: BeautifulSoup) -> str:
         """First red <font> on the page that looks like a name; on this layout it holds the author.
         Red fonts also carry site UI (e.g. 搜尋好讀 - Google) and comment dates, which are rejected."""
         for font in soup.find_all("font"):
@@ -399,7 +401,7 @@ class HaodooCrawler(Crawler):
         return ""
 
     @staticmethod
-    def _volume_label(btn):
+    def _volume_label(btn) -> str:
         """The volume name is the nearest text node before its ReadOnline button, e.g. 《射鵰英雄傳一》."""
         for sib in btn.previous_siblings:
             if isinstance(sib, NavigableString):
@@ -414,7 +416,7 @@ class HaodooCrawler(Crawler):
         start = next((i + 1 for i, l in enumerate(lines) if "名列" in l), None)
         if start is None:
             return []
-        out = []
+        out: list[Any] = []
         for line in lines[start:]:
             if "勘誤表" in line or FRONT_MATTER_RE.search(line):
                 break

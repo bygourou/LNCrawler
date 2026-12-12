@@ -8,6 +8,7 @@ cntranslations [dot] com") and a Previous | Next | ToC bar.
 """
 
 import re
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -27,7 +28,7 @@ _PLACEHOLDER_COVER = "/s1600/cover_00.png"
 
 
 class CNTranslationsCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.cntranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.cntranslations.com/"]
     language = "en"
     #: announcement posts; a label left with none of these is not a novel
     skip_title_re = re.compile(
@@ -35,7 +36,7 @@ class CNTranslationsCrawler(BloggerLabelTemplate):
     )
     body_selector = "div.post-body"
 
-    def list_labels(self):
+    def list_labels(self) -> list[Any]:
         labels = super().list_labels()
         return [
             label
@@ -85,7 +86,7 @@ class CNTranslationsCrawler(BloggerLabelTemplate):
         )
 
         img = soup.select_one("img.ni-img")
-        if img and img.get("src") and not img["src"].endswith(_PLACEHOLDER_COVER):
+        if img and img.get("src") and not str(img["src"]).endswith(_PLACEHOLDER_COVER):
             self.novel_cover = self.image_url(img)
 
         if "Summary" in lines and "Latest Releases" in lines:

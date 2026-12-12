@@ -8,6 +8,7 @@ archive use the child theme's ``.illusia-card`` markup.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -43,7 +44,7 @@ _STATUS_MAP = {
 class IllusiaCrawler(Crawler):
     base_url = "https://illusia.com.br/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         # Cloudflare/LiteSpeed answers bursts with 429; space requests out.
@@ -200,5 +201,5 @@ class IllusiaCrawler(Crawler):
             backlink.decompose()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return body_migrations.sub_text(body, _BACKLINK_RE, "")

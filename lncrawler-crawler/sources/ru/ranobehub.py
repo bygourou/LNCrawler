@@ -1,6 +1,7 @@
 import logging
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
+from typing import Any
 from urllib.parse import unquote
 
 from bs4 import BeautifulSoup, Tag
@@ -24,7 +25,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
 
     # -- search -------------------------------------------------------- #
 
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
         soup = self.get_soup(f"{self.home_url}search?query={query}&type=ranobe")
         for card in soup.select("div.book-card"):
             if card.select_one('a[href^="/ranobe/"]'):
@@ -32,7 +33,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
 
     def parse_search_item(self, tag: Tag) -> SearchResult:
         a = tag.select_one('a[href^="/ranobe/"]')
-        assert isinstance(a, Tag)
+        assert isinstance(a, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         title_tag = tag.select_one("h3")
         title = (
             title_tag.get_text(strip=True) if title_tag else a.get_text(" ", strip=True)
@@ -44,8 +45,8 @@ class RanobeHubCrawler(SearchableSoupTemplate):
             cover=self.image_url(cover),
         )
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[Any] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}ranobe?sort=popular&page={page}")
@@ -66,7 +67,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one("h1")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.get_text(strip=True)
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
@@ -102,7 +103,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
             elif "приостанов" in text:
                 self.status = NovelStatus.hiatus
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select("a[href^='/author/']"):
             text = a.get_text(strip=True)
             if text:
@@ -114,7 +115,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
             return self.cleaner.extract_contents(tag)
         return ""
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         seen = set()
         for a in soup.select('a[href^="/tag/"]'):
             text = a.get_text(strip=True)
@@ -142,10 +143,10 @@ class RanobeHubCrawler(SearchableSoupTemplate):
             titles[int(match.group())] = source.get_text(" ", strip=True)
         return titles
 
-    def _chapter_items(self, book_id: int) -> list[dict]:
+    def _chapter_items(self, book_id: int) -> list[dict[str, Any]]:
         # The novel page only renders the first chapters of the first volume.
         # The full list comes from this listing, in reading order.
-        items: list[dict] = []
+        items: list[dict[str, Any]] = []
         seen = set()
         offset = 0
         for _ in range(CHAPTER_PAGE_CAP):
@@ -205,5 +206,5 @@ class RanobeHubCrawler(SearchableSoupTemplate):
         tag = soup.select_one(".ai-reader-content-frame .reader-content")
         if not isinstance(tag, Tag):
             tag = soup.select_one("article.reader-shell")
-        assert isinstance(tag, Tag), "Chapter body not found"
+        assert isinstance(tag, Tag), "Chapter body not found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag

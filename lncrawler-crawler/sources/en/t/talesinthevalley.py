@@ -14,9 +14,12 @@ Like" widget.
 
 import logging
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
+from lncrawl.models import SearchResult
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
 logger = logging.getLogger(__name__)
@@ -26,19 +29,19 @@ _SYNOPSIS_PREFIX = re.compile(r"^\s*(novel\s+)?synopsis\s*:\s*", re.IGNORECASE)
 
 
 class TalesInTheValleyCrawler(FictioneerTemplate):
-    base_url = ["https://talesinthevalley.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://talesinthevalley.com/"]
     language = "en"
     # story-page summary HTML, copied before the template's cleaner edits it
     _summary_html = ""
 
-    def get_soup(self, url, *args, **kwargs):
+    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
         soup = super().get_soup(url, *args, **kwargs)
         node = soup.select_one(".story__summary")
         if node is not None:
             self._summary_html = str(node)
         return soup
 
-    def parse_cards(self, soup):
+    def parse_cards(self, soup: BeautifulSoup | Tag) -> list[SearchResult]:
         # Listing pages repeat some stories and include an empty placeholder
         # card; the template dedupes across pages but not within one page.
         out, seen = [], set()

@@ -8,6 +8,7 @@ The catalog is the WordPress.com categories with posts, each read from its serie
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -26,7 +27,7 @@ _NAV_RE = re.compile(
 
 
 class MiaTranslationCrawler(WordPressComCatalogMixin, Crawler):
-    base_url = ["https://miatranslation.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://miatranslation.wordpress.com/"]
     language = "en"
     non_novel_re = re.compile(r"^(no-category|uncategorized|title-and-status)$")
 
@@ -57,7 +58,7 @@ class MiaTranslationCrawler(WordPressComCatalogMixin, Crawler):
 
         # Blurb: paragraphs above the first chapter link, after a "Description" label
         # when the page has one (the translator's intro comes before it) and before a "Translator Note".
-        blurb = []
+        blurb: list[Any] = []
         for p in content.find_all("p"):
             if p.find("a", href=_CHAPTER_RE):
                 break
@@ -72,7 +73,7 @@ class MiaTranslationCrawler(WordPressComCatalogMixin, Crawler):
 
         seen = set()
         for a in content.select("a[href]"):
-            href = a["href"].split("?")[0].split("#")[0]
+            href = str(a["href"]).split("?")[0].split("#")[0]
             text = a.get_text(" ", strip=True)
             if (
                 not _CHAPTER_RE.search(href)

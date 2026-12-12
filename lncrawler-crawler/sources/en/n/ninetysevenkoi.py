@@ -10,7 +10,10 @@ series) and is not listed. A category with no such page is not listed.
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urljoin, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core import body_migrations
 from lncrawl.core.exeptions import LNException
@@ -60,12 +63,12 @@ def _strip_lines(body: str) -> str:
     )
 
 
-def _blurb(soup) -> list:
+def _blurb(soup: BeautifulSoup) -> list[Any]:
     """The paragraphs after the series page's "<code> » <title> by <author>" line, up to its tag line."""
     body = soup.select_one(".entry-content")
     if body is None:
         return []
-    lines = []
+    lines: list[Any] = []
     for p in body.find_all("p")[1:]:
         text = p.get_text(" ", strip=True)
         if _BLURB_STOP_RE.match(text):
@@ -75,7 +78,7 @@ def _blurb(soup) -> list:
     return lines
 
 
-def _synopsis(paras: list, chapter1: str) -> str:
+def _synopsis(paras: list[Any], chapter1: str) -> str:
     """The blurb: the prose after the last chat-excerpt line, without decoration lines (fewer than
     3 letters) or lines that are chapter 1 text. Empty when nothing is left."""
     last = max((i for i, p in enumerate(paras) if _SPEAKER_RE.match(p)), default=-1)
@@ -88,12 +91,12 @@ def _synopsis(paras: list, chapter1: str) -> str:
 
 
 class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://ninetysevenkoi.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://ninetysevenkoi.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL_RE
     category_fallback = True
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         super().initialize()
@@ -102,9 +105,9 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         # series title -> (series page URL, its blurb)
         self._info = {}
 
-    def _menu_pages(self) -> dict:
+    def _menu_pages(self) -> dict[str, Any]:
         """Home links that are series pages; relative links count too (the template reads absolute ones only)."""
-        pages = {}
+        pages: dict[str, Any] = {}
         base = self.home_url.rstrip("/")
         for a in self.get_soup(self.home_url).select("a[href]"):
             href = (
@@ -121,21 +124,23 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 pages.setdefault(href.rsplit("/", 1)[-1], href + "/")
         return pages
 
-    def _all_posts(self) -> list:
+    def _all_posts(self) -> list[Any]:
         if self._all is None:
             self._all = self._posts()
         return self._all
 
-    def _series_map(self) -> dict:
+    def _series_map(self) -> dict[str, Any]:
         """Category slug -> series title, for each category that is a series."""
         if self._series is None:
             self._series = self._build_series()
         return self._series
 
-    def _build_series(self) -> dict:
-        members: dict = {}
-        names: dict = {}
-        first: dict = {}  # category slug -> text of its first chapter (posts are oldest first)
+    def _build_series(self) -> dict[str, Any]:
+        members: dict[str, Any] = {}
+        names: dict[str, Any] = {}
+        first: dict[
+            str, Any
+        ] = {}  # category slug -> text of its first chapter (posts are oldest first)
         for post in self._all_posts():
             for c in (post.get("categories") or {}).values():
                 if not self.non_novel_re.match(c["slug"]):
@@ -156,20 +161,22 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 for o in members
             )
         }
-        pages = {}  # page url -> (title, paths of the posts it links, blurb paragraphs)
+        pages: dict[
+            str, Any
+        ] = {}  # page url -> (title, paths of the posts it links, blurb paragraphs)
         for url in set(self._menu_pages().values()):
             if _DATED_RE.search(url):
                 continue
             try:
                 soup = self.get_soup(url)
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 # A menu link the site does not serve is not a series page.
                 continue
             og = soup.select_one("meta[property='og:title']")
             title = unescape(og["content"]).strip() if og and og.get("content") else ""
             links = {_path(urljoin(url, a["href"])) for a in soup.select("a[href]")}
             pages[url] = (title, links, _blurb(soup))
-        out = {}
+        out: dict[str, Any] = {}
         for s in series:
             url, (title, links, paras) = max(
                 pages.items(),
@@ -184,17 +191,17 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return _strip_lines(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return _strip_lines(body)
 
-    def _categories(self) -> list:
+    def _categories(self) -> list[Any]:
         series = self._series_map()
         return [c for c in super()._categories() if c["slug"] in series]
 
-    def _page_for(self, cat: dict, pages: dict) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: dict[str, Any]) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def _catalog(self) -> list:
+    def _catalog(self) -> list[Any]:
         if getattr(self, "_catalog_cache", None) is None:
             series = self._series_map()
             self._catalog_cache = [
@@ -207,7 +214,7 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             ]
         return self._catalog_cache
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         series = self._series_map()
         for c in (post.get("categories") or {}).values():
             if c["slug"] in series:

@@ -20,9 +20,9 @@ class PenanaCrawler(Crawler):
         match = _COVER_RE.search((box or {}).get("style") or "")
         return self.absolute_url(match.group(1)) if match else None
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search?q={quote_plus(query)}")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("a.newBookTitle"):
             href = a.get("href")
             if not href:
@@ -36,8 +36,8 @@ class PenanaCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}stories?order=trending&page={page}")

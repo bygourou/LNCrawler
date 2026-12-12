@@ -9,9 +9,12 @@ Cover, genres, status and synopsis come from the novel's static index page.
 
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core import body_migrations
-from lncrawl.models import NovelStatus
+from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 logger = logging.getLogger(__name__)
@@ -44,7 +47,7 @@ def _page_tail(link: str) -> str:
     return re.sub(r"\.html?$", "", link.rsplit("/p/", 1)[-1], flags=re.IGNORECASE)
 
 
-def _index_link(crawler, label: str) -> str | None:
+def _index_link(crawler: Any, label: str) -> str | None:
     """Novel index page of a label: the page with that exact slug, else the page whose
     title, cut at its first separator, is the label.
 
@@ -55,7 +58,7 @@ def _index_link(crawler, label: str) -> str | None:
         data = crawler.get_json(
             f"{crawler.home_url}feeds/pages/default?alt=json&max-results=500"
         )
-        pages = []
+        pages: list[Any] = []
         for e in data.get("feed", {}).get("entry") or []:
             link = next(
                 (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
@@ -92,7 +95,7 @@ _SUPPORT_RE = re.compile(
 )
 
 
-def _lines(soup) -> list[str]:
+def _lines(soup: BeautifulSoup) -> list[str]:
     post = soup.select_one("div.post-body") or soup
     return [x.strip() for x in post.get_text("\n", strip=True).split("\n") if x.strip()]
 
@@ -112,12 +115,12 @@ def _drop_heading(body: str) -> str:
 
 
 class AmaryTranslationsCrawler(BloggerLabelTemplate):
-    base_url = ["https://amarytranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://amarytranslations.blogspot.com/"]
     language = "en"
     excluded_labels = BloggerLabelTemplate.excluded_labels | {"customfooter"}
     body_selector = "div.post-body.entry-content, div.post-body"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def parse_novel_extras(self, label: str) -> None:
         link = _index_link(self, label)
@@ -176,8 +179,8 @@ class AmaryTranslationsCrawler(BloggerLabelTemplate):
         for ch in self.chapters:
             ch.title = re.sub(r"^.*\s-\s+(?=Chapter\b)", "", ch.title)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return _drop_heading(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return _drop_heading(body)

@@ -1,8 +1,9 @@
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,7 @@ _STATUSES = {
 
 
 class WuxiaDreamsCrawler(Crawler):
-    base_url = ["https://wuxiadreams.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://wuxiadreams.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -26,9 +27,9 @@ class WuxiaDreamsCrawler(Crawler):
             }
         )
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels", params={"q": query})
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
@@ -48,14 +49,12 @@ class WuxiaDreamsCrawler(Crawler):
             )
         return results[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit:
-            soup = self.get_soup(
-                "{}novels".format(self.home_url), params={"page": page}
-            )
+            soup = self.get_soup(f"{self.home_url}novels", params={"page": page})
             items = soup.select('a[href^="/novel/"]')
             if not items:
                 break
@@ -143,12 +142,12 @@ class WuxiaDreamsCrawler(Crawler):
                 self.chapters.append(
                     {
                         "id": len(self.chapters) + 1,
-                        "title": "Chapter {}".format(match.group(1)),
+                        "title": f"Chapter {match.group(1)}",
                         "url": self.absolute_url(a["href"]),
                     }
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(
             "article.chapter-content-container"

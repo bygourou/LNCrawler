@@ -17,6 +17,8 @@ from html import escape
 from typing import Any
 from urllib.parse import urlparse
 
+from PIL import Image
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
@@ -54,7 +56,7 @@ def _as_int(value: Any) -> int | None:
 
 def _unique(values: Iterable[Any]) -> list[str]:
     seen = set()
-    result = []
+    result: list[Any] = []
     for value in values:
         text = str(value or "").strip()
         if text and text not in seen:
@@ -150,16 +152,16 @@ class RanobeLibCrawler(Crawler):
 
     # -- API helpers --------------------------------------------------- #
 
-    def _api_get(self, path: str, params: list | None = None) -> Any:
+    def _api_get(self, path: str, params: list[Any] | None = None) -> Any:
         headers = {"Site-Id": str(SITE_ID), "Referer": self.home_url}
         return self.get_json(API + path, headers=headers, params=params)
 
-    def _novel_page_url(self, item: dict) -> str:
+    def _novel_page_url(self, item: dict[str, Any]) -> str:
         return f"{self.home_url}ru/book/{item.get('slug_url') or item.get('slug')}"
 
-    def _to_search_result(self, item: dict) -> SearchResult:
+    def _to_search_result(self, item: dict[str, Any]) -> SearchResult:
         title = item.get("rus_name") or item.get("name") or item.get("eng_name") or ""
-        parts = []
+        parts: list[Any] = []
         status = (item.get("status") or {}).get("label")
         if status:
             parts.append(f"Статус: {status}")
@@ -186,7 +188,7 @@ class RanobeLibCrawler(Crawler):
     # -- search and browse --------------------------------------------- #
 
     def search_novel(self, query: str) -> list[SearchResult]:
-        results = []
+        results: list[Any] = []
         for page in range(1, 11):
             data = self._api_get(
                 "/manga", [("site_id[]", SITE_ID), ("q", query), ("page", page)]
@@ -198,7 +200,7 @@ class RanobeLibCrawler(Crawler):
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results = []
+        results: list[Any] = []
         page = 1
         while len(results) < offset + limit and page <= MAX_PAGES:
             data = self._api_get(
@@ -316,6 +318,8 @@ class RanobeLibCrawler(Crawler):
 
     # -- images -------------------------------------------------------- #
 
-    def download_image(self, url: str, **kwargs):
+    def download_image(
+        self, url: str, headers: Any = None, **kwargs: Any
+    ) -> Image.Image:
         # cover.imglib.info answers 403 unless the request names the site.
         return super().download_image(url, headers={"Referer": self.home_url}, **kwargs)

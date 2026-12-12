@@ -14,11 +14,14 @@
   scraper follows it, so ``base_url`` is unchanged.
 """
 
-import logging
+import logging  # noqa: I001 -- see code
 import re
+from itertools import pairwise
+from typing import Any, ClassVar, cast
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +35,7 @@ _STATUS_LINE_RE = re.compile(
 # Words a title can drop when its label code is built from initials.
 _STOP_WORDS = {"a", "an", "the", "of", "to", "as", "in", "on", "for", "is", "be", "and"}
 # Per-host caches: Novel List rows [(title, href, info, cover)], label -> row title
-_LIST_CACHE: dict[str, list[tuple]] = {}
+_LIST_CACHE: dict[str, list[tuple[Any, ...]]] = {}
 _MAP_CACHE: dict[str, dict[str, str]] = {}
 
 
@@ -45,9 +48,7 @@ def _page_info(lines: list[str]) -> tuple[dict[str, str], str]:
     the top of a novel page ("Author:" then its value, then the status line)."""
     top = lines[:12]
     fields = {
-        k[:-1]: v
-        for k, v in zip(top, top[1:])
-        if k in ("Author:", "Alternative Title:")
+        k[:-1]: v for k, v in pairwise(top) if k in ("Author:", "Alternative Title:")
     }
     for x in top:
         m = _STATUS_LINE_RE.match(x)
@@ -56,7 +57,7 @@ def _page_info(lines: list[str]) -> tuple[dict[str, str], str]:
     return fields, ""
 
 
-def _initial_codes(title: str) -> set:
+def _initial_codes(title: str) -> set[Any]:
     """Initials of a title with stop words optionally dropped, with and without
     bracketed words: "Presumptuous [Entertainment Circle]" -> P, PEC."""
     codes = set()
@@ -73,7 +74,7 @@ def _initial_codes(title: str) -> set:
 
 
 class MznrgnCrawler(BloggerLabelTemplate):
-    base_url = ["https://mznrgntranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mznrgntranslations.blogspot.com/"]
     language = "en"
     has_mtl = False
     body_selector = "div.post-body"
@@ -127,16 +128,16 @@ class MznrgnCrawler(BloggerLabelTemplate):
 
     # -- novel list (metadata) ----------------------------------------- #
 
-    def _novel_rows(self) -> list[tuple]:
+    def _novel_rows(self) -> list[tuple[Any, ...]]:
         if self.home_url not in _LIST_CACHE:
             soup = self.get_soup(self.home_url + _NOVEL_LIST)
-            rows = []
+            rows: list[Any] = []
             table = soup.select_one("div.post-body table")
             for tr in table.select("tr")[1:] if table else []:
                 tds = tr.find_all("td")
                 if len(tds) < 2 or not tds[0].find("a"):
                     continue
-                link = tds[0].find("a")
+                link = cast(Tag, tds[0].find("a"))
                 img = tds[0].find("img")
                 rows.append(
                     (

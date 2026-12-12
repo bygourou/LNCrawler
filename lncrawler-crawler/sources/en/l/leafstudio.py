@@ -1,4 +1,7 @@
 import logging
+from typing import Any, ClassVar
+
+from PIL import Image
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -15,20 +18,22 @@ _STATUS_MAP = {
 
 
 class LeafStudioCrawler(Crawler):
-    base_url = ["https://leafstudio.site/"]
+    base_url: ClassVar[str | list[str]] = ["https://leafstudio.site/"]
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=2)
 
-    def download_image(self, url: str, **kwargs):
+    def download_image(
+        self, url: str, headers: Any = None, **kwargs: Any
+    ) -> Image.Image:
         # Images answer 403 without a Referer (the base class strips it).
         return super().download_image(url, headers={"Referer": self.home_url})
 
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}novels?search={query}&type=&language=&status=&sort="
         )
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("a.novel-item"):
             results.append(
                 SearchResult(
@@ -39,8 +44,8 @@ class LeafStudioCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50) -> list[SearchResult]:
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             if page == 1:

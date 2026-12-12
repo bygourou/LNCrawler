@@ -11,8 +11,10 @@ The apex host fails TLS, so the www host is used.
 
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.models import Chapter
 from lncrawl.templates.blogger import BloggerLabelTemplate, _clean
 
 logger = logging.getLogger(__name__)
@@ -28,7 +30,11 @@ _NAV = re.compile(r"^(?:(?:previous|next) chapter\s*)+$", re.IGNORECASE)
 
 
 _FIELD_AUTHOR = re.compile(r"^author\s*:\s*(.*)$", re.IGNORECASE)
+assert _FIELD_AUTHOR is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _FIELD_AUTHOR is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 _FIELD_SYN = re.compile(r"^synopsis\s*:\s*(.*)$", re.IGNORECASE)
+assert _FIELD_SYN is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _FIELD_SYN is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 #: the page's credit lines that end the synopsis
 _FIELD_STOP = re.compile(
     r"^(?:original|translator|illustrator|artist)\b", re.IGNORECASE
@@ -36,7 +42,7 @@ _FIELD_STOP = re.compile(
 
 
 class SousetsukaCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.sousetsuka.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.sousetsuka.com/"]
     language = "en"
     excluded_label_re = _NON_NOVEL
     menu_page_re = re.compile(
@@ -97,7 +103,7 @@ class SousetsukaCrawler(BloggerLabelTemplate):
         if img is not None:
             self.novel_cover = self.image_url(img)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         body = soup.select_one(self.body_selector)
         if body is None:

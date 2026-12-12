@@ -14,6 +14,7 @@ counted; no such post was seen on the sampled novels.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -53,7 +54,7 @@ def _original_image(url: str) -> str:
 
 
 class DecodedNovelsCrawler(Crawler):
-    base_url = ["https://decodednovels.ca/"]
+    base_url: ClassVar[str | list[str]] = ["https://decodednovels.ca/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -101,7 +102,7 @@ class DecodedNovelsCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _get_json_list(self, path: str) -> list:
+    def _get_json_list(self, path: str) -> list[Any]:
         return self.get_json(f"{self.home_url}wp-json/wp/v2/{path}")
 
     def _category_id_from_page(self, content: BeautifulSoup) -> int | None:
@@ -130,8 +131,8 @@ class DecodedNovelsCrawler(Crawler):
                 return c
         return None
 
-    def _fetch_posts(self, category_id: int) -> list[dict]:
-        posts: list[dict] = []
+    def _fetch_posts(self, category_id: int) -> list[dict[str, Any]]:
+        posts: list[dict[str, Any]] = []
         page = 1
         while page <= _MAX_PAGES:
             try:
@@ -159,9 +160,9 @@ class DecodedNovelsCrawler(Crawler):
         return posts
 
     @staticmethod
-    def _labels(lines: list[str]) -> dict:
+    def _labels(lines: list[str]) -> dict[str, Any]:
         """Map 'Label: value' lines (and 'Label:' followed by value) to values."""
-        out = {}
+        out: dict[str, Any] = {}
         for i, line in enumerate(lines):
             m = _LABEL_RE.match(line)
             if not m or m.group(1) in out:
@@ -189,6 +190,7 @@ class DecodedNovelsCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         content = soup.select_one(".entry-content") or soup.body
+        assert content is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         lines = [
             l.strip()
             for l in content.get_text("\n", strip=True).split("\n")

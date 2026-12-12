@@ -2,7 +2,7 @@ import logging
 import re
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -11,7 +11,7 @@ class BiXianGeCrawler(Crawler):
     base_url = "https://www.bixiange.top/"
     language = "zh"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.submit_form_for_soup(
             self.absolute_url("/e/search/indexpage.php"),
             data={
@@ -22,7 +22,7 @@ class BiXianGeCrawler(Crawler):
             headers={"Referer": self.home_url},
             encoding="gb18030",
         )
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
@@ -43,8 +43,8 @@ class BiXianGeCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             path = "/sort/" if page == 1 else f"/sort/index_{page}.html"
@@ -117,9 +117,10 @@ class BiXianGeCrawler(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"], encoding="gb18030")
         contents = soup.select_one("#mycontent") or soup.select_one(".content")
+        assert contents is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         # the site puts empty <p></p> spacers between paragraphs
         for p in contents.select("p"):
             if not p.get_text(strip=True):

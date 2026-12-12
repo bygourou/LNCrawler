@@ -12,6 +12,7 @@ needs auth) is required. Section/genre/status come from the post labels and
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -39,7 +40,7 @@ STATUS_MAP = {
 
 
 class NovlayCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.novlay.com/",
         "https://novlay.com/",
     ]
@@ -50,7 +51,7 @@ class NovlayCrawler(Crawler):
 
     @staticmethod
     def _meta(soup: BeautifulSoup, name: str) -> str:
-        tag = soup.select_one(f'meta[property="{name}"]')
+        tag = str(soup.select_one(f'meta[property="{name}"]'))
         return (tag.get("content") or "").strip() if tag else ""
 
     @staticmethod
@@ -66,9 +67,9 @@ class NovlayCrawler(Crawler):
         el = soup.select_one("#novel-doc-id")
         return el.get_text(strip=True) if isinstance(el, Tag) else ""
 
-    def _feed_entries(self, label: str) -> list[dict]:
+    def _feed_entries(self, label: str) -> list[dict[str, Any]]:
         """All posts for a label, following Atom pagination."""
-        entries: list[dict] = []
+        entries: list[dict[str, Any]] = []
         start = 1
         while True:
             url = (
@@ -86,7 +87,7 @@ class NovlayCrawler(Crawler):
         return entries
 
     def _load_chapters(self, label_id: str, doc_id: str) -> list[tuple[str, str]]:
-        entries: list[dict] = self._feed_entries(label_id) if label_id else []
+        entries: list[dict[str, Any]] = self._feed_entries(label_id) if label_id else []
         # A label can group several novels by the same author, so keep only the
         # posts that carry this novel's Firebase doc id.
         if doc_id:

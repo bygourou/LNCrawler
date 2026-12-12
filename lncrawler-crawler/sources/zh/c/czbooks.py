@@ -10,9 +10,10 @@ curl_cffi Chrome impersonation of Scraper; plain curl gets HTTP 403.
 
 import logging
 import re
+from typing import Any
 from urllib.parse import quote
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -30,14 +31,14 @@ class CzbooksCrawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def _novel_results(self, soup) -> list[SearchResult]:
-        results = []
+    def _novel_results(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         for a in soup.select(".novel-item-cover-wrapper > a[href]"):
             url = self.absolute_url(str(a["href"]))
             if not re.search(r"/n/[^/?#]+/?$", url):
                 continue
             item = a.find_parent(class_="novel-item")
-            info_parts = []
+            info_parts: list[Any] = []
             cover = None
             if isinstance(item, Tag):
                 for sel in (".novel-item-state", ".novel-item-newest-chapter"):
@@ -129,7 +130,7 @@ class CzbooksCrawler(Crawler):
                 desc.get_text("\n", strip=True).splitlines()
             )
 
-        tags = []
+        tags: list[Any] = []
         category = detail.select_one("#novel-category")
         if isinstance(category, Tag):
             tags.append(category.get_text(strip=True))

@@ -14,7 +14,7 @@ so only chapters listed as free are requested.
 import json
 import logging
 import re
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -35,7 +35,7 @@ STATUS = {
 
 
 class SekaiTranslationsCrawler(Crawler):
-    base_url = ["https://sekaitranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://sekaitranslations.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -43,7 +43,7 @@ class SekaiTranslationsCrawler(Crawler):
 
     # -- Convex query endpoint ----------------------------------------- #
 
-    def _query(self, path: str, args: dict) -> Any:
+    def _query(self, path: str, args: dict[str, Any]) -> Any:
         payload = json.dumps({"path": path, "args": args, "format": "json"})
         response = self.post_json(
             API_URL, data=payload, headers={"Content-Type": "application/json"}
@@ -65,13 +65,13 @@ class SekaiTranslationsCrawler(Crawler):
     @staticmethod
     def _clean(text: Any) -> str:
         # Zero-width spaces count as whitespace here; runs collapse to one space.
-        return re.sub(r"[\s​]+", " ", str(text or "")).strip()
+        return re.sub(r"[\s\u200b]+", " ", str(text or "")).strip()
 
     def _html(self, html: str) -> str:
         body = self.make_soup(html or "").body
         return self.cleaner.extract_contents(body) if body else ""
 
-    def _result(self, item: dict) -> SearchResult:
+    def _result(self, item: dict[str, Any]) -> SearchResult:
         info = f"{str(item.get('status') or '').title()} · {int(item.get('chapterCount') or 0)} chapters"
         return SearchResult(
             title=self._clean(item.get("title")),
@@ -151,7 +151,7 @@ class SekaiTranslationsCrawler(Crawler):
             for i, c in enumerate(free, 1)
         ]
 
-    def _title(self, chapter: dict) -> str:
+    def _title(self, chapter: dict[str, Any]) -> str:
         title = self._clean(chapter.get("title"))
         subtitle = self._clean(chapter.get("subtitle"))
         return f"{title}: {subtitle}" if subtitle else title

@@ -1,10 +1,13 @@
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -41,14 +44,14 @@ class NovelCool(Crawler):
     has_manga = True
     base_url = "https://www.novelcool.com/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search/?name={query}")
 
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("div.book-item"):
-            a = item.select_one(".book-info a[itemprop='url']")
+            a = str(item.select_one(".book-info a[itemprop='url']") or "")
             if not a:
                 continue
             results.append(
@@ -60,11 +63,11 @@ class NovelCool(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}category/popular.html")
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("div.book-item"):
-            a = item.select_one("a[title][href]")
+            a = str(item.select_one("a[title][href]"))
             if not a:
                 continue
             results.append(
@@ -144,7 +147,7 @@ class NovelCool(Crawler):
                 }
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
 
         chapter_start = soup.select_one(".chapter-start-mark")
@@ -152,6 +155,7 @@ class NovelCool(Crawler):
             return self.download_manga_body(chapter, soup)
 
         body_parts = chapter_start.parent
+        assert body_parts is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         chapter_title = soup.select_one(".chapter-title")
         if chapter_title:
@@ -167,10 +171,10 @@ class NovelCool(Crawler):
 
         return _strip_site_notes(self.cleaner.extract_contents(body_parts))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter):
         return _strip_site_notes(body)
 
-    def download_manga_body(self, chapter, soup):
+    def download_manga_body(self, chapter: Chapter, soup: BeautifulSoup):
         page_urls = list(
             dict.fromkeys(
                 o["value"]

@@ -14,10 +14,12 @@ follow the blurb (after the first separator).
 
 import logging
 import re
+from collections.abc import Sequence
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import SearchResult
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -35,11 +37,11 @@ _TRANSLATED_BY = re.compile(r"Translations? by\s+([^.\n]+)", re.IGNORECASE)
 _SOURCE_HOSTS = {"jjwxc": "JJWXC"}
 
 
-def _labels(summary) -> dict:
+def _labels(summary) -> dict[str, Any]:
     """Return {lowercase key: value} for label lines in a synopsis block."""
     lines = [x.strip() for x in summary.get_text("\n", strip=True).split("\n")]
     lines = [x for x in lines if x]
-    found = {}
+    found: dict[str, Any] = {}
     for i, line in enumerate(lines):
         m = _LABEL.match(line)
         if not m:
@@ -54,13 +56,13 @@ def _labels(summary) -> dict:
 
 
 class TurtleRaineCrawler(FictioneerTemplate):
-    base_url = ["https://turtleraine.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://turtleraine.com/"]
     language = "en"
     stories_path = ""
     # story-page summary HTML, copied before the template's cleaner edits it
     _summary_html = ""
 
-    def get_soup(self, url, *args, **kwargs):
+    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
         soup = super().get_soup(url, *args, **kwargs)
         node = soup.select_one(".story__summary")
         if node is not None:
@@ -80,7 +82,7 @@ class TurtleRaineCrawler(FictioneerTemplate):
         )
 
     def browse_novels(self, offset: int = 0, limit: int = 50):
-        # The homepage pages repeat each other (about 16 stories in total);
+        # The homepage pages repeat each other (about 16 stories in total) -> list[SearchResult] -> list[SearchResult];
         # the WP API lists every story, 100 per request.
         results, seen = [], set()
         try:
@@ -101,13 +103,13 @@ class TurtleRaineCrawler(FictioneerTemplate):
                         results.append(SearchResult(title=title, url=link))
                 if len(data) < 100:
                     break
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("wp-json listing failed: %s", e)
         if not results:
             return super().browse_novels(offset, limit)
         return results[offset : offset + limit]
 
-    def parse_cards(self, soup):
+    def parse_cards(self, soup: BeautifulSoup | Tag) -> list[SearchResult]:
         # Listing pages repeat some stories and include an empty placeholder
         # card; the template dedupes across pages but not within one page.
         out, seen = [], set()

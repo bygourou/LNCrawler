@@ -11,6 +11,9 @@ Blogger, one series code label per novel.
 import html
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -44,7 +47,7 @@ _LEAD_STOP = {
 _CJK_ONLY = re.compile(r"^[　-〿぀-ヿ㐀-鿿豈-﫿＀-￯\s]+$")
 
 
-def _landing_info(soup, title):
+def _landing_info(soup: BeautifulSoup, title: str) -> Any:
     """(synopsis lines, meta, status, cover, alternative titles) from a Series landing post, or None."""
     lead = soup.select_one("div.leading-8")
     info = soup.select_one("#extra-info")
@@ -63,7 +66,7 @@ def _landing_info(soup, title):
         for x in lines[:stop]
         if not (title and " ".join(x.split()) == " ".join(title.split()))
     ]  # drops only the title line; text that starts with the title is kept
-    alt = []
+    alt: list[Any] = []
     if len(syn) > 1 and len(syn[-1]) <= 60 and _CJK_ONLY.match(syn[-1]):
         alt = [syn.pop()]
     art = soup.select_one("article") or soup
@@ -87,7 +90,7 @@ def _landing_info(soup, title):
 
 
 class ChocoNovelCrawler(BloggerLabelTemplate):
-    base_url = ["https://choconovel.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://choconovel.blogspot.com/"]
     language = "en"
     body_selector = "article.prose"
     # Site-level: labels that are genres, status words, ratings or type words.
@@ -97,7 +100,7 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
         re.IGNORECASE,
     )
     # Site-level: language and type codes that look like novel codes.
-    _NOT_CODES = {"BL", "CN", "KR", "WN"}
+    _NOT_CODES: ClassVar[set[str]] = {"BL", "CN", "KR", "WN"}
     _CODE_RE = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 
     def _series(self) -> dict[str, str]:

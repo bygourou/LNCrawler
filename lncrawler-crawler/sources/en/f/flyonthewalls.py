@@ -10,6 +10,8 @@ base. The rating span on the story page sets ``is_adult``.
 
 import logging
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, NavigableString
 
@@ -66,7 +68,7 @@ def _cut_at_label(summary: BeautifulSoup) -> None:
 
 
 class FlyOnTheWallsCrawler(FictioneerTemplate):
-    base_url = ["https://flyonthewalls.blog/"]
+    base_url: ClassVar[str | list[str]] = ["https://flyonthewalls.blog/"]
     language = "en"
     stories_path = ""
     # The homepage lists only a slice of the catalog; the REST collection has all.
@@ -78,7 +80,7 @@ class FlyOnTheWallsCrawler(FictioneerTemplate):
         super().initialize()
         self.cleaner.bad_css.update([".jp-relatedposts", ".wordads-tag"])
 
-    def get_soup(self, url, *args, **kwargs):
+    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
         # The base parser fetches the novel page itself; reuse the page
         # already fetched in read_novel_info instead of a second request.
         if self._story_page is not None and url == self.novel_url:

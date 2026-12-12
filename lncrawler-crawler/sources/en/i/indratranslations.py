@@ -12,6 +12,7 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -30,12 +31,12 @@ _STATUS = {
 }
 
 
-def _is_free(chapter: dict) -> bool:
+def _is_free(chapter: dict[str, Any]) -> bool:
     return str(chapter.get("vip", "1")) == "0"
 
 
 class IndraTranslationsCrawler(Crawler):
-    base_url = ["https://indratranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://indratranslations.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -97,7 +98,7 @@ class IndraTranslationsCrawler(Crawler):
         self.novel_cover = og["content"] if og and og.get("content") else None
         og = soup.find("meta", property="og:description")
         if og and og.get("content"):
-            self.novel_synopsis = og["content"].strip()
+            self.novel_synopsis = str(og["content"]).strip()
         block = soup.select_one(".synopsis-wrapper")
         if block is not None:
             paras = [p.get_text(" ", strip=True) for p in block.find_all("p")]
@@ -120,7 +121,7 @@ class IndraTranslationsCrawler(Crawler):
             ]
         status_link = soup.find("a", href=re.compile(r"/(ongoing|completed|hiatus)/?$"))
         if status_link is not None:
-            word = status_link["href"].rstrip("/").rsplit("/", 1)[-1]
+            word = str(status_link["href"]).rstrip("/").rsplit("/", 1)[-1]
             self.status = _STATUS.get(word, NovelStatus.unknown)
 
         m = _CHAPTERS.search(str(soup))
@@ -159,7 +160,7 @@ class IndraTranslationsCrawler(Crawler):
             junk.decompose()
         paras = soup.select("p.td-text-para")
         paras.sort(key=lambda p: float(p.get("data-order") or 0))
-        out = []
+        out: list[Any] = []
         for p in paras:
             text = p.get_text(" ", strip=True)
             if text:

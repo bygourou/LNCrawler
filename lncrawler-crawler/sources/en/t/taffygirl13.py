@@ -15,6 +15,9 @@ import logging
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -29,7 +32,7 @@ _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 # one of the home page's series pages, so a category without a series page of its own is left out.
 _NON_NOVEL = re.compile(r"^(quick-links|teasers|announcements?)$", re.IGNORECASE)
 _NOT_SERIES = {"category", "tag", "page", "author", "wp-content", "feed"}
-_POST_LINK = re.compile(r'href="https?://{}/([^"?#]+)'.format(re.escape(_SITE)))
+_POST_LINK = re.compile(rf'href="https?://{re.escape(_SITE)}/([^"?#]+)')
 _CHAPTER_RE = re.compile(r"/20\d\d/\d\d/\d\d/")
 # A volume label is "Volume N" (ending the line or followed by a separator), "VN:" or "V N -".
 # "V2 is out now" in a synopsis is not a label.
@@ -70,7 +73,7 @@ _NAV_RE = re.compile(
 )
 
 
-def _page_title(soup) -> str:
+def _page_title(soup: BeautifulSoup) -> str:
     """Series name of a page: og:title, else <title> without the site name."""
     meta = soup.select_one('meta[property="og:title"]')
     raw = (
@@ -101,14 +104,14 @@ def _title_prefix(titles: list[str]) -> str:
 
 
 class TaffyTranslationsCrawler(Crawler):
-    base_url = ["https://taffygirl13.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://taffygirl13.wordpress.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self._novel_cache: list[tuple[str, str, str]] | None = None
         self._intro_map: dict[
-            str, dict
+            str, dict[str, Any]
         ] = {}  # category slug -> series facts from its announcement post
 
     # -- search / browse ----------------------------------------------- #
@@ -118,7 +121,7 @@ class TaffyTranslationsCrawler(Crawler):
         prefix = f"https://{_SITE}/"
         out: dict[str, str] = {}
         for a in self.get_soup(_INDEX).select("a[href]"):
-            href = a["href"].split("?")[0].split("#")[0]
+            href = str(a["href"]).split("?")[0].split("#")[0]
             if not href.startswith(prefix):
                 continue
             segs = href[len(prefix) :].strip("/").split("/")
@@ -141,9 +144,9 @@ class TaffyTranslationsCrawler(Crawler):
                 or []
             )
             picks: dict[str, str] = {}
-            owners: Counter = Counter()
+            owners: Counter[Any] = Counter()
             plain: dict[
-                str, tuple[str, list[str], dict]
+                str, tuple[str, list[str], dict[str, Any]]
             ] = {}  # category without a series page: (description, titles, intro)
             for c in cats:
                 slug = c.get("slug") or ""
@@ -155,7 +158,7 @@ class TaffyTranslationsCrawler(Crawler):
                     ).get("posts")
                     or []
                 )
-                hits: Counter = Counter()
+                hits: Counter[Any] = Counter()
                 for p in posts:
                     links = {
                         m.strip("/").split("/")[-1]
@@ -189,7 +192,7 @@ class TaffyTranslationsCrawler(Crawler):
             self._novel_cache = out
         return self._novel_cache
 
-    def _intro(self, posts: list[dict]) -> dict:
+    def _intro(self, posts: list[dict[str, Any]]) -> dict[str, Any]:
         """Series facts from a category's own posts: the post that introduces the series. {} if none does."""
         for p in posts:
             text = " ".join(
@@ -256,7 +259,7 @@ class TaffyTranslationsCrawler(Crawler):
         synopsis: list[str] = []
         block = 0
         volume_titles: dict[int, str] = {}
-        found: list[tuple] = []  # (block, post date, url, title)
+        found: list[tuple[Any, ...]] = []  # (block, post date, url, title)
         seen = set()
         for el in content.find_all(["h2", "h3", "h4", "p", "a"]):
             text = el.get_text(" ", strip=True)

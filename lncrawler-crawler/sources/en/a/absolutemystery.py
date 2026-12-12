@@ -13,7 +13,7 @@ import json
 import logging
 import re
 from html import escape
-from typing import Any
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -43,17 +43,17 @@ def _nuxt_payload(html: str) -> dict[str, Any]:
 
 
 class AbsoluteMysteryCrawler(Crawler):
-    base_url = ["https://absolutemystery.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://absolutemystery.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         novels = self.get_json(f"{_SITE}/api/platform/novels") or []
         return [n for n in novels if n.get("slug") and n.get("chaptersCount")]
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         info = f"{n.get('status') or 'unknown'}, {n['chaptersCount']} chapters"
         return SearchResult(
             title=(n.get("name") or "").strip(),
@@ -91,7 +91,7 @@ class AbsoluteMysteryCrawler(Crawler):
         )
         self.status = _STATUS.get(novel.get("status"), NovelStatus.unknown)
 
-        keep: list[dict] = []
+        keep: list[dict[str, Any]] = []
         locked = 0
         for c in entry.get("chapters") or []:
             if c.get("isLocked") or not c.get("hasAccess") or c.get("isPlaceholder"):
@@ -110,7 +110,7 @@ class AbsoluteMysteryCrawler(Crawler):
         if locked:
             logger.info("%s: skipped %d locked chapter(s)", slug, locked)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         page = _nuxt_payload(self.get_response(chapter.url).text)
         content = ((page.get("pinia") or {}).get("series") or {}).get(
             "chapterContent"

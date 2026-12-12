@@ -9,7 +9,10 @@ lines: Synopsis, Author, Raw, Tags, ...).
 import difflib
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urljoin
+
+from bs4 import BeautifulSoup
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.wpcom_api import (
@@ -51,7 +54,7 @@ _GROUP_STATUS = {
 }
 
 
-def _parse(soup):
+def _parse(soup: BeautifulSoup):
     """Labelled lines, and the blurb: the paragraphs after 'Synopsis' up to the next label."""
     info, blurb, in_blurb = {}, [], False
     for el in soup.select_one("div.entry-content").find_all(recursive=False):
@@ -85,7 +88,7 @@ _VOL = re.compile(r"^Volume (\d+)\s*(?:[–-]\s*)?")
 _SIDE = re.compile(r"^Side stor(?:y|ies)\s*(\d+)\s*(?:[–-]\s*)?", re.IGNORECASE)
 
 
-def _split_volumes(chapters):
+def _split_volumes(chapters) -> list[Any]:
     """Volume of each chapter, read from its title prefix, which is then dropped.
 
     'Volume N' is volume N. 'Side story N' is its own volume after the last main
@@ -125,11 +128,11 @@ def _status(text: str) -> NovelStatus:
 
 
 class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://blsnacks.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://blsnacks.wordpress.com/"]
     language = "en"
     non_novel_re = re.compile(r"^(?:no-category|uncategorized|non-classe|fr-)")
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not self.non_novel_re.match(c["slug"]):
                 return c["name"]
@@ -150,7 +153,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             ]
         return self._catalog_cache
 
-    def _page_for(self, cat, pages):
+    def _page_for(self, cat: dict[str, Any], pages) -> None:
         """Menu page of a category: the same slug without 'en-', else the most similar page slug
         (the site spells 'kemonotachi' and 'kemenotachi', and 'hyperventilation-2' for hyperventilation)."""
         key = _LANG_SLUG.sub("", cat.get("slug", ""))
@@ -198,10 +201,10 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         og = soup.select_one("meta[property='og:image']") if soup else None
         self.novel_cover = og["content"] if og else None
 
-    def _menu_status(self) -> dict:
+    def _menu_status(self) -> dict[str, Any]:
         """Series page URL -> status, from the home menu's 'Completed' and 'Ongoing' groups."""
         if getattr(self, "_status_cache", None) is None:
-            out = {}
+            out: dict[str, Any] = {}
             for group in self.get_soup(self.home_url).select("a[href]"):
                 status = _GROUP_STATUS.get(
                     " ".join(group.get_text(" ", strip=True).lower().split())

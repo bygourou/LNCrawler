@@ -7,6 +7,7 @@ translator or tags, so none are set.
 """
 
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter
@@ -17,7 +18,7 @@ _SYNOPSIS_CUT = re.compile(r"^\s*(Content Warnings|Metadata|Tags:)", re.IGNORECA
 
 
 class VerseVoyageWorldCrawler(BloggerKofiTemplate):
-    base_url = ["https://www.versevoyageworld.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.versevoyageworld.com/"]
     language = "en"
 
     # The "Get instant access to all the chapters now." footer is on every
@@ -46,7 +47,7 @@ class VerseVoyageWorldCrawler(BloggerKofiTemplate):
     def parse_novel_extras(self, label: str) -> None:
         super().parse_novel_extras(label)
         if self.novel_synopsis:
-            kept = []
+            kept: list[Any] = []
             for line in self.novel_synopsis.split("\n"):
                 if _SYNOPSIS_CUT.match(line):
                     break

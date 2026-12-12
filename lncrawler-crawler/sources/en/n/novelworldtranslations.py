@@ -12,13 +12,14 @@ novel's static page.
 import logging
 import re
 from datetime import timedelta
+from typing import Any, ClassVar
 from urllib.parse import quote
 
-from bs4 import NavigableString
+from bs4 import BeautifulSoup, NavigableString
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.exeptions import LNException
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.blogger import BloggerLabelTemplate, _alt_link
 
 logger = logging.getLogger(__name__)
@@ -61,14 +62,14 @@ _BREAK = re.compile(r"\n|(?:\xa0\s*){2,}")
 _INLINE_WRAP = ("span", "a", "font", "em", "strong", "i", "b", "u")
 
 
-def _split_paragraphs(body, soup) -> None:
+def _split_paragraphs(body: str, soup: BeautifulSoup) -> None:
     """Turn paragraph breaks in bare text into <br> so the cleaner, which splits
     paragraphs only on <br>, keeps each paragraph apart."""
     for node in list(body.find_all(string=True)):
         if not _BREAK.search(node):
             continue
         parts = _BREAK.split(str(node))
-        pieces = []
+        pieces: list[Any] = []
         for i, part in enumerate(parts):
             if i:
                 pieces.append(soup.new_tag("br"))
@@ -87,7 +88,9 @@ def _split_paragraphs(body, soup) -> None:
 
 
 class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
-    base_url = ["https://novelworldtranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://novelworldtranslations.blogspot.com/"
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -97,9 +100,9 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _all_posts(self, label: str) -> list[dict]:
+    def _all_posts(self, label: str) -> list[dict[str, Any]]:
         """Every summary entry of a label, paged until the feed is exhausted."""
-        entries: list[dict] = []
+        entries: list[dict[str, Any]] = []
         start = 1
         while True:
             feed = (
@@ -116,7 +119,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             if not batch or start > total:
                 return entries
 
-    def _scan_label(self, label: str) -> dict | None:
+    def _scan_label(self, label: str) -> dict[str, Any] | None:
         """A catalog row for the label, or None when a post discloses MTL or the
         label has no text. Every post is read once: one disclosing post drops the
         whole novel."""
@@ -142,7 +145,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             return None
         return {"label": label, "title": self.label_title(label)}
 
-    def _build_catalog(self) -> list[dict]:
+    def _build_catalog(self) -> list[dict[str, Any]]:
         rows = [
             r for r in (self._scan_label(label) for label in self.list_labels()) if r
         ]
@@ -150,7 +153,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             raise LNException("No novel without MTL disclosure on the site")
         return rows
 
-    def _rows(self, build: bool = False) -> list[dict]:
+    def _rows(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "novelworldtranslations_novels",
             self._build_catalog,
@@ -161,7 +164,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
     def warm_catalog(self) -> int:
         return len(self._rows(build=True))
 
-    def _result(self, row: dict) -> SearchResult:
+    def _result(self, row: dict[str, Any]) -> SearchResult:
         return SearchResult(title=row["title"], url=self.label_url(row["label"]))
 
     def search_novel(self, query: str) -> list[SearchResult]:
@@ -210,7 +213,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
         if synopsis:
             self.novel_synopsis = "\n".join(synopsis)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         body = soup.select_one(self.body_selector)
         if body is None:

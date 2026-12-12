@@ -10,6 +10,7 @@
 import logging
 import re
 import time
+from typing import ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -28,7 +29,10 @@ _STATUS = {
 
 
 class AkkNovelCrawler(Crawler):
-    base_url = ["https://www.akknovel.com/", "https://akknovel.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.akknovel.com/",
+        "https://akknovel.com/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -112,7 +116,7 @@ class AkkNovelCrawler(Crawler):
         if locked:
             logger.info("%s: skipped %d locked chapter(s)", self.novel_url, locked)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         box = soup.select_one("#content-box")
         paras = box.select("p.para") if box else []

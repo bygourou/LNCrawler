@@ -17,7 +17,9 @@ Chapter bodies carry AdSense slots, removed.
 
 import logging
 import re
+from collections.abc import Sequence
 from html import escape
+from typing import Any, ClassVar
 
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -43,7 +45,7 @@ _BLANK = re.compile(r"^[\s\-–—]*$")
 
 
 class PeachPuffCrawler(PassiveChallengeMixin, FictioneerTemplate):
-    base_url = ["https://peachpuff.in/"]
+    base_url: ClassVar[str | list[str]] = ["https://peachpuff.in/"]
     language = "en"
     _has_thumbnail = False
 
@@ -51,7 +53,7 @@ class PeachPuffCrawler(PassiveChallengeMixin, FictioneerTemplate):
         super().initialize()
         self.cleaner.bad_css.update([".adsbygoogle", "[class*='code-block']"])
 
-    def get_soup(self, url, *args, **kwargs):
+    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
         soup = super().get_soup(url, *args, **kwargs)
         if url == getattr(self, "novel_url", None):
             self._has_thumbnail = soup.select_one(".story__thumbnail") is not None

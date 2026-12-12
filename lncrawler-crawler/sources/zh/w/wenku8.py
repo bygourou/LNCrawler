@@ -16,9 +16,10 @@ that it has been closed; the content is still served.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urljoin
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.browser.basic import BasicBrowserTemplate
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class Wenku8Crawler(BasicBrowserTemplate):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.wenku8.net/",
         "https://www.wenku8.com/",
     ]
@@ -50,7 +51,7 @@ class Wenku8Crawler(BasicBrowserTemplate):
         return f"{home}novel/{int(book_id) // 1000}/{book_id}/index.htm"
 
     @staticmethod
-    def _info_text(soup) -> str:
+    def _info_text(soup: BeautifulSoup) -> str:
         node = soup.select_one("#content")
         return node.get_text(" ", strip=True) if isinstance(node, Tag) else ""
 
@@ -70,14 +71,14 @@ class Wenku8Crawler(BasicBrowserTemplate):
 
     def read_novel_info_in_browser(self) -> None:
         book_id = self._book_id(self.novel_url)
-        assert book_id, "Could not find a novel id in the URL"
+        assert book_id, "Could not find a novel id in the URL"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         home = self.home_url
 
         self.visit(self.novel_url)
         soup = self.browser.soup
         content = soup.select_one("#content")
         if not isinstance(content, Tag):
-            raise ValueError("Novel info block not found")
+            raise ValueError("Novel info block not found")  # noqa: TRY004 -- a missing title/element is a value problem here, not a type error
 
         first_table = content.select_one("table")
         head = (
@@ -114,7 +115,7 @@ class Wenku8Crawler(BasicBrowserTemplate):
         elif "连载" in status:
             self.status = NovelStatus.ongoing
 
-        tags = []
+        tags: list[Any] = []
         category = re.search(r"文库分类：(\S+)", text)
         if category:
             tags.append(category.group(1))
@@ -127,6 +128,7 @@ class Wenku8Crawler(BasicBrowserTemplate):
         label = content.find(string=re.compile(r"内容简介"))
         if label is not None:
             parent = label.find_parent("td") or label.parent
+            assert parent is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             synopsis = parent.get_text(" ", strip=True).split("内容简介：", 1)[-1]
             # The synopsis is followed by the site's action/download links.
             synopsis = re.split(r"\s+阅读\s+小说目录", synopsis, maxsplit=1)[0]

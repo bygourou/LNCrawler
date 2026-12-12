@@ -10,6 +10,7 @@ removed. Search and browse read the homepage and its navigation pages (no WordPr
 import logging
 import re
 import time
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -27,6 +28,8 @@ _NAV_LINE_RE = re.compile(
 _CACHE_TTL = 3600.0
 _BARE_TITLE_RE = re.compile(r"\d+(?:\s*(?:\(END\)|♡))?|SS\d+", re.IGNORECASE)
 _STATUS_RE = re.compile(r"Status\s*:\s*([A-Za-z]+)", re.IGNORECASE)
+assert _STATUS_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _STATUS_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 _STATUS_MAP = {
     "completed": NovelStatus.completed,
     "ongoing": NovelStatus.ongoing,
@@ -38,7 +41,7 @@ _catalog_cache: dict[
 
 
 class HannieTranslationCrawler(Crawler):
-    base_url = ["https://hannietranslation.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hannietranslation.wordpress.com/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -47,7 +50,7 @@ class HannieTranslationCrawler(Crawler):
         self.init_executor(ratelimit=1)
 
     @staticmethod
-    def _is_toc(url: str, content) -> bool:
+    def _is_toc(url: str, content: Any) -> bool:
         """A TOC page links its chapter posts: dated URLs whose slug starts with the page's slug."""
         pat = re.compile(
             r"/\d{4}/\d{2}/\d{2}/"
@@ -66,12 +69,12 @@ class HannieTranslationCrawler(Crawler):
         if hit and time.monotonic() - hit[0] < _CACHE_TTL:
             return hit[1]
 
-        found: dict[str, list] = {}  # toc_url -> [title, status or None, synopsis]
+        found: dict[str, list[Any]] = {}  # toc_url -> [title, status or None, synopsis]
         home = self.get_soup(self.home_url)
         # Navigation pages: list pages with novel blocks, or novel TOC pages with the link text as title.
         nav: dict[str, str] = {}
         for a in home.select("a.wp-block-pages-list__item__link[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if href.startswith(self.home_url) and href.rstrip(
                 "/"
             ) != self.home_url.rstrip("/"):
@@ -94,7 +97,7 @@ class HannieTranslationCrawler(Crawler):
                 if "has-text-align-center" in (p.get("class") or []):
                     title, blurb, toc = text, [], None
                 elif link and text.lower() == "table of contents":
-                    href = link["href"].split("?")[0]
+                    href = str(link["href"]).split("?")[0]
                     if not href.startswith(self.home_url) or re.search(
                         r"/\d{4}/\d{2}/\d{2}/", href
                     ):
@@ -168,7 +171,7 @@ class HannieTranslationCrawler(Crawler):
         # TOC post the h1 is the site name, so the slug is the last fallback.
         raw = listed_title
         if not raw:
-            og_title = soup.select_one('meta[property="og:title"]')
+            og_title = str(soup.select_one('meta[property="og:title"]'))
             raw = (og_title.get("content") or "").strip() if og_title else ""
             if not raw:
                 title_el = soup.select_one("h1.entry-title, h1")
@@ -200,7 +203,7 @@ class HannieTranslationCrawler(Crawler):
         )
         seen = set()
         for a in content.select("a[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             m = chapter_re.search(href)
             if not m or not href.startswith(self.home_url) or href in seen:
                 continue

@@ -22,6 +22,7 @@ detail says MTL are still read, with ``has_mtl`` set.
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -42,7 +43,10 @@ _VIP_BADGE_RE = re.compile(r"\s+VIP$")
 
 
 class ReadNovelEuCrawler(Crawler):
-    base_url = ["https://readnovel.eu/", "https://wuxiaworld.eu/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://readnovel.eu/",
+        "https://wuxiaworld.eu/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -60,7 +64,7 @@ class ReadNovelEuCrawler(Crawler):
             raise LNException("Could not find the Next.js build id on the home page")
         return match.group(1)
 
-    def _next_data(self, path: str, query: str = "") -> dict:
+    def _next_data(self, path: str, query: str = "") -> dict[str, Any]:
         """JSON behind a page: ``/_next/data/<buildId>/<path>.json?<query>``."""
         refreshed = False
         while True:
@@ -86,14 +90,14 @@ class ReadNovelEuCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     @staticmethod
-    def _is_mtl_item(item: dict) -> bool:
+    def _is_mtl_item(item: dict[str, Any]) -> bool:
         return item.get("isMtl") is True or str(item.get("slug", "")).endswith("-mtl")
 
     @staticmethod
     def _novel_url(slug: str) -> str:
         return f"{_HOME}novel/{slug}"
 
-    def _item_to_result(self, item: dict) -> SearchResult:
+    def _item_to_result(self, item: dict[str, Any]) -> SearchResult:
         status = parse_status(item.get("status") or "") or NovelStatus.unknown
         chapters = item.get("chapterCount") or 0
         info = f"{status.value}, {chapters} chapters"
@@ -105,8 +109,8 @@ class ReadNovelEuCrawler(Crawler):
             cover=cover,
         )
 
-    def _listing_results(self, items: list[dict]) -> list[SearchResult]:
-        results = []
+    def _listing_results(self, items: list[dict[str, Any]]) -> list[SearchResult]:
+        results: list[Any] = []
         for item in items:
             if not item.get("slug"):
                 continue
@@ -216,7 +220,7 @@ class ReadNovelEuCrawler(Crawler):
         )
 
         toc = pp.get("toc") or {}
-        numbered: dict[int, dict] = {}
+        numbered: dict[int, dict[str, Any]] = {}
         pages_read = [(toc.get("range") or {}).get("page", 1)]
         items = list(toc.get("items") or [])
         for rng in toc.get("ranges") or []:

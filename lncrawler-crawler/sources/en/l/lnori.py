@@ -1,14 +1,17 @@
 import json
 import logging
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult, Volume
+from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
 
 class LnoriCrawler(Crawler):
-    base_url = ["https://lnori.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lnori.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -22,7 +25,7 @@ class LnoriCrawler(Crawler):
         )
 
     @staticmethod
-    def _ld_json(soup):
+    def _ld_json(soup: BeautifulSoup) -> dict[str, Any]:
         tag = soup.select_one(
             'script#app-data[type="application/ld+json"]'
         ) or soup.select_one('script[type="application/ld+json"]')
@@ -34,7 +37,7 @@ class LnoriCrawler(Crawler):
             return {}
 
     @staticmethod
-    def _author_name(author):
+    def _author_name(author: str) -> str:
         if isinstance(author, dict):
             return (author.get("name") or "").strip()
         if isinstance(author, list):
@@ -45,10 +48,10 @@ class LnoriCrawler(Crawler):
             )
         return str(author or "").strip()
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.strip().lower()
         soup = self.get_soup(self.home_url + "library")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("article.card a.stretched-link"):
             title = (a.get("aria-label") or a.get_text(strip=True) or "").strip()
             if not title or query not in title.lower():
@@ -62,9 +65,9 @@ class LnoriCrawler(Crawler):
             )
         return results[:20]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}library")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("article.card a.stretched-link"):
             title = (a.get("aria-label") or a.get_text(strip=True) or "").strip()
             if not title:
@@ -72,18 +75,20 @@ class LnoriCrawler(Crawler):
             results.append(SearchResult(title=title, url=self.absolute_url(a["href"])))
         return results[offset : offset + limit]
 
-    def _add_chapters(self, book_url, data, soup, volume=None) -> None:
+    def _add_chapters(
+        self, book_url, data: Any, soup: BeautifulSoup, volume=None
+    ) -> None:
         for part in data.get("hasPart") or []:
             fragment = (part.get("url") or "").lstrip("#")
             if not fragment:
                 continue
-            section = soup.select_one('section.chapter[id="{}"]'.format(fragment))
+            section = soup.select_one(f'section.chapter[id="{fragment}"]')
             if section is None or len(section.get_text(strip=True)) < 200:
                 continue
             chapter = {
                 "id": len(self.chapters) + 1,
                 "title": (part.get("name") or "").strip(),
-                "url": "{}#{}".format(book_url, fragment),
+                "url": f"{book_url}#{fragment}",
             }
             if volume is not None:
                 chapter["volume"] = volume
@@ -129,16 +134,14 @@ class LnoriCrawler(Crawler):
             self._book_cache[self.novel_url] = soup
             self._add_chapters(self.novel_url, data, soup)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         base, _, fragment = chapter["url"].partition("#")
         soup = self._book_cache.get(base)
         if soup is None:
             soup = self.get_soup(base)
             self._book_cache[base] = soup
         section = (
-            soup.select_one('section.chapter[id="{}"]'.format(fragment))
-            if fragment
-            else None
+            soup.select_one(f'section.chapter[id="{fragment}"]') if fragment else None
         )
         if section is None:
             section = soup.select_one("section.body-rw")
