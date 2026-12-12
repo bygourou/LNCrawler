@@ -153,8 +153,8 @@ class TextCleaner:
         return _LINE_BREAK_RUN.sub(join, kept)
 
     def _content_root(
-        self, tag: BeautifulSoup | Tag | str
-    ) -> BeautifulSoup | Tag | str:
+        self, tag: BeautifulSoup | Tag | str | None
+    ) -> BeautifulSoup | Tag | str | None:
         """Unwrap a parsed document or <html> to its <body>.
 
         Otherwise every paragraph comes out wrapped in <html><body> tags. The
@@ -168,7 +168,7 @@ class TextCleaner:
                 return body
         return tag
 
-    def extract_contents(self, tag: Tag | BeautifulSoup | str) -> str:
+    def extract_contents(self, tag: Tag | BeautifulSoup | str | None) -> str:
         root = self._content_root(tag)
         if isinstance(root, Tag):
             self.clean_contents(root)
@@ -182,7 +182,9 @@ class TextCleaner:
             f"<p>{p.strip()}</p>" for p in paragraphs if not self.contains_bad_texts(p)
         )
 
-    def clean_contents(self, div: Tag) -> Tag:
+    def clean_contents(
+        self, div: Tag | BeautifulSoup | str | None
+    ) -> Tag | BeautifulSoup | str | None:
         if not isinstance(div, Tag):
             return div
 

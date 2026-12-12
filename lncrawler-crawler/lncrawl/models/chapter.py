@@ -33,6 +33,8 @@ class Chapter(Model):
         self.volume_cover: str | None = None
         self.source_version: int | None = None
         self.extra: dict[str, Any] = {}
+        self.post_id: int | str | None = None
+        self.chapter_id: int | str | None = None
         self.update(kwargs)
 
     @staticmethod
