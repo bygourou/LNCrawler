@@ -8,7 +8,9 @@ made by the kind's ``apply_change`` and reverted by ``candidate_service``.
 
 import json
 import logging
-from datetime import timedelta
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
+from typing import Any, ClassVar, cast
 
 from django.conf import settings
 from django.db import transaction
@@ -16,7 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.html import strip_tags
 
-from ..models import Author, Candidate, Novel, Tag
+from ..models import Author, Candidate, LLMCall, Novel, Tag
 from ..models.sources_models import refresh_adult_for_tags
 from ..utils.author_names import (
     is_bracketed_original,
@@ -49,46 +51,50 @@ class LLMTask:
     then per candidate ``safeguards`` and ``apply_change`` (through ``decide``).
     """
 
-    name = ""
-    label = ""  # admin display name
-    prompt_version = "1"
+    name: ClassVar[str] = ""
+    label: ClassVar[str] = ""  # admin display name
+    prompt_version: ClassVar[str] = "1"
     # Hard-coded per kind, sized so one call stays under llm_service.CALL_TOKENS.
-    batch_size = 1  # candidates packed into one call
-    pack_window = 200  # pending candidates inspected per claim
-    max_tokens = 2048
-    max_attempts = 3
+    batch_size: ClassVar[int] = 1  # candidates packed into one call
+    pack_window: ClassVar[int] = 200  # pending candidates inspected per claim
+    max_tokens: ClassVar[int] = 2048
+    max_attempts: ClassVar[int] = 3
     # Setting holding the confidence a "yes" or "no" needs to be decided on its own.
-    confidence_setting = ""
+    confidence_setting: ClassVar[str] = ""
     # False: a "no" is rejected whatever its confidence (only R18 uses it).
-    review_uncertain_no = True
+    review_uncertain_no: ClassVar[bool] = True
     # JSON schema the reply must follow, sent as response_format; None sends none.
-    response_schema = None
+    response_schema: ClassVar[dict[str, Any] | None] = None
     # True: the change runs inside the candidate's lock, in one transaction. False: the
     # change opens its own transactions (novel merges move folders), so it runs with no
     # lock held, between two writes of the decision (see ``_settle_two_phase``).
-    apply_in_transaction = True
+    apply_in_transaction: ClassVar[bool] = True
 
-    def threshold(self):
-        return getattr(settings, self.confidence_setting)
+    def threshold(self) -> float:
+        return float(getattr(settings, self.confidence_setting))
 
-    def pack(self, candidates):
+    def pack(self, candidates: list[Candidate]) -> list[list[Candidate]]:
         """Group the claimed candidates into calls. The runner sends the first group."""
         return [
             candidates[start : start + self.batch_size]
             for start in range(0, len(candidates), self.batch_size)
         ]
 
-    def prepare(self, batch):
+    def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], Any]:
         """Return ``(kept, context)``: the candidates still worth asking, and what the
         other hooks need from the same look. Candidates whose targets are gone are
         deleted here (``_drop``) and left out of ``kept``."""
         return batch, None
 
-    def build_messages(self, kept, context):
+    def build_messages(
+        self, kept: list[Candidate], context: Any
+    ) -> list[dict[str, str]]:
         """Chat messages asking about ``kept``."""
         raise NotImplementedError
 
-    def parse(self, kept, context, content):
+    def parse(
+        self, kept: list[Candidate], context: Any, content: str
+    ) -> dict[int, dict[str, Any]]:
         """Return ``{candidate pk: judgement}`` for the candidates the reply answers.
 
         A judgement holds ``answer`` ("yes", "no" or "unsure"), ``confidence``, ``reason``
@@ -98,20 +104,31 @@ class LLMTask:
         """
         raise NotImplementedError
 
-    def verify(self, kept, context, judged, send):
+    def verify(
+        self,
+        kept: list[Candidate],
+        context: Any,
+        judged: dict[int, dict[str, Any]],
+        send: Callable[
+            [list[dict[str, str]], dict[str, Any] | None],
+            tuple[str, int, llm_service.Provider, LLMCall],
+        ],
+    ) -> dict[int, dict[str, Any]]:
         """Return ``judged``, optionally checked by a second call. ``send(messages, response_schema)``
         makes one call and returns the chat result. Raise ``LLMParseError`` when the reply is unusable."""
         return judged
 
-    def has_nothing_left(self, candidate, judgement) -> bool:
+    def has_nothing_left(self, candidate: Candidate, judgement: dict[str, Any]) -> bool:
         """True when a "yes" has nothing left to change now: it is then a "no", rejected by the LLM."""
         return False
 
-    def safeguards(self, candidate, judgement):
+    def safeguards(self, candidate: Candidate, judgement: dict[str, Any]) -> list[str]:
         """Reasons that send a "yes" to review. Empty list: none fired."""
         return []
 
-    def apply_change(self, candidate, judgement, by_human=False):
+    def apply_change(
+        self, candidate: Candidate, judgement: dict[str, Any], by_human: bool = False
+    ) -> list[dict[str, Any]]:
         """Make the change of an applied candidate. Returns its undo entries.
 
         Raises ``MergeError`` (or ``NeedsReview``, ``PlanChanged``) to refuse it.
@@ -121,16 +138,22 @@ class LLMTask:
         raise NotImplementedError
 
 
-REGISTRY = {}
+REGISTRY: dict[str, LLMTask] = {}
 
 
-def register(task_cls):
+def register(task_cls: type[LLMTask]) -> type[LLMTask]:
     """Class decorator: add one instance of ``task_cls`` to ``REGISTRY`` under its name."""
     REGISTRY[task_cls.name] = task_cls()
     return task_cls
 
 
-def decide(answer, confidence, threshold, safeguard_reasons, review_uncertain_no=True):
+def decide(
+    answer: str,
+    confidence: float | None,
+    threshold: float,
+    safeguard_reasons: list[str],
+    review_uncertain_no: bool = True,
+) -> tuple[str, str]:
     """The one rule every kind follows. Returns ``(status, reason)``.
 
     A confident "yes" is applied unless a safeguard fired, which sends it to review.
@@ -151,7 +174,9 @@ def decide(answer, confidence, threshold, safeguard_reasons, review_uncertain_no
     return Candidate.STATUS_REVIEW, "unsure"
 
 
-def _judge(task, candidate, judgement):
+def _judge(
+    task: LLMTask, candidate: Candidate, judgement: dict[str, Any]
+) -> tuple[str, str]:
     """Store the verdict on ``candidate`` and work out its status. Returns ``(status, reason)``.
 
     Nothing is applied here.
@@ -173,7 +198,14 @@ def _judge(task, candidate, judgement):
     )
 
 
-def _record(candidate, status, reason, judgement, decided_by, now) -> None:
+def _record(
+    candidate: Candidate,
+    status: str,
+    reason: str,
+    judgement: dict[str, Any],
+    decided_by: str,
+    now: datetime,
+) -> None:
     """Set the final status, reason and decider on ``candidate`` (not saved)."""
     candidate.status = status
     candidate.reason = "; ".join(
@@ -185,7 +217,12 @@ def _record(candidate, status, reason, judgement, decided_by, now) -> None:
         candidate.decided_by, candidate.decided_at = decided_by, now
 
 
-def settle(task, candidate, judgement, decided_by=Candidate.DECIDED_LLM):
+def settle(
+    task: LLMTask,
+    candidate: Candidate,
+    judgement: dict[str, Any],
+    decided_by: str = Candidate.DECIDED_LLM,
+) -> str:
     """Store ``judgement`` on ``candidate``, decide it and apply it when applied.
 
     The caller holds the candidate's lock. For a task with ``apply_in_transaction`` the
@@ -209,7 +246,7 @@ def settle(task, candidate, judgement, decided_by=Candidate.DECIDED_LLM):
     return status
 
 
-def _reset_stuck(task_name, now) -> None:
+def _reset_stuck(task_name: str, now: datetime) -> None:
     """Clear claims whose worker died, so the candidates are claimed again."""
     Candidate.objects.filter(
         kind=task_name,
@@ -218,7 +255,9 @@ def _reset_stuck(task_name, now) -> None:
     ).update(claimed_at=None)
 
 
-def _claim(task, now, exclude=()):
+def _claim(
+    task: LLMTask, now: datetime, exclude: Iterable[int] = ()
+) -> list[Candidate]:
     """Claim one batch of due pending candidates of ``task``, skipping the pks in
     ``exclude``. Empty when there is none.
 
@@ -249,13 +288,21 @@ def _claim(task, now, exclude=()):
     return batch
 
 
-def _drop(candidate, reason) -> None:
+def _drop(candidate: Candidate, reason: str) -> None:
     """Delete a claimed candidate whose target is gone. It was not sent, so no decision is kept."""
     logger.info("Candidate %s (%s) dropped: %s", candidate.pk, candidate.kind, reason)
     candidate.delete()
 
 
-def _release(task, pk, token, *, reason, attempt, not_before=None):
+def _release(
+    task: LLMTask,
+    pk: int,
+    token: datetime,
+    *,
+    reason: str,
+    attempt: bool,
+    not_before: datetime | None = None,
+) -> str | None:
     """Give a claimed candidate back to the pool. Returns its new status, or None if the claim was lost.
 
     With ``attempt`` the try counts: the candidate waits ``2 ** attempts`` minutes, or
@@ -286,7 +333,14 @@ def _release(task, pk, token, *, reason, attempt, not_before=None):
         return candidate.status
 
 
-def _fail_one(task, pk, token, reason, counts, stdout) -> None:
+def _fail_one(
+    task: LLMTask,
+    pk: int,
+    token: datetime,
+    reason: str,
+    counts: dict[str, Any],
+    stdout: Any,
+) -> None:
     status = _release(task, pk, token, reason=reason, attempt=True)
     if status is None:
         return
@@ -295,7 +349,14 @@ def _fail_one(task, pk, token, reason, counts, stdout) -> None:
         stdout.write(f"candidate {pk}: {status}: {reason[:200]}")
 
 
-def _fail_all(task, kept, token, exc, counts, stdout) -> None:
+def _fail_all(
+    task: LLMTask,
+    kept: list[Candidate],
+    token: datetime,
+    exc: BaseException,
+    counts: dict[str, Any],
+    stdout: Any,
+) -> None:
     reason = f"{type(exc).__name__}: {exc}"[:2000]
     if isinstance(exc, LLMError):
         logger.warning(
@@ -309,7 +370,7 @@ def _fail_all(task, kept, token, exc, counts, stdout) -> None:
         _fail_one(task, candidate.pk, token, reason, counts, stdout)
 
 
-def _claimed(pk, token):
+def _claimed(pk: int, token: datetime) -> Candidate | None:
     """The candidate ``pk`` still pending under claim ``token``, locked for the caller's transaction."""
     return (
         Candidate.objects.select_for_update()
@@ -318,7 +379,15 @@ def _claimed(pk, token):
     )
 
 
-def _settle_one(task, pk, token, judgement, call, counts, stdout):
+def _settle_one(
+    task: LLMTask,
+    pk: int,
+    token: datetime,
+    judgement: dict[str, Any],
+    call: LLMCall,
+    counts: dict[str, Any],
+    stdout: Any,
+) -> None:
     if not task.apply_in_transaction:
         return _settle_two_phase(task, pk, token, judgement, call, counts, stdout)
     try:
@@ -346,7 +415,15 @@ def _settle_one(task, pk, token, judgement, call, counts, stdout):
     counts["done"] += 1
 
 
-def _settle_two_phase(task, pk, token, judgement, call, counts, stdout) -> None:
+def _settle_two_phase(
+    task: LLMTask,
+    pk: int,
+    token: datetime,
+    judgement: dict[str, Any],
+    call: LLMCall,
+    counts: dict[str, Any],
+    stdout: Any,
+) -> None:
     """Settle a candidate whose change must run outside any transaction.
 
     1. Under the lock, the verdict and the status are stored; the claim is kept, so
@@ -373,7 +450,7 @@ def _settle_two_phase(task, pk, token, judgement, call, counts, stdout) -> None:
         )
         return
 
-    entries = []
+    entries: list[dict[str, Any]] = []
     if status == Candidate.STATUS_APPLIED:
         try:
             entries = task.apply_change(candidate, judgement)
@@ -428,7 +505,9 @@ def _settle_two_phase(task, pk, token, judgement, call, counts, stdout) -> None:
     counts["done"] += 1
 
 
-def _rate_limited(task, kept, token, exc) -> str:
+def _rate_limited(
+    task: LLMTask, kept: list[Candidate], token: datetime, exc: RateLimited
+) -> str:
     """Give the batch back after a 429. Not the candidates' fault: no attempt is counted and the run stops."""
     reason = (
         f"no provider available: {exc.reason}"[:2000]
@@ -450,22 +529,30 @@ def _rate_limited(task, kept, token, exc) -> str:
     return "rate_limited"
 
 
-def _process(task, batch, session, stdout, counts):
+def _process(
+    task: LLMTask,
+    batch: list[Candidate],
+    session: Any,
+    stdout: Any,
+    counts: dict[str, Any],
+) -> str:
     """Run one claimed batch: one LLM call, then each candidate is settled or backed off.
 
     Returns "rate_limited" when every provider is out of reach, else "done".
     """
-    token = batch[0].claimed_at
+    token = cast(datetime, batch[0].claimed_at)
     try:
         kept, context = task.prepare(batch)
         if not kept:
             return "done"
         messages = task.build_messages(kept, context)
-    except Exception as exc:  # a bug or a malformed row: release the batch instead of leaving it claimed
+    except Exception as exc:  # noqa: BLE001 -- a bug or a malformed row: release the batch instead of leaving it claimed
         _fail_all(task, batch, token, exc, counts, stdout)
         return "done"
 
-    def send(messages, response_schema):
+    def send(
+        messages: list[dict[str, str]], response_schema: dict[str, Any] | None
+    ) -> tuple[str, int, llm_service.Provider, LLMCall]:
         return llm_service.chat(
             messages,
             task.max_tokens,
@@ -480,23 +567,19 @@ def _process(task, batch, session, stdout, counts):
         content, _tokens, _provider, call = send(messages, task.response_schema)
     except RateLimited as exc:
         return _rate_limited(task, kept, token, exc)
-    except (
-        Exception
-    ) as exc:  # LLMError (non-JSON, truncated, no provider answered), network errors
+    except Exception as exc:  # noqa: BLE001 -- any call failure fails the batch, never the run
         _fail_all(task, kept, token, exc, counts, stdout)
         return "done"
     try:
         judged = task.parse(kept, context, content)
-    except Exception as exc:  # LLMParseError, or a bug in parse
+    except Exception as exc:  # noqa: BLE001 -- LLMParseError, or a bug in parse
         _fail_all(task, kept, token, exc, counts, stdout)
         return "done"
     try:
         judged = task.verify(kept, context, judged, send)
     except RateLimited as exc:
         return _rate_limited(task, kept, token, exc)
-    except (
-        Exception
-    ) as exc:  # LLMParseError from the verification reply, or a bug in verify
+    except Exception as exc:  # noqa: BLE001 -- a verification failure fails the batch, never the run
         _fail_all(task, kept, token, exc, counts, stdout)
         return "done"
     for candidate in kept:
@@ -509,7 +592,12 @@ def _process(task, batch, session, stdout, counts):
     return "done"
 
 
-def run_queue(task_names=None, limit=None, session=None, stdout=None):
+def run_queue(
+    task_names: list[str] | None = None,
+    limit: int | None = None,
+    session: Any = None,
+    stdout: Any = None,
+) -> dict[str, Any]:
     """Process pending candidates of ``task_names`` (default: every kind), taking turns.
 
     Each turn claims one batch of the next kind still having work. Stops after
@@ -519,7 +607,7 @@ def run_queue(task_names=None, limit=None, session=None, stdout=None):
     if not llm_service.is_configured():
         return {"skipped": "not configured"}
     names = task_names or list(REGISTRY)
-    counts = {"done": 0, "failed": 0, "retry": 0, "rate_limited": False}
+    counts: dict[str, Any] = {"done": 0, "failed": 0, "retry": 0, "rate_limited": False}
 
     now = timezone.now()
     for name in names:
@@ -528,7 +616,7 @@ def run_queue(task_names=None, limit=None, session=None, stdout=None):
     active = list(names)
     # A candidate is handled at most once per run: one whose outcome could not be
     # recorded (its claim was reset meanwhile) would otherwise be claimed forever.
-    seen = set()
+    seen: set[int] = set()
     processed = 0
     stop = False
     while active and not stop:
@@ -552,7 +640,7 @@ def run_queue(task_names=None, limit=None, session=None, stdout=None):
     return counts
 
 
-def _pair_novels(candidate):
+def _pair_novels(candidate: Candidate) -> list[Novel | None]:
     """The two novels of a novel_merge candidate, in ``target_ids`` order. None for a gone one."""
     found = {
         str(novel.pk): novel
@@ -563,7 +651,7 @@ def _pair_novels(candidate):
     return [found.get(str(pk)) for pk in candidate.target_ids]
 
 
-def _pair_authors(candidate):
+def _pair_authors(candidate: Candidate) -> list[Author]:
     return list(Author.objects.filter(pk__in=candidate.target_ids).order_by("pk"))
 
 
@@ -581,9 +669,9 @@ class TagR18Task(LLMTask):
     # omitted tag is a "no" whatever the confidence.
     review_uncertain_no = False
 
-    RATINGS = ("explicit", "suggestive", "none")
+    RATINGS: ClassVar[tuple[str, ...]] = ("explicit", "suggestive", "none")
 
-    response_schema = {
+    response_schema: ClassVar[dict[str, Any] | None] = {
         "type": "object",
         "properties": {
             "tags": {
@@ -620,8 +708,8 @@ class TagR18Task(LLMTask):
         '{"tags":[{"id":<int>,"rating":"explicit"|"suggestive","confidence":<0..1>}]}'
     )
 
-    def prepare(self, batch):
-        kept = []
+    def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], None]:
+        kept: list[Candidate] = []
         for candidate in batch:
             if Tag.objects.filter(pk=candidate.target_ids[0], is_adult=False).exists():
                 kept.append(candidate)
@@ -629,7 +717,9 @@ class TagR18Task(LLMTask):
                 _drop(candidate, "tag gone or already R18")
         return kept, None
 
-    def build_messages(self, kept, context):
+    def build_messages(
+        self, kept: list[Candidate], context: Any
+    ) -> list[dict[str, str]]:
         tags = Tag.objects.filter(
             pk__in=[candidate.target_ids[0] for candidate in kept]
         ).order_by("pk")
@@ -639,14 +729,16 @@ class TagR18Task(LLMTask):
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
 
-    def parse(self, kept, context, content):
+    def parse(
+        self, kept: list[Candidate], context: Any, content: str
+    ) -> dict[int, dict[str, Any]]:
         data = llm_service.parse_json_object(content)
         items = data.get("tags") if isinstance(data, dict) else None
         if not isinstance(items, list):
             raise LLMParseError("missing tags list")
 
         by_tag = {candidate.target_ids[0]: candidate for candidate in kept}
-        ratings = {}
+        ratings: dict[Any, tuple[str, float | None]] = {}
         for item in items:
             if not isinstance(item, dict):
                 continue
@@ -666,7 +758,7 @@ class TagR18Task(LLMTask):
         if items and not ratings:
             raise LLMParseError("no valid tag entries in reply")
 
-        judged = {}
+        judged: dict[int, dict[str, Any]] = {}
         for tag_id, candidate in by_tag.items():
             rating, confidence = ratings.get(tag_id, ("omitted", None))
             judged[candidate.pk] = {
@@ -677,26 +769,29 @@ class TagR18Task(LLMTask):
             }
         return judged
 
-    def safeguards(self, candidate, judgement):
+    def safeguards(self, candidate: Candidate, judgement: dict[str, Any]) -> list[str]:
         usage = tms.tag_usage(candidate.target_ids).get(candidate.target_ids[0], 0)
         if usage >= settings.TAG_R18_REVIEW_NOVELS:
             return [f"tag on {usage} novels"]
         return []
 
-    def apply_change(self, candidate, judgement, by_human=False):
+    def apply_change(
+        self, candidate: Candidate, judgement: dict[str, Any], by_human: bool = False
+    ) -> list[dict[str, Any]]:
         tag_id = candidate.target_ids[0]
         if not Tag.objects.filter(pk=tag_id, is_adult=False).update(is_adult=True):
             return []
-        refresh_adult_for_tags([tag_id])
+        refresh_adult_for_tags([tag_id])  # type: ignore[no-untyped-call]  # refresh_adult_for_tags is untyped in models (cross-group)
         return [{"type": "tag_r18", "tag_id": tag_id}]
 
 
-def _novel_profile(novel):
-    canonical = novel.canonical_source.title if novel.canonical_source_id else ""
+def _novel_profile(novel: Novel) -> dict[str, Any]:
+    canonical_source = novel.canonical_source
+    canonical = canonical_source.title if canonical_source is not None else ""
     titles = [canonical] if canonical else []
     alts, languages = set(), set()
     synopsis = ""
-    for src in novel.sources.all():
+    for src in novel.sources.all():  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
         if src.title and src.title not in titles:
             titles.append(src.title)
         if src.language:
@@ -728,7 +823,7 @@ class NovelMergeTask(LLMTask):
     # merge_novels moves folders and runs its own transaction: it must not sit in ours.
     apply_in_transaction = False
 
-    response_schema = {
+    response_schema: ClassVar[dict[str, Any] | None] = {
         "type": "object",
         "properties": {
             "same": {"type": "boolean"},
@@ -739,8 +834,8 @@ class NovelMergeTask(LLMTask):
         "additionalProperties": False,
     }
 
-    def prepare(self, batch):
-        kept = []
+    def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], None]:
+        kept: list[Candidate] = []
         for candidate in batch:
             novels = _pair_novels(candidate)
             if len(novels) == 2 and all(novels):
@@ -749,13 +844,18 @@ class NovelMergeTask(LLMTask):
                 _drop(candidate, "a novel of the pair no longer exists")
         return kept, None
 
-    def build_messages(self, kept, context):
+    def build_messages(
+        self, kept: list[Candidate], context: Any
+    ) -> list[dict[str, str]]:
         novel_a, novel_b = _pair_novels(kept[0])
+        assert novel_a is not None and novel_b is not None  # noqa: S101 -- prepare kept only complete pairs
         return llm_service.build_messages(
             _novel_profile(novel_a), _novel_profile(novel_b)
         )
 
-    def parse(self, kept, context, content):
+    def parse(
+        self, kept: list[Candidate], context: Any, content: str
+    ) -> dict[int, dict[str, Any]]:
         result = llm_service._parse_content(content)
         return {
             kept[0].pk: {
@@ -765,7 +865,7 @@ class NovelMergeTask(LLMTask):
             }
         }
 
-    def safeguards(self, candidate, judgement):
+    def safeguards(self, candidate: Candidate, judgement: dict[str, Any]) -> list[str]:
         # A novel that is also in another open pair may belong to a chain (A-B-C): the
         # pair stays with a human. Novel ids are stored as strings in target_ids.
         shares = Q()
@@ -784,21 +884,25 @@ class NovelMergeTask(LLMTask):
             ["pair in a chain (another open pair shares a novel)"] if in_chain else []
         )
 
-    def apply_change(self, candidate, judgement, by_human=False):
+    def apply_change(
+        self, candidate: Candidate, judgement: dict[str, Any], by_human: bool = False
+    ) -> list[dict[str, Any]]:
         novel_a, novel_b = _pair_novels(candidate)
         if novel_a is None or novel_b is None:
             raise MergeError("a novel of the pair no longer exists")
         target = pick_merge_survivor(novel_a, novel_b)
+        assert target is not None  # noqa: S101 -- both novels exist, checked above
         source = novel_b if target.pk == novel_a.pk else novel_a
         # The source is gone after the merge (Django clears its pk on delete): its undo data is read first.
         source_id = str(source.pk)
-        snapshot = {
+        snapshot: dict[str, Any] = {
             "slug": source.slug,
             "is_dmca": source.is_dmca,
             "added_by": source.added_by_id,
         }
-        _target, moves = merge_novels(
-            source, target, return_moves=True, candidate=candidate
+        _target, moves = cast(
+            tuple[Novel, dict[str, Any]],
+            merge_novels(source, target, return_moves=True, candidate=candidate),
         )
         return [
             {
@@ -811,11 +915,11 @@ class NovelMergeTask(LLMTask):
         ]
 
 
-def _author_payload(candidate, authors):
+def _author_payload(candidate: Candidate, authors: list[Author]) -> dict[str, Any]:
     """Names only, plus known aliases: the shared novel and the finder signals prove nothing."""
     entry = {"id": candidate.pk, "names": [author.name for author in authors]}
     aliases = [
-        list(author.aliases.order_by("name").values_list("name", flat=True))
+        list(author.aliases.order_by("name").values_list("name", flat=True))  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
         for author in authors
     ]
     if any(aliases):
@@ -823,21 +927,21 @@ def _author_payload(candidate, authors):
     return entry
 
 
-def _names_match(candidate, item):
+def _names_match(candidate: Candidate, item: dict[str, Any]) -> bool:
     """True when the reply names the candidate's own two authors. A reply about another row does not."""
-    names = {normalize_author(name) for name in candidate.target_names}
+    names = {normalize_author(name) for name in candidate.target_names}  # type: ignore[no-untyped-call]  # normalize_author is untyped in utils.author_names (cross-group)
     parts = str(item.get("names") or "").split(" / ", 1)
-    return len(parts) == 2 and {normalize_author(part) for part in parts} == names
+    return len(parts) == 2 and {normalize_author(part) for part in parts} == names  # type: ignore[no-untyped-call]  # normalize_author is untyped in utils.author_names (cross-group)
 
 
-def _author_merge_refusal(candidate, item) -> str | None:
+def _author_merge_refusal(candidate: Candidate, item: dict[str, Any]) -> str | None:
     """Why a judged "yes" must not merge (the name checks), or None when it may."""
     first, second = candidate.target_names[:2]
-    if item["relation"] == "bracketed_original" and not is_bracketed_original(
+    if item["relation"] == "bracketed_original" and not is_bracketed_original(  # type: ignore[no-untyped-call]  # is_bracketed_original is untyped in utils.author_names (cross-group)
         first, second
     ):
         return "not a bracketed original"
-    if item["relation"] in ("romanization", "same_name") and not romanization_fits(
+    if item["relation"] in ("romanization", "same_name") and not romanization_fits(  # type: ignore[no-untyped-call]  # romanization_fits is untyped in utils.author_names (cross-group)
         first, second
     ):
         return "romanization does not match the character count"
@@ -855,7 +959,7 @@ class AuthorMergeTask(LLMTask):
     max_tokens = 4096
     confidence_setting = "AUTHOR_MERGE_AUTO_CONFIDENCE"
 
-    RELATIONS = (
+    RELATIONS: ClassVar[tuple[str, ...]] = (
         "other_party",
         "bracketed_original",
         "romanization",
@@ -864,10 +968,15 @@ class AuthorMergeTask(LLMTask):
         "different",
         "unsure",
     )
-    MERGE_RELATIONS = {"bracketed_original", "romanization", "translation", "same_name"}
-    REJECT_RELATIONS = {"different", "other_party"}
+    MERGE_RELATIONS: ClassVar[set[str]] = {
+        "bracketed_original",
+        "romanization",
+        "translation",
+        "same_name",
+    }
+    REJECT_RELATIONS: ClassVar[set[str]] = {"different", "other_party"}
 
-    response_schema = {
+    response_schema: ClassVar[dict[str, Any] | None] = {
         "type": "object",
         "properties": {
             "results": {
@@ -918,8 +1027,8 @@ class AuthorMergeTask(LLMTask):
         '"evidence": "<a few words: what differs>", "relation": "<relation>", "confidence": <0..1>}]}.'
     )
 
-    def prepare(self, batch):
-        kept = []
+    def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], None]:
+        kept: list[Candidate] = []
         for candidate in batch:
             if len(_pair_authors(candidate)) == 2:
                 kept.append(candidate)
@@ -927,7 +1036,9 @@ class AuthorMergeTask(LLMTask):
                 _drop(candidate, "an author of the pair no longer exists")
         return kept, None
 
-    def build_messages(self, kept, context):
+    def build_messages(
+        self, kept: list[Candidate], context: Any
+    ) -> list[dict[str, str]]:
         payload = [
             _author_payload(candidate, _pair_authors(candidate)) for candidate in kept
         ]
@@ -936,14 +1047,16 @@ class AuthorMergeTask(LLMTask):
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
 
-    def parse(self, kept, context, content):
+    def parse(
+        self, kept: list[Candidate], context: Any, content: str
+    ) -> dict[int, dict[str, Any]]:
         data = llm_service.parse_json_object(content)
         items = data.get("results") if isinstance(data, dict) else None
         if not isinstance(items, list):
             raise LLMParseError("missing results list")
 
         by_pk = {candidate.pk: candidate for candidate in kept}
-        judged = {}
+        judged: dict[int, dict[str, Any]] = {}
         valid = 0
         for item in items:
             if not isinstance(item, dict):
@@ -975,11 +1088,13 @@ class AuthorMergeTask(LLMTask):
             raise LLMParseError("no valid author entries in reply")
         return judged
 
-    def safeguards(self, candidate, judgement):
+    def safeguards(self, candidate: Candidate, judgement: dict[str, Any]) -> list[str]:
         refusal = _author_merge_refusal(candidate, judgement)
         return [refusal] if refusal else []
 
-    def apply_change(self, candidate, judgement, by_human=False):
+    def apply_change(
+        self, candidate: Candidate, judgement: dict[str, Any], by_human: bool = False
+    ) -> list[dict[str, Any]]:
         authors = _pair_authors(candidate)
         if len(authors) != 2:
             raise MergeError("an author of the pair no longer exists")
@@ -988,7 +1103,9 @@ class AuthorMergeTask(LLMTask):
         return [merge_authors(source, target, candidate=candidate)]
 
 
-def _label_groups(tag_lists):
+def _label_groups(
+    tag_lists: list[list[Tag]],
+) -> tuple[list[list[tuple[str, str, int]]], list[dict[str, int]]]:
     """Judge-prompt groups and the ``{label: tag pk}`` maps that read the reply back."""
     usage = tms.tag_usage([tag.pk for tags in tag_lists for tag in tags])
     groups, label_maps = [], []
@@ -1017,7 +1134,7 @@ class TagMergeTask(LLMTask):
     # Proposed sets per verification call.
     verify_sets = 40
 
-    response_schema = {
+    response_schema: ClassVar[dict[str, Any] | None] = {
         "type": "object",
         "properties": {
             "groups": {
@@ -1055,7 +1172,7 @@ class TagMergeTask(LLMTask):
         "additionalProperties": False,
     }
 
-    verify_schema = {
+    verify_schema: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {
             "sets": {
@@ -1075,9 +1192,11 @@ class TagMergeTask(LLMTask):
         "additionalProperties": False,
     }
 
-    def pack(self, candidates):
+    def pack(self, candidates: list[Candidate]) -> list[list[Candidate]]:
         """Packs candidates until their tags reach ``batch_size``; the candidate that reaches it closes the call."""
-        batches, batch, total = [], [], 0
+        batches: list[list[Candidate]] = []
+        batch: list[Candidate] = []
+        total = 0
         for candidate in candidates:
             batch.append(candidate)
             total += len(candidate.target_ids)
@@ -1088,8 +1207,9 @@ class TagMergeTask(LLMTask):
             batches.append(batch)
         return batches
 
-    def prepare(self, batch):
-        kept, tag_lists = [], []
+    def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], Any]:
+        kept: list[Candidate] = []
+        tag_lists: list[list[Tag]] = []
         for candidate in batch:
             found = Tag.objects.in_bulk(candidate.target_ids)
             tags = [found[pk] for pk in candidate.target_ids if pk in found]
@@ -1111,11 +1231,15 @@ class TagMergeTask(LLMTask):
             return [], None
         return kept, _label_groups(tag_lists)
 
-    def build_messages(self, kept, context):
+    def build_messages(
+        self, kept: list[Candidate], context: Any
+    ) -> list[dict[str, str]]:
         groups, _label_maps = context
         return tms.build_judge_messages(groups)
 
-    def parse(self, kept, context, content):
+    def parse(
+        self, kept: list[Candidate], context: Any, content: str
+    ) -> dict[int, dict[str, Any]]:
         data = llm_service.parse_json_object(content)
         if not isinstance(data, dict):
             raise LLMParseError("reply is not a JSON object")
@@ -1134,8 +1258,9 @@ class TagMergeTask(LLMTask):
         answered, proposed_any, glosses = set(), set(), {}
         for item in data.get("groups") or []:
             if isinstance(item, dict):
+                group_value: Any = item.get("group")
                 try:
-                    index = int(item.get("group")) - 1
+                    index = int(group_value) - 1
                 except TypeError, ValueError:
                     continue
                 answered.add(index)
@@ -1143,7 +1268,7 @@ class TagMergeTask(LLMTask):
                     proposed_any.add(index)
                 if isinstance(item.get("glosses"), str):
                     glosses[index] = item["glosses"]
-        judged = {}
+        judged: dict[int, dict[str, Any]] = {}
         for index, candidate in enumerate(kept):
             if index not in answered:
                 continue
@@ -1178,7 +1303,16 @@ class TagMergeTask(LLMTask):
                 }
         return judged
 
-    def verify(self, kept, context, judged, send):
+    def verify(
+        self,
+        kept: list[Candidate],
+        context: Any,
+        judged: dict[int, dict[str, Any]],
+        send: Callable[
+            [list[dict[str, str]], dict[str, Any] | None],
+            tuple[str, int, llm_service.Provider, LLMCall],
+        ],
+    ) -> dict[int, dict[str, Any]]:
         """Ask the model once more, per call of at most ``verify_sets`` sets, which members of the
         proposed sets really name the canonical concept. It can only remove members."""
         groups, label_maps = context
@@ -1205,19 +1339,19 @@ class TagMergeTask(LLMTask):
         answers = {}
         for start in range(0, len(proposals), self.verify_sets):
             chunk_ids = set_ids[start : start + self.verify_sets]
-            sets = [
+            chunk_sets = [
                 (set_id, proposed["canonical"], members)
                 for set_id, (_pk, proposed, _labels, members) in zip(
                     chunk_ids, proposals[start : start + self.verify_sets]
                 )
             ]
             content, _tokens, _provider, _call = send(
-                tms.build_verify_messages(sets),
+                tms.build_verify_messages(chunk_sets),
                 self.verify_schema,
             )
             answers.update(tms.parse_verify_response(content, chunk_ids))
 
-        survivors = {}
+        survivors: dict[Any, list[dict[str, Any]]] = {}
         for set_id, (pk, proposed, labels, _members) in zip(set_ids, proposals):
             keep = answers[set_id]
             members = [
@@ -1249,13 +1383,15 @@ class TagMergeTask(LLMTask):
                 }
         return judged
 
-    def has_nothing_left(self, candidate, judgement) -> bool:
+    def has_nothing_left(self, candidate: Candidate, judgement: dict[str, Any]) -> bool:
         plans, _usage = tms.plan_sets(judgement["sets"])
         return not plans
 
-    def safeguards(self, candidate, judgement):
+    def safeguards(self, candidate: Candidate, judgement: dict[str, Any]) -> list[str]:
         plans, usage = tms.plan_sets(judgement["sets"])
         return tms.review_reasons(plans, usage)
 
-    def apply_change(self, candidate, judgement, by_human=False):
+    def apply_change(
+        self, candidate: Candidate, judgement: dict[str, Any], by_human: bool = False
+    ) -> list[dict[str, Any]]:
         return tms.apply_sets(candidate, check_safeguards=not by_human)
