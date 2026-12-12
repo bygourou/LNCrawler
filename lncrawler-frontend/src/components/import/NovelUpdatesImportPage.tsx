@@ -192,7 +192,7 @@ const NovelUpdatesImportPage: React.FC = () => {
       </Typography>
 
       <Alert severity="info" sx={{ mb: 3 }}>
-        <Typography variant="subtitle1" fontWeight="bold">
+        <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
           {t('importNu.tutorialTitle')}
         </Typography>
         <Typography component="div" variant="body2">

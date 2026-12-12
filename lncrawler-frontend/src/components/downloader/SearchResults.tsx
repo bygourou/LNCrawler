@@ -207,9 +207,7 @@ const SearchResults = () => {
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={1}
-          justifyContent="space-between"
-          alignItems={{ xs: 'flex-start', sm: 'center' }}
-          sx={{ mb: 2 }}
+          sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, mb: 2 }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
@@ -242,7 +240,7 @@ const SearchResults = () => {
               sx={{ height: 8, borderRadius: 1 }}
               aria-label={t('downloader.searching')}
             />
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.5 }}>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1.5 }}>
               <Button variant="outlined" size="small" onClick={handleCancel}>
                 {t('downloader.cancelSearch')}
               </Button>

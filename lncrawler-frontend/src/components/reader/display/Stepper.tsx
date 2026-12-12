@@ -23,6 +23,8 @@ interface StepperProps {
   increaseLabel?: ReactNode;
   // Shown and stepped from instead of the stored value, when the stored value is clamped elsewhere
   value?: number;
+  // When set, neither button can be used (the setting this stepper edits is switched off)
+  disabled?: boolean;
 }
 
 const MUTED_SX = { color: 'text.disabled' };
@@ -31,7 +33,7 @@ const MUTED_SX = { color: 'text.disabled' };
 const decimalsOf = (step: number) => (String(step).split('.')[1] ?? '').length;
 
 // A âˆ’ value + control for one number setting. Writes through the settings store.
-const Stepper = ({ settingKey, step, min, max, format, label, decreaseLabel = 'âˆ’', increaseLabel = '+', value: shown }: StepperProps) => {
+const Stepper = ({ settingKey, step, min, max, format, label, decreaseLabel = 'âˆ’', increaseLabel = '+', value: shown, disabled }: StepperProps) => {
   const { t } = useTranslation();
   const stored = useReaderSettings()[settingKey] as number;
   const value = shown ?? stored;
@@ -48,6 +50,7 @@ const Stepper = ({ settingKey, step, min, max, format, label, decreaseLabel = 'â
     <Box role="group" aria-label={label} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
       <IconButton
         onClick={() => { if (!atMin) write(value - step); }}
+        disabled={disabled}
         aria-disabled={atMin}
         aria-label={t('readerDisplay.decrease', { label })}
         sx={{ ...TOUCH_TARGET, ...(atMin && MUTED_SX) }}
@@ -59,6 +62,7 @@ const Stepper = ({ settingKey, step, min, max, format, label, decreaseLabel = 'â
       </Typography>
       <IconButton
         onClick={() => { if (!atMax) write(value + step); }}
+        disabled={disabled}
         aria-disabled={atMax}
         aria-label={t('readerDisplay.increase', { label })}
         sx={{ ...TOUCH_TARGET, ...(atMax && MUTED_SX) }}
