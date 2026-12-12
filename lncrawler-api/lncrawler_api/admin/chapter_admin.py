@@ -1,4 +1,9 @@
+from typing import Any
+
 from django.contrib import admin
+from django.db.models import QuerySet
+from django.forms import BaseModelForm
+from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.html import format_html
 
@@ -9,7 +14,7 @@ from .perf import CappedCountPaginator
 
 
 # Inline for showing comments in Chapter admin
-class ChapterCommentInline(admin.TabularInline):
+class ChapterCommentInline(admin.TabularInline[Comment, Chapter]):
     model = Comment
     extra = 0
     fields = (
@@ -25,16 +30,16 @@ class ChapterCommentInline(admin.TabularInline):
     ordering = ("-created_at",)
 
     @admin.display(description="Message")
-    def message_preview(self, obj):
+    def message_preview(self, obj: Comment) -> str:
         return truncate(obj.message, 30)
 
     @admin.display(description="Vote Score")
-    def vote_score(self, obj):
+    def vote_score(self, obj: Comment) -> int:
         return obj.vote_score
 
 
 @admin.register(Chapter)
-class ChapterAdmin(admin.ModelAdmin):
+class ChapterAdmin(admin.ModelAdmin[Chapter]):
     list_display = (
         "title",
         "link_to_novel_source",
@@ -48,14 +53,14 @@ class ChapterAdmin(admin.ModelAdmin):
     raw_id_fields = ("novel_from_source",)
     # `key` is written by the import, never typed here; read-only keeps the form editable.
     readonly_fields = ("comment_count", "key")
-    inlines = [ChapterCommentInline]
+    inlines = (ChapterCommentInline,)
     paginator = CappedCountPaginator
     show_full_result_count = False
     ordering = ("-id",)
     list_select_related = ("novel_from_source",)
 
     @admin.display(description="Novel From Source")
-    def link_to_novel_source(self, obj):
+    def link_to_novel_source(self, obj: Chapter) -> str:
         url = reverse(
             "admin:lncrawler_api_novelfromsource_change",
             args=[obj.novel_from_source.id],
@@ -63,12 +68,14 @@ class ChapterAdmin(admin.ModelAdmin):
         return format_html('<a href="{}">{}</a>', url, obj.novel_from_source.title)
 
     @admin.display(description="Comments")
-    def comment_count(self, obj):
-        return obj.comments.count()
+    def comment_count(self, obj: Chapter) -> int:
+        return obj.comments.count()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
 
     # The chapter stats live on the source row: refresh every source a chapter
     # leaves or joins (ModelAdmin has no hook for this, so these wrap the save/delete).
-    def save_model(self, request, obj, form, change) -> None:
+    def save_model(
+        self, request: HttpRequest, obj: Chapter, form: BaseModelForm[Any], change: bool
+    ) -> None:
         old_source_id = None
         if obj.pk is not None:
             old_source_id = (
@@ -79,12 +86,14 @@ class ChapterAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         refresh_chapter_stats({old_source_id, obj.novel_from_source_id} - {None})
 
-    def delete_model(self, request, obj) -> None:
+    def delete_model(self, request: HttpRequest, obj: Chapter) -> None:
         source_id = obj.novel_from_source_id
         super().delete_model(request, obj)
         refresh_chapter_stats([source_id])
 
-    def delete_queryset(self, request, queryset) -> None:
+    def delete_queryset(
+        self, request: HttpRequest, queryset: QuerySet[Chapter]
+    ) -> None:
         source_ids = set(queryset.values_list("novel_from_source_id", flat=True))
         super().delete_queryset(request, queryset)
         refresh_chapter_stats(source_ids)

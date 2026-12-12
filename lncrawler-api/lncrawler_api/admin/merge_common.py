@@ -1,14 +1,18 @@
 """Admin helpers shared by the candidate and LLM admins."""
 
 import json
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from django.contrib import messages
+from django.contrib.admin import ModelAdmin
+from django.http import HttpRequest
 from django.utils.html import format_html
 
 from ..services.merge_service import MergeError
 
 
-def _pretty_json(value):
+def _pretty_json(value: Any) -> str:
     if value is None:
         return "-"
     return format_html(
@@ -17,7 +21,14 @@ def _pretty_json(value):
     )
 
 
-def undo_and_report(modeladmin, request, items, undo, label, noun) -> None:
+def undo_and_report[ItemT](
+    modeladmin: ModelAdmin[Any],
+    request: HttpRequest,
+    items: Iterable[ItemT],
+    undo: Callable[[ItemT], object],
+    label: Callable[[ItemT], str],
+    noun: str,
+) -> None:
     """Run ``undo`` on each item, reporting every ``MergeError`` and how many were undone.
 
     A failure is shown as ``"<label(item)>: <error>"``; the summary counts the

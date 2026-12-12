@@ -6,7 +6,7 @@ from ..models.chat_models import ChatMessage
 from .display import parent_link, truncate
 
 
-class ChatReplyInline(admin.TabularInline):
+class ChatReplyInline(admin.TabularInline[ChatMessage, ChatMessage]):
     model = ChatMessage
     extra = 0
     fields = ("reply_link", "message_preview", "contains_spoiler", "created_at")
@@ -16,16 +16,16 @@ class ChatReplyInline(admin.TabularInline):
     verbose_name_plural = "Replies"
     fk_name = "parent"
 
-    def reply_link(self, obj):
+    def reply_link(self, obj: ChatMessage) -> str:
         url = reverse("admin:lncrawler_api_chatmessage_change", args=[obj.id])
         return format_html('<a href="{}">{}</a>', url, obj.author_name)
 
-    def message_preview(self, obj):
+    def message_preview(self, obj: ChatMessage) -> str:
         return truncate(obj.message, 50)
 
 
 @admin.register(ChatMessage)
-class ChatMessageAdmin(admin.ModelAdmin):
+class ChatMessageAdmin(admin.ModelAdmin[ChatMessage]):
     list_display = (
         "author_name",
         "message_preview",
@@ -37,14 +37,14 @@ class ChatMessageAdmin(admin.ModelAdmin):
     search_fields = ("author_name", "message")
     readonly_fields = ("id", "created_at", "parent_message")
     raw_id_fields = ("user", "parent")
-    inlines = [ChatReplyInline]
+    inlines = (ChatReplyInline,)
 
     @admin.display(description="Message")
-    def message_preview(self, obj):
+    def message_preview(self, obj: ChatMessage) -> str:
         return truncate(obj.message, 60)
 
     @admin.display(description="Parent Message")
-    def parent_message(self, obj):
+    def parent_message(self, obj: ChatMessage) -> str:
         return parent_link(
             obj, "admin:lncrawler_api_chatmessage_change", "Top-level message"
         )
