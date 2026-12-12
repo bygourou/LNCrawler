@@ -1,9 +1,13 @@
 import re
+from typing import Any, cast
 
 from django.contrib import admin, messages
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 
 from ..models import NovelFromSource, PlaceholderCover
@@ -16,7 +20,7 @@ SAMPLES_PER_GROUP = 5
 PHASH_RE = re.compile(r"[0-9a-f]{16}")
 
 
-def _min_novels(request):
+def _min_novels(request: HttpRequest) -> int:
     try:
         value = int(request.GET.get("min", 2))
     except TypeError, ValueError:
@@ -25,7 +29,7 @@ def _min_novels(request):
 
 
 @admin.register(PlaceholderCover)
-class PlaceholderCoverAdmin(admin.ModelAdmin):
+class PlaceholderCoverAdmin(admin.ModelAdmin[PlaceholderCover]):
     list_display = ("preview", "cover_phash", "removed_count", "created_at")
     readonly_fields = (
         "preview",
@@ -36,10 +40,12 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
     )
     change_list_template = "admin/lncrawler_api/placeholdercover/change_list.html"
 
-    def has_add_permission(self, request) -> bool:
+    def has_add_permission(self, request: HttpRequest) -> bool:
         return False
 
-    def changelist_view(self, request, extra_context=None):
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
         extra_context = extra_context or {}
         if self.has_change_permission(request):
             extra_context["duplicates_button"] = {
@@ -48,7 +54,7 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
             }
         return super().changelist_view(request, extra_context=extra_context)
 
-    def get_urls(self):
+    def get_urls(self) -> list[URLPattern]:
         # Inserted before the defaults so "duplicates/" is not swallowed by the
         # "<path:object_id>/" change view.
         custom = [
@@ -61,13 +67,13 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
         return custom + super().get_urls()
 
     @admin.display(description="Preview")
-    def preview(self, obj):
+    def preview(self, obj: PlaceholderCover) -> str:
         url = build_media_url(obj.sample_path)
         if not url:
             return "-"
         return format_html('<img src="{}" height="75">', url)
 
-    def duplicates_view(self, request):
+    def duplicates_view(self, request: HttpRequest) -> HttpResponse:
         if not self.has_change_permission(request):
             raise PermissionDenied
 
@@ -76,7 +82,9 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
 
         if request.method == "POST":
             # Marking removes covers from sources, so it needs more than page access.
-            if not request.user.has_perm("lncrawler_api.change_novelfromsource"):
+            if not cast(AbstractUser, request.user).has_perm(
+                "lncrawler_api.change_novelfromsource"
+            ):
                 raise PermissionDenied
             phash = (request.POST.get("phash") or "").strip().lower()
             if not PHASH_RE.fullmatch(phash):
@@ -106,7 +114,7 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
             request, "admin/lncrawler_api/placeholdercover/duplicates.html", context
         )
 
-    def _duplicate_group(self, group):
+    def _duplicate_group(self, group: dict[str, Any]) -> dict[str, Any]:
         """One row of the duplicates page: a hash, its sources and a few samples."""
         phash = group["cover_phash"]
         sources = (

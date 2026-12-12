@@ -1,11 +1,16 @@
 import logging
 import threading
+from collections.abc import Callable
+from typing import Any, cast
 
 from django.contrib import admin, messages
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import PermissionDenied
 from django.db import connection
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import path, reverse
+from django.urls.resolvers import URLPattern
 from django.utils import timezone
 
 from lncrawler_api.models import HarvestCandidate, HarvestConfig, ScheduledTask
@@ -22,7 +27,7 @@ _scan_lock = threading.Lock()
 HARVEST_ACTIONS = {"toggle_harvest", "set_concurrency", "run_scan"}
 
 
-def _in_thread(target) -> None:
+def _in_thread(target: Callable[[], None]) -> None:
     """Start ``target`` in a daemon thread.
 
     A seam for tests: patching ``threading.Thread`` here would reach every other thread
@@ -31,7 +36,7 @@ def _in_thread(target) -> None:
     threading.Thread(target=target, daemon=True).start()
 
 
-def _run_background(lock, fn) -> bool:
+def _run_background(lock: threading.Lock, fn: Callable[[], None]) -> bool:
     """Run ``fn`` in a daemon thread unless one is already running.
 
     Returns False when the lock is held. Closes the thread's DB connection on
@@ -62,17 +67,17 @@ def _scan_in_thread() -> None:
 
 
 @admin.register(ScheduledTask)
-class ScheduledTaskAdmin(admin.ModelAdmin):
-    list_display = ["name", "last_run_at", "next_run_at", "updated_at"]
-    list_filter = ["status", "created_at"]
-    readonly_fields = [
+class ScheduledTaskAdmin(admin.ModelAdmin[ScheduledTask]):
+    list_display = ("name", "last_run_at", "next_run_at", "updated_at")
+    list_filter = ("status", "created_at")
+    readonly_fields = (
         "created_at",
         "updated_at",
         "worker_id",
         "locked_until",
         "last_run_at",
-    ]
-    search_fields = ["name", "worker_id"]
+    )
+    search_fields = ("name", "worker_id")
 
     fieldsets = (
         (None, {"fields": ("name", "interval_seconds", "status")}),
@@ -107,16 +112,18 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
 
     # -- Operations (on the admin home) ---------------------------------------
 
-    def get_model_perms(self, request):
+    def get_model_perms(self, request: HttpRequest) -> dict[str, bool]:
         # Kept out of the sidebar: the tasks list lives on the admin home. The change page stays
         # reachable from the "failed" link there.
         return {}
 
-    def changelist_view(self, request, extra_context=None):
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
         # The tasks list lives on the admin home.
         return redirect(reverse("admin:index"))
 
-    def get_urls(self):
+    def get_urls(self) -> list[URLPattern]:
         custom = [
             path(
                 "management/",
@@ -126,7 +133,7 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
         ]
         return custom + super().get_urls()
 
-    def management_view(self, request):
+    def management_view(self, request: HttpRequest) -> HttpResponse:
         # Receives the harvest and task forms of the admin home, then goes back there.
         if not self.has_change_permission(request):
             raise PermissionDenied
@@ -134,11 +141,11 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
             self._handle_management_action(request)
         return redirect(reverse("admin:index"))
 
-    def _handle_management_action(self, request) -> None:
+    def _handle_management_action(self, request: HttpRequest) -> None:
         from ..scheduler import scheduler
 
         action = request.POST.get("action")
-        if action in HARVEST_ACTIONS and not request.user.has_perm(
+        if action in HARVEST_ACTIONS and not cast(AbstractUser, request.user).has_perm(
             "lncrawler_api.change_harvestconfig"
         ):
             messages.error(
@@ -191,9 +198,11 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
                 messages.error(request, f"No task named '{name}'.")
 
 
-def operations_context(request):
+def operations_context(request: HttpRequest) -> dict[str, Any] | None:
     """Harvest status and the scheduled tasks, for the admin home; None without the permission to act on them."""
-    if not request.user.has_perm("lncrawler_api.change_scheduledtask"):
+    if not cast(AbstractUser, request.user).has_perm(
+        "lncrawler_api.change_scheduledtask"
+    ):
         return None
     from ..scheduler import scheduler, scheduler_enabled
 
@@ -204,7 +213,7 @@ def operations_context(request):
     return {
         "action_url": reverse("admin:lncrawler_api_scheduledtask_management"),
         "config": HarvestConfig.get_solo(),
-        "can_change_harvest": request.user.has_perm(
+        "can_change_harvest": cast(AbstractUser, request.user).has_perm(
             "lncrawler_api.change_harvestconfig"
         ),
         "counts": counts,
