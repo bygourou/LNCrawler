@@ -30,7 +30,7 @@ DISABLE_KINDS = ("mtl", "paywall", "dead", "blocked", "not_novel", "mirror", "ot
 class Crawler(Scraper):
     """Blueprint for creating new crawlers."""
 
-    base_url: str | list[str]
+    base_url: ClassVar[str | list[str]]
     # Canonical source identity: normalized host of the first base_url, derived in
     # `sources._register`. A source overrides it only where the site exposes another id.
     # It is frozen by `sources/keys.lock`: a key may be added, never changed or removed
