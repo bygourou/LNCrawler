@@ -22,16 +22,10 @@ from xml.etree import ElementTree
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "complete": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 _CATEGORY_RE = re.compile(r"^/index\.php/(?:category/)?([^/]+)/([^/]+)/?")
 
@@ -162,7 +156,7 @@ class GoldenNovelCrawler(Crawler):
             elif key == "genres":
                 genres = links
             elif key == "status":
-                self.status = _STATUSES.get(value.lower(), NovelStatus.unknown)
+                self.status = parse_status(value.lower()) or NovelStatus.unknown
         self.novel_tags = [g for g in genres if g]
 
         # The original-language title sits in the synopsis block, removed below.

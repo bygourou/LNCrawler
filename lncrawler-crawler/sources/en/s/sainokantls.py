@@ -13,15 +13,10 @@ import logging
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 class SainoKanTLSCrawler(Crawler):
@@ -96,9 +91,7 @@ class SainoKanTLSCrawler(Crawler):
         status_icon = soup.select_one("i.fa-signal")
         status = status_icon.find_next_sibling("span") if status_icon else None
         if status:
-            self.status = _STATUSES.get(
-                status.get_text(strip=True).lower(), NovelStatus.unknown
-            )
+            self.status = parse_status(status.get_text(strip=True).lower()) or NovelStatus.unknown
 
         self.novel_tags = [
             a.get_text(strip=True) for a in soup.select("a[href*='category=']")

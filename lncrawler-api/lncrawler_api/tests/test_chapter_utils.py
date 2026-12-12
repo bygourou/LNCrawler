@@ -17,8 +17,6 @@ class ChapterHasContentTests(TestCase):
                 {"success": True, "body": "<h1>x</h1>real"}
             )
         )
-        # A True success is trusted even without a body (meta.json strips bodies).
-        self.assertTrue(chapter_utils.resolve_chapter_has_content({"success": True}, "/nonexistent", 1))
 
     def test_success_false_falls_back_to_body(self):
         from ..utils import chapter_utils
@@ -44,22 +42,6 @@ class ChapterHasContentTests(TestCase):
         )
         self.assertFalse(chapter_utils.chapter_dict_has_content({"body": ""}))
         self.assertTrue(chapter_utils.chapter_dict_has_content({"body": "<p>text</p>"}))
-
-    def test_resolve_trusts_false_only_when_completed(self):
-        from ..utils import chapter_utils
-
-        # Incomplete crawl: a False success is transient -> read the file (absent).
-        self.assertFalse(
-            chapter_utils.resolve_chapter_has_content(
-                {"success": False}, "/nonexistent", 1
-            )
-        )
-        # Completed crawl: the False is authoritative, no disk read needed.
-        self.assertFalse(
-            chapter_utils.resolve_chapter_has_content(
-                {"success": False}, "/nonexistent", 1, completed=True
-            )
-        )
 
 
 class ChapterArchiveWriteTests(TestCase):

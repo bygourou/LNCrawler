@@ -1,0 +1,15 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "compaction": {
+    "modelOverrides": {
+      "opencode-go/deepseek-v4.1-flash": {
+        "reserveTokens": 700000,
+        "keepRecentTokens": 40000
+      },
+      "opencode-go/deepseek-v4-pro": {
+        "reserveTokens": 700000,
+        "keepRecentTokens": 40000
+      }
+    }
+  }
+}

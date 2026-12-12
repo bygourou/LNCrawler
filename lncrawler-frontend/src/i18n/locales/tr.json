@@ -439,6 +439,18 @@
       "wn": "Web romanı",
       "ln": "Light novel",
       "raw": "Ham"
+    },
+    "workType": {
+      "webNovel": "Web romanı",
+      "lightNovel": "Light novel",
+      "publishedNovel": "Yayımlanmış roman",
+      "fanfic": "Fan kurgu"
+    },
+    "translationType": {
+      "original": "Orijinal",
+      "fanTl": "Hayran çevirisi",
+      "officialTl": "Resmî çeviri",
+      "mtl": "Makine çevirisi"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Editörler",
     "translators": "Çevirmenler",
     "editionLabel": "Sürüm",
+    "workType": "Eser türü",
+    "translationType": "Çeviri türü",
+    "genres": "Türler",
     "lastUpdated": "Son Güncelleme",
     "rateSource": "Bu kaynağı puanla:",
     "upvote": "Olumlu Oy",

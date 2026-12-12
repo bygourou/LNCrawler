@@ -2,7 +2,6 @@ from django.test import SimpleTestCase
 
 from ..languages import SUPPORTED_LANGUAGES
 from ..utils.chapter_label import (
-    get_labeler,
     CHAPTER_LABELS,
     chapter_number_label,
     format_chapter_label,
@@ -43,8 +42,3 @@ class ChapterLabelTests(SimpleTestCase):
     def test_every_supported_language_has_a_label(self):
         for code in SUPPORTED_LANGUAGES:
             self.assertIn("{number}", CHAPTER_LABELS[code])
-
-    def test_labeler_is_cached_per_language_and_matches_the_function(self):
-        self.assertIs(get_labeler("fr"), get_labeler("fr"))
-        self.assertEqual(get_labeler("fr").label("Le Fou", 3), format_chapter_label("Le Fou", 3, "fr"))
-        self.assertEqual(get_labeler("fr").label("", 3), "Chapitre 3")

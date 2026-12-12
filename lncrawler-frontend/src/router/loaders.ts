@@ -216,6 +216,7 @@ export const searchLoader = ({ request }: LoaderFunctionArgs): AsyncData<SearchL
         page,
         page_size: 24,
         tag: filters.tag,
+        genre: filters.genre,
         exclude_tag: filters.exclude_tag,
         author: filters.author,
         status: filters.status || undefined,

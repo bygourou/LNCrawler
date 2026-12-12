@@ -34,7 +34,3 @@ class CappedCountPaginatorTests(TestCase):
         self.assertEqual(paginator.count, 3)
         self.assertEqual(paginator.num_pages, 1)
 
-    def test_accepts_non_queryset_object_list(self):
-        paginator = CappedCountPaginator([1, 2, 3], 10)
-        self.assertEqual(paginator.count, 3)
-

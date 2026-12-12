@@ -1,0 +1,1554 @@
+# Disabled sites: one row per site that must not be crawled, and no crawler class for it.
+# Read by `lncrawl.core.sources.load_disabled`;
+# there is no crawler class for these hosts and there must not be one (the registry lint
+# fails on a host that is both).
+#
+# Keys of a row:
+#   domain         the site's identity: `normalize_source_name` of the first base_url host,
+#                  i.e. the `key` its deleted stub derived. Already normalized.
+#   hosts          the other normalized hosts the same crawler answered to (aliases).
+#   reason         the `disable_kind` enum: mtl / paywall / dead / blocked /
+#                  not_novel / mirror / other.
+#   disable_reason the free-text explanation the stub carried (null where it recorded none).
+#   date           YYYY-MM-DD the site was disabled. REQUIRED for a newly disabled site;
+#                  null on the rows migrated from stubs, which recorded no date.
+#   tested         how the disabling was tested. REQUIRED for a newly disabled site;
+#                  null on the migrated rows, for the same reason.
+#
+# Values are double-quoted strings (or `null`, or a flow list for `hosts`); that subset is
+# the format, and `load_disabled` rejects anything outside it (a bare value, including a
+# trailing `# comment` on the same line, is rejected — comments go on their own line).
+# `date`/`tested` being filled is not the loader's to judge (it cannot tell a migrated
+# row from a new one): `test_source_disable_kind` enforces it for every row beyond the
+# 254 migrated domains it allowlists. To disable a site: add its
+# row here with `date` and `tested` filled, write no `.py` file, and move the site's line
+# in `sources/keys.lock` to the tombstone section. To re-enable one: remove the row
+# (and its tombstone) and add the crawler back.
+#
+# Exception kept in code: `sources/multi/wtrlab.py` is a full implementation, not a stub,
+# disabled in its class; it has no row here while the file exists (the lint would collide).
+
+- domain: "17k.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most chapters are VIP-paywalled (88-97% VIP in sampled popular and completed books; free part is only a preview window). Pages load via curl_cffi, no WAF challenge seen."
+  date: null
+  tested: null
+- domain: "33bqg.com"
+  hosts: ["m.33bqg.com"]
+  reason: "blocked"
+  disable_reason: "chapter pages are a JS shell ('加载中') that redirects to /user/verify.html, a human-verify gate; tested with curl_cffi scraper on home, /book/10376/ and chapter 1 and 2 (desktop and m. hosts)"
+  date: null
+  tested: null
+- domain: "8book.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies are fetched from URLs built by per-novel obfuscated inline JS (variable names and constants change per novel); not reproducible without running site JS"
+  date: null
+  tested: null
+- domain: "8novel.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies are not in the HTML. They are fetched by obfuscated client-side JS (/js/read.js and inline scrambled $.get URL builder) that decodes the text in the browser; too complex for plain HTTP. Tested with curl only (book, chapter and read.js pages all 200)."
+  date: null
+  tested: null
+- domain: "99csw.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "bot wall: Cloudflare challenge; curl 403; headless chromium still challenged at 25s"
+  date: null
+  tested: null
+- domain: "aileen novel.online"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Cloudflare 403; search reports the site as offline"
+  date: null
+  tested: null
+- domain: "anyaru.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "Content could not be verified (homepage returns 200, /novels returns 404)"
+  date: null
+  tested: null
+- domain: "app.unifans.io"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Membership SPA: creator content (labs_knight) is shown only after login or registration; no public novel list. Tested 2026-12-09: curl_cffi gets the SPA shell; headless Chromium redirects /c/labs_knight to /login. Per-novel paywall not measured because it needs a registered account, which was not created."
+  date: null
+  tested: null
+- domain: "arcadia.jp"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the test environment (curl timed out after 40 s, 3 attempts each); not evaluated. Retry from another network before revisiting."
+  date: null
+  tested: null
+- domain: "b.faloo.com"
+  hosts: ["faloo.com"]
+  reason: "paywall"
+  disable_reason: "paid VIP chapters: only the first chapters are free, later ones return a login and VIP upgrade prompt; tested with curl_cffi scraper on home, novel 969757 (chapter 1 free, chapter 273 login/VIP prompt)"
+  date: null
+  tested: null
+- domain: "babelnovel.com"
+  hosts: ["api.babelnovel.com"]
+  reason: "paywall"
+  disable_reason: "Most chapters are locked behind bricks; about 1 percent readable anonymously"
+  date: null
+  tested: null
+- domain: "bacalightnovel.co"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge: native requests return 403 and the Playwright browser (headless and headful) never clears 'Just a moment...'."
+  date: null
+  tested: null
+- domain: "bcatranslation.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Mostly coin-locked. Per-novel free/total from the novel-page counter, 30 novels: 29 have about 21 to 24 free chapters each (24 of them under 10 percent free, e.g. let-the-sect-weep 21 of 1849, no-world-can-make-me-beg 21 of 285, sword-emperor-of-the-great 22 of 2238), and the-swordlit-wilds is 172 of 279 (62 percent). None reaches 80 percent free, so partial novels are not offered"
+  date: null
+  tested: null
+- domain: "bellerepository.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on chapter and home pages, curl_cffi 403. The WP REST API has no novel or chapter content. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "berrys cafe.jp"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Varnish 403 (error 54113) on every request, bare host answers 425 under curl_cffi; tested with curl, curl_cffi chrome and safari impersonation, and the real browser pane"
+  date: null
+  tested: null
+- domain: "betwixtedbutterfly.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "More than half of the chapters are locked, and locked ones redirect to the 'Last Chapter' page; partial novels are not offered"
+  date: null
+  tested: null
+- domain: "bilinovel.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "chapter bodies truncated server-side: every page ends with a cut paragraph and the marker 內容加載失敗！請刷新或更換瀏覽器, and the text between pages is missing (novel 2 chapter 110531 pages 1-4); reproduced with curl, curl_cffi chrome impersonation and the built-in browser pane; catalog and metadata are fine, not a bot wall"
+  date: null
+  tested: null
+- domain: "biqvgeu.cc"
+  hosts: []
+  reason: "other"
+  disable_reason: "Chapter list not located on book page (index 404); HTTP/2 connection drops under curl_cffi, needs HTTP/1.1. Not implemented."
+  date: null
+  tested: null
+- domain: "bloom tales.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Paywall: catalog 75 novels (anon Convex browse:browse, isDone). Of newest 2 chapters per novel, 45 of 147 free (30.6%). Sampled novel my-taming-skill...: ch1 open, ch46-48 locked (coin 4-5, timed release). Per-novel 80% not measurable: reader:getNovel returns null anonymously for 4 of 4 slugs, reader:listAllChapters 500s. Owner threshold (3 novels or 15 of 75 at >=80% free) not shown. Novel pages behind 18+ overlay. Tested 2026-12-09: curl_cffi scraper 200 (Cloudflare), headless browser 200 with 18+ overlay."
+  date: null
+  tested: null
+- domain: "book.sfacg.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most chapters are VIP-only; about 80 percent locked on sampled novels"
+  date: null
+  tested: null
+- domain: "bookgoodies.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Book deals/freebies blog, not a content host"
+  date: null
+  tested: null
+- domain: "bookpal.co.kr"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Platform shutdown: the public home API (POST https://api7.bookpal.co.kr/api/genre/novel_home) returns a banner titled '북팔 플랫폼 서비스 종료 안내' (Bookpal platform service termination notice), with an image dated 2026-07. book/chapter_list for a tested book id returns code 204 'stop_book'. The SPA is a client-side shell, and the JSON API is POST-only (GET returns 405). Bookpal's ranking_list and freeview endpoints returned empty or 400 'empty_no' for the bodies tried, so no free-chapter text was confirmed."
+  date: null
+  tested: null
+- domain: "bookrix.de"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "BookRix is now a subscription store (beat.no): the catalogue metadata is public, but full ebooks/audiobooks are only readable by logged-in subscribers in the app (/library, OAuth2 API), so no free chapter can be crawled."
+  date: null
+  tested: null
+- domain: "booktoki.net"
+  hosts: []
+  reason: "other"
+  disable_reason: "Reachable, but the content is mostly reposted or pirated web novels rather than original content. Excluded on the original-content criterion (copyright and legal risk)."
+  date: null
+  tested: null
+- domain: "bookwalker.com.tw"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "E-book store (Taiwan, Kadokawa): paid e-books; free content is limited to short samples. Purchase/login required for full chapter text."
+  date: null
+  tested: null
+- domain: "brunch.co.kr"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Requires login for most pages: the root redirects to the Kakao login."
+  date: null
+  tested: null
+- domain: "buntls.com"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Cloudflare Error 526 on https (origin SSL certificate invalid); http gives the origin default hosting page; no novel list reachable. Tested 2026-12-09 with curl_cffi and headless Chromium. No challenge page shown and nothing solved."
+  date: null
+  tested: null
+- domain: "cabaca.id"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cordova app backed by a DreamFactory API (jj.cabaca.id/api/v2). Database endpoints return 500 'could not find driver'; the data needs the embedded app key plus a session token. Tested with curl only."
+  date: null
+  tested: null
+- domain: "cangji.net"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "About 66% of chapters are password-protected behind JJWXC proof of purchase; no free account path; partial novels are not offered"
+  date: null
+  tested: null
+- domain: "celestia05.wordpress.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content: the /about/ page says the translations are based on MTL; intentionally excluded"
+  date: null
+  tested: null
+- domain: "centralnovel.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge (Turnstile) returns 403 to native requests and never clears in headless/headful Playwright."
+  date: null
+  tested: null
+- domain: "cherrymist.cafe"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies are glyph-ciphered (private-use codepoints, per-chapter seed) behind an anti-copy watermark layer; plain API text not available"
+  date: null
+  tested: null
+- domain: "ciweimao.com"
+  hosts: ["wap.ciweimao.com"]
+  reason: "blocked"
+  disable_reason: "Anonymous chapter pages redirect to an image CAPTCHA (/signup/man_machine_verify); native and headless-browser reads both fail."
+  date: null
+  tested: null
+- domain: "ciyuanji.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "VIP chapters require login and a coin (书币) top-up; some chapters redirect to /login, others are free so the lock cannot be detected reliably from the chapter list; tested with curl_cffi scraper on home and 5 chapter pages (2 free, 2 redirect to /login, 1 announcement)"
+  date: null
+  tested: null
+- domain: "convallariaslibrary.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "coralboutique.xyz"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Blocked 2026-12-09. curl_cffi with verify=True fails on TLS (certificate CA gap), so the host is only reachable with verify=False, which answers 200 with a 5584-byte obfuscated JS page titled Redirecting and no novel list. Playwright Chromium with ignore HTTPS errors stays on Redirecting with a 660-byte HTML shell and no content. No novel, catalog or chapter data reached, so the number of novels and the paywall share cannot be measured. Re-test with curl_cffi and browser after the gate changes."
+  date: null
+  tested: null
+- domain: "crazypanda712696579.wordpress.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "daotranslate.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Blocked 2026-12-09. Cloudflare answers 403 Just a moment to curl_cffi with verify=True and with verify=False. Playwright Chromium also stays on Performing security verification, a Turnstile check that does not clear in headless mode, so no novel list, catalog or chapter data was reachable and the novel count and paywall share cannot be measured. Not solved, per policy. Re-test with curl_cffi and browser."
+  date: null
+  tested: null
+- domain: "deimostranslations.wordpress.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "dndtranslation.blogspot.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "easternwordsmith.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on all tested URLs, home, chapter, wp-json and feed, curl_cffi 403. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "ebooklist.ir"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies are app-only: the NovelGuard plugin returns an access-denied page for every /novel/<slug>/<chapter>/ URL regardless of user agent, and the offline-chapter API requires an authenticated account. Metadata is public but there is no readable web chapter text."
+  date: null
+  tested: null
+- domain: "efpfanfic.net"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Fanfiction-only site, out of scope for original light novels"
+  date: null
+  tested: null
+- domain: "elibraryofcambodia.org"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "PDF-only, no readable chapters"
+  date: null
+  tested: null
+- domain: "estar.jp"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "No reliable listing: ranking/trend/finished pages carry no work ids in server-rendered HTML (only /page/promotion/popular_works exposes a few). Body text is in a devalue-encoded Nuxt payload with ruby markup and needs custom decoding."
+  date: null
+  tested: null
+- domain: "famtl.vercel.app"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Fam TL (Next.js app; data from famtlserver.vercel.app/api). Catalog and metadata are public (/api/book returned 200 with 8 Chinese web novels, /api/bookdata returned 200), but the chapter list endpoint /api/tl/novels/chapters returns 403 'Access denied' to a non-browser client. Tested 2026-12-09. Not bypassed."
+  date: null
+  tested: null
+- domain: "fanfic.es"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Fanfiction-only site, out of scope for original light novels"
+  date: null
+  tested: null
+- domain: "fanfiction.pl"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Fanfiction-only site, out of scope for original light novels"
+  date: null
+  tested: null
+- domain: "fanfictions.fr"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Fanfiction-only site, out of scope for original light novels"
+  date: null
+  tested: null
+- domain: "fanfiktion.de"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Fanfiction-only site, out of scope for original light novels"
+  date: null
+  tested: null
+- domain: "fanmtl.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "fanqienovel.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most chapters are locked; only about the first 10 of each novel are free"
+  date: null
+  tested: null
+- domain: "fenrirealm.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cap proof-of-work captcha gates every chapter body (Verifying access... in a real browser). Chapter SSR payload is an empty content_format 'locked' placeholder. The captcha is not solved."
+  date: null
+  tested: null
+- domain: "fictionlog.co"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare Turnstile interactive challenge on the whole site: native requests get HTTP 403 and headless Chromium never clears the challenge; no public API."
+  date: null
+  tested: null
+- domain: "flying lines.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Chapters 5 onward, 33 of 37 on the tested novel, are locked behind SP currency; their bodies come from a request signed with a key in the site script, which is not reproduced here"
+  date: null
+  tested: null
+- domain: "foxaholic.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare Turnstile blocks every request (HTTP 403 'Just a moment...') for this host; neither native curl_cffi nor a headless browser clears it."
+  date: null
+  tested: null
+- domain: "foxteller.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Blocked 2026-12-09. Cloudflare answers 403 Just a moment to curl_cffi with verify=True and with verify=False. Playwright Chromium also stays on Just a moment with a 403, so no novel list, catalog or chapter data was reachable and the novel count and paywall share cannot be measured. Not solved, per policy. Re-test with curl_cffi and browser."
+  date: null
+  tested: null
+- domain: "fujossy.jp"
+  hosts: []
+  reason: "other"
+  disable_reason: null
+  date: null
+  tested: null
+- domain: "genesistudio.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Original English fiction platform (not translations) with a private Next.js API; out of scope"
+  date: null
+  tested: null
+- domain: "global.novelpia.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "(Most chapters after the first few are coin-locked, so bodies are empty for most of the catalogue; too much paywalled content)"
+  date: null
+  tested: null
+- domain: "glucosetl.xyz"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Anubis proof-of-work bot wall: the home page (HTTP 200) serves the 'Making sure you're not a bot!' challenge (/.within.website/x/cmd/anubis/) instead of content. Tested 2026-12-09 with a plain client. Not bypassed."
+  date: null
+  tested: null
+- domain: "gooddreamer.id"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Paywalled: only the first 5 chapters of each novel are free"
+  date: null
+  tested: null
+- domain: "goodnovel.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Coin/paid unlock model; chapters are paywalled"
+  date: null
+  tested: null
+- domain: "guazitl.blogspot.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "No chapter text on the site, measured 2026-12-09: the Blogger feed lists 37 posts, each a novel info page (20-200 visible characters, title/author/tags/summary) linking to Patreon, Trakteer or KaryaKarsa for the chapters. 0 of 37 posts carry chapter text, so 0 free chapters; 3 novels sampled in full, and no MTL statement on them. Method: Blogger JSON feed (curl_cffi scraper, one list request) and full post pages for 3 novels. Below the 3-novel / 20% rule."
+  date: null
+  tested: null
+- domain: "hetushu.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "bot wall: Cloudflare managed challenge; curl 403; headless chromium still on 'Just a moment' at 25s"
+  date: null
+  tested: null
+- domain: "hongxiu.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Login and VIP-gated chapters; free chapter coverage insufficient. Not implemented."
+  date: null
+  tested: null
+- domain: "hostednovel.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge: scraper gets a 303 KB challenge page (200) and browser shows Just a moment..., not passed passively and not clicked. Earlier review: token gate, previews 350-590 words, token_cost 2-4, no API found. Tested 2026-12-09 (curl_cffi and headless browser)."
+  date: null
+  tested: null
+- domain: "hottruyen.vn"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable (HTTP 000/522/530) or Cloudflare-blocked from the research host"
+  date: null
+  tested: null
+- domain: "indolightnovel.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the research host (DNS/connection failure, HTTP 000)"
+  date: null
+  tested: null
+- domain: "inkitt.com"
+  hosts: []
+  reason: "other"
+  disable_reason: null
+  date: null
+  tested: null
+- domain: "inner child reads.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies are obfuscated: every paragraph in the .post-content block is private-use glyphs (U+E000 to U+F8FF, zero ASCII letters) with no readable text, on plain chapters as well as extras, so the translation cannot be read without a glyph map. Tested with curl_cffi on genius-mechanic chapters 99, 200, 353-2 and a-lunatic-says-he-loves-me chapter 1 and extra-3. The WordPress posts REST endpoint returns 404, so the chapter list comes from the novel page."
+  date: null
+  tested: null
+- domain: "jaybrooke0.wordpress.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "jjwxc.net"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most chapters are VIP-only; about 85 percent locked on sampled novels"
+  date: null
+  tested: null
+- domain: "jnovels.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Every volume download link goes through an external shortener (charexempire.com / enagato.com / zshort.net) gated by a Cloudflare Turnstile challenge; the EPUB URL is never issued to a non-interactive client."
+  date: null
+  tested: null
+- domain: "joara.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Client-side SPA (same shell for every route). The API at api.joara.com needs signed app requests; the bundled web key is rejected from outside the app. Not workable as a static source."
+  date: null
+  tested: null
+- domain: "justlightnovels.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge on every URL: home, robots.txt, sitemap, wp-json and novel pages with curl_cffi scraper; headless Chromium also stuck on Just a moment; no readable chapter HTML verified"
+  date: null
+  tested: null
+- domain: "katreadingcafe.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "More than half of the chapters are paywalled or locked; partial novels are not offered"
+  date: null
+  tested: null
+- domain: "kawebook.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "chapter text is glyph-remapped via custom web fonts (cs_prajad1/cs_prajad2), so raw HTML characters are not the real Thai text; paid chapters gated by coin/heart payment modals. Tested with curl (server-rendered, no bot wall)"
+  date: null
+  tested: null
+- domain: "kbm.id"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Cloudflare-fronted; detail URL tokens are client-side encrypted with crypto-js; chapter bodies are behind a coin paywall. Tested with curl only, not in a real browser."
+  date: null
+  tested: null
+- domain: "kinokura.wordpress.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "kisahnovel.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the research host (DNS/connection failure, HTTP 000)"
+  date: null
+  tested: null
+- domain: "kitenovel.com"
+  hosts: []
+  reason: "mirror"
+  disable_reason: "Mirror of WebNovel: chapter bodies carry WebNovel markers, a copyright line and [New Text Published] headings, already covered by webnovel.py, and the novel and chapter list API returns 401 without the frontend-embedded token."
+  date: null
+  tested: null
+- domain: "kkaebi.io"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Guests can read only the first 5 episodes; over 90 percent of each novel is coin-locked"
+  date: null
+  tested: null
+- domain: "kscans.xyz"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "lightnovel.app"
+  hosts: []
+  reason: "other"
+  disable_reason: "Chinese-language Vue SPA; out of scope for the English group"
+  date: null
+  tested: null
+- domain: "lightnovel.de"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Commercial German publisher and shop (TOKYOPOP DE). Chapter previews are page images on fliphtml5, with no free chapter text. Tested with curl only."
+  date: null
+  tested: null
+- domain: "lightnovelfr.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Every request redirects to a JavaScript challenge (JWT token in the URL). Needs JavaScript execution before any content is reachable."
+  date: null
+  tested: null
+- domain: "lightnovelstranslations.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most chapters are VIP-locked; about 70 percent locked on sampled novels"
+  date: null
+  tested: null
+- domain: "lightnovelworld.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge (HTTP 403 'Just a moment'); not reachable with plain HTTP"
+  date: null
+  tested: null
+- domain: "ln.hako.vn"
+  hosts: ["docln.net"]
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on ln.hako.vn and docln.net; scraper gets 403, browser stuck"
+  date: null
+  tested: null
+- domain: "lnmtl.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "lorenovels.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Chapters after the free preview, about 65 of 81 on the tested novel, require a logged-in Premium membership; anonymous fetch returns a login prompt"
+  date: null
+  tested: null
+- domain: "lunarx.to"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter text and EPUB volumes are AES-encrypted with rotating server-issued keys (custom DRM) and the plain content API serves honeypot placeholders, so content cannot be downloaded."
+  date: null
+  tested: null
+- domain: "m.webnovel.com"
+  hosts: ["webnovel.com"]
+  reason: "paywall"
+  disable_reason: "Most chapters are locked behind coins or a pass; about 75 percent locked on sampled novels"
+  date: null
+  tested: null
+- domain: "machineslicedbread.xyz"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content, per the site's About page (\"I do MTL\") - intentionally excluded"
+  date: null
+  tested: null
+- domain: "maho.jp"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Next.js app. /ranking returns 200, but novel ranking and list data come from a client-side API that was not identified."
+  date: null
+  tested: null
+- domain: "masiro.me"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge on every request (cf-mitigated: challenge) and login required for bodies (/admin/auth/login); tested with curl, curl_cffi chrome and safari impersonation, and the real browser pane where the challenge page stayed on 'Performing security verification'"
+  date: null
+  tested: null
+- domain: "meionovel.id"
+  hosts: ["meionovels.com"]
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge (cf-mitigated: challenge) blocks this host; fails in curl_cffi and headless Playwright. Needs a residential proxy."
+  date: null
+  tested: null
+- domain: "metruyenchu.com.vn"
+  hosts: ["metruyenchuvn.com"]
+  reason: "mtl"
+  disable_reason: "(Machine-translated (MTL) content — extremely low quality, intentionally excluded)"
+  date: null
+  tested: null
+- domain: "midnightsnacktranslations.wordpress.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "mijiashu.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable (no response from host)."
+  date: null
+  tested: null
+- domain: "mitemin.net"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Primarily an illustration-sharing site. Its text is mostly user blogs (userpageblog, blog.mitemin.net), which are not novel series with chapter lists. There is no novel-catalogue structure to crawl, so it does not fit the novel-source model."
+  date: null
+  tested: null
+- domain: "momotranslations.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on all tested URLs, home, chapter, wp-json and feed, curl_cffi 403. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "monogatary.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Interactive story-game platform ('みんなで遊べるストーリーエンタテインメント'). The root returns a 200 React shell with no server-rendered story text or novel links. Chapter content is served by a client-side API that was not reverse-engineered, and the platform is a choose-your-path format that does not map onto linear chapters."
+  date: null
+  tested: null
+- domain: "motokare.xyz"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "JS cookie gate: https://motokare.xyz/ returns a 200 shell with only \"Redirecting...\" (0 chars of content). curl_cffi fails the TLS check (CertificateVerifyError: unable to get local issuer cert). A headless browser loads the same shell and then makes no further request in 20 s, so the gate does not pass on its own; no content is reachable. Tested 2026-12-09 with curl_cffi and a headless browser; nothing was clicked or solved."
+  date: null
+  tested: null
+- domain: "mtlarabic.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "mtlbooks.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "mugexnovels.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "More than half of the chapters are paywalled or locked; partial novels are not offered"
+  date: null
+  tested: null
+- domain: "munpia.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies require login, free episodes included: anonymous POST /api/v1/pc/novel-detail/{novelId}/entries/{entryId}/content returns 400 A002_19006 '로그인 후 이용해주세요', which means please log in. Account sign-up needs Korean phone identity verification, 휴대폰 본인 인증, at nssl.munpia.com/registerNewMember, with CI/DI and a Korean mobile number, so no test account can be created here. Free-list, metadata and chapter lists stay public, but no chapter text is readable without an account."
+  date: null
+  tested: null
+- domain: "myanbooklibrary.blogspot.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "PDF-only, no readable chapters"
+  date: null
+  tested: null
+- domain: "mydramanovel.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "n.ziyouz.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "n.ziyouz.com only serves works as downloadable PDF or MP3 files (Phoca Download); there is no readable web chapter text to crawl."
+  date: null
+  tested: null
+- domain: "ncs69.blogspot.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "neopage.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Server-rendered chapter pages hold only a ~200 char preview; full text comes from /v1/book/chapter/content with a client-signed sn token and a protobuf body (protos/chapter.proto). Tested in curl_cffi and a real browser"
+  date: null
+  tested: null
+- domain: "neverlandtls.wordpress.com"
+  hosts: ["neverlandtls.com"]
+  reason: "dead"
+  disable_reason: "Site moved: every post on neverlandtls.wordpress.com says \"The novel has been migrated to a new website\" (WP.com API, 19 of the 20 newest posts mention the migration; 95 posts total). The new host neverlandtls.com and www.neverlandtls.com do not resolve (curl: \"Could not resolve host\"; getent hosts: empty). Tested 2026-12-09 with curl_cffi and a headless browser: both fail at DNS. Re-check if the new domain comes back."
+  date: null
+  tested: null
+- domain: "nextnovels.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Download-only aggregator: files are TeraBox share links (JS/login gated, often MTL); no readable chapters or direct EPUB/PDF URLs."
+  date: null
+  tested: null
+- domain: "noicetranslations.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Mostly coin-locked: 1652 of 2254 chapter rows locked (73 percent) across 30 sampled novels; none of 30 novels is fully free or at least 80 percent free"
+  date: null
+  tested: null
+- domain: "northbladetl.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies blocked: native requests hit Cloudflare's JS challenge (403), and though Playwright clears it the site renders 'Automated access detected.' via its anti-bot check; prose is behind a session/IP-bound /api/get-token. (Do not use the MTL mirror mtl.northbladetl.com.)"
+  date: null
+  tested: null
+- domain: "novel land.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Author-enabled AI protection scrambles episode text and asks collectors to stop"
+  date: null
+  tested: null
+- domain: "novel.fc2.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "novel.fc2.com answers HTTP 403 with a Cloudflare challenge (server 'cloudflare', cf-mitigated) to plain curl, so the novel pages cannot be fetched over static HTTP. The fc2.com root responds normally. Tested with curl only; a real browser session was not tried, so the decision is provisional."
+  date: null
+  tested: null
+- domain: "novel4up.com"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Domain now serves gambling/affiliate spam; original site gone"
+  date: null
+  tested: null
+- domain: "novelabo.net"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the test environment (curl timed out after 40 s, 3 attempts each); not evaluated. Retry from another network before revisiting."
+  date: null
+  tested: null
+- domain: "novelaenespanol.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated: every chapter credits the translation to Artificial_Intelligence"
+  date: null
+  tested: null
+- domain: "novelasligeras.net"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge (HTTP 403 'Just a moment...') on every path, including the WordPress REST API. Native curl_cffi cannot clear it and headless Chromium stays on the challenge, so it needs a residential proxy / solving service."
+  date: null
+  tested: null
+- domain: "novelasmtl.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "novelba.com"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Service ended on 2026-10-30; every page returns the shutdown notice"
+  date: null
+  tested: null
+- domain: "novelcat.net"
+  hosts: []
+  reason: "dead"
+  disable_reason: "novelcat.net returns Cloudflare 403 to curl (browser not tested); novelcat.com is a placeholder page, so it is dead"
+  date: null
+  tested: null
+- domain: "noveldex.io"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Reader content is DRM-gated: /api/chapters/content returns 401 to guests and the browser decrypts AES-GCM fragments behind an interactive-auth / behaviour trust-score gate. robots.txt disallows /api/ and ai.txt/llms.txt forbid automated extraction."
+  date: null
+  tested: null
+- domain: "noveldrama.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Redirect loop to a JS challenge page"
+  date: null
+  tested: null
+- domain: "novelfr.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "WordPress site with no novel content yet: the only post is the default 'Hello world!' post. Re-check later."
+  date: null
+  tested: null
+- domain: "novelfrance.fr"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Free French reader (Next.js, JSON at /api/novels and /api/novels/{slug}). Disabled for now: the API exposes no chapter list, the chapter index is only partially server-rendered, and about 734 novels are mass-imported with translatorName null. Chapter 1 credits a human team (WeTried), but MTL status is unverified, so it stays disabled until reviewed."
+  date: null
+  tested: null
+- domain: "novelgo.id"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare 'Just a moment...' 403 on the root and HTTP probe; also blocked in headless chromium 25s"
+  date: null
+  tested: null
+- domain: "novelhall.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge (HTTP 403 'Just a moment'); not reachable with plain HTTP"
+  date: null
+  tested: null
+- domain: "novelingua.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "MTL/unverified provenance: operated by AL_Squad at 17-18 chapters/day across 20+ series with no named human translators and visible edited-MTL artifacts; human translation could not be confirmed."
+  date: null
+  tested: null
+- domain: "novelku.id"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the research host (DNS/connection failure, HTTP 000)"
+  date: null
+  tested: null
+- domain: "novellive.app"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge page (403) via scraper; not checked in a browser"
+  date: null
+  tested: null
+- domain: "novelmtl.app"
+  hosts: ["novelmtl.com"]
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "novelmultiverse.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "JS 'Loading...' shell with no discoverable endpoints"
+  date: null
+  tested: null
+- domain: "noveloku.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Site lists novels but has no chapters at all"
+  date: null
+  tested: null
+- domain: "novelpia.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most episodes require a paid membership; only about the first 10 are free"
+  date: null
+  tested: null
+- domain: "novelping.com"
+  hosts: ["novelarrow.com"]
+  reason: "paywall"
+  disable_reason: "Most chapters are tier-locked; about 90 percent behind coins on sampled novels"
+  date: null
+  tested: null
+- domain: "novelplus.my"
+  hosts: ["novelplus.com"]
+  reason: "blocked"
+  disable_reason: "Domain unreachable from the research host; freemium app plus web reader with a paid ad-free tier; no open catalogue or chapter endpoint verified"
+  date: null
+  tested: null
+- domain: "novels108.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "bot wall: Cloudflare challenge; curl 403; headless chromium still challenged at 25s"
+  date: null
+  tested: null
+- domain: "novelsnet.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Wix marketing blog; no novel content verified"
+  date: null
+  tested: null
+- domain: "novelterjemahan.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the research host (DNS/connection failure, HTTP 000)"
+  date: null
+  tested: null
+- domain: "noveltoon.mobi"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Chapter bodies are no longer served to anonymous readers and chapters are truncated from episode 6"
+  date: null
+  tested: null
+- domain: "noveltr.com"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Domain repurposed: noveltr.com is now a German travel blog; the former /series/ pages return 404 and no mirror (noveltr.net, etc.) resolves. Original Turkish novel site is offline."
+  date: null
+  tested: null
+- domain: "novelturk.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies require a Cloudflare Turnstile token on every request"
+  date: null
+  tested: null
+- domain: "novelupdates.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Directory/aggregator, not a content host (HTTP 403 to plain HTTP)"
+  date: null
+  tested: null
+- domain: "novelyra.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge (HTTP 403 'Just a moment'); not reachable with plain HTTP; also blocked in headless chromium 25s"
+  date: null
+  tested: null
+- domain: "novema.jp"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Varnish 403 (error 54113) on every request, no challenge page to solve; tested with curl, curl_cffi chrome and safari impersonation, and the real browser pane"
+  date: null
+  tested: null
+- domain: "nulltranslation.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies are encrypted: the chapter page ships the text as a base64 binary RSC chunk at about 7.99 bits per byte, and the unlock API /api/chapter/unlocked/chapter/<id> answers 401 without a site session; catalog and chapter lists are readable but no body can be read"
+  date: null
+  tested: null
+- domain: "nunubook.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most chapters are VIP-only; about 80 percent locked on sampled novels"
+  date: null
+  tested: null
+- domain: "oceanofepub.net"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Every download link goes through an external shortener (charexempire.com / enagato.com / zshort.net) gated by a Cloudflare Turnstile challenge; the EPUB URL is never issued to a non-interactive client."
+  date: null
+  tested: null
+- domain: "omofictions.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Mostly paywalled: 97.3% of chapters are locked and paid on 12 series, 1154 chapters, measured anonymously via /api/v1/books/{id}; only about 3 chapters per series are free. Logged in with a free account the share is the same: 3 free chapters per series, the rest must be bought with ducats, checked on 3 popular series."
+  date: null
+  tested: null
+- domain: "ookbee.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "commercial e-book store: only trial excerpts ('ทดลองอ่าน') are free, full text requires purchase or the app. Tested with curl (Next.js SSR; /api/public/novel endpoints not usable)"
+  date: null
+  tested: null
+- domain: "otakuscrolls.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded. Evidence: https://otakuscrolls.com/about-us says \"we're dedicated to bringing you the finest translated light novels using cutting-edge Machine Translation (MTL) technology\". Tested 2026-12-09: the JSON API (otakuscrolls-backend.onrender.com/api/v1/novels/get-novels, api-key from the public bundle) returns 14 novels with open chapter bodies, so the block is the MTL policy, not access. Checked with curl_cffi and a headless browser."
+  date: null
+  tested: null
+- domain: "page.kakao.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Mostly paid and ticket-based. /main/novel and the API return 403 from outside the app; free-wait chapters need app-level requests."
+  date: null
+  tested: null
+- domain: "peachpitting.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Mostly password-protected: about 89 percent of sampled chapters are locked, 320 of 360 across 10 novels; partial novels are not offered"
+  date: null
+  tested: null
+- domain: "peachtea.agency"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "STUB re-checked 2026-12-09. Blocker: encrypted API behind a client gate. /api/front/books/{id}/toc returns 404 'Header Data Not Found' to curl_cffi with and without Referer, Origin and x-request-times headers; POST /api/auth/anonymous also fails. The bundle decrypts the TOC client-side with a constant key and expects Bearer, x-request-timestamp and x-request-id headers. Headless Chromium shows a timed 'Adult Content Warning' step before any chapter data. Paywall not measurable: no chapter list was reachable (sitemap lists about 66 book URLs)."
+  date: null
+  tested: null
+- domain: "pearlandreef.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on chapter and home pages, curl_cffi 403. The RSS feed lists chapters but has only excerpts, so no bodies. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "peonynoveltl.blogspot.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "pink grapes.blogspot.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "pomelopup.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated content: the translator says on the home page they are editing MTL drafts as they read, intentionally excluded"
+  date: null
+  tested: null
+- domain: "postype.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Creator platform mixing paid and free posts. No stable public novel listing; series pages are platform guides and post content is client-rendered."
+  date: null
+  tested: null
+- domain: "pratilipi.com"
+  hosts: ["hindi.pratilipi.com"]
+  reason: "other"
+  disable_reason: null
+  date: null
+  tested: null
+- domain: "purrfiction.io"
+  hosts: ["neovel.io"]
+  reason: "blocked"
+  disable_reason: "JavaScript-only SPA; static HTML has no novel data, backing API not investigated"
+  date: null
+  tested: null
+- domain: "qidian.com"
+  hosts: ["read.qidian.com"]
+  reason: "paywall"
+  disable_reason: "HTTP 202 empty response (bot detection) on qidian.com and read.qidian.com; most chapters paywalled."
+  date: null
+  tested: null
+- domain: "qinkan.net"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "(Site serves whole-book TXT/EPUB/MOBI files only, no per-chapter pages; splitting the TXT by 第X章 headings is unreliable: tested on 11 books, with gaps, duplicate numbers, volume markers mixed in, no headings in some, and GBK-unmappable characters; tested with plain HTTP only, no browser)"
+  date: null
+  tested: null
+- domain: "qiufengshuwu.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Search (/s.html) and rank pages (/top/allvisit_N/) return HTTP 403 to the crawler scraper (curl_cffi chrome impersonation); not tested in a real browser. Retested 2026-10"
+  date: null
+  tested: null
+- domain: "quykiep.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter list is gated behind a per-visitor verification code (a 'download code' fetched from be-traffic.truyenchuhay.org and entered in a modal) before any chapter is listed. Chapter entries have no href and no open API route was found, so the chapter bodies are not reachable over plain HTTP."
+  date: null
+  tested: null
+- domain: "racoochoco.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "rainylotus.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Paywall re-checked 2026-12-07 over the full catalog (83 novels, 9,162 chapters via the azurechronicles chapter API): 1,718 chapters (18.8 percent) are free. No novel reaches 80 percent free (0 of 83 fully free, 0 with zero free); 33 novels are at least 20 percent free and 5 at least 50 percent (max 66 percent, 112 of 170). Locked chapters are coin-gated and their bodies return 403 to anonymous readers, so a live parser would be partial on every novel."
+  date: null
+  tested: null
+- domain: "ranobes.top"
+  hosts: ["ranobes.net"]
+  reason: "blocked"
+  disable_reason: "Cloudflare security check on every page, still unresolved in a real browser after an 8 second wait; not solved"
+  date: null
+  tested: null
+- domain: "raysvault.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Paywalled: 12 of 13 novels end in a Patreon-only tail. The first locked chapter sits at 16 to 57 percent of each novel (bisected on the REST bodies), so most of each novel is locked. Only long-live-summons is fully free; the locked body reads 'This chapter is for patrons only'."
+  date: null
+  tested: null
+- domain: "readawrite.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter text is an encrypted .raw payload rendered through a per-novel font substitution (PUA codepoints); DRM, not crawler-readable."
+  date: null
+  tested: null
+- domain: "readhive.org"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "readingruoye.blogspot.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — every novel index states AI-assisted and edited English, intentionally excluded"
+  date: null
+  tested: null
+- domain: "readmoo.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "E-book store (Taiwan): book bodies are paid; only short free samples exist. Login/purchase required for full chapters."
+  date: null
+  tested: null
+- domain: "readnovelmtl.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "readwn.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Now serves Wuxia Box (same catalog as wuxiabox.py): machine-translated (MTL) content, intentionally excluded"
+  date: null
+  tested: null
+- domain: "rekhta.org"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Rekhta's ebook reader requires registration/captcha after a few free pages; anonymous page text requests return empty content."
+  date: null
+  tested: null
+- domain: "requiemtls.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "ridibooks.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Paid platform, mostly purchase-gated text. Plain curl returns 403 with 'cf-mitigated: challenge' (Cloudflare JS challenge) on the root and the novel pages, so static HTTP scraping is blocked. novel.ridibooks.com did not connect (curl 000). Tested with curl only; a real browser session was not tried, so the decision is provisional."
+  date: null
+  tested: null
+- domain: "roman farsi.ir"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Full novel text is only available as a PDF/EPUB download, and the download is gated behind a site membership; there are no free chapter pages to crawl."
+  date: null
+  tested: null
+- domain: "sakhyulations.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "sakuranovel.id"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge: native requests return 403 and the Playwright browser (headless and headful) never clears 'Just a moment...'."
+  date: null
+  tested: null
+- domain: "sangtacviet.vip"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter list is loaded by JS and returns empty without a browser session; chapter text is AES-encrypted client-side; login/Cloudflare flow. Not workable with plain HTTP"
+  date: null
+  tested: null
+- domain: "scrollerspub.com"
+  hosts: []
+  reason: "mirror"
+  disable_reason: "Mirror aggregator of lightnovelpub.org / chikari.moe / novelfull.net (already covered by chikari.py and novelfull.py) with LLM-rewritten synopses"
+  date: null
+  tested: null
+- domain: "series.naver.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Body text is not in the HTML: reading goes through launchViewer and the nstore viewer. Free episodes need a login-gated ticket action; the sampled title was paid."
+  date: null
+  tested: null
+- domain: "shallotnoodle.wordpress.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "sharramycats.wordpress.com"
+  hosts: ["sharramycats.wpcomstaging.com"]
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "shuhaige.net"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable (no response from host)."
+  date: null
+  tested: null
+- domain: "shumilou.net"
+  hosts: []
+  reason: "dead"
+  disable_reason: "(Domain parked and for sale: every path, incl. search/book/chapter/sitemap, returns the same 4 KB domain-sale page. Tested with curl_cffi browser impersonation (chrome) on 2026-10-14; no catalog or chapter content exists.)"
+  date: null
+  tested: null
+- domain: "shynovels.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on all tested URLs, home, chapter, wp-json and feed, curl_cffi 403. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "silkscrolls.wordpress.com"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Site moved to ravenarchives.com (checked 2026-12-09): every novel here is continued there with more chapters. Use the ravenarchives source."
+  date: null
+  tested: null
+- domain: "sinhalaebooks.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "PDF download links only (scanned novels hosted off-site, e.g. MediaFire); no readable chapter text."
+  date: null
+  tested: null
+- domain: "skydemonorder.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge (HTTP 403 'Just a moment'); not reachable with plain HTTP"
+  date: null
+  tested: null
+- domain: "skynovelvault.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Paywall, measured 2026-12-09: 60 novels in the WP categories API. 0 of 44 measured novels are >=80% free (site's own 'Free up to Ch. N' marker: 200 chapters free on most, 31-200 on the rest; free share about 5-69%). The 16 largest novels (over 1,221 chapters) were not measured; with a free boundary never above 200 chapters they cannot reach 80%. Below the 3-novel / 20% rule. Method: curl_cffi (scraper) on category list pages and the WP REST categories API; wp-json posts returns 403 'Please read chapters on the website'. Headless-browser check not run."
+  date: null
+  tested: null
+- domain: "sonicmtl.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "souzoukai.home.blog"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "speeddrivezone.web.id"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content: chapters show machine-output signatures (Foolish Game of the Gods ch. 322) and the site has no disclosure - intentionally excluded"
+  date: null
+  tested: null
+- domain: "spiritfanfiction.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Fanfiction-only site, out of scope for original light novels"
+  date: null
+  tested: null
+- domain: "sstruyen.vn"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare 403 (DNS points to prohibited IP) via scraper; not checked in a browser"
+  date: null
+  tested: null
+- domain: "storiesecho.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Mostly coin-locked: 318 of 499 chapter rows locked (64 percent) across 30 sampled novels; only 1 of 30 novels is fully free and 1 of 30 is at least 80 percent free"
+  date: null
+  tested: null
+- domain: "storylog.co"
+  hosts: ["storyloggroup.com"]
+  reason: "blocked"
+  disable_reason: "Cloudflare managed challenge on every request; curl 403, and a real browser is also stuck on 'Just a moment...' after ~8s (not resolved passively). Also blocked in a real browser"
+  date: null
+  tested: null
+- domain: "storyseedling.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Glyph-obfuscated bodies (cls spans, CJK radicals) decoded client-side. Turnstile captcha on chapters 150 and later. Free share 52-77 percent of sampled series."
+  date: null
+  tested: null
+- domain: "suzurantranslations.wordpress.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "sylver135.wordpress.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "syosetu.org"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare JS challenge on every path; not solvable from the crawler host with curl_cffi or Playwright (no cf_clearance issued)."
+  date: null
+  tested: null
+- domain: "tadu.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Only the first 30 chapters of each novel are readable anonymously; later chapters are ~200 char previews (code kept working for those 30)"
+  date: null
+  tested: null
+- domain: "tangerinearchive.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on chapter and home pages, curl_cffi 403. The WP REST API has only 3 announcement posts and no novel or chapter content. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "tapas.io"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most episodes are locked behind Wait-Until-Free or coins; only about 2 percent are free"
+  date: null
+  tested: null
+- domain: "tapread.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Monetised coin model (paywalled chapters); book-list route not verified"
+  date: null
+  tested: null
+- domain: "telling.asia"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the test environment (curl timed out after 40 s, 3 attempts each); not evaluated. Retry from another network before revisiting."
+  date: null
+  tested: null
+- domain: "telugubooks.in"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Shopify bookstore selling printed books and downloadable ebooks/PDFs; no anonymously readable chapter text in HTML."
+  date: null
+  tested: null
+- domain: "tinytranslation.xyz"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content, intentionally excluded: the site describes its own translations as machine translations"
+  date: null
+  tested: null
+- domain: "tiramisutl.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "topwebfiction.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Directory of original English web fiction, not translations"
+  date: null
+  tested: null
+- domain: "truyen.free.fr"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable (HTTP 000/522/530) or Cloudflare-blocked from the research host"
+  date: null
+  tested: null
+- domain: "truyen.tangthuvien.vn"
+  hosts: ["tangthuvien.vn"]
+  reason: "blocked"
+  disable_reason: "Unreachable (HTTP 000/522/530) or Cloudflare-blocked from the research host"
+  date: null
+  tested: null
+- domain: "truyen.vn"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable (HTTP 000/522/530) or Cloudflare-blocked from the research host"
+  date: null
+  tested: null
+- domain: "truyenchu.vn"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable (HTTP 000/522/530) or Cloudflare-blocked from the research host"
+  date: null
+  tested: null
+- domain: "truyencv.com"
+  hosts: []
+  reason: "dead"
+  disable_reason: "Site permanently closed on 2026-02-10; every URL serves only a goodbye page (the successor host is also gone)."
+  date: null
+  tested: null
+- domain: "truyendich.vn"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "(Likely machine/LLM-translated from Han-Viet 'convert' text — leftover LLM prompts found in synopses; MTL intentionally excluded)"
+  date: null
+  tested: null
+- domain: "truyenfull.live"
+  hosts: ["truyenfull.vn", "truyenfull.vision"]
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "truyenmoi.vn"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable (HTTP 000/522/530) or Cloudflare-blocked from the research host"
+  date: null
+  tested: null
+- domain: "ttkan.co"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "bot wall: custom gatekeeper challenge; curl 403; headless chromium still on verification at 25s"
+  date: null
+  tested: null
+- domain: "tunovelaligera.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare bot challenge (HTTP 403 'Just a moment...') on every path. Needs a browser or solving service that can clear the challenge."
+  date: null
+  tested: null
+- domain: "tunwalai.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare interactive challenge (Turnstile): native requests get HTTP 403 and headless Chromium never clears the challenge; no public API."
+  date: null
+  tested: null
+- domain: "tuoverse.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "no chapter-level reader: /novel/<id>/chapter-N.html is page N of the whole book (fixed ~4000-char slices, '第N页', 50 pages for 画江湖之帝姬（gl）), chapter breaks exist only as in-text 第X章 headings that cross page boundaries. Tested with curl only (no bot wall): home, /novel/03194f2b/, chapter-1..chapter-50; /search/?q=江湖 returned no novel links. Stitching pages into chapters is a possible follow-up."
+  date: null
+  tested: null
+- domain: "ushwood.ru"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "WordPress blog of update notices; per-chapter layout not mapped"
+  date: null
+  tested: null
+- domain: "vampiramtl.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content, per the site's About page (\"translating novels using MTL\") - intentionally excluded"
+  date: null
+  tested: null
+- domain: "vanishintofiction.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on chapter and home pages, curl_cffi 403. The WP REST API exposes no novel or chapter content, one post only. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "volarenovels.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "React SPA with no discoverable public API; needs a browser"
+  date: null
+  tested: null
+- domain: "vtruyen.vn"
+  hosts: []
+  reason: "other"
+  disable_reason: null
+  date: null
+  tested: null
+- domain: "vynovel.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Unreachable from the research host (DNS/connection failure, HTTP 000)"
+  date: null
+  tested: null
+- domain: "watashiwasugoidesu.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare challenge on all tested URLs, home, chapter, wp-json and feed, curl_cffi 403. Headless Chromium stays on the challenge page."
+  date: null
+  tested: null
+- domain: "webnovel.com.tr"
+  hosts: []
+  reason: "other"
+  disable_reason: "Returns an empty 114-byte body; no content verified"
+  date: null
+  tested: null
+- domain: "webnovelpub.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Home and novel pages are a ~480-byte JS loading shell (no challenge redirect any more); the data API was not located. Retested through the crawler scraper 2026-10"
+  date: null
+  tested: null
+- domain: "wetriedtls.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Only the first 21 of 41 chapters are free; the rest are premium behind a coin cost, so a crawl would be a partial novel."
+  date: null
+  tested: null
+- domain: "wuxia.city"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "wuxiabox.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
+  date: null
+  tested: null
+- domain: "wuxiaspot.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded. Bulk catalog of Chinese web novels with no translator credits, updated every few minutes; chapters show MT tells (inconsistent name renderings, pronoun and kinship errors)."
+  date: null
+  tested: null
+- domain: "xbiquge.so"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Blocked (403) by anti-bot protection; not workable."
+  date: null
+  tested: null
+- domain: "xianhuatales.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "STUB re-checked 2026-12-09. Blocker: Cloudflare challenge. curl_cffi gets HTTP 403 with the 'Just a moment' interstitial (5,526 bytes) on /, /novels and /novels/. Headless Chromium returned HTTP 429 on three attempts over about 8 minutes, so the passive check could not complete and no paywall count was made today. The earlier guest-sample login wall (5 free chapters per novel, 428 of 12,748 chapter rows, 3.4 percent) was not reproduced today and is not relied on here."
+  date: null
+  tested: null
+- domain: "xsbiquge.la"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "403 Forbidden 'The region has been denied' on every path (IP/region block, not a challenge); tested with curl, curl_cffi chrome and safari impersonation, and the real browser pane"
+  date: null
+  tested: null
+- domain: "xtraordinarytl.com"
+  hosts: []
+  reason: "other"
+  disable_reason: "No comment."
+  date: null
+  tested: null
+- domain: "yomu.com.br"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Cloudflare-fronted Next.js app: curl gets 403, curl_cffi chrome impersonation gets 200 on the home page, but no novel API is exposed in the public JS bundles (only /api/stats and /api/settings/ads), and chapter bodies are not reachable without reversing app internals. Premium tier present. Revisit if a novel endpoint appears."
+  date: null
+  tested: null
+- domain: "yoru.world"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Coin-locked freemium: sampled novels are 20 to 25 percent free (story 50: 8 of 40 chapters free; story 60: 19 of 75), the rest cost 10 coins each, and no sampled novel reaches 80 percent free. The platform advertises AI Translations and the reader sits behind an 18+ overlay, so chapter text was not read and MTL status is unverified. Measured 2026-12-07 in headless Chromium."
+  date: null
+  tested: null
+- domain: "yourhiddenpoem.blogspot.com"
+  hosts: []
+  reason: "mtl"
+  disable_reason: "Fan machine-translated content: the disclaimer says all works are fan MTL, not the official version; intentionally excluded"
+  date: null
+  tested: null
+- domain: "yousuu.com"
+  hosts: []
+  reason: "not_novel"
+  disable_reason: "Unreachable and not a content host (review site)."
+  date: null
+  tested: null
+- domain: "zenithtls.com"
+  hosts: []
+  reason: "blocked"
+  disable_reason: "Chapter bodies are sealed ciphertext: the chapter page RSC payload carries sealedContent with v s iv and d fields, and the text is only decrypted client-side. Free chapters exist (price 0, e.g. chapter 43) but no plain text is served. Catalog 105 novels from /api/novels totalDocs; per-novel free and locked split not measured. Tested with curl_cffi on 2026-12-07."
+  date: null
+  tested: null
+- domain: "zongheng.com"
+  hosts: []
+  reason: "paywall"
+  disable_reason: "Most chapters are VIP-only; over 90 percent locked on sampled novels"
+  date: null
+  tested: null

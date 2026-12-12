@@ -25,9 +25,28 @@ The pane blocks cross-origin requests, so the site at `lncrawler.test` cannot re
 Run them inside the running API container (Django test runner, Postgres):
 
 ```bash
-docker exec lncrawler-api-1 python manage.py test lncrawler_api auth_app --parallel 8 --keepdb
+docker exec lncrawler-api-1 python manage.py test lncrawler_api auth_app --parallel 4 --keepdb
 ```
 
-- Takes ~15–20s. `--keepdb` reuses the test database between runs. New migrations are still applied; drop it after editing or deleting an existing migration, or if the schema looks stale.
+- Set `API_MEM_LIMIT=2g` in `.env` on a dev box: the api container's §12.2 budget (1 GB) cannot
+  hold the parallel test suite. Even at 2 GB use `--parallel 4`, not 8: eight workers get
+  OOM-killed (`oom_kill` in the container), and Django then respawns a worker whose
+  `test_lncrawler_N` clone was never created, so the run dies as `_init_worker failed` /
+  `database test_lncrawler_9 does not exist`. Four workers run the whole suite (~1871 tests) in
+  ~85 s.
+- A crashed `--parallel` run leaves its `test_lncrawler_N` clones half-migrated and the next run
+  reuses them verbatim: drop `test_lncrawler*` before trusting (or debugging) the run after a
+  crash. A *failing* test still crashes the runner itself (no `tblib`), so use `--parallel 1`
+  to see which one.
+- ~85 s for the full suite. `--keepdb` reuses the test database between runs. New migrations are still applied; drop it after editing or deleting an existing migration, or if the schema looks stale.
 - To run a subset, pass a dotted label instead of the apps, e.g. `lncrawler_api.tests.test_tags`.
 - Add `--durations 20` to list the slowest tests.
+- After adding or reordering a migration, drop the test databases before a
+  `--parallel --keepdb` run: the workers reuse clones whose schema is frozen when they were
+  created, and with no `tblib` in the image a red run reports hundreds of unnamed errors
+  instead of the cause. `for db in $(docker exec lncrawler-db-1 psql -U postgres -d postgres
+  -tAc "select datname from pg_database where datname like 'test_lncrawler%'"); do docker exec
+  lncrawler-db-1 psql -U postgres -d postgres -c "DROP DATABASE \"$db\" WITH (FORCE)"; done`
+- Prefix a management-command run with `-e LOG_LEVEL=INFO` (`docker exec -e LOG_LEVEL=INFO
+  lncrawler-api-1 …`): the dev settings log every SQL statement at DEBUG, which buries the
+  command's own output.

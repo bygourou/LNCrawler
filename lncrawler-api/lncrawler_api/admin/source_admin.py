@@ -135,8 +135,8 @@ class TagAdminForm(forms.ModelForm):
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
     form = TagAdminForm
-    list_display = ("name", "is_adult", "source_count")
-    list_filter = ("is_adult",)
+    list_display = ("name", "is_adult", "source_count", "genre_sites", "tag_sites", "is_genre")
+    list_filter = ("is_adult", "is_genre")
     search_fields = ("name",)
     actions = ["mark_r18", "unmark_r18"]
     ordering = ("name",)
@@ -448,6 +448,8 @@ class ExternalSourceAdmin(admin.ModelAdmin):
     list_display = ("source_name", "status")
     search_fields = ("source_name",)
     list_filter = ("status",)
+    # `key` is filled by the window backfill, never typed here.
+    readonly_fields = ("key",)
 
     # Deleting a site deletes its sources (CASCADE), in whichever novels they are: refresh those novels.
     def delete_model(self, request, obj):

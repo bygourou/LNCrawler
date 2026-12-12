@@ -4,6 +4,7 @@ import { defaultSortOrder } from '@services/novel.service';
 // search page, so the request and the page's applied-filter key read the URL the same way.
 export interface SearchFilters {
   tag: string[];
+  genre: string[];
   exclude_tag: string[];
   author: string[];
   status: string;
@@ -19,6 +20,7 @@ export const parseSearchFilters = (sp: URLSearchParams, defaultLanguages: string
   const sortBy = sp.get('sort_by') || 'popularity';
   return {
     tag: sp.getAll('tag'),
+    genre: sp.getAll('genre'),
     exclude_tag: sp.getAll('exclude_tag'),
     author: sp.getAll('author'),
     status: sp.get('status') || '',

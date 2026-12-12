@@ -439,6 +439,18 @@
       "wn": "Webroman",
       "ln": "Lysroman",
       "raw": "Rå"
+    },
+    "workType": {
+      "webNovel": "Webroman",
+      "lightNovel": "Light novel",
+      "publishedNovel": "Udgivet roman",
+      "fanfic": "Fanfiktion"
+    },
+    "translationType": {
+      "original": "Original",
+      "fanTl": "Fanoversættelse",
+      "officialTl": "Officiel oversættelse",
+      "mtl": "Maskinoversættelse"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Redaktører",
     "translators": "Oversættere",
     "editionLabel": "Udgave",
+    "workType": "Værktype",
+    "translationType": "Oversættelsestype",
+    "genres": "Genrer",
     "lastUpdated": "Senest opdateret",
     "rateSource": "Bedøm denne kilde:",
     "upvote": "Stem op",

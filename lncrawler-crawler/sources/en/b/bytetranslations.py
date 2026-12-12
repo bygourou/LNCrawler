@@ -20,16 +20,12 @@ from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 _PER_PAGE = 100
 _MAX_PAGES = 20  # 2000 chapters per novel
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 class ByteTranslationsCrawler(Crawler):
@@ -135,7 +131,7 @@ class ByteTranslationsCrawler(Crawler):
 
         badge = soup.select_one(".cover-status")
         label = badge.get_text(" ", strip=True).lower() if badge else ""
-        self.status = _STATUSES.get(label, NovelStatus.unknown)
+        self.status = parse_status(label) or NovelStatus.unknown
 
         img = soup.select_one("img.novel-cover")
         if img is not None:

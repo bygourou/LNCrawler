@@ -439,6 +439,18 @@
       "wn": "वेब उपन्यास",
       "ln": "लाइट उपन्यास",
       "raw": "रॉ"
+    },
+    "workType": {
+      "webNovel": "वेब नॉवेल",
+      "lightNovel": "लाइट नॉवेल",
+      "publishedNovel": "प्रकाशित नॉवेल",
+      "fanfic": "फ़ैन फ़िक्शन"
+    },
+    "translationType": {
+      "original": "मूल",
+      "fanTl": "फ़ैन अनुवाद",
+      "officialTl": "आधिकारिक अनुवाद",
+      "mtl": "मशीनी अनुवाद"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "संपादक",
     "translators": "अनुवादक",
     "editionLabel": "संस्करण",
+    "workType": "कार्य का प्रकार",
+    "translationType": "अनुवाद का प्रकार",
+    "genres": "शैलियाँ",
     "lastUpdated": "अंतिम अपडेट",
     "rateSource": "इस स्रोत को रेट करें:",
     "upvote": "अपवोट",

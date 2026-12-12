@@ -439,6 +439,18 @@
       "wn": "网络小说",
       "ln": "轻小说",
       "raw": "原文"
+    },
+    "workType": {
+      "webNovel": "网络小说",
+      "lightNovel": "轻小说",
+      "publishedNovel": "出版小说",
+      "fanfic": "同人小说"
+    },
+    "translationType": {
+      "original": "原创",
+      "fanTl": "粉丝翻译",
+      "officialTl": "官方翻译",
+      "mtl": "机器翻译"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "编辑",
     "translators": "译者",
     "editionLabel": "版本",
+    "workType": "作品类型",
+    "translationType": "翻译类型",
+    "genres": "题材",
     "lastUpdated": "最近更新",
     "rateSource": "为此来源评分：",
     "upvote": "赞成",

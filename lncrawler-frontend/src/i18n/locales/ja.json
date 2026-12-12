@@ -439,6 +439,18 @@
       "wn": "Web小説",
       "ln": "ライトノベル",
       "raw": "原文"
+    },
+    "workType": {
+      "webNovel": "Web小説",
+      "lightNovel": "ライトノベル",
+      "publishedNovel": "出版小説",
+      "fanfic": "二次創作"
+    },
+    "translationType": {
+      "original": "原作",
+      "fanTl": "ファン翻訳",
+      "officialTl": "公式翻訳",
+      "mtl": "機械翻訳"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "編集者",
     "translators": "翻訳者",
     "editionLabel": "エディション",
+    "workType": "作品タイプ",
+    "translationType": "翻訳タイプ",
+    "genres": "ジャンル",
     "lastUpdated": "最終更新",
     "rateSource": "このソースを評価：",
     "upvote": "高評価",

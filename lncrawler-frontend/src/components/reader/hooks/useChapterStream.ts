@@ -67,7 +67,7 @@ export function useChapterStream({ enabled, anchor, loadId, fetchChapterContent 
       if (generation !== generationRef.current) return;
       // A payload for another chapter would be dropped by the reducer and stall the stream
       if (chapter.chapter_id !== step.chapter) {
-        dispatchAction({ type: 'end', reason: 'error', chapter: step.chapter });
+        dispatchAction({ type: 'end', reason: 'error', chapter: step.chapter, chapterNumber: step.chapterNumber });
         return;
       }
       dispatchAction({ type: 'append', chapter });
@@ -80,9 +80,9 @@ export function useChapterStream({ enabled, anchor, loadId, fetchChapterContent 
       if (generation !== generationRef.current) return;
       console.error('Error fetching chapter content:', err);
       handleChapterFailure(err, {
-        dmca: () => dispatchAction({ type: 'end', reason: 'dmca', chapter: step.chapter }),
-        unavailable: () => dispatchAction({ type: 'end', reason: 'unavailable', chapter: step.chapter }),
-        other: () => dispatchAction({ type: 'end', reason: 'error', chapter: step.chapter }),
+        dmca: () => dispatchAction({ type: 'end', reason: 'dmca', chapter: step.chapter, chapterNumber: step.chapterNumber }),
+        unavailable: () => dispatchAction({ type: 'end', reason: 'unavailable', chapter: step.chapter, chapterNumber: step.chapterNumber }),
+        other: () => dispatchAction({ type: 'end', reason: 'error', chapter: step.chapter, chapterNumber: step.chapterNumber }),
       });
     }
   }, [enabled, fetchChapterContent, dispatchAction]);
@@ -114,6 +114,7 @@ export function useChapterStream({ enabled, anchor, loadId, fetchChapterContent 
     loading: view.loading,
     end: view.end,
     endChapter: view.endChapter,
+    endChapterNumber: view.endChapterNumber,
     loadMore,
     retry,
     trimTop,

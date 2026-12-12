@@ -12,6 +12,7 @@ from django.db.models import Sum
 
 from django.urls import reverse
 from django.utils import timezone
+from lncrawl.core.keys import chapter_key
 
 from ..models import (
     Audiobook,
@@ -150,13 +151,22 @@ class MergeNovelsTests(MergeTestCase):
         with open(meta_path, "w", encoding="utf-8") as handle:
             json.dump(
                 {
+                    "record_version": 3,
                     "novel": {
                         "title": "Lord Of Mysteries",
                         "url": "http://newsite/lom",
-                        "chapters": [
-                            {"id": 1, "url": "http://newsite/lom/1", "title": "Chapter 1"}
-                        ],
-                    }
+                        "source_key": "newsite",
+                    },
+                    "volumes": [],
+                    "chapters": [
+                        {
+                            "key": "/lom/1",
+                            "url": "http://newsite/lom/1",
+                            "title": "Chapter 1",
+                            "body_file": "json/00001.json",
+                        }
+                    ],
+                    "crawl": {"completed": True},
                 },
                 handle,
             )
@@ -189,8 +199,11 @@ class ChapterReimportTests(MergeTestCase):
             novel, external, "Renumbered", "http://r/s", "renumbered",
             "renumber-site", 3,
         )
-        # A new chapter prepended to the list shifts every id up by one while
-        # the urls stay put, so url matching must move each existing row.
+        # A new chapter prepended to the list shifts every existing chapter up
+        # by one position while their urls stay put, so key matching must move
+        # each existing row. (A v3 record numbers by list order, so the
+        # prepended chapter is listed first; the old rows keep their urls'
+        # keys, which is also how their keyless rows are matched.)
         comment = Comment.objects.create(
             chapter=source.chapters.get(chapter_id=1), author_name="anon", message="hi"
         )
@@ -198,14 +211,28 @@ class ChapterReimportTests(MergeTestCase):
         with open(meta_path, "w", encoding="utf-8") as handle:
             json.dump(
                 {
+                    "record_version": 3,
                     "novel": {
                         "title": "Renumbered",
                         "url": "http://r/s",
-                        "chapters": [
-                            {"id": n + 1, "url": f"http://r/s/ch{n}", "title": f"Chapter {n}"}
-                            for n in (1, 2, 3)
-                        ],
-                    }
+                        "source_key": "r",
+                    },
+                    "volumes": [],
+                    "chapters": [
+                        {
+                            "key": chapter_key("http://r/s/ch0"),
+                            "url": "http://r/s/ch0",
+                            "title": "Chapter 0",
+                        }
+                    ] + [
+                        {
+                            "key": chapter_key(f"http://r/s/ch{n}"),
+                            "url": f"http://r/s/ch{n}",
+                            "title": f"Chapter {n}",
+                        }
+                        for n in (1, 2, 3)
+                    ],
+                    "crawl": {"completed": True},
                 },
                 handle,
             )
@@ -214,7 +241,7 @@ class ChapterReimportTests(MergeTestCase):
 
         self.assertEqual(updated.pk, source.pk)
         self.assertEqual(
-            sorted(updated.chapters.values_list("chapter_id", flat=True)), [2, 3, 4]
+            sorted(updated.chapters.values_list("chapter_id", flat=True)), [1, 2, 3, 4]
         )
         # Comments follow the row, which is now chapter 2.
         comment.refresh_from_db()
@@ -241,14 +268,26 @@ class ChapterReimportTests(MergeTestCase):
         with open(meta_path, "w", encoding="utf-8") as handle:
             json.dump(
                 {
+                    "record_version": 3,
                     "novel": {
                         "title": "Removed",
                         "url": "http://x/s",
-                        "chapters": [
-                            {"id": 1, "url": "http://x/s/ch1", "title": "Chapter 1"},
-                            {"id": 2, "url": "http://x/s/ch3", "title": "Chapter 3"},
-                        ],
-                    }
+                        "source_key": "x",
+                    },
+                    "volumes": [],
+                    "chapters": [
+                        {
+                            "key": chapter_key("http://x/s/ch1"),
+                            "url": "http://x/s/ch1",
+                            "title": "Chapter 1",
+                        },
+                        {
+                            "key": chapter_key("http://x/s/ch3"),
+                            "url": "http://x/s/ch3",
+                            "title": "Chapter 3",
+                        },
+                    ],
+                    "crawl": {"completed": True},
                 },
                 handle,
             )
@@ -410,18 +449,22 @@ class SplitNovelTests(MergeTestCase):
         ) as handle:
             json.dump(
                 {
+                    "record_version": 3,
                     "novel": {
                         "title": source.title,
                         "url": novel_url,
-                        "chapters": [
-                            {
-                                "id": number,
-                                "url": f"{novel_url}/ch{number}",
-                                "title": f"Chapter {number}",
-                            }
-                            for number in range(1, chapter_count + 1)
-                        ],
-                    }
+                        "source_key": "web",
+                    },
+                    "volumes": [],
+                    "chapters": [
+                        {
+                            "key": chapter_key(f"{novel_url}/ch{number}"),
+                            "url": f"{novel_url}/ch{number}",
+                            "title": f"Chapter {number}",
+                        }
+                        for number in range(1, chapter_count + 1)
+                    ],
+                    "crawl": {"completed": True},
                 },
                 handle,
             )
@@ -606,7 +649,18 @@ class SplitNovelTests(MergeTestCase):
             os.path.join(source_dir, "meta.json"), "w", encoding="utf-8"
         ) as handle:
             json.dump(
-                {"novel": {"title": title, "url": "http://web/hunter"}}, handle
+                {
+                    "record_version": 3,
+                    "novel": {
+                        "title": title,
+                        "url": "http://web/hunter",
+                        "source_key": "web",
+                    },
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
+                handle,
             )
         return NovelFromSource.from_meta_json(
             os.path.join(source_dir, "meta.json")
@@ -673,7 +727,13 @@ class SameSiteCoexistenceTests(MergeTestCase):
         meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
             json.dump(
-                {"novel": {"title": title, "url": url}, "session": {"completed": True}},
+                {
+                    "record_version": 3,
+                    "novel": {"title": title, "url": url, "source_key": "site"},
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
                 handle,
             )
         return meta_path
@@ -717,8 +777,17 @@ class SameSiteCoexistenceTests(MergeTestCase):
         ln_meta = os.path.join(self.tmp, "foo", "site [light-novel]", "meta.json")
         with open(ln_meta, "w", encoding="utf-8") as handle:
             json.dump(
-                {"novel": {"title": "Foo (LN)", "url": "http://mirror/ln"},
-                 "session": {"completed": True}},
+                {
+                    "record_version": 3,
+                    "novel": {
+                        "title": "Foo (LN)",
+                        "url": "http://mirror/ln",
+                        "source_key": "site",
+                    },
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
                 handle,
             )
         mirror = NovelFromSource.from_meta_json(ln_meta)

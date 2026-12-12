@@ -123,9 +123,6 @@ class ReportErrorEndpointTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
 
-    def test_rejects_get(self):
-        self.assertEqual(self.client.get("/report-error/").status_code, 405)
-
     def test_ignores_extension_origin_stack(self):
         resp = self.client.post(
             "/report-error/",

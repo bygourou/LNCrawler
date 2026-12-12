@@ -16,18 +16,12 @@ from typing import List
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
 _BASE = "https://izzaintranslation.com/"
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "complete": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 def _clean(text: str) -> str:
@@ -117,7 +111,7 @@ class IzzainTranslationCrawler(Crawler):
         if not status_text:
             meta_line = soup.select_one("p.meta-line [data-status]")
             status_text = meta_line.get("data-status", "") if meta_line else ""
-        self.status = _STATUSES.get(status_text.strip().lower(), NovelStatus.unknown)
+        self.status = parse_status(status_text.strip().lower()) or NovelStatus.unknown
 
         genres = [_clean(a.get_text(" ")) for a in soup.select("ul.card-genres a")]
         self.genres = [g for g in dict.fromkeys(genres) if g]

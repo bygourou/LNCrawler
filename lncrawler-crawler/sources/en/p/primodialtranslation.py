@@ -11,7 +11,7 @@ import re
 from bs4 import Tag
 
 from lncrawl.core.exeptions import LNException
-from lncrawl.templates.mangastream_tl import MangaStreamTLTemplate
+from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 # Promo blocks added by the site: a link to Patreon / Ko-fi / Novel Updates, or
 # an ask to support or review the novel. Only short blocks are candidates, and

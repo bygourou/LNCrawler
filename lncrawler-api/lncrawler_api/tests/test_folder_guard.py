@@ -102,6 +102,41 @@ class LockedMoveTests(MergeTestCase):
         self.novel.refresh_from_db()
         self.assertEqual(self.novel.novel_path, "lotm")
 
+    def test_a_leased_crawl_without_a_novel_blocks_the_move(self):
+        # A job only registers its novel once the crawl found the source, and a requeued
+        # job has its novel back to NULL while its zombie still writes: the lease
+        # and the target URL identify it in the meantime.
+        for target in (
+            "http://a/lotm",         # the source URL as stored
+            "http://a/lotm/",        # trailing slash
+            "https://www.a/lotm",    # the same page behind https and www
+        ):
+            with self.subTest(target=target):
+                job = make_job(Job.STATUS_DOWNLOADING, None)
+                Job.objects.filter(pk=job.pk).update(
+                    target_url=target, lease_until=timezone.now() + timedelta(minutes=2)
+                )
+                with self.assertRaises(FolderBusy):
+                    with locked_move(self.novel):
+                        self.fail("the block must not run while a leased crawl writes into the folder")
+                job.delete()
+
+    def test_an_expired_lease_does_not_block_the_move(self):
+        job = make_job(Job.STATUS_DOWNLOADING, None)
+        Job.objects.filter(pk=job.pk).update(
+            target_url="http://a/lotm", lease_until=timezone.now() - timedelta(seconds=1)
+        )
+        with locked_move(self.novel):
+            pass
+
+    def test_a_leased_crawl_of_another_site_does_not_block_the_move(self):
+        job = make_job(Job.STATUS_DOWNLOADING, None)
+        Job.objects.filter(pk=job.pk).update(
+            target_url="http://elsewhere/other", lease_until=timezone.now() + timedelta(minutes=2)
+        )
+        with locked_move(self.novel):
+            pass
+
     def test_merge_is_refused_while_a_crawl_of_the_target_is_active(self):
         target = bare_novel("lom", "lom")
         self.make_source(

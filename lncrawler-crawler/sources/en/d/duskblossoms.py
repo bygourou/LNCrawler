@@ -35,7 +35,7 @@ from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import SearchResult
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
-from lncrawl.templates.madara_tl import MadaraTLTemplate
+from lncrawl.templates.madara import MadaraTLTemplate
 
 logger = logging.getLogger(__name__)
 

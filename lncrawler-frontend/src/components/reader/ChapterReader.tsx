@@ -392,7 +392,8 @@ const ChapterReader = () => {
           searching={searching}
           novelLanguage={novelLanguage}
           hasNarration={!!chapter.audio_url}
-          chapterNumber={chapter.chapter_id}
+          // Display only (the TTS page names the chapter): the position stays the URL's and the list's key
+          chapterNumber={chapter.number}
           chapterList={{
             novelSlug: novelSlug ?? '',
             sourceSlug: sourceSlug ?? '',

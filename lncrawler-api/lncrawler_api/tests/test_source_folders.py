@@ -88,7 +88,13 @@ class ImportedFolderNameTests(MergeTestCase):
         meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
             json.dump(
-                {"novel": {"title": title, "url": url}, "session": {"completed": True}},
+                {
+                    "record_version": 3,
+                    "novel": {"title": title, "url": url, "source_key": "site"},
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
                 handle,
             )
         return meta_path
@@ -212,12 +218,21 @@ class ImportedEditionTests(MergeTestCase):
     def _crawl(self, parts, title, url, edition=_NO_EDITION):
         source_dir = os.path.join(self.tmp, *parts)
         write_marker(source_dir, "_".join(parts))
-        novel = {"title": title, "url": url}
+        novel = {"title": title, "url": url, "source_key": "site"}
         if edition is not _NO_EDITION:
             novel["edition"] = edition
         meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
-            json.dump({"novel": novel, "session": {"completed": True}}, handle)
+            json.dump(
+                {
+                    "record_version": 3,
+                    "novel": novel,
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
+                handle,
+            )
         return meta_path
 
     def test_edition_splits_a_same_title_into_two_sources(self):
@@ -327,12 +342,21 @@ class LegacyEditionImportTests(MergeTestCase):
     def _crawl(self, parts, title, url, edition=None):
         source_dir = os.path.join(self.tmp, *parts)
         write_marker(source_dir, "_".join(parts))
-        novel = {"title": title, "url": url}
+        novel = {"title": title, "url": url, "source_key": "site"}
         if edition is not None:
             novel["edition"] = edition
         meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
-            json.dump({"novel": novel, "session": {"completed": True}}, handle)
+            json.dump(
+                {
+                    "record_version": 3,
+                    "novel": novel,
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
+                handle,
+            )
         return meta_path
 
     def test_edition_less_mirror_import_keeps_the_stored_edition(self):

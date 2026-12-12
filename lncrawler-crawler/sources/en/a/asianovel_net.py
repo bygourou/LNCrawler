@@ -5,17 +5,12 @@ from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
 
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.soup.chapter_only import ChapterOnlySoupTemplate
 from lncrawl.templates.soup.searchable import SearchableSoupTemplate
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
@@ -86,9 +81,7 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         super().read_novel_info()
         tag = self._novel_soup.select_one(".story__status")
         if isinstance(tag, Tag):
-            self.status = _STATUSES.get(
-                tag.get_text(strip=True).lower(), NovelStatus.unknown
-            )
+            self.status = parse_status(tag.get_text(strip=True).lower()) or NovelStatus.unknown
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one("div.story__identity h1.story__identity-title")

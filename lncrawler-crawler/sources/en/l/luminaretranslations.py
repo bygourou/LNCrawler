@@ -20,6 +20,7 @@ from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -27,12 +28,6 @@ logger = logging.getLogger(__name__)
 _FACT_RE = re.compile(
     r"\b(Type|Status|Author|Illustrator|Chapters)\s+(.+?)(?=\s+(?:Type|Status|Author|Illustrator|Chapters|Last update)\s|$)"
 )
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "translating": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 _LOCK_CLASS_RE = re.compile(r"lock|premium|patreon|coin", re.I)
 _MAX_CATALOG_PAGES = 20
 _VOLUME_NAME_RE = re.compile(r"Volume\s+\d+", re.I)
@@ -129,8 +124,9 @@ class LuminaretranslationsCrawler(Crawler):
         if author and author.lower() not in ("unknown", "-", ""):
             self.novel_author = author
         status = facts.get("Status", "").strip().lower()
-        if status in _STATUSES:
-            self.status = _STATUSES[status]
+        parsed = parse_status(status)
+        if parsed is not None:
+            self.status = parsed
 
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content"):

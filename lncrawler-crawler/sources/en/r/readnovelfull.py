@@ -5,16 +5,11 @@ from urllib.parse import urlencode
 
 from bs4.element import Tag
 
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.novelfull import NovelFullTemplate
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 class ReadNovelFullCrawler(NovelFullTemplate):
@@ -37,7 +32,7 @@ class ReadNovelFullCrawler(NovelFullTemplate):
                     part.strip() for part in value.split(",") if part.strip()
                 ]
             elif "status" in label:
-                self.status = _STATUSES.get(value.lower(), NovelStatus.unknown)
+                self.status = parse_status(value.lower()) or NovelStatus.unknown
 
     def select_search_items(self, query: str) -> Iterable[Tag]:
         params = {"keyword": query}

@@ -216,8 +216,9 @@ const ChapterListPanel = ({
             borderColor: 'divider',
             opacity: stale ? STALE_OPACITY : 1,
             transition: 'opacity 150ms',
-            // Room for the longest chapter number, so the titles line up
-            '--chapter-number-width': `${Math.max(3, String(totalCount ?? 0).length) + 1}ch`,
+            // Room for the longest chapter number, so the titles line up. A parsed number can be
+            // a decimal, hence the two characters on top of the position's digits.
+            '--chapter-number-width': `${Math.max(4, String(totalCount ?? 0).length + 2)}ch`,
           }}
         >
           {view === null && (failed

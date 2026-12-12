@@ -5,17 +5,12 @@ import logging
 import re
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
 search_url = "%ssearch?q=%s"
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 class MangaBuddyCrawler(Crawler):
@@ -91,8 +86,8 @@ class MangaBuddyCrawler(Crawler):
             r"\n\s*(?:\[Original |\*\*Official Translations)", summary, maxsplit=1
         )[0].strip()
 
-        self.status = _STATUSES.get(
-            str(manga.get("status") or "").strip().lower(), NovelStatus.unknown
+        self.status = (
+            parse_status(str(manga.get("status") or "").strip().lower()) or NovelStatus.unknown
         )
         self.is_adult = bool(manga.get("isAdult"))
 

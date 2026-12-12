@@ -1,15 +1,12 @@
-from django.db import connection, models, transaction
+from django.db import models, transaction
 from django.db.models import Case, Count, Exists, F, OuterRef, Q, Value, When
 import logging
 import os
-import re
-import json
 from contextlib import nullcontext
 from functools import partial
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db.models.functions import Upper
-from django.utils import timezone
 from django.utils.text import slugify as django_slugify
 
 from .novels_models import Novel, NovelAlias, Author, Editor, Translator, Tag, AlternativeTitle
@@ -17,7 +14,7 @@ from .novels_models import Novel, NovelAlias, Author, Editor, Translator, Tag, A
 logger = logging.getLogger('lncrawler_api')
 from .chapter_models import Volume, Chapter
 from .external_source_models import ExternalSource
-from .source_helpers import resolve_output_path, truncate
+from .source_helpers import resolve_output_path
 from .source_links import (
     AuthorImportError,
     TAG_IMPORT_ATTEMPTS,
@@ -27,9 +24,9 @@ from .source_links import (
 )
 from ..db_locks import lock_pks
 from ..db_functions import search_norm
-from ..utils import chapter_utils, lncrawler_paths
+from ..utils import lncrawler_paths
 from ..utils.slug import slugify
-from ..utils.title_signals import edition_label_from_title, same_work
+from ..utils.title_signals import edition_label_from_title
 
 CHAPTER_BULK_CHUNK = 500
 
@@ -40,8 +37,12 @@ class SourceFolderConflict(Exception):
 
 
 
-def _set_source_tags(novel_from_source, names):
+def _set_source_tags(novel_from_source, names, genre_names=None):
     """Replace ``novel_from_source``'s tags with the tags named ``names``.
+
+    ``genre_names`` (when given, possibly empty) also replaces the source's genres:
+    resolved through the same tags in the same attempt, intersected with ``names``
+    so ``genres ⊆ tags`` holds and merges are followed.
 
     Each attempt is its own transaction when called without an outer atomic, or a
     savepoint when called inside one: resolve the names, lock the sorted union of
@@ -61,10 +62,19 @@ def _set_source_tags(novel_from_source, names):
                 for name in names:
                     tag = Tag.resolve(name)
                     tags[tag.pk] = tag
+                genre_tags = {}
+                if genre_names is not None:
+                    for name in genre_names:
+                        if name:
+                            tag = Tag.resolve(name)
+                            genre_tags[tag.pk] = tag
                 pks = sorted(tags)
-                if lock_pks(Tag, pks) != set(pks):
+                if lock_pks(Tag, sorted(set(tags) | set(genre_tags))) != set(tags) | set(genre_tags):
                     raise TagImportRetry()
                 novel_from_source.tags.set([tags[pk] for pk in pks])
+                if genre_names is not None:
+                    genre_pks = sorted(set(genre_tags) & set(tags))
+                    novel_from_source.genres.set([genre_tags[pk] for pk in genre_pks])
                 is_adult = novel_from_source.adult_from_source or any(tags[pk].is_adult for pk in pks)
                 if is_adult != novel_from_source.is_adult:
                     novel_from_source.is_adult = is_adult
@@ -217,6 +227,9 @@ class NovelFromSource(models.Model):
     
     # Categories (many-to-many)
     tags = models.ManyToManyField(Tag, related_name='novels', blank=True)
+    # The record's genres[]: the subset of `tags` this site put in its genre box.
+    # Invariant: genres ⊆ tags (the importer writes both from the same resolved tags).
+    genres = models.ManyToManyField(Tag, related_name='genre_sources', blank=True)
     alternative_titles = models.ManyToManyField(AlternativeTitle, related_name='novels', blank=True)
     
     # Extra metadata fields that may be in the JSON
@@ -235,6 +248,60 @@ class NovelFromSource(models.Model):
     last_chapter_update = models.DateTimeField(null=True, blank=True)
     # Crawler source version of the last import (see Crawler.version).
     source_version = models.PositiveIntegerField(default=1)
+
+    # --- v3 metadata ---------------------------------------------------
+    # 2 = a row the structural upgrade has not rewritten yet, 3 = upgraded. The rows already
+    # in the table read 2 with no rewrite (the migration adds the column with a temporary
+    # default of 2 and drops it again); rows written from now on get 3 from Django — the v3
+    # importer writes them, and `3.4` is only what rewrites the pre-window ones.
+    model_version = models.SmallIntegerField(default=3)
+
+    WORK_TYPE_CHOICES = [
+        ('web_novel', 'Web novel'),
+        ('light_novel', 'Light novel'),
+        ('published_novel', 'Published novel'),
+        ('fanfic', 'Fanfic'),
+        ('unknown', 'Unknown'),
+    ]
+    TRANSLATION_TYPE_CHOICES = [
+        ('original', 'Original'),
+        ('fan_tl', 'Fan translation'),
+        ('official_tl', 'Official translation'),
+        ('mtl', 'Machine translation'),
+        ('unknown', 'Unknown'),
+    ]
+    AGE_RATING_CHOICES = [
+        ('all', 'All'),
+        ('r15', '15+'),
+        ('r18', '18+'),
+    ]
+
+    work_type = models.CharField(max_length=20, choices=WORK_TYPE_CHOICES, default='unknown')
+    translation_type = models.CharField(
+        max_length=20, choices=TRANSLATION_TYPE_CHOICES, default='unknown'
+    )
+    # The language the work was written in, when the site says it (the served text's
+    # language is `language`).
+    original_language = models.CharField(max_length=100, null=True, blank=True)
+    # The work's and the translation's status, from the same values as `status` above; NULL
+    # when the source says nothing (a source that reports one status leaves the other NULL).
+    original_status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, null=True, blank=True
+    )
+    translation_status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, null=True, blank=True
+    )
+    age_rating = models.CharField(max_length=10, choices=AGE_RATING_CHOICES, default='all')
+    year = models.PositiveSmallIntegerField(null=True, blank=True)
+    # What the site itself shows: its rating and its own view counter (`total_views` below is
+    # ours, and must stay the one every query reads).
+    source_rating = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    source_views = models.BigIntegerField(default=0)
+    # The fingerprint backfill's cursor: set when the pass has finished this
+    # source, so a re-run skips it. `fingerprint_attempts` counts its failed reads; after a
+    # few the source is marked done anyway and reported as unreadable.
+    fingerprinted_at = models.DateTimeField(null=True, blank=True)
+    fingerprint_attempts = models.PositiveSmallIntegerField(default=0)
 
     # All-time view count for this source. A rebuildable projection of
     # WeeklySourceView rows (incremented alongside the daily bucket on read),
@@ -478,435 +545,19 @@ class NovelFromSource(models.Model):
         return novel
 
     @classmethod
-    def from_meta_json(cls, meta_json_path, added_by=None):
+    def from_meta_json(cls, meta_json_path, added_by=None, job=None):
+        """Import one ``meta.json`` — a v3 record — into the database.
+
+        The one implementation (``services/importer.py``): it reads the file
+        through ``read_record``, which refuses anything but a v3 record.
+        ``added_by`` is recorded on a newly created Novel only; an update of an existing novel
+        never rewrites its original contributor. ``job`` is the crawl job the import writes for:
+        its ``attempt`` is checked and the row locked inside the import's transaction.
         """
-        Create a NovelFromSource instance from a meta.json file
+        # Local: the importer imports this module's models.
+        from ..services.importer import import_source
 
-        ``added_by`` is recorded on a newly created Novel only; an update of an
-        existing novel never rewrites its original contributor.
-        """
-        # Local: services.chapter_stats and novel_naming import this module's models.
-        from ..services.chapter_stats import STAT_FIELDS, refresh_chapter_stats_sql
-        from ..services.novel_naming import refresh_naming
-
-        with open(meta_json_path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-        
-        novel_data = data.get('novel', {})
-        # meta.json is written throughout a crawl; only the completed write has
-        # accurate per-chapter success values (see resolve_chapter_has_content).
-        completed = bool(data.get('session', {}).get('completed', False))
-        
-        # Get the title from the meta.json file
-        title = novel_data.get('title', '')
-        if not title:
-            raise ValueError("The meta.json file does not contain a novel title")
-        # Free-form edition from the crawler; the title marker is the fallback.
-        crawled_edition = (novel_data.get('edition') or '').strip()[:100]
-        edition = crawled_edition or edition_label_from_title(title)
-        
-        # Determine paths relative to settings.LNCRAWL_OUTPUT_PATH
-        source_dir = os.path.dirname(meta_json_path)  # Directory containing meta.json
-        novel_dir = os.path.dirname(source_dir)       # Parent directory of source_dir
-        
-        # Make paths relative to settings.LNCRAWL_OUTPUT_PATH
-        output_path = settings.LNCRAWL_OUTPUT_PATH
-        if not output_path.endswith(os.path.sep):
-            output_path += os.path.sep
-            
-        novel_path = os.path.relpath(novel_dir, output_path)
-        
-        # Resolve the canonical novel. An alias (created when a duplicate was
-        # merged) wins over the folder-derived slug, so crawling an old name
-        # reattaches to the surviving novel instead of recreating a duplicate.
-        novel_slug = slugify(os.path.basename(novel_path), max_length=255)
-
-        novel = cls.resolve_existing_novel(novel_path)
-        if novel is None:
-            novel, created = Novel.objects.get_or_create(
-                slug=novel_slug,
-                defaults={
-                    'novel_path': novel_path,
-                    'added_by': added_by,
-                }
-            )
-        
-        # Create or get the external source. A " [..]" suffix on the folder
-        # marks a second source of the same site in this novel (e.g. "foo [ln]"),
-        # so the site is the folder name without it.
-        source_name = lncrawler_paths.site_name_from_folder(os.path.basename(source_dir))
-        external_source, created = ExternalSource.objects.get_or_create(
-            source_name=source_name
-        )
-        
-        # Create or update the NovelFromSource.
-        # Identity: the exact URL first. Failing that, the same site with the
-        # same work: one site can list a web novel and a light novel under one
-        # novel, so the title decides between rows of that site. A mirror
-        # domain under a changed URL still updates its row.
-        source_url = truncate(novel_data.get('url', ''))
-
-        novel_from_source = cls.objects.filter(novel=novel, source_url=source_url).order_by('pk').first()
-        if novel_from_source is None:
-            for candidate in cls.objects.filter(novel=novel, external_source=external_source).order_by('pk'):
-                # A meta.json without an edition says nothing against the
-                # label the row already carries.
-                # The title's own edition comes before the stored one: an LN
-                # title must not adopt the WN row's label.
-                incoming = crawled_edition or edition or candidate.edition
-                if same_work(candidate.title, candidate.edition, title, incoming):
-                    novel_from_source = candidate
-                    break
-        if not crawled_edition and novel_from_source is not None and novel_from_source.edition:
-            # ...and must not wipe it either.
-            edition = novel_from_source.edition
-        existing_source = novel_from_source
-
-        # Store files under the canonical novel folder (and keep an update in
-        # the folder it already lives in). This runs before any row is deleted:
-        # a folder that belongs to another source refuses the import outright.
-        source_dir, source_folder = cls._consolidate_source_directory(
-            source_dir=source_dir,
-            output_path=output_path,
-            novel=novel,
-            existing_source=existing_source,
-            title=title,
-            edition=edition,
-        )
-
-        if novel_from_source is None:
-            novel_from_source = cls(novel=novel)
-        else:
-            # Drop a legacy duplicate alias row that would violate (novel, source_url).
-            for duplicate in cls.objects.filter(novel=novel, source_url=source_url).exclude(pk=novel_from_source.pk):
-                duplicate.delete()
-        # Slug from the final folder name, so a second source of a site gets
-        # its own ("foo-ln") rather than sharing the plain site slug.
-        source_slug = slugify(os.path.basename(source_dir))
-
-        novel_from_source.novel = novel
-        novel_from_source.source_url = source_url
-        novel_from_source.external_source = external_source
-        novel_from_source.title = truncate(title)
-        novel_from_source.edition = edition
-        novel_from_source.source_slug = cls.unique_source_slug(
-            novel, truncate(source_slug, 100), exclude_pk=novel_from_source.pk
-        )
-        novel_from_source.source_folder = truncate(source_folder)
-        # Only keep the cover if the file actually exists: the crawler no longer
-        # writes a placeholder cover, so a missing cover.jpg must stay NULL.
-        novel_from_source.cover_file = None
-        if os.path.isfile(os.path.join(source_dir, 'cover.jpg')):
-            novel_from_source.cover_file = 'cover.jpg'
-        novel_from_source.cover_url = truncate(novel_data.get('cover_url', ''))
-        novel_from_source.language = novel_data.get('language') or 'en'
-        novel_from_source.status = novel_data.get('status', 'Unknown')
-        novel_from_source.synopsis = novel_data.get('synopsis', '')
-        novel_from_source.adult_from_source = bool(novel_data.get('is_adult', False))
-        # Effective flag; _set_source_tags recomputes it once the new tags are linked.
-        novel_from_source.is_adult = novel_from_source.adult_from_source or (
-            novel_from_source.pk is not None
-            and novel_from_source.tags.filter(is_adult=True).exists()
-        )
-        novel_from_source.original_publisher = truncate(novel_data.get('original_publisher', ''))
-        novel_from_source.english_publisher = truncate(novel_data.get('english_publisher', ''))
-        novel_from_source.novelupdates_url = truncate(novel_data.get('novelupdates_url', ''))
-        novel_from_source.last_chapter_update = timezone.now()
-        novel_from_source.source_version = novel_data.get('source_version') or 1
-        if novel_from_source.pk is None:
-            novel_from_source.save()
-        else:
-            # Not the chapter stats: this row was loaded before the chapters below
-            # change, so a full save would write their old values back.
-            novel_from_source.save(update_fields=[
-                'novel', 'source_url', 'external_source', 'title', 'edition', 'source_slug',
-                'source_folder', 'cover_file', 'cover_url', 'language', 'status', 'synopsis',
-                'adult_from_source', 'is_adult', 'original_publisher', 'english_publisher',
-                'novelupdates_url', 'last_chapter_update', 'source_version',
-                'updated_at',
-            ])
-        # The flag just saved decides the novel's: refresh it now, not only once the tags are linked below.
-        refresh_novel_adult([novel.pk])
-        refresh_naming(novel)
-
-        # Handle authors (list of strings)
-        try:
-            _set_source_authors(novel_from_source, novel_data.get('authors', []))
-        except AuthorImportError:
-            # Authors are metadata: never let them block the chapters and titles.
-            logger.warning(
-                "Skipped authors for source %s: they kept changing during import",
-                novel_from_source.pk,
-            )
-        
-        # Handle editors (list of strings)
-        editors_list = novel_data.get('editors', [])
-        novel_from_source.editors.clear()
-        for editor_name in editors_list:
-            if editor_name:
-                editor, _ = Editor.objects.get_or_create(name=editor_name)
-                novel_from_source.editors.add(editor)
-        
-        # Handle translators (list of strings)
-        translators_list = novel_data.get('translators', [])
-        novel_from_source.translators.clear()
-        for translator_name in translators_list:
-            if translator_name:
-                translator, _ = Translator.objects.get_or_create(name=translator_name)
-                novel_from_source.translators.add(translator)
-        
-        # Handle tags (either list of string or comma-separated string)
-        if isinstance(novel_data.get('novel_tags'), str):
-            tags_list = [tag.strip() for tag in novel_data['novel_tags'].split(',')]
-        else:
-            tags_list = novel_data.get('novel_tags', [])
-        try:
-            _set_source_tags(novel_from_source, tags_list)
-        except TagImportError:
-            # Tags are metadata: never let them block the chapters and titles.
-            logger.warning(
-                "Skipped tags for source %s: they kept changing during import",
-                novel_from_source.pk,
-            )
-        # The source's flag is final now; its duplicates, if any, were deleted from this novel above.
-        refresh_novel_adult([novel.pk])
-
-        # Handle alternative titles (list of strings, tolerating a split string)
-        alt_titles = novel_data.get('alternative_titles', [])
-        if isinstance(alt_titles, str):
-            alt_titles = [alt.strip() for alt in re.split(r'[\n;]+', alt_titles)]
-        novel_from_source.alternative_titles.clear()
-        for alt_title in alt_titles:
-            if alt_title:
-                alt, _ = AlternativeTitle.objects.get_or_create(name=truncate(alt_title))
-                novel_from_source.alternative_titles.add(alt)
-        
-        # Process volumes if they exist
-        if 'volumes' in novel_data:
-            for volume_data in novel_data['volumes']:
-                Volume.objects.update_or_create(
-                    novel_from_source=novel_from_source,
-                    volume_id=volume_data.get('id'),
-                    defaults={
-                        'title': truncate(volume_data.get('title', f'Volume {volume_data.get("id")}')),
-                        'start_chapter': volume_data.get('start_chapter'),
-                        'final_chapter': volume_data.get('final_chapter'),
-                        'chapter_count': volume_data.get('chapter_count', 0),
-                    }
-                )
-        
-        # Process chapters - using bulk create/update for better performance
-        if 'chapters' in novel_data:
-            # Match an existing chapter by its stable url first (so a re-import
-            # updates the same row even if its chapter_id moved), then by id.
-            existing_list = list(
-                Chapter.objects.filter(novel_from_source=novel_from_source)
-            )
-            existing_by_url = {ch.url: ch for ch in existing_list if ch.url}
-            existing_by_id = {ch.chapter_id: ch for ch in existing_list}
-            original_ids = {ch.pk: ch.chapter_id for ch in existing_list}
-
-            new_chapters = []
-            chapters_to_update = []
-            used_pks = set()
-            assigned_ids = set()
-
-            for chapter_data in novel_data['chapters']:
-                chapter_id = chapter_data.get('id')
-                # meta.json can list the same id twice; the unique
-                # (novel_from_source, chapter_id) key only allows one row.
-                if chapter_id in assigned_ids:
-                    continue
-                assigned_ids.add(chapter_id)
-
-                # Accept both shapes meta.json uses: a dict of filename -> {..}
-                # and a plain list of filenames.
-                images_data = chapter_data.get('images')
-                if isinstance(images_data, dict):
-                    image_filenames = list(images_data.keys())
-                elif isinstance(images_data, list):
-                    image_filenames = list(images_data)
-                else:
-                    image_filenames = []
-
-                # Prepare chapter data
-                chapter_dict = {
-                    'url': truncate(chapter_data.get('url') or ''),
-                    'title': truncate(chapter_data.get('title', f'Chapter {chapter_id}')),
-                    'volume': chapter_data.get('volume', 0),
-                    'volume_title': truncate(chapter_data.get('volume_title', '')),
-                    'images': image_filenames,
-                    'has_content': chapter_utils.resolve_chapter_has_content(
-                        chapter_data, source_dir, chapter_id, completed=completed
-                    )
-                }
-                # The crawler counts the words when it saves the body: that count is kept.
-                # Without one, the existing count is reset below when the text moved.
-                meta_word_count = chapter_data.get('word_count')
-                if isinstance(meta_word_count, int) and not isinstance(meta_word_count, bool):
-                    chapter_dict['word_count'] = meta_word_count
-
-                existing = None
-                url = chapter_dict['url']
-                if url:
-                    candidate = existing_by_url.get(url)
-                    if candidate is not None and candidate.pk not in used_pks:
-                        existing = candidate
-                if existing is None:
-                    candidate = existing_by_id.get(chapter_id)
-                    if candidate is not None and candidate.pk not in used_pks:
-                        existing = candidate
-
-                if existing is not None:
-                    used_pks.add(existing.pk)
-                    # The text moved or changed: drop the word count so it is recounted
-                    if (existing.url != chapter_dict['url']
-                            or original_ids.get(existing.pk) != chapter_id
-                            or (not existing.has_content and chapter_dict['has_content'])):
-                        existing.word_count = None
-                    existing.chapter_id = chapter_id
-                    for key, value in chapter_dict.items():
-                        setattr(existing, key, value)
-                    chapters_to_update.append(existing)
-                else:
-                    new_chapters.append(Chapter(
-                        novel_from_source=novel_from_source,
-                        chapter_id=chapter_id,
-                        **chapter_dict
-                    ))
-
-            # A re-import can renumber chapters, so rows matched by url may move
-            # to a different chapter_id. A bulk UPDATE applies row by row and
-            # would trip the unique (novel_from_source, chapter_id) constraint
-            # while an id is still held, so reassigned rows are parked on a
-            # temporary id first. Rows whose id an incoming chapter now claims
-            # but that were not matched are stale and must go.
-            reassigned = [
-                (ch, ch.chapter_id)
-                for ch in chapters_to_update
-                if original_ids.get(ch.pk) != ch.chapter_id
-            ]
-            target_ids = {ch.chapter_id for ch in chapters_to_update} | {
-                ch.chapter_id for ch in new_chapters
-            }
-            stale = [
-                ch for ch in existing_list
-                if ch.pk not in used_pks and ch.chapter_id in target_ids
-            ]
-            # Rows no incoming chapter claims (e.g. removed from the tail of the
-            # source). Pruning (orphans and volumes) is skipped when a sizeable
-            # novel shrank by more than half: that looks like a partial scrape,
-            # not a real removal. Stale-collision deletion above is unaffected.
-            incoming_count = len(assigned_ids)
-            prune_allowed = not (
-                len(existing_list) >= 20 and incoming_count < len(existing_list) / 2
-            )
-            if not prune_allowed:
-                logger.warning(
-                    "Skipped pruning for source %s: %d incoming chapters vs %d existing",
-                    novel_from_source.pk, incoming_count, len(existing_list),
-                )
-            orphans = []
-            if target_ids and prune_allowed:
-                stale_pks = {ch.pk for ch in stale}
-                orphans = [
-                    ch for ch in existing_list
-                    if ch.pk not in used_pks and ch.pk not in stale_pks
-                ]
-
-            with transaction.atomic():
-                # Lock the row first: the hourly refresh skips it (SKIP LOCKED) rather than deadlocking on the chapter FKs.
-                list(NovelFromSource.objects.select_for_update().filter(pk=novel_from_source.pk).values_list('pk', flat=True))
-                if stale:
-                    # An incoming chapter took these rows' slot, so they must go.
-                    # Repoint their user data onto the chapter now holding that
-                    # slot first: Comment.chapter is CASCADE and
-                    # ReadingHistory.current_chapter is SET_NULL, so deleting
-                    # first would silently drop comments and wipe user progress.
-                    from .comments_models import Comment
-                    from .users_models import ReadingHistory
-
-                    incoming_by_id = {ch.chapter_id: ch for ch in chapters_to_update}
-                    for old in stale:
-                        target = incoming_by_id.get(old.chapter_id)
-                        if target is None:
-                            continue
-                        Comment.objects.filter(chapter=old).update(chapter=target)
-                        ReadingHistory.objects.filter(current_chapter=old).update(
-                            current_chapter=target
-                        )
-                    Chapter.objects.filter(pk__in=[ch.pk for ch in stale]).delete()
-
-                if orphans:
-                    # Comment.chapter is CASCADE and ReadingHistory.current_chapter
-                    # is SET_NULL, so an orphan with user data is kept rather than
-                    # silently losing comments or reading progress. One query per
-                    # relation covers all orphans at once.
-                    orphan_pks = [ch.pk for ch in orphans]
-                    with_user_data = set()
-                    for rel in Chapter._meta.related_objects:
-                        field = rel.field.name
-                        with_user_data.update(
-                            rel.related_model._default_manager
-                            .filter(**{f"{field}__in": orphan_pks})
-                            .values_list(field, flat=True)
-                        )
-                    removable = [pk for pk in orphan_pks if pk not in with_user_data]
-                    kept = len(orphan_pks) - len(removable)
-                    if kept:
-                        logger.debug("Kept %d orphan chapters with user data", kept)
-                    if removable:
-                        Chapter.objects.filter(pk__in=removable).delete()
-
-                # Drop volumes the source no longer lists. Skipped together with
-                # the chapter prune, and when the list is empty.
-                volume_ids = [v.get('id') for v in (novel_data.get('volumes') or [])]
-                if prune_allowed and volume_ids:
-                    Volume.objects.filter(novel_from_source=novel_from_source).exclude(
-                        volume_id__in=volume_ids
-                    ).delete()
-
-                if reassigned:
-                    # Park below every existing id so no orphan row can already
-                    # hold a temporary id and trip the unique constraint.
-                    park = min([0] + [ch.chapter_id for ch in existing_list]) - 1
-                    for index, (chapter, _) in enumerate(reassigned, start=1):
-                        chapter.chapter_id = park - index + 1
-                    bulk_update_chunked(
-                        [chapter for chapter, _ in reassigned], ['chapter_id']
-                    )
-
-                # Bulk create new chapters
-                if new_chapters:
-                    Chapter.objects.bulk_create(new_chapters)
-
-                # Bulk update existing chapters
-                if chapters_to_update:
-                    for chapter, final_id in reassigned:
-                        chapter.chapter_id = final_id
-                    fields_to_update = ['chapter_id', 'url', 'title', 'volume', 'volume_title', 'images', 'has_content', 'word_count']
-                    bulk_update_chunked(chapters_to_update, fields_to_update)
-
-                # Last write of the transaction: the stored stats commit with the chapters,
-                # or the import fails with them (the chapter list trusts chapters_count).
-                with connection.cursor() as cursor:
-                    refresh_chapter_stats_sql(cursor, [novel_from_source.pk])
-
-            # Update last_chapter_update timestamp
-            novel_from_source.last_chapter_update = timezone.now()
-            novel_from_source.save(update_fields=['last_chapter_update'])
-        else:
-            with connection.cursor() as cursor:
-                refresh_chapter_stats_sql(cursor, [novel_from_source.pk])
-        # The overview image shows the chapter count: reload the stats the refresh wrote.
-        novel_from_source.refresh_from_db(fields=STAT_FIELDS)
-
-        # Generate overview image
-        novel_from_source.generate_overview_image()
-        # Generate miniature cover image
-        novel_from_source.generate_cover_min()
-        
-        return novel_from_source
+        return import_source(meta_json_path, added_by=added_by, job=job)
 
     def generate_overview_image(self):
         """

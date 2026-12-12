@@ -4,6 +4,7 @@ import logging
 import os
 import random
 import socket
+import time
 from functools import lru_cache
 from io import BytesIO
 from typing import Any, Callable, Dict, MutableMapping, Optional, Tuple, Union, get_args
@@ -16,8 +17,8 @@ from tenacity import (retry, retry_if_exception, stop_after_attempt,
                       wait_random_exponential)
 
 from ..assets.user_agents import user_agents
-from ..constants import TIMEOUT
-from .exeptions import FallbackToBrowser, LNException
+from ..constants import RATE_LIMIT_STATUSES, TIMEOUT
+from .exeptions import FallbackToBrowser, JobDeadlineExceeded, LNException
 from .soup import SoupMaker
 from .taskman import TaskManager
 
@@ -51,6 +52,10 @@ def _resolve_impersonate() -> str:
 
 # curl_cffi sentence about the browser TLS fingerprint to impersonate.
 DEFAULT_IMPERSONATE = _resolve_impersonate()
+
+def _status_code(error: BaseException):
+    """The HTTP status a curl_cffi error carries, or None for a transport error."""
+    return getattr(getattr(error, 'response', None), 'status_code', None)
 
 
 @lru_cache(maxsize=2048)
@@ -162,6 +167,10 @@ class Scraper(TaskManager, SoupMaker):
         self.last_soup_url = ""
         self.last_soup = None
         self.use_proxy = os.getenv("use_proxy")
+        # Per crawl, not global: set when a request still ended on 429/503 after
+        # its retries, so the record says the crawl was throttled and the import's anomaly
+        # guard stands down instead of reading a rate-limited crawl as a dying source.
+        self.rate_limited = False
         # Per-instance default; search tightens this (see core/search.py).
         self.request_timeout = TIMEOUT
 
@@ -239,7 +248,7 @@ class Scraper(TaskManager, SoupMaker):
     ):
         method_call: Callable = getattr(self.scraper, method)
         # Space every request on sources that configured a rate limit. Applying
-        # it at the HTTP funnel (not in submit_task) covers every submission
+        # it at the HTTP funnel (not in the task submission) covers every submission
         # path: download chapters, TOC bursts and images alike. (Browser
         # requests do not pass through here.)
         limiter = getattr(self, "_limiter", None)
@@ -274,7 +283,7 @@ class Scraper(TaskManager, SoupMaker):
             # retrying a 404/403 wastes the whole backoff budget per dead URL.
             if not isinstance(exc, _CurlError):
                 return False
-            status = getattr(getattr(exc, "response", None), "status_code", None)
+            status = _status_code(exc)
             return status is None or status == 429 or status >= 500
 
         @retry(
@@ -286,17 +295,40 @@ class Scraper(TaskManager, SoupMaker):
             reraise=True,
         )
         def _do_request():
+            self._check_job_deadline()
             with self.domain_gate(parsed.hostname):
                 response = method_call(url, *args, **kwargs, headers=request_headers)
                 response.raise_for_status()
                 response.encoding = "utf8"
             return response
 
-        return _do_request()
+        try:
+            return _do_request()
+        except Exception as error:
+            # The retries are spent: this is the crawl's last word on the request.
+            if _status_code(error) in RATE_LIMIT_STATUSES:
+                self.rate_limited = True
+            raise
 
     # ------------------------------------------------------------------ #
     # Properties / helpers
     # ------------------------------------------------------------------ #
+
+    def _check_job_deadline(self) -> None:
+        """Raise once the crawl has run past its ``job_deadline``.
+
+        Checked per request attempt, so a crawl stuck in the table-of-contents phase stops
+        too, not only one stuck between chapters. A crawler sets ``started_at`` and
+        ``job_deadline``; the plain scraper has neither and is never cut off.
+        """
+        deadline = getattr(self, "job_deadline", 0) or 0
+        started = getattr(self, "started_at", None)
+        if deadline <= 0 or started is None:
+            return
+        if time.monotonic() - started >= deadline:
+            raise JobDeadlineExceeded(
+                f"{self.source_name or 'the crawl'} ran past its {deadline}s job deadline"
+            )
 
     @property
     def origin(self) -> ParseResult:
@@ -426,19 +458,6 @@ class Scraper(TaskManager, SoupMaker):
             headers,
         )
         return self.post_response(url, data=data, headers=headers, **kwargs).json()
-
-    def submit_form_json(
-        self,
-        url: str,
-        data: Optional[MutableMapping] = None,
-        headers: Optional[MutableMapping] = None,
-        multipart: bool = False,
-        **kwargs,
-    ) -> Any:
-        headers = merge_headers({"Accept": "application/json,text/plain,*/*"}, headers)
-        return self.submit_form(
-            url, data=data, headers=headers, multipart=bool(multipart), **kwargs
-        ).json()
 
     def get_soup(
         self,

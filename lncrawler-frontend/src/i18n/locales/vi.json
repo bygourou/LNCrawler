@@ -439,6 +439,18 @@
       "wn": "Web novel",
       "ln": "Light novel",
       "raw": "Raw"
+    },
+    "workType": {
+      "webNovel": "Tiểu thuyết mạng",
+      "lightNovel": "Light novel",
+      "publishedNovel": "Tiểu thuyết đã xuất bản",
+      "fanfic": "Fanfic"
+    },
+    "translationType": {
+      "original": "Nguyên tác",
+      "fanTl": "Bản dịch của người hâm mộ",
+      "officialTl": "Bản dịch chính thức",
+      "mtl": "Bản dịch máy"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Biên tập viên",
     "translators": "Dịch giả",
     "editionLabel": "Phiên bản",
+    "workType": "Loại tác phẩm",
+    "translationType": "Loại bản dịch",
+    "genres": "Thể loại",
     "lastUpdated": "Cập nhật gần đây",
     "rateSource": "Đánh giá nguồn này:",
     "upvote": "Ủng hộ",

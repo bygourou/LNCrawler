@@ -27,6 +27,7 @@ from urllib.parse import quote, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
@@ -34,11 +35,6 @@ logger = logging.getLogger(__name__)
 _HOME = "https://readnovel.eu/"
 _COVER = "https://cdn.wuxiaworld.eu/{key}-480.webp"
 _BUILD_ID_RE = re.compile(r'"buildId":"([^"]+)"')
-_STATUSES = {
-    "ONGOING": NovelStatus.ongoing,
-    "COMPLETED": NovelStatus.completed,
-    "HIATUS": NovelStatus.hiatus,
-}
 # The browse listing has 24 novels per page; the MTL share is about 23 %, so this
 # cap is reached only for offsets of several thousand.
 _MAX_BROWSE_PAGES = 60
@@ -99,7 +95,7 @@ class ReadNovelEuCrawler(Crawler):
         return f"{_HOME}novel/{slug}"
 
     def _item_to_result(self, item: dict) -> SearchResult:
-        status = _STATUSES.get(item.get("status") or "", NovelStatus.unknown)
+        status = parse_status(item.get("status") or "") or NovelStatus.unknown
         chapters = item.get("chapterCount") or 0
         info = f"{status.value}, {chapters} chapters"
         cover = _COVER.format(key=item["coverKey"]) if item.get("coverKey") else None
@@ -196,7 +192,7 @@ class ReadNovelEuCrawler(Crawler):
         if novel.get("coverKey"):
             self.novel_cover = _COVER.format(key=novel["coverKey"])
         self.novel_synopsis = (novel.get("description") or "").strip()
-        self.status = _STATUSES.get(novel.get("status") or "", NovelStatus.unknown)
+        self.status = parse_status(novel.get("status") or "") or NovelStatus.unknown
         self.is_adult = bool(novel.get("isAdult"))
 
         genres = novel.get("genres") or []

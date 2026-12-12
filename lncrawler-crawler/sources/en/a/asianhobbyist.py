@@ -5,16 +5,10 @@ import re
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "complete": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 # Scan running heads ("Kampfer – Volume 4") copied into the chapter text from
 # the printed book.
@@ -123,9 +117,7 @@ class AsianHobbyistCrawler(Crawler):
 
             status = re.search(r"\bStatus\s*:\s*([^\n]+)", text)
             if status:
-                self.status = _STATUSES.get(
-                    status.group(1).strip().lower(), NovelStatus.unknown
-                )
+                self.status = parse_status(status.group(1).strip().lower()) or NovelStatus.unknown
 
             self.novel_synopsis = _synopsis_html(text)
 

@@ -8,16 +8,12 @@ from urllib.parse import urlencode
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core import body_migrations
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.browser.chapter_only import ChapterOnlyBrowserTemplate
 
 logger = logging.getLogger(__name__)
 
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 _VOLUME_PREFIX_RE = re.compile(r"^\[Vol \d+\]\s*")
 
 
@@ -114,7 +110,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         translator = fields.get("translator")
         if translator:
             self.translators = [translator]
-        self.status = _STATUSES.get((fields.get("status") or "").lower(), NovelStatus.unknown)
+        self.status = parse_status((fields.get("status") or "").lower()) or NovelStatus.unknown
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".entry-title")

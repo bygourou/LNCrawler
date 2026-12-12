@@ -18,14 +18,23 @@ from ..serializers.comments_serializers import CommentSerializer
 from ..serializers.reading_lists_serializers import ReadingListSerializer
 from ..serializers.users_serializers import UserSerializer
 from ..utils.pagination import (
-    paginated_response as _paginated_response, paginated_reviews_response,
+    paginate, paginated_response as _paginated_response, paginated_reviews_response,
 )
 from ..utils.responses import forbidden as _forbidden
 from ..utils.query_helpers import adult_allowed, exclude_adult
+from .comments_views import _load_replies, viewer_votes
 
 User = get_user_model()
 
 MAX_PINNED_NOVELS = 6
+
+COMMENTS_PAGE_SIZE = 20
+COMMENTS_MAX_PAGE_SIZE = 100
+# What CommentSerializer reads off a profile comment and each of its replies:
+# the author and the comment's target (novel or chapter).
+COMMENT_SELECT_RELATED = (
+    'user', 'novel__canonical_source', 'chapter__novel_from_source__novel',
+)
 
 
 def _target(username):
@@ -35,12 +44,16 @@ def _target(username):
 def _comment_title_prefetches(viewer):
     """What CommentSerializer.get_target_title needs for novel comments, in
     bulk: the viewer's reading history (its source title wins, like on novel cards).
-    The novel's canonical source is selected by the caller."""
+    The novel's canonical source is selected by the caller.
+
+    Used for the page's comments and for every reply level ``user_comments``
+    loads under them, so the title lookup stays flat for replies too. Do not
+    add ``'replies'`` here: the serializer reads replies from the
+    ``comment_children`` map ``user_comments`` passes, so a prefetched
+    ``replies`` would never be read — dead weight on every request."""
     from ..models import ReadingHistory
 
-    prefetches = [
-        'replies',
-    ]
+    prefetches = []
     if viewer.is_authenticated:
         prefetches.append(Prefetch(
             'novel__reading_histories',
@@ -98,7 +111,7 @@ def user_comments(request, username):
     comments = (
         Comment.objects
         .filter(user=owner)
-        .select_related('user', 'novel__canonical_source', 'chapter__novel_from_source__novel')
+        .select_related(*COMMENT_SELECT_RELATED)
         .prefetch_related(*_comment_title_prefetches(request.user))
         .order_by('-created_at')
     )
@@ -107,7 +120,38 @@ def user_comments(request, username):
         comments = comments.exclude(
             Q(novel__is_adult=True) | Q(chapter__novel_from_source__novel__is_adult=True)
         )
-    return _paginated_response(request, comments, partial(CommentSerializer, profile='profile'))
+    # Paginate first, then resolve the page's reply trees and the viewer's
+    # votes in bulk — the same ``comment_children``/``comment_user_votes``
+    # context the thread views pass — instead of one query per comment for
+    # each. Replies carry the comment's target (and the viewer's reading
+    # history) because the profile serializer reads both off every reply.
+    # Like the thread views, replies truncate at ``MAX_REPLY_DEPTH`` (50).
+    paginator, page_obj = paginate(
+        request, comments, COMMENTS_PAGE_SIZE, COMMENTS_MAX_PAGE_SIZE
+    )
+    roots = list(page_obj)
+    children, reply_ids = _load_replies(
+        [comment.id for comment in roots],
+        select_related=COMMENT_SELECT_RELATED,
+        prefetches=_comment_title_prefetches(request.user),
+    )
+    user_votes = viewer_votes(
+        request, [comment.id for comment in roots] + reply_ids
+    )
+    results = CommentSerializer(
+        roots, many=True, profile='profile',
+        context={
+            'request': request,
+            'comment_children': children,
+            'comment_user_votes': user_votes,
+        },
+    ).data
+    return Response({
+        'count': paginator.count,
+        'total_pages': paginator.num_pages,
+        'current_page': page_obj.number,
+        'results': results,
+    })
 
 
 @api_view(["GET"])

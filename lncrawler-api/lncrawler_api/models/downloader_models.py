@@ -19,6 +19,9 @@ class Job(models.Model):
     STATUS_DOWNLOAD_COMPLETED = 'download_completed'
     STATUS_FAILED = 'failed'
     
+    # A job in one of these states runs no more, so it holds no lease.
+    TERMINAL_STATUSES = (STATUS_FAILED, STATUS_DOWNLOAD_COMPLETED, STATUS_SEARCH_COMPLETED)
+
     STATUS_CHOICES = [
         (STATUS_CREATED, 'Created'),
         (STATUS_SEARCHING, 'Searching'),
@@ -33,12 +36,14 @@ class Job(models.Model):
     JOB_TYPE_DOWNLOAD = 'download'
     JOB_TYPE_EPUB = 'epub'
     JOB_TYPE_M4B = 'm4b'
+    JOB_TYPE_VERIFY = 'verify'
 
     JOB_TYPE_CHOICES = [
         (JOB_TYPE_SEARCH, 'Search'),
         (JOB_TYPE_DOWNLOAD, 'Download'),
         (JOB_TYPE_EPUB, 'EPUB'),
         (JOB_TYPE_M4B, 'M4B'),
+        (JOB_TYPE_VERIFY, 'Verify'),
     ]
     
     # Primary fields
@@ -82,8 +87,23 @@ class Job(models.Model):
     # Error information
     error_message = models.TextField(blank=True, null=True)
 
-    # Number of times a crashed/stale job has been requeued for another attempt
+    # Number of times a crashed/stale job has been requeued for another attempt. A lease-reap
+    # does not spend this budget: only a non-zero exit of the job process does.
     retry_count = models.PositiveIntegerField(default=0)
+
+    # A running job is held by a lease, not by its status. CLAIM_SQL sets it, the job
+    # process renews it every minute, and a job whose lease has expired is requeued.
+    lease_until = models.DateTimeField(null=True, blank=True)
+
+    # Bumped by CLAIM_SQL at every claim. The job process fences its writes on the attempt it
+    # was claimed with, so a zombie left behind by a lease-reap cannot clobber the live attempt.
+    attempt = models.PositiveIntegerField(default=0)
+
+    # The site a download job fetches from: normalize_source_name(netloc of
+    # target_url). It is set at job creation and backfilled for the queued and running
+    # rows; the claim rule keeps one running download job per host. NULL for search,
+    # epub and m4b jobs, which do not fetch from a site.
+    host = models.CharField(max_length=255, blank=True, null=True)
 
     # The novel this crawl writes into, set as soon as the crawl knows it. The folder
     # guard reads it: a novel with an active crawl cannot have its folder moved.
@@ -95,6 +115,13 @@ class Job(models.Model):
         related_name='crawl_jobs',
     )
     
+    # The attempt this process was claimed with, set by the job process (see Job.save_fenced).
+    # Not a column: it is this process's claim, not state of the row. On a fenced instance
+    # (fence_attempt is set), ATTEMPT holds that claim rather than the row's value, so the
+    # instance must be written through save_fenced(): a plain save() would write the old
+    # attempt back over the live one and lock that process out.
+    fence_attempt = None
+
     class Meta:
         # The crawler supervisor claims the oldest queued job on every poll;
         # a partial index keeps that scan cheap as the job table grows.
@@ -104,6 +131,9 @@ class Job(models.Model):
                 name="job_claim_idx",
                 condition=models.Q(status="created"),
             ),
+            # Built concurrently before the window: the claim looks up the running
+            # download jobs of a host, and a folder guard asks which host a job is on.
+            models.Index(fields=["host"], name="job_host_idx"),
         ]
         # At most one active EPUB or M4B build per key (stored in `query`).
         constraints = [
@@ -128,7 +158,7 @@ class Job(models.Model):
     def update_search_results(self, results):
         """Update the search results JSON field"""
         self.search_results = results
-        self.save(update_fields=['search_results', 'updated_at'])
+        self.save_fenced(['search_results', 'updated_at'])
     
     def update_status(self, status, error_message=None):
         """Update the job status and optionally set error message"""
@@ -136,8 +166,13 @@ class Job(models.Model):
         self.status = status
         if error_message:
             self.error_message = error_message
-            
-        self.save(update_fields=['status', 'error_message', 'updated_at'])
+        update_fields = ['status', 'error_message', 'updated_at']
+        if status in self.TERMINAL_STATUSES:
+            # The lease only says "a live process is running this job". A finished job
+            # releases it at once, so it does not hold a folder move for the next five minutes.
+            self.lease_until = None
+            update_fields.append('lease_until')
+        self.save_fenced(update_fields)
     
     def update_progress(self, progress, total_items=None, unit=None):
         """Update the job progress"""
@@ -150,13 +185,45 @@ class Job(models.Model):
             self.progress_unit = unit
             update_fields.append('progress_unit')
 
-        self.save(update_fields=update_fields)
+        self.save_fenced(update_fields)
+
+    def save_fenced(self, update_fields):
+        """Save ``update_fields``, dropping the write when this attempt no longer owns the job.
+
+        ``Job.fence_attempt`` is set by the job process to the attempt the supervisor claimed it
+        with. A job whose lease was reclaimed is running again as a newer attempt: the older
+        process (a zombie resuming after a machine freeze) must not write to the row any more.
+        Writes without a fence (admin, API) save as before.
+        """
+        attempt = self.fence_attempt
+        if attempt is None:
+            self.save(update_fields=update_fields)
+            return True
+        if "updated_at" in update_fields:
+            # auto_now is applied by save(), which the fenced update bypasses.
+            self.updated_at = timezone.now()
+        # A relation is written through its column (`job.novel` -> `novel_id`).
+        values = {
+            f"{field}_id" if self._meta.get_field(field).is_relation else field: (
+                getattr(self, f"{field}_id")
+                if self._meta.get_field(field).is_relation
+                else getattr(self, field)
+            )
+            for field in update_fields
+        }
+        written = type(self).objects.filter(pk=self.pk, attempt=attempt).update(**values)
+        if not written:
+            logger.warning(
+                "Job %s attempt %s no longer owns the job; dropped its %s write",
+                self.pk, attempt, ", ".join(update_fields),
+            )
+        return bool(written)
     
     def update_download_results(self, output_path, output_files):
         """Update the download results"""
         self.output_path = output_path
         self.output_files = output_files
-        self.save(update_fields=['output_path', 'output_files', 'updated_at'])
+        self.save_fenced(['output_path', 'output_files', 'updated_at'])
     
     def to_dict(self):
         """Convert job to dictionary with formatted fields"""

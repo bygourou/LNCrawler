@@ -21,6 +21,15 @@ _scan_lock = threading.Lock()
 HARVEST_ACTIONS = {"toggle_harvest", "set_concurrency", "run_scan"}
 
 
+def _in_thread(target):
+    """Start ``target`` in a daemon thread.
+
+    A seam for tests: patching ``threading.Thread`` here would reach every other thread
+    of the process (the api's request watchdog starts one per request).
+    """
+    threading.Thread(target=target, daemon=True).start()
+
+
 def _run_background(lock, fn) -> bool:
     """Run ``fn`` in a daemon thread unless one is already running.
 
@@ -37,7 +46,7 @@ def _run_background(lock, fn) -> bool:
             connection.close()
             lock.release()
 
-    threading.Thread(target=wrapper, daemon=True).start()
+    _in_thread(wrapper)
     return True
 
 

@@ -39,6 +39,9 @@ interface CommentThreadsProps {
   currentSource?: string;
   // Names the chapter and source of a chapter comment (novel page)
   showChapterLabel?: boolean;
+  // The chapter as readers see it (the API's display_title): its number, not the position, names it
+  // in the empty note. The position stays only the target's key.
+  chapterLabel?: string;
   onReply: (comment: Comment) => void;
   // Shown at the start of the toolbar
   caption?: string;
@@ -68,6 +71,7 @@ const CommentThreads = ({
   maxDepth,
   currentSource,
   showChapterLabel = false,
+  chapterLabel,
   onReply,
   caption,
   scrollRef,
@@ -155,7 +159,7 @@ const CommentThreads = ({
     listContent = (
       <CenteredNote>
         {target.kind === 'chapter'
-          ? t('readerComments.empty', { chapter: target.chapterNumber })
+          ? t('readerComments.empty', { chapter: chapterLabel ?? target.chapterNumber })
           : t('comments.noComments')}
       </CenteredNote>
     );

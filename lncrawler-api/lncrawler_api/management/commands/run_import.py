@@ -6,13 +6,13 @@ import shutil
 import uuid
 from pathlib import Path
 
-from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.conf import settings
 from django.db import transaction
 from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.source_helpers import truncate
 from lncrawler_api.services.folder_guard import locked_move
+from lncrawler_api.services.record import RECORD_VERSION
 from lncrawler_api.utils import lncrawler_paths
 from lncrawler_api.utils.lncrawler_paths import novel_folder_name
 
@@ -25,18 +25,18 @@ logger = logging.getLogger('lncrawler_api')
 #   docker compose exec -T api python manage.py run_import               # move (default)
 #   docker compose exec -T api python manage.py run_import --action copy
 #   docker compose exec -T api python manage.py run_import --dry-run     # report only
-# Each source folder is checked first (readable meta.json, chapters on disk, not
-# imported yet, its novel has no source of that site, no library folder of that
-# name). Then only meta.json, cover.jpg, json/, json.7z and images/ are kept, the
+# Each source folder is checked first (v3 record only, readable meta.json, chapters
+# on disk, not imported yet, its novel has no source of that site, no library folder of
+# that name). Then only meta.json, cover.jpg, json/, json.7z and images/ are kept, the
 # folder is moved or copied into the library and its rows are written in one
-# transaction. A failed import puts the folder back. The sources imported by a
-# run are then pruned (prune_library --source-ids).
+# transaction. A failed import puts the folder back and leaves no rows behind.
+# Nothing is pruned afterwards: the scheduled purge owns deletion.
 #
 # The background harvest feeder (a thread inside the `scheduler` service,
 # toggled in the admin) discovers and imports novels automatically; run_import
 # is for bulk-loading a pre-downloaded catalogue.
 
-# Top-level entries of a source folder that survive the import; from_meta_json regenerates the rest.
+# Top-level entries of a source folder that survive the import; the importer regenerates the rest.
 KEPT_ENTRIES = {'meta.json', 'cover.jpg', 'json', 'json.7z', 'images'}
 
 
@@ -51,7 +51,12 @@ def _read_meta(meta_path):
 
 
 def _has_chapters(source_folder):
-    """Whether the folder holds chapters: a json/ dir with a *.json file, or a non-empty json.7z."""
+    """Whether the folder holds chapters: a json/ dir with a *.json file, or a non-empty json.7z.
+
+    The body files are not necessarily named after a chapter's position: a v3 crawl names them
+    ``json/<sha1(key)[:16]>.json``, so any ``*.json`` counts. Both formats declare the
+    same chapters in ``meta.json``; this only answers "were bodies written at all".
+    """
     root = Path(source_folder)
     json_dir = root / 'json'
     if json_dir.is_dir() and any(path.is_file() for path in json_dir.glob('*.json')):
@@ -72,6 +77,15 @@ def _check_source(source_folder, library_root):
     meta = _read_meta(os.path.join(source_folder, 'meta.json'))
     if meta is None:
         return None, None, 'meta.json is not a readable JSON object'
+    # Only a v3 record can be imported, and the refusal happens here, before the folder is
+    # moved — the import itself would only fail later, with the folder already in the library.
+    version = meta.get('record_version')
+    if version != RECORD_VERSION:
+        return None, None, (
+            f'unsupported record_version {version!r}: only a v3 record '
+            f'(record_version {RECORD_VERSION}) can be imported '
+            '— re-crawl the source so it writes a v3 record'
+        )
     novel_meta = meta.get('novel') if isinstance(meta.get('novel'), dict) else {}
     title, url = novel_meta.get('title'), novel_meta.get('url')
     if not title or not url:
@@ -141,9 +155,11 @@ def _import_source(source_folder, library_root, title, action):
     """Copy or move a source folder into the library and import it; undo the work on failure.
 
     The folder is staged at the library root, then renamed into its novel folder under the
-    novel's lock. The novel is resolved again under the lock. The rows are written in one
-    transaction after the rename. On failure the renamed folder or the staging folder is
-    undone, and junk deleted from a moved folder is not restored.
+    novel's lock. The novel is resolved again under the lock. The rows are written by one
+    import, which is a transaction of its own (``services/importer.py``); the outer one here
+    keeps the run's own guarantee — a failure after the import puts the folder back **and**
+    leaves no rows behind. On failure the renamed folder or the staging folder is undone, and
+    junk deleted from a moved folder is not restored.
     """
     folder_name = novel_folder_name(title)
     source_name = os.path.basename(source_folder)
@@ -219,7 +235,7 @@ class Command(BaseCommand):
             return
         self.stdout.write(f"Found {len(meta_files)} source folder(s)")
 
-        imported, imported_pks, skipped, failed = 0, [], [], []
+        imported, skipped, failed = 0, [], []
         for meta_file in meta_files:
             source_folder = os.path.dirname(meta_file)
             try:
@@ -235,7 +251,6 @@ class Command(BaseCommand):
                 else:
                     novel_from_source = _import_source(source_folder, library_root, title, action)
                     imported += 1
-                    imported_pks.append(novel_from_source.pk)
                     self.stdout.write(self.style.SUCCESS(
                         f"Imported '{title}' from {novel_from_source.external_source.source_name}"
                     ))
@@ -243,18 +258,6 @@ class Command(BaseCommand):
                 logger.exception("Import failed for %s", source_folder)
                 failed.append((source_folder, "; ".join([str(exc), *getattr(exc, '__notes__', [])])))
                 self.stdout.write(self.style.ERROR(f"Failed {source_folder}: {exc}"))
-
-        if imported_pks:
-            try:
-                call_command(
-                    'prune_library',
-                    apply=True,
-                    source_ids=','.join(str(pk) for pk in imported_pks),
-                    stdout=self.stdout,
-                )
-            except Exception as exc:
-                logger.exception("prune_library after the import failed")
-                self.stdout.write(self.style.ERROR(f"prune_library failed: {exc}"))
 
         verb = 'would import' if dry_run else 'imported'
         self.stdout.write(self.style.SUCCESS(

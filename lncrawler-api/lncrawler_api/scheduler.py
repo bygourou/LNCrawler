@@ -8,7 +8,9 @@ import uuid
 from django.conf import settings
 from django.core.management import call_command
 from django.db import close_old_connections
+from django.utils import timezone
 from typing import Optional, Callable, Dict
+import watchdog
 from .models import ScheduledTask
 from .services import llm_service
 
@@ -17,6 +19,13 @@ logger = logging.getLogger('lncrawler_api')
 HOUR = 3600
 DAY = 86400
 WEEK = 604800
+
+# A task's hang guard: its max_runtime plus the watchdog's own grace period,
+# so a task that is merely slow is never killed — only one that stopped responding. Two
+# hours covers every task that does not ask for more; the weekly ones may run for much
+# longer.
+DEFAULT_TASK_MAX_RUNTIME = 2 * HOUR
+WEEKLY_TASK_MAX_RUNTIME = 6 * HOUR
 
 
 def call_command_isolated(*args):
@@ -59,16 +68,34 @@ class DatabaseScheduler:
     def __init__(self):
         if not self._initialized:
             self.registered_tasks: Dict[str, Callable] = {}
+            # Hang guard per task: the task's own runtime budget, set by
+            # register_task from the interval.
+            self.task_max_runtime: Dict[str, int] = {}
             self.running = False
             self.thread = None
             self.worker_id = f"worker-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+            # The task whose lock the watchdog must release before it exits.
+            self.current_task = None
+            self.watchdog = watchdog.Watchdog("scheduler", on_fire=self._release_hung_task_lock)
             self._initialized = True
     
-    def register_task(self, interval: int, name: Optional[str] = None):
-        """Register a task to run at a specific interval (in seconds)."""
+    def register_task(
+        self, interval: int, name: Optional[str] = None, max_runtime: Optional[int] = None
+    ):
+        """Register a task to run at a specific interval (in seconds).
+
+        ``max_runtime`` is the task's own budget; the watchdog kills the process when a
+        task has run longer than it plus the watchdog's grace period. Defaults to
+        two hours, six for a task that runs weekly.
+        """
         def decorator(func):
             task_name = name or func.__name__
             self.registered_tasks[task_name] = func
+            self.task_max_runtime[task_name] = (
+                max_runtime
+                if max_runtime is not None
+                else (WEEKLY_TASK_MAX_RUNTIME if interval >= WEEK else DEFAULT_TASK_MAX_RUNTIME)
+            )
             
             # Ensure the task exists in the database
             try:
@@ -80,6 +107,34 @@ class DatabaseScheduler:
             return func
         return decorator
     
+    def _release_hung_task_lock(self, late):
+        """Clear the running task's lock before the watchdog exits.
+
+        A killed task's lock would otherwise stay taken for the 30 minutes
+        ``acquire_lock`` grants, and ``cleanup_stale_locks`` only reaps locks older than
+        an hour: the retry after the restart would find it busy the whole time. Written
+        as a bare ``update()``, not ``release_lock()``, because the watchdog must not
+        touch a logging handler (the hung task may be holding it); the watchdog bounds
+        this hook in time anyway.
+        """
+        task = self.current_task
+        if task is None:
+            return
+        # This thread's own connection (Django's connections are thread-local), not the
+        # hung loop's: it may have been closed for a while.
+        close_old_connections()
+        now = timezone.now()
+        ScheduledTask.objects.filter(
+            pk=task.pk, status='running', worker_id=task.worker_id
+        ).update(
+            status='failed',
+            error_message='Watchdog: the task stopped responding; the scheduler restarted',
+            locked_until=None,
+            worker_id=None,
+            next_run_at=now,
+            updated_at=now,
+        )
+
     def _remove_orphan_tasks(self):
         """Delete scheduler rows whose task is no longer registered.
 
@@ -99,6 +154,10 @@ class DatabaseScheduler:
         
         while self.running:
             try:
+                # The loop is alive: the watchdog fires when this stops.
+                self.watchdog.watch(
+                    "loop", watchdog.MAX_SILENCE_SECONDS, "the scheduler loop"
+                )
                 # This is a plain background thread, so Django's per-request
                 # connection cleanup never runs here. Revalidate the connection
                 # each iteration: CONN_MAX_AGE closes it by age and a DB
@@ -145,7 +204,18 @@ class DatabaseScheduler:
             return
         
         logger.info(f"Executing task '{task.name}' (worker: {self.worker_id})")
-        
+
+        # The loop is blocked on purpose while the task runs, so the task's own budget is
+        # what judges it, never the loop's ten minutes.
+        max_runtime = self.task_max_runtime.get(task.name, DEFAULT_TASK_MAX_RUNTIME)
+        self.current_task = task
+        self.watchdog.release("loop")
+        self.watchdog.watch(
+            "task",
+            max_runtime + watchdog.MAX_SILENCE_SECONDS,
+            f"task '{task.name}'",
+        )
+
         # Keep extending the lock while the task runs so another worker cannot
         # reclaim it and run the same task twice concurrently.
         heartbeat_stop = threading.Event()
@@ -176,6 +246,9 @@ class DatabaseScheduler:
             task.release_lock(success=False, error_message=error_msg)
         finally:
             heartbeat_stop.set()
+            self.current_task = None
+            self.watchdog.release("task")
+            self.watchdog.watch("loop", watchdog.MAX_SILENCE_SECONDS, "the scheduler loop")
     
     def start(self):
         """Start the scheduler."""
@@ -185,6 +258,9 @@ class DatabaseScheduler:
             self.thread = threading.Thread(target=self._run_task_loop, name=f"DatabaseScheduler-{self.worker_id}")
             self.thread.daemon = True
             self.thread.start()
+            # Hang guard for the loop and its task: exits the process, and
+            # `restart: unless-stopped` brings the scheduler container back.
+            self.watchdog.start()
             logger.info("Database scheduler started")
         else:
             logger.info("Database scheduler is already running")
@@ -197,6 +273,7 @@ class DatabaseScheduler:
             if self.thread:
                 self.thread.join(timeout=10)
                 self.thread = None
+            self.watchdog.stop()
             logger.info("Database scheduler stopped")
 
 # Get the singleton scheduler instance
@@ -315,20 +392,27 @@ def consolidate_source_views():
         lambda: call_command('consolidate_source_views'),
     )
 
-# Progressively prune orphan novels, empty sources and dead-source duplicates.
-# Bounded --limit per run so a 40k-novel first pass spreads over many runs.
+# The library's single prune task: prune phases 0-2 (unregistered folders, orphan
+# novels, empty sources) and then Purge v2, which evaluates every source and, with
+# the kill-switch on, carries its delete decisions out.
+# One task, one name: this one. The destructive half is the `--apply` of `purge_library`; the
+# phases keep their own command, bounded by --limit so a 40k-novel pass spreads over many runs.
 @scheduler.register_task(interval=600, name="prune_library")
 def prune_library_task():
-    if os.getenv("LNCRAWL_PRUNE_APPLY", "1").lower() in ("0", "false", "no"):
-        return
+    # The permanent operator kill-switch. Off, nothing is deleted and no folder moves:
+    # phases 0-2 are skipped outright and Purge v2 only writes its decision table, so the
+    # owner's spot-check still has a report during a report week.
+    apply = os.getenv("LNCRAWL_PRUNE_APPLY", "1").lower() not in ("0", "false", "no")
     from .services.novel_deletion import sweep_stale_quarantine
 
     def run():
-        sweep_stale_quarantine()
-        call_command('prune_library', apply=True, limit=200)
+        if apply:
+            sweep_stale_quarantine()
+            call_command('prune_library', apply=True, limit=200)
+        call_command('purge_library', **({'apply': True} if apply else {}))
 
     _run_job(
-        "Pruning library (bounded batch)...",
+        "Pruning library (bounded batch, then Purge v2)...",
         "Library prune batch completed",
         "Error pruning library: {error}",
         run,
@@ -355,10 +439,43 @@ def prune_epub_cache_task():
         lambda: call_command('prune_epub_cache'),
     )
 
+
+# The daily live check: one `verify --live` per source of
+# sources/live_check.txt, its scorecards and a one-screen summary in
+# reports/live-check/<date>/. Registered hourly, not daily: the scheduler has no
+# "at 06:00" primitive and a daily interval drifts by the run's own length.
+# The task is a no-op before 06:00 (local time) and
+# once today's summary exists, so a failed run is retried on the next tick and a
+# completed one never is. The list itself is regenerated monthly by hand (it is a
+# committed file; see the command's docstring). The 6 h budget covers a slow morning
+# over ~130 sources; a gate failure exits non-zero and fails the task.
+@scheduler.register_task(interval=HOUR, name="live_check", max_runtime=6 * HOUR)
+def live_check_task():
+    from .management.commands.live_check import (
+        LIVE_CHECK_HOUR,
+        default_reports_dir,
+        summary_path,
+    )
+
+    now = timezone.localtime()
+    if now.hour < LIVE_CHECK_HOUR:
+        return
+    if summary_path(default_reports_dir(), now.date()).exists():
+        return
+    _run_job(
+        "Starting daily live check...",
+        "Daily live check completed",
+        "Error in daily live check: {error}",
+        lambda: call_command_isolated('live_check'),
+    )
+
+
 # Keep the catalog caches of sources with a warm_catalog() warm, so a user search
 # never waits on a cold build. Each source rebuilds only when its cache is stale,
 # so a run against a warm cache is cheap.
-@scheduler.register_task(interval=12 * HOUR, name="warm_catalogs")  # 12 hours
+# 6 h budget: the first cold run warms every source, which can outlast the 2 h
+# default even though the task runs twice a day rather than weekly.
+@scheduler.register_task(interval=12 * HOUR, name="warm_catalogs", max_runtime=6 * HOUR)  # 12 hours
 def warm_catalogs_task():
     _run_job(
         "Warming source catalog caches...",
@@ -450,6 +567,22 @@ def audiobook_housekeeping_task():
     except Exception as e:
         logger.error(f"Error in audiobook housekeeping: {str(e)}", exc_info=True)
         raise  # Re-raise to mark task as failed
+
+# The one background runner: the fingerprint backfill, one
+# source at a time with a pause between them. It self-limits to ~10 minutes per run
+# and returns; the 2 h max_runtime is only the watchdog's hang guard (the default,
+# passed explicitly so the budget is visible here), never a per-source budget.
+@scheduler.register_task(interval=60, name="background_runner", max_runtime=DEFAULT_TASK_MAX_RUNTIME)
+def background_runner_task():
+    from .services.background_runner import run_background_runner
+
+    _run_job(
+        "Running background fingerprint backfill...",
+        "Background fingerprint backfill completed",
+        "Error in background fingerprint backfill: {error}",
+        lambda: run_background_runner(),
+    )
+
 
 def start_scheduler():
     """Start the scheduler if it's not already running."""

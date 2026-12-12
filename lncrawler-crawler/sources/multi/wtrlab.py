@@ -20,7 +20,6 @@ class WtrLab(Crawler):
     """
 
     base_url = ["https://wtr-lab.com"]
-    has_mtl = True
 
     is_disabled = True
     disable_reason = (
@@ -28,6 +27,7 @@ class WtrLab(Crawler):
         "are AES-encrypted client-side; anonymous API access returns no usable "
         "text."
     )
+    disable_kind = "blocked"
 
     def search_novel(self, query: str):
         # Swap: requests.post -> crawler HTTP helper. Search and reader live on

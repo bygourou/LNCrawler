@@ -25,6 +25,8 @@ from ..services import audiobook_media, audiobook_service as svc
 from ..services.chapter_stats import refresh_chapter_stats
 from ..services.novel_operations import file_journal, move_source_to_novel
 from ..services.novel_naming import refresh_naming
+from lncrawl.core.record import Record
+
 from .helpers import MergeTestCase, bare_novel, make_novel
 
 
@@ -172,17 +174,31 @@ class ReimportWordCountTests(AudiobookBase):
     """``from_meta_json`` clears a word count only when the text it counted may have changed."""
 
     def import_meta(self, chapters):
+        """Write a v3 record for ``chapters`` and import it.
+
+        A chapter stating ``body_file`` gets a body file with real content under
+        that name (the v3 spelling of the v2 ``success: True``); one without a
+        ``body_file`` and without a ``word_count`` imports as no content.
+        """
         source_dir = os.path.join(self.tmp, "foo", "site")
         os.makedirs(source_dir, exist_ok=True)
+        for chapter in chapters:
+            body_file = chapter.get("body_file")
+            if body_file:
+                body_path = os.path.join(source_dir, body_file)
+                os.makedirs(os.path.dirname(body_path), exist_ok=True)
+                with open(body_path, "w", encoding="utf-8") as handle:
+                    json.dump({"title": chapter["title"], "body": body_of(10)}, handle)
+        record = {
+            "record_version": 3,
+            "novel": {"title": "Foo", "url": "http://site/foo", "source_key": "site"},
+            "volumes": [],
+            "chapters": chapters,
+            "crawl": {"completed": True},
+        }
         meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
-            json.dump(
-                {
-                    "novel": {"title": "Foo", "url": "http://site/foo", "chapters": chapters},
-                    "session": {"completed": True},
-                },
-                handle,
-            )
+            handle.write(Record.model_validate(record).model_dump_json())
         return NovelFromSource.from_meta_json(meta_path)
 
     def counted_chapter(self, url="http://site/1"):
@@ -190,7 +206,7 @@ class ReimportWordCountTests(AudiobookBase):
         return Chapter.objects.get(url=url)
 
     def test_plain_reimport_keeps_word_count(self):
-        chapter = {"id": 1, "url": "http://site/1", "title": "C1", "success": True}
+        chapter = {"key": "/1", "url": "http://site/1", "title": "C1", "body_file": "json/00001.json"}
         self.import_meta([chapter])
         self.counted_chapter()
 
@@ -199,34 +215,34 @@ class ReimportWordCountTests(AudiobookBase):
         self.assertEqual(Chapter.objects.get().word_count, 42)
 
     def test_changed_url_resets_word_count(self):
-        self.import_meta([{"id": 1, "url": "http://site/1", "title": "C1", "success": True}])
+        self.import_meta([{"key": "/1", "url": "http://site/1", "title": "C1", "body_file": "json/00001.json"}])
         self.counted_chapter()
 
-        self.import_meta([{"id": 1, "url": "http://site/1-moved", "title": "C1", "success": True}])
+        self.import_meta([{"key": "/1", "url": "http://site/1-moved", "title": "C1", "body_file": "json/00001.json"}])
 
         self.assertIsNone(Chapter.objects.get().word_count)
 
     def test_content_appearing_resets_word_count(self):
-        self.import_meta([{"id": 1, "url": "http://site/1", "title": "C1", "success": False}])
+        self.import_meta([{"key": "/1", "url": "http://site/1", "title": "C1"}])
         self.assertFalse(Chapter.objects.get().has_content)
         self.counted_chapter()
 
-        self.import_meta([{"id": 1, "url": "http://site/1", "title": "C1", "success": True}])
+        self.import_meta([{"key": "/1", "url": "http://site/1", "title": "C1", "body_file": "json/00001.json"}])
 
         chapter = Chapter.objects.get()
         self.assertTrue(chapter.has_content)
         self.assertIsNone(chapter.word_count)
 
     def test_meta_word_count_is_stored_on_a_new_row(self):
-        self.import_meta([{"id": 1, "url": "http://site/1", "title": "C1", "success": True, "word_count": 321}])
+        self.import_meta([{"key": "/1", "url": "http://site/1", "title": "C1", "body_file": "json/00001.json", "word_count": 321}])
 
         self.assertEqual(Chapter.objects.get().word_count, 321)
 
     def test_meta_word_count_overrides_the_reset_on_an_existing_row(self):
-        self.import_meta([{"id": 1, "url": "http://site/1", "title": "C1", "success": True}])
+        self.import_meta([{"key": "/1", "url": "http://site/1", "title": "C1", "body_file": "json/00001.json"}])
         self.counted_chapter()
 
-        self.import_meta([{"id": 1, "url": "http://site/1-moved", "title": "C1", "success": True, "word_count": 99}])
+        self.import_meta([{"key": "/1", "url": "http://site/1-moved", "title": "C1", "body_file": "json/00001.json", "word_count": 99}])
 
         self.assertEqual(Chapter.objects.get().word_count, 99)
 

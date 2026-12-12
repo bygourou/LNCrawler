@@ -11,6 +11,7 @@ done
 
 echo "Starting crawler supervisor..."
 export SERVICE_NAME=crawler
-# Lightweight supervisor that claims jobs and runs each in a short-lived
-# subprocess, so per-job memory (Django + lncrawl + Chromium) is released on exit.
+# Lightweight supervisor that keeps CRAWLER_CONCURRENCY warm workers running; each
+# claims and runs jobs in its own process, and is replaced after 50 jobs or when its
+# RSS outgrows its share of the container's memory (item 3.14).
 exec python crawler_supervisor.py

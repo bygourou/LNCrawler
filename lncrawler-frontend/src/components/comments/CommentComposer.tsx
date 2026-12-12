@@ -14,6 +14,9 @@ import type { CommentTarget } from './commentsCache';
 interface CommentComposerProps {
   // Where the comment goes: its drafts are kept per target
   target: CommentTarget;
+  // The chapter as readers see it (the API's display_title) for the strings that name it; the target's
+  // chapter number is the API key, not a label
+  chapterLabel?: string;
   open: boolean;
   // The comment being replied to, named above the field
   replyTo: Comment | null;
@@ -26,7 +29,7 @@ interface CommentComposerProps {
 type ComposerFormProps = Omit<CommentComposerProps, 'open' | 'onOpen'>;
 
 // The open composer: the text field, a name for guests, the spoiler flag and Post. The text is kept as a draft as it is typed.
-const ComposerForm = ({ target, replyTo, onCancelReply, onClose, onSubmit }: ComposerFormProps) => {
+const ComposerForm = ({ target, chapterLabel, replyTo, onCancelReply, onClose, onSubmit }: ComposerFormProps) => {
   const { t } = useTranslation();
   const { isAuthenticated, user } = useAuth();
   // Seeded from the draft of this comment or reply each time the form opens
@@ -42,7 +45,7 @@ const ComposerForm = ({ target, replyTo, onCancelReply, onClose, onSubmit }: Com
   const placeholder = replyTo
     ? t('readerComments.replyPlaceholder', { name: replyName })
     : target.kind === 'chapter'
-      ? t('readerComments.placeholder', { chapter: target.chapterNumber })
+      ? t('readerComments.placeholder', { chapter: chapterLabel ?? target.chapterNumber })
       : t('comments.yourComment');
   const canPost = text.trim() !== '' && (isAuthenticated || guestName.trim() !== '') && !sending;
 
@@ -154,7 +157,7 @@ const ComposerForm = ({ target, replyTo, onCancelReply, onClose, onSubmit }: Com
 };
 
 // The comment composer: a pill that opens a field for a new comment or a reply
-const CommentComposer = ({ target, open, replyTo, onOpen, onCancelReply, onClose, onSubmit }: CommentComposerProps) => {
+const CommentComposer = ({ target, chapterLabel, open, replyTo, onOpen, onCancelReply, onClose, onSubmit }: CommentComposerProps) => {
   const { t } = useTranslation();
   const draft = getDraft(target);
   const pillRef = useRef<HTMLButtonElement>(null);
@@ -173,6 +176,7 @@ const CommentComposer = ({ target, open, replyTo, onOpen, onCancelReply, onClose
           // A change of target or of the comment replied to while open starts a fresh form, with that draft
           key={draftKey(target, replyTo?.id)}
           target={target}
+          chapterLabel={chapterLabel}
           replyTo={replyTo}
           onCancelReply={onCancelReply}
           onClose={onClose}
@@ -198,7 +202,7 @@ const CommentComposer = ({ target, open, replyTo, onOpen, onCancelReply, onClose
             {draft
               ? t('readerComments.draft', { text: draft })
               : target.kind === 'chapter'
-                ? t('readerComments.addComment', { chapter: target.chapterNumber })
+                ? t('readerComments.addComment', { chapter: chapterLabel ?? target.chapterNumber })
                 : t('comments.addComment')}
           </Typography>
         </ButtonBase>

@@ -1,9 +1,9 @@
 """Delete finished Job rows older than the retention window.
 
 A continuously running harvest feeder grows the Job table forever; this trims
-terminal jobs (download_completed / failed) once they are old enough. Jobs still
-referenced by a *queued* HarvestCandidate are kept so reconciliation can read
-their result.
+terminal jobs (download_completed / failed, plus completed verify sweeps, which
+finish as search_completed) once they are old enough. Jobs still referenced by a
+*queued* HarvestCandidate are kept so reconciliation can read their result.
 """
 
 from datetime import timedelta
@@ -20,11 +20,17 @@ class Command(BaseCommand):
         parser.add_argument("--dry-run", action="store_true")
 
     def handle(self, *args, **options):
+        from django.db.models import Q
+
         from ...models import HarvestCandidate, Job
 
         cutoff = timezone.now() - timedelta(days=options["days"])
         stale = Job.objects.filter(
-            status__in=[Job.STATUS_DOWNLOAD_COMPLETED, Job.STATUS_FAILED],
+            Q(status__in=[Job.STATUS_DOWNLOAD_COMPLETED, Job.STATUS_FAILED])
+            | Q(
+                job_type=Job.JOB_TYPE_VERIFY,
+                status=Job.STATUS_SEARCH_COMPLETED,
+            ),
             updated_at__lt=cutoff,
         )
         protected = HarvestCandidate.objects.filter(

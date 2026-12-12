@@ -439,6 +439,18 @@
       "wn": "웹소설",
       "ln": "라이트 노벨",
       "raw": "원문"
+    },
+    "workType": {
+      "webNovel": "웹 소설",
+      "lightNovel": "라이트 노벨",
+      "publishedNovel": "출간 소설",
+      "fanfic": "팬픽"
+    },
+    "translationType": {
+      "original": "원작",
+      "fanTl": "팬 번역",
+      "officialTl": "공식 번역",
+      "mtl": "기계 번역"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "편집자",
     "translators": "번역자",
     "editionLabel": "에디션",
+    "workType": "작품 유형",
+    "translationType": "번역 유형",
+    "genres": "장르",
     "lastUpdated": "최근 업데이트",
     "rateSource": "이 소스 평가:",
     "upvote": "추천",

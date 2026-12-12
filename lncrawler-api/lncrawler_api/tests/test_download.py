@@ -171,12 +171,6 @@ class DownloadExpectedErrorTests(TransactionTestCase):
         self.assertEqual(job.status, Job.STATUS_FAILED)
         self.assertFalse(any(r.levelname == "ERROR" for r in cm.records))
 
-    def test_unexpected_error_logs_error(self):
-        with self.assertLogs("lncrawler_api", level="ERROR") as cm:
-            self._run_with(RuntimeError("boom"))
-
-        self.assertTrue(any(r.levelname == "ERROR" for r in cm.records))
-
     def test_unexpected_error_carries_url_in_github_details(self):
         with self.assertLogs("lncrawler_api", level="ERROR") as cm:
             self._run_with(RuntimeError("boom"))

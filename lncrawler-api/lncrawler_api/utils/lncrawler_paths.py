@@ -5,6 +5,7 @@ import shutil
 import unicodedata
 import re
 import uuid
+from urllib.parse import urlsplit
 
 from .slug import slugify
 
@@ -177,6 +178,31 @@ def move_and_merge_directory(source_dir: str, target_dir: str) -> None:
         # Source still holds something we could not move; leave it in place
         # rather than risk deleting data.
         pass
+
+
+def normalize_source_name(name: str) -> str:
+    """Same normalization for registry names and DB source names."""
+    if not name:
+        return ""
+    normalized = sanitize(str(name)).lower()
+    if normalized.startswith("www."):
+        normalized = normalized[4:]
+    return normalized
+
+
+def job_host(url: str):
+    """The site a job fetches from, as ``Job.host`` stores it.
+
+    ``normalize_source_name(<netloc>)``, so it compares with the
+    registry's keys and the ``ExternalSource`` names. None when the URL names no host: the
+    claim rule treats NULL as "fetches from no site" (like an epub job), while an empty
+    string would look like a site of its own.
+
+    ``sanitize`` drops the colon of a ``host:port``, so a URL that names a port gives
+    ``example.com8080``; ``.hostname`` would drop the port instead. Both are predictable, and
+    the sites this runs on have no port.
+    """
+    return normalize_source_name(urlsplit(url or "").netloc) or None
 
 
 def site_name_from_folder(basename: str) -> str:

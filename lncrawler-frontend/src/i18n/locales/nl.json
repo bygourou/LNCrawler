@@ -439,6 +439,18 @@
       "wn": "Webnovel",
       "ln": "Light novel",
       "raw": "Raw"
+    },
+    "workType": {
+      "webNovel": "Webroman",
+      "lightNovel": "Light novel",
+      "publishedNovel": "Uitgegeven roman",
+      "fanfic": "Fanfictie"
+    },
+    "translationType": {
+      "original": "Origineel",
+      "fanTl": "Fanvertaling",
+      "officialTl": "Officiële vertaling",
+      "mtl": "Machinevertaling"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Redacteuren",
     "translators": "Vertalers",
     "editionLabel": "Editie",
+    "workType": "Soort werk",
+    "translationType": "Soort vertaling",
+    "genres": "Genres",
     "lastUpdated": "Laatst bijgewerkt",
     "rateSource": "Beoordeel deze bron:",
     "upvote": "Omhoog stemmen",

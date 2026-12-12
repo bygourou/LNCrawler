@@ -20,6 +20,7 @@ from urllib.parse import quote, quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -32,11 +33,6 @@ _READER_COMMENT = re.compile(r"^Reader [A-Z]\s*[:：]")
 # Generic author-image placeholder: the REST meta points at it but the novel page never shows it.
 _PLACEHOLDER_COVER = re.compile(r"authorimagespace", re.I)
 _NUM = re.compile(r"(?i)^ch(?:apter)?\s*([\d.]+)")
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 class VelicresRealmCrawler(Crawler):
@@ -164,9 +160,7 @@ class VelicresRealmCrawler(Crawler):
         if translator:
             self.translators = [translator]
 
-        self.status = _STATUSES.get(
-            (mb.get("status") or "").strip().lower(), NovelStatus.unknown
-        )
+        self.status = parse_status((mb.get("status") or "").strip().lower()) or NovelStatus.unknown
 
         # Chapter list: the novel page index, in page order.
         rows = []

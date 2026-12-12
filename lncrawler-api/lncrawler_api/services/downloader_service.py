@@ -1,6 +1,8 @@
 import copy
 import gc
+import json
 import os
+import re
 import threading
 import logging
 from pathlib import Path
@@ -9,6 +11,8 @@ from django.conf import settings
 from django.utils import timezone
 from ..utils import chapter_utils
 from ..utils.crawler_path import CRAWLER_DIR, META_FILE_NAME, ensure_crawler_on_path
+from ..utils.lncrawler_paths import job_host
+from . import job_lease
 from .downloader_helpers import _format_search_results, _is_expected_crawler_error, choose_crawl_output_path
 from .folder_guard import FolderBusy, register_crawl
 
@@ -121,6 +125,15 @@ def _start_progress_monitor(poll, interval=2):
 # How often a crawl re-reads its novel after registering, before it gives up.
 REGISTER_ATTEMPTS = 5
 
+_FILE_SAFE = re.compile(r'[^A-Za-z0-9._-]+')
+
+
+def _validate_sweep_date(value):
+    """A payload sweep_date is one `YYYY-MM-DD` day — also the report folder name."""
+    from datetime import datetime
+
+    datetime.strptime(value, '%Y-%m-%d')
+
 
 class DownloaderService:
     """
@@ -217,9 +230,11 @@ class DownloaderService:
             DownloaderService._setup_django()
 
             from ..models import Job
-            job = Job.objects.get(id=job_id)
+            job = job_lease.load(job_id)
             # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
-            if not Job.objects.filter(pk=job.id).exclude(status=Job.STATUS_FAILED).update(
+            if not Job.objects.filter(pk=job.id, attempt=job.attempt).exclude(
+                status=Job.STATUS_FAILED
+            ).update(
                 status=Job.STATUS_SEARCHING,
                 updated_at=timezone.now(),
             ):
@@ -290,8 +305,9 @@ class DownloaderService:
             })
             job.update_progress(0, 0)
             # Conditional so a cancel that landed after the check above keeps its FAILED status.
-            Job.objects.filter(pk=job.id, status=Job.STATUS_SEARCHING).update(
+            Job.objects.filter(pk=job.id, status=Job.STATUS_SEARCHING, attempt=job.attempt).update(
                 status=Job.STATUS_SEARCH_COMPLETED,
+                lease_until=None,
                 updated_at=timezone.now(),
             )
 
@@ -299,11 +315,10 @@ class DownloaderService:
             logger.exception(f"Error in search process: {str(e)}")
             try:
                 DownloaderService._setup_django()
-                from ..models import Job
-                job = Job.objects.get(id=job_id)
+                job = job_lease.load(job_id)
                 job.update_status(Job.STATUS_FAILED, f"Search process error: {str(e)}")
             except Exception:
-                pass
+                logger.exception("Could not mark search job %s as failed", job_id)
         finally:
             if app is not None:
                 try:
@@ -369,7 +384,14 @@ class DownloaderService:
     def _import_novel_to_database(output_path, job):
         """
         Import the downloaded novel into the database using the meta.json file
+
+        The import itself is ``services/importer.py`` (a v3 record; a v2 file is refused
+        (UnsupportedRecordVersion) and the job fails), fenced on this
+        job's ``attempt``: a process whose lease was reclaimed wrote no rows and must not write
+        the job row either, so it returns without touching it.
         """
+        from .importer import ImportAborted, ImportSkipped
+
         try:
             # Find meta.json file in the output directory
             meta_json_path = os.path.join(output_path, META_FILE_NAME)
@@ -380,18 +402,28 @@ class DownloaderService:
             # Import the model
             from ..models import NovelFromSource
 
-            # Use the NovelFromSource's method to import from meta.json
-            novel = NovelFromSource.from_meta_json(meta_json_path, added_by=job.user)
+            # One import (a v3 record; a v2 file is refused (UnsupportedRecordVersion) and
+            # the job fails); the job row is locked and its attempt checked.
+            novel = NovelFromSource.from_meta_json(meta_json_path, added_by=job.user, job=job)
 
             if novel:
                 job.output_slug = novel.novel.slug + "/" + novel.source_slug
-                job.save(update_fields=['output_slug', 'updated_at'])
+                job.save_fenced(['output_slug', 'updated_at'])
 
                 logger.info(f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}")
                 return True, f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}"
             else:
                 return False, "Failed to import novel from meta.json"
 
+        except ImportAborted as e:
+            # The job belongs to a newer attempt (its lease was reclaimed); the import wrote
+            # nothing, and the fenced writes below would be dropped anyway.
+            logger.warning("Import aborted for job %s: %s", job.pk, e)
+            return False, str(e)
+        except ImportSkipped as e:
+            # The anomaly guard kept the stored data: worth a failed job, not an issue report.
+            logger.warning("Import skipped for job %s: %s", job.pk, e)
+            return False, str(e)
         except Exception as e:
             logger.exception(f"Error importing novel to database: {str(e)}")
             return False, f"Error importing novel to database: {str(e)}"
@@ -408,9 +440,11 @@ class DownloaderService:
             DownloaderService._setup_django()
 
             from ..models import Job
-            job = Job.objects.get(id=job_id)
+            job = job_lease.load(job_id)
             # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
-            if not Job.objects.filter(pk=job.id).exclude(status=Job.STATUS_FAILED).update(
+            if not Job.objects.filter(pk=job.id, attempt=job.attempt).exclude(
+                status=Job.STATUS_FAILED
+            ).update(
                 status=Job.STATUS_DOWNLOADING,
                 updated_at=timezone.now(),
             ):
@@ -456,7 +490,7 @@ class DownloaderService:
                     "chapters": len(app.crawler.chapters),
                     "url": app.crawler.novel_url,
                 }
-                job.save(update_fields=['selected_novel', 'updated_at'])
+                job.save_fenced(['selected_novel', 'updated_at'])
 
                 # Set custom output path. An existing source keeps writing to
                 # the folder it already lives in (important after a merge, so
@@ -492,7 +526,7 @@ class DownloaderService:
                 # reads it from selected_novel: a folder with no novel row yet has no other owner.
                 crawl_folder = os.path.relpath(custom_output_path, settings.LNCRAWL_OUTPUT_PATH).split(os.sep)[0]
                 job.selected_novel = {**(job.selected_novel or {}), "folder": crawl_folder}
-                job.save(update_fields=['selected_novel', 'updated_at'])
+                job.save_fenced(['selected_novel', 'updated_at'])
 
                 # If the path exists and is compressed, decompress it
                 if os.path.exists(custom_output_path):
@@ -535,17 +569,20 @@ class DownloaderService:
                 # An unusable meta.json (e.g. missing title) means nothing reached
                 # the library, so the job failed rather than merely warning.
                 job.import_message = message
-                job.save(update_fields=['import_message'])
+                job.save_fenced(['import_message'])
                 job.update_status(Job.STATUS_FAILED, f"Download completed but import failed: {message}")
                 return
 
             # Conditional so a cancel that landed during the import keeps its FAILED status.
-            Job.objects.filter(pk=job.id, status=Job.STATUS_DOWNLOADING).update(
+            Job.objects.filter(
+                pk=job.id, status=Job.STATUS_DOWNLOADING, attempt=job.attempt
+            ).update(
                 status=Job.STATUS_DOWNLOAD_COMPLETED,
+                lease_until=None,
                 updated_at=timezone.now(),
             )
             job.import_message = message
-            job.save(update_fields=['import_message'])
+            job.save_fenced(['import_message'])
 
             logger.debug(f"Download process completed successfully for job {job_id}")
 
@@ -572,11 +609,10 @@ class DownloaderService:
                 message = f"Download process error: {str(e)}"
             try:
                 DownloaderService._setup_django()
-                from ..models import Job
-                job = Job.objects.get(id=job_id)
+                job = job_lease.load(job_id)
                 job.update_status(Job.STATUS_FAILED, message)
             except Exception:
-                pass
+                logger.exception("Could not mark download job %s as failed", job_id)
         finally:
             if app is not None:
                 try:
@@ -600,6 +636,135 @@ class DownloaderService:
         )
         return job
 
+    @staticmethod
+    def _parse_verify_payload(payload):
+        """The sweep payload carried by a verify job: a dict, or its JSON string.
+
+        The supervisor's claim returns ``query`` as the payload of every job
+        that is not a download, so a verify job carries its JSON payload in
+        ``query`` (the field epub/m4b keys ride in, too).
+        """
+        if isinstance(payload, dict):
+            return dict(payload)
+        if isinstance(payload, str) and payload.strip().startswith('{'):
+            try:
+                data = json.loads(payload)
+            except ValueError:
+                return {}
+            return data if isinstance(data, dict) else {}
+        return {}
+
+    @staticmethod
+    def _run_verify_process(job_id, payload):
+        """Run one sweep verify: `verify --live` in report mode.
+
+        Writes the scorecard to ``reports/verify/<sweep_date>/<source>.json``
+        under BASE_DIR, atomically and with parent dirs created. ``sweep_date``
+        was fixed at enqueue, so a retry rewrites the same file. No job
+        deadline: ``job_deadline=0`` disables the crawler's.
+        A gate failure still completes the job — the scorecard is the
+        evidence the sweep exists for; only a run that could not be made
+        (VerifyError, the exit-2 case) or a malformed payload fails it.
+        """
+        from ..models import Job
+
+        job = None
+        try:
+            DownloaderService._setup_django()
+            data = DownloaderService._parse_verify_payload(payload)
+            job = job_lease.load(job_id)
+            # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
+            if not Job.objects.filter(pk=job.id, attempt=job.attempt).exclude(
+                status=Job.STATUS_FAILED
+            ).update(
+                status=Job.STATUS_SEARCHING,
+                updated_at=timezone.now(),
+            ):
+                return
+
+            source_key = str(data.get('source_key') or '').strip()
+            sweep_date = str(data.get('sweep_date') or '').strip()
+            url = str(data.get('url') or '').strip()
+            name = str(data.get('name') or '').strip()
+            query = str(data.get('query') or '').strip()
+            if sum(bool(target) for target in (url, name, query)) > 1:
+                job.update_status(
+                    Job.STATUS_FAILED,
+                    'Verify payload must name exactly one of url, name or query',
+                )
+                return
+            # A url too long for the 255-char `query` payload rides in
+            # `target_url` instead (see enqueue_verify_sweep); it wins over
+            # the fallback name stored alongside it.
+            if not url and job.target_url:
+                url = job.target_url.strip()
+            try:
+                _validate_sweep_date(sweep_date)
+            except ValueError:
+                job.update_status(
+                    Job.STATUS_FAILED, f'Verify payload has no valid sweep_date: {sweep_date!r}'
+                )
+                return
+            if not source_key or not (url or name or query):
+                job.update_status(
+                    Job.STATUS_FAILED,
+                    'Verify payload needs source_key and exactly one target (url, name or query)',
+                )
+                return
+
+            from ..verify import VerifyError, verify_live
+
+            try:
+                scorecard = verify_live(
+                    source_key,
+                    url=url or None,
+                    query=query or None,
+                    name=name or None,
+                    job_deadline=0,
+                )
+            except VerifyError as error:
+                job.update_status(Job.STATUS_FAILED, f'Verify process error: {error}')
+                return
+
+            ensure_crawler_on_path()
+            from lncrawl.utils.atomic import atomic_write
+
+            report_dir = Path(settings.BASE_DIR) / 'reports' / 'verify' / sweep_date
+            report_dir.mkdir(parents=True, exist_ok=True)
+            stem = _FILE_SAFE.sub('_', source_key).strip('._') or 'source'
+            scorecard_path = report_dir / f'{stem}.json'
+            payload_json = scorecard.to_json()
+            atomic_write(
+                scorecard_path,
+                json.dumps(payload_json, ensure_ascii=False, indent=2),
+            )
+
+            # Respect a cancel request that arrived while verifying.
+            if Job.objects.filter(pk=job.id, status=Job.STATUS_FAILED).exists():
+                return
+
+            job.update_search_results({
+                'status': 'success',
+                'source_key': source_key,
+                'sweep_date': sweep_date,
+                'scorecard_path': str(scorecard_path),
+                'verdict': payload_json.get('verdict'),
+            })
+            # Conditional so a cancel that landed during the run keeps its FAILED status.
+            Job.objects.filter(pk=job.id, status=Job.STATUS_SEARCHING, attempt=job.attempt).update(
+                status=Job.STATUS_SEARCH_COMPLETED,
+                lease_until=None,
+                updated_at=timezone.now(),
+            )
+        except Exception as e:
+            logger.exception(f"Error in verify process: {str(e)}")
+            try:
+                DownloaderService._setup_django()
+                job = job_lease.load(job_id)
+                job.update_status(Job.STATUS_FAILED, f"Verify process error: {str(e)}")
+            except Exception:
+                logger.exception("Could not mark verify job %s as failed", job_id)
+
     @classmethod
     def run_job(cls, job_id, job_type, payload):
         """Execute a claimed job synchronously."""
@@ -615,6 +780,8 @@ class DownloaderService:
             from .audiobook_m4b import run_m4b_job
 
             run_m4b_job(job_id, payload)
+        elif job_type == Job.JOB_TYPE_VERIFY:
+            cls._run_verify_process(job_id, payload)
         else:
             cls._run_search_process(job_id, payload)
 
@@ -699,6 +866,11 @@ class DownloaderService:
             job = Job.objects.create(
                 status=Job.STATUS_CREATED,
                 job_type=Job.JOB_TYPE_DOWNLOAD,
+                # The URL and its host from the start: a job created without them could be
+                # claimed before the fields are filled below, and a NULL host is exempt from
+                # the one-running-job-per-host claim rule.
+                target_url=novel_url,
+                host=job_host(novel_url),
                 query="Direct Download",
                 user=user,
             )
@@ -711,9 +883,11 @@ class DownloaderService:
         job.status = Job.STATUS_CREATED
         job.job_type = Job.JOB_TYPE_DOWNLOAD
         job.target_url = novel_url
+        # The site the job fetches from, for the one-running-job-per-host claim rule.
+        job.host = job_host(novel_url)
         job.error_message = None
         job.save(update_fields=[
-            'status', 'job_type', 'target_url', 'error_message', 'user', 'updated_at',
+            'status', 'job_type', 'target_url', 'host', 'error_message', 'user', 'updated_at',
         ])
         logger.debug(f"Queued novel URL: {novel_url}")
 
@@ -757,6 +931,11 @@ class DownloaderService:
                 download_job = Job.objects.create(
                     status=Job.STATUS_CREATED,
                     job_type=Job.JOB_TYPE_DOWNLOAD,
+                    # The URL and its host from the start: a job created without them could be
+                    # claimed before `start_direct_download` fills them, and a NULL host is
+                    # exempt from the one-running-job-per-host claim rule.
+                    target_url=novel_url,
+                    host=job_host(novel_url),
                     query=job.query,
                     user=user or job.user,
                 )

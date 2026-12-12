@@ -8,16 +8,16 @@ of scanning the whole DB (and running for hours) at once:
    ``NovelAlias`` refers to) moved back to the import folder (filesystem sweep)
 1. orphan novels (no NovelFromSource left)
 2. empty sources (no chapter, or no chapter with content)
-3. dead sources (no longer handled by the crawler) superseded by a live
-   source of the same novel with at least as many chapters. Comments, reading history and
-   votes attached to the discarded source are ported to the keeper first.
+
+Purge v2 handles dead sources superseded by a live sibling; the scheduler runs it right
+after this command (one task, ``prune_library``: phases 0-2 here, then ``purge_library``).
 
 Each phase walks its candidates in primary-key order and remembers where it
 stopped in ``<output>/.prune_trash/prune_cursor.json``, so repeated (or
 scheduled) runs continue through the DB and wrap around once a pass is done.
 Deletions are naturally capped by the same limit: at most one per candidate.
-``--source-ids 1,2`` runs only phases 2 and 3, on those sources alone, with no
-age cutoff and no cursor (run_import uses it for the sources it just imported).
+``--source-ids 1,2`` runs only phase 2, on those sources alone, with no
+age cutoff and no cursor.
 
 Deleting is destructive, so ``--apply`` is required; the default is a dry run.
 Source folders are moved to ``<LNCRAWL_OUTPUT_PATH>/.prune_trash`` instead of
@@ -35,12 +35,10 @@ from django.utils import timezone
 
 from lncrawler_api.services.prune.common import MIN_NOVEL_AGE
 from lncrawler_api.services.prune.cursor import CursorMixin
-from lncrawler_api.services.prune.dead import DeadDuplicatesMixin
+from lncrawler_api.services.prune.dead import HandledSourcesMixin
 from lncrawler_api.services.prune.deletion import DeletionMixin
 from lncrawler_api.services.prune.empty import EmptySourcesMixin
 from lncrawler_api.services.prune.orphans import OrphanNovelsMixin
-from lncrawler_api.services.prune.porting import PortingMixin
-from lncrawler_api.services.prune.similarity import SimilarityMixin
 from lncrawler_api.services.prune.trash import TrashMixin
 from lncrawler_api.services.prune.unregistered import UnregisteredFoldersMixin
 
@@ -59,15 +57,13 @@ class Command(
     UnregisteredFoldersMixin,
     OrphanNovelsMixin,
     EmptySourcesMixin,
-    DeadDuplicatesMixin,
-    SimilarityMixin,
-    PortingMixin,
+    HandledSourcesMixin,
     DeletionMixin,
     TrashMixin,
     CursorMixin,
     BaseCommand,
 ):
-    help = "Progressively prune orphan novels, empty sources and superseded dead sources."
+    help = "Progressively prune orphan novels and empty sources."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -83,39 +79,12 @@ class Command(
             ),
         )
         parser.add_argument(
-            "--threshold", type=float, default=0.90,
-            help="Min mean chapter-content similarity to treat a dead source as superseded.",
-        )
-        parser.add_argument(
-            "--samples", type=int, default=6,
-            help="Chapters to sample per source for content similarity.",
-        )
-        parser.add_argument(
-            "--max-shift", type=int, default=5,
-            help=(
-                "Search +/- this many chapters for the best alignment, so a "
-                "source that prepends an intro/synopsis chapter still matches."
-            ),
-        )
-        parser.add_argument(
-            "--min-chapters", type=int, default=0,
-            help="Ignore dead sources with fewer chapters than this in phase 3.",
-        )
-        parser.add_argument(
             "--sleep", type=float, default=0.2,
             help="Seconds to sleep between deletions.",
         )
         parser.add_argument(
             "--force", action="store_true",
             help="Delete even when attached user data exists.",
-        )
-        parser.add_argument(
-            "--recheck", action="store_true",
-            help="Ignore stored phase 3 verdicts and compare every dead source again.",
-        )
-        parser.add_argument(
-            "--source", type=str, default=None,
-            help="Limit phase 3 to this ExternalSource name (normalized).",
         )
         parser.add_argument(
             "--percent", type=float, default=100.0,
@@ -127,7 +96,7 @@ class Command(
         parser.add_argument(
             "--source-ids", type=str, default=None,
             help=(
-                "Comma-separated NovelFromSource ids: run only phases 2 and 3 on these "
+                "Comma-separated NovelFromSource ids: run only phase 2 on these "
                 "sources, ignoring the age cutoff and the saved cursor."
             ),
         )
@@ -144,14 +113,8 @@ class Command(
     def handle(self, *args, **options):
         self.apply = options["apply"]
         self.limit = options["limit"]
-        self.threshold = options["threshold"]
-        self.samples = options["samples"]
-        self.max_shift = max(0, options["max_shift"])
-        self.min_chapters = options["min_chapters"]
         self.sleep = options["sleep"]
         self.force = options["force"]
-        self.recheck = options["recheck"]
-        self.source_filter = options["source"]
         self.percent = options["percent"]
         self.sweep_unregistered = options["sweep_unregistered"]
         self.source_ids = _parse_source_ids(options["source_ids"])
@@ -171,17 +134,15 @@ class Command(
         self.age_cutoff = timezone.now() - MIN_NOVEL_AGE
         self.deleted = 0
         self.examined = 0
-        self.kept_phase3 = 0
         # Cursors are scoped by the filters that change the candidate set, so a
-        # manual --source/--percent run cannot resume the scheduler's position.
-        self.cursor_scope = f"{self.source_filter or '-'}|{self.percent:g}"
+        # manual --percent run cannot resume the scheduler's position.
+        self.cursor_scope = f"-|{self.percent:g}"
         self.cursor = {} if self.source_ids is not None else self._load_cursor()
-        self.verdicts = self._load_verdicts()
 
         mode = "APPLY" if self.apply else "DRY-RUN"
         self.stdout.write(self.style.WARNING(
             f"prune_library ({mode}) limit={self.limit or 'unlimited'} "
-            f"threshold={self.threshold} percent={self.percent:g}"
+            f"percent={self.percent:g}"
         ))
 
         if self.source_ids is None:
@@ -189,13 +150,11 @@ class Command(
                 self._phase_unregistered_folders()
             self._phase_orphan_novels()
         self._phase_empty_sources()
-        self._phase_dead_duplicates()
 
         self.stdout.write(self.style.SUCCESS(
             f"prune_library: {self.examined} candidate(s) examined, "
             f"{self.deleted} deletion(s) "
-            f"({'applied' if self.apply else 'would happen'}), "
-            f"{self.kept_phase3} dead source(s) kept"
+            f"({'applied' if self.apply else 'would happen'})"
         ))
         if self.limit:
             self.stdout.write(

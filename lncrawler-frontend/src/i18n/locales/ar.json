@@ -439,6 +439,18 @@
       "wn": "رواية ويب",
       "ln": "رواية خفيفة",
       "raw": "خام"
+    },
+    "workType": {
+      "webNovel": "رواية ويب",
+      "lightNovel": "رواية خفيفة",
+      "publishedNovel": "رواية منشورة",
+      "fanfic": "قصة معجبين"
+    },
+    "translationType": {
+      "original": "أصلي",
+      "fanTl": "ترجمة المعجبين",
+      "officialTl": "ترجمة رسمية",
+      "mtl": "ترجمة آلية"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "المحررون",
     "translators": "المترجمون",
     "editionLabel": "الإصدار",
+    "workType": "نوع العمل",
+    "translationType": "نوع الترجمة",
+    "genres": "التصنيفات",
     "lastUpdated": "آخر تحديث",
     "rateSource": "قيّم هذا المصدر:",
     "upvote": "تصويت إيجابي",

@@ -1,12 +1,12 @@
-import json
 import re
 from pathlib import Path
 from typing import Dict
 
 from ..constants import META_FILE_NAME
-from ..models import Chapter, MetaInfo, Novel, NovelStatus, Session, Volume
+from ..models import Chapter, Novel, NovelStatus, Volume
 from .crawler import Crawler
 from .exeptions import LNException
+from ..utils.atomic import atomic_write
 from ..utils.language import guess_language
 
 
@@ -230,58 +230,86 @@ def format_novel(crawler: Crawler) -> None:
     __resolve_language(crawler)
 
 
-def save_metadata(app, completed: bool = False) -> None:
-    from .app import App
+def novel_from_crawler(crawler: Crawler) -> Novel:
+    """The v2 `Novel` view of a crawler, bodies dropped.
 
-    if not (isinstance(app, App) and isinstance(app.crawler, Crawler)):
-        return
+    One mapping for the one reader: the v3 adapter (`lncrawl/legacy_v2/adapter.py`)
+    turns it into the `Record` that `save_metadata` writes. Keeping it in one function is what
+    stops the two from drifting apart — the crawler's own objects accept any kwarg silently,
+    so a field added on one side and not the other disappears without a word.
 
-    crawler = app.crawler
-    meta = MetaInfo(
-        novel=Novel(
-            url=crawler.novel_url,
-            title=crawler.novel_title,
-            authors=[x.strip() for x in crawler.novel_author.split(",") if x.strip()],
-            cover_url=crawler.novel_cover,
-            synopsis=crawler.novel_synopsis,
-            language=crawler.language,
-            novel_tags=crawler.novel_tags,
-            alternative_titles=getattr(crawler, "alternative_titles", None) or [],
-            volumes=crawler.volumes,
-            chapters=[Chapter.without_body(chap) for chap in crawler.chapters],
-            is_rtl=crawler.is_rtl,
-            has_manga=crawler.has_manga,
-            has_mtl=crawler.has_mtl,
-            is_adult=getattr(crawler, "is_adult", False),
-            # Optional metadata: sources may populate these; the DB importer
-            # reads them when present.
-            status=getattr(crawler, "status", None) or NovelStatus.unknown,
-            editors=getattr(crawler, "editors", None) or [],
-            translators=getattr(crawler, "translators", None) or [],
-            novelupdates_url=getattr(crawler, "novelupdates_url", None),
-            edition=getattr(crawler, "novel_edition", "") or None,
-            original_publisher=getattr(crawler, "original_publisher", None),
-            english_publisher=getattr(crawler, "english_publisher", None),
-            genres=getattr(crawler, "genres", None) or [],
-            tags=getattr(crawler, "tags", None) or [],
-            source=getattr(crawler, "source", None),
-            source_version=getattr(crawler, "version", 1),
-        ),
-        session=Session(
-            completed=completed,
-            user_input=app.user_input,
-            output_path=app.output_path,
-            good_file_name=app.good_file_name,
-            download_chapters=[chap.id for chap in app.chapters],
-        ),
+    Volumes and chapters must already be model objects (`format_novel` does that) or plain
+    dicts, which are converted here; either way no chapter body leaves this function.
+    """
+    return Novel(
+        url=crawler.novel_url,
+        title=crawler.novel_title,
+        authors=[x.strip() for x in crawler.novel_author.split(",") if x.strip()],
+        cover_url=crawler.novel_cover,
+        synopsis=crawler.novel_synopsis,
+        language=crawler.language,
+        novel_tags=crawler.novel_tags,
+        alternative_titles=getattr(crawler, "alternative_titles", None) or [],
+        volumes=crawler.volumes,
+        chapters=[
+            Chapter.without_body(chap)
+            if isinstance(chap, Chapter)
+            else Chapter.without_body(Chapter(**chap))
+            for chap in crawler.chapters
+        ],
+        is_rtl=crawler.is_rtl,
+        has_manga=crawler.has_manga,
+        has_mtl=crawler.has_mtl,
+        is_adult=getattr(crawler, "is_adult", False),
+        # Optional metadata: sources may populate these; the DB importer
+        # reads them when present.
+        status=getattr(crawler, "status", None) or NovelStatus.unknown,
+        editors=getattr(crawler, "editors", None) or [],
+        translators=getattr(crawler, "translators", None) or [],
+        novelupdates_url=getattr(crawler, "novelupdates_url", None),
+        edition=getattr(crawler, "novel_edition", "") or None,
+        original_publisher=getattr(crawler, "original_publisher", None),
+        english_publisher=getattr(crawler, "english_publisher", None),
+        genres=getattr(crawler, "genres", None) or [],
+        tags=getattr(crawler, "tags", None) or [],
+        source=getattr(crawler, "source", None),
+        source_version=getattr(crawler, "version", 1),
     )
 
+
+def _body_files(app) -> Dict[int, str]:
+    """The body file of each chapter this crawl named, by position.
+
+    The downloader sets it on the chapter objects; passing it explicitly keeps the record
+    right even when a source rebuilds its chapter list during the crawl.
+    """
+    return {
+        chapter.id: chapter.get("body_file")
+        for chapter in getattr(app, "chapters", None) or ()
+        if getattr(chapter, "body_file", None)
+    }
+
+
+def save_metadata(app, completed: bool = False) -> None:
+    """Write the crawl record: the only writer of ``meta.json``.
+
+    The record (``lncrawl/core/record.py``) replaces the v2 ``MetaInfo`` as what goes to disk,
+    so the file is ``record_version = 3`` and is validated before it is written: the crawler's
+    ``Novel``/``Chapter`` objects accept any kwarg silently, which is how a field used to
+    disappear. A v3 ``meta.json`` is read back by ``read_record`` at import.
+
+    Called twice per crawl, ``completed=False`` before the bodies and once at the end: the
+    first write leaves a readable record for the table of contents when a crawl is killed, the
+    second carries the word counts and fingerprints of the bodies this crawl has. The body
+    files are named before the first write (``downloader.prepare_chapter_bodies``), so both
+    name the body of every chapter.
+    """
+    from ..legacy_v2.adapter import adapt_crawler
+
+    record = adapt_crawler(app.crawler, completed=completed, body_files=_body_files(app))
+
     # No mkdir: the source folder must already exist (a stale path raises FileNotFoundError).
+    # A failed write raises: the job fails instead of importing a crawl whose
+    # meta.json on disk is the stale one.
     file_name = Path(app.output_path) / META_FILE_NAME
-    try:
-        with open(file_name, "w", encoding="utf-8") as fp:
-            json.dump(meta.to_dict(), fp, ensure_ascii=False)
-    except FileNotFoundError:
-        raise
-    except Exception:
-        pass
+    atomic_write(file_name, record.model_dump_json())

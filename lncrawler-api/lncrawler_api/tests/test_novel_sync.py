@@ -1,6 +1,6 @@
 """The sync task (services/novel_naming.sync_novel_naming): canonical source, folder, slug and aliases.
 
-Also the crawl-side choice of a novel folder for a sequel of another work (section 7).
+Also the crawl-side choice of a novel folder for a sequel of another work.
 """
 
 import io
@@ -9,10 +9,8 @@ import os
 from pathlib import Path
 from unittest import mock
 
-from django.test import TestCase, override_settings
 
 from ..models import ExternalSource, Job, Novel, NovelAlias, NovelFromSource
-from ..scheduler import sync_novel_naming_task
 from ..services.downloader_helpers import choose_crawl_output_path
 from ..services import novel_naming
 from ..services.novel_naming import create_free_novel_folder, sync_novel_naming
@@ -415,7 +413,7 @@ class StabilityMarginTests(SyncTestCase):
 
 
 class CrawlFolderOfAnotherWorkTests(MergeTestCase):
-    """Section 7: a crawl whose default folder names another work does not attach to that novel."""
+    """A crawl whose default folder names another work does not attach to that novel."""
 
     def setUp(self):
         super().setUp()

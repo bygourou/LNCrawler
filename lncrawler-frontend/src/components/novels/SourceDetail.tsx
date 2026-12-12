@@ -29,6 +29,7 @@ import BreadcrumbNav from '../common/BreadcrumbNav';
 import BookIcon from '@mui/icons-material/Book';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 import { editionLabel } from '@utils/Misc.tsx';
+import { sourceMetadata } from '@utils/sourceMetadata';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import SectionContainer from '@components/common/SectionContainer.tsx';
 import SeoMeta, { DEFAULT_OG_IMAGE } from '../common/SeoMeta';
@@ -40,6 +41,7 @@ import InfoIcon from '@mui/icons-material/Info';
 import ShareIcon from '@mui/icons-material/Share';
 import NovelTags from './common/NovelTags';
 import DetailRow from './sourceDetail/DetailRow';
+import GenreList from './sourceDetail/GenreList';
 import ReadingListsPanel from './sourceDetail/ReadingListsPanel';
 import SourceDetailSkeleton from './sourceDetail/SourceDetailSkeleton';
 import SourceAudiobookBanner from '@components/audiobooks/SourceAudiobookBanner';
@@ -75,6 +77,8 @@ const SourceDetail = () => {
   const full = isFullSource(source) ? source : null;
   const authors = full?.authors ?? [];
   const tags = full?.tags ?? [];
+  const metadata = sourceMetadata(full ?? {}, t);
+  const hasMetadata = Boolean(metadata.workType || metadata.translationType || metadata.genres.length);
   const coverBlurred = isBlurred(source?.is_adult, source?.novel_id);
   const [addToListOpen, setAddToListOpen] = useState(false);
   const [readingListPage, setReadingListPage] = useState(1);
@@ -303,7 +307,7 @@ const SourceDetail = () => {
           </SectionContainer>
         ) : null}
 
-        {full && ((full.status && full.status !== 'Unknown') || full.edition || full.original_publisher || full.english_publisher || full.editors?.length > 0 || full.translators?.length > 0) && (
+        {full && ((full.status && full.status !== 'Unknown') || full.edition || hasMetadata || full.original_publisher || full.english_publisher || full.editors?.length > 0 || full.translators?.length > 0) && (
           <SectionContainer title={t('sourceDetail.details')} icon={<InfoIcon />}>
             <Grid container spacing={2}>
               {full.status && full.status !== 'Unknown' && (
@@ -314,6 +318,16 @@ const SourceDetail = () => {
               {full.edition && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <DetailRow label={t('sourceDetail.editionLabel')} value={editionLabel(full.edition, t)} />
+                </Grid>
+              )}
+              {metadata.workType && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <DetailRow label={t('sourceDetail.workType')} value={metadata.workType} />
+                </Grid>
+              )}
+              {metadata.translationType && (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <DetailRow label={t('sourceDetail.translationType')} value={metadata.translationType} />
                 </Grid>
               )}
               {full.original_publisher && (
@@ -334,6 +348,11 @@ const SourceDetail = () => {
               {full.translators?.length > 0 && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <DetailRow label={t('sourceDetail.translators')} value={full.translators.join(', ')} />
+                </Grid>
+              )}
+              {metadata.genres.length > 0 && (
+                <Grid size={12}>
+                  <DetailRow label={t('sourceDetail.genres')} value={<GenreList genres={metadata.genres} />} />
                 </Grid>
               )}
             </Grid>

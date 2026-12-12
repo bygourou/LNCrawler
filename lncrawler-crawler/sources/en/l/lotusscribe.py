@@ -26,15 +26,10 @@ from urllib.parse import quote
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 _SEARCH_LIMIT = 20
 _NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
@@ -188,7 +183,7 @@ class LotusScribeCrawler(Crawler):
 
         status_tag = soup.select_one(".nd-status")
         key = status_tag.get_text(strip=True).lower() if isinstance(status_tag, Tag) else ""
-        self.status = _STATUSES.get(key, NovelStatus.unknown)
+        self.status = parse_status(key) or NovelStatus.unknown
 
         links: dict = {}
         for anchor in soup.select(f'a[href*="/novel/{slug}/"]'):

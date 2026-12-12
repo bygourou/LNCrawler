@@ -6,15 +6,10 @@ from urllib.parse import quote_plus
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 clear = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 crypt = "rhbndjzvqkiexcwsfpogytumalVUQXWSAZKBJNTLEDGIRHCPFOMY"
@@ -100,8 +95,8 @@ class SecondLifeTransCrawler(Crawler):
             if label.endswith(':') and not value.endswith(':'):
                 fields.setdefault(label[:-1].lower(), value)
 
-        self.status = _STATUSES.get(
-            fields.get('translation status', '').lower(), NovelStatus.unknown
+        self.status = (
+            parse_status(fields.get('translation status', '').lower()) or NovelStatus.unknown
         )
         raw_title = fields.get('raw title & source', '')
         if raw_title:

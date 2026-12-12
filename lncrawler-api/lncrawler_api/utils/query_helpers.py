@@ -218,9 +218,9 @@ def sources_queryset(profile='card', ip=None, user=None):
     novel and the stored latest available chapter.
 
     ``card`` prefetches authors/tags, the list payload. ``detail`` adds the
-    first available chapter, volumes, editors/translators and, when an ``ip``
-    or ``user`` is given, the viewer's own vote and reading history, so detail
-    views resolve the whole payload without a query per source. ``summary``
+    first available chapter, volumes, editors/translators and, when an
+    ``ip`` or ``user`` is given, the viewer's own vote and reading history, so
+    detail views resolve the whole payload without a query per source. ``summary``
     prefetches no associations, defers the big text columns and, given ``ip``,
     the viewer's vote. ``library`` and ``preview`` prefetch no associations and
     skip the external source, which their payloads never read."""
@@ -437,3 +437,24 @@ def filter_authors(queryset, authors, path=''):
     if authors:
         queryset = queryset.filter(**{f'{path}sources__authors__in': _author_ids(authors)}).distinct()
     return queryset
+
+
+def filter_genres(queryset, genres=(), path=''):
+    """Novels with every one of ``genres`` (tag names, aliases included, via ``Tag.find``).
+
+    ``path`` reaches the novel from the model. Any tag name resolves (aliases via
+    ``Tag.find``); `is_genre` is not re-checked here (the autocomplete with
+    type=genre only offers is_genre tags). Several values intersect: one chained
+    filter per value, so a novel must carry all of them as tags. Ids are not accepted
+    (a numeric value is just a name that no tag bears). An unknown or blank value
+    matches nothing, as an unknown ``tag`` does, rather than silently widening the
+    result set.
+    """
+    if not genres:
+        return queryset
+    for value in genres:
+        tag = Tag.find(value) if value and value.strip() else None
+        if tag is None:
+            return queryset.none()
+        queryset = queryset.filter(**{f'{path}sources__tags__pk': tag.pk})
+    return queryset.distinct()

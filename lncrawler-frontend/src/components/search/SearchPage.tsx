@@ -102,6 +102,7 @@ const SearchPage: React.FC = () => {
   // State for current filters
   const [searchQuery, setSearchQuery] = useState(searchParams.get('query') || '');
   const [selectedTags, setSelectedTags] = useState<string[]>(searchParams.getAll('tag'));
+  const [selectedGenres, setSelectedGenres] = useState<string[]>(searchParams.getAll('genre'));
   const [excludedTags, setExcludedTags] = useState<string[]>(searchParams.getAll('exclude_tag'));
   const [selectedAuthors, setSelectedAuthors] = useState<string[]>(searchParams.getAll('author'));
   const [selectedStatus, setSelectedStatus] = useState(searchParams.get('status') || '');
@@ -172,7 +173,7 @@ const SearchPage: React.FC = () => {
   const makeFilterKey = (f: FilterState) => JSON.stringify({ ...f, adult: f.adult === defaultAdult ? 'default' : f.adult });
 
   const filterKey = makeFilterKey({
-    tag: selectedTags, exclude_tag: excludedTags, author: selectedAuthors, status: selectedStatus,
+    tag: selectedTags, genre: selectedGenres, exclude_tag: excludedTags, author: selectedAuthors, status: selectedStatus,
     language: selectedLanguages, min_rating: minRating, sort_by: sortBy, sort_order: sortOrder, adult,
   });
   // The same key, read from the URL. Matches the state initializers above, so the
@@ -190,6 +191,7 @@ const SearchPage: React.FC = () => {
     if (urlFilterKey === filterKey) return;
     const f = JSON.parse(urlFilterKey) as FilterState;
     setSelectedTags(f.tag);
+    setSelectedGenres(f.genre);
     setExcludedTags(f.exclude_tag);
     setSelectedAuthors(f.author);
     setSelectedStatus(f.status);
@@ -210,6 +212,7 @@ const SearchPage: React.FC = () => {
     updateSearchParams({
       query: searchParams.get('query'),
       tag: f.tag,
+      genre: f.genre,
       exclude_tag: f.exclude_tag,
       author: f.author,
       status: f.status,
@@ -247,6 +250,7 @@ const SearchPage: React.FC = () => {
   const handleClearFilters = () => {
     setSearchQuery('');
     setSelectedTags([]);
+    setSelectedGenres([]);
     setExcludedTags([]);
     setSelectedAuthors([]);
     setSelectedStatus('');
@@ -720,7 +724,7 @@ const SearchPage: React.FC = () => {
       )}
 
       {/* Active Filters Display */}
-      {(selectedTags.length > 0 || excludedTags.length > 0 ||
+      {(selectedTags.length > 0 || selectedGenres.length > 0 || excludedTags.length > 0 ||
        selectedAuthors.length > 0 || selectedStatus || selectedLanguages.length > 0 || 
        minRating || sortBy !== 'popularity' || sortOrder !== 'desc' || adult !== defaultAdult) && (
         <Box sx={{ mb: 3, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -733,6 +737,20 @@ const SearchPage: React.FC = () => {
                 setSelectedTags(selectedTags.filter(t => t !== tag));
                 updateSearchParams({ 
                   tag: selectedTags.filter(t => t !== tag)
+                });
+              }}
+            />
+          ))}
+          
+          {selectedGenres.map(genre => (
+            <Chip
+              key={`genre-${genre}`}
+              label={`${t('sourceDetail.genres')}: ${genre}`}
+              color="secondary"
+              onDelete={() => {
+                setSelectedGenres(selectedGenres.filter(g => g !== genre));
+                updateSearchParams({
+                  genre: selectedGenres.filter(g => g !== genre)
                 });
               }}
             />

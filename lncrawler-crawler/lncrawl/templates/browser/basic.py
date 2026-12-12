@@ -5,10 +5,12 @@ from typing import Generator, List, Optional
 
 from ...core.browser import Browser, By  # noqa: F401  (By re-exported for sources)
 from ...core.crawler import Crawler
-from ...core.exeptions import (FallbackToBrowser, RetryErrorGroup,
-                               ScraperErrorGroup)
+from ...core.exeptions import (FallbackToBrowser, JobDeadlineExceeded,
+                               RetryErrorGroup, ScraperErrorGroup)
 from ...models import Chapter
 from ...models.search_result import SearchResult
+from . import shared
+from .shared import BrowserLockTimeout
 
 logger = logging.getLogger(__name__)
 
@@ -55,16 +57,22 @@ class BasicBrowserTemplate(Crawler):
         # A single shared page cannot be driven by several threads at once.
         self._max_workers = self.workers
         self.init_executor(1)
-        self._browser = Browser(
+        # One browser per process: another template in this process gets this instance.
+        self._browser = shared.acquire_browser(
             headless=self.headless,
             timeout=self.timeout,
             user_agent=self.user_agent,
             soup_maker=self,
         )
-        self._visit = self._browser.visit
+        # The class method, not `self._browser.visit`: a shared browser may still carry the
+        # previous crawler's wrapper, and binding that would route this crawl through it.
+        self._visit = type(self._browser).visit.__get__(self._browser)
         self._browser.visit = self.visit
 
     def visit(self, url: str) -> None:
+        # The page loads are all a browser-only crawl does, so the deadline has to be checked
+        # here too: without it a table-of-contents loop in the browser never ends.
+        self.check_deadline()
         self._visit(url)
         self._browser._restore_cookies()
         self._harvest_browser_cookies()
@@ -103,7 +111,8 @@ class BasicBrowserTemplate(Crawler):
         browser = getattr(self, "_browser", None)
         if browser is None:
             return
-        browser.close()
+        # Closes only if this crawler holds it; a shared instance is the process's own.
+        shared.release_browser(close=True)
         self._browser = None
         self.init_executor(getattr(self, "_max_workers", None))
 
@@ -112,6 +121,9 @@ class BasicBrowserTemplate(Crawler):
     def search_novel(self, query: str) -> List[SearchResult]:
         try:
             return list(self.search_novel_in_soup(query))
+        except JobDeadlineExceeded:
+            # The deadline outranks the browser fallback: a crawl past it fails.
+            raise
         except ScraperErrorGroup as e:
             logger.debug("Failed search novel in soup: %s", e)
             self.init_browser()
@@ -122,6 +134,9 @@ class BasicBrowserTemplate(Crawler):
     def read_novel_info(self) -> None:
         try:
             self.read_novel_info_in_soup()
+        except JobDeadlineExceeded:
+            # The deadline outranks the browser fallback: a crawl past it fails.
+            raise
         except ScraperErrorGroup as e:
             logger.debug("Failed read_novel_info in soup: %s", e)
             self.init_browser()
@@ -150,6 +165,9 @@ class BasicBrowserTemplate(Crawler):
             result = None
             try:
                 result = future.result()
+            except JobDeadlineExceeded:
+                # The job deadline outranks this chapter: the job must fail.
+                raise
             except Exception as e:
                 if isinstance(e, KeyboardInterrupt):
                     raise
@@ -163,6 +181,7 @@ class BasicBrowserTemplate(Crawler):
             return chapter
 
         for chapter in chapters:
+            self.check_deadline()
             queue.append(
                 (chapter, self.executor.submit(self.download_chapter_body_in_soup, chapter))
             )
@@ -175,6 +194,7 @@ class BasicBrowserTemplate(Crawler):
         remaining = [ch for ch in chapters if not ch.get("success")]
         try:
             for chapter in remaining:
+                self.check_deadline()
                 chapter.body = ""
                 chapter.images = {}
                 try:
@@ -189,6 +209,11 @@ class BasicBrowserTemplate(Crawler):
                     chapter.body = self.download_chapter_body_in_browser(chapter)
                     self.extract_chapter_images(chapter)
                     chapter.success = True
+                except (JobDeadlineExceeded, BrowserLockTimeout):
+                    # Both outrank the per-chapter report: a crawl past its deadline
+                    # fails, and a page whose holder wedged must fail this job too — one
+                    # swallowed here would sit out the bound again for every later chapter.
+                    raise
                 except Exception as e:
                     # Expected transport/5xx failures are noise for the issue
                     # reporter; only unexpected errors are worth reporting.
@@ -217,10 +242,18 @@ class BasicBrowserTemplate(Crawler):
     def download_chapter_body(self, chapter: Chapter) -> str:
         try:
             return self.download_chapter_body_in_soup(chapter)
+        except JobDeadlineExceeded:
+            # The deadline outranks the browser fallback: a crawl past it fails.
+            raise
         except ScraperErrorGroup as e:
             logger.debug("Failed chapter body in soup: %s", e)
             self.init_browser()
-            return self.download_chapter_body_in_browser(chapter)
+            try:
+                return self.download_chapter_body_in_browser(chapter)
+            finally:
+                # The browser phase holds the process-wide page: a raise in here must
+                # release it, or every later job on this host waits on a dead holder.
+                self.close_browser()
 
     def close(self) -> None:
         self.close_browser()

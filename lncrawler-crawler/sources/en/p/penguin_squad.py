@@ -28,17 +28,13 @@ from typing import List
 from urllib.parse import quote, urlencode
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.utils.nextjs import rsc_objects, rsc_payload
 from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 _MAX_CATALOG_PAGES = 20
 _SEARCH_LIMIT = 20
@@ -168,8 +164,9 @@ class PenguinSquadCrawler(Crawler):
         self.status = NovelStatus.unknown
         for node in soup.select("span"):
             key = node.get_text(strip=True).lower()
-            if key in _STATUSES:
-                self.status = _STATUSES[key]
+            parsed = parse_status(key)
+            if parsed is not None:
+                self.status = parsed
                 break
 
         self.genres = _unique(a.get_text(" ", strip=True) for a in soup.select('a[href^="/novels?genre="]'))

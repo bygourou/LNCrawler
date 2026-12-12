@@ -207,12 +207,18 @@ class FromMetaJsonSourceVersionTests(TestCase):
         directory = os.path.join(self.tmp, "mynovel", "src")
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")
-        novel = {"title": "My Novel", "url": "http://s/1", "chapters": []}
-        if chapters is not None:
-            novel["chapters"] = chapters
+        novel = {"title": "My Novel", "url": "http://s/1", "source_key": "s"}
         novel.update(novel_extra)
+        record = {
+            "record_version": 3,
+            "novel": novel,
+            "volumes": [],
+            "crawl": {"completed": True},
+        }
+        if chapters is not None:
+            record["chapters"] = chapters
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"novel": novel}, handle)
+            json.dump(record, handle)
         return path
 
     def test_source_version_stored_from_meta(self):
@@ -226,7 +232,7 @@ class FromMetaJsonSourceVersionTests(TestCase):
         self.assertEqual(source.source_version, 1)
 
     def test_import_without_a_chapter_list_still_refreshes_the_stats(self):
-        path = self._write_meta()
+        path = self._write_meta(chapters=[])
         source = NovelFromSource.from_meta_json(path)
         # A chapter written outside the importer leaves the stored count stale.
         ChapterRow.objects.create(
@@ -234,7 +240,7 @@ class FromMetaJsonSourceVersionTests(TestCase):
         )
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
-        del data["novel"]["chapters"]
+        del data["chapters"]
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(data, handle)
 
@@ -246,10 +252,12 @@ class FromMetaJsonSourceVersionTests(TestCase):
 
     def test_reimport_refreshes_the_stored_chapter_stats(self):
         # Chapter 2 has no content: every chapter is counted, only the readable ones are available.
+        # A stated word_count is the record's word for a complete body (has_content);
+        # the middle chapter states none and names no body, so it has no content.
         chapters = [
-            {"id": 1, "url": "http://s/1", "title": "One", "success": True},
-            {"id": 2, "url": "http://s/2", "title": "Two", "success": False},
-            {"id": 3, "url": "http://s/3", "title": "Three", "success": True},
+            {"key": "/1", "url": "http://s/1", "title": "One", "word_count": 100},
+            {"key": "/2", "url": "http://s/2", "title": "Two"},
+            {"key": "/3", "url": "http://s/3", "title": "Three", "word_count": 100},
         ]
         NovelFromSource.from_meta_json(self._write_meta(chapters=chapters))
         source = NovelFromSource.objects.get()

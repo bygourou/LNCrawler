@@ -15,7 +15,7 @@ from slugify import slugify
 from ..constants import DEFAULT_OUTPUT_PATH
 from ..models import Chapter
 from ..utils.novelupdates import find_novelupdates_url
-from .downloader import fetch_chapter_body, fetch_chapter_images
+from .downloader import fetch_chapter_body, fetch_chapter_images, prepare_chapter_bodies
 from .exeptions import LNException
 from .novel_info import format_novel, save_metadata
 from .search import run_search
@@ -126,8 +126,12 @@ class App:
         assert self.crawler is not None, "No crawler selected"
 
         self.crawler.cancelled = self.cancelled
+        # Read before save_metadata overwrites it: the previous record is the only link from
+        # a chapter to the body a previous crawl left on disk. Resolving the names
+        # first is what lets the record written below name every chapter's body.
+        previous = prepare_chapter_bodies(self)
         save_metadata(self)
-        fetch_chapter_body(self)
+        fetch_chapter_body(self, previous)
         if self.cancelled.is_set():
             return
         fetch_chapter_images(self)

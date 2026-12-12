@@ -59,6 +59,7 @@ from bs4 import BeautifulSoup
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.core.mtl_flags import DISCLOSURE_RE
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -119,14 +120,10 @@ page_base = _page_base
 page_url = _page_url
 
 
-# A disclosure in a post's text. A comparison ("better than MTL") or a negation ("not an MTL",
-# "no MTL") does not match.
-_MTL_DISCLOSURE_RE = re.compile(
-    r"\b(?:is|was|will be)\s+(?:an?\s+)?(?:(?!(?:not|no|never|than|unlike|without)\b)[\w-]+\s+){0,2}MTL\b"
-    r"(?!\s+(?:fans?|readers?|lovers?)\b)"
-    r"|(?<!\bnot )(?<!\bno )(?<!\bnot an )\bedited[- ]MTL\b",
-    re.I,
-)
+# A disclosure in a post's text: the merged regex, shared with `mtl_flags` and the sources
+# that import it. A comparison ("better than MTL") or a negation ("not an MTL", "no MTL")
+# does not match; a bare "MTL version" does.
+_MTL_DISCLOSURE_RE = DISCLOSURE_RE
 _STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
 _NAV_ONLY_RE = re.compile(r"^(\W*(toc|table of contents?|index|next|previous|prev|home)\W*)+$", re.I)
 _COMMENTS_RE = re.compile(r"Leave a Reply|Liked by \d+|^share this\b", re.I)

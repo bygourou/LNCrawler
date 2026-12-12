@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from ..models.sources_models import refresh_novel_adult
 from ..services.novel_naming import refresh_naming
-from ..models import AlternativeTitle, ExternalSource, Novel, NovelFromSource, Tag
+from ..models import AlternativeTitle, ExternalSource, Novel, NovelFromSource, Tag, TagAlias
 from ..utils.pagination import paginate
 from .helpers import bare_novel, make_novel, make_source
 
@@ -225,6 +225,133 @@ class HiddenAdultDistinctCountTests(TestCase):
         self.assertEqual(hide["total_pages"], 1)
         show = self._data(adult="show", tag="Action", languages="en")
         self.assertEqual((show["count"], show["hidden_adult"]), (2, 0))
+
+
+class GenreFilterTests(TestCase):
+    """The ``genre`` search filter, and the decision that a chapter ``number`` is not a filter."""
+
+    def setUp(self):
+        cache.clear()
+        self.fantasy = Tag.objects.create(name="Fantasy", is_genre=True)
+        self.isekai = Tag.objects.create(name="Isekai", is_genre=True)
+        self.fantasy_source = make_source(
+            make_novel(title="Fantasy Story", slug="fantasy-story", novel_path="fantasy-story")
+        )
+        self.isekai_source = make_source(
+            make_novel(title="Isekai Story", slug="isekai-story", novel_path="isekai-story")
+        )
+        make_source(make_novel(title="Plain Story", slug="plain-story", novel_path="plain-story"))
+        self.fantasy_source.tags.add(self.fantasy)
+        self.fantasy_source.genres.add(self.fantasy)
+        self.isekai_source.tags.add(self.isekai)
+        self.isekai_source.genres.add(self.isekai)
+
+    def _data(self, **params):
+        response = self.client.get(reverse("search_novels"), params)
+        self.assertEqual(response.status_code, 200)
+        return response.data
+
+    def _titles(self, **params):
+        return sorted(n["suggested_source"]["title"] for n in self._data(**params)["results"])
+
+    def test_one_genre_returns_only_its_novels(self):
+        self.assertEqual(self._titles(genre="Fantasy"), ["Fantasy Story"])
+
+    def test_genre_autocomplete_offers_only_flagged_tags(self):
+        Tag.objects.create(name="Fantasy Tales")  # matching name, but not flagged a genre
+        response = self.client.get(
+            reverse("autocomplete_suggestion"), {"type": "genre", "query": "fantasy"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([s["name"] for s in response.data], ["Fantasy"])
+
+    def test_several_genres_intersect(self):
+        # One chained filter per value: a novel must carry every requested genre,
+        # so only the source with both matches (a union would return both stories).
+        self.fantasy_source.tags.add(self.isekai)
+        self.fantasy_source.genres.add(self.isekai)
+        self.assertEqual(self._titles(genre=["Fantasy", "Isekai"]), ["Fantasy Story"])
+
+    def test_genre_autocomplete_alias_branch_only_offers_genre_tags(self):
+        # Aliases of a flagged tag surface it; aliases of a plain tag do not.
+        TagAlias.objects.create(name="Fantasia", tag=self.fantasy)
+        dragons = Tag.objects.create(name="Dragons")
+        TagAlias.objects.create(name="Wyverns", tag=dragons)
+
+        genre_alias = self.client.get(
+            reverse("autocomplete_suggestion"), {"type": "genre", "query": "fantasia"}
+        )
+        self.assertEqual(genre_alias.status_code, 200)
+        self.assertEqual([s["name"] for s in genre_alias.data], ["Fantasy"])
+        self.assertEqual(genre_alias.data[0].get("alias"), "Fantasia")
+
+        plain_alias = self.client.get(
+            reverse("autocomplete_suggestion"), {"type": "genre", "query": "wyvern"}
+        )
+        self.assertEqual(plain_alias.status_code, 200)
+        self.assertEqual(plain_alias.data, [])
+
+    def test_genres_intersect_across_the_sources_of_one_novel(self):
+        # Pinned chained-filter semantics: source1 carries Fantasy, source2 of
+        # the same novel carries Isekai, and ?genre=Fantasy&genre=Isekai matches.
+        second = make_source(self.fantasy_source.novel)
+        second.tags.add(self.isekai)
+        second.genres.add(self.isekai)
+
+        self.assertEqual(
+            self._titles(genre=["Fantasy", "Isekai"]), ["Fantasy Story"]
+        )
+
+    def test_a_non_genre_tag_name_still_matches_as_genre(self):
+        # Pinned decision: `is_genre` is not re-checked by the genre filter, so
+        # a plain tag name given as ?genre= still matches its novels.
+        dragons = Tag.objects.create(name="Dragons")
+        self.fantasy_source.tags.add(dragons)
+
+        self.assertEqual(self._titles(genre="Dragons"), ["Fantasy Story"])
+
+    def test_genre_names_are_case_insensitive_and_ids_are_not_accepted(self):
+        self.assertEqual(self._titles(genre="fantasy"), ["Fantasy Story"])
+        # An id is just a name no tag bears: it resolves to nothing and matches nothing.
+        self.assertEqual(self._titles(genre=str(self.isekai.pk)), [])
+
+    def test_an_unknown_genre_matches_nothing_without_an_error(self):
+        data = self._data(genre="No Such Genre")
+        self.assertEqual(data["count"], 0)
+        self.assertEqual(data["results"], [])
+
+    def test_a_non_ascii_digit_is_a_name_not_an_id(self):
+        # "²".isdigit() is true but int("²") raises: reading such a value as a primary key
+        # turned an unauthenticated query string into a 500.
+        self.assertEqual(self._data(genre="\u00b2")["count"], 0)
+
+    def test_a_blank_genre_matches_nothing(self):
+        # A blank value is a value like any other, as it is for `tag`: it resolves to no
+        # genre and matches nothing rather than meaning "no genre filter".
+        for blank in ("", " "):
+            data = self._data(genre=blank)
+            self.assertEqual(data["count"], 0, repr(blank))
+            self.assertEqual(data["results"], [], repr(blank))
+
+    def test_a_novel_with_two_sources_of_the_genre_counts_once(self):
+        second = make_source(self.fantasy_source.novel)
+        second.tags.add(self.fantasy)
+        second.genres.add(self.fantasy)
+
+        self.assertEqual(self._data(genre="Fantasy")["count"], 1)
+
+    def test_number_is_not_a_search_filter(self):
+        # Chapter numbers are display data, not searchable. A stray
+        # ``number`` in the query string must change nothing, so nobody re-adds it as a filter.
+        baseline = self._data()
+        self.assertEqual(baseline["count"], 3)
+        for params in ({"number": "1"}, {"chapter_number": "2"}, {"number": "1.5"}):
+            with_number = self._data(**params)
+            self.assertEqual(with_number["count"], baseline["count"])
+            self.assertEqual(
+                [n["slug"] for n in with_number["results"]],
+                [n["slug"] for n in baseline["results"]],
+            )
 
 
 class PaginateCountParamTests(TestCase):

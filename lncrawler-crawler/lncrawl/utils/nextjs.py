@@ -183,7 +183,3 @@ def balanced_end(text: str, start: int) -> int:
             if depth == 0:
                 return index + 1
     return -1
-
-
-# Old private name, kept as an alias for one release.
-_balanced_end = balanced_end

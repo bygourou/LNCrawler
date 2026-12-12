@@ -439,6 +439,18 @@
       "wn": "Webnovel",
       "ln": "Light Novel",
       "raw": "Roh"
+    },
+    "workType": {
+      "webNovel": "Web-Roman",
+      "lightNovel": "Light Novel",
+      "publishedNovel": "Veröffentlichter Roman",
+      "fanfic": "Fan-Fiction"
+    },
+    "translationType": {
+      "original": "Original",
+      "fanTl": "Fan-Übersetzung",
+      "officialTl": "Offizielle Übersetzung",
+      "mtl": "Maschinelle Übersetzung"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Redakteure",
     "translators": "Übersetzer",
     "editionLabel": "Ausgabe",
+    "workType": "Art des Werks",
+    "translationType": "Art der Übersetzung",
+    "genres": "Genres",
     "lastUpdated": "Zuletzt aktualisiert",
     "rateSource": "Bewerte diese Quelle:",
     "upvote": "Dafürstimmen",

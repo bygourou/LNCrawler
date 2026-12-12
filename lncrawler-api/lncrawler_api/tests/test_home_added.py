@@ -152,7 +152,16 @@ class FromMetaJsonAttributionTests(TestCase):
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"novel": {"title": title, "url": url, "chapters": []}}, handle)
+            json.dump(
+                {
+                    "record_version": 3,
+                    "novel": {"title": title, "url": url, "source_key": "s"},
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
+                handle,
+            )
         return path
 
     def test_added_by_set_on_creation_only(self):

@@ -5,6 +5,7 @@ import { chapterStreamReducer, findStreamChapter, initialStreamState, nextStep, 
 const makeChapter = (n: number, overrides: Partial<ChapterContent> = {}): ChapterContent => ({
   id: `id-${n}`,
   chapter_id: n,
+  number: n,
   title: `Chapter ${n}`,
   display_title: `Chapter ${n}`,
   novel_title: 'Novel',
@@ -29,7 +30,7 @@ const withChapters = (...numbers: number[]): ChapterStreamState => ({
 describe('chapterStreamReducer', () => {
   it('starts the stream again from the anchor', () => {
     const state = chapterStreamReducer(withChapters(1, 2, 3), { type: 'reset', anchor: makeChapter(5), loadId: 2 });
-    expect(state).toEqual({ chapters: [makeChapter(5)], loading: false, end: null, endChapter: null, loadId: 2 });
+    expect(state).toEqual({ chapters: [makeChapter(5)], loading: false, end: null, endChapter: null, endChapterNumber: null, loadId: 2 });
   });
 
   it('appends the chapter that follows the last one', () => {
@@ -69,14 +70,14 @@ describe('chapterStreamReducer', () => {
   });
 
   it('stops at an end and records where', () => {
-    const state = chapterStreamReducer(withChapters(1, 2), { type: 'end', reason: 'unavailable', chapter: 3 });
-    expect(state).toMatchObject({ end: 'unavailable', endChapter: 3, loading: false });
+    const state = chapterStreamReducer(withChapters(1, 2), { type: 'end', reason: 'unavailable', chapter: 3, chapterNumber: 2 });
+    expect(state).toMatchObject({ end: 'unavailable', endChapter: 3, endChapterNumber: 2, loading: false });
   });
 
   it('retries only after an error', () => {
     const failed = chapterStreamReducer(withChapters(1), { type: 'end', reason: 'error', chapter: 2 });
     const retried = chapterStreamReducer(failed, { type: 'retry' });
-    expect(retried).toMatchObject({ end: null, endChapter: null });
+    expect(retried).toMatchObject({ end: null, endChapter: null, endChapterNumber: null });
 
     const dmca = chapterStreamReducer(withChapters(1), { type: 'end', reason: 'dmca', chapter: 2 });
     expect(chapterStreamReducer(dmca, { type: 'retry' })).toBe(dmca);
@@ -86,7 +87,7 @@ describe('chapterStreamReducer', () => {
     const loading = chapterStreamReducer(withChapters(1), { type: 'loadStart' });
     const cancelled = chapterStreamReducer(loading, { type: 'cancel' });
     expect(cancelled.loading).toBe(false);
-    expect(nextStep(cancelled)).toEqual({ kind: 'fetch', chapter: 2 });
+    expect(nextStep(cancelled)).toEqual({ kind: 'fetch', chapter: 2, chapterNumber: null });
     expect(chapterStreamReducer(cancelled, { type: 'cancel' })).toBe(cancelled);
   });
 });
@@ -111,7 +112,19 @@ describe('bumpComment', () => {
 
 describe('nextStep', () => {
   it('asks for the next chapter when the last one names it', () => {
-    expect(nextStep(withChapters(1, 2))).toEqual({ kind: 'fetch', chapter: 3 });
+    expect(nextStep(withChapters(1, 2))).toEqual({ kind: 'fetch', chapter: 3, chapterNumber: null });
+  });
+
+  it('carries the number readers see for the chapter it fetches', () => {
+    const numberFrom = (number: number): ChapterStreamState => ({
+      ...initialStreamState,
+      chapters: [makeChapter(1, { next_chapter_number: number })],
+    });
+    expect(nextStep(numberFrom(42))).toEqual({ kind: 'fetch', chapter: 2, chapterNumber: 42 });
+    // A chapter numbered zero is a number, not a missing one
+    expect(nextStep(numberFrom(0))).toEqual({ kind: 'fetch', chapter: 2, chapterNumber: 0 });
+    // A lagging API sends no number: the position remains the label
+    expect(nextStep(numberFrom(2))).toMatchObject({ chapterNumber: 2 });
   });
 
   it('stops at a gap when the next available chapter is not the next number', () => {

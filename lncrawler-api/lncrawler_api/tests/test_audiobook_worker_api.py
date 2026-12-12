@@ -17,7 +17,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection, transaction
@@ -42,7 +41,7 @@ from ..services import audiobook_media
 from ..services import audiobook_scheduler as sched
 from ..services import audiobook_service as svc
 from ..views import audiobook_worker_views as views
-from ..services.audiobook_worker_auth import WORKER_GROUP, IsAudiobookWorker, ensure_worker_token
+from ..services.audiobook_worker_auth import ensure_worker_token
 from .helpers import bare_novel, make_novel, make_source as make_source_row, write_chapter
 from .test_audiobooks import AudiobookBase
 
@@ -167,12 +166,6 @@ class AuthTests(WorkerBase):
         response = self.call('post', self.claim_url(), data=self.claim_body(), worker_id=None)
         self.assertEqual(response.status_code, 200)
 
-    def test_permission_checks_the_group(self):
-        user = get_user_model().objects.create_user(username='plain', email='plain@example.com', password='x')
-        request = SimpleNamespace(user=user)
-        self.assertFalse(IsAudiobookWorker().has_permission(request, None))
-        user.groups.add(Group.objects.get_or_create(name=WORKER_GROUP)[0])
-        self.assertTrue(IsAudiobookWorker().has_permission(request, None))
 
 
 class ContractHeaderTests(WorkerBase):

@@ -4,16 +4,10 @@ import re
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "complete": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 class DivineDaoLibraryCrawler(Crawler):
@@ -91,7 +85,7 @@ class DivineDaoLibraryCrawler(Crawler):
 
         status = soup.select_one("span.story__status")
         if status:
-            self.status = _STATUSES.get(status.get_text(strip=True).lower(), NovelStatus.unknown)
+            self.status = parse_status(status.get_text(strip=True).lower()) or NovelStatus.unknown
 
         cover = soup.select_one("img.story__thumbnail-image")
         if cover:

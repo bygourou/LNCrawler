@@ -1293,6 +1293,14 @@ class ImportTagLockingTests(TestCase):
         _set_source_tags(self.source, ["Isekai"])
         self.assertEqual(list(self.source.tags.all()), [self.isekai])
 
+    def test_empty_genre_names_clears_the_genre_links(self):
+        _set_source_tags(self.source, ["Isekai"], genre_names=["Isekai"])
+        self.assertEqual(list(self.source.genres.all()), [self.isekai])
+        _set_source_tags(self.source, ["Isekai"], genre_names=[])
+        self.assertEqual(list(self.source.genres.all()), [])
+        # The tags themselves are untouched by the genre clearing.
+        self.assertEqual(list(self.source.tags.all()), [self.isekai])
+
 
 class NoMergePairMoveTests(TestCase):
     def setUp(self):
@@ -1480,13 +1488,20 @@ class ImportContinuesTests(TestCase):
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"novel": {
-                "title": "Tag Novel",
-                "url": "http://tags/1",
-                "novel_tags": ["Isekai"],
-                "alternative_titles": ["Alt Title"],
+            # A v3 record: `read_record` refuses a v2 meta.json (no record_version).
+            json.dump({
+                "record_version": 3,
+                "novel": {
+                    "title": "Tag Novel",
+                    "url": "http://tags/1",
+                    "source_key": "tags.test",
+                    "tags": ["Isekai"],
+                    "alternative_titles": ["Alt Title"],
+                },
+                "volumes": [],
                 "chapters": [],
-            }}, handle)
+                "crawl": {"completed": True},
+            }, handle)
         return path
 
     def test_exhausted_tag_retries_keep_the_import_going(self):

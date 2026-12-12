@@ -29,6 +29,7 @@ from bs4 import Comment, Tag
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -43,11 +44,6 @@ _MAX_RESULTS = 50
 _SERIES_RE = re.compile(r"/series/([^/?#]+)/?")
 _CH_COUNT_RE = re.compile(r"\bCh\.\s*(\d+)\b")
 _VOL_RE = re.compile(r"\bVol\.?\s*(\d+)\b", re.I)
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 # Site-wide support blocks added to chapter ends (Patreon / Ko-fi / PayPal calls to action).
 _PROMO_RE = re.compile(
     r"patreon|ko-?fi|paypal|early access|support the translator|donat|"
@@ -218,7 +214,7 @@ class LazyGirlTranslationsCrawler(Crawler):
 
         status = soup.select_one(".sertostat")
         if status is not None:
-            self.status = _STATUSES.get(_clean(status.get_text(" ")).lower(), NovelStatus.unknown)
+            self.status = parse_status(_clean(status.get_text(" ")).lower()) or NovelStatus.unknown
 
         synopsis = soup.select_one(".sersys")
         if synopsis is not None:

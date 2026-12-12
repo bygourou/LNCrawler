@@ -20,12 +20,14 @@ from ..serializers.comments_serializers import CommentSerializer, chapter_commen
 MAX_REPLY_DEPTH = 50
 
 
-def _load_replies(root_ids):
+def _load_replies(root_ids, select_related=('user',), prefetches=()):
     """Load the replies under ``root_ids`` one level at a time.
 
     Returns ``(children, reply_ids)``: a ``parent_id -> [replies]`` map (newest
     first) and the ids of every reply loaded. Each level is one query and the
     walk stops at the first empty level or after ``MAX_REPLY_DEPTH`` levels.
+    ``select_related``/``prefetches`` let a caller load whatever else its
+    serializer reads off a reply (the thread views need only the author).
     """
     children = {}
     reply_ids = []
@@ -35,7 +37,8 @@ def _load_replies(root_ids):
             break
         level = list(
             Comment.objects.filter(parent_id__in=frontier)
-            .select_related('user')
+            .select_related(*select_related)
+            .prefetch_related(*prefetches)
             .order_by('-created_at')
         )
         for reply in level:
@@ -43,6 +46,23 @@ def _load_replies(root_ids):
         reply_ids.extend(reply.id for reply in level)
         frontier = [reply.id for reply in level]
     return children, reply_ids
+
+
+def viewer_votes(request, comment_ids):
+    """The viewer's vote on each of ``comment_ids``, in one query.
+
+    Returns ``{comment_id: vote_type}`` keyed by the viewer's IP (votes are
+    IP-keyed, not user-keyed), or ``{}`` when the request carries no client
+    IP. Shared by the thread views and the profile comments tab.
+    """
+    client_ip = get_client_ip(request)
+    if not client_ip:
+        return {}
+    return dict(
+        CommentVote.objects.filter(
+            comment_id__in=list(comment_ids), ip_address=client_ip
+        ).values_list('comment_id', 'vote_type')
+    )
 
 
 def _serialize_comment(request, comment, **extra_context):
@@ -124,15 +144,9 @@ def _threaded_comments_response(request, comments):
     )
     children, reply_ids = _load_replies([comment.id for comment in roots])
 
-    client_ip = get_client_ip(request)
-    user_votes = {}
-    if client_ip:
-        comment_ids = [comment.id for comment in roots] + reply_ids
-        user_votes = dict(
-            CommentVote.objects.filter(
-                comment_id__in=comment_ids, ip_address=client_ip
-            ).values_list('comment_id', 'vote_type')
-        )
+    user_votes = viewer_votes(
+        request, [comment.id for comment in roots] + reply_ids
+    )
 
     return Response([
         _serialize_comment(

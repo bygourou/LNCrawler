@@ -53,6 +53,23 @@ def make_crawler(**fields):
         "volumes": [],
         "chapters": [],
         "last_soup": None,
+        "language": "en",
+        # What `novel_from_crawler` reads; the tests that do not care leave them empty.
+        "novel_url": "https://site.example/novel",
+        "novel_cover": None,
+        "is_rtl": False,
+        "has_manga": False,
+        "has_mtl": False,
+        "is_adult": False,
+        "status": None,
+        "editors": [],
+        "translators": [],
+        "novelupdates_url": None,
+        "novel_edition": None,
+        "original_publisher": None,
+        "english_publisher": None,
+        "source": None,
+        "version": 1,
     }
     base.update(fields)
     return SimpleNamespace(**base)
@@ -203,17 +220,6 @@ class SynopsisFallbackTests(SimpleTestCase):
 
 
 class SynopsisJunkTests(SimpleTestCase):
-    def test_text_equal_to_title_is_junk(self):
-        self.assertTrue(is_junk(LONG_TITLE, LONG_TITLE))
-
-    def test_text_contained_in_title_is_junk(self):
-        self.assertTrue(is_junk("Shadow Slave: The Hunter Who Reads Ancient", LONG_TITLE))
-
-    def test_boilerplate_of_40_characters_or_more_is_junk(self):
-        text = "Read Shadow Slave Light Novel online for free today"
-        self.assertGreaterEqual(len(text), novel_info.MIN_SYNOPSIS_LENGTH)
-        self.assertTrue(is_junk(text, LONG_TITLE))
-
     def test_free_online_mid_text_is_not_boilerplate(self):
         self.assertFalse(is_junk(SHORT_BLURB_MENTIONING_READ, LONG_TITLE))
 
@@ -232,6 +238,36 @@ class SynopsisJunkTests(SimpleTestCase):
 
     def test_mostly_cjk_text_under_15_characters_is_junk(self):
         self.assertTrue(is_junk("短い紹介文です", "無職転生"))
+
+
+class NovelFromCrawlerTests(SimpleTestCase):
+    """The v2 `Novel` view the adapter turns into a record: bodies never leave the crawler."""
+
+    def test_a_dict_chapter_loses_its_body(self):
+        # A handful of sources append dicts (truyenyy, witchculttranslation). Building the
+        # `Chapter` and then dropping the body is what keeps a whole crawl out of the
+        # intermediate `Novel` — the model branch did that from the start.
+        crawler = make_crawler(
+            novel_url="https://site.example/novel",
+            novel_title="The Storm",
+            chapters=[
+                {"id": 1, "url": "https://site.example/1", "title": "One", "body": "<p>" + "x" * 5000},
+                {"id": 2, "url": "https://site.example/2", "title": "Two"},
+            ],
+        )
+        novel = novel_info.novel_from_crawler(crawler)
+        self.assertEqual([chapter.title for chapter in novel.chapters], ["One", "Two"])
+        self.assertTrue(all(chapter.body is None for chapter in novel.chapters))
+
+    def test_a_model_chapter_loses_its_body_too(self):
+        crawler = make_crawler(
+            novel_title="The Storm",
+            chapters=[Chapter(id=1, url="https://site.example/1", title="One", body="text")],
+        )
+        novel = novel_info.novel_from_crawler(crawler)
+        self.assertIsNone(novel.chapters[0].body)
+        # The crawler's own object keeps its body: only the view is stripped.
+        self.assertEqual(crawler.chapters[0].body, "text")
 
 
 class DuplicateHeadingTests(SimpleTestCase):

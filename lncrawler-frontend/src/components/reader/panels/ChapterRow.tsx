@@ -1,12 +1,14 @@
 import { Box, ListItemButton, Skeleton, Typography } from '@mui/material';
 import type { Chapter } from '@models/novels_types';
+import { chapterNumberLabel } from '@utils/chapterNumber';
 
 // Every row is this tall, so the list can be sized and scrolled by count
 export const ROW_HEIGHT = 48;
 
 // Shared by a row and its skeleton, so the two have the same geometry
 // The number column fits the longest chapter number; the list sets it from its count
-const NUMBER_WIDTH = 'var(--chapter-number-width, 4ch)';
+// (a parsed number may be a decimal, hence the fallback wider than the position needs)
+const NUMBER_WIDTH = 'var(--chapter-number-width, 5ch)';
 
 const rowSx = {
   height: ROW_HEIGHT,
@@ -49,8 +51,19 @@ export const ChapterRow = ({ chapter, index, tabIndex, isCurrent, volumeStart, o
         fontWeight: isCurrent ? 600 : undefined,
       }}
     >
-      <Typography component="span" sx={{ width: NUMBER_WIDTH, flexShrink: 0, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-        {chapter.chapter_id}
+      <Typography
+        component="span"
+        sx={{
+          width: NUMBER_WIDTH,
+          flexShrink: 0,
+          color: 'text.secondary',
+          fontVariantNumeric: 'tabular-nums',
+          // A number wider than the column ("1234.5") clips instead of running into the title
+          overflow: 'hidden',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {chapterNumberLabel(chapter)}
       </Typography>
       <Typography component="span" noWrap sx={{ flex: 1, minWidth: 0, color: 'inherit', fontWeight: 'inherit' }}>
         {chapter.display_title}

@@ -3,11 +3,15 @@ import json
 import logging
 import os
 import re
+import select
 import shutil
 import subprocess
 import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
+
+from .chapter_access import position_body_path
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +35,34 @@ FAIL_MESSAGE = "Failed to download chapter body"
 SOURCE_LOCK_FILE = ".lncrawl.lock"
 
 
+# Seconds a source lock may wait for the other side before SourceLockTimeout.
+SOURCE_LOCK_TIMEOUT = _env_int("LNCRAWL_LOCK_TIMEOUT", "120")
+
+
+class SourceLockTimeout(RuntimeError):
+    """A source lock could not be taken before its deadline."""
+
+
+def _acquire_flock(fd, mode, lock_path, timeout):
+    """Take ``flock`` ``mode`` without blocking, retrying until ``timeout`` seconds pass."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fcntl.flock(fd, mode | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                raise SourceLockTimeout(f"no lock on {lock_path} after {timeout}s") from None
+            time.sleep(0.05)
+
+
 @contextmanager
-def source_lock(source_absolute_path):
-    """Exclusive per-source lock guarding compress/extract/write.
+def source_lock(source_absolute_path, shared=False, timeout=None):
+    """Per-source lock: exclusive for compress/extract/write, shared for archive reads.
+
+    Writers keep the default ``LOCK_EX``; readers pass ``shared=True`` so several
+    reads run at once. The acquire is bounded: it raises ``SourceLockTimeout``
+    after ``timeout`` seconds (default ``SOURCE_LOCK_TIMEOUT``).
 
     The crawler runs in its own process/container but shares the library
     volume, so a plain ``flock`` on a file next to the chapters serializes both
@@ -51,8 +80,9 @@ def source_lock(source_absolute_path):
         logger.warning("Could not open source lock %s: %s", lock_path, e)
         yield
         return
+    mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        _acquire_flock(fd, mode, lock_path, SOURCE_LOCK_TIMEOUT if timeout is None else timeout)
         yield
     finally:
         try:
@@ -114,23 +144,56 @@ def compress_folder_to_tar_7zip(
 
 
 def _list_archive_members(tar_file_path: Path):
-    """Return the member paths inside a 7z archive, or None if unreadable."""
-    result = subprocess.run(
-        ["7z", "l", "-slt", str(tar_file_path), "-bso0"],
-        capture_output=True,
-        text=True,
-    )
+    """Return ``[(path, size, is_folder)]`` for a 7z archive's members, or None if unreadable.
+
+    Read from the ``7z l -slt`` blocks after the ``----------`` line. Some builds mark
+    a directory ``Folder = +``, others ``Attributes = D...``: either one counts. A size
+    that does not parse makes the whole listing unusable: the stream is cut by sizes.
+    """
+    try:
+        result = subprocess.run(
+            ["7z", "l", "-slt", str(tar_file_path), "-bso0"],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=ARCHIVE_READ_TIMEOUT,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        # The callers report the failure; logging here would open one issue per call.
+        return None
     if result.returncode != 0:
         return None
-    members = []
+    blocks = []
     in_files = False
+    current = None
     for line in result.stdout.splitlines():
         if line.startswith("----------"):
             in_files = True
+            current = None
             continue
-        if in_files and line.startswith("Path = "):
-            members.append(line[len("Path = "):])
-    return members
+        if not in_files:
+            continue
+        if not line.strip():
+            current = None
+            continue
+        key, sep, value = line.partition(" = ")
+        if not sep:
+            continue
+        if key == "Path":
+            current = {"path": value, "size": 0, "folder": False}
+            blocks.append(current)
+        elif current is None:
+            continue
+        elif key == "Size":
+            current["size"] = int(value) if value.isdigit() else None
+        elif key == "Folder":
+            current["folder"] = value.strip() == "+"
+        elif key == "Attributes":
+            parts = value.split()
+            current["folder"] = current["folder"] or (bool(parts) and "D" in parts[0])
+    if any(size is None for _path, size, folder in blocks if not folder):
+        return None
+    return [(block["path"], block["size"], block["folder"]) for block in blocks]
 
 
 def _is_unsafe_member(name: str) -> bool:
@@ -151,14 +214,15 @@ def _extract_tar_7zip(tar_file_path: Path) -> bool:
         if members is None:
             print(f"Extraction failed: cannot list {tar_file_path}.")
             return False
-        if any(_is_unsafe_member(name) for name in members):
+        if any(_is_unsafe_member(name) for name, _size, _folder in members):
             print(f"Extraction failed: unsafe path in {tar_file_path}.")
             return False
 
         # Extract into an isolated directory first so nothing lands outside it.
         temp_dir = tempfile.mkdtemp(prefix="lncrawler_7z_", dir=str(tar_file_path.parent))
         result = subprocess.run(
-            ["7z", "x", str(tar_file_path), f"-o{temp_dir}", "-bso0"]
+            ["7z", "x", str(tar_file_path), f"-o{temp_dir}", "-bso0"],
+            stdin=subprocess.DEVNULL,
         )
         if result.returncode != 0:
             print("Extraction failed. Folder not deleted.")
@@ -193,33 +257,88 @@ def extract_tar_7zip_folder(tar_file_path: Path) -> bool:
         return _extract_tar_7zip(tar_file_path)
 
 
-def get_chapter(source_absolute_path: str, chapter_number: int) -> dict:
+def _read_archive_member(archive, member):
+    """One member of ``json.7z`` straight to memory (``7z x -so``), under the caller's lock.
+
+    Returns the parsed chapter, or None when the member is absent (7z exits 0 with
+    empty output). A failed or timed-out read is logged and gives None.
     """
-    Returns the chapter with the given number. If the chapter is only available
-    compressed, extract the archive first (keeping it; hot sources stay 2x until
-    the next compression pass reclaims the uncompressed copy).
+    proc = subprocess.Popen(
+        ["7z", "x", "-so", "-bd", str(archive), member],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        out, err = proc.communicate(timeout=ARCHIVE_READ_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        logger.warning("Timed out reading %s from %s", member, archive)
+        return None
+    stderr = err.decode("utf-8", "replace")
+    bad = [line for line in stderr.splitlines() if _ARCHIVE_ERROR_RE.search(line)]
+    if proc.returncode != 0 or bad:
+        detail = (bad or [stderr.strip()[:200]])[0]
+        logger.warning("Cannot read %s from %s (exit %s): %s", member, archive, proc.returncode, detail)
+        return None
+    if not out:
+        return None
+    return json.loads(out.decode("utf-8"))
+
+
+def _is_safe_body_name(name) -> bool:
+    """Whether a body name may be joined to the source folder and handed to 7z.
+
+    A body is ``json/<name>.json``, folder-relative. ``body_ref`` comes from a crawl
+    record, and ``Chapter.body`` feeds a public payload, so a name that leaves the source
+    folder (``..``), is absolute, or starts with ``-`` (7z's own option parser) is refused
+    rather than read.
     """
+    return bool(name) and not name.startswith("-") and not _is_unsafe_member(name)
+
+
+def get_chapter(source_absolute_path: str, chapter_number: int = None, body_path: str = None) -> dict:
+    """
+    Returns the chapter whose body is ``body_path`` — the folder-relative name
+    ``chapter_access.body_path(chapter)`` gives (``json/<name>.json``), which is also its
+    ``json.7z`` member. A loose ``json/`` file is read as it is; otherwise the member is
+    read from ``json.7z`` straight to memory, so a cold read writes nothing to the
+    library. A loose file that does not parse falls back to the member, as the
+    whole-source read does. None when the chapter is absent or unreadable.
+
+    A caller that only has a position (an audiobook, the v2 import's ``has_content``
+    resolution) passes ``chapter_number`` and gets the legacy position-named file.
+    """
+    if body_path is None:
+        if chapter_number is None:
+            return None
+        body_path = position_body_path(chapter_number)
     if not source_absolute_path:
         return None
+    if not _is_safe_body_name(body_path):
+        logger.warning(
+            "Refusing to read chapter body %r of %s", body_path, source_absolute_path
+        )
+        return None
     source_dir = Path(source_absolute_path)
-    chapter_path = source_dir / "json" / f"{chapter_number:05}.json"
+    chapter_path = source_dir / body_path
     try:
-        with source_lock(source_dir):
-            if not chapter_path.exists():
-                compressed_path = source_dir / "json.7z"
-                if compressed_path.exists():
-                    if _extract_tar_7zip(compressed_path):
-                        print(f"Extracted {compressed_path} to {source_absolute_path}")
-                    else:
-                        print(f"Failed to extract {compressed_path}")
-
+        with source_lock(source_dir, shared=True):
             if chapter_path.exists():
-                with open(chapter_path, "r", encoding="utf-8") as f:
-                    return json.load(f)
+                chapter = _read_json_file(chapter_path)
+                if chapter is not None:
+                    return chapter
+                # A truncated loose file must not hide the member's body.
+                logger.warning("Unreadable chapter file %s", chapter_path)
+            compressed_path = source_dir / "json.7z"
+            if compressed_path.exists():
+                return _read_archive_member(compressed_path, body_path)
 
     except Exception as e:
-        print(
-            f"Error reading chapter file for {source_absolute_path} - Chapter {chapter_number}: {e}"
+        logger.warning(
+            "Error reading chapter body %s from %s: %s",
+            body_path, source_absolute_path, e,
         )
     return None
 
@@ -228,89 +347,225 @@ class ChapterReadError(Exception):
     """A chapter that is present but could not be read (strict reads only)."""
 
 
-# Upper bound on one 7z call, so a wedged archive cannot hang a prune run.
+class ArchiveStreamError(ChapterReadError):
+    """A streamed read of json.7z failed: none of its bodies may be trusted."""
+
+
+# A 7z stderr line that means the read failed, even when the exit code is 0.
+_ARCHIVE_ERROR_RE = re.compile(r"error|data error|crc", re.IGNORECASE)
+
+# Upper bound on one 7z call, so a wedged archive cannot hang a prune run. For a
+# streamed read it is an inactivity timeout: the child is killed only after it has
+# been silent this long, so a multi-GB archive is not cut off.
 ARCHIVE_READ_TIMEOUT = 300
 
 
-def _load_chapter_file(path, strict=False) -> dict:
+def _basename(name):
+    return name.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _member_name(name):
+    """An archive member as the folder-relative body name ``body_path`` gives.
+
+    ``json.7z`` holds the names inside ``json/`` (``7z a json.7z json``), so the prefix is
+    put back; a build that stores them bare reads the same.
+    """
+    return name if name.startswith("json/") else f"json/{_basename(name)}"
+
+
+def _parse_chapter_bytes(data):
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception as e:
-        if strict:
-            raise ChapterReadError(f"cannot parse {path}: {e}") from e
-        logger.warning("Skipping unreadable chapter file %s: %s", path, e)
+        return json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
         return None
 
 
-def read_chapters_no_extract(source_absolute_path: str, chapter_numbers, strict=False) -> dict:
-    """
-    Returns ``{chapter_number: chapter}`` for the requested chapters without
-    touching the library: chapters only available in json.7z are extracted in a
-    single ``7z x`` call into a system temp dir, which is removed on exit.
+def _read_json_file(path):
+    try:
+        with open(path, "rb") as f:
+            return _parse_chapter_bytes(f.read())
+    except OSError:
+        return None
 
-    A chapter that is simply absent (not on disk, not in the archive) is left
-    out of the result. With ``strict=True`` a chapter that is present but broken
-    raises ``ChapterReadError`` instead: a file that does not parse, a 7z exit
-    code of 2 or more, a timeout, or any other failure to read. 7z exits 0 when a
-    requested member is simply missing ("No files to process"); 1 is a warning;
-    2 or more is fatal. Callers that must tell "empty" from "unreadable" use
-    strict mode; otherwise failures are logged and treated as absent.
+
+def _read_exact(fd, size, keep, archive):
+    """Read exactly ``size`` bytes from the 7z stdout ``fd``; return them if ``keep``.
+
+    Each wait is bounded by ``ARCHIVE_READ_TIMEOUT`` (inactivity). A stall or an early
+    end of the stream raises ``ArchiveStreamError``.
     """
-    chapters = {}
+    parts = []
+    remaining = size
+    while remaining:
+        ready, _, _ = select.select([fd], [], [], ARCHIVE_READ_TIMEOUT)
+        if not ready:
+            raise ArchiveStreamError(f"{archive} silent for {ARCHIVE_READ_TIMEOUT}s")
+        try:
+            chunk = os.read(fd, min(remaining, 1 << 16))
+        except OSError as e:
+            raise ArchiveStreamError(f"cannot read {archive}: {e}") from e
+        if not chunk:
+            raise ArchiveStreamError(f"{archive} ended {remaining} bytes early")
+        remaining -= len(chunk)
+        if keep:
+            parts.append(chunk)
+    return b"".join(parts)
+
+
+def _stream_members(archive, members, keep):
+    """Yield ``(name, body_bytes)`` for each member ``keep(name)`` accepts.
+
+    ``members`` is the ``_list_archive_members`` listing. ``7z x -so`` writes every
+    member back to back in listing order (folders and 0-byte members write nothing),
+    so each member is cut out of the stream by its size. The bytes of a member that
+    is not kept are read and dropped. The child's exit code and stderr are checked
+    after the last member, and the stream must end exactly there; a failure raises
+    ``ArchiveStreamError``, and the caller must then discard every body it got from
+    this stream.
+    """
+    stderr = tempfile.SpooledTemporaryFile(max_size=1 << 16)
+    proc = None
+    try:
+        try:
+            proc = subprocess.Popen(
+                ["7z", "x", "-so", "-bd", str(archive)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=stderr,
+            )
+        except OSError as e:
+            raise ArchiveStreamError(f"cannot run 7z on {archive}: {e}") from e
+        fd = proc.stdout.fileno()
+        for name, size, is_folder in members:
+            if is_folder or size <= 0:
+                continue
+            wanted = keep(name)
+            data = _read_exact(fd, size, wanted, archive)
+            if wanted:
+                yield name, data
+        # The listing must account for every byte: 7z exits 0 when its reader goes
+        # away, so a listing that under-reports is only caught here. A healthy child is
+        # at end-of-file as soon as its last byte is read.
+        ready, _, _ = select.select([fd], [], [], ARCHIVE_READ_TIMEOUT)
+        if not ready:
+            raise ArchiveStreamError(f"{archive} kept running after its last member")
+        try:
+            trailing = os.read(fd, 1)
+        except OSError as e:
+            raise ArchiveStreamError(f"cannot read {archive}: {e}") from e
+        proc.stdout.close()
+        if trailing:
+            raise ArchiveStreamError(f"{archive} has bytes past its last listed member")
+        try:
+            returncode = proc.wait(timeout=ARCHIVE_READ_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise ArchiveStreamError(f"{archive} did not exit after its last member") from None
+        stderr.seek(0)
+        text = stderr.read().decode("utf-8", "replace")
+        bad = [line for line in text.splitlines() if _ARCHIVE_ERROR_RE.search(line)]
+        if returncode != 0 or bad:
+            detail = (bad or [text.strip()[:200] or f"exit {returncode}"])[0]
+            raise ArchiveStreamError(f"7z failed reading {archive}: {detail}")
+    finally:
+        if proc is not None:
+            if proc.poll() is None:
+                proc.kill()
+            if proc.stdout and not proc.stdout.closed:
+                proc.stdout.close()
+            try:
+                proc.wait(timeout=ARCHIVE_READ_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                pass  # an unkillable child (wedged mount) must not hold the reader
+        stderr.close()
+
+
+def iter_source_chapters(source_absolute_path, strict=False, wanted_names=None):
+    """Yield ``(name, chapter)`` for a source, reading each body once.
+
+    Loose ``json/*.json`` files come first, in name order. A loose file that does not
+    parse is replaced by the archive member of the same name. Then, if ``json.7z``
+    exists, one ``7z x -so`` stream reads the rest, under the same shared lock hold as
+    the listing.
+
+    The yielded key is the folder-relative body name (``chapter_access.body_path``
+    values, e.g. ``json/<sha1(key)[:16]>.json`` for a v3 body). ``wanted_names`` selects
+    which bodies to read; ``None`` reads every body. When every requested body is served
+    by a loose file, the archive is not read at all.
+
+    A failed archive read raises ``ArchiveStreamError`` after the stream has run, so a
+    caller that collects the result gets nothing from it. With ``strict=True`` a
+    requested chapter that is present but unreadable (a loose file that does not parse
+    with no member to fall back on, or a member that does not parse) raises
+    ``ChapterReadError``. Otherwise it is skipped.
+    """
     if not source_absolute_path:
-        return chapters
+        return
     source_dir = Path(source_absolute_path)
     if not source_dir.is_dir():
-        return chapters
-    compressed_path = source_dir / "json.7z"
-    numbers = list(dict.fromkeys(chapter_numbers))
-    try:
-        with source_lock(source_dir):
-            missing = []
-            for number in numbers:
-                chapter_path = source_dir / "json" / f"{number:05}.json"
-                if chapter_path.exists():
-                    chapter = _load_chapter_file(chapter_path, strict=strict)
-                    if chapter is not None:
-                        chapters[number] = chapter
-                else:
-                    missing.append(number)
+        return
+    names_set = None if wanted_names is None else set(wanted_names)
+    if names_set is not None and not names_set:
+        return  # nothing requested: no lock file, no read
+    requested = names_set
+    json_dir = source_dir / "json"
+    archive = source_dir / "json.7z"
 
-            if missing and compressed_path.exists():
-                members = [f"json/{number:05}.json" for number in missing]
-                with tempfile.TemporaryDirectory(prefix="lncrawl_read_") as tmp:
-                    try:
-                        result = subprocess.run(
-                            ["7z", "x", str(compressed_path), f"-o{tmp}", "-y",
-                             "-bso0", "-bsp0", *members],
-                            capture_output=True,
-                            timeout=ARCHIVE_READ_TIMEOUT,
-                        )
-                    except subprocess.TimeoutExpired as e:
-                        if strict:
-                            raise ChapterReadError(f"timed out reading {compressed_path}") from e
-                        logger.warning("Timed out reading %s", compressed_path)
-                        result = None
-                    # 0 also covers a missing member; only 2+ is a read failure.
-                    if result is not None and result.returncode >= 2 and strict:
-                        raise ChapterReadError(
-                            f"7z failed ({result.returncode}) reading {compressed_path}"
-                        )
-                    for number in missing:
-                        extracted = Path(tmp) / "json" / f"{number:05}.json"
-                        if extracted.exists():
-                            chapter = _load_chapter_file(extracted, strict=strict)
-                            if chapter is not None:
-                                chapters[number] = chapter
+    def wanted_key(member):
+        """The yield key of a body, or None when it was not asked for.
 
-    except ChapterReadError:
-        raise
-    except Exception as e:
+        ``member`` is folder-relative, as ``body_path`` gives it: a loose ``json/`` file or
+        an archive member of the same shape.
+        """
+        if names_set is not None and member not in names_set:
+            return None
+        return member
+
+    with source_lock(source_dir, shared=True):
+        served = set()
+        clean_names = set()
+        bad = set()
+        if json_dir.is_dir():
+            for path in sorted(json_dir.glob("*.json")):
+                key = wanted_key(f"json/{path.name}")
+                if key is None:
+                    continue
+                chapter = _read_json_file(path)
+                if chapter is None:
+                    logger.warning("Unreadable chapter file %s", path)
+                    bad.add(path.name)
+                    continue
+                served.add(key)
+                clean_names.add(path.name)
+                yield key, chapter
+
+        resolved = set()
+        unparsed = set()
+        if archive.exists() and not (requested is not None and requested <= served):
+            members = _list_archive_members(archive)
+            if members is None:
+                raise ArchiveStreamError(f"cannot list {archive}")
+
+            def keep(name):
+                if _basename(name) in clean_names:
+                    return False
+                return wanted_key(_member_name(name)) is not None
+
+            for name, data in _stream_members(archive, members, keep):
+                chapter = _parse_chapter_bytes(data)
+                if chapter is None:
+                    logger.warning("Unreadable chapter %s in %s", name, archive)
+                    unparsed.add(_basename(name))
+                    continue
+                resolved.add(_basename(name))
+                yield wanted_key(_member_name(name)), chapter
+
         if strict:
-            raise ChapterReadError(f"cannot read {source_absolute_path}: {e}") from e
-        logger.error("Error reading chapters from %s: %s", source_absolute_path, e)
-    return chapters
+            for name in bad:
+                if name not in resolved:
+                    raise ChapterReadError(f"cannot parse {json_dir / name}")
+            if unparsed:
+                raise ChapterReadError(f"cannot parse {archive}/{sorted(unparsed)[0]}")
+
 
 
 def chapter_dict_has_content(chapter: dict) -> bool:
@@ -324,36 +579,3 @@ def chapter_dict_has_content(chapter: dict) -> bool:
         return True
     body = chapter.get("body") or ""
     return bool(body) and FAIL_MESSAGE not in body
-
-
-def resolve_chapter_has_content(
-    chapter_data: dict,
-    source_absolute_path: str,
-    chapter_number: int,
-    completed: bool = False,
-) -> bool:
-    """``has_content`` for an import.
-
-    ``meta.json`` stores chapters without bodies and is written with an
-    all-False ``success`` at the start of a crawl (and the accurate values when
-    the crawl completes and ``session.completed`` is True). So trust a True
-    success always, trust a False only when the crawl completed, and otherwise
-    read the per-chapter file (the authoritative source for that chapter).
-    """
-    if chapter_data.get("success") is True:
-        return True
-    if completed and "success" in chapter_data:
-        return False
-    return check_chapter_has_content(source_absolute_path, chapter_number)
-
-
-def check_chapter_has_content(source_absolute_path: str, chapter_number: int) -> bool:
-    """Whether the on-disk chapter file has real content.
-
-    Goes through ``get_chapter`` so the read takes ``source_lock`` (a concurrent
-    compression pass may be reclaiming/rewriting ``json/``).
-    """
-    chapter = get_chapter(source_absolute_path, chapter_number)
-    if chapter:
-        return chapter_dict_has_content(chapter)
-    return False

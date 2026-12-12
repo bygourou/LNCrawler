@@ -10,7 +10,6 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ..admin.home import TOOLS
 from ..models import (
     Candidate,
     Comment,
@@ -66,12 +65,6 @@ class AdminHomeTests(TestCase):
             self.assertContains(response, f">{group}<")
         self.assertContains(response, "<h2>Harvest</h2>", html=False)
         self.assertContains(response, "<h2>Scheduled tasks</h2>", html=False)
-
-    def test_every_tool_url_reverses(self):
-        for label, url_name, _model, _action in TOOLS:
-            with self.subTest(tool=label):
-                # reverse() raises NoReverseMatch for a tool whose URL is gone.
-                self.assertTrue(reverse(url_name))
 
     def test_sidebar_regroups_models_from_any_app(self):
         request = RequestFactory().get("/admin/")

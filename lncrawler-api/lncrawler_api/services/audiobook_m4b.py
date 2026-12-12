@@ -22,6 +22,7 @@ from mutagen.mp4 import MP4, MP4Cover
 from ..models import Audiobook, AudiobookPart
 from ..utils.chapter_label import get_labeler
 from ..utils.folders import make_subfolders
+from . import job_lease
 from . import audiobook_cover, audiobook_media, audiobook_service as svc
 from .epub_service import _build_lock, enqueue_job
 
@@ -258,7 +259,8 @@ def run_m4b_job(job_id, payload):
     """Supervisor entry point: build the .m4b described by payload's job key."""
     from ..models import Job
 
-    job = Job.objects.filter(id=job_id).first()
+    # Fenced on the claim's attempt: a lease-reclaimed zombie must not write this row.
+    job = job_lease.load_or_none(job_id)
     if job is None:
         logger.error("M4B job %s not found", job_id)
         return

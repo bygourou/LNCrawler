@@ -1,11 +1,16 @@
 """EPUB builds run as background jobs; the download endpoints only serve or queue."""
 
 import os
+import shutil
+import subprocess
 import zipfile
+from decimal import Decimal
+from unittest.mock import patch
 
 from django.urls import reverse
 
-from ..models import ExternalSource, Job
+from ..models import Chapter, ExternalSource, Job
+from ..services import epub_service
 from ..services.epub_service import (
     cached_epub,
     enqueue_epub_job,
@@ -13,6 +18,9 @@ from ..services.epub_service import (
     parse_epub_job_key,
     run_epub_job,
 )
+from ..utils import chapter_utils
+from ..utils.chapter_access import body_path
+from ..utils.chapter_utils import SourceLockTimeout
 from .helpers import MergeTestCase, make_novel
 
 
@@ -132,6 +140,76 @@ class EpubJobTests(MergeTestCase):
         self.assertIn('src="../images/abc.jpg"', chapter)
         self.assertIn('src="http://x/y.jpg"', chapter)
 
+    def test_epub_reads_archived_bodies_in_one_streamed_pass(self):
+        if not shutil.which("7z"):
+            self.skipTest("7z not available")
+        root = self.source.absolute_source_path
+        subprocess.run(
+            ["7z", "a", "-bso0", "json.7z", "json"], cwd=root, check=True, capture_output=True
+        )
+        shutil.rmtree(os.path.join(root, "json"))
+
+        with patch.object(
+            epub_service, "iter_source_chapters", wraps=chapter_utils.iter_source_chapters
+        ) as stream:
+            path, _ = enqueue_and_build(self.source)
+
+        with zipfile.ZipFile(path) as zf:
+            first = zf.read("OEBPS/text/chapter_00001.xhtml").decode()
+            second = zf.read("OEBPS/text/chapter_00002.xhtml").decode()
+        self.assertIn("word word", first)
+        self.assertIn("word word", second)
+        self.assertEqual(stream.call_count, 1)
+        self.assertFalse(os.path.exists(os.path.join(root, "json")))
+
+    def test_the_build_reads_every_chapter_column_it_needs_in_one_query(self):
+        """``_chapter_queryset`` is a ``.only(...)``: a column the build reads must be in it.
+
+        The label reads ``number`` and the body read ``body_ref``, so a
+        missing column is one deferred query **per chapter** (measured: 3 chapters, 3 extra
+        queries); this pins both, and fails if either is dropped from the ``.only``.
+        """
+        self.source.chapters.filter(chapter_id=1).update(
+            number=Decimal("5.50"), title="The Fool"
+        )
+
+        with self.assertNumQueries(1):
+            chapters = epub_service._select_chapters(self.source, None)
+            labels = [epub_service._chapter_title(ch, self.source.language) for ch in chapters]
+            names = [body_path(ch) for ch in chapters]
+
+        self.assertEqual(len(chapters), 2)
+        self.assertEqual(names, ["json/00001.json", "json/00002.json"])
+        self.assertEqual(labels[0], "5.5. The Fool")
+
+    def test_a_key_named_body_reaches_the_epub(self):
+        """A v3 body is ``json/<sha1(key)[:16]>.json``, not named after its position."""
+        if not shutil.which("7z"):
+            self.skipTest("7z not available")
+        import json
+
+        root = self.source.absolute_source_path
+        name = "0123456789abcdef.json"
+        with open(os.path.join(root, "json", name), "w", encoding="utf-8") as f:
+            json.dump({"title": "c1", "body": "key named words"}, f)
+        Chapter.objects.filter(novel_from_source=self.source, chapter_id=1).update(
+            body_ref=f"json/{name}"
+        )
+        subprocess.run(
+            ["7z", "a", "-bso0", "json.7z", "json"], cwd=root, check=True, capture_output=True
+        )
+        shutil.rmtree(os.path.join(root, "json"))
+
+        path, _ = enqueue_and_build(self.source)
+
+        with zipfile.ZipFile(path) as zf:
+            key_named = zf.read("OEBPS/text/chapter_00001.xhtml").decode()
+            position_named = zf.read("OEBPS/text/chapter_00002.xhtml").decode()
+        # Both shapes come out of the same streamed pass: the key-named v3 body and the
+        # position-named legacy one.
+        self.assertIn("key named words", key_named)
+        self.assertIn("word word", position_named)
+
     def test_epub_metadata_title_page_landmarks_and_volumes(self):
         import xml.dom.minidom as minidom
 
@@ -162,6 +240,44 @@ class EpubJobTests(MergeTestCase):
         self.assertIn("<ol><li><a href=\"text/chapter_00002.xhtml\">Chapter 2", nav)
         self.assertIn("<h1>Chapter 1</h1>", parsed["OEBPS/text/chapter_00001.xhtml"])
         self.assertIn('dir="rtl"', parsed["OEBPS/text/chapter_00001.xhtml"])
+
+    def test_a_corrupt_archive_fails_the_epub_with_one_warning(self):
+        if not shutil.which("7z"):
+            self.skipTest("7z not available")
+        root = self.source.absolute_source_path
+        subprocess.run(
+            ["7z", "a", "-mx=0", "-bso0", "json.7z", "json"],
+            cwd=root, check=True, capture_output=True,
+        )
+        shutil.rmtree(os.path.join(root, "json"))
+        archive = os.path.join(root, "json.7z")
+        with open(archive, "rb") as handle:
+            data = handle.read()
+        offset = data.index(b"word")
+        with open(archive, "wb") as handle:
+            handle.write(data[:offset] + b"X" + data[offset + 1:])
+        job = enqueue_epub_job(self.source)
+
+        with self.assertLogs("lncrawler_api", "WARNING") as caught:
+            run_epub_job(job.id, job.query)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, Job.STATUS_FAILED)
+        self.assertEqual(len(caught.records), 1)
+        self.assertIn("json.7z", caught.records[0].getMessage())
+
+    def test_a_source_lock_timeout_is_not_recorded_as_a_permanent_failure(self):
+        """A crawl compressing the source holds the lock; the job must stay retryable."""
+        job = enqueue_epub_job(self.source)
+
+        with patch.object(
+            epub_service, "get_or_build_epub", side_effect=SourceLockTimeout("busy")
+        ):
+            with self.assertRaises(SourceLockTimeout):
+                run_epub_job(job.id, job.query)
+
+        job.refresh_from_db()
+        self.assertNotEqual(job.status, Job.STATUS_FAILED)
 
     def test_prune_removes_only_expired_files(self):
         from django.core.management import call_command

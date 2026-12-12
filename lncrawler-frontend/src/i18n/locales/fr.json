@@ -439,6 +439,18 @@
       "wn": "Web-roman",
       "ln": "Light novel",
       "raw": "Raw"
+    },
+    "workType": {
+      "webNovel": "Roman web",
+      "lightNovel": "Light novel",
+      "publishedNovel": "Roman publié",
+      "fanfic": "Fanfiction"
+    },
+    "translationType": {
+      "original": "Original",
+      "fanTl": "Traduction amateur",
+      "officialTl": "Traduction officielle",
+      "mtl": "Traduction automatique"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Éditeurs",
     "translators": "Traducteurs",
     "editionLabel": "Édition",
+    "workType": "Type d’œuvre",
+    "translationType": "Type de traduction",
+    "genres": "Genres",
     "lastUpdated": "Dernière mise à jour",
     "rateSource": "Noter cette source :",
     "upvote": "Voter pour",

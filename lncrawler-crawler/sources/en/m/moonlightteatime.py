@@ -32,6 +32,7 @@ from urllib.parse import quote
 from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.utils.nextjs import rsc_objects, rsc_payload, rsc_rows
 
@@ -42,11 +43,6 @@ _PAGE_SIZE = 20
 _MAX_CATALOG_PAGES = 20
 _CHAPTER_START = re.compile(r'\{"id":"[0-9a-f-]{36}","chapter_number":\d+,')
 _BR_RUN = re.compile(r"(?:<br\s*/?>\s*)+", re.I)
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 # -- helpers --------------------------------------------------------------- #
@@ -171,7 +167,7 @@ class MoonlightTeatimeCrawler(Crawler):
         alt = _clean(detail.get("alt_name"))
         if alt:
             self.alternative_titles = [a.strip() for a in alt.split(",") if a.strip()]
-        self.status = _STATUSES.get(_clean(detail.get("status")).lower(), NovelStatus.unknown)
+        self.status = parse_status(_clean(detail.get("status")).lower()) or NovelStatus.unknown
 
         html = self.get_response(url).text
         chapters = {}

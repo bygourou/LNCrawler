@@ -30,6 +30,7 @@ from typing import List, Optional
 from urllib.parse import parse_qs, quote, urlparse
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.utils.nextjs import balanced_end, rsc_objects, rsc_payload
 
@@ -45,11 +46,6 @@ _WATERMARK = re.compile(
 )
 _END_MARK = re.compile(r"^\(?\s*end of (this|the) chapter\s*\)?$", re.I)
 _TYPE_LABELS = {"original", "translation", "translated"}
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 def _plan(payload: str) -> Optional[dict]:
@@ -90,7 +86,7 @@ def _image_url(src) -> Optional[str]:
 
 
 def _status(value) -> NovelStatus:
-    return _STATUSES.get(_clean(value).lower(), NovelStatus.unknown)
+    return parse_status(_clean(value).lower()) or NovelStatus.unknown
 
 
 def _body_html(body) -> str:
@@ -220,7 +216,7 @@ class NightjarReadsCrawler(Crawler):
         status = NovelStatus.unknown
         for chip in soup.select(".chip"):
             text = _clean(chip.get_text())
-            if text.lower() in _STATUSES:
+            if parse_status(text.lower()) is not None:
                 status = _status(text)
                 break
         self.status = status
@@ -239,7 +235,7 @@ class NightjarReadsCrawler(Crawler):
                 continue
             for chip in chips:
                 text = _clean(chip.get_text())
-                if not text or text.startswith("#") or text.lower() in _STATUSES:
+                if not text or text.startswith("#") or parse_status(text.lower()) is not None:
                     continue
                 if text.lower() in _TYPE_LABELS or text in genres:
                     continue

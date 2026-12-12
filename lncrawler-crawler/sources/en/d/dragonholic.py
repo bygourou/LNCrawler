@@ -24,17 +24,13 @@ from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 _CARDS_PER_PAGE = 12
 _MAX_PAGES = 100  # 1200 novels in the "new" listing
 _LOCK_MARK = "Premium Content"
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 _STATUS_RE = re.compile(r"(?i)\b(ongoing|completed|hiatus)\b")
 _ZWSP = re.compile(r"\u200b")  # zero-width spaces the site puts in titles and blurbs
 
@@ -149,8 +145,9 @@ class DragonholicCrawler(Crawler):
         self.status = NovelStatus.unknown
         for node in soup.find_all(string=True):
             word = node.strip().lower()
-            if word in _STATUSES:
-                self.status = _STATUSES[word]
+            parsed = parse_status(word)
+            if parsed is not None:
+                self.status = parsed
                 break
 
         for img in soup.select("img[alt]"):

@@ -1,4 +1,4 @@
-"""Phase cursor, verdicts and the bounded candidate window."""
+"""Phase cursor and the bounded candidate window."""
 
 import os
 
@@ -6,8 +6,6 @@ from django.db.models import CharField
 from django.db.models.functions import Cast, MD5, Substr
 
 from lncrawler_api.utils.atomic_json import load_json, write_json_atomic
-
-from .common import VERDICTS_FILE
 
 
 class CursorMixin:
@@ -22,18 +20,6 @@ class CursorMixin:
             return
         os.makedirs(self.trash_root, exist_ok=True)
         write_json_atomic(os.path.join(self.trash_root, "prune_cursor.json"), self.cursor)
-
-    def _verdicts_path(self):
-        return os.path.join(self.trash_root, VERDICTS_FILE)
-
-    def _load_verdicts(self) -> dict:
-        return load_json(self._verdicts_path(), {})
-
-    def _save_verdicts(self):
-        if not self.apply:
-            return
-        os.makedirs(self.trash_root, exist_ok=True)
-        write_json_atomic(self._verdicts_path(), self.verdicts)
 
     def _cursor_key(self, phase):
         return f"{phase}:{self.cursor_scope}"
@@ -79,7 +65,7 @@ class CursorMixin:
         return queryset.annotate(_bucket=bucket).filter(_bucket__lt=threshold)
 
     def _scope_sources(self, queryset):
-        """Narrow phase 2/3 sources to ``--source-ids``, else to novels past the age cutoff."""
+        """Narrow phase 2 sources to ``--source-ids``, else to novels past the age cutoff."""
         if self.source_ids is not None:
             return queryset.filter(pk__in=self.source_ids)
         return queryset.filter(novel__created_at__lt=self.age_cutoff)

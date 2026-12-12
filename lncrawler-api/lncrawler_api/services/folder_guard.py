@@ -10,11 +10,13 @@ files, no advisory locks, no marker column.
 """
 
 from contextlib import contextmanager
+from urllib.parse import urlsplit
 
 from django.db import OperationalError, transaction
+from django.db.models.functions import Now
 
 from ..db_locks import lock_pks
-from ..models import Job, Novel
+from ..models import Job, Novel, NovelFromSource
 
 BUSY_MESSAGE = "This novel is busy, try again later."
 
@@ -39,14 +41,54 @@ def register_crawl(job, novel):
 
     Waits for a move that holds the novel row, then sets ``Job.novel``. Returns
     False when the novel no longer exists (it was merged away): the caller
-    re-reads where its source lives.
+    re-reads where its source lives. Raises ``FolderBusy`` when this process no longer
+    owns the job (its lease was reclaimed): a zombie must not register a crawl.
     """
     with transaction.atomic():
         if not lock_pks(Novel, [novel.pk]):
             return False
         job.novel = novel
-        job.save(update_fields=["novel", "updated_at"])
+        if not job.save_fenced(["novel", "updated_at"]):
+            # This process no longer owns the job: its lease was reclaimed and another
+            # attempt is running. Better a failed crawl than a folder split in two.
+            raise FolderBusy()
     return True
+
+
+def _novel_url_key(url):
+    """``(host, path, query)`` of a source URL: the same page across http/www/trailing slash.
+
+    The query is kept: sources of one host that differ only by it (`?id=1`, `?id=2`) are
+    different novels, and merging them would block a move of the wrong novel.
+    """
+    parts = urlsplit(url.strip())
+    host = parts.netloc.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return host, parts.path.rstrip("/"), parts.query
+
+
+def _leased_crawl_targets(novel_pks):
+    """Whether a crawl holding a live lease writes into one of ``novel_pks``.
+
+    The registration in ``Job.novel`` is not enough on its own: a job that was requeued has
+    ``novel_id`` back to NULL while its old process (a zombie resuming after a freeze) keeps
+    writing files, and a freshly claimed job only registers once the crawl found its source.
+    The lease says which jobs are running right now; the target URL says where they write.
+    Read at most one row per running job, so normalizing the URLs here is cheap.
+    """
+    wanted = set()
+    for url in NovelFromSource.objects.filter(novel_id__in=novel_pks).values_list(
+        "source_url", flat=True
+    ):
+        if url:
+            wanted.add(_novel_url_key(url))
+    if not wanted:
+        return False
+    for target in Job.objects.filter(lease_until__gt=Now()).values_list("target_url", flat=True):
+        if target and _novel_url_key(target) in wanted:
+            return True
+    return False
 
 
 def _novel_pks(novels):
@@ -84,6 +126,11 @@ def locked_move(*novels):
 
     The caller re-reads ``novel_path`` after entering: a rename or merge may have run
     before the lock was taken.
+
+    A crawl counts as active through its registration (``Job.novel``) *and* through a live
+    lease on a job whose target is one of these novels' sources: a requeued job has no
+    ``Job.novel`` while its zombie still writes, and a claimed job registers only once the
+    crawl has found the source.
     """
     pks = _novel_pks(novels)
     with transaction.atomic():
@@ -95,5 +142,7 @@ def locked_move(*novels):
         if len(present) != len(pks):
             raise FolderBusy()
         if Job.objects.filter(novel_id__in=pks, status__in=ACTIVE_CRAWL_STATUSES).exists():
+            raise FolderBusy()
+        if _leased_crawl_targets(pks):
             raise FolderBusy()
         yield

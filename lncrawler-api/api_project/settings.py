@@ -206,6 +206,10 @@ LNCRAWL_URL = "lightnovels/"
 # (see services/novel_naming.py). Sources in other languages only win on votes or chapters.
 NAMING_LANGUAGE = 'en'
 
+# Genre vote (services/novel_rankings.py): minimum voting sites linking a tag
+# as a genre for it to count as a genre (also requires genre_sites > tag_sites).
+GENRE_MIN_SITES = 3
+
 # Hours a generated EPUB is reused before being rebuilt even if the source
 # hasn't changed. Also invalidated immediately when the source is updated.
 EPUB_CACHE_HOURS = int(os.environ.get("EPUB_CACHE_HOURS", 24))
@@ -219,6 +223,12 @@ AUDIOBOOK_PART_WORDS = int(os.environ.get("AUDIOBOOK_PART_WORDS", 75000))
 AUDIOBOOK_DISK_BUDGET_GB = float(os.environ.get("AUDIOBOOK_DISK_BUDGET_GB", 50))
 # Size cap of the .m4b download cache, in GB
 AUDIOBOOK_M4B_CACHE_GB = float(os.environ.get("AUDIOBOOK_M4B_CACHE_GB", 5))
+
+# Background runner: pause between sources while the fingerprint
+# backfill reads the library. A yield point, not a throughput throttle — 1 s matches
+# compress_low_traffic_novels' between-source pause for a similarly heavy pass, and
+# is provisional until measured on the bench sizes.
+BACKGROUND_PAUSE_SECONDS = float(os.environ.get("BACKGROUND_PAUSE_SECONDS", 1))
 
 # Cross-source novel dedup (find_merge_candidates). certainty is 0..1; the
 # command only queues candidates, the LLM judge (run_llm) or a
@@ -367,15 +377,23 @@ GITHUB_ISSUES_ENABLED = os.environ.get("GITHUB_ISSUES_ENABLED", "False") == "Tru
 # writes one Markdown file per fingerprint under ISSUE_REPORTS_DIR instead of
 # opening an issue. Dedup is the file already existing.
 ISSUE_REPORTS_TO_DISK = os.environ.get("ISSUE_REPORTS_TO_DISK", "False") == "True"
-ISSUE_REPORTS_DIR = os.environ.get(
-    "ISSUE_REPORTS_DIR", os.path.join(BASE_DIR, "issue-reports")
+ISSUE_REPORTS_DIR = os.environ.get("ISSUE_REPORTS_DIR") or os.path.join(
+    BASE_DIR, "issue-reports"
 )
+# The suite writes its issue reports and logs into a temp folder, never into the
+# repo or the dev's log files; the runner owns the folder's lifetime and exports
+# each folder into the environment too, because the parallel workers reload this
+# module in a fresh interpreter (Python 3.14 forkserver).
+TEST_RUNNER = "api_project.test_runner.LncrawlerTestRunner"
+
 # Identifies which runner produced a log/issue: api / crawler / scheduler / harvest.
 SERVICE_NAME = os.environ.get("SERVICE_NAME") or "api"
 
 # One log file per runner. Concurrent processes previously appended to the same
 # two files, so a rotation in one process moved the file out from under the rest.
-LOGS_DIR = os.path.join(BASE_DIR, "logs")
+# LOGS_DIR is not a deployment knob: the only thing that sets it is the test runner,
+# which points the handlers into its sandbox so a test run cannot rotate the dev's files.
+LOGS_DIR = os.environ.get("LOGS_DIR") or os.path.join(BASE_DIR, "logs")
 SERVICE_LOG_FILE = os.path.join(LOGS_DIR, f"{SERVICE_NAME}.log")
 HARVEST_LOG_FILE = os.path.join(LOGS_DIR, "harvest.log")
 

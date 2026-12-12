@@ -3,25 +3,42 @@ import logging
 import os
 import re
 import threading
+import time
 from typing import Dict, Generator, List, Optional, Union
 
 from bs4 import Tag
 
 from ..models import Chapter, SearchResult, Volume
 from .cleaner import TextCleaner
-from .exeptions import LockedChapter, RetryErrorGroup
+from .exeptions import JobDeadlineExceeded, LockedChapter, RetryErrorGroup
+from .keys import chapter_key as default_chapter_key
 from .scraper import Scraper
 
 logger = logging.getLogger(__name__)
+
+# Why a source is disabled: a machine-readable bucket next to the free
+# text of `disable_reason`. The values are the ones `sources/disabled.yaml` carries as its
+# `reason` field — a site disabled as data has no class and sets nothing here; this
+# attribute now covers only a source disabled in code. A plain tuple rather than an
+# `enum.Enum` on purpose: it needs no import in a stub, and a test asserts every value is
+# one of these.
+DISABLE_KINDS = ('mtl', 'paywall', 'dead', 'blocked', 'not_novel', 'mirror', 'other')
 
 
 class Crawler(Scraper):
     """Blueprint for creating new crawlers."""
 
     base_url: Union[str, List[str]]
-    # Canonical source identity. Defaults (in sources._register) to the host of
-    # the first base_url, so mirror domains handled by the same crawler collapse
-    # into a single source. Override explicitly for less obvious cases.
+    # Canonical source identity: normalized host of the first base_url, derived in
+    # `sources._register`. A source overrides it only where the site exposes another id.
+    # It is frozen by `sources/keys.lock`: a key may be added, never changed or removed
+    # (a deleted disabled stub's key moves to that file's tombstone section).
+    key: str = ""
+    # The chapter key builder, `lncrawl/core/keys.chapter_key`. A source overrides it
+    # by defining `def chapter_key(self, url) -> str` when the site exposes an id.
+    chapter_key = staticmethod(default_chapter_key)
+    # The host the source is crawled on: the novel folder's name and the display name. As an
+    # identity it is superseded by `key` above; it keeps whatever the site's own domain is.
     source_name: str = ""
     has_manga = False
     has_mtl = False
@@ -39,13 +56,22 @@ class Crawler(Scraper):
     # refetched. The method takes (body, chapter) and returns the new body, or
     # None to refetch that chapter. A version missing here is breaking.
     body_migrations: Dict[int, str] = {}
+    # An overall deadline per job in seconds: a crawl stuck on a host ends
+    # as failed instead of holding it forever. Checked per HTTP attempt (Scraper) and per
+    # chapter (download_chapters); a value of 0 disables it.
+    job_deadline: int = 21600
 
     # Set True on sources that must authenticate before crawling. When set,
     # prepare_crawler() logs in automatically using get_credentials().
     login_required = False
 
+    # A source disabled in code. The normal way to disable a site is a row in
+    # `sources/disabled.yaml` and no file at all; these stay for a disabled
+    # source that still has code worth keeping.
     is_disabled = False
     disable_reason: Optional[str] = None
+    # One of DISABLE_KINDS; None while the source is enabled.
+    disable_kind: Optional[str] = None
 
     def __init__(
         self,
@@ -53,6 +79,9 @@ class Crawler(Scraper):
         parser: Optional[str] = None,
     ) -> None:
         self.cleaner = TextCleaner()
+
+        # When this crawl started: the anchor of `job_deadline`.
+        self.started_at = time.monotonic()
 
         self.novel_url = ""
         self.novel_title: str = ""
@@ -90,6 +119,20 @@ class Crawler(Scraper):
         base_url = self.base_url
         origin = base_url[0] if isinstance(base_url, (list, tuple)) else base_url
         super().__init__(origin=origin, workers=workers, parser=parser)
+
+    def deadline_exceeded(self) -> bool:
+        """Whether this crawl has run past ``job_deadline``."""
+        return bool(self.job_deadline) and (
+            time.monotonic() - self.started_at >= self.job_deadline
+        )
+
+    def check_deadline(self) -> None:
+        """Raise ``JobDeadlineExceeded`` when this crawl is over its deadline."""
+        if self.deadline_exceeded():
+            raise JobDeadlineExceeded(
+                f"{self.source_name or self.novel_url or 'the crawl'} ran past its "
+                f"{self.job_deadline}s job deadline"
+            )
 
     # -- methods for sources to implement ------------------------------ #
 
@@ -209,9 +252,14 @@ class Crawler(Scraper):
 
         try:
             while queue and not self.cancelled.is_set():
+                self.check_deadline()
                 chapter, future = queue.popleft()
                 try:
                     result = future.result()
+                except JobDeadlineExceeded:
+                    # The deadline outranks a broken chapter: the job must fail, not
+                    # merely mark this one chapter unsuccessful.
+                    raise
                 except KeyboardInterrupt:
                     raise
                 except Exception as e:

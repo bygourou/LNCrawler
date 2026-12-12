@@ -246,7 +246,7 @@ class HomeRecommendationTests(TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_recommendations_exclude_older_reads_beyond_seed_window(self):
-        # The spec says exclude EVERY novel already read, not only the five
+        # Exclude EVERY novel already read, not only the five
         # seeds. Build six reads so "older" falls outside the last-five seed
         # window, make it the strongest similarity target, and prove it is
         # withheld while a genuine candidate comes through.

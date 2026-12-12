@@ -9,6 +9,9 @@ def _env_int(name: str, default: int) -> int:
 
 DEFAULT_WORKERS = _env_int("LNCRAWL_WORKERS", 5) or 5
 MAX_REQUESTS_PER_DOMAIN = _env_int("LNCRAWL_MAX_PER_DOMAIN", 5) or 5
+# A response status that means "slow down": the per-host gate spaces the next
+# request to that host after one of these, and the crawl records itself as rate limited.
+RATE_LIMIT_STATUSES = (429, 503)
 META_FILE_NAME = "meta.json"
 DEFAULT_OUTPUT_PATH = os.getenv("LNCRAWL_OUTPUT_PATH") or os.path.abspath("Lightnovels")
 TIMEOUT = (

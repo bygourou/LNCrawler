@@ -39,7 +39,8 @@ class ChapterAdmin(admin.ModelAdmin):
     list_filter = ("novel_from_source__external_source__source_name", "has_content")
     search_fields = ("title", "novel_from_source__title")
     raw_id_fields = ("novel_from_source",)
-    readonly_fields = ("comment_count",)
+    # `key` is written by the import, never typed here; read-only keeps the form editable.
+    readonly_fields = ("comment_count", "key")
     inlines = [ChapterCommentInline]
     paginator = CappedCountPaginator
     show_full_result_count = False

@@ -213,6 +213,11 @@ class Tag(models.Model):
     is_adult = models.BooleanField(default=False, db_index=True)
     # Distinct novels with a source carrying this tag, refreshed by refresh_name_counts.
     novel_count = models.PositiveIntegerField(default=0, editable=False)
+    # The genre vote (refresh_name_counts): voting sites that link this tag as a genre
+    # (`genre_sites`) or only as a tag (`tag_sites`); `is_genre` is the outcome.
+    genre_sites = models.PositiveIntegerField(default=0, editable=False)
+    tag_sites = models.PositiveIntegerField(default=0, editable=False)
+    is_genre = models.BooleanField(default=False, editable=False)
 
     class Meta:
         indexes = [

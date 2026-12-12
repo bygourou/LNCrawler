@@ -6,7 +6,7 @@ services:
     command:
       - postgres
       - -c
-      - shared_buffers=256MB
+      - shared_buffers=384MB
       - -c
       - effective_cache_size=1GB
       - -c
@@ -22,7 +22,8 @@ services:
       # Short OLTP queries: JIT compiling (30-40 ms) costs more than it saves.
       - -c
       - jit=off
-    mem_limit: 1g
+    mem_limit: 1536m
+    memswap_limit: 1536m
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
@@ -46,6 +47,7 @@ services:
       - ./lncrawler-api/logs:/app/lncrawler-api/logs
       - ./lncrawler-crawler:/app/lncrawler-crawler
     environment: &api-env
+      MALLOC_ARENA_MAX: "2"
       SITE_URL: ${SITE_URL}
       SITE_API_URL: ${SITE_API_URL}
       SECRET_KEY: ${SECRET_KEY}
@@ -79,6 +81,8 @@ services:
       db:
         condition: service_healthy
     command: ["sh", "/app/lncrawler-api/start.sh"]
+    mem_limit: ${API_MEM_LIMIT:-1g}
+    memswap_limit: ${API_MEM_LIMIT:-1g}
 
   # Job workers: identical any-job workers that atomically claim from the DB
   # queue. Scale with usage: set CRAWLER_REPLICAS in .env, or run
@@ -93,6 +97,7 @@ services:
     # Hard cap so a runaway job/leak OOM-kills a crawler, not the host.
     # Sized for CRAWLER_CONCURRENCY jobs (each job is its own subprocess).
     mem_limit: ${CRAWLER_MEM_LIMIT:-2g}
+    memswap_limit: ${CRAWLER_MEM_LIMIT:-2g}
     # CPU cap per replica (cores): over it the crawler is throttled, not killed.
     # Low cpu_shares so api/db/nginx win when the host is contended.
     cpus: ${CRAWLER_CPUS:-1.5}
@@ -103,8 +108,6 @@ services:
     environment:
       <<: *api-env
       CRAWLER_CONCURRENCY: ${CRAWLER_CONCURRENCY:-5}
-      # Caps glibc malloc arenas so the per-job download threads don't each grow their own heap.
-      MALLOC_ARENA_MAX: "2"
     env_file: .env
     depends_on:
       db:
@@ -122,7 +125,9 @@ services:
     pull_policy: never
     restart: unless-stopped
     volumes: *api-volumes
-    environment: *api-env
+    environment:
+      <<: *api-env
+      LNCRAWL_PRUNE_APPLY: ${LNCRAWL_PRUNE_APPLY:-1}
     env_file: .env
     depends_on:
       db:
@@ -130,6 +135,8 @@ services:
       api:
         condition: service_started
     command: ["sh", "/app/lncrawler-api/start_scheduler.sh"]
+    mem_limit: 512m
+    memswap_limit: 512m
 
   frontend:
     build:
@@ -151,6 +158,10 @@ services:
       - ./lncrawler-api/media:/media
       - ./lncrawler-api/logs:/logs
       - ${LIGHTNOVELS_PATH:-./Lightnovels}:/lightnovels
+      # Maintenance switch `touch nginx-proxy/maintenance.on` makes
+      # nginx answer 503 with nginx-proxy/maintenance.html, `rm` restores service.
+      # Read-only: nginx only stats the flag, and toggling it needs no restart.
+      - ./nginx-proxy:/etc/nginx/maintenance:ro
     environment:
       - SITE_URL=${SITE_URL}
       - SITE_API_URL=${SITE_API_URL}

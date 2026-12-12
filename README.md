@@ -135,6 +135,12 @@ Hosts and the frontend's API URL are derived from these. Rebuild the frontend im
 
 **Scaling** — crawler workers are independent: set `CRAWLER_REPLICAS=4` or run `docker compose up -d --scale crawler=4`. Keep a single `scheduler`; DB locks prevent double runs anyway.
 
+**Maintenance mode** — `touch nginx-proxy/maintenance.on` makes `nginx-proxy` answer `503` with the static page `nginx-proxy/maintenance.html` on every host and every location; `rm nginx-proxy/maintenance.on` restores service. The flag is checked on each request, so neither a reload nor a restart is needed. It is git-ignored: never commit it, or the site stays down.
+
+- **The mount is required.** The switch reads `nginx-proxy/` through the read-only bind mount at `/etc/nginx/maintenance` (a missing path would just be "flag absent", silently disabling it), so `nginx-proxy` refuses to start without it and says why in its logs.
+- **What needs a rebuild:** `maintenance.html` and the flag do not (they come from the mount); `maintenance.conf` does (it is baked into the image as a snippet), and so does `nginx.conf.template`; `docker-entrypoint.sh` too.
+- **Check it after the first toggle:** with the flag on, `curl -sS -o /dev/null -w '%{http_code}' http://<host>/` must print `503` and the body must be the page; without the flag it must print `200` again.
+
 ## ⚙️ Configuration
 
 Everything lives in `.env`; [`.env.example`](.env.example) documents every default.
@@ -150,7 +156,7 @@ Everything lives in `.env`; [`.env.example`](.env.example) documents every defau
 | Email | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`, `EMAIL_SENDER_NAME` — SMTP for password reset; printed to console without credentials |
 | Proxy | `NGINX_PORT` (`80`). `API_HOST`, `FRONTEND_HOST`, `VITE_API_BASE_URL` are derived — don't set them |
 | Library | `LIGHTNOVELS_PATH` (`./Lightnovels`) — host folder for downloaded novels |
-| Crawler | `CRAWLER_REPLICAS`, `CRAWLER_CONCURRENCY` (`5`), `CRAWLER_MEM_LIMIT` (`2g`), `CRAWLER_CPUS` (`1.5`), `CRAWLER_POLL`, `CRAWLER_STALE_MINUTES`, `CRAWLER_REQUEUE_EVERY` |
+| Crawler | `CRAWLER_REPLICAS`, `CRAWLER_CONCURRENCY` (`5`), `CRAWLER_MEM_LIMIT` (`2g`), `CRAWLER_CPUS` (`1.5`), `CRAWLER_POLL`, `CRAWLER_REQUEUE_EVERY` |
 | Source logins | `LNCRAWL_<KEY>_USERNAME` / `LNCRAWL_<KEY>_PASSWORD`, `<KEY>` = source domain label uppercased |
 | Maintenance | `SCHEDULER_ENABLED` (`True`), `LNCRAWL_PRUNE_APPLY` (`False` skips the destructive prune) |
 | Harvest feeder | `HARVEST_INTERVAL`, `HARVEST_REFRESH_SECONDS`, `HARVEST_SCAN_TIMEOUT` — enable it in **Admin home → Harvest** |
@@ -164,8 +170,8 @@ Everything lives in `.env`; [`.env.example`](.env.example) documents every defau
 Most tasks are one click away on the **admin home** (harvest, any scheduled task). From the shell:
 
 ```bash
-docker compose exec api python manage.py run_import --action copy
-docker compose exec api python manage.py check_source --url NOVEL_URL
+docker compose exec api python manage.py run_import --action copy  # v3 records only; re-crawl a source whose meta.json is v2 so it writes a v3 record
+docker compose exec api python manage.py verify NOVEL_URL --live
 docker compose exec api python manage.py help    # list all commands
 ```
 
@@ -174,8 +180,8 @@ docker compose exec api python manage.py help    # list all commands
 Issues and pull requests are welcome. Adding or fixing a source? Read the [source guide](lncrawler-crawler/SOURCE_GUIDE.md) and run the harness before opening a PR:
 
 ```bash
-docker compose exec api python manage.py check_source --url NOVEL_URL
-docker compose exec api python manage.py check_source --file sources/en/x/foo.py --query "reincarnation"
+docker compose exec api python manage.py verify NOVEL_URL --live
+docker compose exec api python manage.py verify sources/en/x/foo.py --live --query "reincarnation"
 ```
 
 ## 🙏 Acknowledgements

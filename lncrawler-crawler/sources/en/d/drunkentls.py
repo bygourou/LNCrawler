@@ -30,19 +30,15 @@ from urllib.parse import unquote, urlparse
 from slugify import slugify
 
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.mtl_flags import DISCLOSURE_RE
 from lncrawl.models import SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
 
 logger = logging.getLogger(__name__)
 
-# Disclosures only: "it is an edited MTL", "this is a high-quality MTL", "an edited-MTL".
-# A comparison ("better than MTL") or a negation ("not an MTL", "no MTL") does not match.
-_MTL_DISCLOSURE_RE = re.compile(
-    r"\b(?:is|was)\s+(?:an?\s+)?(?:(?!(?:not|no|never|than|unlike|without)\b)[\w-]+\s+){0,2}MTL\b"
-    r"(?!\s+(?:fans?|readers?|lovers?)\b)"
-    r"|(?<!\bnot )(?<!\bno )(?<!\bnot an )\bedited[- ]MTL\b",
-    re.I,
-)
+# Disclosures only: the merged regex from `mtl_flags`, shared with the WordPress
+# templates. "Better than MTL" and "no MTL" still do not match.
+_MTL_DISCLOSURE_RE = DISCLOSURE_RE
 # The footer of a chapter: "(End of chapter……… Thank you for reading……)".
 _FOOTER_RE = re.compile(r"\bend of chapter\b.*\bthank you for reading\b", re.I)
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/"

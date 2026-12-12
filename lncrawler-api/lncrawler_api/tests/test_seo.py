@@ -1,10 +1,11 @@
 """Tests for the server-rendered SEO pages (structured data + language)."""
 
 import json
+import re
 
 from django.urls import reverse
 
-from ..models import AlternativeTitle, Chapter, NovelFromSource
+from ..models import AlternativeTitle, Chapter, NovelFromSource, Tag
 from .helpers import LanguageAwareSourceTestCase
 
 
@@ -62,6 +63,89 @@ class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
         response = self.client.get(reverse("seo_novel", args=[self.novel.slug]))
         _, book = self._book(response)
         self.assertEqual(book["inLanguage"], "en")
+
+
+class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
+    """JSON-LD ``genre``: the source's ``is_genre`` tags when it has any, else its tags."""
+
+    def setUp(self):
+        super().setUp()
+        self.en_source.source_slug = "src-en"
+        self.en_source.save(update_fields=["source_slug"])
+        self.en_source.tags.add(Tag.objects.create(name="Weak to Strong"))
+
+    def _page(self, source_slug=None):
+        if source_slug is None:
+            url = reverse("seo_novel", args=[self.novel.slug])
+        else:
+            url = reverse("seo_source", args=[self.novel.slug, source_slug])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def _book_for(self, source_slug=None):
+        blocks = _ld(self._page(source_slug))
+        return blocks, next(b for b in blocks if b.get("@type") == "Book")
+
+    def test_is_genre_tags_win_over_plain_tags(self):
+        # Inserted out of order: the JSON-LD list is name-sorted, not insertion order.
+        for name in ("Isekai", "Fantasy"):
+            tag = Tag.objects.create(name=name, is_genre=True)
+            self.en_source.tags.add(tag)
+            self.en_source.genres.add(tag)
+
+        response = self._page()
+        blocks = _ld(response)
+        book = next(b for b in blocks if b.get("@type") == "Book")
+
+        self.assertEqual(book["genre"], ["Fantasy", "Isekai"])
+        self.assertNotIn("Weak to Strong", book["genre"])
+        self.assertEqual(blocks[0]["@context"], "https://schema.org")
+        # The tag still reaches the page's keywords: the genre list replaced it in
+        # ``genre`` only, so folding ``tags`` into ``_book_genres`` would empty them.
+        keywords = re.search(
+            r'<meta name="keywords" content="([^"]*)"', response.content.decode()
+        ).group(1)
+        self.assertIn("Weak to Strong", keywords.split(", "))
+
+    def test_genre_list_and_tag_fallback_are_both_cut_at_fifteen(self):
+        for index in range(16):
+            tag = Tag.objects.create(name=f"Mapped {index:02d}", is_genre=True)
+            self.en_source.tags.add(tag)
+            self.en_source.genres.add(tag)
+        _, book = self._book_for()
+        self.assertEqual(len(book["genre"]), 15)  # the is_genre branch
+
+        Tag.objects.filter(is_genre=True).update(is_genre=False)
+        # setUp already added one tag, so this is 16 and the cut applies here too.
+        for index in range(15):
+            self.en_source.tags.add(Tag.objects.create(name=f"Fallback {index:02d}"))
+        _, book = self._book_for()
+        self.assertEqual(len(book["genre"]), 15)  # the tag branch
+
+    def test_tags_are_the_fallback_while_no_tag_is_flagged_a_genre(self):
+        blocks, book = self._book_for()
+
+        self.assertEqual(book["genre"], ["Weak to Strong"])
+        self.assertEqual(blocks[0]["@context"], "https://schema.org")
+
+    def test_source_page_uses_the_same_rule(self):
+        _, fallback = self._book_for("src-en")
+        self.assertEqual(fallback["genre"], ["Weak to Strong"])
+
+        tag = Tag.objects.create(name="Fantasy", is_genre=True)
+        self.en_source.tags.add(tag)
+        self.en_source.genres.add(tag)
+        _, with_genre = self._book_for("src-en")
+        self.assertEqual(with_genre["genre"], ["Fantasy"])
+
+    def test_genre_is_omitted_when_there_is_neither_genre_nor_tag(self):
+        self.en_source.tags.clear()
+
+        _, book = self._book_for()
+
+        self.assertNotIn("genre", book)
+        self.assertEqual(book["@type"], "Book")
 
 
 class SeoChapterListDeadLinkTests(LanguageAwareSourceTestCase):

@@ -25,6 +25,7 @@ from ..utils.query_helpers import (
     adult_allowed,
     exclude_adult,
     filter_authors,
+    filter_genres,
     filter_novel_ids,
     filter_tags,
     novel_queryset,
@@ -145,6 +146,10 @@ def search_novels(request):
     tags = _canonical_tag_names(request.GET.getlist("tag", []))
     exclude_tags = _canonical_tag_names(request.GET.getlist("exclude_tag", []))
     authors = request.GET.getlist("author", [])
+    # Any tag name resolves here (aliases via Tag.find); `is_genre` is not re-checked
+    # (the autocomplete with type=genre only offers is_genre tags). Several values
+    # intersect, and a blank value matches nothing, as a blank `tag` does.
+    genres = request.GET.getlist("genre", [])
     status = request.GET.get("status", "")
     # Accept either the multi-value "languages" (repeated or comma-separated) or
     # the legacy single "language" parameter.
@@ -185,9 +190,10 @@ def search_novels(request):
             ),
         )
 
-    # Filter by tags, excluded tags and authors
+    # Filter by tags, excluded tags, authors and genres
     novels_query = filter_tags(novels_query, tags, exclude_tags)
     novels_query = filter_authors(novels_query, authors)
+    novels_query = filter_genres(novels_query, genres)
 
     # Filter by status
     if status:
@@ -329,11 +335,14 @@ def autocomplete_suggestion(request):
     if len(query) < 1:
         return Response([])
 
-    if search_type == "tag":
+    if search_type in ("tag", "genre"):
+        # `genre` is the tag branch restricted to the tags the vote flagged (`is_genre`).
         # Merged-away names surface their canonical tag, so old searches still find it.
+        tag_filter = {"is_genre": True} if search_type == "genre" else {}
+        alias_filter = {"tag__is_genre": True} if search_type == "genre" else {}
         suggestions = _name_suggestions(
-            Tag.objects.filter(name__icontains=query).order_by("-novel_count", "name"),
-            TagAlias.objects.filter(name__icontains=query)
+            Tag.objects.filter(name__icontains=query, **tag_filter).order_by("-novel_count", "name"),
+            TagAlias.objects.filter(name__icontains=query, **alias_filter)
             .select_related("tag")
             .order_by("-tag__novel_count", "tag__name", "name"),
             canonical_of=lambda alias: alias.tag,

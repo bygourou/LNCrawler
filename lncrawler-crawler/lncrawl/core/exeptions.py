@@ -18,6 +18,14 @@ class FallbackToBrowser(LNException):
     so the crawler should retry using the Playwright browser backend."""
 
 
+class JobDeadlineExceeded(LNException):
+    """The crawl ran past ``Crawler.job_deadline``: the job ends as failed.
+
+    An ``LNException`` on purpose: the job process already treats those as a site-level
+    failure (warning, job failed) rather than a bug worth an issue report.
+    """
+
+
 # Kept for source compatibility with upstream imports.
 ScraperNotSupported = FallbackToBrowser
 

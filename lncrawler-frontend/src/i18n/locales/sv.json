@@ -439,6 +439,18 @@
       "wn": "Webbnovell",
       "ln": "Light novel",
       "raw": "Raw"
+    },
+    "workType": {
+      "webNovel": "Webbroman",
+      "lightNovel": "Light novel",
+      "publishedNovel": "Publicerad roman",
+      "fanfic": "Fanfiction"
+    },
+    "translationType": {
+      "original": "Original",
+      "fanTl": "Fanöversättning",
+      "officialTl": "Officiell översättning",
+      "mtl": "Maskinöversättning"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Redaktörer",
     "translators": "Översättare",
     "editionLabel": "Utgåva",
+    "workType": "Verktyp",
+    "translationType": "Översättningstyp",
+    "genres": "Genrer",
     "lastUpdated": "Senast uppdaterad",
     "rateSource": "Betygsätt denna källa:",
     "upvote": "Rösta upp",

@@ -56,7 +56,8 @@ class SerializerProfileTests(TestCase):
         ],
         "detail": [
             "id", "title", "source_url", "source_name", "source_slug", "edition", "authors",
-            "tags", "language", "synopsis", "has_crawler",
+            "tags", "genres", "work_type", "translation_type", "language", "synopsis",
+            "has_crawler",
             "chapters_count", "available_chapters_count", "volumes",
             "last_chapter_update",
             "upvotes", "downvotes", "vote_score", "user_vote", "novel_id",
@@ -118,20 +119,20 @@ class SerializerProfileTests(TestCase):
         cases = {
             ChapterSerializer: {
                 "card": [
-                    "id", "chapter_id", "title", "display_title", "url", "volume", "volume_title",
-                    "has_content", "has_audio",
+                    "id", "chapter_id", "number", "title", "display_title", "url", "volume",
+                    "volume_title", "has_content", "has_audio",
                 ],
                 "content": [
-                    "id", "chapter_id", "title", "display_title", "url", "novel_title", "novel_id",
-                    "novel_slug", "source_id", "source_name", "source_slug", "language", "body",
-                    "prev_chapter", "next_chapter", "prev_chapter_id",
-                    "next_chapter_id", "images_path",
+                    "id", "chapter_id", "number", "title", "display_title", "url", "novel_title",
+                    "novel_id", "novel_slug", "source_id", "source_name", "source_slug", "language",
+                    "body", "prev_chapter", "next_chapter", "next_chapter_number",
+                    "prev_chapter_id", "next_chapter_id", "images_path",
                     "source_overview_image_url", "audio_url", "audio_duration_s",
                     "comment_count", "top_comment",
                 ],
                 "unavailable": [
-                    "chapter_id", "title", "display_title", "novel_title", "prev_chapter",
-                    "next_chapter",
+                    "chapter_id", "number", "title", "display_title", "novel_title",
+                    "prev_chapter", "next_chapter",
                 ],
             },
             ReadingHistorySerializer: {
@@ -240,6 +241,67 @@ class SerializerProfileTests(TestCase):
         ).data
         self.assertEqual(unavailable["prev_chapter"], 6)
         self.assertEqual(unavailable["next_chapter"], 8)
+
+    def test_next_chapter_number_is_the_number_the_list_shows(self):
+        """The end-of-chapter block labels its next link with the number readers see:
+        a v3 row's stored number, a v2 row's position, and None at the end of a source."""
+        from decimal import Decimal
+
+        from ..serializers import ChapterSerializer
+
+        def add_chapters(index, chapters):
+            source = self._make_novel(index).sources.first()
+            for chapter_id, number, has_content in chapters:
+                Chapter.objects.create(
+                    novel_from_source=source,
+                    chapter_id=chapter_id,
+                    url=f"http://site/{index}/{chapter_id}",
+                    title=f"Chapter {chapter_id}",
+                    number=number,
+                    has_content=has_content,
+                )
+            return source
+
+        def next_number(chapter):
+            return ChapterSerializer(chapter, profile="content").data["next_chapter_number"]
+
+        # A v3 next chapter: its number (2.5), not its position (2).
+        v3 = add_chapters(1, [(1, None, True), (2, Decimal("2.50"), True), (3, None, False)])
+        self.assertEqual(next_number(v3.chapters.get(chapter_id=1)), 2.5)
+        # A v2 next chapter: no stored number, so the position it sits at.
+        v2 = add_chapters(2, [(1, None, True), (5, None, True)])
+        self.assertEqual(next_number(v2.chapters.get(chapter_id=1)), 5)
+        # Nothing available follows the last chapter with content: chapter 3 exists but is
+        # empty, so the reader has no next link to label.
+        self.assertIsNone(next_number(v3.chapters.get(chapter_id=2)))
+
+    def test_the_unavailable_profile_reports_the_number_readers_see(self):
+        """The 404 interstitial must print a position: a v3 row's stored ``number`` it is,
+        and a v2 row's position when the row has none."""
+        from decimal import Decimal
+
+        from ..serializers import ChapterSerializer
+
+        novel = self._make_novel(1)
+        source = novel.sources.first()
+        numbered = Chapter.objects.create(
+            novel_from_source=source,
+            chapter_id=3,
+            url="http://site/1/3",
+            title="Numbered",
+            number=Decimal("3.50"),
+            has_content=False,
+        )
+        positional = Chapter.objects.create(
+            novel_from_source=source,
+            chapter_id=7,
+            url="http://site/1/7",
+            title="Positioned",
+            has_content=False,
+        )
+
+        self.assertEqual(ChapterSerializer(numbered, profile="unavailable").data["number"], 3.5)
+        self.assertEqual(ChapterSerializer(positional, profile="unavailable").data["number"], 7)
 
     def test_library_user_rating_reads_bookmark_without_query(self):
         """The library profile's ``user_rating`` is the pre-annotated owner

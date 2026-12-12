@@ -1,6 +1,6 @@
 """Comment threads: the plain list response, score ranking, nested replies, replies
-posted on a chapter, the comment summary of the chapter content payload, and
-the write endpoints (add, vote, edit)."""
+posted on a chapter, the comment summary of the chapter content payload, the
+profile comments tab, and the write endpoints (add, vote, edit)."""
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -9,8 +9,8 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from ..models import Chapter, ExternalSource, Novel, NovelFromSource
-from ..models.comments_models import Comment
+from ..models import Chapter, ExternalSource, Novel, NovelFromSource, ReadingHistory
+from ..models.comments_models import Comment, CommentVote
 from ..utils import MAX_MESSAGE_LENGTH
 from .helpers import make_novel, make_source
 
@@ -370,3 +370,172 @@ class CommentWriteTests(TestCase):
         response = self.client.put(self.edit_url(comment), {"message": "Changed"}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["replies"], [])
+
+
+class ProfileCommentsTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.novel = make_novel("Profiled", "profiled")
+        self.source = make_source(self.novel)
+        self.source.source_slug = "site"
+        self.source.save(update_fields=["source_slug"])
+        self.chapter = Chapter.objects.create(
+            novel_from_source=self.source, chapter_id=1, url="http://profiled/1",
+            title="Chapter 1", has_content=True,
+        )
+        self.owner = get_user_model().objects.create_user(
+            username="commenter", email="commenter@example.com", password="x",
+            privacy_settings={"comments": "public"},
+        )
+
+    def add_chain(self, label, on_chapter=False, depth=3):
+        # Every comment in the chain carries the test client's vote, so the
+        # profile endpoint has a user_vote to resolve for each of them.
+        target = {"chapter": self.chapter} if on_chapter else {"novel": self.novel}
+        root = Comment.objects.create(
+            user=self.owner, author_name="commenter", message=f"{label} root", **target
+        )
+        CommentVote.objects.create(comment=root, ip_address="127.0.0.1", vote_type="up")
+        replies = []
+        parent = root
+        for level in range(1, depth + 1):
+            parent = Comment.objects.create(
+                user=self.owner, author_name="commenter",
+                message=f"{label} level {level}", parent=parent, **target,
+            )
+            CommentVote.objects.create(comment=parent, ip_address="127.0.0.1", vote_type="down")
+            replies.append(parent)
+        return root, replies
+
+    def get_profile_comments(self):
+        url = reverse("profile_user_comments", kwargs={"username": "commenter"})
+        return self.client.get(url, {"page_size": 100})
+
+    def test_profile_comments_keep_nesting_votes_and_targets(self):
+        novel_root, novel_replies = self.add_chain("Novel chain")
+        chapter_root, chapter_replies = self.add_chain("Chapter chain", on_chapter=True)
+
+        response = self.get_profile_comments()
+        self.assertEqual(response.status_code, 200, response.data)
+        by_id = {item["id"]: item for item in response.data["results"]}
+
+        novel_item = by_id[str(novel_root.id)]
+        self.assertEqual(novel_item["target_type"], "novel")
+        self.assertEqual(novel_item["target_slug"], "profiled")
+        self.assertEqual(novel_item["user_vote"], "up")
+        reply = novel_item["replies"][0]
+        self.assertEqual(reply["id"], str(novel_replies[0].id))
+        self.assertEqual(reply["user_vote"], "down")
+        self.assertEqual(reply["replies"][0]["id"], str(novel_replies[1].id))
+        self.assertEqual(reply["replies"][0]["replies"][0]["id"], str(novel_replies[2].id))
+
+        chapter_item = by_id[str(chapter_root.id)]
+        self.assertEqual(chapter_item["target_type"], "chapter")
+        self.assertEqual(chapter_item["target_title"], "Chapter 1")
+        self.assertEqual(chapter_item["target_novel_slug"], "profiled")
+        self.assertEqual(chapter_item["target_source_slug"], "site")
+        self.assertEqual(chapter_item["target_chapter_number"], 1)
+        self.assertEqual(chapter_item["replies"][0]["id"], str(chapter_replies[0].id))
+
+        # An authenticated viewer gets the same IP-keyed votes, and the novel
+        # target title prefers the source they read — on replies too.
+        viewer = get_user_model().objects.create_user(
+            username="viewer", email="viewer@example.com", password="x"
+        )
+        ReadingHistory.objects.create(
+            user=viewer, novel=self.novel, source=make_source(self.novel, title="Viewer's Title")
+        )
+        self.client.force_login(viewer)
+        response = self.get_profile_comments()
+        self.assertEqual(response.status_code, 200, response.data)
+        auth_item = {item["id"]: item for item in response.data["results"]}[str(novel_root.id)]
+        self.assertEqual(auth_item["user_vote"], "up")
+        self.assertEqual(auth_item["target_title"], "Viewer's Title")
+        self.assertEqual(auth_item["replies"][0]["target_title"], "Viewer's Title")
+        self.assertEqual(auth_item["replies"][0]["user_vote"], "down")
+
+    def test_profile_comments_query_count_does_not_grow_with_comments(self):
+        # Each chain is a root with a three-level reply chain, on a novel or a
+        # chapter, every comment carrying a vote. The replies and the votes
+        # must be resolved in bulk, so the count must not depend on how many
+        # of the owner's comments the page holds — anonymous or authenticated
+        # (the latter also prefetches the viewer's reading history per reply
+        # level, which must stay one query per level, not per reply).
+        def count_queries():
+            with CaptureQueriesContext(connection) as context:
+                response = self.get_profile_comments()
+            self.assertEqual(response.status_code, 200, response.data)
+            return len(response.data["results"]), len(context.captured_queries)
+
+        for index in range(5):
+            self.add_chain(f"Small {index}", on_chapter=index % 2 == 0)
+        small_count, anon_with_five = count_queries()
+        self.assertEqual(small_count, 20)
+
+        viewer = get_user_model().objects.create_user(
+            username="viewer", email="viewer@example.com", password="x"
+        )
+        ReadingHistory.objects.create(
+            user=viewer, novel=self.novel, source=make_source(self.novel, title="Viewer's Title")
+        )
+        self.client.force_login(viewer)
+        auth_small_count, auth_with_five = count_queries()
+        self.assertEqual(auth_small_count, 20)
+        self.client.logout()
+
+        for index in range(15):
+            self.add_chain(f"Large {index}", on_chapter=index % 2 == 0)
+        large_count, anon_with_twenty = count_queries()
+        self.assertEqual(large_count, 80)
+
+        self.client.force_login(viewer)
+        auth_large_count, auth_with_twenty = count_queries()
+        self.assertEqual(auth_large_count, 80)
+
+        self.assertEqual(anon_with_twenty, anon_with_five)
+        self.assertEqual(auth_with_twenty, auth_with_five)
+        # The history is genuinely consulted for replies, not just prefetched.
+        results = self.get_profile_comments().data["results"]
+        novel_root = next(item for item in results if item["message"] == "Small 1 root")
+        self.assertEqual(novel_root["replies"][0]["target_title"], "Viewer's Title")
+
+    def test_profile_comments_pagination_envelope(self):
+        comments = [
+            Comment.objects.create(
+                user=self.owner, author_name="commenter", novel=self.novel,
+                message=f"Comment {index:02d}",
+            )
+            for index in range(25)
+        ]
+        url = reverse("profile_user_comments", kwargs={"username": "commenter"})
+
+        # No params: the default page size is 20.
+        first = self.client.get(url)
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data["count"], 25)
+        self.assertEqual(first.data["total_pages"], 2)
+        self.assertEqual(first.data["current_page"], 1)
+        self.assertEqual(len(first.data["results"]), 20)
+
+        second = self.client.get(url, {"page": 2})
+        self.assertEqual(second.data["current_page"], 2)
+        self.assertEqual(second.data["total_pages"], 2)
+        self.assertEqual(len(second.data["results"]), 5)
+        self.assertEqual(
+            {item["id"] for item in first.data["results"]}
+            | {item["id"] for item in second.data["results"]},
+            {str(comment.id) for comment in comments},
+        )
+
+        # An out-of-range page clamps to the last page.
+        last = self.client.get(url, {"page": 999})
+        self.assertEqual(last.data["current_page"], 2)
+        self.assertEqual(
+            [item["id"] for item in last.data["results"]],
+            [item["id"] for item in second.data["results"]],
+        )
+
+        # An explicit page_size is honoured.
+        sized = self.client.get(url, {"page_size": 10})
+        self.assertEqual(sized.data["total_pages"], 3)
+        self.assertEqual(len(sized.data["results"]), 10)

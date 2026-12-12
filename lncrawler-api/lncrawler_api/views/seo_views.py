@@ -30,6 +30,7 @@ from ..services.audiobook_public import (
     visible_audiobooks,
 )
 from ..utils import build_media_url, resolve_novel_slug
+from ..utils.chapter_access import body_path, display_number
 from ..utils.chapter_label import get_labeler
 from ..utils.chapter_utils import get_chapter
 from ..utils.query_helpers import public_novels, rank_sources
@@ -81,7 +82,7 @@ def _novel_image(sources):
 
 
 def _chapter_label(chapter, source):
-    return get_labeler(source.language).label(chapter.title, chapter.chapter_id)
+    return get_labeler(source.language).label(chapter.title, display_number(chapter))
 
 
 def _duration_label(seconds):
@@ -98,6 +99,17 @@ def _iso_duration(seconds):
         f"{value}{unit}" for value, unit in ((hours, "H"), (minutes, "M"), (secs, "S")) if value
     )
     return f"PT{text or '0S'}"
+
+
+def _book_genres(source, tag_names, limit=15):
+    """The JSON-LD ``genre`` list of a source: its tags the vote flagged ``is_genre``, else its tags.
+
+    ``tag_names`` is the caller's already-built tag-name list: the JSON-LD ``genre`` and the
+    page's ``keywords`` read the same tags, so the fallback never rebuilds it. The flagged
+    names are sorted, as the old ``Genre`` list was ordered by name.
+    """
+    names = sorted(tag.name for tag in source.tags.all() if tag.is_genre)[:limit]
+    return names or tag_names[:limit]
 
 
 def _jsonld(*objects):
@@ -243,8 +255,9 @@ def seo_novel(request, novel_slug):
             "worstRating": 1,
         }
     tags = [t.name for t in primary.tags.all()][:15]
-    if tags:
-        book["genre"] = tags
+    genre_names = _book_genres(primary, tags)
+    if genre_names:
+        book["genre"] = genre_names
     if primary.novelupdates_url:
         book["sameAs"] = primary.novelupdates_url
     alt_titles = [t.name for t in primary.alternative_titles.all()][:5]
@@ -335,8 +348,9 @@ def seo_source(request, novel_slug, source_slug):
     if image:
         book["image"] = image
     tags = [t.name for t in source.tags.all()][:15]
-    if tags:
-        book["genre"] = tags
+    genre_names = _book_genres(source, tags)
+    if genre_names:
+        book["genre"] = genre_names
     if source.novelupdates_url:
         book["sameAs"] = source.novelupdates_url
     alt_titles = [t.name for t in source.alternative_titles.all()][:5]
@@ -411,12 +425,14 @@ def seo_chapterlist(request, novel_slug, source_slug):
     labeler = get_labeler(source.language)
     chapters = [
         {
-            "chapter_id": chapter_id,
-            "has_content": has_content,
-            "display_title": labeler.label(title, chapter_id),
+            "chapter_id": chapter.chapter_id,
+            "has_content": chapter.has_content,
+            "display_title": labeler.label(chapter.title, display_number(chapter)),
         }
-        for chapter_id, title, has_content in source.chapters.order_by("chapter_id").values_list(
-            "chapter_id", "title", "has_content"
+        # Chapter rows (not a values_list) so the label shows the number readers see
+        # ``only`` keeps the query to the four columns it needs.
+        for chapter in source.chapters.order_by("chapter_id").only(
+            "chapter_id", "title", "has_content", "number"
         )
     ]
     count = source.chapters_count
@@ -480,7 +496,7 @@ def seo_chapter(request, novel_slug, source_slug, chapter_number):
     if not chapter.has_content:
         raise Http404("Chapter content not available")
 
-    parsed = get_chapter(source.absolute_source_path, chapter.chapter_id) or {}
+    parsed = get_chapter(source.absolute_source_path, body_path=body_path(chapter)) or {}
     body = parsed.get("body") or ""
     if not body:
         raise Http404("Chapter content not available")

@@ -439,6 +439,18 @@
       "wn": "เว็บนิยาย",
       "ln": "ไลท์โนเวล",
       "raw": "ต้นฉบับ"
+    },
+    "workType": {
+      "webNovel": "เว็บโนเวล",
+      "lightNovel": "ไลต์โนเวล",
+      "publishedNovel": "โนเวลที่ตีพิมพ์",
+      "fanfic": "แฟนฟิค"
+    },
+    "translationType": {
+      "original": "ต้นฉบับ",
+      "fanTl": "แปลโดยแฟน",
+      "officialTl": "แปลอย่างเป็นทางการ",
+      "mtl": "แปลด้วยเครื่อง"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "บรรณาธิการ",
     "translators": "นักแปล",
     "editionLabel": "ฉบับ",
+    "workType": "ประเภทผลงาน",
+    "translationType": "ประเภทการแปล",
+    "genres": "แนว",
     "lastUpdated": "อัปเดตล่าสุด",
     "rateSource": "ให้คะแนนแหล่งนี้:",
     "upvote": "โหวตขึ้น",

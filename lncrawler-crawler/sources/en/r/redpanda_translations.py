@@ -19,7 +19,7 @@ end with a Ko-fi footer line; both are removed from the body.
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
-from lncrawl.templates.mangastream_tl import MangaStreamTLTemplate
+from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 
 class RedpandaTranslations(PassiveChallengeMixin, MangaStreamTLTemplate):

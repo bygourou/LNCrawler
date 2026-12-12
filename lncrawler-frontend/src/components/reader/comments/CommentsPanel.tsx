@@ -122,6 +122,7 @@ const CommentsPanel = ({
         onPopThread={onBack}
         maxDepth={maxDepth}
         currentSource={sourceSlug}
+        chapterLabel={chapterLabel}
         onReply={handleReply}
         caption={`${chapterLabel} · ${t('readerComments.count', { count: totalCount })}`}
         scrollRef={listRef}
@@ -140,6 +141,7 @@ const CommentsPanel = ({
       >
         <CommentComposer
           target={target}
+          chapterLabel={chapterLabel}
           open={composing}
           replyTo={replyTo}
           onOpen={onStartComposing}

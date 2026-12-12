@@ -19,9 +19,10 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     """
 
     authors = serializers.SlugRelatedField(many=True, read_only=True, slug_field='name')
+    genres = serializers.SerializerMethodField()
     editors = serializers.SlugRelatedField(many=True, read_only=True, slug_field='name')
     translators = serializers.SlugRelatedField(many=True, read_only=True, slug_field='name')
-    tags = serializers.SlugRelatedField(many=True, read_only=True, slug_field='name')
+    tags = serializers.SerializerMethodField()
     alternative_titles = serializers.SlugRelatedField(many=True, read_only=True, slug_field='name')
     user_vote = serializers.SerializerMethodField()
     novel_id = serializers.SerializerMethodField()
@@ -61,7 +62,8 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         ],
         'detail': [
             'id', 'title', 'source_url', 'source_name', 'source_slug', 'edition',
-            'authors', 'tags', 'language', 'synopsis', 'has_crawler',
+            'authors', 'tags', 'genres', 'work_type', 'translation_type',
+            'language', 'synopsis', 'has_crawler',
             'chapters_count', 'available_chapters_count', 'volumes',
             'last_chapter_update',
             'upvotes', 'downvotes', 'vote_score', 'user_vote', 'novel_id', 'novel_slug',
@@ -100,8 +102,10 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         return has_crawler(obj.source_url or '') if self.profile == 'detail' else None
 
     def get_is_disabled(self, obj: NovelFromSource):
-        # A source whose website is flagged dead (ExternalSource.status); the other-sources list dims it.
-        return obj.external_source.status == 'dead'
+        # A source whose website is flagged dead or switched off (ExternalSource.status:
+        # `dead` = the site is gone, `disabled` = its crawler is turned off); the
+        # other-sources list dims both.
+        return obj.external_source.status in ('dead', 'disabled')
 
     def get_is_adult(self, obj: NovelFromSource):
         # The source payload drives cover blurring, so it reports its novel's flag
@@ -116,6 +120,18 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
 
     def get_overview_url(self, obj: NovelFromSource):
         return build_media_url(obj.overview_picture_path)
+
+    def get_genres(self, obj: NovelFromSource):
+        # Detail only: the source's tags the vote flagged as genres (is_genre), name-sorted
+        # so the payload does not depend on prefetch order.
+        return sorted(tag.name for tag in obj.tags.all() if tag.is_genre)
+
+    def get_tags(self, obj: NovelFromSource):
+        # Detail splits the genre tags out into `genres`; every other profile
+        # (card above all) keeps the full tag list.
+        if self.profile == 'detail':
+            return [tag.name for tag in obj.tags.all() if not tag.is_genre]
+        return [tag.name for tag in obj.tags.all()]
 
     def get_adult_tags(self, obj: NovelFromSource):
         # This source's R18 tags, so the source page can say why it is adult.

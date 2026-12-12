@@ -12,7 +12,7 @@ from lncrawler_api.models import (
     SourceVote,
 )
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
-from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils import chapter_access, chapter_utils
 
 
 class EmptySourcesMixin:
@@ -37,19 +37,23 @@ class EmptySourcesMixin:
     def _repair_has_content(self, source, base) -> bool:
         """Re-check the flagged chapters on disk; repair has_content only on --apply.
 
-        Strict read: an archive that cannot be read raises ChapterReadError, so
-        the caller keeps the source instead of treating it as empty.
+        The bodies are asked for by ``body_ref`` (``chapter_access.body_path``), not by
+        position: a v3 body is ``json/<sha1(key)[:16]>.json``, which a position-named
+        read cannot see — it would report every chapter of a v3 source as empty, and this
+        phase would then delete the source. One streamed read; archived chapters are
+        never extracted into the library. A read that fails raises, so the caller keeps the
+        source instead of treating it as empty.
         """
-        pending = list(source.chapters.filter(has_content=False).values_list("pk", "chapter_id"))
+        pending = list(source.chapters.filter(has_content=False))
         if not pending:
             return True  # every chapter already has content
-        # One batch read; archived chapters are never extracted into the library.
-        data = chapter_utils.read_chapters_no_extract(
-            base, [cid for _, cid in pending], strict=True
+        names = {chapter.pk: chapter_access.body_path(chapter) for chapter in pending}
+        data = dict(
+            chapter_utils.iter_source_chapters(base, wanted_names=set(names.values()), strict=True)
         )
         repaired = [
-            pk for pk, cid in pending
-            if cid in data and chapter_utils.chapter_dict_has_content(data[cid])
+            pk for pk, name in names.items()
+            if name in data and chapter_utils.chapter_dict_has_content(data[name])
         ]
         if repaired and self.apply:
             Chapter.objects.filter(pk__in=repaired).update(has_content=True)
@@ -72,7 +76,9 @@ class EmptySourcesMixin:
             return None
         try:
             found = self._repair_has_content(source, base)
-        except chapter_utils.ChapterReadError as exc:
+        except Exception as exc:
+            # Deletion is destructive: whatever the read raised (an unreadable archive, a busy
+            # source, a failed 7z), the source is kept and examined again on the next run.
             return f"unreadable ({exc})"
         return "content present on disk" if found else None
 

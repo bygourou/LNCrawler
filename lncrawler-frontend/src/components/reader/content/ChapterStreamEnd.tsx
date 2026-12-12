@@ -13,7 +13,10 @@ interface ChapterStreamEndProps {
 // Below the last section of the infinite list: loading, why the list stopped, or a retry
 const ChapterStreamEnd = ({ stream, novelSlug, sourceSlug }: ChapterStreamEndProps) => {
   const { t } = useTranslation();
-  const { loading, end, endChapter, retry } = stream;
+  const { loading, end, endChapter, endChapterNumber, retry } = stream;
+  // The chapter the stream stopped at: named by its number when the API sent one, by its position
+  // otherwise. The link keeps the position, which is the chapter's URL.
+  const endLabel = endChapterNumber ?? endChapter;
 
   let message: string | null = null;
   let action: ReactNode = null;
@@ -22,10 +25,10 @@ const ChapterStreamEnd = ({ stream, novelSlug, sourceSlug }: ChapterStreamEndPro
   } else if (end === 'last') {
     message = t('reader.infiniteEnd');
   } else if (end === 'gap' || end === 'unavailable') {
-    message = t('reader.infiniteUnavailable', { chapter: endChapter });
+    message = t('reader.infiniteUnavailable', { chapter: endLabel });
     action = (
       <Button component={RouterLink} to={`/novels/${novelSlug}/${sourceSlug}/chapter/${endChapter}`}>
-        {t('reader.infiniteOpenChapter', { chapter: endChapter })}
+        {t('reader.infiniteOpenChapter', { chapter: endLabel })}
       </Button>
     );
   } else if (end === 'dmca') {

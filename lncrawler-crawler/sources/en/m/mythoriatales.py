@@ -32,6 +32,7 @@ from bs4 import BeautifulSoup
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.utils.nextjs import rsc_rows
 
@@ -41,11 +42,6 @@ _PAGE_SIZE = 100  # the server caps every list at 100 items
 _MAX_CATALOG_PAGES = 20
 _MAX_CHAPTER_PAGES = 50
 _MAX_SEARCH_RESULTS = 50
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 # Site category labels that mark adult novels.
 _ADULT_TAGS = {"smut", "mature", "adult", "r-18"}
 
@@ -314,7 +310,7 @@ class MythoriaTalesCrawler(Crawler):
             self.translators = [translator]
 
         status = (series.get("status") or "").strip().lower()
-        self.status = _STATUSES.get(status, NovelStatus.unknown)
+        self.status = parse_status(status) or NovelStatus.unknown
 
         tags = []
         for value in series.get("categories") or []:

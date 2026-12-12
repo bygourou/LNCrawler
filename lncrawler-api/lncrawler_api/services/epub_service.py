@@ -26,8 +26,10 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..languages import RTL_LANGUAGES
+from . import job_lease
+from ..utils.chapter_access import body_path, display_number
 from ..utils.chapter_label import format_chapter_label
-from ..utils.chapter_utils import get_chapter
+from ..utils.chapter_utils import SourceLockTimeout, iter_source_chapters
 from ..utils.folders import make_subfolders
 
 logger = logging.getLogger("lncrawler_api")
@@ -89,7 +91,9 @@ def _is_cache_fresh(path, source):
 def _chapter_queryset(source, volume):
     qs = (
         source.chapters.filter(has_content=True)
-        .only("chapter_id", "title", "images", "volume", "volume_title")
+        # Every column the build reads: the label needs `number` and the body read
+        # needs `body_ref`, so a deferred one would be a query per chapter.
+        .only("chapter_id", "title", "images", "volume", "volume_title", "number", "body_ref")
         .order_by("chapter_id")
     )
     if volume is not None:
@@ -210,7 +214,7 @@ def _html_open(source, extra=""):
 
 
 def _chapter_title(chapter, language="en"):
-    return format_chapter_label(chapter.title, chapter.chapter_id, language)
+    return format_chapter_label(chapter.title, display_number(chapter), language)
 
 
 def _image_media_type(name):
@@ -238,8 +242,8 @@ def _rewrite_images(body, image_dir):
     return _IMG_SRC_RE.sub(repl, body or ""), copied
 
 
-def _write_chapter(zf, chapter, source, image_dir, seen_images):
-    data = get_chapter(source.absolute_source_path, chapter.chapter_id) or {}
+def _write_chapter(zf, chapter, source, image_dir, seen_images, data):
+    data = data or {}
     body = data.get("body") or ""
     body, copied = _rewrite_images(body, image_dir)
 
@@ -464,11 +468,24 @@ def _build(source, chapters, volume, dest, progress=None, series=None):
                 _write_cover_page(zf, source, cover_name)
                 seen_images.add(cover_name)
 
+            # Every body the epub may use is read in one streamed pass over the archive;
+            # a failed read raises here, so no partial epub is written (the temp file is
+            # removed below). Only the bodies this epub contains are parsed and kept, and
+            # they are asked for by name: a v3 body is not named after its position.
+            bodies = dict(
+                iter_source_chapters(
+                    source.absolute_source_path,
+                    wanted_names={body_path(chapter) for chapter in chapters},
+                )
+            )
+
             total = len(chapters)
             if progress:
                 progress(0, total)
             for done, ch in enumerate(chapters, 1):
-                _write_chapter(zf, ch, source, image_dir, seen_images)
+                _write_chapter(
+                    zf, ch, source, image_dir, seen_images, bodies.get(body_path(ch))
+                )
                 if progress and done % PROGRESS_EVERY == 0 and done != total:
                     progress(done, total)
             if progress:
@@ -611,7 +628,8 @@ def run_epub_job(job_id, payload):
     """Supervisor entry point: build the epub described by payload's job key."""
     from ..models import Job, NovelFromSource
 
-    job = Job.objects.filter(id=job_id).first()
+    # Fenced on the claim's attempt: a lease-reclaimed zombie must not write this row.
+    job = job_lease.load_or_none(job_id)
     if job is None:
         logger.error("EPUB job %s not found", job_id)
         return
@@ -626,6 +644,10 @@ def run_epub_job(job_id, payload):
         )
         job.update_download_results(path, [filename])
         job.update_status(Job.STATUS_DOWNLOAD_COMPLETED)
+    except SourceLockTimeout:
+        # A crawl compressing this source owns the lock: a transient wait is not a
+        # deterministic failure, so let the supervisor retry the job instead.
+        raise
     except Exception as e:
         # Deterministic failures (no chapters, bad key, missing source) are
         # recorded on the job rather than re-raised, so the supervisor does not

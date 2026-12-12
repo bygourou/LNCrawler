@@ -11,8 +11,11 @@ export interface ChapterStreamState {
   chapters: ChapterContent[];
   loading: boolean;
   end: StreamEnd | null;
-  // The chapter the stream stopped at: the gap's or the unavailable chapter's number
+  // The chapter the stream stopped at: the gap's or the unavailable chapter's position (its URL key)
   endChapter: number | null;
+  // What readers see as that chapter's number, when the API knew it: the next chapter's
+  // stored number, or null (a lagging API, or a gap, whose position is all there is)
+  endChapterNumber: number | null;
   // The loader's load the list started from: a new load of the route starts a new list
   loadId: number;
 }
@@ -21,7 +24,7 @@ export type ChapterStreamAction =
   | { type: 'reset'; anchor: ChapterContent; loadId: number }
   | { type: 'loadStart' }
   | { type: 'append'; chapter: ChapterContent }
-  | { type: 'end'; reason: StreamEnd; chapter?: number | null }
+  | { type: 'end'; reason: StreamEnd; chapter?: number | null; chapterNumber?: number | null }
   | { type: 'retry' }
   | { type: 'cancel' }
   | { type: 'trimTop'; count: number }
@@ -32,6 +35,7 @@ export const initialStreamState: ChapterStreamState = {
   loading: false,
   end: null,
   endChapter: null,
+  endChapterNumber: null,
   loadId: -1,
 };
 
@@ -41,7 +45,7 @@ const isSameChapter = (a: ChapterContent, b: ChapterContent): boolean =>
 export function chapterStreamReducer(state: ChapterStreamState, action: ChapterStreamAction): ChapterStreamState {
   switch (action.type) {
     case 'reset':
-      return { chapters: [action.anchor], loading: false, end: null, endChapter: null, loadId: action.loadId };
+      return { chapters: [action.anchor], loading: false, end: null, endChapter: null, endChapterNumber: null, loadId: action.loadId };
     case 'loadStart':
       return state.loading || state.end ? state : { ...state, loading: true };
     case 'append': {
@@ -54,13 +58,15 @@ export function chapterStreamReducer(state: ChapterStreamState, action: ChapterS
     }
     case 'end': {
       const endChapter = action.chapter ?? null;
-      if (!state.loading && state.end === action.reason && state.endChapter === endChapter) {
+      const endChapterNumber = action.chapterNumber ?? null;
+      if (!state.loading && state.end === action.reason
+        && state.endChapter === endChapter && state.endChapterNumber === endChapterNumber) {
         return state;
       }
-      return { ...state, loading: false, end: action.reason, endChapter };
+      return { ...state, loading: false, end: action.reason, endChapter, endChapterNumber };
     }
     case 'retry':
-      return state.end === 'error' ? { ...state, end: null, endChapter: null } : state;
+      return state.end === 'error' ? { ...state, end: null, endChapter: null, endChapterNumber: null } : state;
     // The stream was turned off mid-fetch: the dropped result must not leave it loading
     case 'cancel':
       return state.loading ? { ...state, loading: false } : state;
@@ -81,10 +87,12 @@ export function chapterStreamReducer(state: ChapterStreamState, action: ChapterS
 }
 
 export type NextStep =
-  | { kind: 'fetch'; chapter: number }
+  | { kind: 'fetch'; chapter: number; chapterNumber: number | null }
   | { kind: 'gap'; chapter: number }
   | { kind: 'last' }
   | null;
+
+const nextChapterNumber = (chapter: ChapterContent): number | null => chapter.next_chapter_number ?? null;
 
 // What the stream does after its last chapter: fetch the next one, stop at a gap, or stop at the end of the novel
 export function nextStep(state: ChapterStreamState): NextStep {
@@ -93,9 +101,11 @@ export function nextStep(state: ChapterStreamState): NextStep {
   // Same rule as chapter navigation: no next available chapter is the end, even past an unavailable one
   if (!last.next_chapter) return { kind: 'last' };
   if (last.next_chapter_id != null && last.next_chapter_id !== last.next_chapter) {
+    // A gap: the API's next_chapter_number names the next *available* chapter, not this one, so the
+    // stream has no number for the gap chapter and names it by its position
     return { kind: 'gap', chapter: last.next_chapter_id };
   }
-  return { kind: 'fetch', chapter: last.next_chapter };
+  return { kind: 'fetch', chapter: last.next_chapter, chapterNumber: nextChapterNumber(last) };
 }
 
 // The chapter of this novel and source with that number, when it is on the page

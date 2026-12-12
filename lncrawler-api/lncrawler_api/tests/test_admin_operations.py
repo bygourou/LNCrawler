@@ -187,17 +187,12 @@ class OperationsPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
 
-class _SyncThread:
-    """Stands in for threading.Thread: start() runs the target in the calling thread."""
-
-    def __init__(self, target, daemon=None):
-        self._target = target
-
-    def start(self):
-        self._target()
+def _in_calling_thread(target):
+    """Stands in for the daemon-thread seam: runs the target in the calling thread."""
+    target()
 
 
-@patch("lncrawler_api.admin.scheduler_admin.threading.Thread", _SyncThread)
+@patch("lncrawler_api.admin.scheduler_admin._in_thread", _in_calling_thread)
 @patch("lncrawler_api.admin.scheduler_admin.connection")
 class RunScanAdvisoryLockTests(TestCase):
     def setUp(self):

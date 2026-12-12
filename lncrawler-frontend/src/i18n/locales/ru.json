@@ -439,6 +439,18 @@
       "wn": "Веб-новелла",
       "ln": "Лайт-новелла",
       "raw": "Сырой"
+    },
+    "workType": {
+      "webNovel": "Веб-роман",
+      "lightNovel": "Ранобэ",
+      "publishedNovel": "Изданный роман",
+      "fanfic": "Фанфик"
+    },
+    "translationType": {
+      "original": "Оригинал",
+      "fanTl": "Любительский перевод",
+      "officialTl": "Официальный перевод",
+      "mtl": "Машинный перевод"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Редакторы",
     "translators": "Переводчики",
     "editionLabel": "Издание",
+    "workType": "Тип произведения",
+    "translationType": "Тип перевода",
+    "genres": "Жанры",
     "lastUpdated": "Последнее обновление",
     "rateSource": "Оцените этот источник:",
     "upvote": "Голос за",

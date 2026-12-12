@@ -17,6 +17,7 @@ from django.db.models import Count, Max, Min, Q, Sum, Func, IntegerField
 from django.http import FileResponse
 from ..utils import build_media_url, get_client_ip, resolve_novel_slug
 from ..utils.bot_detection import is_bot_request
+from ..utils.chapter_access import display_number
 from ..utils.chapter_label import get_labeler
 from ..utils.query_helpers import novel_queryset, sources_queryset
 from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
@@ -263,7 +264,9 @@ def source_image_gallery(request, novel_slug, source_slug):
     chapters_with_images = (
         source.chapters.exclude(images=[])
         .order_by("chapter_id")
-        .values_list("chapter_id", "title", "images")
+        # Chapter rows rather than a values_list: the label shows the number readers see
+        # ``only`` keeps the query to the four columns it needs.
+        .only("chapter_id", "title", "images", "number")
     )
 
     # Check if there are any images available
@@ -303,8 +306,8 @@ def source_image_gallery(request, novel_slug, source_slug):
     # A source without a source_path has no folder on disk, so none of its images can be shown.
     image_dir = resolve_output_path(source.source_path, "images") if source.source_path else None
     labeler = get_labeler(source.language)
-    for chapter_id, chapter_title, images in chapters_with_images.iterator(chunk_size=500):
-        for image_name in images:
+    for chapter in chapters_with_images.iterator(chunk_size=500):
+        for image_name in chapter.images:
             if index >= end:
                 break
             # Skip files removed from disk so the gallery never links to a 404.
@@ -312,8 +315,8 @@ def source_image_gallery(request, novel_slug, source_slug):
             # scan the directory if an exact count ever matters.
             if index >= start and image_dir and os.path.exists(os.path.join(image_dir, image_name)):
                 image_data.append({
-                    "chapter_id": chapter_id,
-                    "chapter_display_title": labeler.label(chapter_title, chapter_id),
+                    "chapter_id": chapter.chapter_id,
+                    "chapter_display_title": labeler.label(chapter.title, display_number(chapter)),
                     "image_url": build_media_url(f"{source.source_path}/images/{image_name}"),
                     "image_name": image_name
                 })

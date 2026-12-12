@@ -31,6 +31,7 @@ from urllib.parse import quote, urljoin
 from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -40,12 +41,6 @@ _HTML_VALUE = re.compile(r'"__html":"((?:\\.|[^"\\])*)"')
 _BODY_MARK = '"className":"rd-body"'
 _SUPPORT_MARK = '"className":"rd-support"'
 _ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "complete": NovelStatus.completed,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 # -- RSC helper (App Router) ---------------------------------------------- #
@@ -255,7 +250,7 @@ class LorePressCrawler(Crawler):
         if original:
             self.alternative_titles = [original]
         self.novel_tags = genres
-        self.status = _STATUSES.get(fields.get("status", "").lower(), NovelStatus.unknown)
+        self.status = parse_status(fields.get("status", "").lower()) or NovelStatus.unknown
 
         blurb = about.select_one(".np-about__synopsis")
         if blurb is not None:

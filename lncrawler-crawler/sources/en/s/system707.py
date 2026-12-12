@@ -21,7 +21,7 @@ from typing import List
 from bs4 import BeautifulSoup
 
 from lncrawl.models import SearchResult
-from lncrawl.templates.madara_tl import MadaraTLTemplate
+from lncrawl.templates.madara import MadaraTLTemplate
 
 logger = logging.getLogger(__name__)
 

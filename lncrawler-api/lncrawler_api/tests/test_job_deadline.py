@@ -1,0 +1,262 @@
+"""`Crawler.job_deadline`: past it the crawl stops and the job fails."""
+
+from unittest import mock
+
+from django.test import SimpleTestCase
+
+from ..utils.crawler_path import ensure_crawler_on_path
+
+ensure_crawler_on_path()
+from lncrawl.core.crawler import Crawler  # noqa: E402
+from lncrawl.core.exeptions import (FallbackToBrowser,  # noqa: E402
+                                    JobDeadlineExceeded)
+from lncrawl.core.scraper import Scraper  # noqa: E402
+from lncrawl.models import Chapter  # noqa: E402
+from lncrawl.templates.browser import shared  # noqa: E402
+from lncrawl.templates.browser.basic import BasicBrowserTemplate  # noqa: E402
+
+
+class SleepyCrawler(Crawler):
+    """A crawler whose chapter bodies always succeed: nothing but the deadline can fail."""
+
+    base_url = "https://example.test"
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.body_calls = 0
+
+    def read_novel_info(self):
+        pass
+
+    def download_chapter_body(self, chapter):
+        self.body_calls += 1
+        return "a body"
+
+
+class CountingSession:
+    """A curl_cffi session that fails the test if the deadline let a request through."""
+
+    def __init__(self):
+        self.headers = {}
+        self.calls = 0
+
+    def get(self, url, **kwargs):
+        self.calls += 1
+        raise AssertionError("the request should have been refused by the deadline")
+
+    def close(self):
+        pass
+
+
+class JobDeadlineTests(SimpleTestCase):
+    def tearDown(self):
+        import lncrawl.core.taskman as taskman
+
+        taskman.reset_slowdown()
+
+    def test_a_crawler_is_fresh_by_default(self):
+        crawler = SleepyCrawler()
+        self.addCleanup(crawler.close)
+        self.assertEqual(crawler.job_deadline, 21600)
+        self.assertFalse(crawler.deadline_exceeded())
+
+    def test_the_deadline_fires_between_chapters(self):
+        # The deadline has to come from `Crawler.check_deadline` itself: the bodies below
+        # all succeed, so a crawl that only fails because a body raised would not be a test
+        # of the per-chapter check at all.
+        crawler = SleepyCrawler(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.job_deadline = 30
+        crawler.started_at -= 31
+        self.assertTrue(crawler.deadline_exceeded())
+        chapters = [Chapter(1, url="https://example.test/1"), Chapter(2, url="https://example.test/2")]
+        collected = []
+        with self.assertRaises(JobDeadlineExceeded):
+            for chapter in crawler.download_chapters(chapters):
+                collected.append(chapter)
+        # Every chapter body succeeded; the collection is cut short by the deadline itself.
+        self.assertEqual(collected, [])
+
+    def test_the_deadline_fires_before_a_request(self):
+        crawler = SleepyCrawler(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.job_deadline = 30
+        crawler.started_at -= 31
+        session = CountingSession()
+        crawler.scraper = session
+        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
+            with self.assertRaises(JobDeadlineExceeded):
+                crawler.get_response("https://example.test/novel", max_retries=0)
+        self.assertEqual(session.calls, 0)
+
+    def test_a_request_within_the_deadline_is_made(self):
+        crawler = SleepyCrawler(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.job_deadline = 30
+        session = CountingSession()
+        crawler.scraper = session
+        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
+            with self.assertRaises(AssertionError):
+                crawler.get_response("https://example.test/novel", max_retries=0)
+        self.assertEqual(session.calls, 1)
+
+    def test_zero_disables_the_deadline(self):
+        crawler = SleepyCrawler(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.job_deadline = 0
+        crawler.started_at -= 10**6
+        self.assertFalse(crawler.deadline_exceeded())
+
+    def test_the_plain_scraper_has_no_deadline(self):
+        scraper = Scraper("https://example.test/")
+        self.addCleanup(scraper.close)
+        self.assertFalse(hasattr(scraper, "job_deadline"))
+        scraper._check_job_deadline()  # no crawler attributes, no exception
+
+    def test_the_job_process_reads_it_as_a_site_failure(self):
+        # `_run_download_process` fails the job on an expected crawler error, and a deadline
+        # is one: no retry, no issue report, the job ends `failed`.
+        from ..services.downloader_helpers import _is_expected_crawler_error
+
+        self.assertTrue(_is_expected_crawler_error(JobDeadlineExceeded("late")))
+
+    def test_a_deadline_error_is_not_a_rate_limit(self):
+        crawler = SleepyCrawler(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.job_deadline = 30
+        crawler.started_at -= 31
+        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
+            with self.assertRaises(JobDeadlineExceeded):
+                crawler.get_response("https://example.test/novel", max_retries=0)
+        self.assertFalse(crawler.rate_limited)
+
+
+class FakePage:
+    """Enough of `Browser` to run a browser phase: a page, a class `visit`, a close."""
+
+    instances = []
+
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+        self.active = True
+        self.visited = []
+        self.cookies_snapshot = []
+        self.current_url = ""
+        FakePage.instances.append(self)
+
+    def visit(self, url, wait_until="domcontentloaded"):
+        self.visited.append(url)
+        return self
+
+    def _restore_cookies(self):
+        pass
+
+    def close(self):
+        self.active = False
+
+
+class SteppedTemplate(BasicBrowserTemplate):
+    """A browser template whose deadline passes when the test says so.
+
+    `deadline_exceeded` is the predicate `Crawler.check_deadline` reads, so overriding it
+    keeps the real `check_deadline` and therefore tests the call sites, not the check.
+    """
+
+    base_url = "https://example.test"
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.expired = False
+        self.soup_bodies = 0
+        self.browser_bodies = 0
+
+    def deadline_exceeded(self):
+        return self.expired
+
+    def read_novel_info_in_browser(self):
+        for number in range(1, 4):
+            # The deadline passes while the browser accumulates the table of contents.
+            self.expired = number > 1
+            self.visit(f"https://example.test/page/{number}")
+
+    def download_chapter_body_in_soup(self, chapter):
+        self.soup_bodies += 1
+        raise FallbackToBrowser()
+
+    def download_chapter_body_in_browser(self, chapter):
+        self.browser_bodies += 1
+        return "a body"
+
+
+class BrowserTemplateDeadlineTests(SimpleTestCase):
+    """The browser templates are where a crawl can run with no deadline check at all."""
+
+    def setUp(self):
+        FakePage.instances = []
+        shared.reset_for_tests()
+        self.addCleanup(shared.reset_for_tests)
+        patcher = mock.patch.object(shared, "Browser", FakePage)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_deadline_in_the_soup_phase_fails_instead_of_falling_back(self):
+        class Template(SteppedTemplate):
+            pass
+
+        crawler = Template(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.expired = True
+
+        def soup(chapter):
+            raise JobDeadlineExceeded("past 6 h")
+
+        crawler.download_chapter_body_in_soup = soup
+        chapter = Chapter(1, url="https://example.test/1")
+        with self.assertRaises(JobDeadlineExceeded):
+            crawler.download_chapter_body(chapter)
+        # No browser phase: a crawl past its deadline must not spend the browser on it.
+        self.assertEqual(crawler.browser_bodies, 0)
+        self.assertEqual(FakePage.instances, [])
+
+    def test_a_deadline_in_the_soup_toc_fails_instead_of_falling_back(self):
+        crawler = SteppedTemplate(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.expired = True
+        crawler.read_novel_info_in_soup = mock.Mock(
+            side_effect=JobDeadlineExceeded("past 6 h")
+        )
+        with self.assertRaises(JobDeadlineExceeded):
+            crawler.read_novel_info()
+        self.assertEqual(FakePage.instances, [])
+
+    def test_a_browser_only_toc_loop_aborts_past_the_deadline(self):
+        crawler = SteppedTemplate(workers=1)
+        self.addCleanup(crawler.close)
+        with self.assertRaises(JobDeadlineExceeded):
+            crawler.read_novel_info()
+        # One page was loaded, then the deadline stopped the loop.
+        self.assertEqual(FakePage.instances[0].visited, ["https://example.test/page/1"])
+
+    def test_the_soup_chapter_loop_checks_the_deadline(self):
+        crawler = SteppedTemplate(workers=1)
+        self.addCleanup(crawler.close)
+        crawler.expired = True
+        with self.assertRaises(JobDeadlineExceeded):
+            list(crawler.download_chapters([Chapter(1, url="https://example.test/1")]))
+        self.assertEqual(crawler.soup_bodies, 0)
+
+    def test_the_browser_chapter_loop_checks_the_deadline(self):
+        crawler = SteppedTemplate(workers=1)
+        self.addCleanup(crawler.close)
+
+        def soup(chapter):
+            # The native pass fails the only chapter, and the deadline passes right after.
+            crawler.expired = True
+            raise FallbackToBrowser()
+
+        crawler.download_chapter_body_in_soup = soup
+        with self.assertRaises(JobDeadlineExceeded):
+            list(crawler.download_chapters([Chapter(1, url="https://example.test/1")]))
+        # The browser never got the chapter the soup pass already paid for.
+        self.assertEqual(crawler.browser_bodies, 0)
+

@@ -14,7 +14,15 @@ logger = logging.getLogger(__name__)
 API = "https://truyenyy.mobi/wp-json/wp/v2/novel"
 CHAPTERS_PER_PAGE = 100
 MAX_CHAPTER_PAGES = 200
-MTL_RE = re.compile(r"\bconvert(?:er)?\b|nửa sau là convert", re.IGNORECASE)
+# The site's own converter credit: a label at the start of a line in the block above "Văn án"
+# ("Convert: <name>", "Converter: <name>", "CV: <name>"). The bare word does not count:
+# the synopsis also uses it as ordinary prose ("nửa sau là convert"), which is why this
+# rule is narrowed to the credit line.
+# The label must start a *line*, which is what read_novel_info's `get_text("\n")` gives it;
+# should the block ever render inline ("Thể loại: … Convert: X"), `^` would only match at
+# offset 0 and `has_mtl` would silently stay False. The site answers 521, so that shape is
+# unverified live; the capture test beside `tests/data/` covers only the newline form.
+_CONVERT_CREDIT_RE = re.compile(r"^\s*(?:convert(?:er)?|cv)\s*:", re.IGNORECASE | re.MULTILINE)
 SITE_BOILERPLATE = "Chúng tôi rất vui khi các bạn đến với Website"
 
 
@@ -86,23 +94,25 @@ class TruyenYyCrawler(Crawler):
             self.novel_cover = self.absolute_url(cover["src"])
 
         desc = soup.select_one(".desc-text")
+        credit_text = ""
         if desc:
+            # The credit block (Tác giả, Editer, Convert…) sits above "Văn án"; only it can
+            # carry the site's converter credit. The "\n" separator is what puts each block
+            # field on its own line, and `_CONVERT_CREDIT_RE` anchors on that line start.
+            credit_text = desc.get_text("\n", strip=True).split("Văn án", 1)[0]
             paragraphs = [p.get_text(" ", strip=True) for p in desc.select("p")]
             blurb = []
             for text in paragraphs or [desc.get_text(" ", strip=True)]:
                 # First paragraph is site boilerplate shared by every novel.
                 if not text or text.startswith(SITE_BOILERPLATE):
                     continue
-                # The credits block (Tác giả, Editer, Beta...) comes before "Văn án".
                 if "Văn án" in text:
                     text = text.split("Văn án", 1)[1].strip()
                 blurb.append(text)
             self.novel_synopsis = "\n".join(t for t in blurb if t)
 
         # Convert (machine translation) credit: flag only the affected novels.
-        if MTL_RE.search(self.novel_synopsis or "") or MTL_RE.search(
-            soup.get_text(" ", strip=True)
-        ):
+        if _CONVERT_CREDIT_RE.search(credit_text):
             self.has_mtl = True
             logger.warning("Novel marked as machine-translated (convert) by the site")
 

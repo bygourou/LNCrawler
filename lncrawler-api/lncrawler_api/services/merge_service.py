@@ -285,6 +285,24 @@ def _merge_reading_list_items(source, target):
     ReadingListItem.objects.filter(novel=source).delete()
 
 
+def move_user_data(source_novel, target_novel):
+    """Move everything a reader attached to ``source_novel`` onto ``target_novel``.
+
+    Ratings, reviews, bookmarks, reading history and reading-list items. Called
+    before the source novel disappears, by a merge and by the orphan prune, so the
+    rows never go to the database's CASCADE. Conflicts are resolved per reader: the
+    newest review and the most recently read history row win, a bookmark or rating
+    already on the target wins.
+    """
+    _merge_novel_ratings(source_novel, target_novel)
+    _merge_user_scoped(source_novel, target_novel, Review, newer_field="updated_at")
+    _merge_user_scoped(source_novel, target_novel, NovelBookmark)
+    _merge_user_scoped(
+        source_novel, target_novel, ReadingHistory, newer_field="last_read_at"
+    )
+    _merge_reading_list_items(source_novel, target_novel)
+
+
 def merge_novels(source_novel, target_novel, return_moves=False, candidate=None):
     """Merge ``source_novel`` into ``target_novel`` and delete the former.
 
@@ -348,20 +366,11 @@ def merge_novels(source_novel, target_novel, return_moves=False, candidate=None)
                             )
 
                     refresh_naming(target_novel)
-                    _merge_novel_ratings(source_novel, target_novel)
+                    move_user_data(source_novel, target_novel)
                     _merge_similarities(source_novel, target_novel)
 
                     # Novel-level comments only; chapter comments follow their sources.
                     Comment.objects.filter(novel=source_novel).update(novel=target_novel)
-
-                    # Newest data wins on conflict: the later review, and the most
-                    # recently read history row, whichever novel it came from.
-                    _merge_user_scoped(source_novel, target_novel, Review, newer_field="updated_at")
-                    _merge_user_scoped(source_novel, target_novel, NovelBookmark)
-                    _merge_user_scoped(
-                        source_novel, target_novel, ReadingHistory, newer_field="last_read_at"
-                    )
-                    _merge_reading_list_items(source_novel, target_novel)
 
                     if candidate is None:
                         # Recorded before the drop below, so the pair's own open row is not deleted.
@@ -420,11 +429,14 @@ def fold_tag(source_tag, target_tag, candidate=None):
 
     source_ids = list(source_tag.novels.values_list("pk", flat=True))
     target_ids = set(target_tag.novels.values_list("pk", flat=True))
+    genre_source_ids = list(source_tag.genre_sources.values_list("pk", flat=True))
+    target_genre_ids = set(target_tag.genre_sources.values_list("pk", flat=True))
     moved_alias_ids = list(
         TagAlias.objects.filter(tag=source_tag).values_list("pk", flat=True)
     )
     TagAlias.objects.filter(pk__in=moved_alias_ids).update(tag=target_tag)
     target_tag.novels.add(*source_ids)
+    target_tag.genre_sources.add(*genre_source_ids)
     source_was_adult, target_was_adult = source_tag.is_adult, target_tag.is_adult
     if source_tag.is_adult and not target_tag.is_adult:
         # The merged-into tag keeps the R18 flag so its novels stay adult.
@@ -447,6 +459,8 @@ def fold_tag(source_tag, target_tag, candidate=None):
         "target_name": target_tag.name,
         "all_source_ids": source_ids,
         "added_source_ids": [pk for pk in source_ids if pk not in target_ids],
+        "all_genre_source_ids": genre_source_ids,
+        "added_genre_source_ids": [pk for pk in genre_source_ids if pk not in target_genre_ids],
         "moved_alias_ids": moved_alias_ids,
         "source_was_adult": source_was_adult,
         "target_was_adult": target_was_adult,
@@ -525,7 +539,8 @@ def apply_rename(tag, new_name):
 
 
 def _undo_merge(target, source_name, moved_alias_ids, all_source_ids, added_source_ids,
-                source_was_adult, target_was_adult):
+                source_was_adult, target_was_adult, all_genre_source_ids=(),
+                added_genre_source_ids=()):
     key = normalize_tag(source_name)
     if key == target.normalized:
         # Same key as the target: a separate row cannot coexist with it, and the
@@ -552,6 +567,12 @@ def _undo_merge(target, source_name, moved_alias_ids, all_source_ids, added_sour
     )
     source.novels.add(*restored)
     target.novels.remove(*added_source_ids)
+
+    restored_genre = list(
+        NovelFromSource.objects.filter(pk__in=all_genre_source_ids).values_list("pk", flat=True)
+    )
+    source.genre_sources.add(*restored_genre)
+    target.genre_sources.remove(*added_genre_source_ids)
 
     # Put the R18 flags back as they were before the merge, then re-derive the
     # adult flag of every source either tag touches (both directions).
@@ -609,6 +630,8 @@ def undo_tag_entry(entry):
             entry["added_source_ids"],
             entry["source_was_adult"],
             entry["target_was_adult"],
+            entry.get("all_genre_source_ids", []),
+            entry.get("added_genre_source_ids", []),
         )
     logger.info("Undid tag entry %s", entry)
     return {"source_id": source.pk, "target_id": target.pk}

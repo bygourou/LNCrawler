@@ -24,8 +24,11 @@ class LongMetaTests(TestCase):
         path = os.path.join(directory, "meta.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({
-                "novel": {"title": title, "url": "http://site/long", "chapters": []},
-                "session": {"completed": True},
+                "record_version": 3,
+                "novel": {"title": title, "url": "http://site/long", "source_key": "site"},
+                "volumes": [],
+                "chapters": [],
+                "crawl": {"completed": True},
             }, handle)
         return path
 

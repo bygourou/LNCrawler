@@ -6,6 +6,11 @@ COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 # Shared forwarded headers, included by the template's proxy locations
 COPY proxy_forward_headers.conf /etc/nginx/snippets/proxy_forward_headers.conf
 
+# Maintenance switch, included at server level in the template's server blocks.
+# The flag and the page it serves come from the read-only bind mount of ./nginx-proxy
+# (docker-compose.yml), not from the image: toggling it needs no rebuild.
+COPY maintenance.conf /etc/nginx/snippets/maintenance.conf
+
 # Copy the entrypoint script
 COPY docker-entrypoint.sh /
 
@@ -18,7 +23,8 @@ COPY render-seo-map.default.conf /etc/nginx/conf.d/00-render-seo-map.conf
 COPY update-render-seo-map.sh /usr/local/bin/update-render-seo-map.sh
 RUN sed -i 's/\r$//' /usr/local/bin/update-render-seo-map.sh \
     && chmod +x /usr/local/bin/update-render-seo-map.sh \
-    && ln -sf /usr/local/bin/update-render-seo-map.sh /etc/periodic/daily/update-render-seo-map
+    && ln -sf /usr/local/bin/update-render-seo-map.sh /etc/periodic/daily/update-render-seo-map \
+    && sed -i 's/\r$//' /etc/nginx/snippets/maintenance.conf
 
 EXPOSE 80
 

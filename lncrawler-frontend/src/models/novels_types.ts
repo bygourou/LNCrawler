@@ -84,6 +84,14 @@ export interface NovelFromSource {
   cover_path: string | null;
   authors: string[];
   tags: string[];
+  // The source's genres: its tags the vote flagged `is_genre`, split out of `tags`.
+  // Only the detail profile carries them.
+  genres?: string[];
+  // 'web_novel' | 'light_novel' | 'published_novel' | 'fanfic' | 'unknown' on the detail
+  // profile; a v2 source reads 'unknown'.
+  work_type?: string | null;
+  // 'original' | 'fan_tl' | 'official_tl' | 'mtl' | 'unknown'; a v2 source reads 'unknown'.
+  translation_type?: string | null;
   language: string;
   status: string;
   synopsis: string | null;
@@ -153,7 +161,10 @@ export interface SimilarNovel extends Novel {
 
 export interface ChapterContent {
   id: string;
+  // The position, which the chapter URLs and the neighbour links are keyed on
   chapter_id: number;
+  // What readers see as the chapter's number; display only, never a key
+  number: number;
   title: string;
   // The title as readers see it, numbered and in the novel's language; use this instead of title
   display_title: string;
@@ -168,6 +179,9 @@ export interface ChapterContent {
   body: string;
   prev_chapter?: number | null;
   next_chapter?: number | null;
+  // The stored number of the chapter `next_chapter` points at, so the stream can name it
+  // without a second fetch; null when there is no next chapter. A lagging API omits it.
+  next_chapter_number?: number | null;
   prev_chapter_id?: number | null;
   next_chapter_id?: number | null;
   images_path?: string;
@@ -191,7 +205,11 @@ export interface UnavailableChapterInfo {
 
 export interface Chapter {
   id: string;
+  // The chapter's position in the source: the URL key, not a label. Show `number` instead.
   chapter_id: number;
+  // The number readers see: the number the source gave or the parser read,
+  // otherwise the position. Already display-ready (an int, or a float like 5.5).
+  number: number;
   title: string;
   display_title: string;
   url: string;

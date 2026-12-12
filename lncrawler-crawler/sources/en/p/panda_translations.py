@@ -16,7 +16,7 @@ Some unlocked chapters, typically the last free one before a paywall, carry a
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
-from lncrawl.templates.mangastream_tl import MangaStreamTLTemplate
+from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 
 class PandaTranslations(PassiveChallengeMixin, MangaStreamTLTemplate):

@@ -20,7 +20,7 @@ from typing import Generator, Optional
 
 from bs4 import BeautifulSoup, Tag
 
-from lncrawl.templates.mangastream_tl import MangaStreamTLTemplate
+from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 logger = logging.getLogger(__name__)
 

@@ -24,6 +24,8 @@ import time
 from typing import Dict
 from urllib.parse import urlparse
 
+from . import shared
+
 logger = logging.getLogger(__name__)
 
 _CHALLENGE_RE = re.compile(
@@ -57,11 +59,10 @@ class PassiveChallengeMixin:
         with lock:
             if time.time() - _last_pass.get(host, 0) < self.challenge_cooldown:
                 return True  # another thread just did it
-            from lncrawl.core.browser import Browser
-
             logger.info("Passing the JS challenge of %s in a headless browser", host)
-            browser = Browser(headless=True, timeout=60)
-            try:
+            # The process-wide browser: a challenge bootstrap and a browser fallback in
+            # the same process share one Chromium instead of launching a second.
+            with shared.use_browser(headless=True, timeout=60) as browser:
                 browser.visit(url)
                 deadline = time.time() + self.challenge_wait
                 passed = False
@@ -82,8 +83,6 @@ class PassiveChallengeMixin:
                         self.scraper.cookies.set(c["name"], c["value"])
                 _last_pass[host] = time.time()
                 return True
-            finally:
-                browser.close()
 
     def _with_challenge(self, call, url, *args, **kwargs):
         try:

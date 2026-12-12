@@ -30,6 +30,7 @@ from bs4 import BeautifulSoup
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
@@ -40,11 +41,6 @@ _TAG_MOD = 1999999997
 _TAG_BASE = 7
 _MAX_PAGES = 300  # catalog pages, 100 novels each
 _MAX_CHAPTER_PAGES = 200  # chapter post pages, 100 posts each
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 
 def _tag_id(novel_code: int) -> int:
@@ -173,7 +169,7 @@ class MvlempyrIoCrawler(Crawler):
         self.novel_cover = _COVER.format(code=code)
 
         status = (rec.get("status") or "").strip().lower()
-        self.status = _STATUSES.get(status, NovelStatus.unknown)
+        self.status = parse_status(status) or NovelStatus.unknown
 
         tags: List[str] = []
         for value in (rec.get("genre") or []) + (rec.get("tags") or []):

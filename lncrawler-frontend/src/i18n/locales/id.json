@@ -439,6 +439,18 @@
       "wn": "Novel web",
       "ln": "Light novel",
       "raw": "Raw"
+    },
+    "workType": {
+      "webNovel": "Novel web",
+      "lightNovel": "Light novel",
+      "publishedNovel": "Novel terbitan",
+      "fanfic": "Fiksi penggemar"
+    },
+    "translationType": {
+      "original": "Asli",
+      "fanTl": "Terjemahan penggemar",
+      "officialTl": "Terjemahan resmi",
+      "mtl": "Terjemahan mesin"
     }
   },
   "reviews": {
@@ -490,6 +502,9 @@
     "editors": "Editor",
     "translators": "Penerjemah",
     "editionLabel": "Edisi",
+    "workType": "Jenis karya",
+    "translationType": "Jenis terjemahan",
+    "genres": "Genre",
     "lastUpdated": "Terakhir Diperbarui",
     "rateSource": "Nilai sumber ini:",
     "upvote": "Dukung",

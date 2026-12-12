@@ -27,7 +27,7 @@ from bs4 import BeautifulSoup, Tag
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import SearchResult
-from lncrawl.templates.madara_tl import MadaraTLTemplate
+from lncrawl.templates.madara import MadaraTLTemplate
 
 logger = logging.getLogger(__name__)
 

@@ -22,12 +22,16 @@ from ..models import (
     NovelAlias,
     NovelBookmark,
     NovelFromSource,
+    NovelRating,
+    ReadingList,
+    ReadingListItem,
     Review,
 )
 from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
 from ..services.merge_service import merge_novels
 from ..services.novel_deletion import after_source_deleted, delete_novel, sweep_stale_quarantine
 from ..services.novel_operations import file_journal
+from ..services.prune.orphans import _alias_target
 from .helpers import MergeTestCase, bare_novel, make_source
 
 
@@ -320,6 +324,72 @@ class AdminBulkDeleteTests(MergeTestCase):
 
 
 class OrphanPruneTests(MergeTestCase):
+    def test_orphan_novel_with_an_alias_moves_its_user_data_to_the_target(self):
+        novel = bare_novel("old-name", "old-name")
+        Novel.objects.filter(pk=novel.pk).update(created_at=timezone.now() - timedelta(days=8))
+        target = bare_novel("new-name", "new-name")
+        # The redirection a merge records when it drops a name.
+        NovelAlias.objects.create(slug=novel.slug, novel=target)
+        user = get_user_model().objects.create_user(username="mover", password="x")
+        NovelBookmark.objects.create(user=user, novel=novel)
+        Review.objects.create(novel=novel, user=user, title="Nice", content="!", rating=4)
+        NovelRating.objects.create(novel=novel, user=user, rating=5)
+        reading_list = ReadingList.objects.create(user=user, title="Later")
+        ReadingListItem.objects.create(reading_list=reading_list, novel=novel)
+
+        call_command("prune_library", "--apply", verbosity=0)
+
+        self.assertFalse(Novel.objects.filter(pk=novel.pk).exists())
+        self.assertTrue(NovelBookmark.objects.filter(user=user, novel=target).exists())
+        self.assertTrue(Review.objects.filter(user=user, novel=target).exists())
+        self.assertTrue(NovelRating.objects.filter(user=user, novel=target).exists())
+        self.assertTrue(
+            ReadingListItem.objects.filter(reading_list=reading_list, novel=target).exists()
+        )
+        self.assertFalse(NovelBookmark.objects.filter(novel_id=novel.pk).exists())
+        self.assertFalse(Review.objects.filter(novel_id=novel.pk).exists())
+        self.assertFalse(NovelRating.objects.filter(novel_id=novel.pk).exists())
+        self.assertFalse(ReadingListItem.objects.filter(novel_id=novel.pk).exists())
+
+    def test_an_alias_pointing_at_the_novel_itself_does_not_stop_the_delete(self):
+        novel = bare_novel("self-alias", "self-alias")
+        Novel.objects.filter(pk=novel.pk).update(created_at=timezone.now() - timedelta(days=8))
+        NovelAlias.objects.create(slug=novel.slug, novel=novel)
+
+        self.assertIsNone(_alias_target(novel, timezone.now() - timedelta(days=7)))
+        call_command("prune_library", "--apply", verbosity=0)
+
+        self.assertFalse(Novel.objects.filter(pk=novel.pk).exists())
+
+    def test_a_target_that_is_itself_pruned_is_not_used(self):
+        novel = bare_novel("old-copy", "old-copy")
+        target = bare_novel("also-gone", "also-gone")
+        Novel.objects.filter(pk__in=[novel.pk, target.pk]).update(
+            created_at=timezone.now() - timedelta(days=8)
+        )
+        NovelAlias.objects.create(slug=novel.slug, novel=target)
+
+        cutoff = timezone.now() - timedelta(days=7)
+        self.assertIsNone(_alias_target(novel, cutoff))
+
+    def test_a_busy_orphan_keeps_its_user_data_where_it_is(self):
+        novel = bare_novel("busy-copy", "busy-copy")
+        Novel.objects.filter(pk=novel.pk).update(created_at=timezone.now() - timedelta(days=8))
+        target = bare_novel("busy-target", "busy-target")
+        NovelAlias.objects.create(slug=novel.slug, novel=target)
+        user = get_user_model().objects.create_user(username="patient", password="x")
+        NovelBookmark.objects.create(user=user, novel=novel)
+        Job.objects.create(
+            job_type=Job.JOB_TYPE_DOWNLOAD, status=Job.STATUS_DOWNLOADING, novel=novel
+        )
+
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("prune_library", "--apply", verbosity=0)
+
+        self.assertTrue(Novel.objects.filter(pk=novel.pk).exists())
+        self.assertTrue(NovelBookmark.objects.filter(user=user, novel=novel).exists())
+        self.assertFalse(NovelBookmark.objects.filter(user=user, novel=target).exists())
+
     def test_orphan_novel_with_user_data_is_deleted(self):
         novel = bare_novel("ghost", "ghost")
         Novel.objects.filter(pk=novel.pk).update(created_at=timezone.now() - timedelta(days=8))
@@ -429,17 +499,9 @@ def _prune_command(root):
     cmd.percent = 100
     cmd.force = False
     cmd.sleep = 0
-    cmd.samples = 6
-    cmd.max_shift = 5
-    cmd.threshold = 0.90
-    cmd.min_chapters = 0
-    cmd.recheck = False
-    cmd.source_filter = None
-    cmd.verdicts = {}
     cmd.root = root
     cmd.trash_root = os.path.join(root, ".prune_trash")
     cmd.examined = 0
-    cmd.kept_phase3 = 0
     cmd.deleted = 0
     cmd.cursor = {}
     cmd.cursor_scope = "-|100"

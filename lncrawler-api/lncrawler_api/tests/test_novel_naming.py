@@ -157,13 +157,16 @@ class FromMetaJsonNamingTests(TestCase):
         path = os.path.join(directory, "meta.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({
+                "record_version": 3,
                 "novel": {
                     "title": "Lord of the Mysteries",
                     "url": "http://site/lotm",
+                    "source_key": "site",
                     "language": language,
-                    "chapters": [],
                 },
-                "session": {"completed": True},
+                "volumes": [],
+                "chapters": [],
+                "crawl": {"completed": True},
             }, handle)
         return path
 
@@ -385,6 +388,14 @@ class CanonicalSourceMigrationTests(TransactionTestCase):
             NewSource = new_apps.get_model("lncrawler_api", "NovelFromSource")
             self.assertEqual(NewSource.objects.get(pk=blank_source.pk).language, "en")
         finally:
-            # Restore the schema to the latest migration for subsequent tests.
+            # Restore the schema to the latest migration for subsequent tests. The round trip
+            # leaves one artefact behind: reversing the pre-window index build cannot drop
+            # `chapter_pos_idx` (the window migration renamed it to `chapter_pos_uniq`) and
+            # re-applying it rebuilds a second, **non**-deferrable unique index on the same
+            # columns, which then refuses the plain renumbering. Same cleanup as
+            # `test_migration_rules`'s own round trip.
+            from .test_migration_rules import _drop_the_leaked_prewindow_index
+
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+            _drop_the_leaked_prewindow_index()

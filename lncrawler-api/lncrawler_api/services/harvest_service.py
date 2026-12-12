@@ -17,14 +17,23 @@ import logging
 import os
 import subprocess
 import sys
+import time
 
 from django.conf import settings
 from django.db.models import Max
 from django.utils import timezone
 
+from loop_backoff import Backoff
+
+from ..utils.lncrawler_paths import job_host, normalize_source_name
+
 logger = logging.getLogger("lncrawler_api.harvest")
 
 HARVEST_QUERY_PREFIX = "harvest:"
+
+# How long a scan wait pass lasts before it stamps another tick: short enough that a live
+# scan keeps the watchdog happy, long enough not to spin.
+SCAN_WAIT_SECONDS = 30
 
 
 def harvest_query(source_name: str) -> str:
@@ -116,6 +125,25 @@ def _source_last_enqueued() -> dict:
     }
 
 
+def _paused_source_names() -> set:
+    """Sites whose health has paused them: harvest must not queue them.
+
+    A user-requested job is untouched: it does not come through this feeder, and the claim
+    never reads ``paused_until``.
+    """
+    from ..models import ExternalSource
+
+    names = set()
+    rows = ExternalSource.objects.filter(paused_until__gt=timezone.now()).values_list(
+        "source_name", "key"
+    )
+    for source_name, key in rows:
+        names.add(normalize_source_name(source_name))
+        if key:
+            names.add(normalize_source_name(key))
+    return names
+
+
 def enqueue_ready(config=None) -> int:
     """Queue one download Job per idle source, up to the concurrency budget."""
     from ..models import HarvestCandidate, Job
@@ -141,6 +169,7 @@ def enqueue_ready(config=None) -> int:
         oldest.setdefault(candidate.source_name, candidate)
 
     active_sources = _active_source_names()
+    paused_sources = _paused_source_names()
     last_turn = _source_last_enqueued()
     ordered = sorted(
         (s for s in oldest if s not in active_sources),
@@ -151,11 +180,15 @@ def enqueue_ready(config=None) -> int:
     for source_name in ordered:
         if enqueued >= capacity:
             break
+        if normalize_source_name(source_name) in paused_sources:
+            continue  # health paused the site: no harvest job until `paused_until`
         candidate = oldest[source_name]
         job = Job.objects.create(
             status=Job.STATUS_CREATED,
             job_type=Job.JOB_TYPE_DOWNLOAD,
             target_url=candidate.novel_url,
+            # The site's name, for the one-running-job-per-host claim rule.
+            host=job_host(candidate.novel_url),
             query=harvest_query(candidate.source_name),
         )
         candidate.mark_queued(job.id)
@@ -176,8 +209,14 @@ def should_scan(config) -> bool:
     return (timezone.now() - config.last_harvest_at).total_seconds() >= cooldown
 
 
-def run_scan_subprocess() -> int:
-    """Run one browse scan in a short-lived subprocess (memory isolation)."""
+def run_scan_subprocess(on_tick=None) -> int:
+    """Run one browse scan in a short-lived subprocess (memory isolation).
+
+    A scan may legitimately run for up to ``HARVEST_SCAN_TIMEOUT`` (30 min by default),
+    much longer than the scheduler watchdog's ten minutes of silence, so every wait pass
+    stamps a tick: the watchdog must see the feeder alive while the scan runs, and the
+    scan's own timeout is what bounds it.
+    """
     cmd = [sys.executable, "manage.py", "harvest_browse"]
     env = dict(os.environ)
     # Force the tag even though the parent process is the scheduler, so the
@@ -185,26 +224,37 @@ def run_scan_subprocess() -> int:
     env["SERVICE_NAME"] = "harvest"
     timeout = int(os.environ.get("HARVEST_SCAN_TIMEOUT", "1800"))
     logger.info("Starting harvest scan subprocess: %s", " ".join(cmd))
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(settings.BASE_DIR),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired:
-        logger.error("Harvest scan timed out after %ss", timeout)
-        return -1
-    if proc.stdout:
-        logger.info("Harvest scan output:\n%s", proc.stdout.strip())
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(settings.BASE_DIR),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            # Retrying communicate() after a TimeoutExpired keeps the output: nothing is
+            # lost by waiting in passes.
+            stdout, stderr = proc.communicate(timeout=SCAN_WAIT_SECONDS)
+            break
+        except subprocess.TimeoutExpired:
+            if on_tick is not None:
+                on_tick()
+            if time.monotonic() >= deadline:
+                proc.kill()
+                proc.communicate()
+                logger.error("Harvest scan timed out after %ss", timeout)
+                return -1
+    if stdout:
+        logger.info("Harvest scan output:\n%s", stdout.strip())
     if proc.returncode != 0:
-        logger.error("Harvest scan failed (rc=%s): %s", proc.returncode, proc.stderr.strip())
+        logger.error("Harvest scan failed (rc=%s): %s", proc.returncode, stderr.strip())
     return proc.returncode
 
 
-def tick(config=None) -> None:
+def tick(config=None, on_tick=None) -> None:
     """One feeder iteration: reconcile results, scan if stale, enqueue jobs."""
     config = config or get_config()
     if not config.enabled:
@@ -220,7 +270,7 @@ def tick(config=None) -> None:
             logger.info("Harvest: a scan is already running, skipping this one")
             return
         try:
-            run_scan_subprocess()
+            run_scan_subprocess(on_tick=on_tick)
         finally:
             release_scan_lock()
         # Record the attempt even when the scan failed, so a broken scan is
@@ -234,34 +284,45 @@ def tick(config=None) -> None:
         logger.info("Harvest: queued %s download(s)", enqueued)
 
 
-def run_feeder(stop_event, interval=None) -> None:
+def run_feeder(stop_event, interval=None, on_tick=None) -> None:
     """Feeder loop, run in a thread of the scheduler process (``run_scheduler``).
 
     ``stop_event`` is a ``threading.Event``; the loop exits promptly when set.
+    ``on_tick`` is called once per iteration and during a long scan: it is the scheduler
+    watchdog's only view of this thread.
     """
     if interval is None:
         try:
             interval = int(os.environ.get("HARVEST_INTERVAL", "20"))
         except (TypeError, ValueError):
             interval = 20
+    # A failing tick (DB down, scan crash) waits 20 s, then 40 s, ... up to the ceiling,
+    # instead of retrying the same broken thing every interval.
+    backoff = Backoff(interval)
     logger.info("Harvest feeder started (interval=%ss)", interval)
     try:
         while not stop_event.is_set():
-            # Long-lived thread: no request cycle revalidates the connection,
-            # so drop a dead/aged one here before touching the DB.
-            from django.db import close_old_connections
-
-            close_old_connections()
+            if on_tick is not None:
+                # Proof of life for the watchdog: stamped before the work, so a hung tick
+                # is what gets noticed, not a slow one.
+                on_tick()
             try:
+                # Long-lived thread: no request cycle revalidates the connection, so
+                # drop a dead/aged one here before touching the DB. Inside the try: a
+                # reconnect that raises is a failed turn like any other.
+                from django.db import close_old_connections
+
+                close_old_connections()
                 if not acquire_feeder_lock():
                     # Another feeder owns the lock. Wait instead of exiting, so
                     # a stray replica does not restart-loop under
                     # `restart: unless-stopped`.
-                    logger.info("Harvest lock held elsewhere; retrying in %ss", interval)
-                    stop_event.wait(interval)
+                    delay = backoff.succeed()
+                    logger.info("Harvest lock held elsewhere; retrying in %ss", delay)
+                    stop_event.wait(delay)
                     continue
                 try:
-                    tick()
+                    tick(on_tick=on_tick)
                 finally:
                     release_feeder_lock()
             except Exception:
@@ -269,12 +330,20 @@ def run_feeder(stop_event, interval=None) -> None:
                 # scheduler, so any error (lock/DB failure included) must be
                 # swallowed and retried next iteration rather than kill the
                 # thread — which would silently disable harvest.
-                logger.exception("Harvest feeder tick failed")
-            stop_event.wait(interval)
+                delay = backoff.fail()
+                logger.exception("Harvest feeder tick failed; retrying in %ss", delay)
+            else:
+                delay = backoff.succeed()
+            stop_event.wait(delay)
     finally:
         from django.db import connection
 
-        connection.close()
+        try:
+            connection.close()
+        except Exception:
+            # The thread is ending; nothing above can catch this anymore, and an escaped
+            # error here would replace the loop's own exit reason.
+            logger.exception("Failed to close the harvest feeder connection")
         logger.info("Harvest feeder stopped")
 
 
@@ -294,7 +363,10 @@ def release_feeder_lock():
         with connection.cursor() as cur:
             cur.execute("SELECT pg_advisory_unlock(hashtext('lncrawler_harvest_feeder'))")
     except Exception:
-        pass
+        # A lock that cannot be released is held until the connection closes, so the
+        # next tick's reconnect frees it; the failure itself must never escape a
+        # finally and kill the feeder.
+        logger.exception("Failed to release the harvest feeder lock")
 
 
 def acquire_scan_lock() -> bool:
@@ -313,4 +385,6 @@ def release_scan_lock():
         with connection.cursor() as cur:
             cur.execute("SELECT pg_advisory_unlock(hashtext('lncrawler_harvest_scan'))")
     except Exception:
-        pass
+        # Same as above: a failed unlock must never be raised out of the finally that
+        # guards the scan.
+        logger.exception("Failed to release the harvest scan lock")

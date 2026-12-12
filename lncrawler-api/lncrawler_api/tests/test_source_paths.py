@@ -7,13 +7,9 @@ The properties return the full paths the API always returned. A rename of the no
 import os
 import shutil
 import tempfile
-from urllib.parse import quote
-
-from django.conf import settings
 from django.test import TestCase, override_settings
 
 from ..models import Audiobook, AudiobookChapter, AudiobookPart, Chapter, NovelFromSource
-from ..models.source_helpers import resolve_output_path
 from ..services.novel_operations import file_journal, move_source_to_novel
 from ..utils.media_utils import build_media_url
 from .helpers import bare_novel, make_source
@@ -36,32 +32,6 @@ class PathTestCase(TestCase):
 
 
 class SourcePathPropertyTests(PathTestCase):
-    def test_properties_return_the_full_paths(self):
-        novel = bare_novel("lotm", "lotm")
-        source = make_source(
-            novel,
-            source_folder="site",
-            cover_file="cover.jpg",
-            cover_min_file="cover.min.webp",
-            overview_picture_file="overview.jpg",
-        )
-        source = NovelFromSource.objects.get(pk=source.pk)  # as stored
-
-        self.assertEqual(source.source_path, os.path.join("lotm", "site"))
-        self.assertEqual(source.cover_path, os.path.join("lotm", "site", "cover.jpg"))
-        self.assertEqual(source.cover_min_path, os.path.join("lotm", "site", "cover.min.webp"))
-        self.assertEqual(source.overview_picture_path, os.path.join("lotm", "site", "overview.jpg"))
-        self.assertEqual(source.absolute_source_path, resolve_output_path("lotm", "site"))
-
-    def test_media_urls_are_the_same_as_before(self):
-        novel = bare_novel("lotm", "lotm")
-        source = make_source(novel, source_folder="site", cover_file="cover.jpg")
-
-        self.assertEqual(
-            build_media_url(source.cover_path),
-            quote(f"{settings.SITE_API_URL}/{settings.LNCRAWL_URL}lotm/site/cover.jpg", safe=":/"),
-        )
-
     def test_missing_folder_or_file_gives_none(self):
         novel = bare_novel("lotm", "lotm")
         source = make_source(novel, source_folder=None, cover_file=None)

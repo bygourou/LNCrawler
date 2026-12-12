@@ -19,15 +19,11 @@ from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 # Image CDN proxy (i0-i3.wp.com) wraps the WordPress uploads; the original is
 # served from the site itself, without the resize query.
 _CDN_RE = re.compile(r"^https?://i\d\.wp\.com/")
@@ -133,7 +129,7 @@ class NovelrestCrawler(Crawler):
             self.novel_author = author
 
         status = _info_value(soup, "Status")
-        self.status = _STATUSES.get(status.lower(), NovelStatus.unknown)
+        self.status = parse_status(status.lower()) or NovelStatus.unknown
 
         tags: List[str] = []
         for a in soup.select(".genxed a, .bottom.tags a"):

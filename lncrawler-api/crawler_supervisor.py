@@ -1,21 +1,28 @@
 #!/usr/bin/env python
-"""Lightweight crawler job supervisor (no Django imports).
+"""Lightweight crawler worker supervisor (no Django imports).
 
 Runs as the long-lived process of each crawler container. It stays tiny (~18MB)
-because it never imports Django or lncrawl: it claims a queued job with a single
-atomic PostgreSQL statement, then runs the job in a short-lived
-``manage.py run_crawler_job`` subprocess and reaps it. All of a job's memory
-(Django, lncrawl, Chromium) is released when that subprocess exits, so leaks
-cannot accumulate here. Isolation is preserved at both the job (fresh process)
-and container (separate cgroup) level.
+because it never imports Django or lncrawl: it keeps ``CRAWLER_CONCURRENCY``
+**warm workers** (``manage.py run_crawler_job --worker``) running, and starts a new
+one whenever one exits. A warm worker claims and runs jobs itself, one
+at a time, and exits after 50 jobs or when its RSS outgrows its share of the
+container's memory (``lncrawler_api/services/worker_pool.py``),
+which is what a per-job process used to give for free. The claim stays here as SQL
+(``CLAIM_SQL``), so the per-host rule and its advisory lock are unchanged.
 
-Each supervisor holds a session-level PostgreSQL advisory lock while connected,
-which serves as a live worker registry: a dead supervisor drops out automatically
-and fair spreading needs no replica count configuration.
+A running job is held by a lease (``Job.lease_until``), not by its row
+status: the claim sets it, the worker renews it every minute, and a job whose lease
+has expired is put back in the queue without spending a retry. A hung supervisor is
+restarted by its own watchdog thread, not by a row an admin page reads.
 
-Env: POSTGRES_* (connection), CRAWLER_CONCURRENCY (default 1),
-CRAWLER_POLL (seconds, default 2),
-CRAWLER_STALE_MINUTES (default 10), CRAWLER_REQUEUE_EVERY (seconds, default 300).
+A poll turn that fails (DB unreachable, a worker that cannot be started) waits
+``CRAWLER_POLL`` and doubles per consecutive failure, up to 300 s (``loop_backoff``);
+the first good turn resets it. A turn with nothing to do is a good turn: it
+waits the plain poll.
+
+Env: POSTGRES_* (connection), CRAWLER_CONCURRENCY (warm workers, default 1),
+CRAWLER_POLL (seconds, default 2), CRAWLER_REQUEUE_EVERY (seconds, default 300). The
+workers read CRAWLER_CONCURRENCY too, for their RSS share.
 
 Self-check: ``python crawler_supervisor.py --self-check`` (needs the DB; rolls
 back its transaction).
@@ -23,98 +30,130 @@ back its transaction).
 
 import logging
 import os
-import random
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import psycopg
 
-logging.basicConfig(
-    level=os.environ.get("LOG_LEVEL", "INFO"),
-    format="[CRAWLER] %(asctime)s %(levelname)s %(message)s",
-)
+import job_lease
+import loop_backoff
+import watchdog
+
 log = logging.getLogger("crawler_supervisor")
 
 TABLE = "lncrawler_api_job"
 
-# Session-level advisory lock namespace for the worker registry. Each supervisor
-# takes (WORKER_LOCK_KEY, worker_key) for the life of its connection.
-WORKER_LOCK_KEY = 0x4C4E4357
+# The claim's transaction-scoped lock: at most one running download job per host.
+# `CLAIM_SQL` alone cannot enforce that, because two supervisors' NOT EXISTS checks run
+# before either claim commits and do not see each other; the lock serializes the claims so
+# the second one reads the state the first one committed. "LNCL".
+CLAIM_LOCK_KEY = 0x4C4E434C
 
 # A crashed or stalled job is requeued at most this many times before it is
-# marked failed, so a permanently broken job cannot loop forever.
+# marked failed, so a permanently broken job cannot loop forever. A job whose lease
+# expired is not a crash: that requeue does not spend this budget.
 MAX_RETRIES = 1
 
-# Claim the oldest queued job atomically. FOR UPDATE SKIP LOCKED lets several
-# supervisors claim concurrently without a lost-race retry loop. User/foreground
-# jobs are preferred over background harvest jobs (query 'harvest:%'); the
-# COALESCE keeps NULL-query rows (manual/test jobs) in the foreground bucket.
+# How long a claim holds a job without a renew; the job process renews it
+# five times over that window.
+LEASE_SECONDS = job_lease.LEASE_SECONDS
+
+# Claim the oldest queued job that no other running job of the same host blocks. FOR
+# UPDATE SKIP LOCKED lets several supervisors claim concurrently without a lost-race retry
+# loop. User/foreground jobs are preferred over background harvest jobs (query 'harvest:%')
+# and verify sweep jobs (job_type 'verify', whose payload rides in `query` as JSON);
+# the COALESCE keeps NULL-query rows (manual/test jobs) in the foreground bucket.
 # Download, epub and m4b jobs are all long-running builds, so they claim as
 # 'downloading' (epub and m4b jobs carry their key in `query`, which the payload
 # CASE below returns through the ELSE branch).
+#
+# One running download job per host: a queued job whose host already has a `searching`
+# or `downloading` job is skipped, but one further down the queue may be claimed instead.
+# Search, epub and m4b jobs have host NULL and are exempt (search fans out, the others do
+# not fetch). This rule must run under CLAIM_LOCK_KEY (see `claim`) to see a concurrent
+# claim; the statement itself stays usable on its own because it is the same predicate.
+#
+# The claim also takes the lease and bumps `attempt`: the job process renews the lease
+# and fences its writes on the attempt, so the zombie of a lease-reclaimed job (a machine
+# freeze that resumes later) cannot clobber the live attempt's row.
 CLAIM_SQL = f"""
 WITH next AS (
-    SELECT id FROM {TABLE}
-    WHERE status = 'created'
-    ORDER BY (COALESCE(query, '') LIKE 'harvest:%'), created_at
+    SELECT job.id FROM {TABLE} AS job
+    WHERE job.status = 'created'
+      AND (
+          job.host IS NULL
+          OR NOT EXISTS (
+              SELECT 1 FROM {TABLE} AS running
+              WHERE running.host = job.host
+                AND running.status IN ('searching', 'downloading')
+          )
+      )
+    ORDER BY ((COALESCE(job.query, '') LIKE 'harvest:%') OR job.job_type = 'verify'), job.created_at
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
 UPDATE {TABLE} AS job
 SET status = CASE WHEN job.job_type IN ('download', 'epub', 'm4b') THEN 'downloading' ELSE 'searching' END,
+    lease_until = now() + make_interval(secs => {LEASE_SECONDS}),
+    attempt = job.attempt + 1,
     updated_at = now()
 FROM next
 WHERE job.id = next.id
 RETURNING job.id, job.job_type,
     CASE WHEN job.job_type = 'download'
          THEN COALESCE(job.target_url, '')
-         ELSE COALESCE(job.query, '') END
+         ELSE COALESCE(job.query, '') END,
+    job.attempt
 """
 
+# Reap jobs whose lease expired: whichever process held them is gone (a restart, a hang,
+# a kill -9). Keyed on the lease, not on updated_at, so a job that is merely slow is left
+# alone as long as its process keeps renewing.
+#
+# A lease-reap is not a failure: retry_count is untouched, so a routine restart cannot
+# spend the MAX_RETRIES budget and permanently fail a healthy job. A row with
+# no lease at all was claimed by the previous version of this supervisor, which did not
+# take one: it is treated as expired so such a row cannot stay running forever.
+#
 # A requeued job is queued, not running: novel_id is cleared, since a 'created' job with a
 # novel would block folder moves of that novel (folder guard counts created jobs as active).
+# `attempt` is bumped here too, so the reaped process's writes are fenced from this moment,
+# not only from the next claim (a still-alive zombie would otherwise match the row).
 REQUEUE_SQL = f"""
 UPDATE {TABLE}
-SET status = CASE WHEN retry_count < {MAX_RETRIES} THEN 'created' ELSE 'failed' END,
-    retry_count = retry_count + 1,
+SET status = 'created',
     novel_id = NULL,
-    updated_at = now(),
-    error_message = CASE
-        WHEN retry_count < {MAX_RETRIES} THEN error_message
-        ELSE COALESCE(error_message, 'Job timed out while running and exhausted retries')
-    END
+    lease_until = NULL,
+    attempt = attempt + 1,
+    updated_at = now()
 WHERE status IN ('searching', 'downloading')
-  AND updated_at < now() - make_interval(secs => %s)
+  AND (lease_until IS NULL OR lease_until < now())
 """
 
-# A job subprocess that exits non-zero (crash, OOM, import error) leaves the row
-# in a running state; requeue it immediately instead of waiting out the stale
-# window, or mark it failed once the retry budget is spent. Guarded on the
-# running status so a row another worker has since moved cannot be clobbered.
-# Same as REQUEUE_SQL when the job goes back to the queue; a job that fails for good keeps its novel.
+# A job that raises (import error, crash) leaves the row in a running state; requeue it
+# immediately instead of waiting out the lease, or mark it failed once the retry budget is
+# spent. A warm worker runs this itself when its job raises; a worker killed
+# outright cannot, and its job waits for the lease. Guarded on the attempt the supervisor claimed the
+# job with, so the exit of a zombie that a lease-reap already replaced cannot fail the
+# live attempt, and on the running status so a row another worker has since moved is left
+# alone. Same as REQUEUE_SQL when the job goes back to the queue; a job that fails for good
+# keeps its novel.
 FAIL_JOB_SQL = f"""
 UPDATE {TABLE}
 SET status = CASE WHEN retry_count < {MAX_RETRIES} THEN 'created' ELSE 'failed' END,
     retry_count = retry_count + 1,
     novel_id = CASE WHEN retry_count < {MAX_RETRIES} THEN NULL ELSE novel_id END,
+    lease_until = NULL,
     updated_at = now(),
     error_message = CASE
         WHEN retry_count < {MAX_RETRIES} THEN error_message
         ELSE COALESCE(error_message, 'Job process crashed and exhausted retries')
     END
-WHERE id = %s AND status IN ('searching', 'downloading')
+WHERE id = %s AND attempt = %s AND status IN ('searching', 'downloading')
 RETURNING status
-"""
-
-# Running jobs and live supervisors (granted advisory locks in our namespace,
-# objsubid = 2 marks the two-int4 key form) in one round trip.
-FAIR_SHARE_SQL = f"""
-SELECT
-    (SELECT count(*) FROM {TABLE} WHERE status IN ('searching', 'downloading')),
-    (SELECT count(*) FROM pg_locks
-     WHERE locktype = 'advisory' AND classid = %s AND objsubid = 2 AND granted)
 """
 
 
@@ -130,45 +169,75 @@ def connect(autocommit=True):
 
 
 def claim(conn):
-    """Return (job_id, job_type, payload) for the next queued job, or None."""
-    with conn.cursor() as cur:
-        cur.execute(CLAIM_SQL)
-        return cur.fetchone()
+    """Return (job_id, job_type, payload, attempt) for the next claimable job, or None.
+
+    One transaction, whose first statement takes the claim lock. The lock is what
+    makes the per-host NOT EXISTS of ``CLAIM_SQL`` see the claim that is being committed
+    right now: without it two supervisors evaluate the predicate on the same committed state
+    and each claims a job of the same host. Claims are rare and fast, so serializing them
+    costs nothing.
+    """
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_KEY,))
+            cur.execute(CLAIM_SQL)
+            return cur.fetchone()
 
 
-def requeue_stale(conn, age_seconds):
+def requeue_stale(conn):
+    """Put every job whose lease expired back in the queue; return how many."""
     with conn.cursor() as cur:
-        cur.execute(REQUEUE_SQL, (age_seconds,))
+        cur.execute(REQUEUE_SQL)
         return cur.rowcount
 
 
-def fair_share_counts(conn):
-    """Return (running_jobs, live_workers)."""
-    with conn.cursor() as cur:
-        cur.execute(FAIR_SHARE_SQL, (WORKER_LOCK_KEY,))
-        running, live = cur.fetchone()
-        return running, live
+def release_failed_job(conn, job_id, attempt):
+    """Requeue the job for one more attempt, or fail it; return the new status.
 
+    Called by a warm worker whose job raised; the supervisor's own ``_reap`` used
+    to run it for a per-job process that exited non-zero.
 
-def release_failed_job(conn, job_id):
-    """Requeue the job for one more attempt, or fail it; return the new status."""
+    None when the row moved on (it was lease-reaped and claimed again, so ``attempt`` is
+    the dead attempt's): the live attempt's row is not touched.
+    """
     with conn.cursor() as cur:
-        cur.execute(FAIL_JOB_SQL, (str(job_id),))
+        cur.execute(FAIL_JOB_SQL, (str(job_id), attempt))
         row = cur.fetchone()
         return row[0] if row else None
 
 
 class Supervisor:
-    def __init__(self, concurrency=1, poll=2.0, stale_minutes=10.0, requeue_every=300.0):
+    def __init__(self, concurrency=1, poll=2.0, requeue_every=300.0):
         self.concurrency = max(1, concurrency)
-        self.worker_key = random.randrange(1, 2**31 - 1)  # identity in the worker registry
         self.poll = poll
-        self.stale_seconds = stale_minutes * 60
         self.requeue_every = requeue_every
+        # A failing turn (DB unreachable, claim error) waits poll, then 2x, ... up to the
+        # ceiling, instead of retrying a broken DB every 2 s.
+        self.backoff = loop_backoff.Backoff(poll)
         self.running = True
         self.conn = None
-        self.children = {}
+        # Set on SIGTERM/SIGINT: the loop's wait returns at once instead of sleeping out a
+        # backoff delay of up to 300 s, so a restart still drains its children.
+        self.stopped = threading.Event()
+        # Hang guard: the loop is short, so the watchdog exits the process when it
+        # has not ticked for ten minutes and `restart: unless-stopped` brings it back.
+        self.watchdog = watchdog.Watchdog("supervisor")
+        # pid -> Popen of a warm worker. Each worker runs one job at a time, so this many
+        # processes is this many simultaneous jobs.
+        self.workers = {}
         self.last_requeue = 0.0
+
+    def _sleep(self, failed=False):
+        """Wait before the next turn: the poll (and a reset) after a good one, doubled
+        after a failed one."""
+        if failed:
+            delay = self.backoff.fail()
+            log.warning(
+                "Poll loop error #%s; retrying in %ss", self.backoff.errors, delay
+            )
+        else:
+            delay = self.backoff.succeed()
+        self.stopped.wait(delay)
 
     def _ensure_conn(self):
         if self.conn is not None and not self.conn.closed:
@@ -182,96 +251,91 @@ class Supervisor:
         try:
             self.conn = connect()
         except Exception:
-            log.exception("DB connection failed; retrying in %ss", self.poll)
+            # The caller sleeps (with backoff): this returns None without waiting.
+            log.exception("DB connection failed")
             self.conn = None
-            time.sleep(self.poll)
-            return self.conn
-        # Register as a live worker. The lock is held by this session, so it is
-        # released automatically if the process dies; a reconnect re-registers.
-        try:
-            with self.conn.cursor() as cur:
-                cur.execute("SELECT pg_advisory_lock(%s, %s)", (WORKER_LOCK_KEY, self.worker_key))
-        except Exception:
-            log.exception("Worker registration failed; retrying in %ss", self.poll)
-            try:
-                self.conn.close()
-            except Exception:
-                pass
-            self.conn = None
-            time.sleep(self.poll)
         return self.conn
 
-    def _reap(self):
-        for pid in [p for p, (proc, _job) in self.children.items() if proc.poll() is not None]:
-            proc, job_id = self.children.pop(pid)
-            if proc.returncode != 0:
-                log.warning(
-                    "Job %s process %s exited with code %s; requeueing/failing",
-                    job_id, pid, proc.returncode,
-                )
-                conn = self._ensure_conn()
-                if conn is not None:
-                    try:
-                        status = release_failed_job(conn, job_id)
-                        if status == "failed":
-                            log.error("Job %s exhausted retries; marked failed", job_id)
-                    except Exception:
-                        log.exception("Failed to release job %s after non-zero exit", job_id)
-            else:
-                log.info("Job %s process %s exited cleanly", job_id, pid)
+    def _reap_workers(self):
+        """Notice the workers that exited, and say why they are replaced.
 
-    def _spawn(self, job_id, job_type, payload):
+        A worker exits by itself on its own rules (50 jobs, its RSS share) or when a search or
+        m4b job took the ``os._exit(0)`` path; both are clean, and the next tick starts a
+        replacement. A non-zero exit is a crash (OOM kill, segfault, ``kill -9``): the job it
+        was running is left to its lease, which requeues it without spending a retry -- the
+        worker cannot release a job it no longer has.
+        """
+        for pid in [pid for pid, proc in self.workers.items() if proc.poll() is not None]:
+            proc = self.workers.pop(pid)
+            if proc.returncode == 0:
+                log.info("Warm worker %s exited cleanly; replacing it", pid)
+            else:
+                log.warning(
+                    "Warm worker %s exited with code %s; a job it was running is requeued "
+                    "when its lease expires",
+                    pid, proc.returncode,
+                )
+
+    def _spawn_worker(self):
+        """Start one warm worker; return its process, or None when it could not start."""
         env = dict(
             os.environ,
             SERVICE_NAME="crawler",
             DJANGO_SETTINGS_MODULE="api_project.settings_crawler",
         )
-        cmd = [
-            sys.executable,
-            "manage.py",
-            "run_crawler_job",
-            str(job_id),
-            job_type,
-            payload,
-        ]
-        log.info("Starting executor for %s job %s", job_type, job_id)
+        # `--worker` is the explicit opt-in for the claim loop: without it the
+        # command refuses, so nothing else can start a worker.
+        cmd = [sys.executable, "manage.py", "run_crawler_job", "--worker"]
         try:
             proc = subprocess.Popen(cmd, env=env, start_new_session=True)
         except Exception:
-            log.exception("Failed to spawn executor for job %s; releasing", job_id)
-            conn = self._ensure_conn()
-            if conn is not None:
-                try:
-                    release_failed_job(conn, job_id)
-                except Exception:
-                    log.exception("Failed to release job %s after spawn error", job_id)
-            return
-        self.children[proc.pid] = (proc, job_id)
-        # Best-effort: prefer OOM-killing a runaway job over this supervisor.
+            log.exception("Failed to spawn a warm worker")
+            return None
+        log.info("Started warm worker %s", proc.pid)
+        # Best-effort: prefer OOM-killing a runaway worker over this supervisor.
         try:
             with open(f"/proc/{proc.pid}/oom_score_adj", "w") as handle:
                 handle.write("500")
         except OSError:
             pass
+        return proc
+
+    def _ensure_workers(self):
+        """Top the crew up to the concurrency; False when one could not be started.
+
+        Bounded by the number of missing workers, not by a condition on ``self.workers``: a
+        spawn that returns a process it did not register would otherwise loop forever.
+        """
+        for _ in range(self.concurrency - len(self.workers)):
+            if not self.running:
+                break
+            proc = self._spawn_worker()
+            if proc is None:
+                return False
+            self.workers[proc.pid] = proc
+        return True
 
     def _on_signal(self, signum, frame):
-        log.info("Received signal %s; draining %s job(s)", signum, len(self.children))
+        log.info("Received signal %s; draining %s worker(s)", signum, len(self.workers))
         self.running = False
+        self.stopped.set()
 
     def run(self):
         signal.signal(signal.SIGTERM, self._on_signal)
         signal.signal(signal.SIGINT, self._on_signal)
         log.info(
-            "Crawler supervisor started (concurrency=%s, poll=%ss, stale=%smin)",
+            "Crawler supervisor started (concurrency=%s, poll=%ss, lease=%ss)",
             self.concurrency,
             self.poll,
-            self.stale_seconds // 60,
+            LEASE_SECONDS,
         )
+        self.watchdog.watch("loop", watchdog.MAX_SILENCE_SECONDS, "the job polling loop")
+        self.watchdog.start()
 
         conn = self._ensure_conn()
         if conn is not None:
             try:
-                n = requeue_stale(conn, self.stale_seconds)
+                n = requeue_stale(conn)
                 if n:
                     log.warning("Processed %s stale job(s) at startup", n)
             except Exception:
@@ -279,75 +343,57 @@ class Supervisor:
             self.last_requeue = time.monotonic()
 
         while self.running:
-            self._reap()
+            self.watchdog.watch(
+                "loop", watchdog.MAX_SILENCE_SECONDS, "the job polling loop"
+            )
+            self._reap_workers()
             conn = self._ensure_conn()
             if conn is None:
+                self._sleep(failed=True)
                 continue
 
             if self.requeue_every > 0 and (time.monotonic() - self.last_requeue) >= self.requeue_every:
                 try:
-                    n = requeue_stale(conn, self.stale_seconds)
+                    n = requeue_stale(conn)
                     if n:
                         log.warning("Processed %s stale job(s)", n)
                     self.last_requeue = time.monotonic()
                 except Exception:
                     log.exception("Requeue failed; reconnecting")
                     self.conn = None
+                    self._sleep(failed=True)
                     continue
 
-            if len(self.children) >= self.concurrency:
-                time.sleep(self.poll)
+            # A warm worker claims when it is idle, so an idle worker claiming is the fair
+            # share: the crew is the concurrency, and the slots cannot be over-claimed.
+            if not self._ensure_workers():
+                self._sleep(failed=True)
                 continue
 
-            # Fair spreading: with k jobs here, T running jobs across W live workers,
-            # skip claiming when k > T/W. The least-loaded worker is always <= the
-            # mean, so the queue never stalls. The live worker count comes from
-            # advisory locks, so scaling needs no config. Counts are approximate:
-            # races only over-claim, bounded by CRAWLER_CONCURRENCY.
-            try:
-                total_running, live_workers = fair_share_counts(conn)
-            except Exception:
-                log.exception("Fair-share count failed; reconnecting")
-                self.conn = None
-                continue
-            workers = max(1, live_workers)
-            if len(self.children) * workers > total_running:
-                time.sleep(self.poll)
-                continue
+            self.backoff.succeed()
+            self._sleep()
 
-            try:
-                row = claim(conn)
-            except Exception:
-                log.exception("Claim failed; reconnecting")
-                self.conn = None
-                continue
-
-            if row is None:
-                time.sleep(self.poll)
-                continue
-
-            self._spawn(*row)
-
+        self.watchdog.stop()
         self._drain()
 
     def _drain(self):
-        for pid in list(self.children):
+        for pid in list(self.workers):
             try:
                 os.killpg(os.getpgid(pid), signal.SIGTERM)
             except OSError:
                 pass
         deadline = time.monotonic() + 30
-        while self.children and time.monotonic() < deadline:
-            self._reap()
-            if self.children:
+        while self.workers and time.monotonic() < deadline:
+            self._reap_workers()
+            if self.workers:
                 time.sleep(0.5)
-        for pid, (proc, _job) in list(self.children.items()):
+        for pid, proc in list(self.workers.items()):
             try:
                 os.killpg(os.getpgid(pid), signal.SIGKILL)
             except OSError:
                 pass
             proc.wait()
-            self.children.pop(pid, None)
+            self.workers.pop(pid, None)
         log.info("Supervisor stopped")
 
 
@@ -359,19 +405,21 @@ def self_check():
             cur.execute(
                 f"INSERT INTO {TABLE} "
                 "(id, status, job_type, query, created_at, updated_at, progress, "
-                "total_items, progress_unit, retry_count) "
+                "total_items, progress_unit, retry_count, attempt, lease_until) "
                 "VALUES (gen_random_uuid(), 'created', 'search', 'selfcheck', "
-                "now() - interval '100 years', now(), 0, 0, 'chapters', 0) RETURNING id"
+                "now() - interval '100 years', now(), 0, 0, 'chapters', 0, 0, NULL) "
+                "RETURNING id"
             )
             job_id = cur.fetchone()[0]
         row = claim(conn)
         assert row is not None and str(row[0]) == str(job_id), f"claim returned {row}"
         with conn.cursor() as cur:
-            cur.execute(f"SELECT status FROM {TABLE} WHERE id = %s", (job_id,))
-            assert cur.fetchone()[0] == "searching", "status not set to searching"
-        running, live = fair_share_counts(conn)
-        # self_check does not register as a worker, so live may be 0.
-        assert running >= 1 and live >= 0, f"fair_share_counts returned {(running, live)}"
+            cur.execute(f"SELECT status, lease_until FROM {TABLE} WHERE id = %s", (job_id,))
+            status, lease_until = cur.fetchone()
+            assert status == "searching", "status not set to searching"
+            assert lease_until is not None, "claim did not take a lease"
+            cur.execute(f"SELECT attempt FROM {TABLE} WHERE id = %s", (job_id,))
+            assert cur.fetchone()[0] == 1, "claim did not bump the attempt"
         print("self-check OK")
     finally:
         conn.rollback()
@@ -395,13 +443,19 @@ def _env_float(name, default):
 
 
 def main():
+    # Configured here, not at import: the warm workers import this module for its SQL from a
+    # Django process whose logging is already configured by the settings, and a module-level
+    # basicConfig would add a second root handler there.
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO"),
+        format="[CRAWLER] %(asctime)s %(levelname)s %(message)s",
+    )
     if "--self-check" in sys.argv:
         self_check()
         return
     Supervisor(
         concurrency=_env_int("CRAWLER_CONCURRENCY", 1),
         poll=_env_float("CRAWLER_POLL", 2.0),
-        stale_minutes=_env_float("CRAWLER_STALE_MINUTES", 10),
         requeue_every=_env_float("CRAWLER_REQUEUE_EVERY", 300),
     ).run()
 

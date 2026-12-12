@@ -1,7 +1,6 @@
 """Tests for reading search jobs while they run and downloading from them."""
 
 import threading
-import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -263,6 +262,10 @@ class FakeApp:
         self.crawler = None
         self.crawler_links = []
         self.search_results = []
+        # Set by the test when the monitor thread has written a partial snapshot. The search
+        # waits on it between steps instead of sleeping past the monitor's interval: on a
+        # loaded box a fixed 1.3 s sometimes elapsed before the thread was scheduled at all.
+        self.partial_written = threading.Event()
 
     def prepare_search(self):
         self.crawler = None
@@ -273,8 +276,9 @@ class FakeApp:
             self.progress = step
             self.search_results = [{"title": "Solo Leveling", "novels": FAKE_SOURCES[:step]}]
             if step < len(FAKE_SOURCES):
-                # Longer than the 1s monitor interval, so a snapshot is written in between.
-                time.sleep(1.3)
+                # The monitor writes the partial snapshot from its own thread; the deadline
+                # only keeps a broken monitor from hanging the run.
+                self.partial_written.wait(timeout=30)
 
     def cancel(self):
         pass
@@ -297,11 +301,15 @@ class SearchMonitorTests(TransactionTestCase):
         original_update = Job.update_search_results
         written = []
 
+        app = FakeApp()
+
         def record(job, results):
             written.append(results)
+            if results.get("partial"):
+                app.partial_written.set()
             return original_update(job, results)
 
-        with patch("lncrawler_api.services.downloader_service._load_app", return_value=FakeApp):
+        with patch("lncrawler_api.services.downloader_service._load_app", return_value=lambda: app):
             with patch.object(DownloaderService, "_setup_django"):
                 with patch.object(Job, "update_search_results", record):
                     DownloaderService._run_search_process(self.job.id, "solo leveling")
@@ -326,12 +334,16 @@ class SlowSearchApp:
         self.search_results = []
         self.cancel_calls = 0
         self._cancelled = threading.Event()
+        # Set as soon as the search is in its loop: the test cancels from that point instead of
+        # sleeping a fixed 1.5 s, which under load could land after the search had finished.
+        self.started = threading.Event()
 
     def prepare_search(self):
         self.crawler_links = [1, 2, 3]
 
     def search_novel(self):
         for step in range(1, len(FAKE_SOURCES) + 1):
+            self.started.set()
             if self._cancelled.wait(1.0):
                 return
             self.progress = step
@@ -370,9 +382,14 @@ class SearchCancelTests(TransactionTestCase):
                         args=(job.id, "solo leveling"),
                     )
                     worker.start()
-                    time.sleep(1.5)
+                    self.assertTrue(app.started.wait(30), "the search never started")
                     Job.objects.filter(pk=job.id).update(status=Job.STATUS_FAILED)
-                    worker.join(timeout=10)
+                    # The monitor is what cancels the app, one poll later; wait for it rather
+                    # than hoping a fixed sleep outlasted it.
+                    self.assertTrue(
+                        app._cancelled.wait(30), "the monitor never cancelled the search"
+                    )
+                    worker.join(timeout=30)
 
         self.assertFalse(worker.is_alive())
         self.assertGreaterEqual(app.cancel_calls, 1)

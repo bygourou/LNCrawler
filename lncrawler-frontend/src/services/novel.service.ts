@@ -66,6 +66,7 @@ export const novelService = {
     page?: number;
     page_size?: number;
     tag?: string[];
+    genre?: string[];
     exclude_tag?: string[];
     author?: string[];
     status?: string;
@@ -90,6 +91,7 @@ export const novelService = {
         sort_order: params.sort_order || undefined,
         adult: params.adult || undefined,
         tag: params.tag,
+        genre: params.genre,
         exclude_tag: params.exclude_tag,
         author: params.author,
       },

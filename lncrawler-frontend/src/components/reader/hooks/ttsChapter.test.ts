@@ -5,6 +5,7 @@ import { ttsNextStep } from './ttsChapter';
 const makeChapter = (n: number, overrides: Partial<ChapterContent> = {}): ChapterContent => ({
   id: `id-${n}`,
   chapter_id: n,
+  number: n,
   title: `Chapter ${n}`,
   display_title: `Chapter ${n}`,
   novel_title: 'Novel',

@@ -4,16 +4,10 @@ import re
 
 from bs4 import BeautifulSoup, Tag
 
+from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.soup.chapter_only import ChapterOnlySoupTemplate
 from lncrawl.templates.soup.searchable import SearchableSoupTemplate
-
-_STATUSES = {
-    "ongoing": NovelStatus.ongoing,
-    "completed": NovelStatus.completed,
-    "complete": NovelStatus.completed,
-    "hiatus": NovelStatus.hiatus,
-}
 
 # The novel page lists the first 40 chapters only; the site's own paged endpoint
 # (behind its "C.41 - C.80" selector) serves up to 200 per request.
@@ -159,7 +153,7 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
                 t.strip() for t in re.split(r"\s*[,;]\s*", alt_titles) if t.strip()
             ]
         status = self._info_value(soup, "Status")
-        self.status = _STATUSES.get(status.lower(), NovelStatus.unknown)
+        self.status = parse_status(status.lower()) or NovelStatus.unknown
 
     @staticmethod
     def _parse_total_pages(value) -> int:

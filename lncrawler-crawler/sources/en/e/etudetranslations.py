@@ -28,7 +28,7 @@ from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult
-from lncrawl.templates.madara_tl import MadaraTLTemplate
+from lncrawl.templates.madara import MadaraTLTemplate
 
 logger = logging.getLogger(__name__)
 

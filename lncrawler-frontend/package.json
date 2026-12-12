@@ -11,7 +11,7 @@
     "build": "vite build --mode production",
     "lint": "node scripts/constants.mjs check && node scripts/i18n.mjs check && eslint .",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "NODE_ENV=test vitest run",
     "constants:sync": "node scripts/constants.mjs sync",
     "constants:check": "node scripts/constants.mjs check",
     "i18n:pending": "node scripts/i18n.mjs pending",
@@ -45,6 +45,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.0.0",
     "@vitejs/plugin-react": "^6.1.1",
     "eslint": "^10.11.0",

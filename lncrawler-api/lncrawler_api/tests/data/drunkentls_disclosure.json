@@ -1,0 +1,146 @@
+{
+  "source": "drunkentls.wordpress.com, WordPress.com REST search for \"MTL\" (14 posts, 2026-12-11): every sentence that names the token, with each regex's verdict",
+  "captured": "2026-12-11, before the three _MTL_DISCLOSURE_RE copies were merged; re-measured after the disclosure/flag split",
+  "rows": [
+    {
+      "post": 1400,
+      "title": "[HTRALC] Chapter 2.2 - A Childish Cliche",
+      "text": "i'm sure there must be some mistakes in there and the flow might not be smooth, but that's the best I could do in this regards but it's definitely better than MTL - that I can guarantee.",
+      "wpcom_match": false,
+      "drunkentls_match": false,
+      "disclosure_match": false,
+      "flag_match": false,
+      "merged_before_fix": false
+    },
+    {
+      "post": 484,
+      "title": "Chapter 9 - A Failure In S Class (2)",
+      "text": "You might think that since this is a MTL, it wouldn't take much long.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 484,
+      "title": "Chapter 9 - A Failure In S Class (2)",
+      "text": "This becomes more difficult when you have read the chap already through the unedited MTL so it takes away the motivation.",
+      "wpcom_match": false,
+      "drunkentls_match": false,
+      "disclosure_match": false,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 470,
+      "title": "Chapter 7 - Admission (5)",
+      "text": "Note: This is a high-quality MTL but an MTL nonetheless.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 432,
+      "title": "Chapter 5 - Admission (3)",
+      "text": "Note: It is an edited MTL.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 375,
+      "title": "Chapter 3 - Admission (1)",
+      "text": "Note: It is an edited MTL Thump!",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 367,
+      "title": "Chapter 2",
+      "text": "Note: This is an edited MTL.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 306,
+      "title": "Chapter 5 - First Step Towards Revenge",
+      "text": "Note: This translation is an edited MTL with some edits for better understanding and manually rectifying some (not all) errors.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 278,
+      "title": "Chapter 1 - Morning of the Seventh",
+      "text": "*It is an edited MTL with edits for better understanding.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 267,
+      "title": "Prologue - At The End of My Sixth Life",
+      "text": "*The translation is an edited MTL with editing.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 254,
+      "title": "Chapter 1 - Let's talk about 40 years of my life",
+      "text": "Note: It is an edited MTL with some final touches Hello.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 254,
+      "title": "Chapter 1 - Let's talk about 40 years of my life",
+      "text": "Even though it's an edited MTL with a few touches, it still took around 4-5 hours since I had to refer to 4-5 translation sources for better accuracy.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    },
+    {
+      "post": 244,
+      "title": "That Time I Got Reincarnated As A Slime V13C1Part5 - Volume 13 Chapter 1 Part 6",
+      "text": "Speaking of the translation quality, it is an edited-MTL and it marks the end of chapter 1.",
+      "wpcom_match": true,
+      "drunkentls_match": true,
+      "disclosure_match": true,
+      "flag_match": true,
+      "merged_before_fix": true
+    }
+  ],
+  "regexes": {
+    "wpcom_match": "templates/wpcom_html.py original copy: (?:is|was|will be) + edited-MTL, no bare token",
+    "drunkentls_match": "drunkentls.py original copy: (?:is|was) + edited-MTL, no bare token",
+    "disclosure_match": "lncrawl/core/mtl_flags.DISCLOSURE_RE after the fix: same as the wpcom copy",
+    "flag_match": "lncrawl/core/mtl_flags.FLAG_DISCLOSURE_RE: the disclosure regex, the guarded bare token, the other catalogue languages",
+    "merged_before_fix": "what the single merged DISCLOSURE_RE did before the split"
+  },
+  "changed": 0,
+  "flag_only": 1,
+  "disagreements": []
+}
