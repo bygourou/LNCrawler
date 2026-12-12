@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Xahitya.org (Assamese) - serialised novels, memoirs and columns.
 
 WordPress with the REST API open. Each instalment of a serial is an ordinary
@@ -11,7 +10,6 @@ publication date, since the titles are not numbered consistently.
 import html
 import logging
 import re
-from typing import Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -97,14 +95,14 @@ def _is_unnamed(key: str) -> bool:
     return not words or all(w.startswith(_ORDINAL_STEMS) for w in words)
 
 
-def _group(posts: List[Dict]) -> Dict[str, List[Dict]]:
-    groups: Dict[str, List[Dict]] = {}
+def _group(posts: list[dict]) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
     for post in posts:
         groups.setdefault(_series_key(post["title"]["rendered"]), []).append(post)
     return groups
 
 
-def _author_from_title(title: str) -> Optional[str]:
+def _author_from_title(title: str) -> str | None:
     """Author is the last parenthesised name, e.g. ``(ধ্ৰুৱজ্যোতি শৰ্মা)``."""
     for note in re.findall(r"\(([^()]*)\)", _clean(title)):
         name = note.strip(" -–—")
@@ -135,10 +133,10 @@ class XahityaCrawler(Crawler):
     def _slug_from_url(url: str) -> str:
         return unquote(urlparse(url or "").path.strip("/").rsplit("/", 1)[-1])
 
-    def _serial_posts(self) -> List[Dict]:
+    def _serial_posts(self) -> list[dict]:
         """Every serial instalment, oldest first (cached per crawler instance)."""
         if getattr(self, "_serial_cache", None) is None:
-            posts: List[Dict] = []
+            posts: list[dict] = []
             for page in range(1, 21):
                 try:
                     batch = self._api(
@@ -161,7 +159,7 @@ class XahityaCrawler(Crawler):
             self._serial_cache = posts
         return self._serial_cache
 
-    def _terms(self, ids: List[int]) -> List[str]:
+    def _terms(self, ids: list[int]) -> list[str]:
         if not ids:
             return []
         try:
@@ -173,7 +171,7 @@ class XahityaCrawler(Crawler):
             )
         except Exception:
             return []
-        names: List[str] = []
+        names: list[str] = []
         for term in terms:
             name = _clean(term.get("name", ""))
             if (
@@ -197,7 +195,7 @@ class XahityaCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _novels(self) -> List[Dict]:
+    def _novels(self) -> list[dict]:
         """Serial groups with at least two instalments, in site order."""
         groups = _group(self._serial_posts())
         return [
@@ -206,11 +204,11 @@ class XahityaCrawler(Crawler):
             if len(posts) >= 2 and not _is_unnamed(key)
         ]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         needle = _clean(query).lower()
         if not needle:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for novel in self._novels():
             if needle not in novel["title"].lower():
                 continue
@@ -225,7 +223,7 @@ class XahityaCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = [
             SearchResult(
                 title=novel["title"],
@@ -283,7 +281,7 @@ class XahityaCrawler(Crawler):
             )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
 
-    def _cover(self, post: Dict) -> Optional[str]:
+    def _cover(self, post: dict) -> str | None:
         media_id = post.get("featured_media")
         if not media_id:
             return None

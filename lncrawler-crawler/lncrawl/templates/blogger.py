@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Blogger translation blogs where one label = one novel.
 
 - Catalog: the label list of ``/feeds/posts/summary?alt=json&max-results=0``
@@ -25,7 +24,7 @@ import logging
 import re
 import time
 from collections import Counter
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 from urllib.parse import quote, unquote_plus
 
 from slugify import slugify
@@ -39,9 +38,9 @@ _MAX_PAGES = 40
 
 #: a novel page link (``/p/<slug>.html``) inside a post body
 _PAGE_LINK = re.compile(r"/p/([^\"'#?<>\s/]+\.html)")
-_CHAPTER_PAGE_RE = re.compile(r"\b(?:chapter|ch\.?)\s*\d", re.I)
+_CHAPTER_PAGE_RE = re.compile(r"\b(?:chapter|ch\.?)\s*\d", re.IGNORECASE)
 # Per-host caches: {home_url: {"pages", "slugs", "titles", "posts", "ts"}}
-_CACHE: Dict[str, Dict[str, Any]] = {}
+_CACHE: dict[str, dict[str, Any]] = {}
 _CACHE_TTL = 12 * 3600  # seconds
 
 
@@ -51,13 +50,13 @@ def _clean_title(text: str) -> str:
     return re.sub(r"^[^\w\"'“‘「『(\[]+", "", text).strip()
 
 
-def _publish_order(entry: dict) -> Tuple[str, float]:
+def _publish_order(entry: dict) -> tuple[str, float]:
     """Sort key: publish time, then the first number in the title (posts published together)."""
     m = re.search(r"\d+(?:\.\d+)?", entry.get("title", {}).get("$t", ""))
     return entry.get("published", {}).get("$t", ""), float(m.group()) if m else 0.0
 
 
-def _alt_link(entry: dict) -> Optional[str]:
+def _alt_link(entry: dict) -> str | None:
     """The entry's alternate (permalink) href, or None."""
     return next(
         (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"),
@@ -69,11 +68,11 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
 
 
-def _words(text: str) -> List[str]:
+def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", (text or "").lower())
 
 
-def _has_phrase(words: List[str], phrase: List[str]) -> bool:
+def _has_phrase(words: list[str], phrase: list[str]) -> bool:
     n = len(phrase)
     return n > 0 and any(words[i : i + n] == phrase for i in range(len(words) - n + 1))
 
@@ -100,7 +99,7 @@ class BloggerLabelTemplate(Crawler):
         "completed",
     }
     #: site-level regex of non-novel labels (genres, "oneshot"), matched with .search
-    excluded_label_re: Optional[re.Pattern] = None
+    excluded_label_re: re.Pattern | None = None
     #: keep only labels whose posts link to a page of the static-pages feed
     require_novel_page: bool = False
     #: static pages that are never novel pages (slug without ".html", .search)
@@ -108,42 +107,42 @@ class BloggerLabelTemplate(Crawler):
         r"^(?:home|index|about|contact|privacy|disclaimer|terms|faq|donat|support|ko-?fi"
         r"|patreon|raw-provider|raws?|glossary|novel-list|novels|projects|series|toc"
         r"|table-of-contents)(?:-|$)",
-        re.I,
+        re.IGNORECASE,
     )
     #: an opaque label code ("IBTMOMV", "LABEL A", "00001", "P[EC]"): a single
     #: post-title prefix is then enough to title it
     code_label_re = re.compile(r"^(?:(?i:label)\s+\S.*|[A-Z0-9\[\]()&._-]{2,12})$")
     skip_title_re = re.compile(
-        r"^\s*(announcement|notice|index|table of contents)\b", re.I
+        r"^\s*(announcement|notice|index|table of contents)\b", re.IGNORECASE
     )
     #: drops " - Table of Contents" and " ~ subtitle" from page titles
     page_title_cut_re = re.compile(
         r"\s*[-–—|:~]+\s*(?:table of contents|toc|index|chapter list|chapters)\s*$|\s+~\s+.*$",
-        re.I,
+        re.IGNORECASE,
     )
     #: cuts a post title at its chapter marker, leaving the novel-title prefix
     post_title_chapter_re = re.compile(
         r"\s*(?:[-–—:|~]\s*)?\b(?:chapter|chap\.?|ch\.?|episode|ep\.?|part|prologue"
         r"|epilogue|extra|side story|bonus|book|bab|vol(?:ume)?\.?)\b.*$",
-        re.I,
+        re.IGNORECASE,
     )
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content, .prose"
-    locked_re: Optional[re.Pattern] = re.compile(
-        r"Get instant access to all chapters|This chapter is locked", re.I
+    locked_re: re.Pattern | None = re.compile(
+        r"Get instant access to all chapters|This chapter is locked", re.IGNORECASE
     )
     # Read the full-content feed and skip locked posts at read time (heavy: one
     # full body per entry). Off by default: locked posts then fail at body time.
     skip_locked_in_feed: bool = False
     #: home-menu link to a novel page, matched with .match on the href; group 1 is the
     #: page slug. Opt-in: only label_page_slug's menu evidence uses it (None = no menu)
-    menu_page_re: Optional[re.Pattern] = None
+    menu_page_re: re.Pattern | None = None
     #: static pages whose title matches are chapters, not novel pages: dropped by pages()
-    chapter_page_re: Optional[re.Pattern] = None
+    chapter_page_re: re.Pattern | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _cache(self) -> Dict[str, Any]:
+    def _cache(self) -> dict[str, Any]:
         entry = _CACHE.get(self.home_url)
         if entry is None or time.time() - entry["ts"] > _CACHE_TTL:
             entry = _CACHE[self.home_url] = {
@@ -157,7 +156,7 @@ class BloggerLabelTemplate(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         data = self.get_json(
             f"{self.home_url}feeds/posts/summary?alt=json&max-results=0"
         )
@@ -173,14 +172,14 @@ class BloggerLabelTemplate(Crawler):
             labels = [t for t in labels if self.novel_page_slug(t)]
         return labels
 
-    def pages(self) -> Dict[str, str]:
+    def pages(self) -> dict[str, str]:
         """Static pages feed: novel page slug -> title (one request per host)."""
         cache = self._cache()
         if cache["pages"] is None:
             data = self.get_json(
                 f"{self.home_url}feeds/pages/default?alt=json&max-results=500"
             )
-            pages: Dict[str, str] = {}
+            pages: dict[str, str] = {}
             for e in data.get("feed", {}).get("entry") or []:
                 link = _alt_link(e) or ""
                 if "/p/" in link:
@@ -195,7 +194,7 @@ class BloggerLabelTemplate(Crawler):
             cache["pages"] = pages
         return cache["pages"]
 
-    def label_posts(self, label: str) -> List[dict]:
+    def label_posts(self, label: str) -> list[dict]:
         """The label's first 5 full-content entries (cached per label)."""
         posts = self._cache()["posts"]
         if label not in posts:
@@ -207,8 +206,8 @@ class BloggerLabelTemplate(Crawler):
         return posts[label]
 
     def novel_page_slug(
-        self, label: str, entries: Optional[List[dict]] = None
-    ) -> Optional[str]:
+        self, label: str, entries: list[dict] | None = None
+    ) -> str | None:
         """The novel page slug that the label's posts link to (the most linked
         page that is in ``pages()``), or None. Cached per label, misses included."""
         slugs = self._cache()["slugs"]
@@ -228,7 +227,7 @@ class BloggerLabelTemplate(Crawler):
         slugs[label] = max(candidates)[1] if candidates else None
         return slugs[label]
 
-    def menu_pages(self) -> List[tuple]:
+    def menu_pages(self) -> list[tuple]:
         """Static pages linked from the home menu, as (slug, link text), via menu_page_re."""
         if self.menu_page_re is None:
             return []
@@ -246,7 +245,7 @@ class BloggerLabelTemplate(Crawler):
         self._menu_pages = out
         return out
 
-    def label_page_slug(self, label: str) -> Optional[str]:
+    def label_page_slug(self, label: str) -> str | None:
         """The novel page for the label, in order of evidence:
         1. a static page whose title holds the label's words in order (the
            shortest such title wins);
@@ -275,7 +274,7 @@ class BloggerLabelTemplate(Crawler):
                 return slug
         return self.novel_page_slug(label)
 
-    def _clean_page_title(self, title: Optional[str]) -> str:
+    def _clean_page_title(self, title: str | None) -> str:
         return _clean_title(self.page_title_cut_re.sub("", title or ""))
 
     def label_title(self, label: str) -> str:
@@ -292,7 +291,7 @@ class BloggerLabelTemplate(Crawler):
         pages = self.pages()
         want = slugify(label)
         if want:
-            by_key = {(s[:-5] if s.endswith(".html") else s): s for s in pages}
+            by_key = {(s.removesuffix(".html")): s for s in pages}
             for key in (
                 want,
                 want + "-table-of-contents",
@@ -337,7 +336,7 @@ class BloggerLabelTemplate(Crawler):
     def label_url(self, label: str) -> str:
         return f"{self.home_url}search/label/{quote(label, safe='')}"
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """No site search for labels: the label list is matched on the query."""
         words = query.lower().split()
         results = []
@@ -351,7 +350,7 @@ class BloggerLabelTemplate(Crawler):
                 )
         return results[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         labels = self.list_labels()[offset : offset + limit]
         return [
             SearchResult(title=self.label_title(x), url=self.label_url(x))
@@ -485,11 +484,11 @@ class BloggerKofiTemplate(BloggerLabelTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def _label_entries(self, label: str) -> List[dict]:
+    def _label_entries(self, label: str) -> list[dict]:
         """Full-content feed walk (content carries the early-access footer)."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         seen = set()
-        total: Optional[int] = None
+        total: int | None = None
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -512,7 +511,7 @@ class BloggerKofiTemplate(BloggerLabelTemplate):
             start += len(batch)
         return entries
 
-    def _scan_entry(self, content: str) -> Tuple[bool, Optional[str]]:
+    def _scan_entry(self, content: str) -> tuple[bool, str | None]:
         """(is early access, chapter heading from the body) for one feed entry."""
         soup = self.make_soup(content)
         locked = _locked_promo(soup)
@@ -533,7 +532,7 @@ class BloggerKofiTemplate(BloggerLabelTemplate):
 
         prefix = re.compile(
             rf"^\s*(?:{re.escape(label)}|{re.escape(page_title or label)})\s*[-–:]\s*",
-            re.I,
+            re.IGNORECASE,
         )
         seen = set()
         locked_count = 0

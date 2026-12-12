@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Hidamarisou Translations (hidamarisoutranslations.com) - self-hosted WordPress.
 
 One post category is one novel; posts are chapters. The catalog, chapter list
@@ -26,12 +25,12 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 _MAX_PAGES = 50
 _MENU_STATUS = (
-    (re.compile(r"dropped|cancel", re.I), NovelStatus.cancelled),
-    (re.compile(r"complet", re.I), NovelStatus.completed),
-    (re.compile(r"ongoing|weekly|sporadic", re.I), NovelStatus.ongoing),
+    (re.compile(r"dropped|cancel", re.IGNORECASE), NovelStatus.cancelled),
+    (re.compile(r"complet", re.IGNORECASE), NovelStatus.completed),
+    (re.compile(r"ongoing|weekly|sporadic", re.IGNORECASE), NovelStatus.ongoing),
 )
-_PATREON_LINE = re.compile(r"^Join my patreon\b", re.I)
-_NAV_LINE = re.compile(r"<<\s*Previous Chapter\b", re.I)
+_PATREON_LINE = re.compile(r"^Join my patreon\b", re.IGNORECASE)
+_NAV_LINE = re.compile(r"<<\s*Previous Chapter\b", re.IGNORECASE)
 
 
 def _norm(url: str) -> str:

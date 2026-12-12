@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lorepress.net — Next.js App Router (RSC), human translations from Japanese/Chinese.
 
 Routes (all server-rendered, no API):
@@ -25,7 +24,6 @@ Volumes are labelled "Volume N" from the ``volumes`` list (names are null on the
 import json
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import quote, urljoin
 
 from bs4 import BeautifulSoup
@@ -48,7 +46,7 @@ _ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
 
 def rsc_payload(html: str) -> str:
     """Joined text of the React Server Component flight payload."""
-    parts: List[str] = []
+    parts: list[str] = []
     for raw in _RSC_PUSH.findall(html):
         try:
             parts.append(json.loads(f'"{raw}"'))
@@ -99,13 +97,13 @@ def _balanced_end(text: str, start: int) -> int:
     return -1
 
 
-def rsc_body_html(payload: str) -> List[str]:
+def rsc_body_html(payload: str) -> list[str]:
     """``__html`` paragraph strings of the chapter body (``rd-body`` block).
 
     The page streams a placeholder ``rd-body`` first, then the real one. The block
     that runs up to ``rd-support`` (chapter support widget) with the most strings wins.
     """
-    best: List[str] = []
+    best: list[str] = []
     for mark in re.finditer(re.escape(_BODY_MARK), payload):
         end = payload.find(_SUPPORT_MARK, mark.end())
         segment = payload[mark.end() : end if end > 0 else len(payload)]
@@ -167,12 +165,12 @@ class LorePressCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novel/{quote(slug)}"
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         soup = self.make_soup(self.get_response(f"{self.home_url}browse").text)
-        rows: List[SearchResult] = []
+        rows: list[SearchResult] = []
         seen = set()
         for card in soup.select('a.bw-gcard[href^="/novel/"]'):
             slug = card["href"].split("/novel/", 1)[1].split("?")[0].split("/")[0]
@@ -215,13 +213,13 @@ class LorePressCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         needle = _clean(query).lower()
         if not needle:
             return []
         return [row for row in self._catalog() if needle in row.title.lower()]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     def read_novel_info(self) -> None:
@@ -236,7 +234,7 @@ class LorePressCrawler(Crawler):
         self.novel_title = _clean(heading.get_text(" ", strip=True) if heading else "")
 
         fields = {}
-        genres: List[str] = []
+        genres: list[str] = []
         for label in about.select("dt"):
             value = label.find_next_sibling("dd")
             if value is None:

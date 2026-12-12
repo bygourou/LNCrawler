@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Starlit Tales (starlit-tales.com): SPA on a JSON API (api.starlit-tales.com).
 
 - Catalog: /api/novels?page=N&pageSize=200 (``totalPages``). Search filters it locally.
@@ -12,7 +11,6 @@
 import html
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -45,8 +43,8 @@ class StarlitTalesCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _catalog(self) -> List[dict]:
-        items: List[dict] = []
+    def _catalog(self) -> list[dict]:
+        items: list[dict] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(f"{_API}/novels?page={page}&pageSize={_PAGE_SIZE}")
             batch = data.get("items") or []
@@ -63,7 +61,7 @@ class StarlitTalesCrawler(Crawler):
             cover=f"{_API[:-4]}{n['coverImage']}" if n.get("coverImage") else None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
@@ -75,7 +73,7 @@ class StarlitTalesCrawler(Crawler):
         ]
         return [self._result(n) for n in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._catalog()[offset : offset + limit]]
 
     # ---- novel page --------------------------------------------------
@@ -102,7 +100,7 @@ class StarlitTalesCrawler(Crawler):
             t
             for t in (
                 re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", p))).strip()
-                for p in re.findall(r"<p>(.*?)</p>", d.get("synopsis") or "", re.S)
+                for p in re.findall(r"<p>(.*?)</p>", d.get("synopsis") or "", re.DOTALL)
             )
             if t
         )

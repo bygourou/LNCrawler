@@ -1,11 +1,12 @@
-from django.conf import settings
 import logging
 import os
+import re
 import shutil
 import unicodedata
-import re
 import uuid
 from urllib.parse import urlsplit
+
+from django.conf import settings
 
 from .slug import slugify
 
@@ -200,8 +201,7 @@ def normalize_source_name(name: str) -> str:
     if not name:
         return ""
     normalized = sanitize(str(name)).lower()
-    if normalized.startswith("www."):
-        normalized = normalized[4:]
+    normalized = normalized.removeprefix("www.")
     return normalized
 
 

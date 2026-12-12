@@ -1,6 +1,7 @@
 from django.contrib import admin
-from django.utils.html import format_html
 from django.urls import reverse
+from django.utils.html import format_html
+
 from ..models.chat_models import ChatMessage
 from .display import parent_link, truncate
 

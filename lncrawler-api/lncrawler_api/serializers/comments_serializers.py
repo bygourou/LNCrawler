@@ -1,8 +1,9 @@
 from rest_framework import serializers
+
 from ..models.comments_models import Comment, CommentVote
 from ..utils.ip_utils import get_client_ip
-from .users_serializers import UserSerializer
 from .mixins import ProfileFieldsMixin
+from .users_serializers import UserSerializer
 
 
 def chapter_comment_context(request, chapter):

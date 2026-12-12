@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """NHV Novels (nhvnovels.com) - Blogus theme (WordPress), Chinese web novels, English TL.
 
 Catalog: /novels/ (all novels on one page). Novel page lists every chapter as
@@ -9,7 +8,6 @@ Paywall is per novel: premium chapters are skipped and counted; most novels are 
 import json
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus, urljoin
 
 from lncrawl.core.crawler import Crawler
@@ -18,7 +16,7 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 _MAX_PAGES = 5
-_LOCKED_RE = re.compile(r"Premium Content|Login to access this content", re.I)
+_LOCKED_RE = re.compile(r"Premium Content|Login to access this content", re.IGNORECASE)
 
 
 def _status(text: str) -> NovelStatus:
@@ -38,11 +36,11 @@ class NHVNovelsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: List[SearchResult] = []
+        self._catalog_cache: list[SearchResult] = []
 
     # -- listing ------------------------------------------------------- #
 
-    def _novel_cards(self, soup) -> List[SearchResult]:
+    def _novel_cards(self, soup) -> list[SearchResult]:
         out = []
         for a in soup.select('a[href*="/novels/"]'):
             url = urljoin(self.home_url, a.get("href", ""))
@@ -69,7 +67,7 @@ class NHVNovelsCrawler(Crawler):
             out.append(SearchResult(title=title or url, url=url))
         return out
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache:
             return self._catalog_cache
         seen = {}
@@ -95,14 +93,14 @@ class NHVNovelsCrawler(Crawler):
         self._catalog_cache = list(seen.values())
         return self._catalog_cache
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}&post_type=novel")
         seen = {}
         for r in self._novel_cards(soup):
             seen.setdefault(r.url, r)
         return list(seen.values())[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #

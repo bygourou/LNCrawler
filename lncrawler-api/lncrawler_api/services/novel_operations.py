@@ -19,10 +19,10 @@ from django.db import transaction
 from django.db.models import F
 
 from ..models.sources_models import refresh_novel_adult
-from .novel_naming import refresh_naming, refresh_naming_by_id
 from ..utils import lncrawler_paths
 from ..utils.slug import slugify
 from ..utils.title_signals import edition_label_from_title, same_work
+from .novel_naming import refresh_naming, refresh_naming_by_id
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -337,7 +337,7 @@ def dedupe_source(loser, winner, files, *, dest_novel):
     It must be passed explicitly: the winner's own ``novel`` can still be the
     original novel at this point, and comments would land on the wrong one.
     """
-    from ..models import ReadingHistory, SourceVote, WeeklySourceView, NovelFromSource
+    from ..models import NovelFromSource, ReadingHistory, SourceVote, WeeklySourceView
 
     loser_novel_id = loser.novel_id
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from urllib.parse import quote_plus
@@ -29,7 +28,7 @@ _WATERMARK_RE = re.compile(
     r"|\b(official|preferred) (release|platform)\b.{0,60}\b(support|author|novel)\b"
     r"|\b(original|official|genuine|true) (site|source|version|home|story|platform)\b.{0,80}\b(novel|story|tale|narrative|book|author|support)\b"
     r"|\b(novel|story|tale|narrative|book)\b.{0,60}\b(hosted|published|found|available|is from|true home|originates)\b.{0,40}\b(another|different|elsewhere|original|official|other)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -50,9 +49,7 @@ class NovelPhoenixCrawler(Crawler):
         )
 
     def search_novel(self, query):
-        soup = self.get_soup(
-            "{0}search?keyword={1}".format(self.home_url, quote_plus(query))
-        )
+        soup = self.get_soup(f"{self.home_url}search?keyword={quote_plus(query)}")
         results = []
         seen = set()
         for a in soup.select("li.novel-item a[href*='/novel/']"):
@@ -120,8 +117,7 @@ class NovelPhoenixCrawler(Crawler):
         logger.info("Novel genres: %s", self.genres)
 
         slug = self.novel_url.rstrip("/")
-        if slug.endswith("/chapters"):
-            slug = slug[: -len("/chapters")]
+        slug = slug.removesuffix("/chapters")
         first = self.get_soup(slug + "/chapters")
 
         last_page = 1
@@ -133,9 +129,7 @@ class NovelPhoenixCrawler(Crawler):
         found = {}
         for page in range(1, last_page + 1):
             page_soup = (
-                first
-                if page == 1
-                else self.get_soup("{0}/chapters?page={1}".format(slug, page))
+                first if page == 1 else self.get_soup(f"{slug}/chapters?page={page}")
             )
             for a in page_soup.select("#chapter-list-page a[href*='/chapter-']"):
                 match = re.search(r"/chapter-(\d+)", a.get("href", ""))

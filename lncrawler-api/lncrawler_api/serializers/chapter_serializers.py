@@ -1,5 +1,6 @@
-from rest_framework import serializers
 from django.db.models import Subquery
+from rest_framework import serializers
+
 from ..models import Chapter
 from ..models.comments_models import Comment
 from ..utils import build_media_url

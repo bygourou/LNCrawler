@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """moonwhalecove.com — Laravel + Alpine reader ("cove" theme), English fan translations.
 
 Story pages server-render the whole chapter list (one ``div.chapter-row`` per
@@ -11,7 +10,6 @@ Browse uses ``/stories?page=N`` (18 per page, default order); search uses
 """
 
 import logging
-from typing import List
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -38,7 +36,7 @@ class MoonWhaleCoveCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _cards(self, soup) -> List[SearchResult]:
+    def _cards(self, soup) -> list[SearchResult]:
         results = []
         for card in soup.select("article.story-row"):
             link = card.select_one("a.story-row__title")
@@ -57,8 +55,8 @@ class MoonWhaleCoveCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def search_novel(self, query: str) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, SEARCH_PAGE_CAP + 1):
             url = f"{self.home_url}stories?q={quote(query)}&page={page}"
@@ -70,8 +68,8 @@ class MoonWhaleCoveCrawler(Crawler):
             results.extend(cards)
         return results[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= PAGE_CAP:
@@ -126,7 +124,7 @@ class MoonWhaleCoveCrawler(Crawler):
             if p.get_text(strip=True)
         )
 
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         seen = set()
         locked = 0
         for row in soup.select("div.chapter-row"):

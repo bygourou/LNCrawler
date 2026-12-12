@@ -1,11 +1,10 @@
-import textwrap
-import logging
-from pathlib import Path
-from typing import Optional
 import html
+import logging
+import textwrap
+from pathlib import Path
 
 from django.conf import settings
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 from .html_text import HTMLTextExtractor
 
@@ -66,10 +65,7 @@ class OverviewGenerator:
                 if p and p.exists():
                     paths_to_try.append(p)
 
-        if default_font_path and default_font_path.exists():
-            if default_font_path not in paths_to_try:
-                paths_to_try.append(default_font_path)
-        elif default_font_path:
+        if default_font_path and default_font_path.exists() or default_font_path:
             if default_font_path not in paths_to_try:
                 paths_to_try.append(default_font_path)
 
@@ -161,7 +157,7 @@ class OverviewGenerator:
 
         return img
 
-    def load_og_banner(self, width: int, height: int) -> Optional[Image.Image]:
+    def load_og_banner(self, width: int, height: int) -> Image.Image | None:
         """Load the bundled OG banner, cover-fitted to the overview canvas."""
         banner_path = Path(str(settings.STATIC_ROOT)) / self.OG_BANNER_FILE
         if not banner_path.exists():
@@ -183,7 +179,7 @@ class OverviewGenerator:
             logger.error("Failed to load OG banner: %s", e)
             return None
 
-    def get_cover_image(self, source) -> Optional[Image.Image]:
+    def get_cover_image(self, source) -> Image.Image | None:
         if not source.cover_path:
             return None
         file_path = Path(settings.LNCRAWL_OUTPUT_PATH) / source.cover_path

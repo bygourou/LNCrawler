@@ -1,10 +1,9 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 
 from bs4 import BeautifulSoup, Tag
 
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import NovelStatus
 from lncrawl.templates.novelfull import NovelFullTemplate
 
 logger = logging.getLogger(__name__)

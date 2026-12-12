@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Bedbounded Potato (bedboundedpotato.com) - WordPress "bn" theme, CPTs ``series`` and ``chapter``.
 
 - Catalog: WP REST ``series`` (about 10 novels, one page). Genres and tags come from the
@@ -14,7 +13,6 @@
 
 import logging
 import re
-from typing import List
 from urllib.parse import unquote
 
 from lncrawl.core.crawler import Crawler
@@ -24,7 +22,7 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 _LOCK_RE = re.compile(
-    r"(^|[-_ ])(lock|locked|padlock|premium|paid|pmpro-(?!has-access))", re.I
+    r"(^|[-_ ])(lock|locked|padlock|premium|paid|pmpro-(?!has-access))", re.IGNORECASE
 )
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
@@ -46,7 +44,7 @@ class BedboundedPotatoCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _series(self) -> List[dict]:
+    def _series(self) -> list[dict]:
         data = self.get_json(
             f"{self.api}series?per_page=100&_fields=id,slug,link,title,class_list"
         )
@@ -72,13 +70,13 @@ class BedboundedPotatoCrawler(Crawler):
             info=", ".join(genres) or None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [self._result(s) for s in self._series() if q in self._title(s).lower()][
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(s) for s in self._series()][offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -94,7 +92,7 @@ class BedboundedPotatoCrawler(Crawler):
         author = soup.select_one(".bn-series-author")
         if author is not None:
             self.novel_author = re.sub(
-                r"^by\s+", "", author.get_text(" ", strip=True), flags=re.I
+                r"^by\s+", "", author.get_text(" ", strip=True), flags=re.IGNORECASE
             )
 
         cover = soup.select_one('meta[property="og:image"]')
@@ -136,7 +134,7 @@ class BedboundedPotatoCrawler(Crawler):
             if p.get_text(strip=True)
         )
 
-    def _section_list(self, soup, name: str, selector: str) -> List[str]:
+    def _section_list(self, soup, name: str, selector: str) -> list[str]:
         box = self._section_label(soup, name)
         el = box.select_one(selector) if box is not None else None
         if el is None:

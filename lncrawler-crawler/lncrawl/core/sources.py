@@ -14,8 +14,8 @@ import logging
 import os
 import re
 import sys
+from collections.abc import Iterable
 from hashlib import md5
-from typing import Dict, Iterable, List, Optional, Type
 from urllib.parse import urlparse
 
 from ..constants import SOURCES_DIR
@@ -24,14 +24,14 @@ from .keys import normalize_source_name, source_key
 
 logger = logging.getLogger(__name__)
 
-crawler_list: List[Type[Crawler]] = []
-crawler_map: Dict[str, Type[Crawler]] = {}
+crawler_list: list[type[Crawler]] = []
+crawler_map: dict[str, type[Crawler]] = {}
 _loaded = False
 
 # Lazy source index: host -> source file. Built from a static AST scan of the
 # source files so a download imports only the one file it needs instead of the
 # whole `sources/` tree (~170 files, tens of MB of modules).
-_index_hosts: Dict[str, str] = {}
+_index_hosts: dict[str, str] = {}
 _index_built = False
 _loaded_files: set = set()
 
@@ -87,8 +87,8 @@ class DisabledEntry:
 
 # The parsed `disabled.yaml`: `disabled_list` in file order, `disabled_map` from every
 # handle (domain and alias hosts, normalized) to its row.
-disabled_list: List[DisabledEntry] = []
-disabled_map: Dict[str, DisabledEntry] = {}
+disabled_list: list[DisabledEntry] = []
+disabled_map: dict[str, DisabledEntry] = {}
 _disabled_loaded = False
 
 
@@ -106,7 +106,7 @@ def _register_keys(url: str) -> Iterable[str]:
             yield "www." + host
 
 
-def _register(cls: Type[Crawler]) -> None:
+def _register(cls: type[Crawler]) -> None:
     base_urls = cls.base_url
     if isinstance(base_urls, str):
         base_urls = [base_urls]
@@ -154,7 +154,7 @@ def _import_module_from_path(path: str):
     return module
 
 
-def _language_from_path(path: str) -> Optional[str]:
+def _language_from_path(path: str) -> str | None:
     rel = os.path.relpath(path, SOURCES_DIR)
     parts = rel.split(os.sep)
     if len(parts) >= 2:
@@ -165,7 +165,7 @@ def _language_from_path(path: str) -> Optional[str]:
     return None
 
 
-def _apply_module(path: str, module) -> List[Type[Crawler]]:
+def _apply_module(path: str, module) -> list[type[Crawler]]:
     """Set language/file_path and register every Crawler subclass in a module.
 
     Shared by full discovery and lazy single-file loading so both produce
@@ -188,7 +188,7 @@ def _apply_module(path: str, module) -> List[Type[Crawler]]:
     return found
 
 
-def load_sources(force: bool = False) -> List[Type[Crawler]]:
+def load_sources(force: bool = False) -> list[type[Crawler]]:
     global _loaded
     if _loaded and not force:
         return crawler_list
@@ -277,7 +277,7 @@ def _check_normalized_host(value, where: str) -> str:
     return value
 
 
-def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledEntry]:
+def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> list[DisabledEntry]:
     """Parse and validate `disabled.yaml` content.
 
     The accepted subset is the whole format: a list of flat rows,
@@ -295,8 +295,8 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledE
     Raises `DisabledRegistryError` on an unknown key or reason, a missing or
     non-normalized host, a duplicate host, or a duplicate key in a row.
     """
-    rows: List[Dict[str, object]] = []
-    current: Optional[Dict[str, object]] = None
+    rows: list[dict[str, object]] = []
+    current: dict[str, object] | None = None
     for lineno, raw in enumerate(str(text).lstrip("\ufeff").splitlines(), start=1):
         line = raw.rstrip()
         stripped = line.strip()
@@ -325,8 +325,8 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledE
             )
         current[key] = _disabled_value(token, f"{where}:{lineno} {key}")
 
-    entries: List[DisabledEntry] = []
-    claimed: Dict[str, DisabledEntry] = {}
+    entries: list[DisabledEntry] = []
+    claimed: dict[str, DisabledEntry] = {}
     for index, row in enumerate(rows, start=1):
         label = f"{where} row {index} ({row.get('domain')!r})"
         domain = row.get("domain")
@@ -382,9 +382,7 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledE
     return entries
 
 
-def load_disabled(
-    path: Optional[str] = None, force: bool = False
-) -> List[DisabledEntry]:
+def load_disabled(path: str | None = None, force: bool = False) -> list[DisabledEntry]:
     """Read `sources/disabled.yaml` (a missing file is an empty registry, for a checkout
     that predates it). Validated by `parse_disabled_text`; populates `disabled_list` and
     `disabled_map`. The default path is cached; pass `force` or an explicit path to reread.
@@ -397,7 +395,7 @@ def load_disabled(
         with open(target, "r", encoding="utf-8-sig") as fp:
             text = fp.read()
     except FileNotFoundError:
-        entries: List[DisabledEntry] = []
+        entries: list[DisabledEntry] = []
     else:
         entries = parse_disabled_text(text, target)
     if target == DISABLED_PATH:
@@ -410,14 +408,14 @@ def load_disabled(
     return entries
 
 
-def disabled_collisions(entries, crawlers) -> List[str]:
+def disabled_collisions(entries, crawlers) -> list[str]:
     """`disabled.yaml` handles that a crawler also claims: a host cannot be both.
 
     A crawler claims its `key`, its `source_name` and every `base_url` host — the handles
     `source_registry` resolves rows by — so a row colliding with any of them is reported
     (the registry lint and `load_sources` share this one check).
     """
-    claimed: Dict[str, str] = {}
+    claimed: dict[str, str] = {}
     for cls in crawlers:
         names = [getattr(cls, "key", ""), getattr(cls, "source_name", "")]
         base_urls = getattr(cls, "base_url", []) or []
@@ -442,7 +440,7 @@ def disabled_collisions(entries, crawlers) -> List[str]:
     return collisions
 
 
-def get_disabled_entry(host_or_url: str) -> Optional[DisabledEntry]:
+def get_disabled_entry(host_or_url: str) -> DisabledEntry | None:
     """The `disabled.yaml` row covering a host or URL, or None.
 
     Exact after normalization first (`www.` stripped), then a parent host, as `_lookup`
@@ -466,7 +464,7 @@ def get_disabled_entry(host_or_url: str) -> Optional[DisabledEntry]:
     return None
 
 
-def get_search_crawlers() -> List[Type[Crawler]]:
+def get_search_crawlers() -> list[type[Crawler]]:
     load_sources()
     return [
         cls
@@ -477,7 +475,7 @@ def get_search_crawlers() -> List[Type[Crawler]]:
     ]
 
 
-def get_browse_crawlers() -> List[Type[Crawler]]:
+def get_browse_crawlers() -> list[type[Crawler]]:
     """Sources that can list novels from a browse/all-novels/ranking section."""
     load_sources()
     return [
@@ -498,7 +496,7 @@ def _iter_source_files():
                 yield os.path.join(root, file)
 
 
-def _literal_strings(node, constants: Optional[Dict[str, str]] = None) -> List[str]:
+def _literal_strings(node, constants: dict[str, str] | None = None) -> list[str]:
     """The literal strings an expression yields, resolving the file's own string constants.
 
     ``[SITE + "/"]`` is as usable for the host index as ``["https://site.com/"]``: what the
@@ -508,7 +506,7 @@ def _literal_strings(node, constants: Optional[Dict[str, str]] = None) -> List[s
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return [node.value]
     if isinstance(node, (ast.List, ast.Tuple)):
-        out: List[str] = []
+        out: list[str] = []
         for element in node.elts:
             out.extend(_literal_strings(element, constants))
         return out
@@ -524,7 +522,7 @@ def _literal_strings(node, constants: Optional[Dict[str, str]] = None) -> List[s
     return []
 
 
-def _collect_constants(statements, constants: Dict[str, str]) -> Dict[str, str]:
+def _collect_constants(statements, constants: dict[str, str]) -> dict[str, str]:
     """Add every ``NAME = "literal"`` of these statements to ``constants``, in order."""
     for node in statements:
         if isinstance(node, ast.Assign):
@@ -544,7 +542,7 @@ def _collect_constants(statements, constants: Dict[str, str]) -> Dict[str, str]:
     return constants
 
 
-def _literals_from_file(path: str) -> List[str]:
+def _literals_from_file(path: str) -> list[str]:
     """Return the literal ``base_url`` values declared in a source file.
 
     Every shipped source declares ``base_url`` as a literal or from string constants in the
@@ -558,7 +556,7 @@ def _literals_from_file(path: str) -> List[str]:
     except OSError, SyntaxError:
         return []
     module_constants = _collect_constants(tree.body, {})
-    values: List[str] = []
+    values: list[str] = []
     for node in tree.body:
         if not isinstance(node, ast.ClassDef):
             continue
@@ -617,7 +615,7 @@ def _load_source_file(path: str) -> None:
         _apply_module(path, module)
 
 
-def _lookup(host: str) -> Optional[Type[Crawler]]:
+def _lookup(host: str) -> type[Crawler] | None:
     if host in crawler_map:
         return crawler_map[host]
     # Fall back to a hostname match that allows subdomains. Never compare the
@@ -633,7 +631,7 @@ def _lookup(host: str) -> Optional[Type[Crawler]]:
     return None
 
 
-def _is_usable(cls: Type[Crawler]) -> bool:
+def _is_usable(cls: type[Crawler]) -> bool:
     """A source disabled for a ``disable_reason`` (Cloudflare, closed, app-only…)
     has no working ``read_novel_info``; treating it as unresolved gives the user
     a clean "no crawler" error instead of an ``NotImplementedError`` crash."""
@@ -642,7 +640,7 @@ def _is_usable(cls: Type[Crawler]) -> bool:
     )
 
 
-def get_crawler_by_url(url: str) -> Optional[Type[Crawler]]:
+def get_crawler_by_url(url: str) -> type[Crawler] | None:
     host = urlparse(url).hostname
     if not host:
         return None

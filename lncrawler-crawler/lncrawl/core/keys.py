@@ -22,7 +22,7 @@ import hashlib
 import os
 import re
 import unicodedata
-from typing import Iterable, List
+from collections.abc import Iterable
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ..constants import SOURCES_DIR
@@ -64,8 +64,7 @@ def normalize_source_name(name: str) -> str:
     text = _WHITESPACE.sub(" ", text).strip()
     text = text.rstrip(". ")
     text = text.lower()
-    if text.startswith("www."):
-        text = text[4:]
+    text = text.removeprefix("www.")
     return text
 
 
@@ -118,7 +117,7 @@ def _truncate(key: str) -> str:
 
 def lock_text(crawlers: Iterable[type]) -> str:
     """The ``sources/keys.lock`` body: one ``key<TAB>source file`` line per crawler, sorted."""
-    lines: List[str] = []
+    lines: list[str] = []
     for crawler in crawlers:
         path = getattr(crawler, "file_path", "") or ""
         # The file path is absolute and machine-specific: keep it relative to `sources/`,

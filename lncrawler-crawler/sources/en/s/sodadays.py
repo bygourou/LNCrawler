@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """sodadays.blogspot.com (soda days) — English adult novel translations, Blogger.
 
 One label = one novel. Chapter posts carry the novel's label and are titled
@@ -11,7 +10,6 @@ feed. The "Advanced Chapters" are sold ahead of release and are not in it.
 import logging
 import re
 import time
-from typing import Dict, List
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -24,11 +22,11 @@ logger = logging.getLogger(__name__)
 _NON_NOVEL = re.compile(
     r"^(?:novels?|chapters?|advanced chapters?|ongoing|completed|dropped|hiatus|"
     r"series|projects?|adult|romance|modern day|new)$",
-    re.I,
+    re.IGNORECASE,
 )
 _TYPE_LABEL = "Novel"  # the info post's type label on this site
 #: a synopsis that only says the novel moved elsewhere is no synopsis
-_RELOCATED = re.compile(r"^this novel is moving to\b", re.I)
+_RELOCATED = re.compile(r"^this novel is moving to\b", re.IGNORECASE)
 #: info-post status words, most decisive first
 _STATUS = [
     ("dropped", NovelStatus.cancelled),
@@ -37,7 +35,7 @@ _STATUS = [
     ("ongoing", NovelStatus.ongoing),
 ]
 _INFO_TTL = 12 * 3600
-_INFO: Dict[str, dict] = {}
+_INFO: dict[str, dict] = {}
 
 
 def _clean(text: str) -> str:
@@ -57,7 +55,7 @@ class SodaDaysCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         # Genre and trope labels have no chapter posts; a novel label does.
         return [t for t in super().list_labels() if self._has_chapters(t)]
 
@@ -69,11 +67,11 @@ class SodaDaysCrawler(BloggerLabelTemplate):
                 return True
         return False
 
-    def _info(self) -> List[dict]:
+    def _info(self) -> list[dict]:
         """The type-label posts (novel info pages): title, link, labels."""
         hit = _INFO.get(self.home_url)
         if hit is None or time.time() - hit["ts"] > _INFO_TTL:
-            posts: List[dict] = []
+            posts: list[dict] = []
             start = 1
             for _ in range(20):
                 data = self.get_json(
@@ -129,7 +127,7 @@ class SodaDaysCrawler(BloggerLabelTemplate):
                 if self._home(e.get("title", {}).get("$t", ""), lab, names) == label:
                     posts.append(e)
         info_links = {p["link"] for p in self._info() if label in p["cats"]}
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         seen = set()
         for e in sorted(posts, key=lambda e: e.get("published", {}).get("$t", "")):
             link = next(
@@ -159,9 +157,9 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         self.volumes = [Volume(id=1)]
         self.parse_novel_extras(label)
 
-    def _feed(self, label: str) -> List[dict]:
+    def _feed(self, label: str) -> list[dict]:
         """Every entry of a label's summary feed."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         start = 1
         for _ in range(20):
             data = self.get_json(
@@ -177,7 +175,7 @@ class SodaDaysCrawler(BloggerLabelTemplate):
                 break
         return entries
 
-    def _home(self, title: str, origin: str, names: Dict[str, str]) -> str:
+    def _home(self, title: str, origin: str, names: dict[str, str]) -> str:
         """The novel a post belongs to: the longest novel name its title starts
         with (exactly, or followed by a space), else the label it came from."""
         cut = _norm(self.post_title_chapter_re.sub("", title or ""))
@@ -192,7 +190,9 @@ class SodaDaysCrawler(BloggerLabelTemplate):
     def _drop_name(self, title: str, label: str) -> str:
         """ "Dragon Chapter 14" -> "Chapter 14": the novel name prefix goes."""
         for name in (label, self.novel_title):
-            cut = re.sub(rf"^\s*{re.escape(name)}\s+(?=\S)", "", title, flags=re.I)
+            cut = re.sub(
+                rf"^\s*{re.escape(name)}\s+(?=\S)", "", title, flags=re.IGNORECASE
+            )
             if cut != title:
                 return _clean(cut)
         return _clean(title)

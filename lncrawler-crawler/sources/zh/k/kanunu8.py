@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """kanunu8.com (努努书坊) - Chinese original and translated literature with
 readable online chapters. Pages are GBK encoded and need browser impersonation
 (curl_cffi) to load.
@@ -15,8 +14,8 @@ import logging
 import random
 import re
 import time
+from collections.abc import Iterator
 from datetime import timedelta
-from typing import Iterator, List
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
@@ -84,8 +83,8 @@ class Kanunu8Crawler(Crawler):
             raise LNException(f"Listing {url} is a bot challenge, catalog not built")
         return soup
 
-    def _download_all_novels(self) -> List[dict]:
-        novels: List[dict] = []
+    def _download_all_novels(self) -> list[dict]:
+        novels: list[dict] = []
         seen = set()
         first = True
         for cat_path in CATEGORY_PATHS:
@@ -127,7 +126,7 @@ class Kanunu8Crawler(Crawler):
                     break
         return novels
 
-    def _fetch_all_novels(self, build: bool = False) -> List[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "kanunu8_catalog",
             self._download_all_novels,
@@ -139,13 +138,13 @@ class Kanunu8Crawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._fetch_all_novels(build=True))
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """No server-side search (the box is a client-side Google CSE widget),
         so match the query against the cached category catalog."""
         terms = [_normalize(t) for t in query.split() if t.strip()]
         if not terms:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for rec in self._fetch_all_novels():
             haystack = _normalize(f"{rec.get('title', '')} {rec.get('author', '')}")
             if all(term in haystack for term in terms):
@@ -160,10 +159,10 @@ class Kanunu8Crawler(Crawler):
                     break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         if getattr(self, "_browse_gen", None) is None:
             self._browse_gen = self._iter_browse()
-            self._browse_cache: List[SearchResult] = []
+            self._browse_cache: list[SearchResult] = []
 
         needed = offset + limit
         while len(self._browse_cache) < needed:
@@ -242,7 +241,7 @@ class Kanunu8Crawler(Crawler):
 
         # Chapters sit under <div class="mulu-title"><h2> part headings (in document
         # order); a book without headings is one "正文" volume.
-        volumes: List[Volume] = []
+        volumes: list[Volume] = []
         chapters = []
         seen = set()
         heading = "正文"

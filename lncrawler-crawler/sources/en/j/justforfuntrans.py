@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """justforfuntrans.com - fan translations, WordPress REST API.
 
 One WordPress category = one novel, posts = chapters (WPCategoryTemplate).
@@ -25,7 +24,6 @@ import unicodedata
 from collections import Counter
 from datetime import timedelta
 from html import unescape
-from typing import List, Optional, Tuple
 from urllib.parse import quote_plus
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -41,35 +39,38 @@ _MAX_POST_PAGES = 10
 
 _CHAPTER_LIKE = re.compile(
     r"\b(?:Chapter\s*\d|Chapters?\b|Ch\.|Prologue|Epilogue|Volume|Vol\.|Part\s+\d+|Extra\s+\d+|Interlude|Afterword|Preface|Side Story|V\d+-S\d+-C\d+)\b",
-    re.I,
+    re.IGNORECASE,
 )
-_INDEX_LIKE = re.compile(r"\b(?:Summary|Index|Table of Contents|Chapter List)\b", re.I)
+_INDEX_LIKE = re.compile(
+    r"\b(?:Summary|Index|Table of Contents|Chapter List)\b", re.IGNORECASE
+)
 _NUMBERED = re.compile(
     r"\bChapters?\s+(?!List\b|Summary\b|and\b|&)(?:\d+|[A-Z][a-z]+)\b"
 )
 _SPLIT = re.compile(
     r"\s*[–—:|]?\s*\b(?:Chapter\s*\d|Chapters?|Ch\.|Prologue|Epilogue|Volume|Vol\.|Part\s+\d+|Extra\s+\d+|Interlude"
     r"|Afterword|Preface|Side Story|Summary|Table of Contents|V\d+-S\d+-C\d+)\b.*$",
-    re.I,
+    re.IGNORECASE,
 )
 _CODE = re.compile(r"[A-Z0-9]{2,}")
-_HEAD = re.compile(r"^(.*?)\s*(?:Author|作者|Summary|Status)\s*[:：]", re.S)
+_HEAD = re.compile(r"^(.*?)\s*(?:Author|作者|Summary|Status)\s*[:：]", re.DOTALL)
 _AUTHOR = re.compile(
     r"Author\s*[:：]\s*([^\n]{1,80}?)(?=\s+(?:Status|Summary|Blurb|Length|Genre|Tags?|One line"
     r"|link|Cp link|CP link|Novel updates|Copyright|Translator|Original|Chapters?)\b|\s*[(\[]|\s*$)",
-    re.I,
+    re.IGNORECASE,
 )
 _SYNOPSIS = re.compile(
     r"Summary\s*[:：]\s*(.{20,4000}?)(?=\s+(?:Copyright|Translator|Translation|Note|Table of Contents"
     r"|Glossary|Previous)\b|\s+Chapters?\s*[:：]?\s*(?:\d|Chapter\b)|\s+Status\s*[:：]|\s*$)",
-    re.I,
+    re.IGNORECASE,
 )
 _STATUS = re.compile(
-    r"Status\s*[:：]\s*(.{1,60}?)(?=\s+(?:Summary|Author|Blurb|Genre)\b|\s*$)", re.I
+    r"Status\s*[:：]\s*(.{1,60}?)(?=\s+(?:Summary|Author|Blurb|Genre)\b|\s*$)",
+    re.IGNORECASE,
 )
 _NOTE = re.compile(
     r"^\s*(?:[^\n]{0,80}\s)?(?:Author|Status|Summary)\s*[:：]|ko-?fi|patreon|early access|support this translation|brought to you by|^\s*(?:Previous Chapter|Next Chapter|Prev\s*\|\s*TOC\s*\|\s*Next|Chapter\s*\d+\s*\|\s*Table of Contents)|^\s*Next\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 _CJK = re.compile(r"[⺀-鿿＀-￯　-〿]+")
 
@@ -81,7 +82,7 @@ def _norm(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", s))
 
 
-def _cross_filed(prefix: str, own: str, others: List[str]) -> bool:
+def _cross_filed(prefix: str, own: str, others: list[str]) -> bool:
     """True when a chapter's novel name fits another novel better (difflib >= 0.9)."""
     p = _norm(prefix)
     if not p:
@@ -100,7 +101,8 @@ def _cross_filed(prefix: str, own: str, others: List[str]) -> bool:
 
 
 _NAV = re.compile(
-    r"\b(?:Pre|Prev|Previous)\s*\|\s*TOC\s*\|\s*Next\b|\bTOC\s*\|\s*Next\b", re.I
+    r"\b(?:Pre|Prev|Previous)\s*\|\s*TOC\s*\|\s*Next\b|\bTOC\s*\|\s*Next\b",
+    re.IGNORECASE,
 )
 
 
@@ -127,11 +129,11 @@ def _prefix(title: str) -> str:
 
 
 def _status(text: str) -> NovelStatus:
-    if re.search(r"finish|complete", text, re.I):
+    if re.search(r"finish|complete", text, re.IGNORECASE):
         return NovelStatus.completed
-    if re.search(r"hiatus", text, re.I):
+    if re.search(r"hiatus", text, re.IGNORECASE):
         return NovelStatus.hiatus
-    if re.search(r"ongoing|updating", text, re.I):
+    if re.search(r"ongoing|updating", text, re.IGNORECASE):
         return NovelStatus.ongoing
     return NovelStatus.unknown
 
@@ -144,7 +146,7 @@ class JustForFunTransCrawler(WPCategoryTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -156,7 +158,7 @@ class JustForFunTransCrawler(WPCategoryTemplate):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _build_catalog(self) -> List[dict]:
+    def _build_catalog(self) -> list[dict]:
         cats = []
         for cat in self._categories("", 5):
             if (cat.get("count") or 0) < _MIN_CHAPTERS:
@@ -205,7 +207,7 @@ class JustForFunTransCrawler(WPCategoryTemplate):
             title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters"
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -217,14 +219,14 @@ class JustForFunTransCrawler(WPCategoryTemplate):
                     break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(r) for r in self._catalog()[offset : offset + limit]]
 
     # -- helpers ------------------------------------------------------- #
 
-    def _titled_posts(self, cat_id: int) -> List[Tuple[int, str]]:
+    def _titled_posts(self, cat_id: int) -> list[tuple[int, str]]:
         """(post id, title) of every post in the category, oldest first."""
-        out: List[Tuple[int, str]] = []
+        out: list[tuple[int, str]] = []
         for page in range(1, _MAX_POST_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?categories={cat_id}&per_page=100&page={page}"
@@ -241,7 +243,7 @@ class JustForFunTransCrawler(WPCategoryTemplate):
                 break
         return out
 
-    def _post_text(self, post_id: int) -> Tuple[dict, str]:
+    def _post_text(self, post_id: int) -> tuple[dict, str]:
         data = self.get_json(
             f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media"
         )
@@ -255,7 +257,7 @@ class JustForFunTransCrawler(WPCategoryTemplate):
         )
 
     def _title_for(
-        self, cat: dict, posts: List[Tuple[int, str]], chapters: List[str]
+        self, cat: dict, posts: list[tuple[int, str]], chapters: list[str]
     ) -> str:
         # A non-chapter post titled with the novel name (e.g. "Dawn and Dusk").
         for _, title in posts[:3]:
@@ -298,7 +300,7 @@ class JustForFunTransCrawler(WPCategoryTemplate):
                 return english[:120]
         return ""
 
-    def _media_url(self, media_id: Optional[int]) -> Optional[str]:
+    def _media_url(self, media_id: int | None) -> str | None:
         if not media_id:
             return None
         data = self.get_json(f"{self.api}media/{media_id}?_fields=source_url")

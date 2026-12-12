@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from ..models import Author, Candidate, ExternalSource, Novel, NovelFromSource, Tag
 from ..services import llm_tasks
+from ..services.author_merge_service import merge_authors
 from ..services.candidate_blocks import blocked_pairs, pair_key
 from ..services.candidate_service import (
     CandidateError,
@@ -25,7 +26,6 @@ from ..services.candidate_service import (
     reject_candidate,
     undo_candidate,
 )
-from ..services.author_merge_service import merge_authors
 from ..services.merge_service import merge_tags
 from .helpers import MergeTestCase, bare_novel, make_novel
 from .test_candidate_finders import pair_row

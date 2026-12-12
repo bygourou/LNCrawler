@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Galactic Novels (galacticnovels.com) — English web novels (LitRPG, sci-fi).
 
 Stock Fictioneer site: stories at ``/story/<slug>/``, listing at ``/stories/``.
@@ -21,13 +20,15 @@ from lncrawl.templates.fictioneer import FictioneerTemplate
 logger = logging.getLogger(__name__)
 
 _SITE_NAMES = {"galactic novels"}
-_ALSO_KNOWN = re.compile(r"\balso known as\b", re.I)
+_ALSO_KNOWN = re.compile(r"\balso known as\b", re.IGNORECASE)
 _QUOTED = re.compile(r"[‘“'\"]([^’”'\"]+)[’”'\"]")
 # site promo the theme inserts at the top of some chapters, e.g. ch. 1 of
 # Monsters Are Coming: "[Latest news: …]". Not part of the story text.
-_SITE_NOTICE = re.compile(r"^\[latest news:", re.I)
+_SITE_NOTICE = re.compile(r"^\[latest news:", re.IGNORECASE)
 # site boilerplate appended to the blurb: release schedule and Patreon reminder
-_SITE_BLURB_NOTE = re.compile(r"^(release schedule|reminder|update schedule):", re.I)
+_SITE_BLURB_NOTE = re.compile(
+    r"^(release schedule|reminder|update schedule):", re.IGNORECASE
+)
 _DASHES = re.compile(r"^[—–\-\s]*$")
 
 

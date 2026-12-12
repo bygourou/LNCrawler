@@ -9,13 +9,13 @@ import logging
 import math
 import re
 import time
+from collections.abc import Callable
 from concurrent.futures import (
     FIRST_COMPLETED,
     ThreadPoolExecutor,
     wait,
 )
 from difflib import SequenceMatcher
-from typing import Callable, Dict, List, Optional
 
 from ..constants import _env_int
 from ..models import SearchResult
@@ -45,7 +45,7 @@ def _source_label(crawler_type) -> str:
     return getattr(crawler_type, "source_name", "") or crawler_type.__name__
 
 
-def _clean_cover(cover) -> Optional[str]:
+def _clean_cover(cover) -> str | None:
     cover = str(cover or "").strip()
     return cover if cover.startswith(("http://", "https://")) else None
 
@@ -53,8 +53,8 @@ def _clean_cover(cover) -> Optional[str]:
 def _search_one(
     crawler_type,
     query: str,
-    timings: Dict[type, float],
-) -> List[dict]:
+    timings: dict[type, float],
+) -> list[dict]:
     started = time.monotonic()
     crawler = None
     try:
@@ -65,7 +65,7 @@ def _search_one(
         crawler.initialize()
         results = crawler.search_novel(query) or []
         # Many sources (especially ports) return plain dicts; normalize.
-        out: List[dict] = []
+        out: list[dict] = []
         for item in results:
             r = item if isinstance(item, SearchResult) else SearchResult(**item)
             if r.url:
@@ -92,9 +92,9 @@ def _search_one(
                 pass
 
 
-def rank_results(query: str, raw: List[dict]) -> List[dict]:
+def rank_results(query: str, raw: list[dict]) -> list[dict]:
     # Group by normalized title, rank against the query.
-    groups: Dict[str, dict] = {}
+    groups: dict[str, dict] = {}
     for item in raw:
         key = _normalize(item["title"])
         if not key:
@@ -122,20 +122,20 @@ def rank_results(query: str, raw: List[dict]) -> List[dict]:
 
 def run_search(
     query: str,
-    on_progress: Optional[Callable[[int, int], None]] = None,
-    on_results: Optional[Callable[[List[dict]], None]] = None,
-    should_stop: Optional[Callable[[], bool]] = None,
-) -> List[dict]:
+    on_progress: Callable[[int, int], None] | None = None,
+    on_results: Callable[[list[dict]], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
+) -> list[dict]:
     started = time.monotonic()
     deadline = started + SEARCH_TIMEOUT
     crawlers = get_search_crawlers()
     total = len(crawlers)
     quorum_count = math.ceil(QUORUM * total)
-    raw: List[dict] = []
-    timings: Dict[type, float] = {}
+    raw: list[dict] = []
+    timings: dict[type, float] = {}
     done = 0
     with_results = 0
-    grace_end: Optional[float] = None
+    grace_end: float | None = None
     reason = "all done"
 
     executor = ThreadPoolExecutor(

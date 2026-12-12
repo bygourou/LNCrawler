@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
-
 import json
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -50,7 +47,7 @@ _JUNK_SELECTOR = ", ".join(
 )
 
 
-def _names(items) -> List[str]:
+def _names(items) -> list[str]:
     """Extract stripped, non-empty ``name`` values from a list of dicts."""
     result = []
     for item in items or []:
@@ -84,7 +81,7 @@ class NovelBuddyCrawler(Crawler):
             raise ValueError(f"API returned an error for {path}")
         return data.get("data") or {}
 
-    def __clean_html(self, html: Optional[str]) -> str:
+    def __clean_html(self, html: str | None) -> str:
         if not html or not html.strip():
             return ""
         soup = BeautifulSoup(html, "html.parser")
@@ -122,7 +119,7 @@ class NovelBuddyCrawler(Crawler):
     # Search
     # ------------------------------------------------------------------ #
 
-    def search_novel(self, query) -> List[SearchResult]:
+    def search_novel(self, query) -> list[SearchResult]:
         query = (query or "").strip()[:200]
         if not query:
             return []
@@ -152,8 +149,8 @@ class NovelBuddyCrawler(Crawler):
     # Browse
     # ------------------------------------------------------------------ #
 
-    def __trending_items(self, wanted: int) -> List[dict]:
-        items: List[dict] = []
+    def __trending_items(self, wanted: int) -> list[dict]:
+        items: list[dict] = []
         for _ in range(MAX_API_PAGES):
             if len(items) >= wanted:
                 break
@@ -167,7 +164,7 @@ class NovelBuddyCrawler(Crawler):
                 break
         return items[:wanted]
 
-    def __browse_html(self, wanted: int) -> List[SearchResult]:
+    def __browse_html(self, wanted: int) -> list[SearchResult]:
         results = []
         for page in range(1, MAX_HTML_PAGES + 1):
             if len(results) >= wanted:
@@ -189,9 +186,9 @@ class NovelBuddyCrawler(Crawler):
                         break
         return results
 
-    def browse_novels(self, offset=0, limit=50) -> List[SearchResult]:
+    def browse_novels(self, offset=0, limit=50) -> list[SearchResult]:
         wanted = offset + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         try:
             results = [
                 self.__search_result(item)

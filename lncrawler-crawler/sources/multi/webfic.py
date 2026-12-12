@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
-import logging
 import json
+import logging
 import re
 
 from lncrawl.core.crawler import Crawler
@@ -200,7 +199,6 @@ class Webfic(Crawler):
                         cover=self.absolute_url(novel.get("cover")),
                     )
                 )
-            pass
         return results
 
     @staticmethod

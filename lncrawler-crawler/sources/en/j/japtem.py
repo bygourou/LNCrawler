@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Japtem (japtem.com) - WordPress, one post category = one novel.
 
 Built on ``WPCategoryTemplate`` (REST API ``/wp-json/wp/v2``): the catalog is
@@ -19,7 +18,6 @@ takedown notice is not listed or searched, and its chapters are not read.
 
 import logging
 import re
-from typing import List, Optional, Set, Tuple
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -32,10 +30,10 @@ logger = logging.getLogger(__name__)
 # number is kept.
 _VOL_TITLE_RE = re.compile(
     r"^(?:.{1,40}?:\s*)?volume\s*(?P<vol>\d+(?:\.\d+)?)\s*[,:\-–—]?\s*(?P<rest>chapter\s*\d+.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 _CHAPTER_TITLE_RE = re.compile(
-    r"^(?:.{1,40}?:\s*)?(?P<rest>chapter\s*\d+(?:\.\d+)?.*)$", re.I
+    r"^(?:.{1,40}?:\s*)?(?P<rest>chapter\s*\d+(?:\.\d+)?.*)$", re.IGNORECASE
 )
 
 # "Brought to you by X from Y", "This chapter is translated by X" ...
@@ -43,23 +41,25 @@ _CREDIT_RE = re.compile(
     r"^\s*(?:this chapter (?:was|is) )?(?P<role>brought to you by|translated by|edited by|"
     r"proof-?read by|made possible by)\s+(?P<name>.+)$"
     r"|^\s*(?P<role2>translators?|editors?)\s*:\s*(?P<name2>.+)$",
-    re.I,
+    re.IGNORECASE,
 )
-_EDITOR_ROLE_RE = re.compile(r"edit|proof", re.I)
+_EDITOR_ROLE_RE = re.compile(r"edit|proof", re.IGNORECASE)
 # Chapter heading repeated as the first line of the body.
-_HEAD_RE = re.compile(r"^(?:chapter|volume)\s*\d+(?:\.\d+)?\b.{0,150}$", re.I)
-_LINK_RE = re.compile(r"https?://|www\.|\b(?:patreon|ko-?fi|discord|paypal)\b", re.I)
+_HEAD_RE = re.compile(r"^(?:chapter|volume)\s*\d+(?:\.\d+)?\b.{0,150}$", re.IGNORECASE)
+_LINK_RE = re.compile(
+    r"https?://|www\.|\b(?:patreon|ko-?fi|discord|paypal)\b", re.IGNORECASE
+)
 _SIGNOFF_RE = re.compile(
     r"^\s*(?:sincerely|yours truly|your host|until next time|bringing you the latest|"
     r"thanks for reading|read (?:at|on)\b|find (?:us|the original)\b|follow us\b|"
     r"support (?:us|the translators?)\b)",
-    re.I,
+    re.IGNORECASE,
 )
-_SITE_CREDIT_RE = re.compile(r"translat|group|team|staff|host|sincerely", re.I)
-_SITE_VOICE_RE = re.compile(r"\b(?:our|we)\b", re.I)
+_SITE_CREDIT_RE = re.compile(r"translat|group|team|staff|host|sincerely", re.IGNORECASE)
+_SITE_VOICE_RE = re.compile(r"\b(?:our|we)\b", re.IGNORECASE)
 # Previous/next links that the theme prints as text.
 _NAV_RE = re.compile(
-    r"^\s*(?:<<|«)?\s*(?:previous|prev|next)\b.*\b(?:chapter|>>|»)", re.I
+    r"^\s*(?:<<|«)?\s*(?:previous|prev|next)\b.*\b(?:chapter|>>|»)", re.IGNORECASE
 )
 # Language tags in the category name: "[CN] X", "[X / KR] Y".
 _LANG_TAG_RE = re.compile(r"^\s*\[(?:[A-Z]{1,3}(?:\s*/\s*[A-Z]{1,3})*)\]\s*")
@@ -67,13 +67,13 @@ _MAX_WATERMARK_LEN = 300
 _MAX_HEAD_LEN = 160
 _MAX_CREDIT_NAME = 80
 # WordPress's default archive text: "Posts about X written by Y" is not a synopsis.
-_POSTS_ABOUT_RE = re.compile(r"^\s*posts about\b", re.I)
+_POSTS_ABOUT_RE = re.compile(r"^\s*posts about\b", re.IGNORECASE)
 # A post whose body is only a takedown notice, e.g. "... removed as requested by X".
-_REMOVAL_RE = re.compile(r"\bremoved as requested by\b", re.I)
+_REMOVAL_RE = re.compile(r"\bremoved as requested by\b", re.IGNORECASE)
 _MAX_REMOVAL_LEN = 300
 # The novel's ToC page: "Written by: Name" (the name is the rest of that text node).
-_WRITTEN_BY_RE = re.compile(r"^\s*written by:\s*(?P<name>.+?)\s*$", re.I)
-_WRITTEN_BY_TEXT_RE = re.compile(r"^\s*written by:", re.I)
+_WRITTEN_BY_RE = re.compile(r"^\s*written by:\s*(?P<name>.+?)\s*$", re.IGNORECASE)
+_WRITTEN_BY_TEXT_RE = re.compile(r"^\s*written by:", re.IGNORECASE)
 _MAX_AUTHOR_LEN = 80
 
 
@@ -117,7 +117,7 @@ class JapTemCrawler(WPCategoryTemplate):
             # that page this novel's own ToC, not a category page or another ToC.
             self.last_soup = toc
 
-    def _toc_soup(self, title: Optional[str] = None):
+    def _toc_soup(self, title: str | None = None):
         """The ToC page of a novel: the /projects/ entry whose heading is its title."""
         want = _norm_title(self.novel_title if title is None else title)
         if not want:
@@ -142,7 +142,7 @@ class JapTemCrawler(WPCategoryTemplate):
                 return soup
         return None
 
-    def _is_removed(self, title: Optional[str] = None) -> bool:
+    def _is_removed(self, title: str | None = None) -> bool:
         """True when the novel's ToC carries a takedown notice (rights holder's request)."""
         toc = self._toc_soup(title)
         if toc is None:
@@ -172,9 +172,9 @@ class JapTemCrawler(WPCategoryTemplate):
                 return m.group("name").strip()
         return ""
 
-    def _scan_posts(self, cat_id: int) -> Tuple[Set[int], int]:
+    def _scan_posts(self, cat_id: int) -> tuple[set[int], int]:
         """Post ids whose body is only a removal notice, and the count of readable posts."""
-        removed: Set[int] = set()
+        removed: set[int] = set()
         readable = 0
         for page in range(1, 51):
             data = self.get_json(
@@ -198,13 +198,13 @@ class JapTemCrawler(WPCategoryTemplate):
                 break
         return removed, readable
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         cats = self._categories(f"&search={quote_plus(query)}", 1)
         return [
             self._cat_result(c) for c in cats if not self._is_removed(c.get("name"))
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # A removed novel is not listed. A category whose posts are all removal
         # notices has no chapters: not listed either.
         listed = []
@@ -233,7 +233,7 @@ class JapTemCrawler(WPCategoryTemplate):
             ]
             for i, chapter in enumerate(self.chapters, 1):
                 chapter.id = i
-        volumes: List[int] = []
+        volumes: list[int] = []
         for chapter in self.chapters:
             title = (chapter.title or "").strip()
             m = _VOL_TITLE_RE.match(title)
@@ -314,7 +314,7 @@ class JapTemCrawler(WPCategoryTemplate):
         name = name.strip().rstrip(" .;,")
         # "Zen from Zen Translations": the group is what follows "from".
         if " from " in name.lower():
-            name = re.split(r"\s+from\s+", name, flags=re.I)[-1].strip()
+            name = re.split(r"\s+from\s+", name, flags=re.IGNORECASE)[-1].strip()
         if not name or len(name) > _MAX_CREDIT_NAME:
             return
         attr = "editors" if _EDITOR_ROLE_RE.search(role) else "translators"
@@ -326,7 +326,7 @@ class JapTemCrawler(WPCategoryTemplate):
             names.append(name)
 
 
-def _as_int(value: str) -> Optional[int]:
+def _as_int(value: str) -> int | None:
     try:
         return int(float(value))
     except TypeError, ValueError:

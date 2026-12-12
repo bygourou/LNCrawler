@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Pen and Paper Translations (penandpapertranslations.com), WordPress (gourmetto).
 
 One WordPress category per novel, posts are chapters (REST API). The category
@@ -11,7 +10,6 @@ is trimmed. Body: ``.entry-content`` of the post via the REST API.
 
 import logging
 import re
-from typing import List, Optional
 
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
@@ -19,19 +17,19 @@ logger = logging.getLogger(__name__)
 
 _STOP_WORDS = {"the", "a", "an", "of", "in", "to", "with", "is", "im", "my", "and"}
 _STOP_BLURB = re.compile(
-    r"^\s*translator notes?\s*[:：]?\s*$|^.{0,120}\bchapter\s*\d+\s*$", re.I
+    r"^\s*translator notes?\s*[:：]?\s*$|^.{0,120}\bchapter\s*\d+\s*$", re.IGNORECASE
 )
-_CHAPTER_TITLE = re.compile(r"(chapter\s*\d+(?:\.\d+)?)\s*$", re.I)
+_CHAPTER_TITLE = re.compile(r"(chapter\s*\d+(?:\.\d+)?)\s*$", re.IGNORECASE)
 # Ko-fi / Patreon begging lines and prev/next nav that some posts carry.
 _WATERMARK = re.compile(
     r"(?:support|buy|join|follow)\b.{0,40}\b(?:ko-?fi|patreon)|ko-?fi\.com|patreon\.com"
     r"|enjoying the story\?|start reading"
     r"|^\s*(?:←|→|«|»)?\s*(?:previous|next)(?: chapter)?\s*(?:←|→|«|»)?\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
-def _tokens(slug: str) -> List[str]:
+def _tokens(slug: str) -> list[str]:
     return [t for t in slug.lower().split("-") if t and t not in _STOP_WORDS]
 
 
@@ -40,7 +38,7 @@ def _chapter_title(title: str) -> str:
     m = _CHAPTER_TITLE.search(title)
     if not m:
         return title
-    return re.sub(r"^chapter", "Chapter", m.group(1), flags=re.I)
+    return re.sub(r"^chapter", "Chapter", m.group(1), flags=re.IGNORECASE)
 
 
 class PenAndPaperTranslationsCrawler(WPCategoryTemplate):
@@ -56,7 +54,7 @@ class PenAndPaperTranslationsCrawler(WPCategoryTemplate):
         for chapter in self.chapters:
             chapter.title = _chapter_title(chapter.title or "")
 
-    def _novel_page_url(self, cat: dict) -> Optional[str]:
+    def _novel_page_url(self, cat: dict) -> str | None:
         want = _tokens(cat.get("slug", ""))
         if not want:
             return None

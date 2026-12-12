@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """BLReads (blreads.tech) - Fictioneer theme.
 
 Default Fictioneer layout (``/stories/``). Browse comes from the template.
@@ -16,11 +15,11 @@ _PREFIX = re.compile(
     r"^(?:translated_)|^[A-Za-z]{2,6}\s*[–—-]\s*(?=Chapter)|^[A-Za-z]{2,6}\s+(?=Chapter\s*\d)"
 )
 _RATING = re.compile(r"^\d(?:\.\d)?/5\b")
-_RATE_PROMPT = re.compile(r"^Rate this Story\b", re.I)
+_RATE_PROMPT = re.compile(r"^Rate this Story\b", re.IGNORECASE)
 _CODE_SUFFIX = re.compile(r"\s+(?:C\d{3}|Ch\.\s*\d+)$")
 _norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
 _DATE = re.compile(r"^[A-Z][a-z]+ \d{1,2}, \d{4}")
-_WATERMARK = re.compile(r"^This site\b.*\bPermanent domain:", re.I)
+_WATERMARK = re.compile(r"^This site\b.*\bPermanent domain:", re.IGNORECASE)
 
 
 class BLReadsCrawler(FictioneerTemplate):

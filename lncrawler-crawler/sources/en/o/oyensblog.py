@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Oyen's Blog (oyensblog.com): English translations of BL and romance web novels.
 
 Blogger; one novel = one label, but the label list also holds genre and event
@@ -20,7 +19,6 @@ full text). ``is_adult`` is set when a novel's posts carry an adult-content labe
 import logging
 import re
 from collections import Counter
-from typing import Dict, List, Optional
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -47,7 +45,7 @@ _STATUS = {
 _SEPARATOR_RE = re.compile(r"[\s\-–—_*~=]{2,}|\*\*")
 # Content-warning labels on posts ("Rape" is one on the live site).
 _ADULT_LABEL_RE = re.compile(
-    r"^(?:rape|r-?18\+?|smut|mature|nsfw|adult|explicit|18\+)$", re.I
+    r"^(?:rape|r-?18\+?|smut|mature|nsfw|adult|explicit|18\+)$", re.IGNORECASE
 )
 
 
@@ -57,7 +55,7 @@ def _norm(text: str) -> str:
 
 _PREFIX_RE = re.compile(
     r"^[^:]{1,160}:\s+(?=(?:Chapter|Extra|Bonus|Prologue|Epilogue|Side Story|Special)\b)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -72,7 +70,7 @@ class OyensBlogCrawler(BloggerLabelTemplate):
         r"|Wuxia|Martial Arts|Gender Bender|Soul Swap|Slice of Life"
         r"|Online Game|Online Games|Online Dating|Streaming|Light Novel|Translated Novel"
         r"|Novel Terjemahan|Game|Anime|Review|Diary|Event|Food Review|Game Review)$",
-        re.I,
+        re.IGNORECASE,
     )
     require_novel_page = True
     body_selector = "div.post-body.entry-content"
@@ -87,11 +85,11 @@ class OyensBlogCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         """One label per novel page: several labels (genre aliases, short codes)
         can point at the same novel. The label named like the page wins."""
-        by_slug: Dict[str, str] = {}
-        order: List[str] = []
+        by_slug: dict[str, str] = {}
+        order: list[str] = []
         for label in super().list_labels():
             slug = self.novel_page_slug(label)
             if slug is None:
@@ -103,7 +101,7 @@ class OyensBlogCrawler(BloggerLabelTemplate):
                 by_slug[slug] = label
         return [by_slug[s] for s in order]
 
-    def novel_page_slug(self, label: str, entries=None) -> Optional[str]:
+    def novel_page_slug(self, label: str, entries=None) -> str | None:
         """The label's posts must link a novel page (template rule). Among the
         pages, one whose title equals the label wins over the most-linked page,
         which can be a related novel (cross-links between chapters)."""
@@ -118,10 +116,10 @@ class OyensBlogCrawler(BloggerLabelTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def _label_entries(self, label: str) -> List[dict]:
+    def _label_entries(self, label: str) -> list[dict]:
         """Feed walk: Blogger caps pages at about 50 entries, so step by the
         number actually returned and stop on a page with nothing new."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         seen = set()
         total = None
         start = 1
@@ -231,7 +229,7 @@ class OyensBlogCrawler(BloggerLabelTemplate):
         ]
         self._parse_toc(lines)
 
-    def _parse_toc(self, lines: List[str]) -> None:
+    def _parse_toc(self, lines: list[str]) -> None:
         for line in lines:
             m = re.match(r"^TITLE\s*:\s*(.+)$", line)
             if m:
@@ -239,24 +237,27 @@ class OyensBlogCrawler(BloggerLabelTemplate):
                 if title:
                     self.novel_title = title
             m = re.match(
-                r"^CHAPTER\s*:.*\((Completed|Ongoing|Hiatus|On Hiatus)\)", line, re.I
+                r"^CHAPTER\s*:.*\((Completed|Ongoing|Hiatus|On Hiatus)\)",
+                line,
+                re.IGNORECASE,
             )
             if m:
                 key = m.group(1).lower().replace("on ", "")
                 self.status = _STATUS.get(key, NovelStatus.unknown)
-            if re.fullmatch(r"jjwxc", line, re.I):
+            if re.fullmatch(r"jjwxc", line, re.IGNORECASE):
                 self.original_publisher = "jjwxc"
 
         # Synopsis: the lines after the header block (TITLE/CHAPTER/SCHEDULE,
         # Raw source, links, dashes) up to the chapter list.
         header = re.compile(
             r"^(TITLE|CHAPTER|SCHEDULE|Raw)\s*:|^[-–—]{5,}$|^\($|^\)$|^here$|^jjwxc$|^Novel\s?update|^Raw link$",
-            re.I,
+            re.IGNORECASE,
         )
         stop = re.compile(
-            r"^(Table of Content|Chapter\s+\d|Extra\s+\d|-?Bonus|Prologue)", re.I
+            r"^(Table of Content|Chapter\s+\d|Extra\s+\d|-?Bonus|Prologue)",
+            re.IGNORECASE,
         )
-        out: List[str] = []
+        out: list[str] = []
         started = False
         for line in lines:
             if not started:

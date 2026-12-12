@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Ocean Tales (oceanstale.com) - WordPress, jormuntl theme, CPTs ``webnovel`` and ``chapter``.
 
 - Hosted behind an hcdn passive JS challenge: every request goes through
@@ -15,7 +14,6 @@
 
 import re
 from html import unescape
-from typing import List, Tuple
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -23,7 +21,7 @@ from lncrawl.models import Chapter
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
 from lncrawl.templates.wp_webnovel import WPWebnovelTemplate
 
-_ITEM_RE = re.compile(r"<item>(.*?)</item>", re.S)
+_ITEM_RE = re.compile(r"<item>(.*?)</item>", re.DOTALL)
 
 
 class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
@@ -56,9 +54,9 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
         if not self.chapters:
             raise LNException("No chapters in the novel feed")
 
-    def _feed_items(self, slug: str) -> List[Tuple[str, str]]:
+    def _feed_items(self, slug: str) -> list[tuple[str, str]]:
         """(url, title) of every chapter, oldest first, from the paged novel feed."""
-        items: List[Tuple[str, str]] = []
+        items: list[tuple[str, str]] = []
         seen = set()
         for page in range(1, 41):  # 50 chapters per feed page
             url = f"{self.novel_url.rstrip('/')}/feed/" + (
@@ -70,8 +68,8 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
                 break  # a page past the end answers 404
             found = 0
             for block in _ITEM_RE.findall(xml):
-                link = re.search(r"<link>\s*(.*?)\s*</link>", block, re.S)
-                title = re.search(r"<title>\s*(.*?)\s*</title>", block, re.S)
+                link = re.search(r"<link>\s*(.*?)\s*</link>", block, re.DOTALL)
+                title = re.search(r"<title>\s*(.*?)\s*</title>", block, re.DOTALL)
                 if not link or link.group(1) in seen:
                     continue
                 seen.add(link.group(1))

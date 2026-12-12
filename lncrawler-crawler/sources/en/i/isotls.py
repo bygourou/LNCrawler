@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import SearchResult
 
@@ -72,8 +72,7 @@ class IsotlsCrawler(Crawler):
             chap_id = len(self.chapters) + 1
             title = a.text.strip()
             prefix = f"{self.novel_title} - "
-            if title.startswith(prefix):
-                title = title[len(prefix) :]
+            title = title.removeprefix(prefix)
             self.chapters.append(
                 {
                     "id": chap_id,

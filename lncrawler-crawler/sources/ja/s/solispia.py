@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """solispia.com / pink.solispia.com — Solispia, a Japanese free web novel site.
 
 Novel pages live at ``/title/{id}`` and episodes at ``/novel/{id}``.  The R18
@@ -9,7 +8,6 @@ scraper passes the Cloudflare proxy without a challenge.
 """
 
 import logging
-from typing import List, Optional
 from urllib.parse import urlparse
 
 from bs4 import Tag
@@ -51,7 +49,7 @@ class SolispiaCrawler(Crawler):
         logger.info("Passed Solispia R18 age gate")
         return self.get_soup(self.novel_url)
 
-    def _parse_card(self, card: Tag, page_url: str) -> Optional[SearchResult]:
+    def _parse_card(self, card: Tag, page_url: str) -> SearchResult | None:
         link = card.select_one("a.green-underline") or card.select_one(
             'a[href*="/title/"]'
         )
@@ -75,7 +73,7 @@ class SolispiaCrawler(Crawler):
             cover=self.image_url(cover),
         )
 
-    def _collect(self, soup, page_url: str) -> List[SearchResult]:
+    def _collect(self, soup, page_url: str) -> list[SearchResult]:
         items = []
         for card in soup.select(".novel-content"):
             item = self._parse_card(card, page_url)
@@ -85,7 +83,7 @@ class SolispiaCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -102,7 +100,7 @@ class SolispiaCrawler(Crawler):
             results.append(item)
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = []
         seen = set()
         page = 1

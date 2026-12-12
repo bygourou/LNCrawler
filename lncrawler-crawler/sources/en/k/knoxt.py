@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """KnoxT - Novel and Translations (knoxt.space).
 
 WordPress site on the MangaStream theme. Search, novel pages and chapter

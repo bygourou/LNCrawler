@@ -67,8 +67,8 @@ from .folder_guard import ACTIVE_CRAWL_STATUSES
 
 ensure_crawler_on_path()
 
-from lncrawl.core.fingerprint import fingerprint, to_signed  # noqa: E402
-from lncrawl.utils.words import count_words  # noqa: E402
+from lncrawl.core.fingerprint import fingerprint, to_signed
+from lncrawl.utils.words import count_words
 
 logger = logging.getLogger("lncrawler_api")
 

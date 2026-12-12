@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Akatsuki Translations (akatsukitranslations.com): WordPress, one category per novel.
 
 Category names are short codes (``Dash``, ``Econ``). The title, author, synopsis and
@@ -7,7 +6,6 @@ include the category's first or last post. Categories with no novel page keep th
 """
 
 import re
-from typing import Dict, List, Optional
 
 from lncrawl.models import SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -26,11 +24,11 @@ class AkatsukiCrawler(WPCategoryTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._pages: Optional[List[dict]] = None
-        self._by_cat: Dict[int, Optional[dict]] = {}
-        self._catalog: Optional[List[SearchResult]] = None
+        self._pages: list[dict] | None = None
+        self._by_cat: dict[int, dict | None] = {}
+        self._catalog: list[SearchResult] | None = None
 
-    def _novel_pages(self) -> List[dict]:
+    def _novel_pages(self) -> list[dict]:
         if self._pages is None:
             data = self.get_json(
                 f"{self.api}pages?per_page=100&_fields=slug,title,content.rendered"
@@ -38,7 +36,7 @@ class AkatsukiCrawler(WPCategoryTemplate):
             self._pages = [p for p in data or [] if _slugs(p)]
         return self._pages
 
-    def _novel_page(self, cat_id: int) -> Optional[dict]:
+    def _novel_page(self, cat_id: int) -> dict | None:
         if cat_id not in self._by_cat:
             found = None
             for order in ("asc", "desc"):
@@ -63,17 +61,17 @@ class AkatsukiCrawler(WPCategoryTemplate):
             cat["name"] = page["title"]["rendered"]
         return cat
 
-    def _results(self) -> List[SearchResult]:
+    def _results(self) -> list[SearchResult]:
         if self._catalog is None:
             cats = [self._named(c) for c in self._categories("", 1)]
             self._catalog = [self._cat_result(c) for c in cats]
         return self._catalog
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [r for r in self._results() if q in r.title.lower()][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._results()[offset : offset + limit]
 
     def novel_category(self) -> dict:

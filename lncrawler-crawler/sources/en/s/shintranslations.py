@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Shin Translations (shintranslations.com) — English translations, Fictioneer theme.
 
 Hierarchy: the series index ``/series/`` (paged ``/series/page/N/``) lists
@@ -20,7 +19,6 @@ The Jetpack subscribe footer that ends synopses and chapter bodies is removed.
 
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -33,7 +31,9 @@ _MAX_INDEX_PAGES = 50
 _LOCKED_ROW = re.compile(r"(^|\s)_(password|premium|private)(\s|$)")
 _UNRELEASED_ROW = re.compile(r"(^|\s)_(scheduled|future|draft)(\s|$)")
 # the value sits on the line after "Author:" (get_text("\n")); at most one break, never a next label
-_AUTHOR_LINE = re.compile(r"^[ \t]*Author:[ \t]*\n?[ \t]*(?![\w ]+:)(.+?)[ \t]*$", re.M)
+_AUTHOR_LINE = re.compile(
+    r"^[ \t]*Author:[ \t]*\n?[ \t]*(?![\w ]+:)(.+?)[ \t]*$", re.MULTILINE
+)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -43,7 +43,7 @@ _STATUS = {
     "cancelled": NovelStatus.cancelled,
 }
 _ADULT_RATINGS = {"adult", "mature"}
-_VOL_NUM = re.compile(r"\bvol(?:ume)?\.?\s*(\d+)", re.I)
+_VOL_NUM = re.compile(r"\bvol(?:ume)?\.?\s*(\d+)", re.IGNORECASE)
 
 
 class ShinTranslationsCrawler(FictioneerTemplate):
@@ -62,12 +62,12 @@ class ShinTranslationsCrawler(FictioneerTemplate):
 
     # -- series index -------------------------------------------------- #
 
-    _series_index: Optional[List[SearchResult]] = None
+    _series_index: list[SearchResult] | None = None
 
-    def _index_series(self) -> List[SearchResult]:
+    def _index_series(self) -> list[SearchResult]:
         if self._series_index is not None:
             return self._series_index
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         seen = set()
         for page in range(1, _MAX_INDEX_PAGES + 1):
             url = f"{self.home_url}series/" + (f"page/{page}/" if page > 1 else "")
@@ -91,11 +91,11 @@ class ShinTranslationsCrawler(FictioneerTemplate):
             self._series_index = out
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [r for r in self._index_series() if q in r.title.lower()][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._index_series()[offset : offset + limit]
 
     # -- series ------------------------------------------------------- #

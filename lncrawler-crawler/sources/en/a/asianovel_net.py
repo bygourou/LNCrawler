@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 import logging
-from typing import Generator
+from collections.abc import Generator
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -22,7 +21,7 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             ["div.asian-ads-top-content", "div.asian-ads-bottom-content"]
         )
 
-    def select_search_items(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items(self, query: str) -> Generator[Tag]:
         params = {"s": query, "post_type": "fcn_story"}
         soup = self.post_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select("ul#search-result-list > li")
@@ -90,11 +89,11 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         href = tag.get("href")
         return self.absolute_url(href)
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         for a in soup.select("div.story__identity div.story__identity-meta a.author"):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         for a in soup.select("div.novel-container div#edit-genre a[href*='/genre/']"):
             yield a.text.strip()
 
@@ -106,7 +105,7 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             related.extract()
         return tag.text.strip()
 
-    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag, None, None]:
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
         yield from soup.select("section.story__chapters li > a")
 
     def parse_chapter_item(self, tag: Tag, id: int) -> Chapter:

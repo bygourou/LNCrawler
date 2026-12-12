@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """moonlittranslates.wordpress.com (Moonlit Translations) - human translations of Chinese BL novels.
 
 WordPress.com blog. Each novel is a post category and its chapters are the posts
@@ -17,7 +16,6 @@ rows and the "Table of Contents" list removed.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from bs4 import Tag
@@ -30,23 +28,23 @@ logger = logging.getLogger(__name__)
 _FIELD_NAMES = r"Title|English Title|Original Title|Author|Chapters|Translator|Status|Original raws? link|Raws? Link"
 _FIELD_RE = re.compile(
     rf"({_FIELD_NAMES})\s*:\s*(.*?)(?=\s(?:{_FIELD_NAMES}|Synopsis)\s*:|\sSynopsis\b|$)",
-    re.I,
+    re.IGNORECASE,
 )
-_LABEL_LINE_RE = re.compile(rf"^(?:{_FIELD_NAMES}|Synopsis)\b", re.I)
+_LABEL_LINE_RE = re.compile(rf"^(?:{_FIELD_NAMES}|Synopsis)\b", re.IGNORECASE)
 # Button rows between chapters: "← Previous Chapter Next Chapter →"
 _NAV_RE = re.compile(
-    r"^(?:[←→«»\s|]|previous|next|chapter|toc|table of contents)+$", re.I
+    r"^(?:[←→«»\s|]|previous|next|chapter|toc|table of contents)+$", re.IGNORECASE
 )
-_TOC_HEAD_RE = re.compile(r"table of contents", re.I)
+_TOC_HEAD_RE = re.compile(r"table of contents", re.IGNORECASE)
 # Translator credit and support appeals (short paragraphs only)
 _CREDIT_RE = re.compile(
     r"^Translated by Moonlit Translates$|Ko-?fi|early access chapters|Each tip helps keep this cozy translation corner",
-    re.I,
+    re.IGNORECASE,
 )
-_CHAPTER_NO = re.compile(r"Chapter\s+(\d+(?:\.\d+)*)", re.I)
+_CHAPTER_NO = re.compile(r"Chapter\s+(\d+(?:\.\d+)*)", re.IGNORECASE)
 # Post tags kept as novel tags (the other tags are site-wide: fiction, novel, translations...)
 _NOVEL_TAGS = {"bl", "danmei", "romance"}
-_TOC_COUNT_RE = re.compile(r"(\d+) Chapters? \+ (\d+) Extras?", re.I)
+_TOC_COUNT_RE = re.compile(r"(\d+) Chapters? \+ (\d+) Extras?", re.IGNORECASE)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -132,7 +130,7 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
             )
             self.novel_tags = [t["name"] for t in tags if t.get("slug") in _NOVEL_TAGS]
 
-    def _parse_labels(self, lines: List[str]) -> None:
+    def _parse_labels(self, lines: list[str]) -> None:
         flat = " ".join(lines)
         fields = {}
         for m in _FIELD_RE.finditer(flat):
@@ -146,7 +144,7 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
         if status:
             self.status = status
         # "Title: <name> / <name>" and the English / original title lines
-        titles: List[str] = []
+        titles: list[str] = []
         for key in ("title", "english title", "original title"):
             titles += [t.strip() for t in fields.get(key, "").split(" / ")]
         own = self.novel_title.lower()
@@ -159,7 +157,7 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
             (i for i, x in enumerate(lines) if re.search(r"\bSynopsis\b", x)), None
         )
         if start is not None:
-            synopsis: List[str] = []
+            synopsis: list[str] = []
             first = re.split(r"Synopsis", lines[start], maxsplit=1)[-1].strip()
             if first:
                 synopsis.append(first)
@@ -188,7 +186,9 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
                 num
                 and len(text) < 120
                 and re.match(
-                    rf"Chapter\s+{re.escape(num.group(1))}(?![\d.])", text, re.I
+                    rf"Chapter\s+{re.escape(num.group(1))}(?![\d.])",
+                    text,
+                    re.IGNORECASE,
                 )
             ):
                 p.extract()

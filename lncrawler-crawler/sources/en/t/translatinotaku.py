@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """TranslatinOtaku (translatinotaku.net) — human/team translations of Korean and
 Chinese webnovels.
 

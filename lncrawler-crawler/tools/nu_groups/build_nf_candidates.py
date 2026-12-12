@@ -2,7 +2,11 @@
 # Same host rules as build_candidates.py: platform subdomains kept, platform roots dropped,
 # domains already in lncrawler-crawler/sources dropped. Liveness and novel/manga judgement
 # are left to the coordinator's triage; manga_hint is only a note.
-import csv, json, os, re, glob
+import csv
+import glob
+import json
+import os
+import re
 from urllib.parse import urlsplit
 
 O = os.path.expanduser("~/.cache/nu-groups")

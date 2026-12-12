@@ -10,13 +10,13 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.constants import SOURCES_DIR  # noqa: E402
-from lncrawl.core import downloader  # noqa: E402
-from lncrawl.core.body_migrations import drop_matching, sub_text  # noqa: E402
-from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.core.sources import _apply_module, _import_module_from_path  # noqa: E402
-from lncrawl.models.chapter import Chapter  # noqa: E402
-from lncrawl.utils.words import count_words  # noqa: E402
+from lncrawl.constants import SOURCES_DIR
+from lncrawl.core import downloader
+from lncrawl.core.body_migrations import drop_matching, sub_text
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.sources import _apply_module, _import_module_from_path
+from lncrawl.models.chapter import Chapter
+from lncrawl.utils.words import count_words
 
 URL = "http://migrate.invalid/novel/chapter-1"
 

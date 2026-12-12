@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """itslovetranslation.blogspot.com: Blogger translation blog, built on BloggerLabelTemplate.
 
 One novel is one label: ``Novel: <title>`` or ``NL Novel: <title>``. Other labels
@@ -11,7 +10,7 @@ import re
 from lncrawl.core import body_migrations as bm
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
-_NOVEL_LABEL = re.compile(r"^(?:NL\s+)?Novel:\s*", re.I)
+_NOVEL_LABEL = re.compile(r"^(?:NL\s+)?Novel:\s*", re.IGNORECASE)
 
 
 class ItsLoveTranslationCrawler(BloggerLabelTemplate):
@@ -21,7 +20,8 @@ class ItsLoveTranslationCrawler(BloggerLabelTemplate):
     version = 2
     body_migrations = {2: "_migrate_v2"}
     skip_title_re = re.compile(
-        r"^\s*(announcement|notice|index|table of contents)\b|\bsummary\s*$", re.I
+        r"^\s*(announcement|notice|index|table of contents)\b|\bsummary\s*$",
+        re.IGNORECASE,
     )
 
     def initialize(self):
@@ -44,7 +44,9 @@ class ItsLoveTranslationCrawler(BloggerLabelTemplate):
         """Drop the "<novel title> by <author>" block at the start of a chapter body."""
         if not self.novel_title:
             return body
-        pattern = re.compile(rf"^{re.escape(self.novel_title)}\s+by\s+\S", re.I)
+        pattern = re.compile(
+            rf"^{re.escape(self.novel_title)}\s+by\s+\S", re.IGNORECASE
+        )
         soup = bm.parse(body)
         for tag in soup.find_all(recursive=False):
             text = bm.block_text(tag)

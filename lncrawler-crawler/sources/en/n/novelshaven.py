@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novel Shaven (novelshaven.com): Vinext (Next.js) front end, per-novel paywall.
 
 - Catalog: /series?page=N, 31 cards a page. Slug from the card link, title from the
@@ -13,7 +12,6 @@
 import html
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -50,9 +48,9 @@ class NovelShavenCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _cards(self, page: int) -> List[SearchResult]:
+    def _cards(self, page: int) -> list[SearchResult]:
         text = self.get_response(f"{_SITE}/series?page={page}").text
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         for m in re.finditer(r'href="/series/([a-z0-9-]+)"', text):
             slug = m.group(1)
             if slug in _RESERVED:
@@ -74,7 +72,7 @@ class NovelShavenCrawler(Crawler):
             )
         return out
 
-    def _catalog(self, limit: int = 0) -> List[SearchResult]:
+    def _catalog(self, limit: int = 0) -> list[SearchResult]:
         seen = {}
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             fresh = [r for r in self._cards(page) if r.url not in seen]
@@ -86,14 +84,14 @@ class NovelShavenCrawler(Crawler):
                 break
         return list(seen.values())
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
         hits = [r for r in self._catalog() if q in r.title.lower()]
         return hits[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog(limit=offset + limit)[offset : offset + limit]
 
     # ---- novel page --------------------------------------------------

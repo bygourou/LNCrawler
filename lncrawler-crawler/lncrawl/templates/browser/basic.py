@@ -1,7 +1,7 @@
 import hashlib
 import logging
 from abc import abstractmethod
-from typing import Generator, List, Optional
+from collections.abc import Generator
 
 from ...core.browser import Browser, By  # noqa: F401  (By re-exported for sources)
 from ...core.crawler import Crawler
@@ -28,9 +28,9 @@ class BasicBrowserTemplate(Crawler):
     def __init__(
         self,
         headless: bool = True,
-        timeout: Optional[int] = 120,
-        workers: Optional[int] = None,
-        parser: Optional[str] = None,
+        timeout: int | None = 120,
+        workers: int | None = None,
+        parser: str | None = None,
     ) -> None:
         self.timeout = timeout
         self.headless = headless
@@ -48,7 +48,7 @@ class BasicBrowserTemplate(Crawler):
         super().__del__()
 
     @property
-    def browser(self) -> "Browser":
+    def browser(self) -> Browser:
         """A Playwright based browser."""
         self.init_browser()
         return self._browser
@@ -122,7 +122,7 @@ class BasicBrowserTemplate(Crawler):
 
     # -- entrypoints --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         try:
             return list(self.search_novel_in_soup(query))
         except JobDeadlineExceeded:
@@ -152,8 +152,8 @@ class BasicBrowserTemplate(Crawler):
 
     def download_chapters(
         self,
-        chapters: List[Chapter],
-    ) -> Generator[Chapter, None, None]:
+        chapters: list[Chapter],
+    ) -> Generator[Chapter]:
         # Native backend first: it can batch chapters in parallel, but keep the
         # number of in-flight futures bounded so large novels do not pin every
         # completed body in memory.
@@ -268,12 +268,10 @@ class BasicBrowserTemplate(Crawler):
 
     # -- defaults ------------------------------------------------------ #
 
-    def search_novel_in_soup(self, query: str) -> Generator[SearchResult, None, None]:
+    def search_novel_in_soup(self, query: str) -> Generator[SearchResult]:
         raise FallbackToBrowser()
 
-    def search_novel_in_browser(
-        self, query: str
-    ) -> Generator[SearchResult, None, None]:
+    def search_novel_in_browser(self, query: str) -> Generator[SearchResult]:
         yield from ()
 
     def read_novel_info_in_soup(self) -> None:

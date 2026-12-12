@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """futiledevices.blog (Futile Devices) - Chinese BL fan translations.
 
 WordPress block theme. The home page embeds a JSON index (``script#fd-auto-projects-data``,
@@ -17,7 +16,6 @@ import html
 import json
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -57,7 +55,7 @@ class FutileDevicesCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _index(self) -> List[dict]:
+    def _index(self) -> list[dict]:
         if getattr(self, "_routes", None) is None:
             node = self.get_soup(self.home_url).select_one(
                 "script#fd-auto-projects-data"
@@ -72,8 +70,8 @@ class FutileDevicesCrawler(Crawler):
             self._routes = routes
         return self._routes
 
-    def _project_pages(self, known: set) -> List[dict]:
-        recs: List[dict] = []
+    def _project_pages(self, known: set) -> list[dict]:
+        recs: list[dict] = []
         for page in range(1, _MAX_PAGE_PAGES + 1):
             batch = self.get_json(
                 f"{self.home_url}wp-json/wp/v2/pages?per_page=100&page={page}&_fields=link,title"
@@ -114,7 +112,7 @@ class FutileDevicesCrawler(Crawler):
         )
         return SearchResult(title=r["name"], url=r["url"], info=info)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         hits = [
             r
@@ -123,7 +121,7 @@ class FutileDevicesCrawler(Crawler):
         ]
         return [self._result(r) for r in hits]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(r) for r in self._index()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:

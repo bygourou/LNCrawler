@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Noveo Stories (noveostories.com) - WordPress, one category per novel.
 
 Chapters are posts from the public REST API. Side stories, extras and seasons
@@ -14,7 +13,7 @@ novel categories. The category archive page carries none of it.
 import logging
 import re
 from html import unescape
-from typing import List, NamedTuple, Optional, Tuple
+from typing import NamedTuple
 from urllib.parse import quote_plus
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -34,7 +33,8 @@ _STATUS = {
 _ADULT_GENRES = {"adult", "mature"}
 # "Chapter 12", "Ch. 12.5", "Chapter 42 Part 2"
 _CHAPTER_RE = re.compile(
-    r"\b(?:chapter|ch\.?)\s*(\d+(?:\.\d+)?)(?:\s*(?:part|pt\.?)\s*(\d+))?", re.I
+    r"\b(?:chapter|ch\.?)\s*(\d+(?:\.\d+)?)(?:\s*(?:part|pt\.?)\s*(\d+))?",
+    re.IGNORECASE,
 )
 # "FHAW 05" and "Dh – 05": a short code, then the number and optional part
 _CODE_NUM_RE = re.compile(
@@ -46,10 +46,10 @@ _BARE_NUM_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*$")
 # Markers of a side arc: "Side Story 01", "Special ...", "Bonus ...", "SS 2 – CH 3", "Season 2"
 _SIDE_RE = re.compile(
     r"\b(?:side\s*story|special|bonus|extra|omake|season)\b|\bs{1,2}n?\s*\d+\b|\bsn\b",
-    re.I,
+    re.IGNORECASE,
 )
-_SEASON_CODE_RE = re.compile(r"\bs{1,2}n?\s*(\d+)\b", re.I)
-_ARC_NOISE_RE = re.compile(r"\b(?:chapter|chap|ch|part|pt)\b\.?", re.I)
+_SEASON_CODE_RE = re.compile(r"\bs{1,2}n?\s*(\d+)\b", re.IGNORECASE)
+_ARC_NOISE_RE = re.compile(r"\b(?:chapter|chap|ch|part|pt)\b\.?", re.IGNORECASE)
 # A site code in front of an arc name: "FWOEMETAPM Special Side Story", not "SS 1"
 _SITE_CODE_RE = re.compile(r"^\s*[A-Z][A-Z0-9]{1,9}(?=\s+[A-Za-z])\s*")
 _NUM_RE = re.compile(r"\d+(?:\.\d+)?")
@@ -73,7 +73,7 @@ class _Item(NamedTuple):
     title: str
     arc: str  # "" for the main story
     label: str  # arc name as written in the title
-    num: Optional[float]  # None when the title has no number
+    num: float | None  # None when the title has no number
     part: int
 
 
@@ -81,11 +81,11 @@ def _post_title(post: dict) -> str:
     return unescape((post.get("title") or {}).get("rendered", "")).strip()
 
 
-def _newest(post: dict) -> Tuple[str, int]:
+def _newest(post: dict) -> tuple[str, int]:
     return post.get("date") or "", post.get("id") or 0
 
 
-def _series(title: str) -> Tuple[str, str, Optional[float], int]:
+def _series(title: str) -> tuple[str, str, float | None, int]:
     """(arc key, arc label, number, part) of a cleaned title.
 
     A title with a side marker before its last number is in a side arc, numbered
@@ -96,7 +96,7 @@ def _series(title: str) -> Tuple[str, str, Optional[float], int]:
         marker = _SIDE_RE.search(title) or (
             None
             if _CHAPTER_RE.search(title)
-            else re.search(r"\bpart\s*\d", title, re.I)
+            else re.search(r"\bpart\s*\d", title, re.IGNORECASE)
         )
         if marker and marker.start() < nums[-1].start():
             prefix = _SITE_CODE_RE.sub("", title[: nums[-1].start()])
@@ -119,7 +119,7 @@ def _series(title: str) -> Tuple[str, str, Optional[float], int]:
     return "", "", None, 0
 
 
-def _sorted_in_slots(items: List[_Item]) -> List[_Item]:
+def _sorted_in_slots(items: list[_Item]) -> list[_Item]:
     """Numbered items sorted by (number, part, date); unnumbered keep their slot."""
     slots = [i for i, it in enumerate(items) if it.num is not None]
     ordered = sorted(
@@ -176,10 +176,10 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
     base_url = ["https://noveostories.com/"]
     language = "en"
     has_mtl = False
-    locked_body_re = re.compile(r"This chapter is locked\.", re.I)
+    locked_body_re = re.compile(r"This chapter is locked\.", re.IGNORECASE)
 
     @staticmethod
-    def _one_per_name(cats: List[dict]) -> List[dict]:
+    def _one_per_name(cats: list[dict]) -> list[dict]:
         """One category per normalised name: the one with most posts (listed in place)."""
         best = {}
         for c in cats:
@@ -192,17 +192,17 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         keep = {c["id"] for c in best.values()}
         return [c for c in cats if c["id"] in keep]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         cats = self._one_per_name(self._categories(f"&search={quote_plus(query)}", 1))
         return [self._cat_result(c) for c in cats][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         cats = self._one_per_name(
             self._categories("&orderby=count&order=desc", _MAX_PAGES)
         )
         return [self._cat_result(c) for c in cats][offset : offset + limit]
 
-    def _same_name_cats(self, cat: dict) -> List[dict]:
+    def _same_name_cats(self, cat: dict) -> list[dict]:
         """All categories holding this novel (a re-created category keeps the name)."""
         key = _name_key(cat.get("name", ""))
         found = self._categories(f"&search={quote_plus(unescape(cat['name']))}", 1)
@@ -219,7 +219,7 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         if cat.get("description"):
             self.novel_synopsis = cat["description"].strip()
 
-        posts: List[dict] = []
+        posts: list[dict] = []
         for sib in self._same_name_cats(cat):
             for page in range(1, _MAX_PAGES + 1):
                 data = self.get_json(
@@ -234,7 +234,7 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
 
         locked = 0
         seen = set()
-        items: List[_Item] = []
+        items: list[_Item] = []
         for p in posts:
             raw_title = _post_title(p)
             body = (p.get("content") or {}).get("rendered", "")
@@ -344,7 +344,7 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
             by = hero.select_one(".series-by")
             if by:
                 name = re.sub(
-                    r"^by\s+", "", by.get_text(" ", strip=True), flags=re.I
+                    r"^by\s+", "", by.get_text(" ", strip=True), flags=re.IGNORECASE
                 ).strip()
                 if name:
                     self.novel_author = name

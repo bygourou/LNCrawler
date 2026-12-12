@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Curspe (curspe.com) - WordPress, JormunTL theme, CPT ``webnovel`` and ``chapter``.
 
 - Catalog: ``wp-sitemap-posts-webnovel-1.xml`` lists every novel URL (about 70). Titles
@@ -131,7 +130,8 @@ class CurspeCrawler(Crawler):
         text = self.cleaner.extract_contents(body)
         # Drop the leading paragraph that repeats the chapter title (the downloader adds its own).
         key = lambda s: (
-            re.match(r"\s*(chapter\s+\d+|prologue|epilogue)", s, re.I) or [None]
+            re.match(r"\s*(chapter\s+\d+|prologue|epilogue)", s, re.IGNORECASE)
+            or [None]
         )[0]
         m = re.match(r"<p>(.*?)</p>", text)
         if (

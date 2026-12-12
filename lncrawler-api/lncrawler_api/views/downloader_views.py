@@ -1,16 +1,16 @@
 # Create your views here.
 
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
 import json
 from functools import wraps
 
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
-from ..services import DownloaderService
 from ..models import Job
+from ..services import DownloaderService
 
 
 def _current_user(request):

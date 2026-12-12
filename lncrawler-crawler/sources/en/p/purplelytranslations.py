@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """PurplyLy Translations (purplelytranslations.com).
 
 WordPress on the WP REST API: one category per novel, one post per chapter,
@@ -19,7 +18,6 @@ import logging
 import re
 from difflib import SequenceMatcher
 from html import unescape
-from typing import Dict, List, Optional
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -30,7 +28,7 @@ _LABEL_RE = re.compile(
     r"^(Original title|Original author|Original publisher|Author|Title|Total chapters|"
     r"Chapters|Translation|Status|Tags|Summary|Novel synopsis|Synopsis|Share this|Like this)"
     r"\s*(?::|$)\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 _MULTI = {"tags", "summary", "novel synopsis", "synopsis"}
 _JUNK_LINE = re.compile(
@@ -38,10 +36,10 @@ _JUNK_LINE = re.compile(
 )
 
 
-def _sections(lines: List[str]) -> Dict[str, str]:
+def _sections(lines: list[str]) -> dict[str, str]:
     """Label -> value. Single-line fields take one line; tags and synopsis run on."""
-    out: Dict[str, List[str]] = {}
-    cur: Optional[str] = None
+    out: dict[str, list[str]] = {}
+    cur: str | None = None
     pending = False
     for raw in lines:
         line = raw.strip()
@@ -100,7 +98,7 @@ class PurplelyTranslations(WPCategoryTemplate):
         self.cleaner.bad_css.update({".wpa", "a[data-type='page']"})
         self.cleaner.bad_text_regex.update({r"^\s*Advertisements\s*$"})
 
-    def _novel_page(self, name: str) -> Optional[str]:
+    def _novel_page(self, name: str) -> str | None:
         data = self.get_json(f"{self.api}pages?per_page=100&_fields=link,title")
         for p in data if isinstance(data, list) else []:
             if _same_title(name, unescape(p.get("title", {}).get("rendered", ""))):

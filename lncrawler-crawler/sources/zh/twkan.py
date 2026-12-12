@@ -1,7 +1,5 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
-from typing import List
 
 from bs4 import Tag
 
@@ -31,7 +29,7 @@ class TwkanCrawler(Crawler):
         assert match, "No book id"
         return match.group(1)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         self.get_response(self.home_url)
         soup = self.submit_form_for_soup(
             f"{self.home_url.rstrip('/')}/search",
@@ -158,5 +156,5 @@ class TwkanCrawler(Crawler):
             r"<p>(.*?)</p>",
             lambda m: "" if _BAD_TEXT_RE.search(m.group(1)) else m.group(0),
             body,
-            flags=re.S,
+            flags=re.DOTALL,
         )

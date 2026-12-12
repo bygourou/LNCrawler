@@ -27,11 +27,11 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..languages import RTL_LANGUAGES
-from . import job_lease
 from ..utils.chapter_access import body_path, display_number
 from ..utils.chapter_label import format_chapter_label
 from ..utils.chapter_utils import SourceLockTimeout, iter_source_chapters
 from ..utils.folders import make_subfolders
+from . import job_lease
 
 logger = logging.getLogger("lncrawler_api")
 

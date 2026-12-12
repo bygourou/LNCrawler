@@ -28,17 +28,23 @@ from django.conf import settings
 from django.core.management import call_command
 from django.test import SimpleTestCase
 
-from ..utils.crawler_path import ensure_crawler_on_path
 from ..utils import chapter_utils
-from ..verify import RecordError, VerifyError, load_record, verify_offline
+from ..utils.crawler_path import ensure_crawler_on_path
+from ..verify import (
+    Check,
+    RecordError,
+    Scorecard,
+    VerifyError,
+    load_record,
+    verify_offline,
+)
+from ..verify import checks as verify_checks
 from ..verify import language as language_reader
 from ..verify.bodies import Bodies
-from ..verify import Check, Scorecard
-from ..verify.checks import CHECK_NAMES, GATE_CHECKS, INFO_CHECKS, INFO, NA, PASS, FAIL
-from ..verify import checks as verify_checks
+from ..verify.checks import CHECK_NAMES, FAIL, GATE_CHECKS, INFO, INFO_CHECKS, NA, PASS
 
 ensure_crawler_on_path()
-from lncrawl.core.record import RECORD_VERSION  # noqa: E402
+from lncrawl.core.record import RECORD_VERSION
 
 BODIES = [
     """The lamp room smelled of hot brass and salt. Elias climbed the last iron stair with the oil can

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from collections import Counter
@@ -10,8 +9,10 @@ from lncrawl.models import SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 API = "https://baka-tsuki.org/project/api.php"
-_WRITTEN_BY = re.compile(r"written by\s+(.+?)\s*(?:\s+and\s+|[(.,;]|$)", re.I)
-_VOLUME_NOTE = re.compile(r"\s*\((?=[^()]*(?:full text|epub|pdf))[^()]*\)\s*$", re.I)
+_WRITTEN_BY = re.compile(r"written by\s+(.+?)\s*(?:\s+and\s+|[(.,;]|$)", re.IGNORECASE)
+_VOLUME_NOTE = re.compile(
+    r"\s*\((?=[^()]*(?:full text|epub|pdf))[^()]*\)\s*$", re.IGNORECASE
+)
 _NOTE_SECTIONS = (
     "translation",
     "project staff",

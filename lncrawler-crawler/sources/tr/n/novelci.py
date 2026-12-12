@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novelci (novelci.com) - Turkish web/light-novel platform (originals + translations).
 
 The Next.js frontend reads everything from a public Supabase/PostgREST backend,
@@ -14,7 +13,6 @@ Chapter pages are ``/novel/<slug>/bolum-<n>``.
 import html as html_lib
 import logging
 import re
-from typing import Dict, List
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -49,7 +47,7 @@ class NovelciCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _rest(self, table: str, params: Dict[str, str]):
+    def _rest(self, table: str, params: dict[str, str]):
         url = f"{_SUPABASE_URL}/{table}?{urlencode(params)}"
         return self.get_json(
             url,
@@ -59,8 +57,8 @@ class NovelciCrawler(Crawler):
             },
         )
 
-    def _select_all(self, table: str, params: Dict[str, str], page_size: int = 1000):
-        rows: List[dict] = []
+    def _select_all(self, table: str, params: dict[str, str], page_size: int = 1000):
+        rows: list[dict] = []
         while True:
             page = dict(params, limit=str(page_size), offset=str(len(rows)))
             chunk = self._rest(table, page) or []
@@ -98,7 +96,7 @@ class NovelciCrawler(Crawler):
     @staticmethod
     def _content_html(text: str) -> str:
         text = text or ""
-        if re.search(r"<(p|br|div|em|strong|i|b)[\s>/]", text, re.I):
+        if re.search(r"<(p|br|div|em|strong|i|b)[\s>/]", text, re.IGNORECASE):
             return text
         lines = [
             html_lib.escape(line.strip()) for line in text.splitlines() if line.strip()
@@ -107,7 +105,7 @@ class NovelciCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -122,7 +120,7 @@ class NovelciCrawler(Crawler):
         )
         return [self._search_result(item) for item in (rows or [])]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = self._rest(
             "romanlar",
             {

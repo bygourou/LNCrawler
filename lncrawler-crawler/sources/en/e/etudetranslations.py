@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """etudetranslations.com (Etude Translations) — English translations of Chinese web novels.
 
 Madara theme with a translation-group layer (``MadaraTLTemplate``). Novels are
@@ -22,8 +21,6 @@ requests, Patreon and Ko-fi begging) are removed.
 
 import logging
 import re
-from typing import List, Set
-from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
 
@@ -36,7 +33,7 @@ logger = logging.getLogger(__name__)
 # Patreon gate shown in place of a chapter body.
 _GATE_RE = re.compile(
     r"To view this content, you must be a member|available exclusively to members|Unlock with Patreon",
-    re.I,
+    re.IGNORECASE,
 )
 # Short promo or watermark blocks (rating requests, Discord and Patreon
 # begging, the site's own "read at" line). Matched only on short blocks.
@@ -47,7 +44,7 @@ _PROMO_RE = re.compile(
     r"updates?:\s*\d+\s*/\s*week)"
 )
 _SHORT_BLOCK = 300
-_TL_RE = re.compile(r"^TL\s*:\s*(.+)$", re.I)
+_TL_RE = re.compile(r"^TL\s*:\s*(.+)$", re.IGNORECASE)
 _CHAPTER_NUM_RE = re.compile(r"\d")
 _LAST_NUM_RE = re.compile(r"(\d+)$")
 # Paid tier card: a leading bracket label, e.g. "[Plus] X" or "[Backlog] X 100-250".
@@ -55,9 +52,9 @@ _TIER_RE = re.compile(r"^\s*\[[^\]]+\]\s*")
 _RANGE_TAIL_RE = re.compile(r"\s+[\d\s+\-–]+$")
 # Notice-only posts (paused, hiatus, announcement): not chapters.
 _NOTICE_RE = re.compile(
-    r"translation (?:is )?paused|hiatus|announcement|\bnotice\b", re.I
+    r"translation (?:is )?paused|hiatus|announcement|\bnotice\b", re.IGNORECASE
 )
-_PLACEHOLDER_RE = re.compile(r"dflazy|^data:|placeholder|no-?image", re.I)
+_PLACEHOLDER_RE = re.compile(r"dflazy|^data:|placeholder|no-?image", re.IGNORECASE)
 
 
 def _chapter_num(url: str) -> str:
@@ -65,7 +62,7 @@ def _chapter_num(url: str) -> str:
     return m.group(1) if m else ""
 
 
-def _tier_titles(title: str) -> Set[str]:
+def _tier_titles(title: str) -> set[str]:
     """Base-work titles a tier card may stand for: "[Plus] X 100-250" -> {"x 100-250", "x"}."""
     core = _TIER_RE.sub("", title, count=1).strip().casefold()
     return {core, _RANGE_TAIL_RE.sub("", core)}
@@ -151,8 +148,8 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             if a is None or not _TIER_RE.match(a.get_text(" ", strip=True)):
                 yield tag
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, self._max_pages + 1):
             if len(results) >= offset + limit:
@@ -191,7 +188,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
         """
         base = self.novel_title.casefold()
         free = {_chapter_num(c.url) for c in self.chapters}
-        nums: Set[str] = set()
+        nums: set[str] = set()
         saved = (self.last_soup, self.last_soup_url)
         try:
             for tag in super().select_search_items(self.novel_title):
@@ -209,7 +206,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             self.last_soup, self.last_soup_url = saved
         return len(nums - free - {""})
 
-    def _card_chapter_nums(self, url: str) -> Set[str]:
+    def _card_chapter_nums(self, url: str) -> set[str]:
         soup = self.get_soup(url)
         saved_url = self.novel_url
         self.novel_url = url
@@ -217,7 +214,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             lst = self.fetch_chapter_list_soup(soup)
         finally:
             self.novel_url = saved_url
-        out: Set[str] = set()
+        out: set[str] = set()
         for li in lst.select("li.wp-manga-chapter"):
             a = li.select_one("a[href]")
             if a is None or _NOTICE_RE.search(a.get_text(" ", strip=True)):
@@ -225,7 +222,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             out.add(_chapter_num(a["href"]))
         return out
 
-    def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".item-thumb a[href]") or card.select_one(

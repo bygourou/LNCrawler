@@ -1,7 +1,7 @@
+import logging
 import signal
 import threading
 import time
-import logging
 
 from django.core.management.base import BaseCommand
 
@@ -19,9 +19,10 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         # Importing the module registers every @scheduler.register_task.
+        import watchdog
+
         from ...scheduler import scheduler
         from ...services import harvest_service
-        import watchdog
 
         state = {"running": True}
         stop_harvest = threading.Event()

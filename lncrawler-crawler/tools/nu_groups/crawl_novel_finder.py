@@ -44,7 +44,9 @@ CARD_SPLIT = '<article class="groupDirectoryCard">'
 CARD_SERIES = re.compile(r'<span class="metricPill">([\d,]+)<!-- --> series</span>')
 CARD_LINK = re.compile(r'<a href="/groups/([^"]+)">([^<]*)</a>')
 SITE_LINK = re.compile(r'<a href="(https?://[^"]+)"[^>]*class="groupMetricsBar__link"')
-MANGA_WORDS = re.compile(r"\b(manga|manhwa|manhua|comic|webtoon|scanlation)\b", re.I)
+MANGA_WORDS = re.compile(
+    r"\b(manga|manhwa|manhua|comic|webtoon|scanlation)\b", re.IGNORECASE
+)
 SKIP_HOSTS = ("novelfinder.net", "discord.gg")
 
 

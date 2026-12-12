@@ -13,13 +13,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
-
 from django.core.management import call_command
-
 from django.test import TestCase, override_settings
-
 from django.utils import timezone
 
+from ..management.commands.prune_library import Command
 from ..models import (
     Chapter,
     Comment,
@@ -29,11 +27,10 @@ from ..models import (
     NovelFromSource,
     WeeklySourceView,
 )
-from ..management.commands.prune_library import Command
 from ..services.chapter_stats import refresh_chapter_stats
-from ..utils.lncrawler_paths import normalize_source_name
 from ..services.novel_operations import FileJournal
 from ..utils import chapter_utils
+from ..utils.lncrawler_paths import normalize_source_name
 from .helpers import MergeTestCase, bare_novel
 
 

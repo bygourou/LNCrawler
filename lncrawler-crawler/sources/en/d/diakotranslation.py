@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """www.diakotranslation.xyz (Diako Translation) — English, Blogger, no labels.
 
 Novels come from the posts. A post belongs to the novel page its body links to
@@ -13,10 +12,9 @@ newest is kept (an older translation of the same chapter). Bodies come from the 
 import logging
 import re
 from collections import Counter, defaultdict
-from typing import Dict, List
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from lncrawl.core.exeptions import LockedChapter, LNException
+from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, Volume
 from lncrawl.templates.blogger import (
     _PAGE_LINK,
@@ -33,29 +31,31 @@ _NSFW_PAGE = "https://www.diakotranslation.xyz/p/nsfw-stories.html"
 _NOT_SERIES = re.compile(
     r"^\W*(?:chapter|ch\.?|episode|prologue|epilogue|afterword|volume|vol\.?|book|part"
     r"|special episode|short story)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _STOP = re.compile(
     r"^(Table of Contents|Tables of Contents|Chapter\s*\d|Illustrator|Original Work|Synopsis\b)",
-    re.I,
+    re.IGNORECASE,
 )
 _NAV = re.compile(
     r"^(?=.*\b(?:Prev(?:ious)?|Next|TOC|Index|Contents)\b)"
     r"(?:(?:Prev(?:ious)?|Next|TOC|ToC|Table of Contents|Index|Contents|[|·•/>«»←→])\s*)+$",
-    re.I,
+    re.IGNORECASE,
 )
-_SKIP = re.compile(r"^(https?://|ncode\.|novel18\.|kakuyomu\.|www\.)|[぀-ヿ一-鿿]", re.I)
+_SKIP = re.compile(
+    r"^(https?://|ncode\.|novel18\.|kakuyomu\.|www\.)|[぀-ヿ一-鿿]", re.IGNORECASE
+)
 
 
 def _norm(text: str) -> str:
     return re.sub(r"\W+", " ", text).strip().lower()
 
 
-def _lines(node) -> List[str]:
+def _lines(node) -> list[str]:
     return [
         s
         for s in (
-            x.replace("​", "").strip()
+            x.replace("\u200b", "").strip()
             for x in node.get_text("\n", strip=True).split("\n")
         )
         if s
@@ -74,26 +74,34 @@ def _prefix(title: str) -> str:
 def _order(title: str) -> float:
     """Chapter number from the title. Prologue first, other unnumbered posts next,
     epilogues and finales last."""
-    m = re.search(r"\b(?:chapter|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)", title, re.I)
-    if m and not re.search(r"\b(?:epilogue|afterword)\b", title, re.I):
+    m = re.search(
+        r"\b(?:chapter|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)", title, re.IGNORECASE
+    )
+    if m and not re.search(r"\b(?:epilogue|afterword)\b", title, re.IGNORECASE):
         return float(m.group(1))
     if re.search(
-        r"\b(?:epilogue|afterword|final chapter|finale)\b|-\s*end$", title, re.I
+        r"\b(?:epilogue|afterword|final chapter|finale)\b|-\s*end$",
+        title,
+        re.IGNORECASE,
     ):
         return float("inf")
-    if re.search(r"\bprologue\b", title, re.I):
+    if re.search(r"\bprologue\b", title, re.IGNORECASE):
         return 0.0
     return 0.5
 
 
-_QUAL = re.compile(r"\b(part\s*\d+|side\s+story|special\s+episode|bonus|extra)\b", re.I)
+_QUAL = re.compile(
+    r"\b(part\s*\d+|side\s+story|special\s+episode|bonus|extra)\b", re.IGNORECASE
+)
 
 
 def _slot(title: str):
     """(chapter number, qualifiers) of a numbered chapter post, else None. Qualifiers are the
     part / special / side-story words in the title, so "Special Episode 1" is not chapter 1."""
-    m = re.search(r"\b(?:chapter|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)", title, re.I)
-    if not m or re.search(r"\b(?:epilogue|afterword)\b", title, re.I):
+    m = re.search(
+        r"\b(?:chapter|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)", title, re.IGNORECASE
+    )
+    if not m or re.search(r"\b(?:epilogue|afterword)\b", title, re.IGNORECASE):
         return None
     return float(m.group(1)), tuple(sorted(set(_norm(q) for q in _QUAL.findall(title))))
 
@@ -111,13 +119,13 @@ class DiakoCrawler(BloggerLabelTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._bodies: Dict[str, str] = {}
+        self._bodies: dict[str, str] = {}
 
-    def _feed(self) -> List[dict]:
+    def _feed(self) -> list[dict]:
         """Every post of the site, with content (read once per cache lifetime)."""
         cache = self._cache()
         if "feed" not in cache:
-            posts: List[dict] = []
+            posts: list[dict] = []
             start = 1
             for _ in range(_MAX_PAGES):
                 feed = self.get_json(
@@ -139,7 +147,7 @@ class DiakoCrawler(BloggerLabelTemplate):
             s for a in body.select("a[href]") for s in _PAGE_LINK.findall(a["href"])
         }
 
-    def _groups(self) -> Dict[str, dict]:
+    def _groups(self) -> dict[str, dict]:
         """Novel key -> {title, url, slug, adult, chapters: [(title, link, body)]}, by title."""
         cache = self._cache()
         if "groups" in cache:
@@ -167,11 +175,11 @@ class DiakoCrawler(BloggerLabelTemplate):
                 )
             )
         # a prefix that a linked post names belongs to that post's page
-        votes: Dict[str, Counter] = defaultdict(Counter)
+        votes: dict[str, Counter] = defaultdict(Counter)
         for slug, prefix, *_ in rows:
             if slug and prefix:
                 votes[_norm(prefix)][slug] += 1
-        groups: Dict[str, dict] = {}
+        groups: dict[str, dict] = {}
         for slug, prefix, title, link, published, body in rows:
             pk = _norm(prefix)
             owner = slug or (
@@ -188,7 +196,7 @@ class DiakoCrawler(BloggerLabelTemplate):
                 g["names"][prefix] += 1
             g["rows"].append((title, link, published, body))
         adult_slugs = self._nsfw_slugs()
-        out: Dict[str, dict] = {}
+        out: dict[str, dict] = {}
         for key, g in groups.items():
             slug = g["slug"]
             if slug:
@@ -235,7 +243,7 @@ class DiakoCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         return list(self._groups())
 
     def label_title(self, label: str) -> str:

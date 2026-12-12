@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 from .base import Model
 
 
@@ -9,8 +7,8 @@ class Session(Model):
         user_input: str = "",
         output_path: str = "",
         completed: bool = False,
-        download_chapters: Optional[List[int]] = None,
-        good_file_name: Optional[str] = None,
+        download_chapters: list[int] | None = None,
+        good_file_name: str | None = None,
         **kwargs,
     ) -> None:
         self.user_input = user_input

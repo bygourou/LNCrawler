@@ -1,7 +1,5 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
-from typing import List
 from urllib.parse import quote, urlparse
 
 from bs4 import Tag
@@ -16,7 +14,7 @@ class QuanbenCrawler(Crawler):
     base_url = "https://www.quanben.io/"
     language = "zh"
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}index.php?c=book&a=search&keywords={quote(query)}"
         )
@@ -33,7 +31,7 @@ class QuanbenCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = []
         seen = set()
         page = 1

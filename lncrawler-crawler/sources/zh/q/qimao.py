@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Qimao (七猫中文网) — Nuxt SSR detail pages + signed JSON API.
 
 Everything is free and ad-supported. Metadata and the chapter list come from the
@@ -20,7 +19,6 @@ import hashlib
 import logging
 import random
 import re
-from typing import List
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -240,7 +238,7 @@ class QimaoCrawler(Crawler):
 
     # -- search -------------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []

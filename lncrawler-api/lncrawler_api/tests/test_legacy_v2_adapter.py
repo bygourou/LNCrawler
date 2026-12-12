@@ -23,10 +23,10 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core.keys import chapter_key as default_chapter_key  # noqa: E402
-from lncrawl.core.record import Record  # noqa: E402
-from lncrawl.legacy_v2 import adapter  # noqa: E402
-from lncrawl.models import Chapter, Novel, NovelStatus, Volume  # noqa: E402
+from lncrawl.core.keys import chapter_key as default_chapter_key
+from lncrawl.core.record import Record
+from lncrawl.legacy_v2 import adapter
+from lncrawl.models import Chapter, Novel, NovelStatus, Volume
 
 DATA = Path(__file__).with_name("data")
 STATION = "https://example.test/novel/the-storm"

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """inkytranslator.blogspot.com (Inky Translator): English translations, Blogger.
 
 One novel per label. Labels are opaque codes, so a novel's title, author and
@@ -12,7 +11,6 @@ translated-novels page. Translator notes stay; the watermark lines and the
 
 import re
 from datetime import timedelta
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -20,9 +18,9 @@ from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.blogger import BloggerLabelTemplate, _alt_link
 
-_SUMMARY: Dict[str, List[dict]] = {}  # "home|label" -> summary feed entries
-_INTRO: Dict[str, Optional[dict]] = {}  # "home|label" -> {"title", "link"} or None
-_STATUS: Dict[str, Dict[str, NovelStatus]] = {}  # home -> {title key: status}
+_SUMMARY: dict[str, list[dict]] = {}  # "home|label" -> summary feed entries
+_INTRO: dict[str, dict | None] = {}  # "home|label" -> {"title", "link"} or None
+_STATUS: dict[str, dict[str, NovelStatus]] = {}  # home -> {title key: status}
 _STATUS_WORDS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -61,12 +59,12 @@ def _intro_title(text: str, label: str) -> str:
     return ""
 
 
-def _intro_fields(lines: List[str]) -> Tuple[str, str]:
+def _intro_fields(lines: list[str]) -> tuple[str, str]:
     """(author, synopsis) from an intro post's text lines. The author is the
     value after "Author:"; the synopsis is the lines after "Synopsis:" or
     "Description:" up to "Another Synopsis:" or the all-caps chapter heading."""
     author = ""
-    synopsis: List[str] = []
+    synopsis: list[str] = []
     in_synopsis = False
     for i, line in enumerate(lines):
         low = line.lower()
@@ -88,11 +86,11 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
     language = "en"
     # Moved off-site: the chapter text is a stub here, so the chapter is locked.
     locked_re = re.compile(
-        r"no longer available on this website|moved to Wattpad", re.I
+        r"no longer available on this website|moved to Wattpad", re.IGNORECASE
     )
     skip_title_re = re.compile(
         r"^\s*(announcement|notice|index|table of contents)\b|\([A-Z][A-Z0-9 ]{1,19}\)\s*$",
-        re.I,
+        re.IGNORECASE,
     )
 
     # The feed copy of a post stops at the "more" break, so the stub text is only
@@ -110,11 +108,11 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _summary(self, label: str) -> List[dict]:
+    def _summary(self, label: str) -> list[dict]:
         """Summary feed entries of a label, newest first (cached)."""
         key = f"{self.home_url}|{label}"
         if key not in _SUMMARY:
-            entries: List[dict] = []
+            entries: list[dict] = []
             start = 1
             while True:
                 feed = (
@@ -135,7 +133,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             _SUMMARY[key] = entries
         return _SUMMARY[key]
 
-    def _intro(self, label: str) -> Optional[dict]:
+    def _intro(self, label: str) -> dict | None:
         """The label's intro post: {"title", "link"}, or None (cached)."""
         key = f"{self.home_url}|{label}"
         if key not in _INTRO:
@@ -152,7 +150,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
         body = self.get_soup(url).select_one(self.body_selector)
         return body.get_text("\n", strip=True) if body else ""
 
-    def _live_title(self, label: str) -> Optional[str]:
+    def _live_title(self, label: str) -> str | None:
         """The novel title when the label has a chapter with text, else None.
         Posts are read newest first and the walk stops at the first chapter."""
         for e in self._summary(label):
@@ -168,7 +166,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             return _intro_title(text.split("\n", 1)[0], label) or label
         return None
 
-    def _rows(self, build: bool = False) -> List[dict]:
+    def _rows(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "inkytranslator_labels",
             self._build_catalog,
@@ -176,7 +174,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             build=build,
         )
 
-    def _build_catalog(self) -> List[dict]:
+    def _build_catalog(self) -> list[dict]:
         rows = []
         for label in self.list_labels():
             title = self._live_title(label)
@@ -192,7 +190,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
     def _result(self, row: dict) -> SearchResult:
         return SearchResult(title=row["title"], url=self.label_url(row["label"]))
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = query.lower().split()
         return [
             self._result(r)
@@ -200,7 +198,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             if all(w in f"{r['label']} {r['title']}".lower() for w in words)
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(r) for r in self._rows()[offset : offset + limit]]
 
     def label_title(self, label: str) -> str:
@@ -209,16 +207,16 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def _status_map(self) -> Dict[str, NovelStatus]:
+    def _status_map(self) -> dict[str, NovelStatus]:
         """Title key -> status from the site's translated-novels page (cached).
         Entries read "➺ Title (Status)"; the status may be split over lines."""
         if self.home_url not in _STATUS:
-            table: Dict[str, NovelStatus] = {}
+            table: dict[str, NovelStatus] = {}
             slug = next(
                 (
                     s
                     for s, t in self.pages().items()
-                    if re.search(r"translated novels", t, re.I)
+                    if re.search(r"translated novels", t, re.IGNORECASE)
                 ),
                 None,
             )

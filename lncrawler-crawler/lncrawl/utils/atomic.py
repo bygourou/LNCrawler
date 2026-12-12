@@ -7,8 +7,9 @@ complete, synced write.
 
 import contextlib
 import os
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator, Union
+from typing import Union
 
 TMP_SUFFIX = ".tmp"
 
@@ -47,7 +48,7 @@ def atomic_temp(path: PathLike) -> Iterator[Path]:
         raise
 
 
-def atomic_write(path: PathLike, data: Union[str, bytes]) -> None:
+def atomic_write(path: PathLike, data: str | bytes) -> None:
     """Write ``data`` to ``path`` atomically (``str`` as UTF-8, ``bytes`` as-is)."""
     with atomic_temp(path) as tmp:
         if isinstance(data, bytes):

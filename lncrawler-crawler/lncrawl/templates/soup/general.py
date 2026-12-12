@@ -1,6 +1,6 @@
 import logging
 from abc import abstractmethod
-from typing import Generator, Union
+from collections.abc import Generator
 
 from bs4 import BeautifulSoup, Tag
 
@@ -75,11 +75,11 @@ class GeneralSoupTemplate(Crawler):
         """Parse and return the novel cover image"""
         raise NotImplementedError()
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         """Parse and return the novel authors"""
         return []
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         """Parse and return the novel categories"""
         return []
 
@@ -88,9 +88,7 @@ class GeneralSoupTemplate(Crawler):
         return ""
 
     @abstractmethod
-    def parse_chapter_list(
-        self, soup: BeautifulSoup
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:
         """Parse and set the volumes and chapters"""
         raise NotImplementedError()
 

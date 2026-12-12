@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Vritra Scans (vritrascans.com) - WordPress (vritra-reader theme), REST API.
 
 Each novel is a WP category (``/category/<slug>/``). That category page carries

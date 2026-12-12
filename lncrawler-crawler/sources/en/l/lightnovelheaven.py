@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
 import logging
 from urllib.parse import quote_plus
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import NovelStatus, SearchResult
 

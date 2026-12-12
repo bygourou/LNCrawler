@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Madara theme (``wp-manga``), plain and translation-group flavours.
 
 One implementation for both. ``tl_mode`` selects the translation-group
@@ -20,15 +19,14 @@ translation-group source changes nothing but its import line.
 
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
-from lncrawl.templates.soup.searchable import SearchableSoupTemplate
 from lncrawl.templates.browser.chapter_only import ChapterOnlyBrowserTemplate
+from lncrawl.templates.soup.searchable import SearchableSoupTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +42,12 @@ _STATUS = {
     "canceled": NovelStatus.cancelled,
 }
 _EMPTY = {"", "updating", "n/a", "na", "-", "unknown", "none"}
-_LOCK_RE = re.compile(r"(^|\s)(premium|premium-block|vip|locked)(\s|$)|coin", re.I)
+_LOCK_RE = re.compile(
+    r"(^|\s)(premium|premium-block|vip|locked)(\s|$)|coin", re.IGNORECASE
+)
 _PLACEHOLDER_RE = re.compile(
-    r"dflazy|(^|/)lazy[-.\w]*\.(png|jpe?g|gif|svg)|^data:|placeholder|no-?image", re.I
+    r"dflazy|(^|/)lazy[-.\w]*\.(png|jpe?g|gif|svg)|^data:|placeholder|no-?image",
+    re.IGNORECASE,
 )
 _NUM_RE = re.compile(r"(\d+(?:\.\d+)?)")
 
@@ -60,7 +61,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
 
     #: body text that marks a locked chapter page (tl_mode only)
     locked_body_re = re.compile(
-        r"This chapter is locked|Buy it\?|unlock this chapter", re.I
+        r"This chapter is locked|Buy it\?|unlock this chapter", re.IGNORECASE
     )
 
     def initialize(self) -> None:
@@ -166,7 +167,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         return items
 
     @staticmethod
-    def _values(tag: Optional[Tag]) -> List[str]:
+    def _values(tag: Tag | None) -> list[str]:
         if tag is None:
             return []
         links = tag.select("a")
@@ -177,7 +178,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         )
         return [v for v in dict.fromkeys(vals) if v and v.lower() not in _EMPTY]
 
-    def _field(self, items: dict, *names: str) -> List[str]:
+    def _field(self, items: dict, *names: str) -> list[str]:
         for key, tag in items.items():
             if any(key.startswith(n) for n in names):
                 return self._values(tag)

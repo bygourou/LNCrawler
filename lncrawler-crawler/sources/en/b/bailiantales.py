@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Bailiantales (bailiantales.com) - WordPress, jormuntl theme, CPTs ``webnovel`` and ``chapter``.
 
 - Catalog and novel record: ``/wp-json/wp/v2/webnovel`` (about 500 novels, 100 per page).
@@ -24,7 +23,6 @@
 import logging
 import re
 from html import unescape
-from typing import Optional
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -33,7 +31,7 @@ from lncrawl.templates.wp_webnovel import WPWebnovelTemplate
 
 logger = logging.getLogger(__name__)
 
-_PLACEHOLDER_RE = re.compile(r"placeholder|default|no-?image", re.I)
+_PLACEHOLDER_RE = re.compile(r"placeholder|default|no-?image", re.IGNORECASE)
 
 
 class BailiantalesCrawler(WPWebnovelTemplate):
@@ -105,7 +103,7 @@ class BailiantalesCrawler(WPWebnovelTemplate):
 
     # -- chapter list -------------------------------------------------- #
 
-    def _row_chapter(self, row, href: str) -> Optional[Chapter]:
+    def _row_chapter(self, row, href: str) -> Chapter | None:
         chapter_id = row.get("data-chapter")
         if self._is_locked(row) or self._is_protected(chapter_id):
             return None

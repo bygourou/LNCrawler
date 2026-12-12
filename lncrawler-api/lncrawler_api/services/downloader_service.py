@@ -1,14 +1,16 @@
 import copy
 import gc
 import json
+import logging
 import os
 import re
 import threading
-import logging
 from pathlib import Path
+
 import django
 from django.conf import settings
 from django.utils import timezone
+
 from ..utils import chapter_utils
 from ..utils.crawler_path import CRAWLER_DIR, META_FILE_NAME, ensure_crawler_on_path
 from ..utils.lncrawler_paths import job_host
@@ -163,7 +165,7 @@ class DownloaderService:
             django.setup()
             DownloaderService.refresh_connection()
         except Exception as e:
-            logger.error(f"Failed to setup Django in subprocess: {str(e)}")
+            logger.error(f"Failed to setup Django in subprocess: {e!s}")
             raise
 
     @staticmethod
@@ -180,7 +182,7 @@ class DownloaderService:
             connection.ensure_connection()
             logger.debug("Database connection refreshed successfully")
         except Exception as e:
-            logger.error(f"Failed to refresh database connection: {str(e)}")
+            logger.error(f"Failed to refresh database connection: {e!s}")
             raise
 
     @classmethod
@@ -340,11 +342,11 @@ class DownloaderService:
             )
 
         except Exception as e:
-            logger.exception(f"Error in search process: {str(e)}")
+            logger.exception(f"Error in search process: {e!s}")
             try:
                 DownloaderService._setup_django()
                 job = job_lease.load(job_id)
-                job.update_status(Job.STATUS_FAILED, f"Search process error: {str(e)}")
+                job.update_status(Job.STATUS_FAILED, f"Search process error: {e!s}")
             except Exception:
                 logger.exception("Could not mark search job %s as failed", job_id)
         finally:
@@ -467,8 +469,8 @@ class DownloaderService:
             logger.warning("Import skipped for job %s: %s", job.pk, e)
             return False, str(e)
         except Exception as e:
-            logger.exception(f"Error importing novel to database: {str(e)}")
-            return False, f"Error importing novel to database: {str(e)}"
+            logger.exception(f"Error importing novel to database: {e!s}")
+            return False, f"Error importing novel to database: {e!s}"
 
     @staticmethod
     def _run_download_process(job_id, novel_url):
@@ -670,10 +672,10 @@ class DownloaderService:
                 except Exception:
                     source_name = ""
                 logger.exception(
-                    f"Error in download process: {str(e)}",
+                    f"Error in download process: {e!s}",
                     extra={"github_details": f"url={novel_url}\nsource={source_name}"},
                 )
-                message = f"Download process error: {str(e)}"
+                message = f"Download process error: {e!s}"
             try:
                 DownloaderService._setup_django()
                 job = job_lease.load(job_id)
@@ -832,11 +834,11 @@ class DownloaderService:
                 updated_at=timezone.now(),
             )
         except Exception as e:
-            logger.exception(f"Error in verify process: {str(e)}")
+            logger.exception(f"Error in verify process: {e!s}")
             try:
                 DownloaderService._setup_django()
                 job = job_lease.load(job_id)
-                job.update_status(Job.STATUS_FAILED, f"Verify process error: {str(e)}")
+                job.update_status(Job.STATUS_FAILED, f"Verify process error: {e!s}")
             except Exception:
                 logger.exception("Could not mark verify job %s as failed", job_id)
 

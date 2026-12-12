@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """princerevolution.org (Prince Revolution) — English fan translations, WordPress.
 
 Uses ``lncrawl.templates.wp_categories.WPCategoryTemplate``: one category = one
@@ -26,7 +25,6 @@ import logging
 import re
 import time
 from html import unescape
-from typing import List, Optional
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -53,18 +51,20 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         "chapter-discussion",
     }
     # Protected/private posts, and index posts that carry no chapter text.
-    locked_title_re = re.compile(r"^\s*(Protected|Private):|^\s*List of\b", re.I)
+    locked_title_re = re.compile(
+        r"^\s*(Protected|Private):|^\s*List of\b", re.IGNORECASE
+    )
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         # child categories are side stories, prologues or spin-offs, not novels
         return [c for c in super()._categories(query, pages) if not c.get("parent")]
 
-    def _site_pages(self) -> List[dict]:
+    def _site_pages(self) -> list[dict]:
         """Every WordPress page as {id, slug, title}, cached per host."""
         cached = _PAGES_CACHE.get(self.home_url)
         if cached and time.time() - cached["ts"] < _PAGE_CACHE_TTL:
             return cached["pages"]
-        out: List[dict] = []
+        out: list[dict] = []
         for page_no in range(1, 21):
             data = self._json_or_none(
                 f"{self.api}pages?per_page=20&page={page_no}&_fields=id,slug,title"

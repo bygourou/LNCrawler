@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """101看書 (101kanshu.com) - free Traditional Chinese web novel library.
 
 The domain now redirects (301) to 101kks.com, so all requests go to SITE directly.

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """icantreadjapanese.wordpress.com: WordPress.com blog of human English translations.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category; browse
@@ -21,19 +20,19 @@ logger = logging.getLogger(__name__)
 _SITE = "icantreadjapanese.wordpress.com"
 _MIN_POSTS = 3
 # Categories that are not novels.
-_NON_NOVEL = re.compile(r"^(uncategorized|toc)$", re.I)
+_NON_NOVEL = re.compile(r"^(uncategorized|toc)$", re.IGNORECASE)
 # Chapter titles read "<novel> V2: <chapter>"; the number is the volume.
 _VOL = re.compile(r"\bV(\d+)\s*:\s*")
 # A body ends at the site's note block and its closing line, at any depth.
-_END = re.compile(r"^(TL notes?\b|Support the author\b)", re.I)
+_END = re.compile(r"^(TL notes?\b|Support the author\b)", re.IGNORECASE)
 # A nav block: 'ToC Chapter 2 Part 1', 'Chapter 1 ToC Chapter 2 Part 1'. Short blocks only.
-_TOC = re.compile(r"\bToC\b", re.I)
+_TOC = re.compile(r"\bToC\b", re.IGNORECASE)
 # Previous/next nav lines just before that block: 'Chapter 2 Part 2', or a bare page number.
-_NAV = re.compile(r"^(Chapter \d+( Part \d+)?|\d+)$", re.I)
-_R18 = re.compile(r"\*?\*?\bR18\b\*?\*?", re.I)
+_NAV = re.compile(r"^(Chapter \d+( Part \d+)?|\d+)$", re.IGNORECASE)
+_R18 = re.compile(r"\*?\*?\bR18\b\*?\*?", re.IGNORECASE)
 # Info page: the synopsis runs from its label to the author line or the support line.
 _SYNOPSIS = re.compile(r"Synopsis:")
-_INFO_END = re.compile(r"\bAuthor:|Support the author", re.I)
+_INFO_END = re.compile(r"\bAuthor:|Support the author", re.IGNORECASE)
 _AUTHOR_LABEL = re.compile(r"\bAuthor:")
 _AUTHOR = re.compile(r"\bAuthor:\s*(.+?)\s*(?:\||$)")
 

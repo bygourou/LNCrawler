@@ -1,37 +1,37 @@
-from ..models import (
-    Novel,
-    NovelAlias,
-    NovelFromSource,
-    NovelRating,
-    WeeklySourceView,
-    NovelSimilarity,
-    Comment,
-    Review,
-)
-from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
-from ..services.novel_deletion import delete_novel
-from ..services.novel_operations import FileOperationError, file_journal
-from ..services.merge_service import MergeError, build_merge_plan, merge_novels
-from ..services.split_service import (
-    SplitError,
-    build_split_plan,
-    move_sources as move_sources_into_novel,
-    split_novel,
-)
-from ..utils.slug import slugify
-from .actions import update_action
-from .display import truncate
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AutocompleteSelect
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Sum
-from ..models.sources_models import refresh_adult, refresh_novel_adult
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
-from django.utils.html import format_html
 from django.urls import path, reverse
+from django.utils.html import format_html
 
+from ..models import (
+    Comment,
+    Novel,
+    NovelAlias,
+    NovelFromSource,
+    NovelRating,
+    NovelSimilarity,
+    Review,
+    WeeklySourceView,
+)
+from ..models.sources_models import refresh_adult, refresh_novel_adult
+from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
+from ..services.merge_service import MergeError, build_merge_plan, merge_novels
+from ..services.novel_deletion import delete_novel
+from ..services.novel_operations import FileOperationError, file_journal
+from ..services.split_service import (
+    SplitError,
+    build_split_plan,
+    split_novel,
+)
+from ..services.split_service import move_sources as move_sources_into_novel
+from ..utils.slug import slugify
+from .actions import update_action
+from .display import truncate
 
 # ``Novel`` has no self-referencing FK, so borrow the FK-to-Novel field from
 # ``NovelSimilarity`` to build a working autocomplete widget anywhere we need to

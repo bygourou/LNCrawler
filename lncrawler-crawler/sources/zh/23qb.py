@@ -1,6 +1,4 @@
-# -*- coding: utf-8 -*-
 import logging
-from typing import List
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -15,7 +13,7 @@ class Qb23Crawler(Crawler):
     base_url = "https://www.23qb.net/"
     language = "zh"
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search.html?searchkey={quote(query)}")
         results = []
         for item in soup.select(".module-search-item"):

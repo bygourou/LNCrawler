@@ -10,11 +10,12 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
-from pathlib import Path
 import json
 import os
 import sys
+from pathlib import Path
 from urllib.parse import urlparse
+
 from dotenv import load_dotenv
 
 load_dotenv(encoding="utf-8")
@@ -516,7 +517,6 @@ EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.mailpace.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
-#
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "").strip().lower() in ("true", "1")
 EMAIL_USE_TLS = not EMAIL_USE_SSL and os.environ.get(
     "EMAIL_USE_TLS", "True"

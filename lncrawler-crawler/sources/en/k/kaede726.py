@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """kaede726.blogspot.com: Blogger blog of a translator (official light novels).
 
 Page-based: each static page of the blog's pages feed that links to chapter posts is a
@@ -8,7 +7,6 @@ shared page) is dropped. Labels are not used: a novel is spread over several lab
 """
 
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -19,14 +17,14 @@ from lncrawl.models import Chapter, SearchResult, Volume
 
 #: early-access teasers of Ko-fi / membership posts
 _LOCKED_RE = re.compile(
-    r"Get instant access to all chapters|This chapter is locked", re.I
+    r"Get instant access to all chapters|This chapter is locked", re.IGNORECASE
 )
 #: credit and notice lines the blog adds under chapters ("Translation: X", "Reposts are ...")
 _CREDIT = r"(?i:^\s*(translation|scans provided by|editor)\s*:|^\s*reposts are prohibited|^\s*support the official release|^\s*-{3,}\s*$)"
 #: blurb-free text blocks: notices, author/illustrator/store lines, "All translations ..."
 _LABEL_RE = re.compile(
     r"^\s*\*|\b(author|illustrator|where to buy):|^\s*(notice|translations?\b|all translations|volume \d|latest revision)",
-    re.I,
+    re.IGNORECASE,
 )
 _VOLUME_RE = re.compile(r"^Volume (\d+)$")
 
@@ -54,7 +52,7 @@ class KaedeCrawler(Crawler):
 
     def _chapters(
         self, root: BeautifulSoup
-    ) -> Tuple[List[Tuple[int, str, str]], Dict[int, str]]:
+    ) -> tuple[list[tuple[int, str, str]], dict[int, str]]:
         """((volume, title, url) of the chapter posts in page order, {volume: cover url})."""
         post = self._post_re()
         seen, out, covers = set(), [], {}
@@ -72,7 +70,7 @@ class KaedeCrawler(Crawler):
                 vol, headed = int(_VOLUME_RE.match(el.string.strip()).group(1)), True
         return out, covers
 
-    def _novels(self) -> List[dict]:
+    def _novels(self) -> list[dict]:
         """Pages that link to chapter posts, in feed order. Largest page first claims its posts;
         a smaller page sharing any of them is dropped."""
         data = self.get_json(
@@ -105,7 +103,7 @@ class KaedeCrawler(Crawler):
                 claimed |= urls
         return [n for i, n in enumerate(pages) if i in keep]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = query.lower().split()
         return [
             SearchResult(
@@ -115,7 +113,7 @@ class KaedeCrawler(Crawler):
             if all(w in n["title"].lower() for w in words)
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(
                 title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters"
@@ -125,7 +123,7 @@ class KaedeCrawler(Crawler):
 
     # -- novel --------------------------------------------------------- #
 
-    def _info(self, root: BeautifulSoup) -> Tuple[str, str]:
+    def _info(self, root: BeautifulSoup) -> tuple[str, str]:
         """(author, synopsis) from the text blocks above the first chapter link."""
         post = re.compile(r"/\d{4}/\d{2}/")
         author, synopsis, skip = "", "", False
@@ -189,7 +187,7 @@ class KaedeCrawler(Crawler):
         m = re.search(
             r"^\s*Translation:\s*(\S.*?)\s*$",
             first.get_text("\n") if first else "",
-            re.M,
+            re.MULTILINE,
         )
         if m:
             self.translators = [m.group(1)]

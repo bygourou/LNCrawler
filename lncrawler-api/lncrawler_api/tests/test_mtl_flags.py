@@ -14,7 +14,7 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import mtl_flags  # noqa: E402
+from lncrawl.core import mtl_flags
 
 CLEAN = "The captain raised his sword and the hall fell silent. " * 20
 

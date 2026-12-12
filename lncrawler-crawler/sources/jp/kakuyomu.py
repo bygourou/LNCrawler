@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 import json
 import logging
 import re
-from typing import Generator, Union
+from collections.abc import Generator
 
 from bs4 import BeautifulSoup, Tag
 
@@ -23,7 +22,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
 
     # -- search -------------------------------------------------------- #
 
-    def select_search_items(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items(self, query: str) -> Generator[Tag]:
         soup = self.get_soup(f"{self.home_url}search?q={query}")
         seen = set()
         for a in soup.select('a[href^="/works/"]'):
@@ -139,9 +138,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
         self._work_cache = (soup, (state, work))
         return state, work
 
-    def parse_chapter_list(
-        self, soup: BeautifulSoup
-    ) -> Generator[Union[Volume, Chapter], None, None]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Volume | Chapter]:
         state, work = self._work_state(soup)
         work_id = re.search(r"/works/(\d+)", self.novel_url).group(1)
         # tableOfContentsV2 is in reading order: each group is one heading

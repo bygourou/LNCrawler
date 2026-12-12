@@ -7,7 +7,6 @@ bodies/images and write meta.json.
 import logging
 import os
 import threading
-from typing import List
 from urllib.parse import urlparse
 
 from slugify import slugify
@@ -42,10 +41,10 @@ class App:
         self.progress_unit = "chapters"
         self.user_input = ""
         self.crawler = None
-        self.crawler_links: List = []
-        self.search_results: List[dict] = []
+        self.crawler_links: list = []
+        self.search_results: list[dict] = []
         self.output_path = ""
-        self.chapters: List[Chapter] = []
+        self.chapters: list[Chapter] = []
         self.good_file_name = ""
         self.cancelled = threading.Event()
 
@@ -73,7 +72,7 @@ class App:
         def on_progress(current: int, total: int) -> None:
             self.progress = current
 
-        def on_results(ranked: List[dict]) -> None:
+        def on_results(ranked: list[dict]) -> None:
             self.search_results = ranked
 
         self.search_results = run_search(

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """NobadNovel (nobadnovel.com): Astro site of translated novels, same layout as akknovel.com.
 
 - Catalog: /series/page/N (24 per page). No working search: ?q= returns the unfiltered list.
@@ -12,7 +11,6 @@
 import logging
 import re
 import time
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -36,9 +34,9 @@ class NobadNovelCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _page_series(self, page: int) -> List[SearchResult]:
+    def _page_series(self, page: int) -> list[SearchResult]:
         soup = self.get_soup(f"{_SITE}/series/page/{page}?")
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         seen = set()
         for card in soup.select("h4"):
             a = card.find("a", href=True)
@@ -57,13 +55,13 @@ class NobadNovelCrawler(Crawler):
             )
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """No usable site search (?q= is ignored); returns nothing."""
         return []
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         need = offset + limit
-        found: List[SearchResult] = []
+        found: list[SearchResult] = []
         urls = set()
         for page in range(1, _MAX_PAGES + 1):
             batch = [r for r in self._page_series(page) if r.url not in urls]

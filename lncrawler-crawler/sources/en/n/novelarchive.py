@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelarchive.cc — REST/JSON novel aggregator.
 
 The SPA front-end talks to a clean JSON API, so this source never parses HTML:
@@ -15,7 +14,6 @@ download challenge.
 import html
 import logging
 import re
-from typing import List
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -73,7 +71,7 @@ class NovelArchiveCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -82,8 +80,8 @@ class NovelArchiveCrawler(Crawler):
         novels = data.get("novels") if isinstance(data, dict) else []
         return [self._search_result(n) for n in (novels or [])][:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = offset // max(limit, 1) + 1
         while len(results) < offset + limit:
             params = urlencode({"per_page": 100, "page": page})

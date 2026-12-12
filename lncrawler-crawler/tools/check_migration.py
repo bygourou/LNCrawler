@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Check a source's body migrations against live chapters. See SOURCE_GUIDE.md §6c.
 
 Usage:
@@ -29,10 +28,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.core.downloader import _drop_title_line  # noqa: E402
-from lncrawl.core.sources import _apply_module, _import_module_from_path  # noqa: E402
-from lncrawl.models import Chapter  # noqa: E402
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.downloader import _drop_title_line
+from lncrawl.core.sources import _apply_module, _import_module_from_path
+from lncrawl.models import Chapter
 
 # Run inside the old tree: read the novel, download the asked chapters by url.
 OLD_RUNNER = r"""

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """WordPress sites where one post category = one novel, posts = chapters.
 
 Uses the public REST API (``/wp-json/wp/v2``):
@@ -19,7 +18,6 @@ to read a separate novel page for cover / author / status.
 import logging
 import re
 from html import unescape
-from typing import List, Optional
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -41,11 +39,12 @@ class WPCategoryTemplate(Crawler):
         "teasers",
         "updates",
     }
-    locked_title_re: Optional[re.Pattern] = re.compile(
-        r"^\s*(Protected|Private):", re.I
+    locked_title_re: re.Pattern | None = re.compile(
+        r"^\s*(Protected|Private):", re.IGNORECASE
     )
-    locked_body_re: Optional[re.Pattern] = re.compile(
-        r"Premium Chapter Locked|This chapter is locked|unlock this chapter", re.I
+    locked_body_re: re.Pattern | None = re.compile(
+        r"Premium Chapter Locked|This chapter is locked|unlock this chapter",
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
@@ -62,7 +61,7 @@ class WPCategoryTemplate(Crawler):
             info=f"{c.get('count', 0)} chapters",
         )
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         out = []
         for page in range(1, pages + 1):
             data = self.get_json(
@@ -80,11 +79,11 @@ class WPCategoryTemplate(Crawler):
                 break
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         cats = self._categories(f"&search={quote_plus(query)}", 1)
         return [self._cat_result(c) for c in cats][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         pages = (offset + limit) // 100 + 1
         cats = self._categories("&orderby=count&order=desc", pages)
         return [self._cat_result(c) for c in cats][offset : offset + limit]

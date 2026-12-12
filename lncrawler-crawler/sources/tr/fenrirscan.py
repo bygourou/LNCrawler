@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import json
 import logging
 import re
@@ -14,7 +13,7 @@ logger = logging.getLogger(__name__)
 # Creator promo closing many chapters (Webnovel / Patreon / social follow).
 PROMO_LINK_RE = re.compile(
     r"patreon|discord|instagram|ko-fi|twitter|x\.com|facebook|tiktok|youtube|t\.me|telegram|webnovel",
-    re.I,
+    re.IGNORECASE,
 )
 SEPARATOR_RE = re.compile(r"^\*{3,}$")
 
@@ -52,7 +51,7 @@ class FenrirScans(Crawler):
 
     def _starlab_ajax(self, soup):
         # The StarLab theme exposes its AJAX url + nonce in a starlab_ajax object.
-        match = re.search(r"starlab_ajax\s*=\s*(\{.*?\});", str(soup), re.S)
+        match = re.search(r"starlab_ajax\s*=\s*(\{.*?\});", str(soup), re.DOTALL)
         if not match:
             return self.search_url, ""
         data = json.loads(match.group(1))

@@ -24,7 +24,6 @@ import logging
 import os
 import threading
 from contextlib import contextmanager
-from typing import Optional
 
 from ...core.browser import Browser
 from ...core.exeptions import LNException
@@ -55,7 +54,7 @@ USE_LOCK_TIMEOUT = _lock_timeout()
 
 _registry_lock = threading.RLock()
 _use_lock = threading.RLock()
-_browser: Optional[Browser] = None
+_browser: Browser | None = None
 
 
 def _live_browser(**kwargs) -> Browser:
@@ -71,7 +70,7 @@ def _live_browser(**kwargs) -> Browser:
     return _browser
 
 
-def acquire_browser(lock_timeout: Optional[float] = None, **kwargs) -> Browser:
+def acquire_browser(lock_timeout: float | None = None, **kwargs) -> Browser:
     """The shared browser, held by the caller until ``release_browser``.
 
     Waits at most ``lock_timeout`` seconds (``USE_LOCK_TIMEOUT`` by default) for the page to be
@@ -113,7 +112,7 @@ def release_browser(close: bool = False) -> None:
 
 
 @contextmanager
-def use_browser(lock_timeout: Optional[float] = None, **kwargs):
+def use_browser(lock_timeout: float | None = None, **kwargs):
     """Borrow the shared browser for one short use; leave it running for the next one."""
     browser = acquire_browser(lock_timeout=lock_timeout, **kwargs)
     try:
@@ -151,9 +150,9 @@ def reset_for_tests() -> None:
 
 __all__ = [
     "acquire_browser",
-    "release_browser",
-    "use_browser",
     "close_shared_browser",
     "has_browser",
+    "release_browser",
     "reset_for_tests",
+    "use_browser",
 ]

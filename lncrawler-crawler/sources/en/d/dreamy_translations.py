@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """dreamy-translations.com — Next.js App Router (RSC), human translations.
 
 Routes (all server-rendered, no API):
@@ -24,7 +23,6 @@ the result. They are kept identical to the copy in ``penguin_squad.py``.
 import logging
 import re
 from html import escape
-from typing import List
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -42,12 +40,12 @@ _OBJ_START = re.compile(r'\{"id":\d+,"title":')
 # -- helpers --------------------------------------------------------------- #
 
 
-def _names(value) -> List[str]:
+def _names(value) -> list[str]:
     """Names from a list of strings or dicts with a ``name`` key."""
     if isinstance(value, str):
         value = [s for s in value.split(",")]
     items = value if isinstance(value, list) else []
-    names: List[str] = []
+    names: list[str] = []
     for item in items:
         name = item.get("name") if isinstance(item, dict) else item
         if isinstance(name, str) and name.strip() and name.strip() not in names:
@@ -78,12 +76,12 @@ class DreamyTranslationsCrawler(Crawler):
         match = re.search(r"/novel/([^/?#]+)", url or self.novel_url)
         return match.group(1) if match else ""
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         html = self.get_response(f"{self.home_url}series").text
-        rows: List[dict] = []
+        rows: list[dict] = []
         seen = set()
         for obj in rsc_objects(rsc_payload(html), _OBJ_START):
             slug = obj.get("slug")
@@ -107,11 +105,11 @@ class DreamyTranslationsCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         needle = (query or "").strip().lower()
         if not needle:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for item in self._catalog():
             haystack = " ".join(
                 str(item.get(key) or "") for key in ("title", "author")
@@ -122,7 +120,7 @@ class DreamyTranslationsCrawler(Crawler):
                     break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(item) for item in self._catalog()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:

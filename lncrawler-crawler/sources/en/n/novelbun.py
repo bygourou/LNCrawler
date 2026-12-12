@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelbun.com: English web-novel site, one translator credited on each novel.
 
 Route: HTML. ``/novels/`` is a single page listing every novel; its entries read
@@ -17,7 +16,6 @@ skipped and counted.
 
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -27,7 +25,9 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 # "(Completed) Title" on the /novels/ list.
-_STATUS_PREFIX = re.compile(r"^\(\s*(completed|ongoing|hiatus|dropped)\s*\)\s*", re.I)
+_STATUS_PREFIX = re.compile(
+    r"^\(\s*(completed|ongoing|hiatus|dropped)\s*\)\s*", re.IGNORECASE
+)
 # Detail labels on a novel page (each followed by its value on the next line).
 _DETAIL_LABELS = {"author", "translator", "status"}
 _STATUS = {
@@ -37,12 +37,17 @@ _STATUS = {
     "dropped": NovelStatus.cancelled,
 }
 # Genre or tag words that mark adult content.
-_ADULT = re.compile(r"\b(smut|nsfw|erotic\w*|adult|18\+|explicit|mature)\b", re.I)
+_ADULT = re.compile(
+    r"\b(smut|nsfw|erotic\w*|adult|18\+|explicit|mature)\b", re.IGNORECASE
+)
 _LOCKED = re.compile(
-    r"\b(this chapter is locked|unlock (?:this|the) chapter|members? only)\b", re.I
+    r"\b(this chapter is locked|unlock (?:this|the) chapter|members? only)\b",
+    re.IGNORECASE,
 )
 # Chapter label on the chapter list: "Chapter N:" or "vN cN:" (volume N, chapter N).
-_CHAPTER_LABEL = re.compile(r"^(?:v(\d+)\s*c(\d+)|Chapter\s+(\d+))\s*:\s*", re.I)
+_CHAPTER_LABEL = re.compile(
+    r"^(?:v(\d+)\s*c(\d+)|Chapter\s+(\d+))\s*:\s*", re.IGNORECASE
+)
 
 
 def _text(tag) -> str:
@@ -52,16 +57,16 @@ def _text(tag) -> str:
 class NovelbunCrawler(Crawler):
     base_url = ["https://novelbun.com/"]
     language = "en"
-    _catalog_cache: Optional[List[SearchResult]] = None
+    _catalog_cache: list[SearchResult] | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache is not None:
             return self._catalog_cache
         soup = self.get_soup(f"{self.home_url.rstrip('/')}/novels/")
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             parts = [s for s in urlparse(a["href"]).path.split("/") if s]
@@ -84,7 +89,7 @@ class NovelbunCrawler(Crawler):
         self._catalog_cache = out
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -92,7 +97,7 @@ class NovelbunCrawler(Crawler):
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     def read_novel_info(self) -> None:

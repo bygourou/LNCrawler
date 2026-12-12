@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Ravenarchives (ravenarchives.com) — English translated web novels, custom PHP site.
 
 - Catalog: ``/search`` lists every book in one page (``a.sr-card``); no pagination.
@@ -13,10 +12,8 @@
 - Body: ``div.chapter-content``.
 """
 
-import json
 import logging
 import re
-from typing import List
 
 from bs4 import BeautifulSoup, Comment, Tag
 
@@ -37,7 +34,9 @@ def _drop_stray_cyrillic(text: str) -> str:
 
 
 # The body opens with a "Chapter N: Title" line that repeats the reader heading.
-_TITLE_HEAD_RE = re.compile(r"^(chapter\s+\d+)\s*[:.\-–—]?\s*(.*)$", re.I | re.S)
+_TITLE_HEAD_RE = re.compile(
+    r"^(chapter\s+\d+)\s*[:.\-–—]?\s*(.*)$", re.IGNORECASE | re.DOTALL
+)
 _BLOCK_TAGS = {
     "p",
     "div",
@@ -106,7 +105,7 @@ class RavenArchivesCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         results = []
         for card in soup.select("a.sr-card[href^='/book/']"):
             title = card.select_one(".sr-title")
@@ -122,7 +121,7 @@ class RavenArchivesCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         # The catalog is one page, so search filters it by title.
         words = [w for w in re.split(r"\s+", query.lower()) if w]
         soup = self.get_soup(f"{self.home_url}search")
@@ -131,7 +130,7 @@ class RavenArchivesCrawler(Crawler):
         ]
         return hits[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search")
         return self._cards(soup)[offset : offset + limit]
 

@@ -1,40 +1,41 @@
-from django.db import models, transaction
-from django.db.models import Case, Count, Exists, F, OuterRef, Q, Value, When
 import logging
 import os
 from contextlib import nullcontext
 from functools import partial
+
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
+from django.db import models, transaction
+from django.db.models import Case, Count, Exists, F, OuterRef, Q, Value, When
 from django.db.models.functions import Upper
 from django.utils.text import slugify as django_slugify
 
 from .novels_models import (
-    Novel,
-    NovelAlias,
+    AlternativeTitle,
     Author,
     Editor,
-    Translator,
+    Novel,
+    NovelAlias,
     Tag,
-    AlternativeTitle,
+    Translator,
 )
 
 logger = logging.getLogger("lncrawler_api")
-from .chapter_models import Volume, Chapter
-from .external_source_models import ExternalSource
-from .source_helpers import resolve_output_path
-from .source_links import (
-    AuthorImportError,
-    TAG_IMPORT_ATTEMPTS,
-    TagImportError,
-    TagImportRetry,
-    _set_source_authors,
-)
-from ..db_locks import lock_pks
 from ..db_functions import search_norm
+from ..db_locks import lock_pks
 from ..utils import lncrawler_paths
 from ..utils.slug import slugify
 from ..utils.title_signals import edition_label_from_title
+from .chapter_models import Chapter, Volume  # noqa: F401 -- Volume is re-exported via lncrawler_api.models star imports
+from .external_source_models import ExternalSource
+from .source_helpers import resolve_output_path
+from .source_links import (
+    AuthorImportError,  # noqa: F401 -- accessed as sources_models.AuthorImportError by services.importer
+    TAG_IMPORT_ATTEMPTS,
+    TagImportError,
+    TagImportRetry,
+    _set_source_authors,  # noqa: F401 -- accessed as sources_models._set_source_authors by services.importer
+)
 
 CHAPTER_BULK_CHUNK = 500
 

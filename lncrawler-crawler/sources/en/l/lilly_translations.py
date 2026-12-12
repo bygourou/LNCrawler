@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lilly-translations.com - fan translations, self-hosted WordPress.
 
 One WordPress category = one novel, posts = chapters (WPCategoryTemplate).
@@ -23,7 +22,6 @@ import logging
 import re
 from collections import Counter
 from html import unescape
-from typing import List, Optional
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -34,16 +32,16 @@ logger = logging.getLogger(__name__)
 _NON_NOVEL_PAGES = ("category", "tag", "author", "page", "feed", "search")
 
 _NAV_LINE = re.compile(
-    r"^\s*(?:(?:Prev(?:ious)?|Next|Table of Contents)\s*(?:/\s*)?)+$", re.I
+    r"^\s*(?:(?:Prev(?:ious)?|Next|Table of Contents)\s*(?:/\s*)?)+$", re.IGNORECASE
 )
 
 
-def _toc_sections(soup) -> List[tuple]:
+def _toc_sections(soup) -> list[tuple]:
     """(name, [chapter urls]) per table-of-contents section with links, in order.
 
     A name used by several sections gets its arc position appended.
     """
-    sections: List[tuple] = []
+    sections: list[tuple] = []
     for el in soup.select(".sh-link, .sh-content"):
         if "sh-link" in (el.get("class") or []):
             name = re.sub(
@@ -69,13 +67,13 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._menu: Optional[List[dict]] = None
-        self._cats: Optional[List[dict]] = None
+        self._menu: list[dict] | None = None
+        self._cats: list[dict] | None = None
         self._fields: dict = {}
 
     # -- site structure ------------------------------------------------ #
 
-    def _slug_of(self, href: str) -> Optional[str]:
+    def _slug_of(self, href: str) -> str | None:
         """Return the slug of a single-segment page link on this site."""
         href = (href or "").split("#")[0].split("?")[0]
         if not href.startswith(self.home_url):
@@ -90,7 +88,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
             return None
         return path
 
-    def _all_categories(self) -> List[dict]:
+    def _all_categories(self) -> list[dict]:
         if self._cats is None:
             self._cats = []
             for page in range(1, 6):
@@ -105,7 +103,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
                     break
         return self._cats
 
-    def _category_for(self, slug: str, title: str) -> Optional[dict]:
+    def _category_for(self, slug: str, title: str) -> dict | None:
         """Top-level, non-empty category of a novel page (slug first, then name)."""
         cats = self._all_categories()
         counts = {c["id"]: c.get("count", 0) for c in cats}
@@ -125,7 +123,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
 
     # -- novel page ---------------------------------------------------- #
 
-    def _fetch_novel_page(self, url: str) -> Optional[dict]:
+    def _fetch_novel_page(self, url: str) -> dict | None:
         soup = self.get_soup(url)
         block = soup.select_one(self._META_BLOCK)
         if not block or "Author" not in block.get_text():
@@ -154,7 +152,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
             "toc": _toc_sections(soup),
         }
 
-    def _novel_menu(self) -> List[dict]:
+    def _novel_menu(self) -> list[dict]:
         if self._menu is not None:
             return self._menu
         home = self.get_soup(self.home_url)
@@ -173,7 +171,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         self._menu = out
         return out
 
-    def _results(self, entries: List[dict]) -> List[SearchResult]:
+    def _results(self, entries: list[dict]) -> list[SearchResult]:
         out = []
         for e in entries:
             cat = self._category_for(e["slug"], e["title"])
@@ -190,12 +188,12 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
 
     # -- template hooks ------------------------------------------------ #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         entries = [e for e in self._novel_menu() if q in e["title"].lower()]
         return self._results(entries)[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._results(self._novel_menu())[offset : offset + limit]
 
     def novel_category(self) -> dict:

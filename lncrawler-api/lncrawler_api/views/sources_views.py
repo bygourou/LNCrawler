@@ -1,29 +1,30 @@
+import os
+
+from django.core.paginator import Paginator
+from django.db.models import Count, Func, IntegerField, Max, Min, Q, Sum
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
+from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from rest_framework import status
-from django.shortcuts import get_object_or_404
-from django.core.paginator import Paginator
-import os
 
 from ..languages import parse_languages
 from ..models import Novel, SourceVote, WeeklySourceView
 from ..models.source_helpers import resolve_output_path
-from ..serializers import NovelSerializer, NovelSourceSerializer, ChapterSerializer
+from ..serializers import ChapterSerializer, NovelSerializer, NovelSourceSerializer
 from ..serializers.sources_serializers import GalleryImageSerializer
-from django.db.models import Count, Max, Min, Q, Sum, Func, IntegerField
-from django.http import FileResponse
-from ..utils import build_media_url, get_client_ip, resolve_novel_slug
-from ..utils.bot_detection import is_bot_request
-from ..utils.chapter_access import display_number
-from ..utils.chapter_label import get_labeler
-from ..utils.query_helpers import novel_queryset, sources_queryset
-from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
-from ..utils.pagination import parse_page_size
 from ..services.epub_service import (
     cached_epub,
     enqueue_epub_job,
     has_downloadable_chapters,
 )
+from ..utils import build_media_url, get_client_ip, resolve_novel_slug
+from ..utils.bot_detection import is_bot_request
+from ..utils.chapter_access import display_number
+from ..utils.chapter_label import get_labeler
+from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
+from ..utils.pagination import parse_page_size
+from ..utils.query_helpers import novel_queryset, sources_queryset
 
 
 class ArrayLength(Func):

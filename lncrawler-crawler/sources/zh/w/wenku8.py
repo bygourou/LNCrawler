@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """wenku8.net - 轻小说文库, Chinese light-novel library (fan translations of Japanese LNs).
 
 Access: plain HTTP requests get a 403 bot challenge, but a real headless
@@ -17,7 +16,6 @@ that it has been closed; the content is still served.
 
 import logging
 import re
-from typing import List
 from urllib.parse import urljoin
 
 from bs4 import Tag
@@ -58,12 +56,12 @@ class Wenku8Crawler(BasicBrowserTemplate):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Search is behind a login on this site; anonymous visitors get no results."""
         logger.info("wenku8 search requires a logged-in account; returning no results")
         return []
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Toplist and tag listings are behind a login on this site; returns []."""
         logger.info("wenku8 browse requires a logged-in account; returning no results")
         return []

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Sweet Dreams Translations: a Blogger blog of Korean web-novel translations.
 
 - Catalog: the full post feed, read once by ``warm_catalog`` and cached on disk for
@@ -23,7 +22,6 @@ import logging
 import re
 from datetime import timedelta
 from html import unescape
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote
 
 from slugify import slugify
@@ -46,25 +44,25 @@ _SEG = (
     r"|(?P<fixed>prologue|epilogue)\b"
 )
 #: body breadcrumb: "Home / <Novel title> / ch 12"
-_CRUMB_RE = re.compile(r"^\s*Home\s*/\s*(.+?)\s*/\s*(?:" + _SEG + r")", re.I)
+_CRUMB_RE = re.compile(r"^\s*Home\s*/\s*(.+?)\s*/\s*(?:" + _SEG + r")", re.IGNORECASE)
 #: a breadcrumb line without its "Home" link: "/ <Title> / ch 8"
 _CRUMB_LINE_RE = re.compile(
-    r"^\s*(?:home\s*)?/?\s*.*?\s*/\s*(?:" + _SEG + r")\s*$", re.I
+    r"^\s*(?:home\s*)?/?\s*.*?\s*/\s*(?:" + _SEG + r")\s*$", re.IGNORECASE
 )
 #: the synopsis post's body starts with this label
-_SUMMARY_RE = re.compile(r"plot summary\s*:\s*", re.I)
+_SUMMARY_RE = re.compile(r"plot summary\s*:\s*", re.IGNORECASE)
 #: the synopsis runs on into a genre line and a chapter list: cut there
-_SYNOPSIS_END_RE = re.compile(r"\s-{3,}|\bGenre:|\bChapter's:", re.I)
+_SYNOPSIS_END_RE = re.compile(r"\s-{3,}|\bGenre:|\bChapter's:", re.IGNORECASE)
 #: navigation paragraphs at the top or bottom of a body
 _NAV_RE = re.compile(
     r"^\s*(?:chapter\s*\d+|back|next|previous|prev|back\s*[/|]\s*next|previous\s*[/|]\s*next)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 #: navigation links
-_NAV_LINK_RE = re.compile(r"home|back|next|previous|prev", re.I)
+_NAV_LINK_RE = re.compile(r"home|back|next|previous|prev", re.IGNORECASE)
 
 
-def _alt_link(entry: dict) -> Optional[str]:
+def _alt_link(entry: dict) -> str | None:
     return next(
         (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"),
         None,
@@ -84,7 +82,7 @@ def _norm(title: str) -> str:
     return slugify(re.sub(r"\(.*", "", title))
 
 
-def _segment(m) -> Tuple[int, float, str]:
+def _segment(m) -> tuple[int, float, str]:
     """(order rank, number, label) of a breadcrumb's last segment."""
     if m.group("side"):
         n = float(m.group("sn"))
@@ -101,7 +99,7 @@ class SweetDreamsTranslationsCrawler(Crawler):
     language = "en"
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content"
     locked_re = re.compile(
-        r"Get instant access to all chapters|This chapter is locked", re.I
+        r"Get instant access to all chapters|This chapter is locked", re.IGNORECASE
     )
 
     def initialize(self) -> None:
@@ -109,9 +107,9 @@ class SweetDreamsTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _entries(self) -> List[dict]:
+    def _entries(self) -> list[dict]:
         """Every post with its body (full-content feed), paged by ``start-index``."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -131,9 +129,9 @@ class SweetDreamsTranslationsCrawler(Crawler):
             raise LNException(f"Post feed incomplete: {len(entries)} of {total} posts")
         return entries
 
-    def _build_catalog(self) -> List[dict]:
-        groups: Dict[str, dict] = {}
-        synopsis: Dict[str, str] = {}
+    def _build_catalog(self) -> list[dict]:
+        groups: dict[str, dict] = {}
+        synopsis: dict[str, str] = {}
         for e in self._entries():
             link = _alt_link(e)
             if not link:
@@ -184,7 +182,7 @@ class SweetDreamsTranslationsCrawler(Crawler):
         )
         return novels
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "sweetdreamstranslations_novels",
             self._build_catalog,
@@ -199,7 +197,7 @@ class SweetDreamsTranslationsCrawler(Crawler):
     def _novel_url(self, key: str) -> str:
         return f"{self.home_url}search?q={quote(key, safe='')}"
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = (query or "").lower().split()
         results = []
         for n in self._catalog():
@@ -209,7 +207,7 @@ class SweetDreamsTranslationsCrawler(Crawler):
                 )
         return results[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=n["title"], url=self._novel_url(n["key"]))
             for n in self._catalog()[offset : offset + limit]

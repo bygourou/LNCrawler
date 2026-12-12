@@ -3,7 +3,7 @@
 import os
 
 from django.db.models import CharField
-from django.db.models.functions import Cast, MD5, Substr
+from django.db.models.functions import MD5, Cast, Substr
 
 from lncrawler_api.utils.atomic_json import load_json, write_json_atomic
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """sousetsuka.com — English web novel translations, Blogger (www host).
 
 One label = one novel; posts carry "Web Novel" plus the novel's label. The
@@ -12,6 +11,7 @@ The apex host fails TLS, so the www host is used.
 
 import logging
 import re
+
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.templates.blogger import BloggerLabelTemplate, _clean
 
@@ -19,18 +19,20 @@ logger = logging.getLogger(__name__)
 
 #: site-level words that are never a novel label
 _NON_NOVEL = re.compile(
-    r"^(?:off ?topic|announcements?|news|raws?|support|projects?)$", re.I
+    r"^(?:off ?topic|announcements?|news|raws?|support|projects?)$", re.IGNORECASE
 )
 #: site watermark line ("...latest updates at Sousetsuka .com", "...any other site...")
 _WATERMARK = r"(?i:(?:catch the latest updates and edits at|reading this novel at any other site than)\s+sousetsuka)"
 #: navigation text at the end of a chapter body
-_NAV = re.compile(r"^(?:(?:previous|next) chapter\s*)+$", re.I)
+_NAV = re.compile(r"^(?:(?:previous|next) chapter\s*)+$", re.IGNORECASE)
 
 
-_FIELD_AUTHOR = re.compile(r"^author\s*:\s*(.*)$", re.I)
-_FIELD_SYN = re.compile(r"^synopsis\s*:\s*(.*)$", re.I)
+_FIELD_AUTHOR = re.compile(r"^author\s*:\s*(.*)$", re.IGNORECASE)
+_FIELD_SYN = re.compile(r"^synopsis\s*:\s*(.*)$", re.IGNORECASE)
 #: the page's credit lines that end the synopsis
-_FIELD_STOP = re.compile(r"^(?:original|translator|illustrator|artist)\b", re.I)
+_FIELD_STOP = re.compile(
+    r"^(?:original|translator|illustrator|artist)\b", re.IGNORECASE
+)
 
 
 class SousetsukaCrawler(BloggerLabelTemplate):

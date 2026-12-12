@@ -1,9 +1,9 @@
 from rest_framework import serializers
 
-from ..models.users_models import ReadingList, ReadingListItem, ReadingListCollaborator
-from .users_serializers import UserSerializer
-from .novels_serializers import NovelSerializer
+from ..models.users_models import ReadingList, ReadingListCollaborator, ReadingListItem
 from .mixins import ProfileFieldsMixin
+from .novels_serializers import NovelSerializer
+from .users_serializers import UserSerializer
 
 
 def get_reading_list_role(reading_list, user):

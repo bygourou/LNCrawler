@@ -13,7 +13,7 @@ language (regexes compiled once), so labelling a row costs no query and no compi
 
 import re
 import unicodedata
-from functools import lru_cache
+from functools import cache
 
 from ..languages import SHARED_CONSTANTS, normalize_language
 
@@ -55,7 +55,7 @@ class ChapterLabeler:
         return _TITLE_FORMAT.replace("{number}", str(number)).replace("{title}", title)
 
 
-@lru_cache(maxsize=None)
+@cache
 def get_labeler(language):
     return ChapterLabeler(language)
 

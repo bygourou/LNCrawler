@@ -36,10 +36,9 @@ import sys
 import threading
 import time
 
-import psycopg
-
 import job_lease
 import loop_backoff
+import psycopg
 import watchdog
 
 log = logging.getLogger("crawler_supervisor")
@@ -177,11 +176,10 @@ def claim(conn):
     and each claims a job of the same host. Claims are rare and fast, so serializing them
     costs nothing.
     """
-    with conn.transaction():
-        with conn.cursor() as cur:
-            cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_KEY,))
-            cur.execute(CLAIM_SQL)
-            return cur.fetchone()
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_KEY,))
+        cur.execute(CLAIM_SQL)
+        return cur.fetchone()
 
 
 def requeue_stale(conn):

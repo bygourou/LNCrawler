@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Azure Chronicles (azurechronicles.com).
 
 WordPress with the azurechronicles plugin. Paywall is per novel and per chapter:
@@ -18,7 +17,6 @@ import ast
 import logging
 import re
 from html import unescape
-from typing import Dict, List
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -37,7 +35,7 @@ _STATUS = {
 }
 
 
-def _as_list(value) -> List[str]:
+def _as_list(value) -> list[str]:
     if isinstance(value, list):
         return [str(x) for x in value]
     if isinstance(value, str) and value.strip().startswith("["):
@@ -65,9 +63,9 @@ class AzureChroniclesCrawler(Crawler):
         return ((data or {}).get("data") or {}).get("items") or []
 
     def _permalinks(
-        self, ids: List[int], post_type: str = "ac_novel"
-    ) -> Dict[int, str]:
-        out: Dict[int, str] = {}
+        self, ids: list[int], post_type: str = "ac_novel"
+    ) -> dict[int, str]:
+        out: dict[int, str] = {}
         for i in range(0, len(ids), 100):
             batch = ",".join(str(x) for x in ids[i : i + 100])
             data = self.get_json(
@@ -80,7 +78,7 @@ class AzureChroniclesCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(
             f"{self.home_url}{_WP}ac_novel?search={quote_plus(query)}&per_page=50&_fields=id,link,title"
         )
@@ -99,7 +97,7 @@ class AzureChroniclesCrawler(Crawler):
             )
         return out[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         per = 50
         first = offset // per + 1
         last = (offset + limit - 1) // per + 1
@@ -239,7 +237,7 @@ class AzureChroniclesCrawler(Crawler):
         # the chapter heading, so drop the duplicate.
         first = body.find("p")
         if first is not None and re.match(
-            r"^\s*Chapter\s+[\d.]+", first.get_text(" ", strip=True), re.I
+            r"^\s*Chapter\s+[\d.]+", first.get_text(" ", strip=True), re.IGNORECASE
         ):
             first.decompose()
         return self.cleaner.extract_contents(body)

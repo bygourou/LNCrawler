@@ -67,8 +67,8 @@ from ..models import (
     NovelFromSource,
     Translator,
     Volume,
+    sources_models,
 )
-from ..models import sources_models
 from ..models.source_helpers import truncate
 from ..models.sources_models import bulk_update_chunked
 from ..services.chapter_stats import STAT_FIELDS, refresh_chapter_stats_sql
@@ -82,12 +82,12 @@ from .record import read_record
 
 ensure_crawler_on_path()
 
-from lncrawl.core.fingerprint import (  # noqa: E402
+from lncrawl.core.fingerprint import (
     from_signed,
     near_duplicate,
     to_signed,
 )
-from lncrawl.core.keys import chapter_key  # noqa: E402
+from lncrawl.core.keys import chapter_key
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -143,23 +143,23 @@ class _Incoming:
     """
 
     __slots__ = (
-        "position",
+        "body_ref",
+        "fingerprint",
+        "has_content",
         "key",
-        "url",
+        "kind",
+        "locked",
+        "norm_length",
+        "number",
+        "number_in_volume",
+        "number_source",
+        "position",
+        "published_at",
         "title",
+        "url",
         "volume",
         "volume_title",
-        "body_ref",
-        "has_content",
         "word_count",
-        "number",
-        "number_source",
-        "number_in_volume",
-        "kind",
-        "published_at",
-        "locked",
-        "fingerprint",
-        "norm_length",
     )
 
 

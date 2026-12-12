@@ -325,13 +325,15 @@ class SearchMonitorTests(TransactionTestCase):
                 app.partial_written.set()
             return original_update(job, results)
 
-        with patch(
-            "lncrawler_api.services.downloader_service._load_app",
-            return_value=lambda: app,
+        with (
+            patch(
+                "lncrawler_api.services.downloader_service._load_app",
+                return_value=lambda: app,
+            ),
+            patch.object(DownloaderService, "_setup_django"),
         ):
-            with patch.object(DownloaderService, "_setup_django"):
-                with patch.object(Job, "update_search_results", record):
-                    DownloaderService._run_search_process(self.job.id, "solo leveling")
+            with patch.object(Job, "update_search_results", record):
+                DownloaderService._run_search_process(self.job.id, "solo leveling")
 
         self.job.refresh_from_db()
         partial = [results for results in written if results.get("partial")]

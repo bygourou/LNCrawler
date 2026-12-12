@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tsundoku Traduções (pt-BR) — WordPress novel/manga theme.
 
 Novel detail pages live at ``/manga/<slug>/`` and carry the metadata plus the
@@ -9,7 +8,6 @@ and the readable text sits in ``#readerarea``. Search (``?s=``) and the
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -75,15 +73,15 @@ class TsundokuCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote(query)}")
         return [
             self._to_search_result(a)
             for a in soup.select(".listupd .bsx a[href*='/manga/']")
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = (
@@ -127,8 +125,8 @@ class TsundokuCrawler(Crawler):
             )
         logger.info("Novel cover: %s", self.novel_cover)
 
-        authors: List[str] = []
-        translators: List[str] = []
+        authors: list[str] = []
+        translators: list[str] = []
         for item in soup.select(".tsinfo .imptdt"):
             label_node = item.find(string=True, recursive=False)
             label = label_node.strip().lower() if label_node else ""

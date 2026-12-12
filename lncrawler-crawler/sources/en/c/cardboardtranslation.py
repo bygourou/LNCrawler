@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """www.cardboardtranslation.com (Cardboard Translation) — English, Blogger.
 
 One label per novel (genre labels excluded). Chapter bodies come
@@ -13,7 +12,6 @@ landing page, not a chapter, so it is dropped from the chapter list.
 
 import html
 import re
-from typing import Dict, Optional
 
 from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -37,8 +35,8 @@ _STATUS = {
     "completed": NovelStatus.completed,
     "hiatus": NovelStatus.hiatus,
 }
-_STOP = re.compile(r"^(Year|Author|Artist|Serialization|>>)", re.I)
-_PART_RE = re.compile(r"^\s*\(part \d+\)\s*", re.I)
+_STOP = re.compile(r"^(Year|Author|Artist|Serialization|>>)", re.IGNORECASE)
+_PART_RE = re.compile(r"^\s*\(part \d+\)\s*", re.IGNORECASE)
 _VOL_RE = re.compile(r"^\[Vol\. (\d+)\]\s*")
 # First block of a body, to spot a "[Vol. N] Chapter ..." line the <h1> would repeat.
 _FIRST_BLOCK_RE = re.compile(
@@ -59,8 +57,8 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._bodies: Dict[str, str] = {}
-        self._titles: Dict[str, str] = {}
+        self._bodies: dict[str, str] = {}
+        self._titles: dict[str, str] = {}
 
     def get_json(self, url: str, *args, **kwargs):
         # The chapter list (base read_novel_info) asks the summary feed; the
@@ -78,7 +76,7 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
                 self._titles[link] = e.get("title", {}).get("$t", "")
         return data
 
-    def _landing_link(self, label: str) -> Optional[str]:
+    def _landing_link(self, label: str) -> str | None:
         """The label's intro post: its title is the label, or "(Part N)" + the label."""
         want = _norm(label)
         return next(
@@ -93,7 +91,7 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
         for i, c in enumerate(self.chapters, 1):
             c.id = i
         # "[Vol. N] Chapter ..." titles -> Volume N; untagged chapters keep the previous volume.
-        vols: Dict[int, Volume] = {}
+        vols: dict[int, Volume] = {}
         volume = None  # no [Vol. N] tag seen yet
         for c in self.chapters:
             m = _VOL_RE.match(c.title or "")

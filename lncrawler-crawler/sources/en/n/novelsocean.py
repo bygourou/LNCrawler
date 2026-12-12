@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novelsocean (novelsocean.com): Next.js front end, per-chapter locks.
 
 - Catalog: ``/api/novels?page=N&limit=100`` (JSON: ``novels``, ``total``). Search and
@@ -17,7 +16,6 @@ import html as htmllib
 import json
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -33,8 +31,10 @@ _CHAPTERS_PER_PAGE = 70
 _CHUNK = re.compile(r"static/chunks/app/novel/%5Bslug%5D/page-[0-9a-f]+\.js")
 _ACTION = re.compile(r'"([0-9a-f]{40,})"[^"]{0,80}"getChaptersByNovelSlug"')
 _CONTENT = re.compile(r'"content":"\$([0-9a-z]+)"')
-_LEAD_HEADING = re.compile(r"^\s*<h[1-6][^>]*>(.*?)</h[1-6]\s*>", re.S | re.I)
-_LEAD_BOLD = re.compile(r"^\s*<(strong|b)>(.*?)</\1>(.*)$", re.S | re.I)
+_LEAD_HEADING = re.compile(
+    r"^\s*<h[1-6][^>]*>(.*?)</h[1-6]\s*>", re.DOTALL | re.IGNORECASE
+)
+_LEAD_BOLD = re.compile(r"^\s*<(strong|b)>(.*?)</\1>(.*)$", re.DOTALL | re.IGNORECASE)
 _TAG = re.compile(r"<[^>]+>")
 # A line break inside a word before a possessive ("Leon\n's") is a site wrap, not a space.
 _SPLIT_POSSESSIVE = re.compile(r"(\w)\s*\n\s*(?=['’]\w)")
@@ -95,9 +95,9 @@ class NovelsOceanCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         if self._novels is None:
-            out: List[dict] = []
+            out: list[dict] = []
             seen = set()
             for page in range(1, _MAX_CATALOG_PAGES + 1):
                 data = self.get_json(
@@ -125,14 +125,14 @@ class NovelsOceanCrawler(Crawler):
             cover=n.get("coverImage") or None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
         hits = [n for n in self._catalog() if q in (n.get("title") or "").lower()]
         return [self._result(n) for n in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._catalog()[offset : offset + limit]]
 
     # ---- novel page --------------------------------------------------
@@ -150,8 +150,8 @@ class NovelsOceanCrawler(Crawler):
             self._action = action.group(1)
         return self._action
 
-    def _chapter_rows(self, slug: str, action: str) -> List[dict]:
-        rows: List[dict] = []
+    def _chapter_rows(self, slug: str, action: str) -> list[dict]:
+        rows: list[dict] = []
         page, pages = 1, 1
         while page <= pages:
             text = self.post_response(

@@ -1,7 +1,8 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
+
 from bs4 import Tag
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import NovelStatus, SearchResult
 

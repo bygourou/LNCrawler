@@ -1,8 +1,6 @@
-# -*- coding: utf-8 -*-
 import logging
 import os
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import quote, unquote
 
 from lncrawl.core.crawler import Crawler
@@ -19,11 +17,11 @@ class NovelkiCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._token: Optional[str] = None
+        self._token: str | None = None
 
     # -- auth ---------------------------------------------------------- #
 
-    def get_credentials(self) -> Tuple[str, str]:
+    def get_credentials(self) -> tuple[str, str]:
         return (
             os.getenv("LNCRAWL_NOVELKI_USERNAME", ""),
             os.getenv("LNCRAWL_NOVELKI_PASSWORD", ""),
@@ -72,9 +70,7 @@ class NovelkiCrawler(Crawler):
         self._token = token
         logger.info("Logged in to novelki.pl")
 
-    def _api(
-        self, path: str, params: Optional[dict] = None, post: bool = False
-    ) -> dict:
+    def _api(self, path: str, params: dict | None = None, post: bool = False) -> dict:
         self._ensure_login()
         headers = {
             "Accept": "application/json",
@@ -120,7 +116,7 @@ class NovelkiCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self._api("projects", params={"text": query, "per_page": 24, "page": 1})
         return [
             self._search_result(p)
@@ -128,8 +124,8 @@ class NovelkiCrawler(Crawler):
             if p.get("name_url")
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 500:
@@ -175,8 +171,8 @@ class NovelkiCrawler(Crawler):
                 t.get("name") for t in tags if isinstance(t, dict) and t.get("name")
             ]
 
-        volumes: List[Volume] = []
-        chapters: List[Chapter] = []
+        volumes: list[Volume] = []
+        chapters: list[Chapter] = []
         volume_list = sorted(
             project.get("volumes") or [],
             key=lambda v: float(v.get("number") or 0),

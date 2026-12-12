@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Naver novels (novel.naver.com) - Korean: Challenge League only.
 
 Only the Challenge League section (챌린지리그, ``/challenge/...``) is offered:
@@ -15,7 +14,6 @@ Search results carry the section label in ``info`` next to the author.
 import html
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -63,12 +61,12 @@ class NaverNovelCrawler(Crawler):
     # -- URL helpers ----------------------------------------------------- #
 
     @staticmethod
-    def _novel_id(url: str) -> Optional[str]:
+    def _novel_id(url: str) -> str | None:
         match = _NOVEL_ID_RE.search(url or "")
         return match.group(1) if match else None
 
     @staticmethod
-    def _section(url: str) -> Optional[str]:
+    def _section(url: str) -> str | None:
         """Return "/challenge" or "/webnovel" from the URL path, else None."""
         path = urlparse(url or "").path
         for prefix in (*SECTIONS, PAYWALLED_SECTION):
@@ -77,9 +75,9 @@ class NaverNovelCrawler(Crawler):
         return None
 
     @classmethod
-    def _cards(cls, soup) -> List[Tuple[str, str, str]]:
+    def _cards(cls, soup) -> list[tuple[str, str, str]]:
         """(section, novel_id, title) for every offered novel link on a listing page."""
-        titles: Dict[Tuple[str, str], str] = {}
+        titles: dict[tuple[str, str], str] = {}
         for a in soup.select('a[href*="/list?novelId="]'):
             href = a.get("href", "")
             prefix = cls._section(href)
@@ -104,8 +102,8 @@ class NaverNovelCrawler(Crawler):
 
     # -- crawler API ----------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def search_novel(self, query: str) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for prefix, label in SECTIONS.items():
             section = prefix.lstrip("/")
@@ -140,8 +138,8 @@ class NaverNovelCrawler(Crawler):
                 )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
 
         def full() -> bool:
@@ -232,7 +230,7 @@ class NaverNovelCrawler(Crawler):
                 )
             )
 
-    def _episodes(self, prefix: str, novel_id: str) -> List[Tuple[int, str]]:
+    def _episodes(self, prefix: str, novel_id: str) -> list[tuple[int, str]]:
         found: dict = {}
         for page in range(1, MAX_PAGES + 1):
             url = f"{SITE}{prefix}/list?novelId={novel_id}"
@@ -266,7 +264,7 @@ class NaverNovelCrawler(Crawler):
             return ""
         for br in body.find_all("br"):
             br.replace_with("\n")
-        lines: List[str] = []
+        lines: list[str] = []
         for block in body.select("p") or [body]:
             for line in block.get_text().replace("\xa0", " ").split("\n"):
                 line = line.strip()

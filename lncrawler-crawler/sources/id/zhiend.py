@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from urllib.parse import quote_plus
@@ -80,7 +79,7 @@ class ZhiEnd(Crawler):
         ):
             if node.name == "b":
                 heading = re.match(
-                    r"^Volume\s+(\d+)\b", node.get_text(" ", strip=True), re.I
+                    r"^Volume\s+(\d+)\b", node.get_text(" ", strip=True), re.IGNORECASE
                 )
                 if heading:
                     number = int(heading.group(1))

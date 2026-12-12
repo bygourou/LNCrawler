@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tuziyiyis.blogspot.com: English translations of Chinese/Korean romance novels, Blogger.
 
 One Blogger label per novel (31 labels, 161 posts, all with chapter posts). The
@@ -30,7 +29,7 @@ _FOOTER_RE = re.compile(
     r"|novelupdates\.com/user/"
     r"|\[\s*prev(?:ious)?\b|\[\s*next\s*\]|\bTOC\s*\|"
     r"|^[\s\-–—=*_~]*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 

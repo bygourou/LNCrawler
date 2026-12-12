@@ -1,6 +1,4 @@
-# -*- coding: utf-8 -*-
 import logging
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -26,7 +24,7 @@ class LeafStudioCrawler(Crawler):
         # Images answer 403 without a Referer (the base class strips it).
         return super().download_image(url, headers={"Referer": self.home_url})
 
-    def search_novel(self, query) -> List[SearchResult]:
+    def search_novel(self, query) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}novels?search={query}&type=&language=&status=&sort="
         )
@@ -41,7 +39,7 @@ class LeafStudioCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50) -> List[SearchResult]:
+    def browse_novels(self, offset=0, limit=50) -> list[SearchResult]:
         results = []
         page = 1
         while len(results) < offset + limit:

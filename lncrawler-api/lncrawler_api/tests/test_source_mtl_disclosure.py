@@ -26,8 +26,8 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core.mtl_flags import DISCLOSURE_RE, FLAG_DISCLOSURE_RE  # noqa: E402
-from lncrawl.templates import wpcom_html  # noqa: E402
+from lncrawl.core.mtl_flags import DISCLOSURE_RE, FLAG_DISCLOSURE_RE
+from lncrawl.templates import wpcom_html
 
 DATA = Path(__file__).with_name("data")
 SOURCES = Path(CRAWLER_DIR) / "sources"

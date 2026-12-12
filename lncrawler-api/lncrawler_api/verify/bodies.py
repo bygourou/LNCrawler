@@ -24,8 +24,8 @@ from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
-from lncrawl.core.fingerprint import fingerprint as simhash  # noqa: E402
-from lncrawl.utils.words import count_words  # noqa: E402
+from lncrawl.core.fingerprint import fingerprint as simhash
+from lncrawl.utils.words import count_words
 
 # The first, middle and last body (the 3 samples; live mode fetches the same three).
 SAMPLE_COUNT = 3
@@ -38,7 +38,7 @@ _TAG_RE = re.compile(r"<[^>]+>")
 # Block level markup ends a line: after a `<p>` two sentences are two lines, as a reader sees them.
 _BREAK_RE = re.compile(
     r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|blockquote|section|article|figure|pre)\b[^>]*>",
-    re.I,
+    re.IGNORECASE,
 )
 _SPACES_RE = re.compile(r"\s+")
 

@@ -1,7 +1,8 @@
+import logging
+from datetime import timedelta
+
 from django.db import models, transaction
 from django.utils import timezone
-from datetime import timedelta
-import logging
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -88,9 +89,7 @@ class ScheduledTask(models.Model):
                 # Task doesn't exist, is not ready, or is already locked
                 return None
             except Exception as e:
-                logger.warning(
-                    f"Failed to acquire lock for task '{task_name}': {str(e)}"
-                )
+                logger.warning(f"Failed to acquire lock for task '{task_name}': {e!s}")
                 return None
 
     def heartbeat(self, lock_timeout_minutes: int = 30) -> bool:

@@ -1,4 +1,5 @@
 from rest_framework import serializers
+
 from ..models.chat_models import ChatMessage
 from .users_serializers import UserSerializer
 

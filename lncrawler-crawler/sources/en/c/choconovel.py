@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """choconovel.blogspot.com (ChocoNovel) — English BL web-novel translations,
 Blogger, one series code label per novel.
 
@@ -12,7 +11,6 @@ Blogger, one series code label per novel.
 import html
 import logging
 import re
-from typing import Dict, List
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -71,7 +69,9 @@ def _landing_info(soup, title):
     art = soup.select_one("article") or soup
     head = [x.strip().lower() for x in art.get_text("\n", strip=True).split("\n")[:12]]
     # The info table ("138 Chapters (Completed)") is the site's status; the header chip is the fallback.
-    m = re.search(r"\((ongoing|completed)\)", meta.get("total chapters", ""), re.I)
+    m = re.search(
+        r"\((ongoing|completed)\)", meta.get("total chapters", ""), re.IGNORECASE
+    )
     status = (
         _STATUS[m.group(1).lower()]
         if m
@@ -94,13 +94,13 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
     excluded_label_re = re.compile(
         r"^(?:chapters?|projects?|series|ongoing|completed|dropped|romance|lock"
         r"|web ?novel|wn|bl|cn|kr|\d+(?:\.\d+)?)$",
-        re.I,
+        re.IGNORECASE,
     )
     # Site-level: language and type codes that look like novel codes.
     _NOT_CODES = {"BL", "CN", "KR", "WN"}
     _CODE_RE = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 
-    def _series(self) -> Dict[str, str]:
+    def _series(self) -> dict[str, str]:
         """The site's novel index: code label -> novel title, from the Series posts."""
         cache = self._cache()
         if "series" not in cache:
@@ -108,7 +108,7 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
                 f"{self.home_url}feeds/posts/summary/-/Series?alt=json&max-results=150"
             )
             feed = data.get("feed", {})
-            index: Dict[str, str] = {}
+            index: dict[str, str] = {}
             for e in feed.get("entry") or []:
                 codes = [
                     c.get("term", "")
@@ -126,7 +126,7 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
             cache["series"] = index
         return cache["series"]
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         index = self._series()
         return [t for t in super().list_labels() if t in index]
 
@@ -143,7 +143,7 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
         cands = [
             c
             for c in self.chapters
-            if not re.match(rf"^\s*{re.escape(label)}\b", c.title, re.I)
+            if not re.match(rf"^\s*{re.escape(label)}\b", c.title, re.IGNORECASE)
         ]
         info = None
         landing = None

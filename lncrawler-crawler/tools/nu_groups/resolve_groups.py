@@ -51,8 +51,8 @@ OK_STATUSES = (200, 301, 302, 303, 307, 308, 404)
 SOURCES_DIR = Path(__file__).resolve().parents[2] / "sources"
 
 SERIES_RE = re.compile(r"<td>Series \((\d+)\)</td>")
-URL_FIELD_RE = re.compile(r"<td>URL</td>\s*<td>(.*?)</td>", re.S)
-GROUP_NAME_RE = re.compile(r"<td>Group Name</td>\s*<td>(.*?)</td>", re.S)
+URL_FIELD_RE = re.compile(r"<td>URL</td>\s*<td>(.*?)</td>", re.DOTALL)
+GROUP_NAME_RE = re.compile(r"<td>Group Name</td>\s*<td>(.*?)</td>", re.DOTALL)
 HREF_RE = re.compile(r'href="([^"]+)"')
 EXTNU_RE = re.compile(r'href="((?:https?:)?//www\.novelupdates\.com/extnu/\d+/?)"')
 RELEASE_DATE_RE = re.compile(r'padding-left:5px;">(\d{2}/\d{2}/\d{2})</td>')

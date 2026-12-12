@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelsetromans.eklablog.com — English-language novel translations (CUSTOM, Overblog/eklablog HTML).
 
 The blog is trilingual: French, English and Spanish translations are posted side
@@ -22,10 +21,7 @@ the group of English posts whose normalised series title matches.
 import logging
 import re
 import unicodedata
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
-
-from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -37,13 +33,15 @@ _SITE = "https://novelsetromans.eklablog.com"
 _MAX_LIST_PAGES = 60  # the blog had 25 listing pages when this was written
 _POST_ID = re.compile(r"-a(\d{9})/?$")
 _NON_ENGLISH = re.compile(
-    r"Fran[cç]ais|Espa[nñ]ol|Spanish|French|Chapitre|Cap[ií]tulo", re.I
+    r"Fran[cç]ais|Espa[nñ]ol|Spanish|French|Chapitre|Cap[ií]tulo", re.IGNORECASE
 )
-_PART = re.compile(r"\s+(?:chapter|prologue|extras?|epilogue)\b.*$", re.I)
-_NUMBER = re.compile(r"\bchapter\s*(\d+)\b", re.I)
+_PART = re.compile(r"\s+(?:chapter|prologue|extras?|epilogue)\b.*$", re.IGNORECASE)
+_NUMBER = re.compile(r"\bchapter\s*(\d+)\b", re.IGNORECASE)
 # Plain strings only: the cleaner joins them into one alternation. The footer has a
 # non-breaking space after "BY", hence \s.
-_NAV = re.compile(r"\b(?:Next|Previous)\s+Chapter\b|\bList\s+of\s+Chapters\b", re.I)
+_NAV = re.compile(
+    r"\b(?:Next|Previous)\s+Chapter\b|\bList\s+of\s+Chapters\b", re.IGNORECASE
+)
 _BAD_TEXT = [
     r"(?i:^(?:<[^>]+>|[\s ])*$)",
     r"(?i:TRANSLATED\s+BY\s+http)",
@@ -67,7 +65,7 @@ def _norm(text: str) -> str:
 
 
 def _order(title: str) -> int:
-    if re.search(r"\bprologue\b", title, re.I):
+    if re.search(r"\bprologue\b", title, re.IGNORECASE):
         return 0
     m = _NUMBER.search(title)
     if m:
@@ -82,12 +80,12 @@ class NovelSetRomansCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self.cleaner.bad_text_regex.update(_BAD_TEXT)
-        self._catalog_cache: Optional[Dict[str, dict]] = None
-        self._key_by_post: Dict[int, str] = {}
+        self._catalog_cache: dict[str, dict] | None = None
+        self._key_by_post: dict[int, str] = {}
 
     # -- catalog ------------------------------------------------------- #
 
-    def _listing_page(self, page: int) -> List[Tuple[str, str]]:
+    def _listing_page(self, page: int) -> list[tuple[str, str]]:
         url = f"{_SITE}/" if page == 1 else f"{_SITE}/page/{page}"
         soup = self.make_soup(self.get_response(url).text)
         out = []
@@ -95,11 +93,11 @@ class NovelSetRomansCrawler(Crawler):
             out.append((h["href"], h.get_text(" ", strip=True)))
         return out
 
-    def _catalog(self) -> Dict[str, dict]:
+    def _catalog(self) -> dict[str, dict]:
         if self._catalog_cache is not None:
             return self._catalog_cache
 
-        seen: Dict[str, Tuple[str, str]] = {}
+        seen: dict[str, tuple[str, str]] = {}
         for page in range(1, _MAX_LIST_PAGES + 1):
             try:
                 entries = self._listing_page(page)
@@ -114,12 +112,14 @@ class NovelSetRomansCrawler(Crawler):
             if not new:
                 break
 
-        groups: Dict[str, dict] = {}
+        groups: dict[str, dict] = {}
         for url, title in seen.values():
             if _NON_ENGLISH.search(title):
                 continue
             m = _PART.search(title)
-            if not m and not re.search(r"\bprologue\b|\bchapter\b", title, re.I):
+            if not m and not re.search(
+                r"\bprologue\b|\bchapter\b", title, re.IGNORECASE
+            ):
                 continue
             series = title[: m.start()] if m else title
             series = series.strip(" -~:")
@@ -165,13 +165,13 @@ class NovelSetRomansCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = _norm(query)
         if not q:
             return []
         return [r for r in self.browse_novels(0, 10_000) if q in _norm(r.title)][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         groups = self._catalog()
         items = sorted(groups.values(), key=lambda g: g["title"].lower())
         out = []

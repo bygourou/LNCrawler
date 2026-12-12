@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """woopread.com — Next.js (SSR) translation aggregator.
 
 Native scraping works, so no browser is used:
@@ -16,7 +15,6 @@ full list is read from that payload.
 import json
 import logging
 import re
-from typing import List
 from urllib.parse import quote, urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -77,9 +75,9 @@ class WoopReadCrawler(Crawler):
             cover=self.absolute_url(item.get("cover")),
         )
 
-    def _labeled(self, soup: BeautifulSoup, label: str) -> List[str]:
+    def _labeled(self, soup: BeautifulSoup, label: str) -> list[str]:
         """Values of the ``<span>Label:</span> <value>`` rows on a series page."""
-        values: List[str] = []
+        values: list[str] = []
         for row in soup.select("div.mb-4"):
             span = row.find("span")
             if not isinstance(span, Tag):
@@ -98,7 +96,7 @@ class WoopReadCrawler(Crawler):
         return values
 
     @staticmethod
-    def _rsc_chapters(soup: BeautifulSoup) -> List[dict]:
+    def _rsc_chapters(soup: BeautifulSoup) -> list[dict]:
         """Pull the full chapter array out of the RSC flight payload."""
         data = ""
         for script in soup.find_all("script"):
@@ -148,7 +146,7 @@ class WoopReadCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if len(query) < 3:
             return []
@@ -157,8 +155,8 @@ class WoopReadCrawler(Crawler):
         novels = data.get("novels") if isinstance(data, dict) else []
         return [self._search_result(n) for n in (novels or [])][:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = offset // max(limit, 1) + 1
         while len(results) < offset + limit:
             data = self.get_json(f"{self.home_url}api/novels?page={page}") or {}

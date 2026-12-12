@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ranobelib.me — RanobeLIB, Russian library of human-translated novels.
 
 Uses the JSON API at ``api.cdnlibs.org/api`` (the one the SPA calls). Every
@@ -13,8 +12,9 @@ require login, so genres and tags are collected per novel instead.
 
 import logging
 import re
+from collections.abc import Iterable
 from html import escape
-from typing import Any, Iterable, List, Optional
+from typing import Any
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -45,14 +45,14 @@ DETAIL_FIELDS = [
 ]
 
 
-def _as_int(value: Any) -> Optional[int]:
+def _as_int(value: Any) -> int | None:
     try:
         return int(float(str(value)))
     except TypeError, ValueError:
         return None
 
 
-def _unique(values: Iterable[Any]) -> List[str]:
+def _unique(values: Iterable[Any]) -> list[str]:
     seen = set()
     result = []
     for value in values:
@@ -150,7 +150,7 @@ class RanobeLibCrawler(Crawler):
 
     # -- API helpers --------------------------------------------------- #
 
-    def _api_get(self, path: str, params: Optional[list] = None) -> Any:
+    def _api_get(self, path: str, params: list | None = None) -> Any:
         headers = {"Site-Id": str(SITE_ID), "Referer": self.home_url}
         return self.get_json(API + path, headers=headers, params=params)
 
@@ -185,7 +185,7 @@ class RanobeLibCrawler(Crawler):
 
     # -- search and browse --------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         results = []
         for page in range(1, 11):
             data = self._api_get(
@@ -197,7 +197,7 @@ class RanobeLibCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = []
         page = 1
         while len(results) < offset + limit and page <= MAX_PAGES:
@@ -255,7 +255,7 @@ class RanobeLibCrawler(Crawler):
         base = f"{self.home_url}ru/book/{canonical}"
         raw = self._api_get(f"/manga/{slug}/chapters")["data"]
 
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         volumes = set()
         seen = set()
         for item in sorted(raw, key=lambda c: _as_int(c.get("index")) or 0):

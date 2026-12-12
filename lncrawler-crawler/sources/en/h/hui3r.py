@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """hui3r.wordpress.com: WordPress.com blog of a human fan-translation group (Gu Man novels).
 
 Route: WordPress.com public API (wpcom_api). The blog files each novel under the
@@ -17,7 +16,6 @@ status line). Translator credit lines in chapter bodies are dropped.
 import html
 import re
 from collections import Counter
-from typing import List, Optional, Tuple
 from urllib.parse import unquote, urlparse
 
 from lncrawl.models import NovelStatus, SearchResult
@@ -27,23 +25,24 @@ _SITE = "hui3r.wordpress.com"
 # A chapter-like post title (the blog's posts are "<Novel> – Chapter N", "Prologue", "Epilogue", ...).
 _CHAPTER_TITLE = re.compile(
     r"\b(chapter|prologue|epilogue|extra|insert|afterword|interlude|part|volume)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # Posts of a novel category that are not chapters: Q&A, pictorials, announcements, interviews.
 _NON_CHAPTER = re.compile(
     r"questions?\s*(?:&|and)\s*answers?|q\s*&\s*a\b|pictorial|announcement|interview|press conference",
-    re.I,
+    re.IGNORECASE,
 )
 # /about/ index line: "TITLE BY AUTHOR (On-going)" or "TITLE (Completed)".
 _ABOUT_LINE = re.compile(
     r"^(?P<title>.+?)(?:\s+BY\s+(?P<author>.+?))?\s*\((?P<status>on-?going|completed)\)$",
-    re.I,
+    re.IGNORECASE,
 )
-_STATUS_TAIL = re.compile(r"\s*\((?:on-?going|completed)\)\s*$", re.I)
+_STATUS_TAIL = re.compile(r"\s*\((?:on-?going|completed)\)\s*$", re.IGNORECASE)
 # Translator credit in a body: a short paragraph ending in "(translated by …)" / "(TL …)",
 # or one starting "Translator:" / "TL:".
 _CREDIT_LINE = re.compile(
-    r"\((?:translated|tl)\b[^()]{0,120}\)\s*$|^(?:translators?|tl)\s*[:\-–]", re.I
+    r"\((?:translated|tl)\b[^()]{0,120}\)\s*$|^(?:translators?|tl)\s*[:\-–]",
+    re.IGNORECASE,
 )
 # A paragraph that is only an uppercase heading ("BOOK TRANSLATION") ends a synopsis.
 _HEADING_PARA = re.compile(r"^[A-Z0-9 ’'&.,:;!?\-]{2,40}$")
@@ -65,20 +64,20 @@ class Hui3rCrawler(WordPressComBlogTemplate):
     base_url = ["https://hui3r.wordpress.com/"]
     language = "en"
 
-    def _categories(self) -> List[dict]:
+    def _categories(self) -> list[dict]:
         if getattr(self, "_cats", None) is None:
             url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
             self._cats = self.get_json(url).get("categories") or []
         return self._cats
 
-    def _books_id(self) -> Optional[int]:
+    def _books_id(self) -> int | None:
         """ID of the top-level category holding the novels (slug "books")."""
         for c in self._categories():
             if c.get("slug") == "books" and not c.get("parent"):
                 return c.get("ID")
         return None
 
-    def _novel_cats(self) -> List[dict]:
+    def _novel_cats(self) -> list[dict]:
         """Child categories of the books category: one per novel."""
         books = self._books_id()
         if books is None:
@@ -87,7 +86,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
             c for c in self._categories() if c.get("parent") == books and c.get("name")
         ]
 
-    def _url_slug(self) -> Optional[str]:
+    def _url_slug(self) -> str | None:
         """Category slug of the novel URL (category/books/<slug>/), decoded; None for other URLs."""
         segs = [
             s
@@ -96,7 +95,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
-    def _book_names(self, post: dict) -> List[str]:
+    def _book_names(self, post: dict) -> list[str]:
         books = self._books_id()
         if books is None:
             return []
@@ -162,7 +161,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         if synopsis:
             self.novel_synopsis = synopsis
 
-    def _name_keys(self) -> List[str]:
+    def _name_keys(self) -> list[str]:
         """Keys the novel goes by: its category name, and the English title its chapter titles lead with
         ("Silent Separation (何以笙箫默) – …" for a category named in Chinese pinyin)."""
         lead = Counter(
@@ -171,7 +170,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         keys = [_key(self.novel_title)] + [k for k, _ in lead.most_common(1)]
         return [k for k in dict.fromkeys(keys) if k]
 
-    def _about_entry(self, keys: List[str]) -> Tuple[str, Optional[NovelStatus]]:
+    def _about_entry(self, keys: list[str]) -> tuple[str, NovelStatus | None]:
         """Author and status from the /about/ index line whose title matches the novel."""
         soup = self.get_soup(f"{self.home_url}about/")
         # One line per block: a title in a link splits its text node from the rest of the line.
@@ -186,7 +185,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
             return author, NovelStatus.ongoing if ongoing else NovelStatus.completed
         return "", None
 
-    def _page_synopsis(self, keys: List[str], slug: Optional[str]) -> str:
+    def _page_synopsis(self, keys: list[str], slug: str | None) -> str:
         """Blurb of the novel's WordPress.com page: the paragraphs after its status line."""
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/posts/?type=page&number=100&fields=ID,title,URL,content"
         for post in self.get_json(url).get("posts") or []:
@@ -207,7 +206,7 @@ class Hui3rCrawler(WordPressComBlogTemplate):
 
     @staticmethod
     def _blurb(root) -> str:
-        lines: List[str] = []
+        lines: list[str] = []
         seen_title = False
         for el in root.find_all(recursive=False):
             text = " ".join(el.get_text(" ", strip=True).split())

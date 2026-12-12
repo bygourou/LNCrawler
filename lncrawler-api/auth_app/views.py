@@ -1,25 +1,27 @@
-from django.contrib.auth import authenticate
-from django.db import transaction
-from rest_framework import generics, permissions, status
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.throttling import AnonRateThrottle
-from .serializers import (
-    RegisterSerializer,
-    LoginSerializer,
-    ChangePasswordSerializer,
-    ForgotPasswordSerializer,
-    ResetPasswordSerializer,
-)
-from lncrawler_api.serializers.users_serializers import UserSerializer
-from django.contrib.auth import get_user_model
-from rest_framework.authtoken.models import Token
-from .models import PasswordResetToken
-from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
 import logging
 import secrets
+
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model
+from django.core.mail import EmailMultiAlternatives
+from django.db import transaction
+from rest_framework import generics, permissions, status
+from rest_framework.authtoken.models import Token
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework.views import APIView
+
+from lncrawler_api.serializers.users_serializers import UserSerializer
+
+from .models import PasswordResetToken
+from .serializers import (
+    ChangePasswordSerializer,
+    ForgotPasswordSerializer,
+    LoginSerializer,
+    RegisterSerializer,
+    ResetPasswordSerializer,
+)
 
 logger = logging.getLogger(__name__)
 User = get_user_model()

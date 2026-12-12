@@ -90,7 +90,7 @@ class Mapping:
     the report: how far y's positions sit from x's, and how many fingerprint matches said so.
     """
 
-    __slots__ = ("step_one", "by_chapter", "offset", "agreeing", "matched")
+    __slots__ = ("agreeing", "by_chapter", "matched", "offset", "step_one")
 
     def __init__(self, step_one, by_chapter, offset, agreeing, matched):
         self.step_one = step_one

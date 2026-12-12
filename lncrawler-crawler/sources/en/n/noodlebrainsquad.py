@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Noodle Brain Squad (noodlebrainsquad.org) — Korean→English fan translations.
 
 WordPress + a Themesia-style novel theme, fully server-rendered (the Cloudflare
@@ -10,7 +9,6 @@ translators of the group.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -46,7 +44,7 @@ _EDITIONS = {
 _PROMO_RE = re.compile(
     r"generously sponsored by|big thanks to our sponsor|swing by our"
     r"|rate and leave a review|rating and reviewing",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -81,7 +79,7 @@ class NoodleBrainSquadCrawler(Crawler):
                 return spans[-1].get_text(" ", strip=True)
         return ""
 
-    def _results(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _results(self, soup: BeautifulSoup) -> list[SearchResult]:
         results = []
         for item in soup.select("article.maindet a.tip[href]"):
             results.append(
@@ -95,11 +93,11 @@ class NoodleBrainSquadCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}")
         return self._results(soup)[:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = []
         page = offset // max(limit, 1) + 1
         while len(results) < offset + limit:
@@ -142,7 +140,7 @@ class NoodleBrainSquadCrawler(Crawler):
                     r"\s*\(translator\)\s*$",
                     "",
                     a.get_text(" ", strip=True),
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 )
                 for a in author_span.select('a[href*="/writer/"]')
             ]

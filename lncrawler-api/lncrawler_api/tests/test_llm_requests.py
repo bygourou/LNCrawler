@@ -569,19 +569,21 @@ class ProviderChainTests(MergeTestCase):
             "cerebras": llm_service.LLMError("HTTP 400: a"),
             "groq": llm_service.LLMError("HTTP 400: b"),
         }
-        with mock.patch.object(
-            llm_service, "_post_chat", side_effect=_answers(replies)
+        with (
+            mock.patch.object(llm_service, "_post_chat", side_effect=_answers(replies)),
+            self.assertRaisesMessage(llm_service.LLMError, "HTTP 400: b"),
         ):
-            with self.assertRaisesMessage(llm_service.LLMError, "HTTP 400: b"):
-                llm_service.chat([], 10, "tag_r18")
+            llm_service.chat([], 10, "tag_r18")
 
     def test_parse_error_is_not_sent_to_the_next_provider(self):
         replies = {"cerebras": llm_service.LLMTruncated("cut"), "groq": self.ok}
-        with mock.patch.object(
-            llm_service, "_post_chat", side_effect=_answers(replies)
-        ) as post:
-            with self.assertRaises(llm_service.LLMTruncated):
-                llm_service.chat([], 10, "tag_r18")
+        with (
+            mock.patch.object(
+                llm_service, "_post_chat", side_effect=_answers(replies)
+            ) as post,
+            self.assertRaises(llm_service.LLMTruncated),
+        ):
+            llm_service.chat([], 10, "tag_r18")
         self.assertEqual(post.call_count, 1)
 
     def test_post_chat_maps_bad_key_and_network_errors_to_unavailable(self):

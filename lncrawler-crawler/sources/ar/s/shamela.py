@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Shamela (shamela.ws) — classic Arabic library (المكتبة الشاملة).
 
 A book lives at ``/book/<id>``: its card (title, author, editor, publisher,

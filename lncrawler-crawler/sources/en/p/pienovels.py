@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Pie Novels (pienovels.com) - Blogus theme (WordPress), Chinese web novels, English TL.
 
 Catalog: the novel feed ``/novels/feed/`` (all novels, 10 per page, paged until
@@ -15,7 +14,6 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
-from typing import Dict, List
 from urllib.parse import quote_plus
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -58,7 +56,7 @@ class PieNovelsCrawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             _CATALOG_KEY,
             self._download_catalog,
@@ -67,9 +65,9 @@ class PieNovelsCrawler(Crawler):
             build=build,
         )
 
-    def _download_catalog(self) -> List[dict]:
+    def _download_catalog(self) -> list[dict]:
         novel_re = re.escape(self.home_url) + r"novels/[^/?#]+/"
-        seen: Dict[str, dict] = {}
+        seen: dict[str, dict] = {}
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
                 time.sleep(random.uniform(1.0, 2.5))
@@ -86,12 +84,12 @@ class PieNovelsCrawler(Crawler):
                 ):
                     break
                 raise
-            items = re.findall(r"<item>(.*?)</item>", text, re.S)
+            items = re.findall(r"<item>(.*?)</item>", text, re.DOTALL)
             if not items:
                 break
             for item in items:
-                link = re.search(r"<link>\s*(.*?)\s*</link>", item, re.S)
-                title = re.search(r"<title>\s*(.*?)\s*</title>", item, re.S)
+                link = re.search(r"<link>\s*(.*?)\s*</link>", item, re.DOTALL)
+                title = re.search(r"<title>\s*(.*?)\s*</title>", item, re.DOTALL)
                 if not link or not title or not re.fullmatch(novel_re, link.group(1)):
                     continue
                 seen.setdefault(
@@ -102,13 +100,13 @@ class PieNovelsCrawler(Crawler):
             raise LNException("Pie Novels catalog too small; not stored")
         return list(seen.values())
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         return [SearchResult(**r) for r in self._catalog() if q in r["title"].lower()][
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [SearchResult(**r) for r in self._catalog()[offset : offset + limit]]
 
     # -- novel --------------------------------------------------------- #

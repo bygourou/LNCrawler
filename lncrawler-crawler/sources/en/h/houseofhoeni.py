@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """House of Hoeni (houseofhoeni.com) - WordPress, REST API.
 
 Each novel is a WP category; its chapters are posts. The catalog is the category list.
@@ -15,7 +14,6 @@ import logging
 import re
 from collections import Counter
 from html import unescape
-from typing import Dict, List, Optional
 
 from slugify import slugify
 
@@ -32,8 +30,10 @@ _GROUP_PAGES = {
 }
 _NOVEL_LINK_RE = re.compile(r"^https://houseofhoeni\.com/novel/([^/]+)$")
 _CHAPTER_LINK_RE = re.compile(r"^https://houseofhoeni\.com/([^/]+)/\d+/?$")
-_CHAPTER_NUM_RE = re.compile(r"^Chapter\s+(\d+(?:\.\d+)?)", re.I)
-_LABEL_RE = re.compile(r"(Author|Artist|Tags|Alternative Title)\s*:\s*(.*)$", re.I)
+_CHAPTER_NUM_RE = re.compile(r"^Chapter\s+(\d+(?:\.\d+)?)", re.IGNORECASE)
+_LABEL_RE = re.compile(
+    r"(Author|Artist|Tags|Alternative Title)\s*:\s*(.*)$", re.IGNORECASE
+)
 _NEAREST_NOVELS = (
     5  # novel pages tried, by name similarity, when the name's slug misses
 )
@@ -48,8 +48,8 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._group_cache: Optional[Dict[str, NovelStatus]] = None
-        self._novel_cache: Optional[List[str]] = None
+        self._group_cache: dict[str, NovelStatus] | None = None
+        self._novel_cache: list[str] | None = None
         # Site-wide translator boilerplate: Discord, Ko-fi and Paypal support notes, donation
         # asks and "check out" recommendations. Each rule is matched against one paragraph.
         # T/N lines are not matched: they carry the translator's notes.
@@ -68,13 +68,13 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             ]
         )
 
-    def _groups(self) -> Dict[str, NovelStatus]:
+    def _groups(self) -> dict[str, NovelStatus]:
         """Novel page slug -> status, from the site's group pages (read once per session).
 
         Each group's listing is followed through ``page/N/`` until a page adds no new novel
         link. Sidebar links are skipped: the sidebar repeats novels of other groups."""
         if self._group_cache is None:
-            found: Dict[str, NovelStatus] = {}
+            found: dict[str, NovelStatus] = {}
             for page, status in _GROUP_PAGES.items():
                 for n in range(1, _MAX_GROUP_PAGES + 1):
                     url = (
@@ -104,7 +104,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             self._group_cache = found
         return self._group_cache
 
-    def _novel_slugs(self) -> List[str]:
+    def _novel_slugs(self) -> list[str]:
         """Slugs of the site's ``novel`` posts (one list request, read once per session)."""
         if self._novel_cache is None:
             try:
@@ -121,7 +121,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             ]
         return self._novel_cache
 
-    def _check_novel(self, slugs: List[str], cat: dict):
+    def _check_novel(self, slugs: list[str], cat: dict):
         """The first of ``slugs`` that is this category's novel page, as (slug, body), or None."""
         for slug in slugs:
             try:
@@ -185,9 +185,9 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
         ]
         self.novel_author = ""
-        authors: List[str] = []
-        tags: List[str] = []
-        alt: List[str] = []
+        authors: list[str] = []
+        tags: list[str] = []
+        alt: list[str] = []
         cur = None
         for i, line in enumerate(lines):
             m = _LABEL_RE.search(line)
@@ -213,7 +213,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
 
         self._apply_volumes(lines)
 
-    def _synopsis(self, lines: List[str]) -> str:
+    def _synopsis(self, lines: list[str]) -> str:
         """The text under "Begin Reading", up to the table of contents or the first chapter line."""
         for i, line in enumerate(lines):
             if "Begin Reading" not in line:
@@ -226,12 +226,12 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             return "\n".join(x for x in out if x)
         return ""
 
-    def _apply_volumes(self, lines: List[str]) -> None:
+    def _apply_volumes(self, lines: list[str]) -> None:
         """Table-of-contents headings (non-chapter lines followed by a chapter) are volumes."""
         if "Table of Contents" not in lines:
             return
         start = lines.index("Table of Contents") + 1
-        vol_of_num: Dict[str, str] = {}
+        vol_of_num: dict[str, str] = {}
         current = None
         for i in range(start, len(lines)):
             line = lines[i]
@@ -247,7 +247,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 current = line
         if not vol_of_num:
             return
-        names: Dict[str, int] = {}
+        names: dict[str, int] = {}
         for ch in self.chapters:
             m = _CHAPTER_NUM_RE.match(ch.title or "")
             name = vol_of_num.get(m.group(1)) if m else None
@@ -271,7 +271,7 @@ def _in_sidebar(tag) -> bool:
 
 
 def _add(
-    label: str, value: str, authors: List[str], tags: List[str], alt: List[str]
+    label: str, value: str, authors: list[str], tags: list[str], alt: list[str]
 ) -> None:
     if label == "author":
         authors += [x.strip() for x in value.split("/") if x.strip()]

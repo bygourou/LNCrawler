@@ -1,7 +1,8 @@
-from django.db import IntegrityError, models
 import uuid
+
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
+from django.db import IntegrityError, models
 from django.db.models import F
 from django.db.models.functions import Upper
 
@@ -216,13 +217,9 @@ class Author(Person):
 class Editor(Person):
     """Editor of a novel"""
 
-    pass
-
 
 class Translator(Person):
     """Translator of a novel"""
-
-    pass
 
 
 class Tag(models.Model):
@@ -501,6 +498,7 @@ class WeeklySourceView(models.Model):
         separate buckets; the all-time projection counts both.
         """
         from datetime import date
+
         from django.db import connection, transaction
 
         from .sources_models import NovelFromSource

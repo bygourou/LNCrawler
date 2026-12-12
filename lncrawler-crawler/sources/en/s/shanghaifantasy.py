@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Shanghai Fantasy (shanghaifantasy.com) - WordPress + custom fiction/v1 API.
 
 - Catalog: ``/wp-json/fiction/v1/novels/?page=N`` (10 per page); ``query=`` is the

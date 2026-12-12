@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """SainoKanTLS (sainokantls.com) - English light/web novel translations.
 
 A custom Laravel site, not a common CMS.  Chapter text is not in the DOM as

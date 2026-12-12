@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from urllib.parse import quote_plus
@@ -136,7 +135,7 @@ class DivineDaoLibraryCrawler(Crawler):
                     r"\s*\((?:complete|completed|ongoing|hiatus)\)$",
                     "",
                     title,
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 )
                 self.volumes.append(Volume(id=vol, title=title or f"Volume {vol}"))
             for a in links:

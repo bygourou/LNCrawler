@@ -26,8 +26,8 @@ from ..utils.author_names import (
 from . import llm_service
 from . import tag_merge_service as tms
 from .author_merge_service import merge_authors, pick_target
-from .llm_service import LLMError, LLMParseError, RateLimited
 from .folder_guard import FolderBusy
+from .llm_service import LLMError, LLMParseError, RateLimited
 from .merge_service import MergeError, merge_novels, pick_merge_survivor
 from .tag_merge_service import NeedsReview, PlanChanged
 

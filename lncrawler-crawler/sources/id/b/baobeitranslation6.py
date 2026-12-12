@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """baobeitranslation6.blogspot.com (Baobei Translation): Indonesian translations, Blogger.
 
 Labels are opaque codes ("LABEL A", "LABEL C (QT)", ...). Each novel's label is
@@ -11,7 +10,6 @@ the label; those novels set ``has_mtl`` and are left out of browse and search.
 """
 
 import re
-from typing import Optional
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -27,18 +25,18 @@ _STATUS = {
 _DASH = re.compile(r"[-\s]")
 _INDEX = "DAFTAR ISI"
 # Site marker for machine-translated novels, in the label ("LABEL F (MT)").
-_MT = re.compile(r"\(MT\)", re.I)
+_MT = re.compile(r"\(MT\)", re.IGNORECASE)
 
 
 class BaobeiTranslationCrawler(BloggerLabelTemplate):
     base_url = ["https://baobeitranslation6.blogspot.com/"]
     language = "id"
     # The index post itself is not a novel label.
-    excluded_label_re = re.compile(r"^DAFTAR ISI$", re.I)
+    excluded_label_re = re.compile(r"^DAFTAR ISI$", re.IGNORECASE)
     # Only "Bab N" posts are chapters; index and announcement posts are skipped.
-    skip_title_re = re.compile(r"^(?!\s*bab\s*\d)", re.I)
+    skip_title_re = re.compile(r"^(?!\s*bab\s*\d)", re.IGNORECASE)
 
-    def _index_entry(self, label: str) -> Optional[dict]:
+    def _index_entry(self, label: str) -> dict | None:
         """The "DAFTAR ISI" index post that carries this label (cached per label)."""
         cache = self._cache()["posts"]
         key = f"{_INDEX}/{label}"

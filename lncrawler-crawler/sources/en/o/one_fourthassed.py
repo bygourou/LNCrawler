@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """one-fourthassed.blogspot.com: English web novel translations, Blogger.
 
 One label = one novel. Every label in the feed is a novel, whatever its wording:
@@ -16,7 +15,6 @@ Adult: a genre line on a novel's index page that contains R-18 sets is_adult.
 
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 
 from lncrawl.core import body_migrations
 from lncrawl.models import NovelStatus, Volume
@@ -36,7 +34,7 @@ _NUMBERED = re.compile(r"^V(\d+)\s*-\s*Chapter\s+(\d+)$")
 _HEADING_RE = re.compile(r"^Chapter \d+ - ")
 _NAV_RE = re.compile(r"^(?:Previous|ToC|Next)\s*•\s*(?:ToC|Next|Previous)$")
 # Static page feed, cached per host: [(page url, normalised page title)]
-_PAGES: Dict[str, List[Tuple[str, str]]] = {}
+_PAGES: dict[str, list[tuple[str, str]]] = {}
 
 
 def _key(text: str) -> str:
@@ -49,10 +47,10 @@ def _slug(text: str) -> str:
 
 def _page_tail(link: str) -> str:
     """The page slug of a /p/ link, without its .html suffix."""
-    return re.sub(r"\.html?$", "", link.rsplit("/p/", 1)[-1], flags=re.I)
+    return re.sub(r"\.html?$", "", link.rsplit("/p/", 1)[-1], flags=re.IGNORECASE)
 
 
-def _index_link(crawler, label: str) -> Optional[str]:
+def _index_link(crawler, label: str) -> str | None:
     """Novel index page of a label: its slug holds the label, or its title is the label."""
     if crawler.home_url not in _PAGES:
         data = crawler.get_json(
@@ -79,12 +77,12 @@ def _index_link(crawler, label: str) -> Optional[str]:
     return None
 
 
-def _lines(soup) -> List[str]:
+def _lines(soup) -> list[str]:
     post = soup.select_one("div.post-body") or soup
     return [x.strip() for x in post.get_text("\n", strip=True).split("\n") if x.strip()]
 
 
-def _value(lines: List[str], label: str) -> str:
+def _value(lines: list[str], label: str) -> str:
     """Value of a "Label:" field, whether it sits on the same line or the next one."""
     for i, line in enumerate(lines):
         if line == label and i + 1 < len(lines):
@@ -94,7 +92,7 @@ def _value(lines: List[str], label: str) -> str:
     return ""
 
 
-def _author(lines: List[str]) -> str:
+def _author(lines: list[str]) -> str:
     """Value of the "Author" field: "Author: Name", or "Author" with ": Name" or "Name" on the next line."""
     for i, line in enumerate(lines):
         m = re.match(r"Author(?=\s*:|$)\s*:?\s*(.*)$", line)
@@ -106,7 +104,7 @@ def _author(lines: List[str]) -> str:
     return ""
 
 
-def _genres(lines: List[str]) -> List[str]:
+def _genres(lines: list[str]) -> list[str]:
     """Genres: one per line between "• N Volumes" and "Start Reading", else the comma list above
     "Table of Contents". R-18 stays in the list; parse_novel_extras turns it into is_adult."""
     vol_idx = next((i for i, x in enumerate(lines) if x.startswith("•")), None)
@@ -207,7 +205,9 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
     def read_novel_info(self) -> None:
         super().read_novel_info()
         # Feed titles may start with the novel label ("Oni - V1 - Chapter 1").
-        label_re = re.compile(rf"^{re.escape(self.novel_label())}\s*-\s*", re.I)
+        label_re = re.compile(
+            rf"^{re.escape(self.novel_label())}\s*-\s*", re.IGNORECASE
+        )
         # Feed order is publish order, which is what decides where an unnumbered chapter goes.
         feed = []  # [vol, num, title, chapter] in feed order
         numbered = []
@@ -231,7 +231,7 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
         # goes first, in the first volume.
         first_vol = numbered[0][0] if numbered else 1
         front = []
-        after: Dict[int, list] = {}
+        after: dict[int, list] = {}
         anchor = None
         for row in feed:
             if row[0] is not None:

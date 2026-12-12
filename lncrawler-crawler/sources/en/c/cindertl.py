@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """CinderTL (cindertl.com): English translations, Next.js front end over a JSON API.
 
 - Catalog: ``/api/novels`` returns every novel with its metadata (author, cover,
@@ -19,7 +18,7 @@ import html
 import logging
 import re
 import unicodedata
-from typing import Any, Dict, List
+from typing import Any
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -54,14 +53,14 @@ _LOOKALIKES = str.maketrans(
 # A watermark paragraph names the site AND carries a credit or visit cue, so prose such as
 # "Cinder translations of the old scrolls..." is kept. "(End of the Chapter)" is removed
 # wherever it appears (it can prefix a translator note in the same paragraph).
-_WATERMARK = re.compile(r"cinder\s*(?:tl|translations?)\b", re.I)
+_WATERMARK = re.compile(r"cinder\s*(?:tl|translations?)\b", re.IGNORECASE)
 _WATERMARK_CUE = re.compile(
     r"\b(?:visit\b|support\b|patreon|ko-?fi|translator\s*:|https?://|www\."
     r"|read(?:ing)?\s+(?:at|on)\b|read\s+the\s+(?:latest|newest)\b)"
     r"|cinder\s*tl\s*(?:\.|\(\s*dot\s*\)|\bdot\b)\s*com\b",
-    re.I,
+    re.IGNORECASE,
 )
-_END_MARK = re.compile(r"\(\s*end of (?:the )?chapter\s*\)\s*", re.I)
+_END_MARK = re.compile(r"\(\s*end of (?:the )?chapter\s*\)\s*", re.IGNORECASE)
 
 
 def _is_watermark(text: str) -> bool:
@@ -88,14 +87,14 @@ class CinderTLCrawler(Crawler):
 
     # ---- API helpers -------------------------------------------------
 
-    def _novels(self) -> List[Dict[str, Any]]:
+    def _novels(self) -> list[dict[str, Any]]:
         data = self.get_json(f"{_SITE}/api/novels")
         novels = data.get("novels") if isinstance(data, dict) else None
         if not isinstance(novels, list) or not novels:
             raise LNException("Novel catalog missing from /api/novels")
         return novels
 
-    def _search_result(self, n: Dict[str, Any]) -> SearchResult:
+    def _search_result(self, n: dict[str, Any]) -> SearchResult:
         info = (
             f"{n.get('status') or 'unknown'} · {n.get('chapter_count') or 0} chapters"
         )
@@ -108,7 +107,7 @@ class CinderTLCrawler(Crawler):
 
     # ---- listings ----------------------------------------------------
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
@@ -120,7 +119,7 @@ class CinderTLCrawler(Crawler):
         ]
         return [self._search_result(n) for n in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         novels = self._novels()
         return [self._search_result(n) for n in novels[offset : offset + limit]]
 

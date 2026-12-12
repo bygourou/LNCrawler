@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """nightingale33song.blogspot.com (Nightingale) — English group translations, Blogger.
 
 One label = one novel, and the labels are the real titles (sidebar of the home

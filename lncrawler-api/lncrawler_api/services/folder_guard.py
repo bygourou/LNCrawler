@@ -63,8 +63,7 @@ def _novel_url_key(url):
     """
     parts = urlsplit(url.strip())
     host = parts.netloc.lower()
-    if host.startswith("www."):
-        host = host[4:]
+    host = host.removeprefix("www.")
     return host, parts.path.rstrip("/"), parts.query
 
 

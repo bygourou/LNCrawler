@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """milousarchive.com (Milou Archive) - English translations of Chinese web novels.
 
 WordPress, read through the public REST API only (``WPCategoryTemplate``): the
@@ -33,10 +32,10 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
 
-_ABBR_RE = re.compile(r"^[A-Za-z0-9]{2,8}[\s\-]+(?=Chapter\b)", re.I)
-_DONATE_RE = re.compile(r"ko-?fi|patreon", re.I)
+_ABBR_RE = re.compile(r"^[A-Za-z0-9]{2,8}[\s\-]+(?=Chapter\b)", re.IGNORECASE)
+_DONATE_RE = re.compile(r"ko-?fi|patreon", re.IGNORECASE)
 _FIELD_RE = re.compile(r"^\s*([A-Za-z .]+?)\s*:\s*(.*?)\s*$")
-_STATUS_RE = re.compile(r"^\s*(completed|ongoing|hiatus)\b", re.I)
+_STATUS_RE = re.compile(r"^\s*(completed|ongoing|hiatus)\b", re.IGNORECASE)
 
 
 def _fields(description: str) -> dict:

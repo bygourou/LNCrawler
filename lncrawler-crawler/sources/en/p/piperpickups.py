@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """piperpickups.com (Piper's Pickups) - English translations of Chinese webnovels.
 
 The site is served from ``piperpickups.wpcomstaging.com`` (WordPress.com); the
@@ -36,7 +35,6 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -55,17 +53,20 @@ _NOT_NOVEL = {
     "teasers",
     "wp-content",
 }
-_BOILERPLATE_RE = re.compile(r"novelupdate|support the author|^other languages", re.I)
+_BOILERPLATE_RE = re.compile(
+    r"novelupdate|support the author|^other languages", re.IGNORECASE
+)
 _STOP_RE = re.compile(r"^chapters?\s*:|:\s*\d+\s*-\s*\d+\s*$")
-_PREFIX_RE = re.compile(r"^([a-z0-9]+)[-_]ch(?:apter)?[-_]?\d", re.I)
+_PREFIX_RE = re.compile(r"^([a-z0-9]+)[-_]ch(?:apter)?[-_]?\d", re.IGNORECASE)
 _MIN_NOVELS = 5
 _MIN_CHAPTERS = 2  # distinct chapter posts that must share a prefix
 _MAX_PAGES = 20
-_TRANSLATOR_RE = re.compile(r"^translators?\s*:\s*(.{1,60})$", re.I)
+_TRANSLATOR_RE = re.compile(r"^translators?\s*:\s*(.{1,60})$", re.IGNORECASE)
 # Post titles start with the abbreviation: "MGCH Chapter 20".
-_ABBR_RE = re.compile(r"^[A-Za-z0-9]{2,8}[\s\-]+(?=Chapter\b)", re.I)
+_ABBR_RE = re.compile(r"^[A-Za-z0-9]{2,8}[\s\-]+(?=Chapter\b)", re.IGNORECASE)
 _CREDIT_RE = re.compile(
-    r"^(translator|proofreader|proof-reader|editor|typesetter)\b[^:]{0,40}:", re.I
+    r"^(translator|proofreader|proof-reader|editor|typesetter)\b[^:]{0,40}:",
+    re.IGNORECASE,
 )
 _NAV_RE = re.compile(r"^[\s<>|«»\-~]+$")
 
@@ -87,7 +88,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _catalog(self, build: bool = False) -> Dict[str, dict]:
+    def _catalog(self, build: bool = False) -> dict[str, dict]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -102,7 +103,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         except LNException:
             return {}
 
-    def _build_catalog(self) -> Dict[str, dict]:
+    def _build_catalog(self) -> dict[str, dict]:
         home = self.home_url
         cats = self.get_json(
             f"{self.api}categories?per_page=100&hide_empty=true&_fields=slug"
@@ -112,7 +113,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             raise LNException("Piper Pickups category list is implausibly small")
 
         home_soup = self.get_soup(home)
-        pages: List[str] = []
+        pages: list[str] = []
         for a in home_soup.select("a[href]"):
             href = a["href"]
             if not href.startswith(home):
@@ -132,7 +133,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             if a["href"].startswith(home)
         }
 
-        catalog: Dict[str, dict] = {}
+        catalog: dict[str, dict] = {}
         for path in pages:
             time.sleep(random.uniform(1.0, 2.5))
             soup = self.get_soup(f"{home}{path.strip('/')}/")
@@ -142,7 +143,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             if not title or ec is None:
                 logger.warning("No title or content on novel page %s", path)
                 continue
-            posts: Dict[str, set] = {}
+            posts: dict[str, set] = {}
             for a in ec.select("a[href]"):
                 if "/20" not in a["href"]:
                     continue
@@ -261,7 +262,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             info=f"{c.get('count', 0)} chapters",
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         hits = []
         try:
@@ -281,7 +282,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             return hits[:50]
         return super().search_novel(query)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Categories first (by post count), then the catalog novels with no category.
         results = super().browse_novels(0, offset + limit)
         try:
@@ -306,7 +307,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def _credit_translators(self) -> List[str]:
+    def _credit_translators(self) -> list[str]:
         # The credit sits in the chapter body, not on the novel page.
         for ch in self.chapters[:3]:
             try:
@@ -345,7 +346,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         if img is not None:
             self.novel_cover = self.image_url(img)
 
-        paras: List[str] = []
+        paras: list[str] = []
         in_langs = False
         # Headings ("Other Languages:", "Chapters:") are read too, since they delimit the blocks.
         for p in ec.find_all(["p", "h2", "h3", "h4"]):
@@ -354,7 +355,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
                 continue
             if _STOP_RE.search(t):
                 break
-            if re.match(r"^other languages", t, re.I):
+            if re.match(r"^other languages", t, re.IGNORECASE):
                 in_langs = (
                     True  # the translation-list block that follows is not synopsis
                 )

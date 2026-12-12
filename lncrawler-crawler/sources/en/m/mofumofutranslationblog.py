@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mofumofutranslationblog.wordpress.com - fan translations, WordPress.com.
 
 Chapters are WordPress.com pages, not category posts, so the category template
@@ -23,7 +22,6 @@ import logging
 import re
 from collections import Counter
 from html import unescape
-from typing import List, Optional
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -35,16 +33,17 @@ logger = logging.getLogger(__name__)
 _CHAPTER_SLUG = re.compile(r"-volume-(\d+)-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$")
 _NAV_LINE = re.compile(
     r"^\s*(?:Main Page|Next Chapter|Previous Chapter|Prev Chapter|Next|Previous|Prev|Table of Contents)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 _NAV_PHRASE = r"(?:(?:Previous|Prev|Next)\s+Chapter|Main\s+Page|Table\s+of\s+Contents)"
 _NAV_RUN = re.compile(
-    rf"{_NAV_PHRASE}(?:\s*[|/·•→>-]*\s*(?:{_NAV_PHRASE}|Previous|Prev|Next))*", re.I
+    rf"{_NAV_PHRASE}(?:\s*[|/·•→>-]*\s*(?:{_NAV_PHRASE}|Previous|Prev|Next))*",
+    re.IGNORECASE,
 )
 _ARROW_LINE = re.compile(r"(?:->|→)\s*$")
 # whole path segments of WordPress system and archive pages (not novels)
 _SKIP_SEGMENT = re.compile(
-    r"wp-[a-z.-]*|category|tag|author|page|feed|search|\d{4}", re.I
+    r"wp-[a-z.-]*|category|tag|author|page|feed|search|\d{4}", re.IGNORECASE
 )
 
 
@@ -62,31 +61,31 @@ class MofuMofuTranslationCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._novels_cache: Optional[List[dict]] = None
+        self._novels_cache: list[dict] | None = None
 
     # -- site structure ------------------------------------------------ #
 
-    def _path(self, href: str) -> Optional[str]:
+    def _path(self, href: str) -> str | None:
         href = (href or "").split("#")[0].split("?")[0]
         if not href.startswith(self.home_url):
             return None
         return href[len(self.home_url) :].strip("/")
 
-    def _slug_of(self, href: str) -> Optional[str]:
+    def _slug_of(self, href: str) -> str | None:
         """Slug of a top-level page on this site."""
         path = self._path(href)
         if not path or "/" in path or _SKIP_SEGMENT.fullmatch(path):
             return None
         return path
 
-    def _chapter_slug_of(self, href: str) -> Optional[str]:
+    def _chapter_slug_of(self, href: str) -> str | None:
         """Last path segment of a page link, so nested URLs like /<novel>/<chapter>/ work."""
         path = self._path(href)
         if not path or _SKIP_SEGMENT.fullmatch(path.split("/")[0]):
             return None
         return path.rsplit("/", 1)[-1]
 
-    def _novel_page(self, slug: str) -> Optional[dict]:
+    def _novel_page(self, slug: str) -> dict | None:
         soup = self.get_soup(f"{self.home_url}{slug}/")
         body = soup.select_one(".entry-content") or soup.body
         if body is None:
@@ -139,7 +138,7 @@ class MofuMofuTranslationCrawler(Crawler):
             "chapters": chapters,
         }
 
-    def _novels(self) -> List[dict]:
+    def _novels(self) -> list[dict]:
         if self._novels_cache is not None:
             return self._novels_cache
         home = self.get_soup(self.home_url)
@@ -158,7 +157,7 @@ class MofuMofuTranslationCrawler(Crawler):
 
     # -- template hooks ------------------------------------------------ #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [
             SearchResult(
@@ -168,7 +167,7 @@ class MofuMofuTranslationCrawler(Crawler):
             if q in n["title"].lower()
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(
                 title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters"

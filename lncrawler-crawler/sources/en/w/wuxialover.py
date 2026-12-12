@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """wuxialover.wordpress.com (Wuxia Lovers), read from its HTML pages.
 
 The blog has been dormant since 2018. Its menu links to a dead domain, so only
@@ -21,7 +20,6 @@ found; locked chapters are still skipped.
 
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
@@ -38,10 +36,10 @@ _HOSTS = frozenset({_HOST})
 # donation pages, recruitment, reading lists, feeds, and glossary or snippet pages.
 _NOT_WORK_RE = re.compile(
     r"(?:^|[-/])(?:sponsors?|donations?|patreon|join|recruit\w*|reading-list|recomend\w*|feed|glossary|snippets?)(?=[-/]|$)",
-    re.I,
+    re.IGNORECASE,
 )
 # Menu groups of one-episode previews of works: not listed.
-_TEASER_GROUP_RE = re.compile(r"\bteasers?\b", re.I)
+_TEASER_GROUP_RE = re.compile(r"\bteasers?\b", re.IGNORECASE)
 # WordPress archive, feed and static pages, and uploaded files: not chapters.
 _CHROME_RE = re.compile(
     r"^/(?:category|tag|author|page|feed|comments?|wp-|search|wp-content)(?:/|$)"
@@ -51,47 +49,47 @@ _CHROME_RE = re.compile(
 # Share, like and navigation text in a chapter's link list.
 _CHROME_TEXT_RE = re.compile(
     r"^\W*(share\b|like\b|like this|previous|next\b|prev\b|loading|older posts|newer posts)",
-    re.I,
+    re.IGNORECASE,
 )
 # Translator and editor credit lines: removed from the body and recorded.
 _CREDIT_RE = re.compile(
     r"^\W*(?:fan[- ]?)?(?:translat(?:ed|or|ors|ion)|edit(?:ed|or|ors)|proof\s*read|original\s+(?:creation|author|work)|tl|raws?)\s*(?:by|of|:|-|–)",
-    re.I,
+    re.IGNORECASE,
 )
 # "Translated by: X" / "Edited by: Y" / "Proofread by: Z", possibly several in one line.
 _CREDIT_NAME_RE = re.compile(
     r"(translat(?:ed|or|ors|ion)|edit(?:ed|or|ors)|proof\s*read(?:er)?s?)\s*(?:(?:by\b|:|-|–)\s*)+([^()\n]+?)(?=\s*(?:translat|edit|proof)\w*\s*(?:by|:)|\(|$)",
-    re.I,
+    re.IGNORECASE,
 )
 # A chapter number in a title or slug, e.g. "Chapter 12.1", "chapter-4".
-_NUM_RE = re.compile(r"(?:chapter|ch|episode)?[\s\-_]*(\d+(?:\.\d+)?)", re.I)
-_PROLOGUE_RE = re.compile(r"^\W*(prologue|prelude|intro)\b", re.I)
+_NUM_RE = re.compile(r"(?:chapter|ch|episode)?[\s\-_]*(\d+(?:\.\d+)?)", re.IGNORECASE)
+_PROLOGUE_RE = re.compile(r"^\W*(prologue|prelude|intro)\b", re.IGNORECASE)
 # Author line on a work's page ("Author : ...", "By <name>"); short, so a sentence is not taken for one.
 _AUTHOR_RE = re.compile(
-    r"^\W*(?:written\s+)?(?:by|author)\s*:?\s+([^.!?\n]{1,60})$", re.I
+    r"^\W*(?:written\s+)?(?:by|author)\s*:?\s+([^.!?\n]{1,60})$", re.IGNORECASE
 )
 # Index and nav paragraphs at the foot of a chapter: "| Next ->", "<- Prev | Index".
 _NAV_P_RE = re.compile(
     r"^[\W_]*(?:(?:index|table of contents|previous|next|prev)(?:\s+chapter)?\b[\W_]*)+$",
-    re.I,
+    re.IGNORECASE,
 )
 # Blog boilerplate paragraphs: share and related blocks, release schedules, donor thank-yous.
 _BOILERPLATE_RE = re.compile(
     r"^(?:share this|like this|like loading|related|daily release|release schedule|schedule|donations? (?:for|will))\b"
     r"|^thank you\b[^!?]{0,80}?\bfor (?:your?|ur) (?:donations?|support|sponsor\w*)"
     r"|^(?:please support\b|raws?$|raw source$|table of contents$)",
-    re.I,
+    re.IGNORECASE,
 )
 # Genre line closing a synopsis: "(dark, action, romance)".
 _GENRE_RE = re.compile(r"\s*\(([^()]+,[^()]+)\)\s*$")
 # "Status : 192 Chapters (Complete)" on a work's page.
-_STATUS_RE = re.compile(r"^\W*status\s*:\s*(.+)$", re.I)
+_STATUS_RE = re.compile(r"^\W*status\s*:\s*(.+)$", re.IGNORECASE)
 # A cover hotlinked from NovelUpdates' CDN: that host is never requested.
-_NU_URL_RE = re.compile(r"://(?:[^/]+\.)?novelupdates\.com(?:/|$)", re.I)
+_NU_URL_RE = re.compile(r"://(?:[^/]+\.)?novelupdates\.com(?:/|$)", re.IGNORECASE)
 # The blog's own avatar, which a work without a cover carries as its og:image.
-_AVATAR_RE = re.compile(r"://(?:secure\.)?gravatar\.com/", re.I)
+_AVATAR_RE = re.compile(r"://(?:secure\.)?gravatar\.com/", re.IGNORECASE)
 # One item of a weekday release-schedule line: "(Mon, Thur, Sun)".
-_DAY_RE = re.compile(r"^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$", re.I)
+_DAY_RE = re.compile(r"^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$", re.IGNORECASE)
 
 
 def _text(tag) -> str:
@@ -133,7 +131,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
             .title()
         )
 
-    def _chapter_href(self, href: str, page_url: str) -> Optional[str]:
+    def _chapter_href(self, href: str, page_url: str) -> str | None:
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
         if p.netloc not in _HOSTS or p.fragment or p.query or not p.path.strip("/"):
@@ -144,9 +142,9 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _menu_works(self, soup: BeautifulSoup) -> List[Tuple[str, str]]:
+    def _menu_works(self, soup: BeautifulSoup) -> list[tuple[str, str]]:
         """Menu entries nested under a top-level menu item, excluding non-work pages."""
-        works: List[Tuple[str, str]] = []
+        works: list[tuple[str, str]] = []
         for top in soup.select("li"):
             if top.find_parent("li") is not None:
                 continue  # only top-level items
@@ -174,7 +172,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
 
     def _story_chapters(
         self, soup: BeautifulSoup, page_url: str
-    ) -> List[Tuple[str, str]]:
+    ) -> list[tuple[str, str]]:
         """Same-host chapter links of a work's page, in page order."""
         own = self._canon(page_url)
         areas = soup.select(self.body_selector) or soup.select("main") or [soup]
@@ -193,7 +191,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                 found.append((url, text or self._slug(url)))
         return found
 
-    def _crawl_novels(self) -> List[dict]:
+    def _crawl_novels(self) -> list[dict]:
         page = self.get_soup(self.novel_index[0])
         works = self._menu_works(page)
         if not works:
@@ -241,14 +239,14 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
         ]
         self.volumes = [Volume(id=1)]
 
-    def _in_reading_order(self, items: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    def _in_reading_order(self, items: list[tuple[str, str]]) -> list[tuple[str, str]]:
         """Keep the page order, unless its chapter numbers run backwards somewhere.
 
         A page's table of contents can list chapters out of sequence. When every
         chapter has a number (a prologue goes first), sort by that number.
         """
 
-        def num(url: str, text: str) -> Optional[float]:
+        def num(url: str, text: str) -> float | None:
             m = _NUM_RE.search(text) or _NUM_RE.search(
                 urlparse(url).path.rstrip("/").split("/")[-1]
             )
@@ -266,10 +264,10 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
             return items
         return [it for _, it in sorted(zip(keys, items), key=lambda kv: kv[0])]
 
-    def _credits(self, soup: BeautifulSoup) -> Tuple[List[str], List[str]]:
+    def _credits(self, soup: BeautifulSoup) -> tuple[list[str], list[str]]:
         """Translator, editor and proofreader names from the work's page (\"Translated by: ...\")."""
-        translators: List[str] = []
-        editors: List[str] = []
+        translators: list[str] = []
+        editors: list[str] = []
         body = soup.select_one(self.body_selector) or soup
         for p in body.find_all(["p", "li"]):
             for m in _CREDIT_NAME_RE.finditer(_text(p)):
@@ -284,7 +282,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                         names.append(n)
         return translators, editors
 
-    def _cover(self, soup: BeautifulSoup) -> Optional[str]:
+    def _cover(self, soup: BeautifulSoup) -> str | None:
         """The work's own cover: never the blog's avatar or a NovelUpdates CDN image.
 
         A work with no cover carries the blog avatar as its og:image. A few covers are
@@ -321,7 +319,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                 return NovelStatus.cancelled
         return NovelStatus.unknown
 
-    def _genres(self, soup: BeautifulSoup) -> List[str]:
+    def _genres(self, soup: BeautifulSoup) -> list[str]:
         body = soup.select_one(self.body_selector) or soup
         for p in body.find_all("p"):
             m = _GENRE_RE.search(_text(p))
@@ -334,7 +332,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                     r"^\W*(?:related\s+)?(?:genres?|tags?)\s*:\s*",
                     "",
                     items[0],
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 )
             # A weekday list is a release schedule and a long aside is prose, not genres.
             if (
@@ -346,7 +344,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                 return items
         return []
 
-    def _authors(self, soup: BeautifulSoup) -> List[str]:
+    def _authors(self, soup: BeautifulSoup) -> list[str]:
         body = soup.select_one(self.body_selector) or soup
         for p in body.find_all("p", limit=6):
             m = _AUTHOR_RE.match(_text(p))
@@ -356,18 +354,18 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                 ]
         return []
 
-    def _synopsis(self, soup: BeautifulSoup, items: List[Tuple[str, str]]) -> str:
+    def _synopsis(self, soup: BeautifulSoup, items: list[tuple[str, str]]) -> str:
         """Paragraphs of the work's page before its first chapter link, minus credit and boilerplate lines."""
         body = soup.select_one(self.body_selector)
         if body is None:
             return ""
         chapter_urls = {u for u, _ in items}
-        out: List[str] = []
+        out: list[str] = []
         started = False
         paras = body.find_all("p")
         # Start after a "Summary" / "Synopsis" label when the page has one (skips a release schedule).
         has_label = any(
-            re.match(r"^\W*(summary|synopsis|description)\W*$", _text(p), re.I)
+            re.match(r"^\W*(summary|synopsis|description)\W*$", _text(p), re.IGNORECASE)
             for p in paras
         )
         for p in paras:
@@ -379,7 +377,9 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
             text = _GENRE_RE.sub("", _text(p)).strip()
             if has_label and not started:
                 started = bool(
-                    re.match(r"^\W*(summary|synopsis|description)\W*$", text, re.I)
+                    re.match(
+                        r"^\W*(summary|synopsis|description)\W*$", text, re.IGNORECASE
+                    )
                 )
                 continue
             if (
@@ -403,7 +403,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
             return False
         if _norm_title(text) == _norm_title(chapter.title or ""):
             return True
-        m = re.match(r"^\W*chapter\s+(\d+(?:\.\d+)?)\b", text, re.I)
+        m = re.match(r"^\W*chapter\s+(\d+(?:\.\d+)?)\b", text, re.IGNORECASE)
         n = _NUM_RE.search(chapter.title or "")
         return bool(m and n and m.group(1) == n.group(1))
 

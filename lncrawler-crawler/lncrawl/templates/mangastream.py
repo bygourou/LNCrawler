@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """WordPress MangaStream theme, plain and translation-group flavours.
 
 One implementation for both. ``tl_mode`` selects the translation-group
@@ -30,7 +29,7 @@ translation-group source changes nothing but its import line.
 
 import logging
 import re
-from typing import Dict, Generator, List, Optional
+from collections.abc import Generator
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -60,10 +59,10 @@ _ADULT_TERMS = {"adult", "smut", "hentai", "erotica", "r18", "r-18", "r19", "18+
 #: info-row labels that carry the translator / translation group
 _TRANSLATOR_LABELS = ("translator", "translation", "translated", "team")
 #: "( TL )" marks a translator credit in an Artist row
-_TL_MARK_RE = re.compile(r"\(\s*TL\s*\)", re.I)
+_TL_MARK_RE = re.compile(r"\(\s*TL\s*\)", re.IGNORECASE)
 #: chapter-range credit line in a synopsis ("Chapter 12 - 46 : Done by X")
-_DONE_BY_RE = re.compile(r"\bDone by\b", re.I)
-_PLACEHOLDER_RE = re.compile(r"placeholder|no-?image|default|blank", re.I)
+_DONE_BY_RE = re.compile(r"\bDone by\b", re.IGNORECASE)
+_PLACEHOLDER_RE = re.compile(r"placeholder|no-?image|default|blank", re.IGNORECASE)
 _EDITION_SUFFIX_RE = re.compile(r"\s*\([^)]*\)\s*$")
 _MAX_BROWSE_PAGES = 30
 
@@ -87,14 +86,14 @@ def _row_locked(row: Tag) -> bool:
     )
 
 
-def _cell_values(tag: Tag) -> List[str]:
+def _cell_values(tag: Tag) -> list[str]:
     links = [a.get_text(" ", strip=True) for a in tag.select("a")]
     values = links or [tag.get_text(" ", strip=True)]
     return [v for v in dict.fromkeys(values) if v]
 
 
-def _rows_matching(rows: Dict[str, List[str]], prefixes) -> List[str]:
-    out: List[str] = []
+def _rows_matching(rows: dict[str, list[str]], prefixes) -> list[str]:
+    out: list[str] = []
     for key, values in rows.items():
         if key.startswith(tuple(prefixes)):
             out.extend(values)
@@ -209,7 +208,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         if tag.has_attr("content"):
             return self.absolute_url(tag["content"])
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         if self.tl_mode:
             links = soup.select(".spe a[href*='/writer/']")
             if not links:
@@ -224,7 +223,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         for a in soup.select(".spe a[href*='/writer/']"):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         if self.tl_mode:
             yield from self._info_terms(soup)
             return
@@ -247,14 +246,14 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
     # -- tl_mode: info block --------------------------------------------- #
 
     @staticmethod
-    def _info_block(soup: BeautifulSoup) -> Optional[Tag]:
+    def _info_block(soup: BeautifulSoup) -> Tag | None:
         for selector in ("article.hentry", ".sertoinfo", ".infox"):
             block = soup.select_one(selector)
             if block is not None:
                 return block
         return None
 
-    def _info_terms(self, soup: BeautifulSoup) -> List[str]:
+    def _info_terms(self, soup: BeautifulSoup) -> list[str]:
         block = self._info_block(soup)
         if block is None:
             return []
@@ -263,14 +262,14 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             for a in block.select("a[href*='/genre/'], a[href*='/tag/']")
         ]
         # Sites list the same term twice in different case ("Adventure", "adventure").
-        unique: Dict[str, str] = {}
+        unique: dict[str, str] = {}
         for term in terms:
             if term:
                 unique.setdefault(term.lower(), term)
         return list(unique.values())
 
-    def _info_rows(self, soup: BeautifulSoup) -> Dict[str, List[str]]:
-        rows: Dict[str, List[str]] = {}
+    def _info_rows(self, soup: BeautifulSoup) -> dict[str, list[str]]:
+        rows: dict[str, list[str]] = {}
         for row in soup.select(".serl"):
             key = row.select_one(".sername")
             value = row.select_one(".serval")
@@ -339,7 +338,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         if any(t.lower() in _ADULT_TERMS for t in self._info_terms(soup)):
             self.is_adult = True
 
-    def _apply_extras(self, soup: Optional[BeautifulSoup]) -> None:
+    def _apply_extras(self, soup: BeautifulSoup | None) -> None:
         if soup is None:
             return
         try:
@@ -374,7 +373,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
     def parse_volume_item(self, tag: Tag, id: int) -> Volume:
         return Volume(id=id)
 
-    def select_chapter_tags(self, tag: Tag) -> Generator[Tag, None, None]:
+    def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
         if self.tl_mode:
             items = tag.select(".eplister li")
             if not items:
@@ -443,10 +442,10 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         url = f"{self.home_url}{self.browse_path}?order=popular"
         return url if page <= 1 else f"{url}&page={page}"
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         if not self.tl_mode:
             return super().browse_novels(offset, limit)
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             try:
@@ -456,7 +455,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
                     raise
                 logger.debug("browse page %d failed: %s", page, e)
                 break
-            new: List[SearchResult] = []
+            new: list[SearchResult] = []
             for card in self._cards(soup):
                 link = card.select_one("a.tip[href]")
                 if link is None:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """deyonnaa.blogspot.com (Deyonna): English web novel translations, Blogger.
 
 One label per novel. The site's own novel index (the Translations page) lists
@@ -18,7 +17,6 @@ search finds no "Chapter 42"+ posts, so the rest is not on this blog.
 
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urljoin
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -27,13 +25,13 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 
 logger = logging.getLogger(__name__)
 
-_CHAPTER_NO = re.compile(r"Chapter\s+(\d+(?:\.\d+)*)", re.I)
+_CHAPTER_NO = re.compile(r"Chapter\s+(\d+(?:\.\d+)*)", re.IGNORECASE)
 _MAX_SYNOPSIS_LINES = 40
 # Translator's credit line (Weibo, reader group, entry password): not part of the blurb.
-_CREDIT = re.compile(r"Weibo|Reader Group|Entry password", re.I)
+_CREDIT = re.compile(r"Weibo|Reader Group|Entry password", re.IGNORECASE)
 # A whole element that is the translator credit ("Translator: Deyonna Tip me") or the blog's table-of-contents nav mark.
 _CREDIT_PARA = re.compile(
-    r"^\s*(?:Translator:\s*Deyonna(?:\s+Tip me)?|Tip me|☰)\s*$", re.I
+    r"^\s*(?:Translator:\s*Deyonna(?:\s+Tip me)?|Tip me|☰)\s*$", re.IGNORECASE
 )
 # Glossary markup "[term|gloss]" rendered as "term (gloss)".
 _GLOSSARY = re.compile(r"\[([^\[\]|\n]+)\|([^\[\]\n]+)\]")
@@ -52,7 +50,7 @@ def _glossary(text: str) -> str:
     return _GLOSSARY.sub(r"\1 (\2)", text)
 
 
-def _chapter_key(title: str) -> Optional[tuple]:
+def _chapter_key(title: str) -> tuple | None:
     m = _CHAPTER_NO.search(title)
     return tuple(int(x) for x in m.group(1).split(".")) if m else None
 
@@ -73,7 +71,7 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         "on hiatus",
     }
 
-    def _index(self) -> Dict[str, Tuple[str, str, str]]:
+    def _index(self) -> dict[str, tuple[str, str, str]]:
         """The site's novel index: label -> (novel title, landing page URL, index status word).
 
         Read from the Translations page: each novel link has a status word and
@@ -83,7 +81,7 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         cache = self._cache()
         if "index" not in cache:
             soup = self.get_soup(f"{self.home_url}p/translations.html")
-            novels: Dict[str, Tuple[str, str]] = {}
+            novels: dict[str, tuple[str, str]] = {}
             for a in soup.select("a[href*='/p/']"):
                 lines = [
                     x.strip()
@@ -96,7 +94,7 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
                     lines[-1], (urljoin(self.home_url, a["href"]), lines[0].lower())
                 )
             labels = super().list_labels()
-            mapped: Dict[str, Tuple[str, str, str]] = {}
+            mapped: dict[str, tuple[str, str, str]] = {}
             for title, (url, status_word) in novels.items():
                 short = re.sub(r"\(.*?\)", " ", title)
                 initials = "".join(
@@ -116,7 +114,7 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
             cache["index"] = mapped
         return cache["index"]
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         return list(self._index())
 
     def label_title(self, label: str) -> str:
@@ -131,8 +129,8 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         numbered = sorted(
             (i for i, k in enumerate(keys) if k is not None), key=lambda i: keys[i]
         )
-        front: List[int] = []
-        after: Dict[int, List[int]] = {}
+        front: list[int] = []
+        after: dict[int, list[int]] = {}
         anchor = None
         for i, k in enumerate(keys):
             if k is not None:
@@ -159,7 +157,10 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         for ch in self.chapters:
             t = re.sub(rf"^\s*{re.escape(label)}\s+", "", ch.title)
             t = re.sub(
-                rf"^\s*{re.escape(self.novel_title)}\s*[-–—:|]\s*", "", t, flags=re.I
+                rf"^\s*{re.escape(self.novel_title)}\s*[-–—:|]\s*",
+                "",
+                t,
+                flags=re.IGNORECASE,
             )
             ch.title = re.sub(r"^[\s\-–—:|]+", "", t).strip()
 

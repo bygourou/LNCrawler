@@ -1,6 +1,5 @@
 import re
 import unicodedata
-from typing import Dict, List, Optional, Set, Union
 
 from bs4 import BeautifulSoup, Comment, Tag
 
@@ -27,10 +26,10 @@ class TextCleaner:
     def __init__(self) -> None:
         self.line_separator = "<br>"
 
-        self.bad_text_regex: Set[Union[str, re.Pattern]] = set()
-        self.bad_tag_text_pairs: Dict[str, Union[str, re.Pattern, List]] = {}
+        self.bad_text_regex: set[str | re.Pattern] = set()
+        self.bad_tag_text_pairs: dict[str, str | re.Pattern | list] = {}
 
-        self.bad_tags: Set[str] = {
+        self.bad_tags: set[str] = {
             "address",
             "amp-auto-ads",
             "audio",
@@ -55,7 +54,7 @@ class TextCleaner:
             "tfoot",
             "video",
         }
-        self.bad_css: Set[str] = {
+        self.bad_css: set[str] = {
             ".adblock-service",
             ".sharedaddy",
             ".saboxplugin-wrap",
@@ -76,7 +75,7 @@ class TextCleaner:
             "a[href*='patreon.com']",
             "a[href*='paypal.me']",
         }
-        self.p_block_tags: Set[str] = {
+        self.p_block_tags: set[str] = {
             "article",
             "aside",
             "div",
@@ -91,9 +90,9 @@ class TextCleaner:
             "section",
         }
         # Wrappers of a whole document: their children are content, not a tag to keep.
-        self.container_tags: Set[str] = {"body", "html"}
-        self.unchanged_tags: Set[str] = {"canvas", "img", "pre"}
-        self.plain_text_tags: Set[str] = {
+        self.container_tags: set[str] = {"body", "html"}
+        self.unchanged_tags: set[str] = {"canvas", "img", "pre"}
+        self.plain_text_tags: set[str] = {
             "a",
             "abbr",
             "acronym",
@@ -101,13 +100,13 @@ class TextCleaner:
             "span",
             "time",
         }
-        self.substitutions: Dict[str, str] = {
+        self.substitutions: dict[str, str] = {
             "<": "&lt;",
             ">": "&gt;",
             r"\u003c": "&lt;",
             r"\u003e": "&gt;",
         }
-        self.whitelist_attributes: Set[str] = {
+        self.whitelist_attributes: set[str] = {
             "src",
             "style",
             "colspan",
@@ -117,16 +116,16 @@ class TextCleaner:
             "axis",
             "id",
         }
-        self.whitelist_css_property: Set[str] = {"font-style", "font-weight"}
+        self.whitelist_css_property: set[str] = {"font-style", "font-weight"}
         # Ordered: lazy-loading attributes must win over `src`, which often holds a placeholder.
-        self.image_src_attributes: List[str] = ["data-lazy-src", "data-src", "src"]
+        self.image_src_attributes: list[str] = ["data-lazy-src", "data-src", "src"]
 
         # Compiled caches, each stored with the config it was built from.
         # (substitutions snapshot, compiled pattern), replaced in one assignment.
-        self._subs_cache: Optional[tuple] = None
-        self._tag_pattern_cache: Dict[str, tuple] = {}
-        self._blacklist_key: Optional[frozenset] = None
-        self._blacklist_: List[re.Pattern] = []
+        self._subs_cache: tuple | None = None
+        self._tag_pattern_cache: dict[str, tuple] = {}
+        self._blacklist_key: frozenset | None = None
+        self._blacklist_: list[re.Pattern] = []
 
     # ------------------------------------------------------------------ #
 
@@ -138,7 +137,7 @@ class TextCleaner:
             if ch in _WHITESPACE_CONTROL or unicodedata.category(ch) not in ("Cf", "Cc")
         )
 
-        def join(m: "re.Match") -> str:
+        def join(m: re.Match) -> str:
             if not any(ch in _WHITESPACE_CONTROL for ch in m.group(0)):
                 return m.group(0)
             before = kept[m.start() - 1] if m.start() else ""
@@ -216,7 +215,7 @@ class TextCleaner:
             cached = (
                 subs_key,
                 re.compile(
-                    "|".join(f"({re.escape(x)})" for x in subs.keys()),
+                    "|".join(f"({re.escape(x)})" for x in subs),
                     flags=re.IGNORECASE,
                 ),
             )
@@ -256,7 +255,7 @@ class TextCleaner:
                 source = pattern
                 if isinstance(source, list):
                     source = "|".join(f"({x})" for x in source if x)
-                cached = (key, re.compile(source, re.M))
+                cached = (key, re.compile(source, re.MULTILINE))
                 self._tag_pattern_cache[tag.name] = cached
             pattern = cached[1]
         return bool(pattern.search(tag.text))

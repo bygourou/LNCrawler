@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """黃金屋中文 (hjwzw.com) - Traditional Chinese raw novels.
 
 The www host redirects to tw.hjwzw.com.  Book pages expose metadata in
@@ -15,7 +14,6 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Dict, List
 from urllib.parse import quote
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -63,8 +61,8 @@ class HjwzwCrawler(Crawler):
         # Listing pages are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _download_all_novels(self) -> List[dict]:
-        novels: List[dict] = []
+    def _download_all_novels(self) -> list[dict]:
+        novels: list[dict] = []
         seen = set()
         first = True
         for genre in GENRES:
@@ -110,7 +108,7 @@ class HjwzwCrawler(Crawler):
             )
         return novels
 
-    def _fetch_all_novels(self, build: bool = False) -> List[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "hjwzw_catalog",
             self._download_all_novels,
@@ -122,13 +120,13 @@ class HjwzwCrawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._fetch_all_novels(build=True))
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         # /Search.aspx answers every query with a 530-byte interstitial page,
         # so search runs over the genre-listing catalog instead.
         terms = [_normalize(t) for t in query.split() if t.strip()]
         if not terms:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for rec in self._fetch_all_novels():
             title = _normalize(rec.get("title", ""))
             if all(term in title for term in terms):
@@ -142,8 +140,8 @@ class HjwzwCrawler(Crawler):
         return results
 
     def browse_novels(self, offset=0, limit=50):
-        results: Dict[str, SearchResult] = {}
-        ordered: List[SearchResult] = []
+        results: dict[str, SearchResult] = {}
+        ordered: list[SearchResult] = []
         for genre in GENRES:
             page = 1
             while len(ordered) < offset + limit and page <= MAX_PAGES_PER_GENRE:
@@ -171,9 +169,9 @@ class HjwzwCrawler(Crawler):
         return ordered[offset : offset + limit]
 
     @staticmethod
-    def _book_links(soup) -> List[tuple]:
+    def _book_links(soup) -> list[tuple]:
         """Return (book_id, title) pairs; the title link is often an empty image link."""
-        found: Dict[str, str] = {}
+        found: dict[str, str] = {}
         for a in soup.select('a[href^="/Book/"]'):
             m = BOOK_HREF_RE.match(a.get("href", ""))
             if not m:
@@ -188,9 +186,9 @@ class HjwzwCrawler(Crawler):
                     found[book_id] = title_attr
         return list(found.items())
 
-    def _covers(self, soup) -> Dict[str, str]:
+    def _covers(self, soup) -> dict[str, str]:
         """Cover of each book whose listing card shows one; most cards are text only."""
-        covers: Dict[str, str] = {}
+        covers: dict[str, str] = {}
         for a in soup.select('a[href^="/Book/"]'):
             m = BOOK_HREF_RE.match(a.get("href", ""))
             cover = self.image_url(a.select_one("img"))

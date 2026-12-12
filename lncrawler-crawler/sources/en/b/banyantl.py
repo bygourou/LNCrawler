@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """BanyanTL (banyantl.com) - WordPress, jormuntl theme, CPTs ``webnovel`` and ``chapter``.
 
 - Catalog: ``/wp-json/wp/v2/webnovel`` (the whole site fits in one page). Search and
@@ -16,7 +15,6 @@
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -25,8 +23,8 @@ from lncrawl.templates.wp_webnovel import WPWebnovelTemplate
 
 logger = logging.getLogger(__name__)
 
-_PLACEHOLDER_RE = re.compile(r"placeholder|default|no-?image", re.I)
-_STATUS_RE = re.compile(r"status-(ongoing|completed|hiatus)", re.I)
+_PLACEHOLDER_RE = re.compile(r"placeholder|default|no-?image", re.IGNORECASE)
+_STATUS_RE = re.compile(r"status-(ongoing|completed|hiatus)", re.IGNORECASE)
 
 
 class BanyanTLCrawler(WPWebnovelTemplate):
@@ -102,7 +100,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
         self.status = NovelStatus(m.group(1).capitalize()) if m else NovelStatus.unknown
 
     @staticmethod
-    def _field_links(soup, label: str) -> List[str]:
+    def _field_links(soup, label: str) -> list[str]:
         for span in soup.select("span.jt-field-label"):
             if (
                 span.get_text(strip=True).lower() == label.lower()

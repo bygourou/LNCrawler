@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Izzain Translation (izzaintranslation.com) — free English translations of Chinese novels.
 
 Astro server-rendered HTML, no paywall and no lock markers:
@@ -11,7 +10,6 @@ Astro server-rendered HTML, no paywall and no lock markers:
 
 import logging
 import re
-from typing import List
 
 from bs4 import Tag
 
@@ -35,7 +33,7 @@ class IzzainTranslationCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url(f"/search/?q={query}"))
         results = []
         for card in soup.select("article.novel-row"):
@@ -54,7 +52,7 @@ class IzzainTranslationCrawler(Crawler):
             )
         return results[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         if limit <= 0:
             return []
         soup = self.get_soup(self.absolute_url("/novels/"))
@@ -86,7 +84,10 @@ class IzzainTranslationCrawler(Crawler):
         alt = soup.select_one("p.alt")
         if alt:
             alt_text = re.sub(
-                r"^Alternative titles?:\s*", "", _clean(alt.get_text(" ")), flags=re.I
+                r"^Alternative titles?:\s*",
+                "",
+                _clean(alt.get_text(" ")),
+                flags=re.IGNORECASE,
             )
             if alt_text:
                 self.alternative_titles = [alt_text]
@@ -137,7 +138,7 @@ class IzzainTranslationCrawler(Crawler):
         self._list_chapters(soup)
 
     def _list_chapters(self, soup) -> None:
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         seen = set()
         for item in soup.select("#chapters ol.chapter-list > li"):
             link = item.find("a", href=True)

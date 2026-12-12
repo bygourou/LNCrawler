@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """www.mythoriatales.com (Mythoria Tales) — English translated novels.
 
 The site is a Next.js App Router app. Catalog, novel details and chapter bodies
@@ -25,7 +24,7 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from bs4 import BeautifulSoup
 
@@ -50,18 +49,18 @@ _ACTION = re.compile(r'createServerReference\)?\(\s*"([0-9a-f]{40,})"[^"]*"([^"]
 _SERIES_PATH = re.compile(r"/series/([^/?#]+)")
 _CHAPTER_PATH = re.compile(r"/series/([^/?#]+)/chapter/(\d+)")
 _REFERENCE = re.compile(r"^\$([0-9a-fA-F]+)$")
-_CHAPTER_HEAD = re.compile(r"^chapter\s+\d+", re.I)
+_CHAPTER_HEAD = re.compile(r"^chapter\s+\d+", re.IGNORECASE)
 # Trimmed from each body line: ASCII white space, NBSP, ZWSP and BOM.
 _BLANK = " \t\r\n\u00a0\u200b\ufeff"
 # Message the site returns when a cached action id no longer exists.
 _STALE = "Server action not found"
 
 # Action name -> id, and JS chunk URL -> text. Shared by every crawler in the process.
-_ACTIONS: Dict[str, str] = {}
-_CHUNKS: Dict[str, str] = {}
+_ACTIONS: dict[str, str] = {}
+_CHUNKS: dict[str, str] = {}
 
 
-def _json_row(raw: bytes) -> Dict[str, Any]:
+def _json_row(raw: bytes) -> dict[str, Any]:
     """Data of the ``1:`` row of a server-action response.
 
     Long values such as synopses are text rows referenced from the JSON as
@@ -97,7 +96,7 @@ def _json_row(raw: bytes) -> Dict[str, Any]:
     return data
 
 
-def _body_text(raw: bytes) -> Optional[str]:
+def _body_text(raw: bytes) -> str | None:
     """Text of the first text row of a response, or None when there is none."""
     for value in rsc_rows(raw).values():
         if isinstance(value, str):
@@ -111,7 +110,7 @@ class MythoriaTalesCrawler(Crawler):
 
     # -- server actions ------------------------------------------------ #
 
-    def _find_actions(self, page_url: str, names: List[str]) -> None:
+    def _find_actions(self, page_url: str, names: list[str]) -> None:
         """Fill ``_ACTIONS`` for ``names`` from the chunks linked by ``page_url``.
 
         Chunk text is kept in ``_CHUNKS``, so a chunk shared by two pages is
@@ -135,7 +134,7 @@ class MythoriaTalesCrawler(Crawler):
         if still:
             raise LNException(f"Server action {still[0]} not found on {page_url}")
 
-    def _post_action(self, page_url: str, name: str, args: list) -> Tuple[int, bytes]:
+    def _post_action(self, page_url: str, name: str, args: list) -> tuple[int, bytes]:
         headers = {
             "Next-Action": _ACTIONS[name],
             "Accept": "text/x-component",
@@ -169,7 +168,7 @@ class MythoriaTalesCrawler(Crawler):
             raise LNException(f"Server action {name} failed: HTTP {status}: {message}")
         return body
 
-    def _json_action(self, page_url: str, name: str, args: list) -> Dict[str, Any]:
+    def _json_action(self, page_url: str, name: str, args: list) -> dict[str, Any]:
         return _json_row(self._raw_action(page_url, name, args))
 
     # -- catalog ------------------------------------------------------- #
@@ -177,7 +176,7 @@ class MythoriaTalesCrawler(Crawler):
     def _series_page(self) -> str:
         return f"{self.home_url}series"
 
-    def _record(self, item: dict) -> Optional[dict]:
+    def _record(self, item: dict) -> dict | None:
         slug = item.get("slug")
         if not slug or (item.get("novelType") or "novel") != "novel":
             return None
@@ -194,9 +193,9 @@ class MythoriaTalesCrawler(Crawler):
             "latest": max(recent) if recent else None,
         }
 
-    def _download_catalog(self) -> List[dict]:
-        records: List[dict] = []
-        expected: Optional[int] = None
+    def _download_catalog(self) -> list[dict]:
+        records: list[dict] = []
+        expected: int | None = None
         fetched = 0
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             if page > 1:
@@ -225,7 +224,7 @@ class MythoriaTalesCrawler(Crawler):
             raise LNException(f"Series catalog incomplete: {fetched} of {expected}")
         return records
 
-    def _fetch_all_novels(self, build: bool = False) -> List[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "mythoriatales_novels",
             self._download_catalog,
@@ -253,11 +252,11 @@ class MythoriaTalesCrawler(Crawler):
             cover=rec["cover"] or None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for rec in self._fetch_all_novels():
             title = rec["title"].lower()
             if all(t in title for t in terms):
@@ -266,7 +265,7 @@ class MythoriaTalesCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Site order, as listed by the series page.
         records = self._fetch_all_novels()
         return [self._novel_record(r) for r in records[offset : offset + limit]]
@@ -279,8 +278,8 @@ class MythoriaTalesCrawler(Crawler):
             raise LNException(f"Not a series URL: {self.novel_url}")
         slug = match.group(1)
 
-        series: Dict[str, Any] = {}
-        rows: List[dict] = []
+        series: dict[str, Any] = {}
+        rows: list[dict] = []
         total = 0
         page = 1
         while True:
@@ -334,7 +333,7 @@ class MythoriaTalesCrawler(Crawler):
             soup = BeautifulSoup(description, "lxml")
             self.novel_synopsis = self.cleaner.extract_contents(soup)
 
-        by_number: Dict[int, dict] = {}
+        by_number: dict[int, dict] = {}
         for ch in rows:
             number = ch.get("chapterNumber")
             if isinstance(number, int):

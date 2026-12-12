@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """rainytranslations.wordpress.com: WordPress.com blog of an English fan-translation site.
 
 Route: WordPress.com public API (wpcom_api). A chapter post is titled with its
@@ -39,28 +38,28 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 _SITE = "rainytranslations.wordpress.com"
 _HOST = "rainytranslations.wordpress.com"
 # Categories that are not novels (the Chapter Update feed repeats the novel posts).
-_NON_NOVEL = re.compile(r"^(chapter update|notice|misc|uncategorized)$", re.I)
+_NON_NOVEL = re.compile(r"^(chapter update|notice|misc|uncategorized)$", re.IGNORECASE)
 # A chapter title carries its volume: 'Adonis Vol. 11 Ch. 33 Part 15', 'Elquiness V1 C1'.
-_VOL = re.compile(r"\b(?:Vol\.?|V)\s*(\d+)\b\s*", re.I)
+_VOL = re.compile(r"\b(?:Vol\.?|V)\s*(\d+)\b\s*", re.IGNORECASE)
 # Titles that are not chapters: takedown notices and teasers. Matched on the title only,
 # because every chapter body repeats the site's standing "take down" warning.
-_NOT_CHAPTER = re.compile(r"\b(takedown|taken down|teaser)\b", re.I)
+_NOT_CHAPTER = re.compile(r"\b(takedown|taken down|teaser)\b", re.IGNORECASE)
 # Vol-titled posts that are downloads, not chapters: 'Adonis Vol. 5 Ebook Update', 'Rain Vol. 1 pdf, epub, mobi'.
-_META = re.compile(r"\b(ebooks?|epub|mobi|pdf|downloads?)\b", re.I)
+_META = re.compile(r"\b(ebooks?|epub|mobi|pdf|downloads?)\b", re.IGNORECASE)
 # The stub's link text.
-_STUB = re.compile(r"continue reading here", re.I)
+_STUB = re.compile(r"continue reading here", re.IGNORECASE)
 # The site's nav line at the end of a chapter page: 'Previous Page | Next Page'.
-_NAVLINE = re.compile(r"^(Previous|Next)\s*(Page|Chapter)?\s*(\|.*)?$", re.I)
+_NAVLINE = re.compile(r"^(Previous|Next)\s*(Page|Chapter)?\s*(\|.*)?$", re.IGNORECASE)
 # Status codes of a chapter page that no longer exists: the chapter is unavailable.
 _GONE = {404, 410, 451}
 # A takedown notice's title: its chapters are removed. A 'dropped' notice keeps them readable.
-_TAKEDOWN = re.compile(r"\b(takedown|taken down)\b", re.I)
+_TAKEDOWN = re.compile(r"\b(takedown|taken down)\b", re.IGNORECASE)
 # The series page's synopsis heading, and the line that ends the synopsis (the volume list).
-_SYNOPSIS_HEAD = re.compile(r"^(story synopsis|synopsis|summary)$", re.I)
-_SECTION_END = re.compile(r"^(volume|vol\.|chapter)\s", re.I)
+_SYNOPSIS_HEAD = re.compile(r"^(story synopsis|synopsis|summary)$", re.IGNORECASE)
+_SECTION_END = re.compile(r"^(volume|vol\.|chapter)\s", re.IGNORECASE)
 # The series page's author line: 'is a Korean novel series written by Lee Hwan (이환).'
 _AUTHOR = re.compile(
-    r"\bwritten by\s+([^.()]+?)(?:\s+and illustrated by|\s*\(|\.|$)", re.I
+    r"\bwritten by\s+([^.()]+?)(?:\s+and illustrated by|\s*\(|\.|$)", re.IGNORECASE
 )
 
 _STOP = {"a", "an", "and", "in", "of", "on", "the", "to"}

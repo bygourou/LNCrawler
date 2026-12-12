@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The Bukuz (thebukuz.com) — original Malay web novels by local authors.
 
 WordPress site with a MangaStream-style theme: series live at
@@ -9,7 +8,6 @@ original works (not machine or fan translations), so no translator is set.
 
 import logging
 import re
-from typing import Dict, List
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -41,8 +39,8 @@ class TheBukuzCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _series_links(self, soup) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _series_links(self, soup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/series/"]'):
             href = a.get("href") or ""
@@ -65,12 +63,12 @@ class TheBukuzCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote(query)}")
         return self._series_links(soup)[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 100:
@@ -99,7 +97,7 @@ class TheBukuzCrawler(Crawler):
         assert isinstance(title, Tag), "No novel title found"
         self.novel_title = title.get_text(" ", strip=True)
 
-        authors: List[str] = []
+        authors: list[str] = []
         for row in soup.select(".sertoauth .serl"):
             label = row.select_one(".sername")
             value = row.select_one(".serval")
@@ -132,7 +130,7 @@ class TheBukuzCrawler(Crawler):
         self._read_chapters(soup)
 
     def _read_chapters(self, soup) -> None:
-        volumes: Dict[int, Volume] = {}
+        volumes: dict[int, Volume] = {}
         entries = []
         seen = set()
         for a in soup.select(".eplister li a[href], .eplister a[href]"):

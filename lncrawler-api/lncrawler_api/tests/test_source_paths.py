@@ -7,6 +7,7 @@ The properties return the full paths the API always returned. A rename of the no
 import os
 import shutil
 import tempfile
+
 from django.test import TestCase, override_settings
 
 from ..models import NovelFromSource

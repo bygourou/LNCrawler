@@ -1,29 +1,30 @@
-from django.urls import path, re_path, include
+from django.contrib.sitemaps.views import index, sitemap
+from django.urls import include, path, re_path
+from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
+
 from . import views
 from .views import (
-    novels_views,
-    comments_views,
-    sources_views,
-    users_views,
     chat_views,
-    reviews_views,
-    reading_lists_views,
-    profile_views,
+    comments_views,
     friends_views,
     import_views,
+    novels_views,
+    profile_views,
+    reading_lists_views,
+    reviews_views,
     seo_views,
+    sources_views,
+    users_views,
 )
 from .views.csrf import get_csrf_token
 from .views.errors_views import report_error
-from django.contrib.sitemaps.views import sitemap, index
-from django.views.decorators.cache import cache_page
 from .views.sitemap import (
-    StaticViewSitemap,
-    NovelSitemap,
-    SourceSitemap,
     ChapterListSitemap,
     ImageGallerySitemap,
+    NovelSitemap,
+    SourceSitemap,
+    StaticViewSitemap,
 )
 
 # Configure the REST Framework router

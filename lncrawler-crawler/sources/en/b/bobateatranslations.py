@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Boba Tea Translations (bobateatranslations.com) - self-hosted WordPress, REST API.
 
 Each novel is a WP category; chapters are its posts (oldest first). The novel
@@ -19,20 +18,20 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 _WATERMARK = re.compile(
     r"reading this elsewhere|this chapter has been stolen|original translation is from",
-    re.I,
+    re.IGNORECASE,
 )
 
 _ABBR_PREFIX = re.compile(r"^[A-Z]{2,8}\s+(?=Chapter\b)")
 _ABBR_SUFFIX = re.compile(r"\s*\([A-Z0-9]{2,8}\)\s*$")
-_SITE_SUFFIX = re.compile(r"\s*[–-]\s*Boba Tea Translations\s*$", re.I)
+_SITE_SUFFIX = re.compile(r"\s*[–-]\s*Boba Tea Translations\s*$", re.IGNORECASE)
 _FIELD = re.compile(
     r"^(Title|Author|Translator|Release Schedule|Summary|Synopsis|Synposis|Table of Contents?)\s*:?$",
-    re.I,
+    re.IGNORECASE,
 )
-_TOC = re.compile(r"^Table of Contents?\s*:?$", re.I)
-_TOC_BODY = re.compile(r"Table of Contents?\b", re.I)
+_TOC = re.compile(r"^Table of Contents?\s*:?$", re.IGNORECASE)
+_TOC_BODY = re.compile(r"Table of Contents?\b", re.IGNORECASE)
 _BARE_NUM = re.compile(r"^\d+$")
-_FOOT = re.compile(r"^(Share this|Like this|Loading|Reply|Related)\b", re.I)
+_FOOT = re.compile(r"^(Share this|Like this|Loading|Reply|Related)\b", re.IGNORECASE)
 _KEEP = {"author", "summary", "synopsis", "synposis"}
 _BLURB = {"summary", "synopsis", "synposis"}
 _NAV_STATUS = {"in-progress": NovelStatus.ongoing, "archived": NovelStatus.unknown}

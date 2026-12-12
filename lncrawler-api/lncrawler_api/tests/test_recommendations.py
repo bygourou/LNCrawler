@@ -5,18 +5,12 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-
-from django.db.models import Sum
-
 from django.db import connection
-
+from django.db.models import Sum
 from django.test import TestCase
-
 from django.urls import reverse
-
 from django.utils import timezone
 
-from .helpers import bare_novel, make_novel, make_source
 from ..models import (
     Chapter,
     ExternalSource,
@@ -27,6 +21,7 @@ from ..models import (
     ReadingHistory,
     WeeklySourceView,
 )
+from .helpers import bare_novel, make_novel, make_source
 
 
 class ProjectionInvariantTests(TestCase):

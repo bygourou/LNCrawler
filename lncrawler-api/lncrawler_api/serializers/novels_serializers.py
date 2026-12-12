@@ -1,10 +1,8 @@
-from rest_framework import serializers
-from ..models import Novel, NovelFromSource, NovelBookmark
 from django.core.cache import cache
 from django.db.models import Prefetch, Q
-from .mixins import ProfileFieldsMixin
-from .sources_serializers import NovelSourceSerializer
-from .reading_history_serializers import ReadingHistorySerializer
+from rest_framework import serializers
+
+from ..models import Novel, NovelBookmark, NovelFromSource
 from ..utils import get_client_ip
 from ..utils.query_helpers import (
     adult_allowed,
@@ -14,6 +12,9 @@ from ..utils.query_helpers import (
     rank_sources,
     reading_lists_queryset,
 )
+from .mixins import ProfileFieldsMixin
+from .reading_history_serializers import ReadingHistorySerializer
+from .sources_serializers import NovelSourceSerializer
 
 
 class NovelAggregatesMixin:

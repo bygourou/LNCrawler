@@ -5,9 +5,10 @@ import os
 import random
 import socket
 import time
+from collections.abc import Callable, MutableMapping
 from functools import lru_cache
 from io import BytesIO
-from typing import Any, Callable, Dict, MutableMapping, Optional, Tuple, Union, get_args
+from typing import Any, get_args
 from urllib.parse import ParseResult, quote, urlparse, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
@@ -126,9 +127,9 @@ def _header_url(url: str) -> str:
 
 
 def merge_headers(
-    base: Optional[MutableMapping], extra: Optional[MutableMapping]
-) -> Dict[str, Any]:
-    out: Dict[str, Any] = dict(extra or {})
+    base: MutableMapping | None, extra: MutableMapping | None
+) -> dict[str, Any]:
+    out: dict[str, Any] = dict(extra or {})
     lowered = {k.lower() for k in out}
     for key, value in (base or {}).items():
         if key.lower() not in lowered:
@@ -163,8 +164,8 @@ class Scraper(TaskManager, SoupMaker):
     def __init__(
         self,
         origin: str,
-        workers: Optional[int] = None,
-        parser: Optional[str] = None,
+        workers: int | None = None,
+        parser: str | None = None,
     ) -> None:
         # Sources concatenate paths directly onto home_url (f"{home_url}search"),
         # and _register() strips the trailing slash from base_url, so normalize
@@ -240,7 +241,7 @@ class Scraper(TaskManager, SoupMaker):
     # Internal
     # ------------------------------------------------------------------ #
 
-    def __get_proxies(self, scheme: str) -> Dict[str, str]:
+    def __get_proxies(self, scheme: str) -> dict[str, str]:
         if self.use_proxy and scheme:
             return {scheme: self.use_proxy}
         return {}
@@ -250,8 +251,8 @@ class Scraper(TaskManager, SoupMaker):
         method: str,
         url: str,
         *args,
-        max_retries: Optional[int] = None,
-        headers: Optional[MutableMapping] = None,
+        max_retries: int | None = None,
+        headers: MutableMapping | None = None,
         **kwargs,
     ):
         method_call: Callable = getattr(self.scraper, method)
@@ -343,7 +344,7 @@ class Scraper(TaskManager, SoupMaker):
         return urlparse(self.home_url)
 
     @property
-    def headers(self) -> Dict[str, Any]:
+    def headers(self) -> dict[str, Any]:
         try:
             return dict(self.scraper.headers)
         except Exception:
@@ -353,7 +354,7 @@ class Scraper(TaskManager, SoupMaker):
         self.scraper.headers[key] = value
 
     @property
-    def cookies(self) -> Dict[str, Optional[str]]:
+    def cookies(self) -> dict[str, str | None]:
         cookies = self.scraper.cookies
         if hasattr(cookies, "get_dict"):
             try:
@@ -368,7 +369,7 @@ class Scraper(TaskManager, SoupMaker):
     def set_cookie(self, name: str, value: str) -> None:
         self.scraper.cookies.set(name, value)
 
-    def absolute_url(self, url: str, page_url: Optional[str] = None) -> str:
+    def absolute_url(self, url: str, page_url: str | None = None) -> str:
         from urllib.parse import urljoin
 
         url = str(url or "").strip()
@@ -380,7 +381,7 @@ class Scraper(TaskManager, SoupMaker):
             page_url = str(self.last_soup_url or self.home_url)
         return urljoin(page_url, url).rstrip("/")
 
-    def image_url(self, tag, page_url: Optional[str] = None) -> Optional[str]:
+    def image_url(self, tag, page_url: str | None = None) -> str | None:
         """Absolute URL of an <img>, lazy-load attributes first. None when absent."""
         if tag is None:
             return None
@@ -397,7 +398,7 @@ class Scraper(TaskManager, SoupMaker):
     def get_response(
         self,
         url: str,
-        timeout: Optional[Union[float, Tuple[float, float]]] = None,
+        timeout: float | tuple[float, float] | None = None,
         **kwargs,
     ):
         return self.__process_request("get", url, timeout=timeout, **kwargs)
@@ -405,8 +406,8 @@ class Scraper(TaskManager, SoupMaker):
     def post_response(
         self,
         url: str,
-        data: Optional[MutableMapping] = None,
-        max_retries: Optional[int] = 0,
+        data: MutableMapping | None = None,
+        max_retries: int | None = 0,
         **kwargs,
     ):
         return self.__process_request(
@@ -416,9 +417,9 @@ class Scraper(TaskManager, SoupMaker):
     def submit_form(
         self,
         url: str,
-        data: Optional[MutableMapping] = None,
+        data: MutableMapping | None = None,
         multipart: bool = False,
-        headers: Optional[MutableMapping] = None,
+        headers: MutableMapping | None = None,
         **kwargs,
     ):
         headers = merge_headers(
@@ -433,9 +434,7 @@ class Scraper(TaskManager, SoupMaker):
         )
         return self.post_response(url, data=data, headers=headers, **kwargs)
 
-    def download_image(
-        self, url: str, headers: Optional[MutableMapping] = None, **kwargs
-    ):
+    def download_image(self, url: str, headers: MutableMapping | None = None, **kwargs):
         if url.startswith("data:"):
             content = base64.b64decode(url.split("base64,")[-1])
             return Image.open(BytesIO(content))
@@ -455,7 +454,7 @@ class Scraper(TaskManager, SoupMaker):
             return Image.open(BytesIO(response.content))
 
     def get_json(
-        self, url: str, headers: Optional[MutableMapping] = None, **kwargs
+        self, url: str, headers: MutableMapping | None = None, **kwargs
     ) -> Any:
         headers = merge_headers({"Accept": "application/json,text/plain,*/*"}, headers)
         return self.get_response(url, headers=headers, **kwargs).json()
@@ -463,8 +462,8 @@ class Scraper(TaskManager, SoupMaker):
     def post_json(
         self,
         url: str,
-        data: Optional[MutableMapping] = None,
-        headers: Optional[MutableMapping] = None,
+        data: MutableMapping | None = None,
+        headers: MutableMapping | None = None,
         **kwargs,
     ) -> Any:
         headers = merge_headers(
@@ -479,8 +478,8 @@ class Scraper(TaskManager, SoupMaker):
     def get_soup(
         self,
         url: str,
-        headers: Optional[MutableMapping] = None,
-        encoding: Optional[str] = None,
+        headers: MutableMapping | None = None,
+        encoding: str | None = None,
         **kwargs,
     ) -> BeautifulSoup:
         headers = merge_headers(
@@ -495,9 +494,9 @@ class Scraper(TaskManager, SoupMaker):
     def post_soup(
         self,
         url: str,
-        data: Optional[MutableMapping] = None,
-        headers: Optional[MutableMapping] = None,
-        encoding: Optional[str] = None,
+        data: MutableMapping | None = None,
+        headers: MutableMapping | None = None,
+        encoding: str | None = None,
         **kwargs,
     ) -> BeautifulSoup:
         headers = merge_headers(
@@ -509,10 +508,10 @@ class Scraper(TaskManager, SoupMaker):
     def submit_form_for_soup(
         self,
         url: str,
-        data: Optional[MutableMapping] = None,
-        headers: Optional[MutableMapping] = None,
+        data: MutableMapping | None = None,
+        headers: MutableMapping | None = None,
         multipart: bool = False,
-        encoding: Optional[str] = None,
+        encoding: str | None = None,
         **kwargs,
     ) -> BeautifulSoup:
         headers = merge_headers(
@@ -524,7 +523,7 @@ class Scraper(TaskManager, SoupMaker):
         return self.make_soup(response, encoding)
 
 
-__all__ = ["Scraper", "FallbackToBrowser", "LNException"]
+__all__ = ["FallbackToBrowser", "LNException", "Scraper"]
 
 
 if __name__ == "__main__":

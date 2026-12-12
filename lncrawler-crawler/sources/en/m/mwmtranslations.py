@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mwmtranslations.wordpress.com: MWM Translations, a WordPress.com blog of human translations.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category; its title is the
@@ -23,15 +22,15 @@ _NON_NOVEL_RE = re.compile(
     r".*(?:^|-)(?:teaser|meta|uncategorized|commentary|lets-play|original)(?:-|$)"
 )
 # A title that marks a manga post.
-_MANGA_RE = re.compile(r"\((?:manga|manhwa)\)", re.I)
+_MANGA_RE = re.compile(r"\((?:manga|manhwa)\)", re.IGNORECASE)
 # A post with an off-site link and fewer words than this (outside the links) is a pointer.
 _POINTER_WORDS = 100
 # A navigation paragraph: arrows and nav words only, e.g. "<- Prev Next ->".
 _NAV_RE = re.compile(
-    r"^(?:[\s<>\-–—←→«»|•·]|prev(?:ious)?|next|back|index|toc|home)+$", re.I
+    r"^(?:[\s<>\-–—←→«»|•·]|prev(?:ious)?|next|back|index|toc|home)+$", re.IGNORECASE
 )
 # A credit-only line, e.g. "Edited by: ApoPie" (translator notes are kept).
-_CREDIT_RE = re.compile(r"^edited by\b", re.I)
+_CREDIT_RE = re.compile(r"^edited by\b", re.IGNORECASE)
 _CREDIT_MAX = 120
 
 

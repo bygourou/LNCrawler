@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Beauty Brute (beautybrute.com) - WordPress (GeneratePress), REST API.
 
 Each novel is a WP category. The category description links to the novel page
@@ -11,9 +10,8 @@ navigation lines, removed here.
 
 import logging
 import re
-from typing import List
 
-from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
@@ -25,9 +23,10 @@ _FIELD_RE = re.compile(
     r"^(Alternate Title|Author|Genre|Translator|Total chapters)\s*:\s*(.+)$"
 )
 _NAV_RE = re.compile(
-    r"^\s*(PREV|NEXT|CONTENT|\|)(\s*\|?\s*(PREV|NEXT|CONTENT))*\s*\|?\s*$", re.I
+    r"^\s*(PREV|NEXT|CONTENT|\|)(\s*\|?\s*(PREV|NEXT|CONTENT))*\s*\|?\s*$",
+    re.IGNORECASE,
 )
-_CREDIT_RE = re.compile(r"^\(?\s*Translated by Beauty Brute\.?\s*\)?$", re.I)
+_CREDIT_RE = re.compile(r"^\(?\s*Translated by Beauty Brute\.?\s*\)?$", re.IGNORECASE)
 _NAV_TEXT = (
     r"^\s*(PREV|Prev|NEXT|Next|CONTENT|Content|\|)"
     r"(\s*\|?\s*(PREV|Prev|NEXT|Next|CONTENT|Content))*\s*\|?\s*$"
@@ -50,7 +49,7 @@ class BeautyBruteCrawler(WPCategoryTemplate):
         m = _LINK_RE.search(cat.get("description") or "")
         return m.group(1) if m else ""
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         cats = super()._categories(query, pages)
         return [c for c in cats if self._novel_page(c)]
 
@@ -108,7 +107,7 @@ class BeautyBruteCrawler(WPCategoryTemplate):
         if meta.get("Translator"):
             self.translators = [meta["Translator"]]
 
-        desc: List[str] = []
+        desc: list[str] = []
         on = False
         for line in lines:
             if line.upper() == "DESCRIPTION":

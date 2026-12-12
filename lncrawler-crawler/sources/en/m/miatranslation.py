@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """miatranslation.wordpress.com (Mia-translations) — human English translations.
 
 WordPress.com theme without the REST API (wp-json and ?rest_route return 404).
@@ -18,11 +17,11 @@ from lncrawl.templates.wpcom_api import WordPressComCatalogMixin
 logger = logging.getLogger(__name__)
 
 _CHAPTER_RE = re.compile(r"/20\d\d/\d\d/\d\d/")
-_DESC_LABEL_RE = re.compile(r"^description\W*$", re.I)
-_NOTE_RE = re.compile(r"^translator'?s?\s+note", re.I)
+_DESC_LABEL_RE = re.compile(r"^description\W*$", re.IGNORECASE)
+_NOTE_RE = re.compile(r"^translator'?s?\s+note", re.IGNORECASE)
 _NAV_RE = re.compile(
     r"^\s*((index|content|contents|previous|prev|next|table of contents|back to top|[«»←→|])\s*)+$",
-    re.I,
+    re.IGNORECASE,
 )
 
 

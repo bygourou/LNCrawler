@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Demon Lord Translations (demonlordtl.com).
 
 English translation group of Chinese web novels, WordPress MangaStream theme.

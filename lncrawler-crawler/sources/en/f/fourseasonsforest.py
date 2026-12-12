@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """fourseasonsforest.wordpress.com — Four Seasons Forest, WordPress.com blog (API route).
 
 Novel = a WordPress category that a page in the site menu links to. Each menu entry is a novel
@@ -16,7 +15,6 @@ import time
 from collections import Counter, defaultdict
 from datetime import timedelta
 from html import unescape
-from typing import Dict, List, Optional, Set
 from urllib.parse import quote, unquote, urljoin, urlparse
 
 from lncrawl.core import body_migrations
@@ -38,13 +36,13 @@ _CODE = re.compile(r"[A-Z0-9 .&'\-]{1,8}")
 # rule line and footer that follow the synopsis.
 _ADULT = re.compile(r"\s*\(A\)\s*$")
 _CHAPTER_LINK = re.compile(r"/\d{4}/\d{2}/\d{2}/")
-_TOC = re.compile(r"^\W*table of contents\b", re.I)
-_LABEL = re.compile(r"^(?:synopsis|summary|description)\s*(?::\s*|$)", re.I)
+_TOC = re.compile(r"^\W*table of contents\b", re.IGNORECASE)
+_LABEL = re.compile(r"^(?:synopsis|summary|description)\s*(?::\s*|$)", re.IGNORECASE)
 _SEPARATOR = re.compile(r"^[^\w\s]{5,}$")
 _NOTICE = re.compile(r"Chapter here")
 # Chapter-end block of the site: a "Back" / "Next" button pair, and the sponsor line above it.
-_NAV = re.compile(r"^(?:back|next)(?:\s+(?:back|next))*$", re.I)
-_SPONSOR = re.compile(r"\bsponsor(?:ing)?\b.{0,20}\bchapters?\b", re.I)
+_NAV = re.compile(r"^(?:back|next)(?:\s+(?:back|next))*$", re.IGNORECASE)
+_SPONSOR = re.compile(r"\bsponsor(?:ing)?\b.{0,20}\bchapters?\b", re.IGNORECASE)
 
 
 def _base(title: str) -> str:
@@ -52,7 +50,7 @@ def _base(title: str) -> str:
     return re.sub(r"\s*\[[^\]]*\]\s*$", "", unescape(title or "")).strip()
 
 
-def _bracket_key(title: str) -> Optional[str]:
+def _bracket_key(title: str) -> str | None:
     """Chapter key from the trailing "[N]" tag: "Side Story" is "ss", "Part N Episode N" and
     "PN EN" are one key, and numbers lose their leading zeros."""
     m = re.search(r"\[([^\]]*)\]\s*$", unescape(title or "").replace("\xa0", " "))
@@ -85,10 +83,10 @@ def _slug_of(url: str) -> str:
     return segs[-1].lower() if segs else ""
 
 
-def _title_of(posts: List[dict], fallback: str) -> str:
+def _title_of(posts: list[dict], fallback: str) -> str:
     """Most frequent non-code title of a category (longest on a tie)."""
     counts: Counter = Counter()
-    shown: Dict[str, str] = {}
+    shown: dict[str, str] = {}
     for post in posts:
         base = _base(post.get("title"))
         if not base or _CODE.fullmatch(base):
@@ -107,17 +105,17 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._rows_cache: Optional[List[dict]] = None
-        self._posts_cache: Optional[List[dict]] = None
+        self._rows_cache: list[dict] | None = None
+        self._posts_cache: list[dict] | None = None
 
     # ---- post lists ----------------------------------------------------
 
-    def _pages(self, query: str, fields: str) -> List[dict]:
+    def _pages(self, query: str, fields: str) -> list[dict]:
         """Every post matching ``query``, oldest first. Raises rather than return part of them."""
         host = urlparse(self.home_url).netloc
-        posts: List[dict] = []
+        posts: list[dict] = []
         handle = None
-        seen: Set[str] = set()
+        seen: set[str] = set()
         for _ in range(_MAX_PAGES):
             url = f"{_API}{host}/posts/?number=100&order=ASC&fields={fields}&{query}"
             if handle:
@@ -139,17 +137,17 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             f"More than {_MAX_PAGES} pages of posts on {host}: not read in full"
         )
 
-    def _scan(self) -> List[dict]:
+    def _scan(self) -> list[dict]:
         """Metadata of every post (no bodies), oldest first."""
         return self._pages("", "ID,title,URL,categories,date")
 
     # ---- catalog -------------------------------------------------------
 
-    def _menu(self) -> List[tuple]:
+    def _menu(self) -> list[tuple]:
         """(link text, URL) of each entry in the site's main menu."""
         soup = self.get_soup(self.home_url)
-        out: List[tuple] = []
-        seen: Set[str] = set()
+        out: list[tuple] = []
+        seen: set[str] = set()
         for a in soup.select("#site-navigation ul.sub-menu a[href]"):
             href = urljoin(self.home_url, a["href"])
             if href in seen:
@@ -158,12 +156,12 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             out.append((" ".join(a.get_text(" ").split()), href))
         return out
 
-    def _build_rows(self) -> List[dict]:
+    def _build_rows(self) -> list[dict]:
         posts = self._scan()
         if len(posts) < 100:
             raise LNException(f"Too few posts on {self.home_url} ({len(posts)})")
-        by_cat: Dict[str, List[dict]] = defaultdict(list)
-        names: Dict[str, str] = {}
+        by_cat: dict[str, list[dict]] = defaultdict(list)
+        names: dict[str, str] = {}
         for post in posts:
             for term in (post.get("categories") or {}).values():
                 slug = term.get("slug")
@@ -172,7 +170,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
                 by_cat[slug].append(post)
                 names[slug] = term.get("name") or slug
         # One row per title: a title split over several categories is one novel.
-        groups: Dict[str, dict] = {}
+        groups: dict[str, dict] = {}
         for slug, cat_posts in by_cat.items():
             title = _title_of(cat_posts, names[slug])
             group = groups.setdefault(
@@ -229,7 +227,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             )
         return listed
 
-    def _rows(self, build: bool = False) -> List[dict]:
+    def _rows(self, build: bool = False) -> list[dict]:
         if self._rows_cache is None:
             self._rows_cache = cached_catalog(
                 f"wpcom_novel_pages:v{_CATALOG_VERSION}:{self.home_url}",
@@ -243,7 +241,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
         self._rows_cache = None
         return len(self._rows(build=True))
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=r["title"], url=f"{self.home_url}category/{r['slug']}/")
             for r in self._rows()[offset : offset + limit]
@@ -265,11 +263,11 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             )
         )
 
-    def _posts(self) -> List[dict]:
+    def _posts(self) -> list[dict]:
         """The novel's chapters: one post per chapter key, the story post. A key with only notices is dropped."""
         if self._posts_cache is None:
             row = self._row()
-            found: Dict[str, dict] = {}
+            found: dict[str, dict] = {}
             for slug in row["cats"]:
                 for post in self._pages(
                     f"category={quote(slug, safe='')}",
@@ -279,13 +277,13 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             self._posts_cache = sorted(
                 found.values(), key=lambda p: p.get("date") or ""
             )
-        story: Dict[str, dict] = {}
+        story: dict[str, dict] = {}
         for post in self._posts_cache:
             key = _bracket_key(post.get("title"))
             if key and key not in story and not self._is_notice(post):
                 story[key] = post
-        kept: List[dict] = []
-        done: Set[str] = set()
+        kept: list[dict] = []
+        done: set[str] = set()
         for post in self._posts_cache:
             key = _bracket_key(post.get("title"))
             if key is None:
@@ -305,7 +303,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
     def download_chapter_body(self, chapter) -> str:
         return _strip_nav(super().download_chapter_body(chapter))
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         # _posts() only returns posts of this novel's categories.
         return self._row()["slug"]
 
@@ -328,7 +326,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             return ""
         if entry is None:
             return ""
-        lines: List[str] = []
+        lines: list[str] = []
         for el in entry.find_all(
             ["p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol"]
         ):

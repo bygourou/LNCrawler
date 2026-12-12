@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """87percenttranslation.wordpress.com (87 percent translation) — English translations.
 
 Novels come from the WordPress.com categories (one category per series, empty and
@@ -8,13 +7,10 @@ non-novel categories dropped). A series page on the home menu is read first: its
 Pages under ``/dropped/`` are dropped series, so their status is cancelled.
 """
 
-import logging
 import re
 from html import unescape
-from typing import List
 from urllib.parse import quote, urlsplit
 
-from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wpcom_api import (
@@ -25,22 +21,22 @@ from lncrawl.templates.wpcom_api import (
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/87percenttranslation.wordpress.com/"
 _CHAPTER_RE = re.compile(r"/20\d\d/\d\d/\d\d/")
 _MAX_PAGES = 50
-_AUTHOR_RE = re.compile(r"^Author\s*:\s*(.+)$", re.I)
+_AUTHOR_RE = re.compile(r"^Author\s*:\s*(.+)$", re.IGNORECASE)
 _NAME_RE = re.compile(r"^(?=.{2,60}$)[^\W\d_]+(?:[ .'\-]+[^\W\d_]+)*\.?$")
-_NOT_AUTHOR_RE = re.compile(r"(unknown|anonymous)\b", re.I)
+_NOT_AUTHOR_RE = re.compile(r"(unknown|anonymous)\b", re.IGNORECASE)
 _NAV_RE = re.compile(
     r"^\s*((index|content|contents|previous|prev|next|table of contents|back to top|share this|[«»←→|])\s*)+$",
-    re.I,
+    re.IGNORECASE,
 )
 # Synopsis promo and the author's-page link that the site adds under the blurb.
 _PROMO_RE = re.compile(
     r"(support (the|this) (series|translation)|ko-?fi|patreon|author['’]?s page|^\W*dropped\b)",
-    re.I,
+    re.IGNORECASE,
 )
 
 # A chapter heading such as "Chapter 15: Water light", "Side story 1: ...", "Story 0001", "1. Former hero・Returns".
 _TITLE_LINE_RE = re.compile(
-    r"^((chapter|side story|story)\s*\d+\s*(:|$)|\d+\.\s)", re.I
+    r"^((chapter|side story|story)\s*\d+\s*(:|$)|\d+\.\s)", re.IGNORECASE
 )
 
 
@@ -140,8 +136,8 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             (c for c in self._categories() if self._page_for(c, pages) == url), None
         )
 
-    def _category_posts(self, slug: str) -> List[dict]:
-        posts: List[dict] = []
+    def _category_posts(self, slug: str) -> list[dict]:
+        posts: list[dict] = []
         handle = None
         for _ in range(_MAX_PAGES):
             url = f"{_API}posts/?number=100&order=ASC&fields=ID,title,URL,date&category={quote(slug, safe='')}"

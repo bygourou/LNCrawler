@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """marooncloud.blogspot.com - English translations of web novels, Blogger.
 
 The blog has no labels and no novel pages, so a novel is found from its post titles: the text
@@ -22,7 +21,6 @@ import time
 from collections import OrderedDict
 from datetime import timedelta
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -44,14 +42,14 @@ _LOOSE_MIN = 300
 # The novel name is the text before a chapter marker, or before a trailing " - <number>".
 _MARKER = re.compile(
     r"^(?P<name>.+?)\s*[—–:|-]?\s*(?:Chapter|Ch\.|Episode|Volume|Vol\.|Part|Prologue|Epilogue)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _NUMBERED = re.compile(r"^(?P<name>.+?)\s*[-–—]\s*(?P<num>\d+(?:\.\d+)?)\s*$")
 _NUMBER = re.compile(r"(\d+(?:\.\d+)?)")
 _ROLES = r"TLC?|PR|Translators?|Editors?|Proofreaders?|Cleaners?"
-_CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:\s*[^.!?]{{1,60}}$", re.I)
+_CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:\s*[^.!?]{{1,60}}$", re.IGNORECASE)
 _CREDIT_PAIR = re.compile(
-    rf"\b({_ROLES})\s*:\s*([^.!?]{{1,60}}?)(?=\s+(?:{_ROLES})\s*:|$)", re.I
+    rf"\b({_ROLES})\s*:\s*([^.!?]{{1,60}}?)(?=\s+(?:{_ROLES})\s*:|$)", re.IGNORECASE
 )
 _NAV_WORDS = {
     "previous",
@@ -75,7 +73,7 @@ def _is_nav(t: str) -> bool:
 _NAME = re.compile(r"^[A-Z][\w'’.\-]*(?:\s+[A-Z][\w'’.\-]*){0,2}$")
 
 
-def _credits(t: str) -> List[tuple]:
+def _credits(t: str) -> list[tuple]:
     """(role, [names]) pairs of a credit line; a translator's note is not a credit."""
     if not _CREDIT.match(t):
         return []
@@ -105,7 +103,9 @@ def _name_and_number(title: str) -> tuple:
 
 def _chapter_title(title: str, novel: str) -> str:
     t = unescape(title or "").strip()
-    rest = re.sub(rf"^{re.escape(novel)}\s*[-–—:|]*\s*", "", t, flags=re.I).strip()
+    rest = re.sub(
+        rf"^{re.escape(novel)}\s*[-–—:|]*\s*", "", t, flags=re.IGNORECASE
+    ).strip()
     if rest and re.fullmatch(r"\d+(?:\.\d+)?", rest):
         return f"Chapter {rest}"
     return rest or t
@@ -115,7 +115,7 @@ def _text(el) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
-def _alt_link(entry: dict) -> Optional[str]:
+def _alt_link(entry: dict) -> str | None:
     return next(
         (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"), None
     )
@@ -126,11 +126,11 @@ def _order(ch: dict) -> tuple:
     return (0, n, ch["p"]) if n is not None else (1, 0.0, ch["p"])
 
 
-def _words(s: str) -> List[str]:
+def _words(s: str) -> list[str]:
     return re.findall(r"\w+", s.lower())
 
 
-def _owner(title: str, groups: Dict[str, dict]) -> Optional[dict]:
+def _owner(title: str, groups: dict[str, dict]) -> dict | None:
     """The novel whose name (two words or more) the title starts with, word by word; the longest wins."""
     tw = _words(title)
     best, best_len = None, 0
@@ -141,7 +141,7 @@ def _owner(title: str, groups: Dict[str, dict]) -> Optional[dict]:
     return best
 
 
-def _insert_by_date(chapters: List[dict], post: dict) -> None:
+def _insert_by_date(chapters: list[dict], post: dict) -> None:
     """Insert after the last chapter published on or before the post; first if there is none."""
     pos = 0
     for i, ch in enumerate(chapters):
@@ -159,11 +159,11 @@ class MaroonCloudCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _walk_feed(self) -> List[dict]:
-        entries: List[dict] = []
+    def _walk_feed(self) -> list[dict]:
+        entries: list[dict] = []
         seen = set()
         start = 1
-        total: Optional[int] = None
+        total: int | None = None
         for page in range(_MAX_PAGES):
             if page:
                 time.sleep(random.uniform(0.5, 1.5))
@@ -196,9 +196,9 @@ class MaroonCloudCrawler(Crawler):
                 target = g["tl"] if label.upper().startswith("TL") else g["ed"]
                 target.extend(x for x in names if x not in target)
 
-    def _build_catalog(self) -> List[dict]:
-        groups: "OrderedDict[str, dict]" = OrderedDict()
-        loose: List[tuple] = []  # (post, body) of posts with no chapter marker
+    def _build_catalog(self) -> list[dict]:
+        groups: OrderedDict[str, dict] = OrderedDict()
+        loose: list[tuple] = []  # (post, body) of posts with no chapter marker
         for e in self._walk_feed():
             raw = e.get("title", {}).get("$t", "")
             name, number = _name_and_number(raw)
@@ -240,7 +240,7 @@ class MaroonCloudCrawler(Crawler):
             raise LNException("No novels found in the post feed")
         return out
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "marooncloud_novels_v2",  # v2: unnumbered posts attached; older caches lack them
             self._build_catalog,
@@ -262,7 +262,7 @@ class MaroonCloudCrawler(Crawler):
             info=f"{len(g['chapters'])} chapters",
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -273,7 +273,7 @@ class MaroonCloudCrawler(Crawler):
         ]
         return out[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         groups = sorted(self._catalog(), key=lambda g: -len(g["chapters"]))
         return [self._result(g) for g in groups[offset : offset + limit]]
 

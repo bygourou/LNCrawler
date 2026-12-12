@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """UU看書 (uukanshu.cc) - free Traditional Chinese original novels.
 
 Static server-rendered HTML, UTF-8. The old host uukanshu.com no longer
@@ -18,7 +17,6 @@ crawler's curl_cffi (Chrome impersonation) scraper gets 200 responses.
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import Tag
 
@@ -48,8 +46,8 @@ class UukanshuCrawler(Crawler):
     def _book_url(self, book_id: str) -> str:
         return f"{self.home_url.rstrip('/')}/book/{book_id}/"
 
-    def _parse_listing(self, soup) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _parse_listing(self, soup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         for item in soup.select(".bookinfo"):
             a = item.select_one(".bookname a[href]")
             if not isinstance(a, Tag):
@@ -81,7 +79,7 @@ class UukanshuCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -118,14 +116,14 @@ class UukanshuCrawler(Crawler):
 
         return self._parse_listing(soup)[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Fetch only the /quanben/ pages that cover offset..offset+limit.
         first_page = offset // PAGE_SIZE + 1
         last_page = min(
             (offset + limit - 1) // PAGE_SIZE + 1,
             MAX_QUANBEN_PAGE,
         )
-        collected: List[SearchResult] = []
+        collected: list[SearchResult] = []
         seen = set()
         for page in range(first_page, last_page + 1):
             url = f"{self.home_url.rstrip('/')}/quanben/{page}.html"

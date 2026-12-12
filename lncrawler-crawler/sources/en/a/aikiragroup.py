@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """aikiragroup.wordpress.com: WordPress.com blog of an English translation group.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category: browse
@@ -9,7 +8,6 @@ chapter are cut.
 """
 
 import re
-from typing import Optional
 from urllib.parse import unquote, urlparse
 
 from lncrawl.models import SearchResult
@@ -17,11 +15,13 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 _SITE = "aikiragroup.wordpress.com"
 # Categories that are not novels.
-_NON_NOVEL = re.compile(r"^(announcements?|uncategorized|sin categor[ií]a)$", re.I)
+_NON_NOVEL = re.compile(
+    r"^(announcements?|uncategorized|sin categor[ií]a)$", re.IGNORECASE
+)
 # Posts that are not chapters: image posts with no text.
-_NON_CHAPTER = re.compile(r"^(illustrations?|next chapter)$", re.I)
+_NON_CHAPTER = re.compile(r"^(illustrations?|next chapter)$", re.IGNORECASE)
 # Chapter body is cut at the first of these (the credits block and the nav line).
-_BODY_END = re.compile(r"\bCredits?:|Previous Chap", re.I)
+_BODY_END = re.compile(r"\bCredits?:|Previous Chap", re.IGNORECASE)
 
 
 def _cut(html: str) -> str:
@@ -42,7 +42,7 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
-    def _url_slug(self) -> Optional[str]:
+    def _url_slug(self) -> str | None:
         """Category slug of the novel URL (category/<slug>/), decoded; None for other URLs."""
         segs = [
             s

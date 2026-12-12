@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """zzznovels.wixsite.com/library (zzz novels) — English translations of Korean romance novels, Wix.
 
 The blog's posts are chapters. The site gives each post one novel through its footer: the post
@@ -26,7 +25,6 @@ import json
 import logging
 import re
 from collections import Counter
-from typing import Dict, List, Optional, Tuple
 
 from bs4 import BeautifulSoup
 
@@ -43,14 +41,14 @@ _POSTS_SITEMAP = f"{_SITE}/blog-posts-sitemap.xml"
 _LIBRARY_PAGE = f"{_SITE}"
 
 # Explicit adult label on a post's footer tag (the site's R18 tag).
-_ADULT_TAG_RE = re.compile(r"^\s*(?:r-?18|18\+)\s*$", re.I)
+_ADULT_TAG_RE = re.compile(r"^\s*(?:r-?18|18\+)\s*$", re.IGNORECASE)
 # Labels on a static novel page, in page order; a value ends at the next label.
 _LABELS = ["Korean Title", "Author", "Translator", "Status", "Total Volumes"]
 _LABEL_ALT = "|".join(re.escape(x) for x in _LABELS)
 _FIELD_RE = {
     lab: re.compile(
         rf"{re.escape(lab)}:\s*(.*?)\s*(?=(?:⋆\s*)?(?:{_LABEL_ALT})\s*:|Support the author|Table of Contents|$)",
-        re.I,
+        re.IGNORECASE,
     )
     for lab in _LABELS
 }
@@ -78,16 +76,16 @@ class ZzzNovelsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._index_cache: Optional[Dict] = None
-        self._catalog_cache: Optional[List[SearchResult]] = None
+        self._index_cache: dict | None = None
+        self._catalog_cache: list[SearchResult] | None = None
 
     # -- index --------------------------------------------------------- #
 
     @staticmethod
-    def _sitemap_urls(soup: BeautifulSoup) -> List[str]:
+    def _sitemap_urls(soup: BeautifulSoup) -> list[str]:
         return [loc.get_text(strip=True) for loc in soup.select("loc")]
 
-    def _post_info(self, url: str) -> Optional[Tuple[str, str, dict]]:
+    def _post_info(self, url: str) -> tuple[str, str, dict] | None:
         """(category slug, novel name, post data) for one post, or None when it has no novel category."""
         soup = self.get_soup(url)
         foot = soup.select_one("[data-hook='post-footer']")
@@ -132,15 +130,15 @@ class ZzzNovelsCrawler(Crawler):
             },
         )
 
-    def _index(self) -> Dict:
+    def _index(self) -> dict:
         """Built once per run: novel slug -> posts, plus the catalog names and static pages."""
         cached = getattr(self, "_index_cache", None)
         if cached is not None:
             return cached
 
-        names: Dict[str, str] = {}
-        posts_by_slug: Dict[str, List[dict]] = {}
-        post_slug: Dict[str, str] = {}
+        names: dict[str, str] = {}
+        posts_by_slug: dict[str, list[dict]] = {}
+        post_slug: dict[str, str] = {}
         for url in self._sitemap_urls(self.get_soup(_POSTS_SITEMAP)):
             if not url.startswith(_SITE + "/"):
                 continue
@@ -154,7 +152,7 @@ class ZzzNovelsCrawler(Crawler):
 
         # Static novel pages: the library's single-segment pages. Each is joined to a category by
         # the posts it links: the category most of them belong to.
-        page_slug: Dict[str, str] = {}
+        page_slug: dict[str, str] = {}
         for a in self.get_soup(_LIBRARY_PAGE).select("a[href]"):
             href = a["href"].split("#")[0].split("?")[0].rstrip("/")
             if not href.startswith(_SITE + "/") or href == _SITE:
@@ -168,7 +166,7 @@ class ZzzNovelsCrawler(Crawler):
                 continue
             if href not in page_slug:
                 page_slug[href] = ""
-        static: Dict[str, Tuple[str, str]] = {}
+        static: dict[str, tuple[str, str]] = {}
         for page in page_slug:
             soup = self.get_soup(page)
             votes = Counter(
@@ -190,7 +188,7 @@ class ZzzNovelsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is None:
             idx = self._index()
@@ -202,7 +200,7 @@ class ZzzNovelsCrawler(Crawler):
             self._catalog_cache = cached
         return cached
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -210,7 +208,7 @@ class ZzzNovelsCrawler(Crawler):
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -250,7 +248,7 @@ class ZzzNovelsCrawler(Crawler):
             m = re.search(
                 r"Total Volumes:\s*(.*?)(?:Support the author|Table of Contents|$)",
                 text,
-                re.I,
+                re.IGNORECASE,
             )
             if m:
                 blurb = _VOLUME_PREFIX_RE.sub("", m.group(1), count=1).strip()

@@ -1,5 +1,6 @@
-from django.db import models
 from django.contrib.postgres.fields import ArrayField
+from django.db import models
+
 from ..utils import chapter_access, chapter_utils
 from ..utils.chapter_label import format_chapter_label
 

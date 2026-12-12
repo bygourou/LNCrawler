@@ -10,9 +10,10 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from bs4 import BeautifulSoup  # noqa: E402
-from lncrawl.core import downloader, novel_info  # noqa: E402
-from lncrawl.models import Chapter, Volume  # noqa: E402
+from bs4 import BeautifulSoup
+
+from lncrawl.core import downloader, novel_info
+from lncrawl.models import Chapter, Volume
 
 # Titles and blurbs are 40+ characters, so the title and boilerplate checks run
 # instead of the short-text check.

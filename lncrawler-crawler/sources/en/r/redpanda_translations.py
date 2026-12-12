@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Redpanda Translations (redpanda-translations.com).
 
 English translation group of Chinese web novels on the WordPress MangaStream

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """kitchennovel.com (Kitchen Novel) - English translations, self-hosted WordPress.
 
 One WordPress category per novel; chapters are its posts. Sub-categories (fan
@@ -13,7 +12,6 @@ removed from the body and recorded as the novel's translators and editors.
 
 import re
 from html import unescape
-from typing import List
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter
@@ -22,17 +20,17 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 #: a category that is not a novel: fan works, originals, recipes, notices, opinion
 _NON_NOVEL_RE = re.compile(
     r"fanfic|recipe|announce|uncategorized|opinion|^(?:novel|translations|original(?: works?)?)$",
-    re.I,
+    re.IGNORECASE,
 )
 #: "Translated by X", "Edited by Y", "Proofread by Z" at the start of a paragraph
 _CREDIT_RE = re.compile(
     r"^\s*(translated|translation|edited|editing|proofread|proofreading)\s+by\s*:?\s*(.+?)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 #: "Author: X" in a chapter header; the value ends at the next field label
 _AUTHOR_RE = re.compile(
     r"(?<!post )\bAuthor:\s*(.+?)(?=\s+(?:Translated|Edited|Proofread|Raws?|Link|Approximately|Chapter|Volume|Summary|Synopsis)\b|$)",
-    re.I,
+    re.IGNORECASE,
 )
 #: site promo: the site's own name or move notice, support links, review requests
 #: (the cleaner matches these case-sensitively, so each letter is written as a class)
@@ -45,7 +43,9 @@ _PROMO_PATTERNS = [
     r"^\s*<?\s*[Pp]revious\s*>?\s*<?\s*[Ii]ndex\s*>?\s*<?\s*[Nn]ext\s*>?\s*$",
 ]
 #: previous/index/next navigation between chapters, as a link or a plain line
-_NAV_LINK_RE = re.compile(r"^\s*<?\s*(?:previous|index|next|toc)\s*>?\s*$", re.I)
+_NAV_LINK_RE = re.compile(
+    r"^\s*<?\s*(?:previous|index|next|toc)\s*>?\s*$", re.IGNORECASE
+)
 #: element tags that can hold a credit line
 _TEXT_TAGS = [
     "p",
@@ -72,17 +72,17 @@ class KitchenNovelCrawler(WPCategoryTemplate):
     #: the membership wall in a body: its plugin class, or its text (the wording varies per novel)
     locked_body_re = re.compile(
         r"pmpro_content_message|You must be a (?:[\w ]+ )?member to access this content",
-        re.I,
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
         super().initialize()
         for pattern in _PROMO_PATTERNS:
             self.cleaner.bad_text_regex.add(pattern)
-        self.translators: List[str] = []
-        self.editors: List[str] = []
+        self.translators: list[str] = []
+        self.editors: list[str] = []
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         cats = super()._categories(query, pages)
 
         def is_non_novel(c: dict) -> bool:

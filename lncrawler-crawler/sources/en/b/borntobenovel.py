@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """BornToBeNovel (borntobenovel.com). React/SSR hybrid, human English (no MTL on site).
 
 Catalog: /library (one page, all novels). Novel page: window.chapters JSON {num: {url, is_free, date}}.

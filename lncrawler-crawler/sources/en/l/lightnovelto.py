@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lightnovel.to - English light/web novel index and reader (Next.js).
 
 Catalogue: the sitemap lists every novel (about 11.9k). Listing and search
@@ -24,7 +23,9 @@ logger = logging.getLogger(__name__)
 
 _CARD_RE = re.compile(r"^/novel/([^/?#]+)$")
 _TOTAL_RE = re.compile(r'\\"total\\":(\d+),\\"novelSlug\\":\\"([^\\"]+)\\"')
-_LD_BOOK_RE = re.compile(r'\{"@type":"Book".*?\}(?=,\{"@type":"BreadcrumbList")', re.S)
+_LD_BOOK_RE = re.compile(
+    r'\{"@type":"Book".*?\}(?=,\{"@type":"BreadcrumbList")', re.DOTALL
+)
 _PAGE_SIZE = 24
 
 

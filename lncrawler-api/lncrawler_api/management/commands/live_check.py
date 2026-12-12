@@ -320,7 +320,7 @@ def best_crawled_novel(source):
     entry = (source or "").strip().lower()
     if not entry:
         return None
-    bare = entry[4:] if entry.startswith("www.") else entry
+    bare = entry.removeprefix("www.")
     match = Q()
     for variant in {entry, bare, f"www.{bare}"}:
         match |= Q(external_source__key__iexact=variant)

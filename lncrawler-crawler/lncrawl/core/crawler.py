@@ -4,7 +4,7 @@ import os
 import re
 import threading
 import time
-from typing import Dict, Generator, List, Optional, Union
+from collections.abc import Generator
 
 from bs4 import Tag
 
@@ -28,7 +28,7 @@ DISABLE_KINDS = ("mtl", "paywall", "dead", "blocked", "not_novel", "mirror", "ot
 class Crawler(Scraper):
     """Blueprint for creating new crawlers."""
 
-    base_url: Union[str, List[str]]
+    base_url: str | list[str]
     # Canonical source identity: normalized host of the first base_url, derived in
     # `sources._register`. A source overrides it only where the site exposes another id.
     # It is frozen by `sources/keys.lock`: a key may be added, never changed or removed
@@ -46,7 +46,7 @@ class Crawler(Scraper):
     # meta.json and loaded by the DB importer.
     is_adult = False
     # Platform the novel was originally published on, when the site shows it.
-    original_publisher: Optional[str] = None
+    original_publisher: str | None = None
     language = ""
     # Bump when a fix changes what the source extracts: the next update of each
     # novel then redownloads its chapters instead of only the new ones.
@@ -55,7 +55,7 @@ class Crawler(Scraper):
     # body from the previous version, so the chapter is fixed on disk instead of
     # refetched. The method takes (body, chapter) and returns the new body, or
     # None to refetch that chapter. A version missing here is breaking.
-    body_migrations: Dict[int, str] = {}
+    body_migrations: dict[int, str] = {}
     # An overall deadline per job in seconds: a crawl stuck on a host ends
     # as failed instead of holding it forever. Checked per HTTP attempt (Scraper) and per
     # chapter (download_chapters); a value of 0 disables it.
@@ -69,14 +69,14 @@ class Crawler(Scraper):
     # `sources/disabled.yaml` and no file at all; these stay for a disabled
     # source that still has code worth keeping.
     is_disabled = False
-    disable_reason: Optional[str] = None
+    disable_reason: str | None = None
     # One of DISABLE_KINDS; None while the source is enabled.
-    disable_kind: Optional[str] = None
+    disable_kind: str | None = None
 
     def __init__(
         self,
-        workers: Optional[int] = None,
-        parser: Optional[str] = None,
+        workers: int | None = None,
+        parser: str | None = None,
     ) -> None:
         self.cleaner = TextCleaner()
 
@@ -86,18 +86,18 @@ class Crawler(Scraper):
         self.novel_url = ""
         self.novel_title: str = ""
         self.novel_author: str = ""
-        self.novel_cover: Optional[str] = None
+        self.novel_cover: str | None = None
         self.is_rtl: bool = False
         self.novel_synopsis: str = ""
-        self.novel_tags: List[str] = []
+        self.novel_tags: list[str] = []
         # Alternative/alternate titles exposed by some sources. Written to
         # meta.json; not yet consumed by the DB importer.
-        self.alternative_titles: List[str] = []
+        self.alternative_titles: list[str] = []
         # Free-form edition label, e.g. 'Web Novel', 'Light Novel', 'Raw', 'Official translation'.
         # Sources serving several editions of a story set it in read_novel_info.
         self.novel_edition: str = ""
-        self.volumes: List[Volume] = []
-        self.chapters: List[Chapter] = []
+        self.volumes: list[Volume] = []
+        self.chapters: list[Chapter] = []
 
         # Progress reported while building the table of contents, before the
         # chapter list is known (e.g. fetching EPUB volumes). The API monitor
@@ -139,7 +139,7 @@ class Crawler(Scraper):
     def initialize(self) -> None:
         pass
 
-    def get_credentials(self) -> "tuple[str, str]":
+    def get_credentials(self) -> tuple[str, str]:
         """Username/password for login-gated sources, read from the environment.
 
         Default variable names are ``LNCRAWL_<KEY>_USERNAME`` / ``LNCRAWL_<KEY>_PASSWORD``
@@ -148,8 +148,7 @@ class Crawler(Scraper):
         different names can override this method.
         """
         host = self.source_name or ""
-        if host.startswith("www."):
-            host = host[4:]
+        host = host.removeprefix("www.")
         key = re.sub(r"[^A-Za-z0-9]+", "_", host.split(".")[0]).upper()
         return (
             os.getenv(f"LNCRAWL_{key}_USERNAME", ""),
@@ -162,11 +161,11 @@ class Crawler(Scraper):
     def logout(self) -> None:
         pass
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Gets a list of results matching the given query."""
         raise NotImplementedError()
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Return up to ``limit`` novels starting at ``offset``.
 
         Results are in the source's own default order (usually popularity or
@@ -187,9 +186,7 @@ class Crawler(Scraper):
         """Download body of a single chapter and return clean html."""
         raise NotImplementedError()
 
-    def migrate_body(
-        self, body: str, chapter: dict, from_version: int
-    ) -> Optional[str]:
+    def migrate_body(self, body: str, chapter: dict, from_version: int) -> str | None:
         """Upgrade a body stored at ``from_version`` to ``version`` without refetching.
 
         Applies each step of ``body_migrations`` in order. Returns None when a
@@ -234,8 +231,8 @@ class Crawler(Scraper):
 
     def download_chapters(
         self,
-        chapters: List[Chapter],
-    ) -> Generator[Chapter, None, None]:
+        chapters: list[Chapter],
+    ) -> Generator[Chapter]:
         from collections import deque
 
         chapters = list(chapters)

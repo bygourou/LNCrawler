@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ReadRift (readrift.net): Chinese web novels in English, Nuxt site over a JSON API.
 
 - Catalog: ``/api/v1/books/?format=json`` (92 books, paginated).
@@ -11,7 +10,6 @@
 """
 
 import logging
-from typing import List
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -50,9 +48,9 @@ class ReadRiftCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: List[dict] = []
+        self._catalog_cache: list[dict] = []
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         if not self._catalog_cache:
             for page in range(1, 11):
                 data = self.get_json(f"{_API}/?format=json&limit=100&page={page}")
@@ -71,11 +69,11 @@ class ReadRiftCrawler(Crawler):
             cover=book.get("photo"),
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(f"{_API}/?format=json&limit=50&search={quote(query)}")
         return [self._result(b) for b in data.get("results", [])[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(b) for b in self._catalog()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
@@ -112,7 +110,7 @@ class ReadRiftCrawler(Crawler):
         ]
         self.novel_tags = list(dict.fromkeys(names))
 
-        rows: List[dict] = []
+        rows: list[dict] = []
         for page in range(1, 401):
             data = self.get_json(f"{_API}/{book_id}/chapters/?format=json&page={page}")
             rows += data.get("results", [])

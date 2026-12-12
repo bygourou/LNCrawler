@@ -1,4 +1,4 @@
-from typing import Generator, Union
+from collections.abc import Generator
 
 from bs4 import Tag
 
@@ -12,7 +12,7 @@ class OptionalVolumeBrowserTemplate(GeneralBrowserTemplate, OptionalVolumeSoupTe
 
     def parse_chapter_list_in_browser(
         self,
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    ) -> Generator[Chapter | Volume]:
         vol_id = 0
         chap_id = 0
         for vol in self.select_volume_tags_in_browser():
@@ -41,7 +41,7 @@ class OptionalVolumeBrowserTemplate(GeneralBrowserTemplate, OptionalVolumeSoupTe
             item = self.parse_chapter_item_in_browser(tag, chap_id, None)
             yield item
 
-    def select_volume_tags_in_browser(self) -> Generator[Tag, None, None]:
+    def select_volume_tags_in_browser(self) -> Generator[Tag]:
         """Select volume list item tags from the browser"""
         return self.select_volume_tags(self.browser.soup)
 
@@ -49,7 +49,7 @@ class OptionalVolumeBrowserTemplate(GeneralBrowserTemplate, OptionalVolumeSoupTe
         """Parse a single volume from volume list item tag from the browser"""
         return self.parse_volume_item(tag, id)
 
-    def select_chapter_tags_in_browser(self, tag: Tag) -> Generator[Tag, None, None]:
+    def select_chapter_tags_in_browser(self, tag: Tag) -> Generator[Tag]:
         """Select chapter list item tags from volume tag from the browser"""
         return self.select_chapter_tags(tag)
 

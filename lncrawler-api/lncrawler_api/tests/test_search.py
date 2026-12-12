@@ -2,8 +2,6 @@ from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
-from ..models.sources_models import refresh_novel_adult
-from ..services.novel_naming import refresh_naming
 from ..models import (
     AlternativeTitle,
     ExternalSource,
@@ -12,6 +10,8 @@ from ..models import (
     Tag,
     TagAlias,
 )
+from ..models.sources_models import refresh_novel_adult
+from ..services.novel_naming import refresh_naming
 from ..utils.pagination import paginate
 from .helpers import bare_novel, make_novel, make_source
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """BC Novels (bcnovels.com) - WordPress, REST API.
 
 Each novel is a WP category. A chapter post is only an announcement ("click
@@ -12,7 +11,6 @@ Non-novel categories (BC Novels, Blogging, Manga) are excluded.
 import logging
 import re
 from collections import Counter
-from typing import List
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LockedChapter
@@ -22,14 +20,14 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 logger = logging.getLogger(__name__)
 
 _CHAPTER_NO = re.compile(
-    r"(Chapter\s*\d+(?:\.\d+)*(?:\s*(?:&|and)\s*\d+(?:\.\d+)*)?)", re.I
+    r"(Chapter\s*\d+(?:\.\d+)*(?:\s*(?:&|and)\s*\d+(?:\.\d+)*)?)", re.IGNORECASE
 )
-_HEAD = re.compile(r"^Chapter\s*[\d.]+\b", re.I)
+_HEAD = re.compile(r"^Chapter\s*[\d.]+\b", re.IGNORECASE)
 _NAV = re.compile(
-    r"^(?:[<>|\s]|Previous Chapter|Next Chapter|Table of Contents?)+$", re.I
+    r"^(?:[<>|\s]|Previous Chapter|Next Chapter|Table of Contents?)+$", re.IGNORECASE
 )
 # A chapter page carries the Previous/Next Chapter nav; an announcement or promo page does not.
-_HAS_NAV = re.compile(r"Previous Chapter|Next Chapter", re.I)
+_HAS_NAV = re.compile(r"Previous Chapter|Next Chapter", re.IGNORECASE)
 # Project page fields: "Author : <name>" and "Genres : a, b, c" run together in the text.
 _AUTHOR_RE = re.compile(
     r"\bAuthor\s*:\s*(.+?)(?=\s+(?:Genres|Translator|Table of Contents|Summary|Chapter)\b|$)"
@@ -83,7 +81,7 @@ class BCNovelsCrawler(WPCategoryTemplate):
             if counts[ch.title] > 1:
                 ch.title = full[ch.id].strip()
 
-    def _chapter_links(self, html: str, own: str) -> List[str]:
+    def _chapter_links(self, html: str, own: str) -> list[str]:
         # Every bcnovels.com link is a candidate: chapter slugs do not always contain "chapter".
         # download_chapter_body decides which candidates are chapter pages.
         soup = self.make_soup(html)

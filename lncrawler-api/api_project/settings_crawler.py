@@ -9,7 +9,7 @@ settings so there is a single source of truth.
 Used by ``crawler_supervisor.py`` via DJANGO_SETTINGS_MODULE=api_project.settings_crawler.
 """
 
-from .settings import *  # noqa: F401,F403
+from .settings import *
 
 # contenttypes is required by auth; postgres is required by ArrayField models.
 INSTALLED_APPS = [

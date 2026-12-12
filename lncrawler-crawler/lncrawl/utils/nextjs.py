@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Next.js helpers shared by the sources.
 
 Two page kinds carry their data in the HTML:
@@ -12,15 +11,15 @@ Two page kinds carry their data in the HTML:
 
 import json
 import re
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
 __all__ = [
     "balanced_end",
     "next_data",
-    "rsc_payload",
     "rsc_objects",
+    "rsc_payload",
     "rsc_rows",
     "rsc_value",
 ]
@@ -34,11 +33,11 @@ _RSC_PUSH_ANY = re.compile(
 )
 _RSC_ROW_ID = re.compile(rb"([0-9a-fA-F]+):")  # row ids are hex
 _NEXT_DATA = re.compile(
-    r'<script[^>]*\sid=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', re.S
+    r'<script[^>]*\sid=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', re.DOTALL
 )
 
 
-def next_data(page: Union[str, BeautifulSoup, Tag, None]) -> Optional[Any]:
+def next_data(page: str | BeautifulSoup | Tag | None) -> Any | None:
     """Parsed ``__NEXT_DATA__`` document of a Pages Router page, or None.
 
     ``page`` is the HTML text or a parsed tree. The whole document is returned
@@ -73,7 +72,7 @@ def rsc_payload(html: str, *, rsc_push: bool = False) -> str:
     Chunks whose text is not a valid JSON string body are skipped. ``rsc_push``
     also reads the bootstrap ``.rsc.push("...")`` chunks (off by default).
     """
-    parts: List[str] = []
+    parts: list[str] = []
     for raw in (_RSC_PUSH_ANY if rsc_push else _RSC_PUSH).findall(html):
         try:
             parts.append(json.loads(f'"{raw}"'))
@@ -82,13 +81,13 @@ def rsc_payload(html: str, *, rsc_push: bool = False) -> str:
     return "".join(parts)
 
 
-def rsc_objects(payload: str, start: "re.Pattern") -> List[dict]:
+def rsc_objects(payload: str, start: re.Pattern) -> list[dict]:
     """Every JSON object in ``payload`` whose opening brace matches ``start``.
 
     Matches whose object is unbalanced or not valid JSON are skipped, and so
     are values that are not objects.
     """
-    found: List[dict] = []
+    found: list[dict] = []
     for match in start.finditer(payload):
         end = balanced_end(payload, match.start())
         if end < 0:
@@ -122,7 +121,7 @@ def rsc_value(payload: str, marker: str) -> Any:
         return None
 
 
-def rsc_rows(raw: Union[bytes, str]) -> Dict[str, Union[str, bytes]]:
+def rsc_rows(raw: bytes | str) -> dict[str, str | bytes]:
     """Rows of a server-action response (``text/x-component``), keyed by row id.
 
     A ``<id>:T<hex-length>,`` row is followed by exactly that many bytes, not
@@ -132,7 +131,7 @@ def rsc_rows(raw: Union[bytes, str]) -> Dict[str, Union[str, bytes]]:
     the scan; the rows read so far are returned.
     """
     data = raw.encode("utf-8") if isinstance(raw, str) else raw
-    rows: Dict[str, Union[str, bytes]] = {}
+    rows: dict[str, str | bytes] = {}
     pos = 0
     while pos < len(data):
         if data[pos : pos + 1] == b"\n":

@@ -25,13 +25,13 @@ from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
-from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.core.novel_info import format_novel  # noqa: E402
-from lncrawl.core.sources import get_crawler_by_url, load_sources, prepare_crawler  # noqa: E402
-from lncrawl.legacy_v2.adapter import adapt_crawler  # noqa: E402
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.novel_info import format_novel
+from lncrawl.core.sources import get_crawler_by_url, load_sources, prepare_crawler
+from lncrawl.legacy_v2.adapter import adapt_crawler
 
-from .bodies import Bodies, sample_indexes  # noqa: E402
-from .checks import Cover  # noqa: E402
+from .bodies import Bodies, sample_indexes
+from .checks import Cover
 
 # How many browse results the `browse` check asks for: one is enough, a handful also
 # gives the run a novel to crawl when no `--url` was passed.
@@ -157,8 +157,7 @@ def _module_name(cls) -> str:
     marker = os.sep + "sources" + os.sep
     if marker in path:
         path = path.split(marker, 1)[1]
-    if path.endswith(".py"):
-        path = path[:-3]
+    path = path.removesuffix(".py")
     return normalize_source(path)
 
 

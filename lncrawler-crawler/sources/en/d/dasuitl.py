@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """dasuitl.com (DasuITL) - English translations of Japanese web novels.
 
 WordPress (GeneratePress) with the REST API. Each novel is a post category under
@@ -23,9 +22,8 @@ Ko-fi / Saweria donation lines, and the "Toc Next" button row. Protected or
 
 import logging
 import re
-from typing import Dict, List, Optional
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import Tag
 
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
@@ -36,15 +34,15 @@ logger = logging.getLogger(__name__)
 _CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 _LABEL_RE = re.compile(
     r"^(Chapter \d+\s*:|Volume \d+\s*$|Table of contents|Episode \d+|Synopsis$|Author\s*:)",
-    re.I,
+    re.IGNORECASE,
 )
 _CONTENT_START_RE = re.compile(
-    r"^(Chapter \d+\s*:|Volume \d+|Table of contents|Episode \d+)", re.I
+    r"^(Chapter \d+\s*:|Volume \d+|Table of contents|Episode \d+)", re.IGNORECASE
 )
-_VOL_RE = re.compile(r"^((?:Chapter|Volume)\s+\d+)\s*(.*)$", re.I)
+_VOL_RE = re.compile(r"^((?:Chapter|Volume)\s+\d+)\s*(.*)$", re.IGNORECASE)
 
 
-def _vol_label(text: str) -> Optional[str]:
+def _vol_label(text: str) -> str | None:
     """Label for a volume heading, or None. 'Chapter N: arc' keeps its arc. Every
     'Volume N' line (heading, side story, extra or episode) files under 'Volume N',
     so side stories stay inside their parent volume."""
@@ -54,18 +52,22 @@ def _vol_label(text: str) -> Optional[str]:
     if m.group(1).lower().startswith("volume"):
         return m.group(1)
     rest = m.group(2).lstrip(": ").strip()
-    if not rest or re.match(r"^(Episode|Prologue|Epilogue|Interlude)\b", rest, re.I):
+    if not rest or re.match(
+        r"^(Episode|Prologue|Epilogue|Interlude)\b", rest, re.IGNORECASE
+    ):
         return m.group(1)
     return text
 
 
-_SOURCE_RE = re.compile(r"^Source\s*:?\s*https?://", re.I)
-_DONATE_RE = re.compile(r"ko-fi\.com|saweria\.co|patreon\.com|donate", re.I)
+_SOURCE_RE = re.compile(r"^Source\s*:?\s*https?://", re.IGNORECASE)
+_DONATE_RE = re.compile(r"ko-fi\.com|saweria\.co|patreon\.com|donate", re.IGNORECASE)
 _NAV_ONLY_RE = re.compile(
-    r"^(prev|previous|toc|next)(\s+(prev|previous|toc|next))*$", re.I
+    r"^(prev|previous|toc|next)(\s+(prev|previous|toc|next))*$", re.IGNORECASE
 )
 # Text made only of separators and nav words, used to trim the chapter ends.
-_EDGE_JUNK_RE = re.compile(r"^(?:[\s\-–—_*•·~|]|prev|previous|toc|next)*$", re.I)
+_EDGE_JUNK_RE = re.compile(
+    r"^(?:[\s\-–—_*•·~|]|prev|previous|toc|next)*$", re.IGNORECASE
+)
 
 
 def _text(tag) -> str:
@@ -92,10 +94,10 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         self._parse_labels(lines)
         self._volumes_from_headings(ec)
 
-    def _parse_labels(self, lines: List[str]) -> None:
+    def _parse_labels(self, lines: list[str]) -> None:
         author = ""
         for i, line in enumerate(lines):
-            m = re.match(r"^Author\s*:\s*(.*)$", line, re.I)
+            m = re.match(r"^Author\s*:\s*(.*)$", line, re.IGNORECASE)
             if m:
                 value = m.group(1).strip()
                 if not value and i + 1 < len(lines):
@@ -106,9 +108,13 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         if author:
             self.novel_author = author
 
-        synopsis: List[str] = []
+        synopsis: list[str] = []
         start = next(
-            (i + 1 for i, x in enumerate(lines) if re.match(r"^Synopsis$", x, re.I)),
+            (
+                i + 1
+                for i, x in enumerate(lines)
+                if re.match(r"^Synopsis$", x, re.IGNORECASE)
+            ),
             None,
         )
         for line in lines[start or len(lines) :]:
@@ -128,23 +134,22 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         # The credit is "Source:" with the URL on the next line, or inline.
         url = ""
         for i, line in enumerate(lines):
-            if re.match(r"^Source\s*:?$", line, re.I) and i + 1 < len(lines):
+            if re.match(r"^Source\s*:?$", line, re.IGNORECASE) and i + 1 < len(lines):
                 url = lines[i + 1]
                 break
-            m = re.match(r"^Source\s*:?\s*(https?://\S+)", line, re.I)
+            m = re.match(r"^Source\s*:?\s*(https?://\S+)", line, re.IGNORECASE)
             if m:
                 url = m.group(1)
                 break
         if url.startswith("http"):
             host = url.split("/")[2].lower()
-            if host.startswith("www."):
-                host = host[4:]
+            host = host.removeprefix("www.")
             self.original_publisher = host.split(".")[0].capitalize()
 
     def _volumes_from_headings(self, ec: Tag) -> None:
         """Map each episode link to the nearest preceding 'Chapter N: arc' heading."""
-        url_to_vol: Dict[str, str] = {}
-        current: Optional[str] = None
+        url_to_vol: dict[str, str] = {}
+        current: str | None = None
         for a in ec.select("a[href]"):
             href = self.absolute_url(a["href"]).rstrip("/")
             if "/wn/" not in href:
@@ -166,7 +171,7 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         # volume number instead of reusing an earlier one.
         self.volumes = []
         unmapped = 0
-        current: Optional[str] = None
+        current: str | None = None
         for ch in self.chapters:
             t = url_to_vol.get(ch.url.rstrip("/"))
             if t is None:
@@ -203,9 +208,12 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             t = _text(el)
             if not t:
                 continue
-            if len(t) < 250 and _DONATE_RE.search(t):
-                drop.append(el)
-            elif len(t) < 40 and _NAV_ONLY_RE.match(t):
+            if (
+                len(t) < 250
+                and _DONATE_RE.search(t)
+                or len(t) < 40
+                and _NAV_ONLY_RE.match(t)
+            ):
                 drop.append(el)
         seen = set()
         for el in drop:

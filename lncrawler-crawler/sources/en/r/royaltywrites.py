@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """royaltywrites.com.ng (Royalty Writes): English translations of Chinese web novels, Blogger.
 
 Novel discovery: the landing posts under the ``Novel`` label (one per novel).
@@ -14,7 +13,6 @@ Chapters are read from the label's summary feed (``BloggerLabelTemplate``).
 
 import logging
 import re
-from typing import Dict, List, Optional
 
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -29,7 +27,7 @@ _SYNOPSIS_MAX_LEN = 4000
 _FIELD_RE = re.compile(
     r"^(Name|Alternative\(s\)|Language|Type|Genre\(s\)|Tag\(s\)|Author|Translator\(s\)"
     r"|Year|Status in COO|Completely Translated|External Links|Description/Summary):$",
-    re.I,
+    re.IGNORECASE,
 )
 # Site-level footer paragraphs (support asks, navigation, notices, dividers).
 # Only short paragraphs are dropped, so ordinary prose is never removed.
@@ -37,7 +35,7 @@ _FOOTER_RE = re.compile(
     r"read only on|updated on royaltywrites|show support|support (us|this site)|enjoyed this chapter|vote for this novel|novel updates|disabling your ad-?blocker|ko-?fi"
     r"|advance chapters|\[notice\]|table of contents|previous\s+next|next\s*→|←\s*previous"
     r"|^[\s\-–—=*_~|.•]*$",
-    re.I,
+    re.IGNORECASE,
 )
 _FOOTER_MAX_LEN = 160
 _STATUS = {
@@ -53,17 +51,17 @@ def _key(text: str) -> str:
     return re.sub(r"[^0-9a-zÀ-￿]", "", (text or "").lower())
 
 
-def _words(text: str) -> List[str]:
+def _words(text: str) -> list[str]:
     return re.findall(r"[0-9a-zÀ-￿]+", (text or "").lower())
 
 
-def _has_run(outer: List[str], inner: List[str]) -> bool:
+def _has_run(outer: list[str], inner: list[str]) -> bool:
     """True if the words of ``inner`` appear in ``outer`` as a whole-word run."""
     n = len(inner)
     return n > 0 and any(outer[i : i + n] == inner for i in range(len(outer) - n + 1))
 
 
-def _same_title(ck: str, cw: List[str], k: str, nw: List[str]) -> bool:
+def _same_title(ck: str, cw: list[str], k: str, nw: list[str]) -> bool:
     """A category and a title name are the same novel when their keys are equal,
     when one key is a prefix of the other (a truncated title or label; needs
     _PREFIX_MIN shared characters, so a short genre label never claims a novel),
@@ -77,7 +75,7 @@ def _same_title(ck: str, cw: List[str], k: str, nw: List[str]) -> bool:
     return _has_run(nw, cw) or _has_run(cw, nw)
 
 
-def _match_label(names: List[str], cats: List[str]) -> Optional[str]:
+def _match_label(names: list[str], cats: list[str]) -> str | None:
     """The category that repeats the novel's title (see _same_title). The longest
     matching category wins."""
     best, best_len = None, 0
@@ -102,7 +100,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> List[str]:
+    def _catalog(self) -> list[str]:
         """The site's label list (exact spelling: label lookup is case-sensitive)."""
         cache = self._cache()
         if "catalog" not in cache:
@@ -116,11 +114,11 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
             ]
         return cache["catalog"]
 
-    def _landing(self) -> Dict[str, dict]:
+    def _landing(self) -> dict[str, dict]:
         """chapter label -> the novel's landing post (one request per host)."""
         cache = self._cache()
         if "landing" not in cache:
-            entries: List[dict] = []
+            entries: list[dict] = []
             start = 1
             for _ in range(_MAX_PAGES):
                 data = self.get_json(
@@ -132,7 +130,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
                 if len(batch) < _PAGE_SIZE:
                     break
                 start += len(batch)
-            novels: Dict[str, dict] = {}
+            novels: dict[str, dict] = {}
             for e in entries:
                 title = e.get("title", {}).get("$t", "").strip()
                 cats = [c.get("term", "") for c in e.get("category", [])]
@@ -157,7 +155,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
             cache["landing"] = novels
         return cache["landing"]
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         return list(self._landing().keys())
 
     def label_title(self, label: str) -> str:
@@ -172,12 +170,12 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
 
     # -- landing post -------------------------------------------------- #
 
-    def _fields(self, entry: dict) -> Dict[str, str]:
+    def _fields(self, entry: dict) -> dict[str, str]:
         """``Field:`` name -> its value (lines up to the next field), from the
         landing post's text."""
         html = entry.get("content", {}).get("$t", "")
         text = self.make_soup(html).get_text("\n", strip=True)
-        fields: Dict[str, List[str]] = {}
+        fields: dict[str, list[str]] = {}
         current = None
         for raw in text.split("\n"):
             line = raw.strip()
@@ -235,7 +233,9 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
             if g.strip()
         ]
         content_tags = fields.get("Tag(s)", "").replace("\n", " ")
-        content_tags = re.sub(r"^\s*content tags:\s*", "", content_tags, flags=re.I)
+        content_tags = re.sub(
+            r"^\s*content tags:\s*", "", content_tags, flags=re.IGNORECASE
+        )
         tags += [t.strip() for t in content_tags.split(",") if t.strip()]
         self.novel_tags = list(dict.fromkeys(tags))
 

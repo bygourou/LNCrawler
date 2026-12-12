@@ -7,15 +7,17 @@ from django.db.models import Count
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.utils.html import format_html
+
 from ..models import (
-    NovelFromSource,
     Author,
     Editor,
-    Translator,
+    ExternalSource,
+    NovelFromSource,
+    SourceVote,
     Tag,
     TagAlias,
-    ExternalSource,
-    SourceVote,
+    Translator,
     Volume,
 )
 from ..models.sources_models import (
@@ -23,16 +25,14 @@ from ..models.sources_models import (
     refresh_adult_for_tags,
     refresh_novel_adult,
 )
+from ..services.author_block_service import block_authors, unblock_authors
 from ..services.chapter_stats import refresh_chapter_stats
 from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
+from ..services.merge_service import MergeError, merge_tags, rename_tag
 from ..services.novel_deletion import after_source_deleted
 from ..services.novel_operations import FileOperationError, file_journal
-from ..services.author_block_service import block_authors, unblock_authors
-from ..services.merge_service import MergeError, merge_tags, rename_tag
 from ..utils.tag_utils import normalize_tag
-from django.utils.html import format_html
 from .perf import CappedCountPaginator
-
 
 # ``Tag`` has no FK to itself, so borrow the FK-to-Tag field from ``TagAlias``
 # to power an autocomplete widget for picking tags.

@@ -1,8 +1,9 @@
+import hashlib
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-import hashlib
 from django.utils import timezone
-from datetime import timedelta
 
 # Sections of a profile whose visibility is user-controlled.
 PRIVACY_SECTIONS = [

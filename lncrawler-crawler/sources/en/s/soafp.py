@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Shades of Adventure Fan Pages / SOAFP (soafp.com) - WordPress, custom post type.
 
 Catalog = the REST ``novel`` post type (every published novel, paged). Novels
@@ -11,7 +10,6 @@ import logging
 import re
 from functools import cached_property
 from html import unescape
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LockedChapter
@@ -21,7 +19,8 @@ logger = logging.getLogger(__name__)
 
 _MAX_PAGES = 20
 _CREDIT_RE = re.compile(
-    r"^(?:translated and edited by|translated by|translator)\s*:\s*(.+?)\.?$", re.I
+    r"^(?:translated and edited by|translated by|translator)\s*:\s*(.+?)\.?$",
+    re.IGNORECASE,
 )
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
@@ -44,9 +43,9 @@ class SOAFPCrawler(Crawler):
         return f"{self.home_url}wp-json/wp/v2/"
 
     @cached_property
-    def _novels(self) -> List[dict]:
+    def _novels(self) -> list[dict]:
         # REST listing, fetched once per run.
-        out: List[dict] = []
+        out: list[dict] = []
         seen = set()
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
@@ -69,12 +68,12 @@ class SOAFPCrawler(Crawler):
             url=n.get("link") or f"{self.home_url}novel/{n['slug']}/",
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower().strip()
         rows = [self._result(n) for n in self._novels]
         return [r for r in rows if q in r.title.lower()][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._novels][offset : offset + limit]
 
     def read_novel_info(self) -> None:
@@ -157,7 +156,7 @@ class SOAFPCrawler(Crawler):
             )
 
         # Translator credit lines on the first chapter become the translators metadata.
-        names: List[str] = []
+        names: list[str] = []
         if self.chapters:
             first = self.get_soup(self.chapters[0].url)
             for p in first.select(".entry-content.chapter-content p"):

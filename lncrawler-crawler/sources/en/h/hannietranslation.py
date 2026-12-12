@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """hannietranslation.wordpress.com (Hannie Translation) — English translations of Chinese web novels.
 
 WordPress.com blog. The homepage and its navigation pages link each novel's
@@ -11,7 +10,6 @@ removed. Search and browse read the homepage and its navigation pages (no WordPr
 import logging
 import re
 import time
-from typing import Dict, List, Tuple
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -24,18 +22,18 @@ logger = logging.getLogger(__name__)
 _NAV_LINE_RE = re.compile(
     r"^\s*(?=.*\b(?:toc|table of contents)\b)"
     r"(?:(?:previous|next|toc|table of contents|epub)\s*\|\s*)+(?:previous|next|toc|table of contents|epub)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 _CACHE_TTL = 3600.0
-_BARE_TITLE_RE = re.compile(r"\d+(?:\s*(?:\(END\)|♡))?|SS\d+", re.I)
-_STATUS_RE = re.compile(r"Status\s*:\s*([A-Za-z]+)", re.I)
+_BARE_TITLE_RE = re.compile(r"\d+(?:\s*(?:\(END\)|♡))?|SS\d+", re.IGNORECASE)
+_STATUS_RE = re.compile(r"Status\s*:\s*([A-Za-z]+)", re.IGNORECASE)
 _STATUS_MAP = {
     "completed": NovelStatus.completed,
     "ongoing": NovelStatus.ongoing,
     "hiatus": NovelStatus.hiatus,
 }
-_catalog_cache: Dict[
-    str, Tuple[float, Dict[str, Tuple[str, NovelStatus, str]]]
+_catalog_cache: dict[
+    str, tuple[float, dict[str, tuple[str, NovelStatus, str]]]
 ] = {}  # home -> (time, {toc_url: (title, status, synopsis)})
 
 
@@ -58,7 +56,7 @@ class HannieTranslationCrawler(Crawler):
         )
         return any(pat.search(a["href"]) for a in content.select("a[href]"))
 
-    def _toc_map(self) -> Dict[str, Tuple[str, NovelStatus, str]]:
+    def _toc_map(self) -> dict[str, tuple[str, NovelStatus, str]]:
         """Map each novel TOC URL to (title, status, synopsis), read from the two list pages.
 
         A novel block is: centred title, images, blurb paragraphs, "Table of Contents" link,
@@ -68,17 +66,17 @@ class HannieTranslationCrawler(Crawler):
         if hit and time.monotonic() - hit[0] < _CACHE_TTL:
             return hit[1]
 
-        found: Dict[str, list] = {}  # toc_url -> [title, status or None, synopsis]
+        found: dict[str, list] = {}  # toc_url -> [title, status or None, synopsis]
         home = self.get_soup(self.home_url)
         # Navigation pages: list pages with novel blocks, or novel TOC pages with the link text as title.
-        nav: Dict[str, str] = {}
+        nav: dict[str, str] = {}
         for a in home.select("a.wp-block-pages-list__item__link[href]"):
             href = a["href"].split("?")[0]
             if href.startswith(self.home_url) and href.rstrip(
                 "/"
             ) != self.home_url.rstrip("/"):
                 nav.setdefault(href, a.get_text(" ", strip=True))
-        nav_tocs: List[str] = []
+        nav_tocs: list[str] = []
         for path, soup in [(self.home_url, home)] + [
             (u, self.get_soup(u)) for u in nav
         ]:
@@ -120,7 +118,7 @@ class HannieTranslationCrawler(Crawler):
 
         if not found:
             raise LNException("No novels found on the home or navigation pages")
-        result: Dict[str, Tuple[str, NovelStatus, str]] = {}
+        result: dict[str, tuple[str, NovelStatus, str]] = {}
         for href, (title, status, synopsis) in found.items():
             if not title:
                 slug = href.rstrip("/").rsplit("/", 1)[-1]
@@ -135,13 +133,13 @@ class HannieTranslationCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         return [
             SearchResult(title=title, url=url, info=status.value)
             for url, (title, status, _) in self._toc_map().items()
         ]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -149,7 +147,7 @@ class HannieTranslationCrawler(Crawler):
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -176,10 +174,10 @@ class HannieTranslationCrawler(Crawler):
                 title_el = soup.select_one("h1.entry-title, h1")
                 raw = title_el.get_text(" ", strip=True) if title_el else ""
             raw = re.sub(
-                r"\s*[–-]?\s*Table of Contents\s*$", "", raw, flags=re.I
+                r"\s*[–-]?\s*Table of Contents\s*$", "", raw, flags=re.IGNORECASE
             ).strip()
             raw = re.sub(
-                r"\s*[–-]\s*Hannie Translation\s*$", "", raw, flags=re.I
+                r"\s*[–-]\s*Hannie Translation\s*$", "", raw, flags=re.IGNORECASE
             ).strip()
             if not raw or raw.lower() == "hannie translation":
                 raw = " ".join(w.capitalize() for w in slug.split("-") if w)

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """dhh-workshop.blogspot.com (DHH Workshop) — English team translations, Blogger.
 
 One label per novel, but the label list also holds genre, tag and noise labels.
@@ -16,7 +15,6 @@ the Chinese translates, the other edits). Left empty when that line does not par
 import logging
 import re
 from collections import Counter
-from typing import Dict, Tuple
 
 from bs4 import NavigableString
 
@@ -27,18 +25,20 @@ from lncrawl.templates.blogger import BloggerLabelTemplate, _clean_title
 logger = logging.getLogger(__name__)
 _ABOUT_FALLBACK = "about.html"
 _CLOSING_RE = re.compile(
-    r"^\s*(?:best regards|regards|sincerely|cheers|thanks|thank you)\s*[,.!]?\s*$", re.I
+    r"^\s*(?:best regards|regards|sincerely|cheers|thanks|thank you)\s*[,.!]?\s*$",
+    re.IGNORECASE,
 )
-_WORDS_RE = re.compile(r"^Author[’']s\s+(words|note)\s*:?$", re.I)
-_TEAM_RE = re.compile(r"composed of:\s*(\w+)\s+and\s+(\w+)", re.I)
-_ROLE_RE = re.compile(r"(\w+)\s+handles the Chinese", re.I)
-_CREDIT_RE = re.compile(r"^\s*Translated by Team DHH\b", re.I)
+_WORDS_RE = re.compile(r"^Author[’']s\s+(words|note)\s*:?$", re.IGNORECASE)
+_TEAM_RE = re.compile(r"composed of:\s*(\w+)\s+and\s+(\w+)", re.IGNORECASE)
+_ROLE_RE = re.compile(r"(\w+)\s+handles the Chinese", re.IGNORECASE)
+_CREDIT_RE = re.compile(r"^\s*Translated by Team DHH\b", re.IGNORECASE)
 # the credit sentence only: up to a period ending a sentence, or the end of the line
 _CREDIT_SENT_RE = re.compile(
-    r"^\s*Translated by Team DHH[^\n]*?(?:\.(?=\s|$)|(?=\n)|$)", re.I
+    r"^\s*Translated by Team DHH[^\n]*?(?:\.(?=\s|$)|(?=\n)|$)", re.IGNORECASE
 )
 _STOP_RE = re.compile(
-    r"^(Key words|Tables? of Contents|Chapters?\b|\d+ chapters?|Total of)", re.I
+    r"^(Key words|Tables? of Contents|Chapters?\b|\d+ chapters?|Total of)",
+    re.IGNORECASE,
 )
 
 
@@ -46,7 +46,7 @@ def _lines(node) -> list:
     return [
         s
         for s in (
-            x.replace("​", "").strip()
+            x.replace("\u200b", "").strip()
             for x in node.get_text("\n", strip=True).split("\n")
         )
         if s
@@ -66,11 +66,11 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         r"^(?:modern|romance|esports|female lead|lol|league of legends|pro gaming"
         r"|video games|chinese|college life|web novel|secret crush|writer|short story"
         r"|internet|dota|xianxia|entertainment industry|kings of glory|strike of kings)$",
-        re.I,
+        re.IGNORECASE,
     )
     body_selector = "div.post-body"
 
-    def _novel_pages(self) -> Dict[str, Tuple[str, str]]:
+    def _novel_pages(self) -> dict[str, tuple[str, str]]:
         """Novel pages of the static-pages feed: title key -> (slug, cleaned title)."""
         pages = {}
         for slug, title in self.pages().items():
@@ -81,13 +81,13 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 pages.setdefault(_key(title), (slug, title))
         return pages
 
-    def _owners(self) -> Dict[str, Tuple[str, str, str]]:
+    def _owners(self) -> dict[str, tuple[str, str, str]]:
         """label -> (page slug, page title, page title key), one label per novel page."""
         cache = self._cache()
         if "owners" in cache:
             return cache["owners"]
         pages = self._novel_pages()
-        best: Dict[str, tuple] = {}
+        best: dict[str, tuple] = {}
         for label in self._candidate_labels():
             sample = self.label_posts(label)
             if len(sample) < 2:
@@ -123,7 +123,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             )
             if owner not in best or rank > best[owner][0]:
                 best[owner] = (rank, label)
-        owners: Dict[str, Tuple[str, str, str]] = {}
+        owners: dict[str, tuple[str, str, str]] = {}
         for owner, (_, label) in best.items():
             slug, title = pages[owner]
             owners[label] = (slug, title, owner)
@@ -197,11 +197,11 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             words = title.split()
             pattern = None
             if words:
-                last = re.sub(r"s$", "", words[-1], flags=re.I)
+                last = re.sub(r"s$", "", words[-1], flags=re.IGNORECASE)
                 parts = [re.escape(w) for w in words[:-1]]
                 parts.append(re.escape(last) + ("s?" if last != words[-1] else ""))
                 pattern = re.compile(
-                    r"^\s*" + r"\s+".join(parts) + r"\s+Team\s*$", re.I
+                    r"^\s*" + r"\s+".join(parts) + r"\s+Team\s*$", re.IGNORECASE
                 )
             self._signoff_cache = pattern
         return self._signoff_cache

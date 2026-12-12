@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """chikari.moe — light novel reader (the live successor of lightnovelworld.org).
 
 The SPA talks to a clean REST/JSON API, so this source never parses HTML:
@@ -17,7 +16,6 @@ links still resolve, but every request goes to the chikari.moe API.
 import html
 import logging
 import re
-from typing import List
 from urllib.parse import quote, urlencode, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -78,7 +76,7 @@ class ChikariCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -87,7 +85,7 @@ class ChikariCrawler(Crawler):
         )
         return [self._search_result(item) for item in data[:10]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         params = urlencode(
             {
                 "type": "novel",

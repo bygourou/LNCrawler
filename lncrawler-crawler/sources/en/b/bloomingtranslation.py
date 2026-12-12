@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Blooming Translation (bloomingtranslation.home.blog) - WordPress.com-hosted, human TL.
 
 Catalog: /category/toc/ lists one TOC post per novel (cover, synopsis, dated links
@@ -9,7 +8,6 @@ Non-novel posts (glossaries, etc.) are excluded by title.
 import logging
 import re
 from difflib import SequenceMatcher
-from typing import List
 from urllib.parse import urljoin
 
 from lncrawl.core.crawler import Crawler
@@ -17,19 +15,19 @@ from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
-_NAV = re.compile(r"^\W*(Previous|Prev)\b.*\bNext\b", re.I)
+_NAV = re.compile(r"^\W*(Previous|Prev)\b.*\bNext\b", re.IGNORECASE)
 _DATED = re.compile(r"/\d{4}/\d{2}/\d{2}/[^/]+/?$")
 # Non-novel posts: a glossary, index, about or contact page, or a title that is only 'Characters' / 'Character List'.
 _NOT_NOVEL = re.compile(
     r"\b(?:glossary|index|about|contact)\b|^\W*characters?(?:\s+(?:list|guide|profiles?|introductions?))?\W*$",
-    re.I,
+    re.IGNORECASE,
 )
 # Labelled credit in a paragraph: 'Author: X Raws: Y', 'Translator: A Editor: B'. A value ends at the next 'Label:'.
 _FIELD = re.compile(r"(Author|Translator|Editor)\s*:\s*(.+?)(?=\s+[A-Z][\w /]*:|$)")
 # Chapter table pasted into a synopsis: "Chapter 21: ... Part 1 Part 2".
-_TOC_ROW = re.compile(r"Chapter\s*\d+\s*:.*\bPart\s*\d", re.S | re.I)
+_TOC_ROW = re.compile(r"Chapter\s*\d+\s*:.*\bPart\s*\d", re.DOTALL | re.IGNORECASE)
 # Hidden (white-text) site watermark at the end of a story paragraph.
-_WATERMARK = re.compile(r"Won.t you please come read at our site\?.*", re.S)
+_WATERMARK = re.compile(r"Won.t you please come read at our site\?.*", re.DOTALL)
 
 
 def _key(text: str) -> str:
@@ -53,11 +51,11 @@ class BloomingTranslationCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: List[SearchResult] = []
+        self._catalog_cache: list[SearchResult] = []
 
     # -- listing ------------------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if not self._catalog_cache:
             soup = self.get_soup(f"{self.home_url}category/toc/")
             seen = {}
@@ -81,11 +79,11 @@ class BloomingTranslationCrawler(Crawler):
             self._catalog_cache = list(seen.values())
         return self._catalog_cache
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [r for r in self._catalog() if q in r.title.lower()][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -125,7 +123,9 @@ class BloomingTranslationCrawler(Crawler):
                 len(t) < 60
                 or p.select_one('a[href*="/20"]')
                 or _TOC_ROW.search(t)
-                or re.match(r"(Translator|Original|Author|Illustrator)", t, re.I)
+                or re.match(
+                    r"(Translator|Original|Author|Illustrator)", t, re.IGNORECASE
+                )
             ):
                 continue
             paras.append(t)

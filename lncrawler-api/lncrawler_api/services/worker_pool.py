@@ -42,12 +42,11 @@ import os
 import threading
 import time
 
-import psycopg
-from django.db import close_old_connections, connections
-
 import crawler_supervisor
 import job_lease
 import loop_backoff
+import psycopg
+from django.db import close_old_connections, connections
 
 logger = logging.getLogger("lncrawler_api")
 

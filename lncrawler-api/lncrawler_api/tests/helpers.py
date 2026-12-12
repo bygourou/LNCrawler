@@ -7,7 +7,6 @@ import tempfile
 import uuid
 
 from django.core.cache import cache
-
 from django.test import TestCase, override_settings
 
 from ..models import Chapter, ExternalSource, Novel, NovelFromSource

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """BOTI Translation (botitranslation.com): human English translations of web novels.
 
 - Site front end is a Vite SPA behind Cloudflare. Its JS bundle names
@@ -17,7 +16,6 @@ import json
 import logging
 import re
 from html import escape
-from typing import List
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -40,7 +38,7 @@ _SEARCH_SIZE = 50
 _PAGE_SIZE = 100
 _TAG_LINE = re.compile(r"^\s*\[([^\]\n]+)\]")
 _BOOK_ID = re.compile(r"/book/(\d+)")
-_EMPTY_PARA = re.compile(r"<p>(?:\s|<br\s*/?>)*</p>", re.I)
+_EMPTY_PARA = re.compile(r"<p>(?:\s|<br\s*/?>)*</p>", re.IGNORECASE)
 
 
 class BotiTranslationCrawler(Crawler):
@@ -87,7 +85,7 @@ class BotiTranslationCrawler(Crawler):
             cover=self.absolute_url(n["coverImgUrl"]) if n.get("coverImgUrl") else None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self._api(
             "content/books/search?"
             + urlencode({"keyWord": query, "pageNumber": 1, "pageSize": _SEARCH_SIZE})
@@ -98,8 +96,8 @@ class BotiTranslationCrawler(Crawler):
             if n.get("type") == "translation" and n.get("title")
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         kept = 0
         page, total_pages = 1, 1
         while page <= total_pages and len(results) < limit:

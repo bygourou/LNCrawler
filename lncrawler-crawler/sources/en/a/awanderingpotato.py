@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """awanderingpotato.com (A Wandering Potato) - English translations of Chinese web novels.
 
 Not a WordPress category site: categories are genres, so ``WPCategoryTemplate``
@@ -15,7 +14,6 @@ import logging
 import re
 from collections import Counter
 from html import unescape
-from typing import Dict, List
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -32,13 +30,13 @@ _STATUS = {
     "dropped": NovelStatus.cancelled,
 }
 _LABEL_RE = re.compile(
-    r"^(title|author|作者|translator|status|chapters?|synopsis)\s*[:：]", re.I
+    r"^(title|author|作者|translator|status|chapters?|synopsis)\s*[:：]", re.IGNORECASE
 )
-_NAV_RE = re.compile(r"\bTOC\b|Novelupdates|^CH\d", re.I)
+_NAV_RE = re.compile(r"\bTOC\b|Novelupdates|^CH\d", re.IGNORECASE)
 # Chapter slug: <prefix>-ch-<n>, <prefix>-ch-<n>-<part> or <prefix>-<n>-<part> (part 1 of 82 = 82.1).
 # Safety cap on REST search pages (100 posts each) per novel; hitting it is logged.
 _REST_MAX_PAGES = 50
-_CH_RE = re.compile(r"^(.+?)-(?:ch(?:apter)?-?)?(\d+)(?:-(\d+))?$", re.I)
+_CH_RE = re.compile(r"^(.+?)-(?:ch(?:apter)?-?)?(\d+)(?:-(\d+))?$", re.IGNORECASE)
 
 
 def _text(tag) -> str:
@@ -70,9 +68,9 @@ class AwanderingPotatoCrawler(Crawler):
     def _post_re(self) -> re.Pattern:
         return re.compile(r"^https://awanderingpotato\.com/\d{4}/\d{2}/\d{2}/[^/]+/$")
 
-    def _genre_pages(self) -> List[tuple]:
+    def _genre_pages(self) -> list[tuple]:
         """(url, label) of the site-menu pages: one-segment paths linked from the nav."""
-        out: List[tuple] = []
+        out: list[tuple] = []
         for a in self.get_soup(self.home_url).select("nav a[href], header a[href]"):
             url = a["href"].split("#")[0].split("?")[0]
             if not url.startswith(self.home_url):
@@ -88,9 +86,9 @@ class AwanderingPotatoCrawler(Crawler):
                 out.append((url.rstrip("/") + "/", label))
         return out
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         if getattr(self, "_novels", None) is None:
-            seen: Dict[str, dict] = {}
+            seen: dict[str, dict] = {}
             for genre, label in self._genre_pages():
                 ec = self.get_soup(genre).select_one(".entry-content")
                 if ec is None:
@@ -130,13 +128,13 @@ class AwanderingPotatoCrawler(Crawler):
             title=n["title"], url=n["url"], info=n["status"] or n["genre"]
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         return [self._result(n) for n in self._catalog() if q in n["title"].lower()][
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._catalog()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
@@ -169,16 +167,16 @@ class AwanderingPotatoCrawler(Crawler):
         if img is not None:
             self.novel_cover = self.image_url(img)
 
-        synopsis: List[str] = []
+        synopsis: list[str] = []
         for p in ec.find_all("p"):
             t = _text(p)
             if p.select_one("a[href]") or re.match(r"^(TOC|CH\d)", t):
                 break
-            m = re.match(r"^(author|作者)\s*[:：]\s*(.+)$", t, re.I)
+            m = re.match(r"^(author|作者)\s*[:：]\s*(.+)$", t, re.IGNORECASE)
             if m:
                 self.novel_author = m.group(2).strip()
                 continue
-            m = re.match(r"^status\s*[:：]\s*(\w+)", t, re.I)
+            m = re.match(r"^status\s*[:：]\s*(\w+)", t, re.IGNORECASE)
             if m and m.group(1).lower() in _STATUS:
                 self.status = _STATUS[m.group(1).lower()]
                 continue
@@ -189,7 +187,7 @@ class AwanderingPotatoCrawler(Crawler):
 
         # The novel page only lists some chapters (often 4 of 56), so the REST
         # posts that share the chapter slug prefix are added as well.
-        found: Dict[str, tuple] = {}
+        found: dict[str, tuple] = {}
         post_re = self._post_re()
         prefixes: Counter = Counter()
         for a in ec.select("a[href]"):
@@ -219,8 +217,8 @@ class AwanderingPotatoCrawler(Crawler):
             )
         self.volumes = [Volume(id=1)]
 
-    def _rest_chapters(self, prefix: str) -> Dict[str, str]:
-        out: Dict[str, str] = {}
+    def _rest_chapters(self, prefix: str) -> dict[str, str]:
+        out: dict[str, str] = {}
         term = quote_plus(prefix.replace("-", " "))
         for page in range(1, _REST_MAX_PAGES + 1):
             data = self.get_json(

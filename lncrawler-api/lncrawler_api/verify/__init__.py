@@ -32,8 +32,8 @@ from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
-from .bodies import collect_offline  # noqa: E402
-from .checks import (  # noqa: E402
+from .bodies import collect_offline
+from .checks import (
     FAIL,
     GATE_CHECKS,
     GATE_SET,
@@ -44,7 +44,7 @@ from .checks import (  # noqa: E402
     rejected,
     run_checks,
 )
-from .sources import VerifyError, find_record, library, run_live  # noqa: E402
+from .sources import VerifyError, find_record, library, run_live
 
 __all__ = [
     "GATE_CHECKS",

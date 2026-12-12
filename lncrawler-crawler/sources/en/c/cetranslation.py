@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """cetranslation.blogspot.com — English translations (from Chinese and Japanese
 sources), Blogger.
 
@@ -19,15 +18,15 @@ One label = one novel. Catalog, titles and chapter fetching come from
 
 import logging
 import re
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import NamedTuple
 from urllib.parse import quote
 
-from lncrawl.core.exeptions import LockedChapter, LNException
+from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, Volume
 from lncrawl.templates.blogger import (
+    _CHAPTER_PAGE_RE,
     BloggerLabelTemplate,
     _alt_link,
-    _CHAPTER_PAGE_RE,
     _publish_order,
 )
 
@@ -44,7 +43,7 @@ _EXCLUDED_LABEL_RE = re.compile(
     r"^(?:translations?|general|content|contents|news|blog|announcements?|"
     r"fan ?art|fan ?fic(?:tion)?|art|manga|misc|miscellaneous|other|projects?|"
     r"reviews?)$",
-    re.I,
+    re.IGNORECASE,
 )
 _TITLE_TAG_RE = re.compile(r"^\s*\[[^\]]{1,40}\]\s*")
 
@@ -54,7 +53,7 @@ _CHROME_INLINE_RE = re.compile(
     r"|thank you for reading~*|feel free to leave comments[^.~!?]*[.~!?]*"
     r"|version\s*[:：]\s*[\d.]+|<\s*previous\s+next\s*>|\bprevious\s+next\b"
     r"|^[\s<>\xa0]+$|^\s*next\s*>\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 # Credit spans: "Translated : Name", "Edited : A, B", "Last reviewed: Name".
@@ -63,17 +62,17 @@ _CREDIT_INLINE_RE = re.compile(
     r"(?P<role>translat(?:ed|or)|edited|editor|proofread(?:er|ing)?|(?:last\s+)?reviewed)"
     r"(?:\s+by)?\s*[:：]\s*(?P<name>[^:*\n]{1,60}?)"
     r"(?=\s*(?:translated|edited|editor|proofread|last\s+reviewed|version|\*{3,}|$|\n))",
-    re.I,
+    re.IGNORECASE,
 )
 _SUFFIX_CREDIT_RE = re.compile(
     r"(?P<name>[^\n().:*]{1,40}?)\s*\((?P<role>translator|editor|proofreader)\)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
-_EDITION_RE = re.compile(r"\bv\d+\b", re.I)
+_EDITION_RE = re.compile(r"\bv\d+\b", re.IGNORECASE)
 # "Chapter 2.01" (arc 2, part 01) or "Chapter 2" (arc 2, no part number).
-_ARC_RE = re.compile(r"\bchapter\s*(\d+)(?:\.(\d+))?\b", re.I)
+_ARC_RE = re.compile(r"\bchapter\s*(\d+)(?:\.(\d+))?\b", re.IGNORECASE)
 
 
 class _Part(NamedTuple):
@@ -83,7 +82,7 @@ class _Part(NamedTuple):
     edition: str
 
 
-def _part_of(title: str) -> Optional[_Part]:
+def _part_of(title: str) -> _Part | None:
     """Identify a chapter title as (arc, part number, part name, edition tag).
     The edition is the "v2" style tag of a bracketed series tag. Titles with no
     chapter number return None and are never merged with another post."""
@@ -108,7 +107,7 @@ def _edition_of(title: str) -> str:
     return ed.group(0).lower() if ed else ""
 
 
-def _collapse_editions(parts: List[Tuple[str, str]]) -> List[Tuple[str, str, str]]:
+def _collapse_editions(parts: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
     """One entry per part, at its first position, with the latest edition's link and tag."
 
     A part is (arc, name): the same chapter is re-posted for each edition, and
@@ -117,13 +116,13 @@ def _collapse_editions(parts: List[Tuple[str, str]]) -> List[Tuple[str, str, str
     number joins the key and such chapters stay apart.
     """
     infos = [_part_of(title) for title, _ in parts]
-    numbers: Dict[tuple, set] = {}
+    numbers: dict[tuple, set] = {}
     for p in infos:
         if p:
             numbers.setdefault((p.arc, p.name, p.edition), set()).add(p.number)
     generic = {(a, n) for (a, n, _), nums in numbers.items() if len(nums) > 1}
 
-    keys: List[tuple] = []
+    keys: list[tuple] = []
     for i, p in enumerate(infos):
         if p is None:
             keys.append(("unnumbered", i))
@@ -132,9 +131,9 @@ def _collapse_editions(parts: List[Tuple[str, str]]) -> List[Tuple[str, str, str
         else:
             keys.append((p.arc, p.name))
 
-    first: Dict[tuple, int] = {}
-    title_of: Dict[tuple, str] = {}
-    last: Dict[tuple, Tuple[str, str]] = {}
+    first: dict[tuple, int] = {}
+    title_of: dict[tuple, str] = {}
+    last: dict[tuple, tuple[str, str]] = {}
     for i, ((title, link), k) in enumerate(zip(parts, keys)):
         first.setdefault(k, i)
         title_of.setdefault(k, title)
@@ -145,7 +144,7 @@ def _collapse_editions(parts: List[Tuple[str, str]]) -> List[Tuple[str, str, str
     ]
 
 
-def _add(items: List[str], names: str) -> None:
+def _add(items: list[str], names: str) -> None:
     """Add each name of a credit ("Akios, Skat", "A & B") once."""
     for name in re.split(r",|&|\band\b", names):
         name = re.sub(r"\s+", " ", name).strip(" .,;")
@@ -166,12 +165,12 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         r"thoughts|proofs?|random|picked up)\b"
         r"|\b(?:main|content) (?:page|/ ?content)\b|\bmain/content\b|\bpicked up\b"
         r"|\b(?:summary|teaser|snippet|impression|rework)\b",
-        re.I,
+        re.IGNORECASE,
     )
 
     # -- catalog ------------------------------------------------------- #
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         """Labels with at least one prose post among their first 25 (a label of
         only commentary or index posts is not a novel)."""
         labels = super().list_labels()
@@ -181,7 +180,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         )
         # The same posts under two labels ("Oreimo" / "OreImo", a Japanese alias):
         # keep the label with more posts, drop one that mostly repeats it.
-        kept: List[str] = []
+        kept: list[str] = []
         seen: set = set()
         for x in ok:
             urls = probes[x][1]
@@ -225,9 +224,9 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         title = super().label_title(label)
         title = _TITLE_TAG_RE.sub(" ", title)
         title = re.sub(r"\s+\[[^\]]*\]\s*$", "", title)
-        title = re.sub(r"\s+v\d+\s*$", "", title, flags=re.I)
+        title = re.sub(r"\s+v\d+\s*$", "", title, flags=re.IGNORECASE)
         # A cut post title can leave a volume token ("V. 1,") or an open bracket.
-        title = re.sub(r"\s*\bV\.?\s*\d+\b[,\s]*$", "", title, flags=re.I)
+        title = re.sub(r"\s*\bV\.?\s*\d+\b[,\s]*$", "", title, flags=re.IGNORECASE)
         title = re.sub(r"[\s,(\[\-–—:]+$", "", re.sub(r"\s+", " ", title)).strip()
         unbalanced = (
             title.count('"') % 2
@@ -236,11 +235,11 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         )
         return label if (not title or unbalanced) else title
 
-    def _full_entries(self, label: str) -> List[dict]:
+    def _full_entries(self, label: str) -> list[dict]:
         """Full-content label feed (50 per request), with the post bodies."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         seen = set()
-        total: Optional[int] = None
+        total: int | None = None
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -281,8 +280,8 @@ class CeTranslationCrawler(BloggerLabelTemplate):
     def read_novel_info(self) -> None:
         label = self.novel_label()
         self.novel_title = self.label_title(label)
-        self.translators: List[str] = []
-        self.editors: List[str] = []
+        self.translators: list[str] = []
+        self.editors: list[str] = []
 
         entries = self._full_entries(label)
         entries.sort(key=_publish_order)

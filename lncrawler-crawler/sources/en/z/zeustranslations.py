@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """zeustranslations.blogspot.com (Zeus Translations): English translations, Blogger.
 
 One numeric label ("00001", "00002", ...) per novel. Each novel has a ``Series``
@@ -19,7 +18,6 @@ landing post that carries its label, title, synopsis, author and cover.
 """
 
 import re
-from typing import Dict, List, Optional, Tuple
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -36,12 +34,12 @@ _SERIES_STOP = {
 }
 # Landing titles read "<Title> (by <translator>) Chapter 5 - 32 End ❤️".
 _SERIES_BY = re.compile(r"\s*\(by\s[^)]*\)")
-_SERIES_END = re.compile(r"\s+Chapter\s+[\d\s-]+End\b.*$", re.I)
-_CHAPTER = re.compile(r"^\s*Chapter\s+\d", re.I)
+_SERIES_END = re.compile(r"\s+Chapter\s+[\d\s-]+End\b.*$", re.IGNORECASE)
+_CHAPTER = re.compile(r"^\s*Chapter\s+\d", re.IGNORECASE)
 _TRAILING_PAREN = re.compile(r"\s*\(([^()]+)\)\s*$")
 
 
-def _series_title(raw: str) -> Tuple[str, str]:
+def _series_title(raw: str) -> tuple[str, str]:
     """(title, romanized author) from a landing post title, without translator and range."""
     title = re.sub(r"\s+", " ", _SERIES_END.sub("", _SERIES_BY.sub("", raw))).strip()
     m = _TRAILING_PAREN.search(title)
@@ -50,7 +48,7 @@ def _series_title(raw: str) -> Tuple[str, str]:
     return title[: m.start()].strip(), m.group(1).strip()
 
 
-def _landing_info(soup, title: str) -> Optional[Tuple[List[str], str, str]]:
+def _landing_info(soup, title: str) -> tuple[list[str], str, str] | None:
     """(synopsis lines, author, cover) from a Series landing post, or None."""
     body = soup.select_one("div.post-series-body")
     if body is None:
@@ -75,17 +73,19 @@ class ZeusTranslationsCrawler(BloggerLabelTemplate):
     language = "en"
     body_selector = "article.chapter-body"
     # Status, genre and access labels are not novels.
-    excluded_label_re = re.compile(r"^(?:series|completed|ntr|non-ntr|vip)$", re.I)
+    excluded_label_re = re.compile(
+        r"^(?:series|completed|ntr|non-ntr|vip)$", re.IGNORECASE
+    )
 
-    def _series(self) -> Dict[str, str]:
+    def _series(self) -> dict[str, str]:
         """Label -> novel title, from the ``Series`` landing posts (one per novel)."""
         cache = self._cache()
         if "series" not in cache:
             data = self.get_json(
                 f"{self.home_url}feeds/posts/summary/-/Series?alt=json&max-results=500"
             )
-            titles: Dict[str, str] = {}
-            authors: Dict[str, str] = {}
+            titles: dict[str, str] = {}
+            authors: dict[str, str] = {}
             completed = set()
             for e in data.get("feed", {}).get("entry") or []:
                 terms = [c.get("term", "") for c in e.get("category", [])]

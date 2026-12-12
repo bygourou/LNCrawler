@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 
@@ -24,7 +23,7 @@ _STATUSES = {
 # Inline watermark "#please...wondernovels.com", plain or Cloudflare-obfuscated
 WATERMARK_RE = re.compile(
     r"#\s*(?:please[\w.-]*?wondernovels?\.com|<a [^>]*email-protection[^>]*>.*?</a>)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -34,7 +33,8 @@ def _is_junk(p: Tag) -> bool:
     if not text and not p.find("img"):
         return True
     return bool(
-        re.match(r"[\s>]*more chapters:", text, re.I) and "patreon" in text.lower()
+        re.match(r"[\s>]*more chapters:", text, re.IGNORECASE)
+        and "patreon" in text.lower()
     )
 
 

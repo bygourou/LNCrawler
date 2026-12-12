@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Athena Translations (athenatls.com) - WordPress (novelhub theme).
 
 The WP REST post and novel endpoints are not usable: chapter posts are
@@ -16,7 +15,6 @@ and counted in the log.
 import json
 import logging
 import re
-from typing import List
 
 from bs4 import BeautifulSoup
 
@@ -25,7 +23,7 @@ from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
-_CHLIST_RE = re.compile(r"window\.__chapterList\s*=\s*(\[.*?\]);", re.S)
+_CHLIST_RE = re.compile(r"window\.__chapterList\s*=\s*(\[.*?\]);", re.DOTALL)
 
 
 class AthenaTLSCrawler(Crawler):
@@ -38,7 +36,7 @@ class AthenaTLSCrawler(Crawler):
         self.init_executor(ratelimit=1)
         self.cleaner.bad_css.add(".i2-ad__k")
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         if self._books is None:
             data = self.get_json(f"{self.home_url}wp-json/novelhub/v1/books")
             self._books = data if isinstance(data, list) else []
@@ -51,7 +49,7 @@ class AthenaTLSCrawler(Crawler):
             info=f"{b.get('n', 0)} chapters · {b.get('au', '')}".strip(" ·"),
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         hits = [
             b
@@ -63,7 +61,7 @@ class AthenaTLSCrawler(Crawler):
         ]
         return [self._result(b) for b in hits][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(b) for b in self._catalog()][offset : offset + limit]
 
     def read_novel_info(self) -> None:

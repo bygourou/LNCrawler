@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """luminaretranslations.com (Lumina Translations) — English translations of light novels.
 
 WordPress site with a ``series`` custom post type. The public ``/wp-json/wp/v2``
@@ -15,23 +14,22 @@ Rows carrying a lock marker are skipped and counted in the log.
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
+from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
 _FACT_RE = re.compile(
     r"\b(Type|Status|Author|Illustrator|Chapters)\s+(.+?)(?=\s+(?:Type|Status|Author|Illustrator|Chapters|Last update)\s|$)"
 )
-_LOCK_CLASS_RE = re.compile(r"lock|premium|patreon|coin", re.I)
+_LOCK_CLASS_RE = re.compile(r"lock|premium|patreon|coin", re.IGNORECASE)
 _MAX_CATALOG_PAGES = 20
-_VOLUME_NAME_RE = re.compile(r"Volume\s+\d+", re.I)
-_ILLUSTRATION_RE = re.compile(r"illustration", re.I)
+_VOLUME_NAME_RE = re.compile(r"Volume\s+\d+", re.IGNORECASE)
+_ILLUSTRATION_RE = re.compile(r"illustration", re.IGNORECASE)
 
 
 class LuminaretranslationsCrawler(Crawler):
@@ -42,9 +40,9 @@ class LuminaretranslationsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._manga_term_ids: Optional[set] = None
+        self._manga_term_ids: set | None = None
 
-    def _terms(self, taxonomy: str) -> Dict[int, str]:
+    def _terms(self, taxonomy: str) -> dict[int, str]:
         data = self.get_json(
             f"{self.home_url}wp-json/wp/v2/{taxonomy}?per_page=100&_fields=id,name"
         )
@@ -58,8 +56,8 @@ class LuminaretranslationsCrawler(Crawler):
             }
         return self._manga_term_ids
 
-    def _series_records(self, query: str = "") -> List[dict]:
-        records: List[dict] = []
+    def _series_records(self, query: str = "") -> list[dict]:
+        records: list[dict] = []
         manga = self._manga_ids()
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             data = self.get_json(
@@ -90,11 +88,11 @@ class LuminaretranslationsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         records = self._series_records(f"search={quote_plus(query)}")
         return [self._to_result(r) for r in records[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         records = self._series_records("orderby=date&order=desc")
         return [self._to_result(r) for r in records[offset : offset + limit]]
 
@@ -145,7 +143,7 @@ class LuminaretranslationsCrawler(Crawler):
             if desc and desc.get("content"):
                 self.novel_synopsis = unescape(desc["content"]).strip()
 
-        volumes: List[Volume] = []
+        volumes: list[Volume] = []
         seen = set()
         locked = 0
         for block_index, block in enumerate(soup.select(".volume"), start=1):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ESJ Zone (esjzone.cc / esjzone.me) — Traditional/Simplified Chinese archive.
 
 A large community translation archive of Japanese light novels into Chinese,
@@ -13,7 +12,6 @@ site search (``/tags/<query>/``) since there is no keyword search endpoint.
 """
 
 import logging
-from typing import List
 from urllib.parse import quote, urlparse, urlunparse
 
 from bs4 import BeautifulSoup, Tag
@@ -85,8 +83,8 @@ class EsjZoneCrawler(Crawler):
                 info[_LABELS.get(label, label)] = value
         return info
 
-    def _tags(self, soup: BeautifulSoup) -> List[str]:
-        tags: List[str] = []
+    def _tags(self, soup: BeautifulSoup) -> list[str]:
+        tags: list[str] = []
         for a in soup.select(".widget.widget-tags a[href^='/tags/']"):
             name = a.get_text(" ", strip=True)
             if name and name not in tags:
@@ -95,9 +93,9 @@ class EsjZoneCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}tags/{quote(query)}/")
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for card in soup.select(".card.mb-30"):
             link = card.select_one(".card-title a") or card.select_one(
                 "a.card-img-tiles"
@@ -116,8 +114,8 @@ class EsjZoneCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = (

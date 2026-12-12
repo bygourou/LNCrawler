@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Hoxionia (hoxionia.com). WordPress "series" CPT, theme cn-/cr- Same theme as razure.org.
 
 Catalog: REST /wp-json/wp/v2/series. Chapter rows on the series page
@@ -9,10 +8,9 @@ counted. Bodies are in article .cr-full-prose of each chapter page.
 import logging
 import re
 from html import unescape
-from typing import List
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -25,7 +23,7 @@ class HoxioniaCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _series(self, query: str = "") -> List[dict]:
+    def _series(self, query: str = "") -> list[dict]:
         out = []
         for page in range(1, 11):
             data = self.get_json(
@@ -44,10 +42,10 @@ class HoxioniaCrawler(Crawler):
             title=unescape(s["title"]["rendered"]).strip(), url=s["link"]
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         return [self._result(s) for s in self._series(f"&search={query}")][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(s) for s in self._series()][offset : offset + limit]
 
     def read_novel_info(self) -> None:

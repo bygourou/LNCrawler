@@ -15,7 +15,6 @@ import os
 import re
 import unicodedata
 from functools import lru_cache
-from typing import Optional
 from urllib.parse import urlencode
 
 from ..core.scraper import DEFAULT_IMPERSONATE as _IMPERSONATE
@@ -42,11 +41,11 @@ def normalize_title(text: str) -> str:
 
 
 @lru_cache(maxsize=_CACHE_SIZE)
-def _cached_lookup(title: str) -> Optional[str]:
+def _cached_lookup(title: str) -> str | None:
     return _lookup(title)
 
 
-def find_novelupdates_url(title: str) -> Optional[str]:
+def find_novelupdates_url(title: str) -> str | None:
     """Return the NovelUpdates series URL for ``title``, or ``None``.
 
     Best-effort: short timeout, no exceptions, in-process bounded cache keyed by
@@ -58,14 +57,14 @@ def find_novelupdates_url(title: str) -> Optional[str]:
     return _cached_lookup(title)
 
 
-def _lookup(title: str) -> Optional[str]:
+def _lookup(title: str) -> str | None:
     html = _fetch(title)
     if not html:
         return None
     return _match(html, normalize_title(title))
 
 
-def _fetch(title: str) -> Optional[str]:
+def _fetch(title: str) -> str | None:
     try:
         from curl_cffi import requests as cffi
     except Exception:
@@ -100,7 +99,7 @@ def _fetch(title: str) -> Optional[str]:
     return response.text
 
 
-def _match(html: str, key: str) -> Optional[str]:
+def _match(html: str, key: str) -> str | None:
     try:
         from bs4 import BeautifulSoup
 

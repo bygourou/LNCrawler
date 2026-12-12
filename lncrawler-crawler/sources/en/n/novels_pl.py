@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novels.pl — novel and audiobook site (Polish interface, English-language web novels).
 
 Protection: an Anubis proof-of-work challenge. Plain requests get the challenge
@@ -17,7 +16,7 @@ No JSON API: everything is server-rendered HTML.
 import logging
 import re
 import time
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
 from urllib.parse import quote_plus, urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -45,8 +44,8 @@ def _ensure_site(soup: BeautifulSoup) -> None:
         raise FallbackToBrowser("Anubis challenge or unexpected page")
 
 
-def _novel_links(soup: BeautifulSoup, base: str) -> List[SearchResult]:
-    results: List[SearchResult] = []
+def _novel_links(soup: BeautifulSoup, base: str) -> list[SearchResult]:
+    results: list[SearchResult] = []
     seen = set()
     novel_anchors = [
         a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(a["href"])
@@ -70,7 +69,7 @@ def _novel_links(soup: BeautifulSoup, base: str) -> List[SearchResult]:
     return results
 
 
-def _labelled_block(soup: BeautifulSoup, label: str) -> Optional[Tag]:
+def _labelled_block(soup: BeautifulSoup, label: str) -> Tag | None:
     """Return the container holding a '<h4><strong>Label:</strong></h4>' row."""
     strong = soup.find("strong", string=re.compile(r"^\s*" + re.escape(label) + r":"))
     if not isinstance(strong, Tag):
@@ -79,8 +78,8 @@ def _labelled_block(soup: BeautifulSoup, label: str) -> Optional[Tag]:
     return h4.parent if isinstance(h4, Tag) and h4.parent else None
 
 
-def _dedupe(values: List[str]) -> List[str]:
-    out: List[str] = []
+def _dedupe(values: list[str]) -> list[str]:
+    out: list[str] = []
     for v in values:
         v = v.strip()
         if v and v not in out:
@@ -177,9 +176,7 @@ def _info_scope(soup: BeautifulSoup) -> Tag:
     return panel if isinstance(panel, Tag) else soup
 
 
-def _chapter_rows(
-    soup: BeautifulSoup, base: str
-) -> List[Tuple[Optional[int], str, str]]:
+def _chapter_rows(soup: BeautifulSoup, base: str) -> list[tuple[int | None, str, str]]:
     rows = []
     for tr in soup.select("table.listing tr[id^='c_']"):
         a = tr.find("a", href=True)
@@ -209,12 +206,12 @@ class NovelsPlCrawler(BasicBrowserTemplate):
     language = "en"  # Polish UI, but the catalogue and chapter text are English
     has_mtl = False
 
-    _novel_index: Optional[List[SearchResult]] = None
+    _novel_index: list[SearchResult] | None = None
 
     # -- helpers ------------------------------------------------------- #
 
     def _browser_soup(
-        self, url: str, ready: Optional[Callable[[BeautifulSoup], bool]] = None
+        self, url: str, ready: Callable[[BeautifulSoup], bool] | None = None
     ) -> BeautifulSoup:
         self.visit(url)
         # The Anubis proof-of-work runs in JS and reloads the real page after
@@ -241,22 +238,22 @@ class NovelsPlCrawler(BasicBrowserTemplate):
 
     # -- search -------------------------------------------------------- #
 
-    def search_novel_in_soup(self, query: str) -> List[SearchResult]:
+    def search_novel_in_soup(self, query: str) -> list[SearchResult]:
         soup = self._soup_fetch(f"{_SITE}?search={quote_plus(query)}")
         return _novel_links(soup, _SITE)
 
-    def search_novel_in_browser(self, query: str) -> List[SearchResult]:
+    def search_novel_in_browser(self, query: str) -> list[SearchResult]:
         soup = self._browser_soup(f"{_SITE}?search={quote_plus(query)}")
         return _novel_links(soup, _SITE)
 
     # -- browse -------------------------------------------------------- #
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         if self._novel_index is None:
             self._novel_index = self._load_novel_index()
         return self._novel_index[offset : offset + limit]
 
-    def _load_novel_index(self) -> List[SearchResult]:
+    def _load_novel_index(self) -> list[SearchResult]:
         try:
             items = _novel_links(self._soup_fetch(_LIST_URL), _SITE)
             if items:

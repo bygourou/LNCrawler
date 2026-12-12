@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """charvi-novel.blogspot.com (Charvi Novel): English BL/GL web novels, Blogger.
 
 One label per novel: a label is a novel when a post is titled with it (its info
@@ -37,7 +36,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
     language = "en"
     locked_re = re.compile(
         r"set to be released|Get instant access to all chapters|This chapter is locked",
-        re.I,
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
@@ -109,7 +108,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
         """The template's body without a leading heading that repeats the title."""
         soup = self.make_soup(super().download_chapter_body(chapter))
         core = re.sub(r"\s*\(.*\)$", "", chapter.title.strip())
-        heading = re.compile(rf"^{re.escape(core)}\s*(?:[:\-–—]|$)", re.I)
+        heading = re.compile(rf"^{re.escape(core)}\s*(?:[:\-–—]|$)", re.IGNORECASE)
         first = next((s for s in soup.find_all(string=True) if s.strip()), None)
         if first is not None and heading.match(first.strip()):
             p = first.find_parent("p")

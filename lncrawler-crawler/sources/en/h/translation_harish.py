@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Translation Harish (translation.harish.id) — fan translations of web novels.
 
 Custom PHP site with server-rendered HTML:
@@ -14,7 +13,6 @@ search endpoint, so search filters the home-page catalog by title.
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import Tag
 
@@ -36,13 +34,13 @@ class TranslationHarishCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog: Optional[List[SearchResult]] = None
+        self._catalog: list[SearchResult] | None = None
 
-    def _load_catalog(self) -> List[SearchResult]:
+    def _load_catalog(self) -> list[SearchResult]:
         if self._catalog is not None:
             return self._catalog
         soup = self.get_soup(_BASE)
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for link in soup.select('h4 a[href^="/webnovel/"]'):
             href = link.get("href") or ""
@@ -80,7 +78,7 @@ class TranslationHarishCrawler(Crawler):
         self._catalog = results
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = [w for w in re.split(r"\s+", query.lower()) if w]
         if not words:
             return []
@@ -90,7 +88,7 @@ class TranslationHarishCrawler(Crawler):
             if all(w in item.title.lower() for w in words)
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         if limit <= 0:
             return []
         return self._load_catalog()[offset : offset + limit]
@@ -104,7 +102,7 @@ class TranslationHarishCrawler(Crawler):
             raise ValueError(f"Novel page has no title: {self.novel_url!r}")
         self.novel_title = _clean(title.get_text(" "))
 
-        alt: List[str] = []
+        alt: list[str] = []
         publisher = None
         author = ""
         for label in soup.find_all("div", class_="h6"):
@@ -152,7 +150,7 @@ class TranslationHarishCrawler(Crawler):
         rows = soup.select("#chapterList .chapter-item")
         locked = 0
         stray = 0
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         seen_urls = set()
         for row in reversed(rows):  # site lists newest first
             link = row.find("a", href=True)

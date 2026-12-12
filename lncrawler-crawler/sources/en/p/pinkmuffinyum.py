@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """pinkmuffinyum.wordpress.com: WordPress.com blog of an English translation group (romance web novels).
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category: browse
@@ -9,7 +8,6 @@ Image-only chapters are kept. The repost reminder, the Ko-fi shop note, the
 """
 
 import re
-from typing import Optional
 from urllib.parse import quote, unquote, urlparse
 
 from lncrawl.models import SearchResult
@@ -17,21 +15,23 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 _SITE = "pinkmuffinyum.wordpress.com"
 # Categories that are not novels.
-_NON_NOVEL = re.compile(r"^(announcements?\W*|all|random|uncategorized)$", re.I)
+_NON_NOVEL = re.compile(
+    r"^(announcements?\W*|all|random|uncategorized)$", re.IGNORECASE
+)
 # Posts that are not chapters (translator notes, announcements).
-_NON_CHAPTER = re.compile(r"\b(tl notes?|reference|announcements?)\b", re.I)
+_NON_CHAPTER = re.compile(r"\b(tl notes?|reference|announcements?)\b", re.IGNORECASE)
 # Chapter body is cut at the first of these (the repost reminder, the Ko-fi shop note, the credits and the nav line).
 # Paragraphs dropped from a body: the repost and translator watermarks, the swipe marker and the nav line.
 _DROP = re.compile(
     r"^please do not repost\b|^((Previous|Last)\s*\|\s*)?TOC\s*\|\s*Next$"
     r"|^~?\s*(pls read only at pink muffin tl|swipe to read)\.?\s*~?$",
-    re.I,
+    re.IGNORECASE,
 )
 # Title of a post filed under "All" only: "<novel title> Chapter N" (or "Episode N").
-_LABEL = re.compile(r"^(.*?)\s+(?:chapter|episode|ch\.?)\s*\d+.*$", re.I)
+_LABEL = re.compile(r"^(.*?)\s+(?:chapter|episode|ch\.?)\s*\d+.*$", re.IGNORECASE)
 _BODY_END = re.compile(
     r"reminder:\s*pls do not repost|kofi shop|\bLast\s*\|\s*TOC\s*\|\s*Next\b|\bCreds?:",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -71,7 +71,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
         # Query part set by _posts() for the query it is running.
         return self._term
 
-    def _all_slug(self) -> Optional[str]:
+    def _all_slug(self) -> str | None:
         for c in self._categories():
             if (c.get("name") or "").strip().lower() == "all":
                 return unquote(c["slug"])
@@ -106,7 +106,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
-    def _url_slug(self) -> Optional[str]:
+    def _url_slug(self) -> str | None:
         """Category slug of the novel URL (category/<slug>/), decoded; None for other URLs."""
         segs = [
             s

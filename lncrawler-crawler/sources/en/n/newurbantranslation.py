@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """New Urban Translation: a Blogger blog of web-novel translations.
 
 - Catalog: the full post feed, read once by ``warm_catalog`` and cached on disk for
@@ -22,7 +21,6 @@ from collections import Counter
 from datetime import timedelta
 from difflib import SequenceMatcher
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote, unquote, urlparse
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -40,23 +38,23 @@ _CATALOG_TTL = timedelta(hours=12)
 _CHAPTER_RE = re.compile(
     r"^[\s#*_\"'“”‘’]*([A-Za-z0-9][A-Za-z0-9?]{1,19})[\s#*_:\-–—]*"
     r"(?:chapter|chap\.?|ch\.?|episode)\b[\s*#_:.\-–—]*(\d+(?:\.\d+)?)?",
-    re.I,
+    re.IGNORECASE,
 )
 _NOT_A_CODE = {"chapter", "chap", "ch", "episode", "part", "volume", "bonus", "extra"}
 #: a machine-translation disclosure in the translator's note
 _MTL_RE = re.compile(
     r"\bthis is (?:mtl|machine translat\w*)\b"
     r"|\bmachine translation with (?:post-?)?editing\b",
-    re.I,
+    re.IGNORECASE,
 )
 _PAGE_LINK_RE = re.compile(r"href=[\"']([^\"']+/\d{4}/\d{2}/[^\"'#?]+\.html)")
 #: "Title: ..." / "Author: ..." style lines on a novel's static page
 _LABEL_LINE_RE = re.compile(
     r"^\s*(title|authors?|status|synopsis|summary|introduction|genres?|updated|"
     r"last updated|latest|word count)\s*:\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
-_CHAPTER_LINE_RE = re.compile(r"^\s*(?:chapter|chap\.?|ch\.?|episode)\b", re.I)
+_CHAPTER_LINE_RE = re.compile(r"^\s*(?:chapter|chap\.?|ch\.?|episode)\b", re.IGNORECASE)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -68,7 +66,7 @@ _NAV_MAX_LEN = 14
 _PERMALINK_PATH_RE = re.compile(r"/\d{4}/\d{2}/[^/]+\.html$")
 
 
-def _alt_link(entry: dict) -> Optional[str]:
+def _alt_link(entry: dict) -> str | None:
     return next(
         (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"),
         None,
@@ -95,8 +93,8 @@ def _is_nav_link(a) -> bool:
 def _page_fields(page: dict, soup) -> dict:
     """title, author, status, synopsis from a static page's labelled lines."""
     out = {"title": "", "author": "", "status": "", "synopsis": ""}
-    syn: List[str] = []
-    after: List[str] = []  # unlabelled lines after the labels, before the chapter list
+    syn: list[str] = []
+    after: list[str] = []  # unlabelled lines after the labels, before the chapter list
     in_synopsis = in_block = False
     for raw in soup.get_text("\n", strip=True).split("\n"):
         line = " ".join(raw.split())
@@ -136,7 +134,7 @@ class NewUrbanTranslationCrawler(Crawler):
     language = "en"
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content"
     locked_re = re.compile(
-        r"Get instant access to all chapters|This chapter is locked", re.I
+        r"Get instant access to all chapters|This chapter is locked", re.IGNORECASE
     )
 
     def initialize(self) -> None:
@@ -144,9 +142,9 @@ class NewUrbanTranslationCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _feed(self, path: str) -> List[dict]:
+    def _feed(self, path: str) -> list[dict]:
         """Every entry of a Blogger feed, paged by ``start-index``."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -167,9 +165,9 @@ class NewUrbanTranslationCrawler(Crawler):
             )
         return entries
 
-    def _page_meta(self, path_key: Dict[str, str]) -> Dict[str, dict]:
+    def _page_meta(self, path_key: dict[str, str]) -> dict[str, dict]:
         """{code: static-page fields}; a page belongs to the code its links point to."""
-        meta: Dict[str, dict] = {}
+        meta: dict[str, dict] = {}
         for page in self._feed("feeds/pages/default?alt=json"):
             html = page.get("content", {}).get("$t", "") or ""
             found = Counter(
@@ -184,9 +182,9 @@ class NewUrbanTranslationCrawler(Crawler):
                 meta[code] = _page_fields(page, self.make_soup(html))
         return meta
 
-    def _build_catalog(self) -> List[dict]:
-        groups: Dict[str, dict] = {}
-        path_key: Dict[str, str] = {}
+    def _build_catalog(self) -> list[dict]:
+        groups: dict[str, dict] = {}
+        path_key: dict[str, str] = {}
         for e in self._feed("feeds/posts/default?alt=json"):
             title = (e.get("title", {}).get("$t", "") or "").strip()
             link = _alt_link(e)
@@ -225,7 +223,7 @@ class NewUrbanTranslationCrawler(Crawler):
         logger.info("Catalog: %d novels, %d with a static page", len(novels), len(meta))
         return novels
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "newurbantranslation_novels",
             self._build_catalog,
@@ -240,7 +238,7 @@ class NewUrbanTranslationCrawler(Crawler):
     def _novel_url(self, key: str) -> str:
         return f"{self.home_url}search?q={quote(key, safe='')}"
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = (query or "").lower().split()
         results = []
         for n in self._catalog():
@@ -251,7 +249,7 @@ class NewUrbanTranslationCrawler(Crawler):
                 )
         return results[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=n["title"], url=self._novel_url(n["key"]))
             for n in self._catalog()[offset : offset + limit]
@@ -279,7 +277,10 @@ class NewUrbanTranslationCrawler(Crawler):
                 continue
             seen.add(p["u"])
             heading = re.sub(
-                rf"^[\s#*_]*{re.escape(key)}[\s#*_:\-–—]*", "", p["t"], flags=re.I
+                rf"^[\s#*_]*{re.escape(key)}[\s#*_:\-–—]*",
+                "",
+                p["t"],
+                flags=re.IGNORECASE,
             ).strip(" *#_")
             heading = re.sub(r"\s+", " ", heading) or (
                 f"Chapter {float(p['n']):g}" if p["n"] else p["t"]

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """American Faux (americanfaux.com) - WordPress, REST API.
 
 Each novel is a WP category; its posts are the chapters. Umbrella categories
@@ -12,7 +11,6 @@ or are not translations and are not listed.
 import re
 from functools import cached_property
 from html import unescape
-from typing import List
 
 from lncrawl.models import SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -65,7 +63,7 @@ class AmericanFauxCrawler(WPCategoryTemplate):
                 p.decompose()
         return self.cleaner.extract_contents(soup.body)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower().strip()
         cats = [
             c
@@ -74,13 +72,13 @@ class AmericanFauxCrawler(WPCategoryTemplate):
         ]
         return [self._cat_result(c) for c in cats][:50]
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         return list(self._novel_categories)
 
     @cached_property
-    def _novel_categories(self) -> List[dict]:
+    def _novel_categories(self) -> list[dict]:
         # Fetch the full category tree once per run, then keep only leaf novels under a group root.
-        all_cats: List[dict] = []
+        all_cats: list[dict] = []
         for page in range(1, 10):
             data = self.get_json(
                 f"{self.api}categories?per_page=100&page={page}&hide_empty=true"

@@ -7,7 +7,8 @@ names, not on CSS selectors.
 """
 
 import re
-from typing import Callable, Optional, Pattern, Union
+from collections.abc import Callable
+from re import Pattern
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
@@ -37,9 +38,9 @@ def drop_blocks(body: str, drop: Callable[[str, Tag], bool]) -> str:
 
 def drop_matching(
     body: str,
-    pattern: Union[str, Pattern],
+    pattern: str | Pattern,
     flags: int = 0,
-    max_length: Optional[int] = None,
+    max_length: int | None = None,
 ) -> str:
     """Remove top-level elements whose text matches ``pattern`` (re.search).
 
@@ -58,7 +59,7 @@ def drop_matching(
 
 def sub_text(
     body: str,
-    pattern: Union[str, Pattern],
+    pattern: str | Pattern,
     repl,
     flags: int = 0,
     drop_empty: bool = True,

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """VOID BLUE (voidblue.com) — English translations by the Void Blue and Voyager groups.
 
 Fictioneer theme. The novel list is the home page (``/page/N/``); only the
@@ -15,7 +14,9 @@ from bs4 import BeautifulSoup
 
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
-_AUTHOR_LINE = re.compile(r"^\s*(?:Original\s+)?Author\s*[:：]", re.I | re.M)
+_AUTHOR_LINE = re.compile(
+    r"^\s*(?:Original\s+)?Author\s*[:：]", re.IGNORECASE | re.MULTILINE
+)
 _LOCK_BADGE = re.compile(r"\s*🔒\s*")
 
 

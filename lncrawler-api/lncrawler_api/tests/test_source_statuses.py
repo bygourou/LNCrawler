@@ -16,9 +16,9 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.constants import SOURCES_DIR  # noqa: E402
-from lncrawl.core.statuses import COMMON_STATUSES, parse_status  # noqa: E402
-from lncrawl.models import NovelStatus  # noqa: E402
+from lncrawl.constants import SOURCES_DIR
+from lncrawl.core.statuses import COMMON_STATUSES, parse_status
+from lncrawl.models import NovelStatus
 
 
 def _value(node):

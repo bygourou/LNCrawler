@@ -16,18 +16,11 @@ the folder moves together.
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Optional
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from ..db_locks import lock_pks
-from ..models.sources_models import refresh_adult_for_tags
-from ..utils.slug import slugify
-from ..utils.tag_utils import normalize_tag
-from .folder_guard import locked_move
-from .manual_merge import pair_candidate, record_manual_merge, record_manual_rename
-from .novel_naming import refresh_naming
 from ..models import (
     Candidate,
     Comment,
@@ -43,6 +36,12 @@ from ..models import (
     Tag,
     TagAlias,
 )
+from ..models.sources_models import refresh_adult_for_tags
+from ..utils.slug import slugify
+from ..utils.tag_utils import normalize_tag
+from .folder_guard import locked_move
+from .manual_merge import pair_candidate, record_manual_merge, record_manual_rename
+from .novel_naming import refresh_naming
 from .novel_operations import (
     FileOperationError,
     dedupe_source,
@@ -64,7 +63,7 @@ class MergeError(Exception):
 class SourceMergePlan:
     source: NovelFromSource
     action: str  # 'move' | 'dedupe'
-    winner: Optional[NovelFromSource] = None
+    winner: NovelFromSource | None = None
     reason: str = ""
 
 
@@ -146,8 +145,7 @@ def _novel_completeness(novel):
     for source in novel.sources.all():
         complete = source_completeness(source)
         candidate = (complete[0], complete[1])
-        if candidate > best:
-            best = candidate
+        best = max(best, candidate)
     return best
 
 

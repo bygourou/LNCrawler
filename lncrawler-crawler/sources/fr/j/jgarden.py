@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """j-garden.fr — French fan translations (WordPress, Blocksy/Elementor).
 
 Each light novel series is a WordPress category (``/category/<slug>/``); its
@@ -14,7 +13,6 @@ Meta categories (Actualité, Non classé) are skipped.
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -47,11 +45,11 @@ BLURB_END_RE = re.compile(
 )
 
 
-def _words(slug: str) -> List[str]:
+def _words(slug: str) -> list[str]:
     return [w for w in slug.lower().split("-") if w]
 
 
-def match_page_slug(cat_slug: str, page_slugs: List[str]) -> Optional[str]:
+def match_page_slug(cat_slug: str, page_slugs: list[str]) -> str | None:
     """Series page of a category, found from the page slugs.
 
     Candidates are ranked in tiers, and the best tier wins if it has one best
@@ -75,7 +73,7 @@ def match_page_slug(cat_slug: str, page_slugs: List[str]) -> Optional[str]:
     n = len(cat_words)
     joined = "".join(cat_words)
 
-    scored: List[Tuple[Tuple[int, int], str]] = []
+    scored: list[tuple[tuple[int, int], str]] = []
     for page in page_slugs:
         words = _words(page)
         if not words:
@@ -99,14 +97,14 @@ def match_page_slug(cat_slug: str, page_slugs: List[str]) -> Optional[str]:
     return winners[0] if len(winners) == 1 else None
 
 
-def _blurb(lines: List[str]) -> str:
+def _blurb(lines: list[str]) -> str:
     """Blurb under the "Adaptation Anime" value, before the cover links / TOC."""
     for i, line in enumerate(lines):
         if line.startswith("Adaptation Anime"):
             rest = lines[i + 1 :]
             if rest and len(rest[0]) < 40:  # the value line: "Oui", "Oui en 2018"
                 rest = rest[1:]
-            blurb: List[str] = []
+            blurb: list[str] = []
             for text in rest:
                 if BLURB_END_RE.match(text):
                     break
@@ -122,21 +120,21 @@ class JgardenCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._page_slug_cache: Optional[List[str]] = None
+        self._page_slug_cache: list[str] | None = None
 
     # -- helpers ------------------------------------------------------- #
 
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}category/{slug}/"
 
-    def _api(self, path: str, **params) -> Dict:
+    def _api(self, path: str, **params) -> dict:
         query = "&".join(f"{k}={quote_plus(str(v))}" for k, v in params.items())
         return self.get_json(f"{self.home_url}wp-json/wp/v2/{path}?{query}")
 
-    def _series_page_slugs(self) -> List[str]:
+    def _series_page_slugs(self) -> list[str]:
         """Slugs of all pages, fetched once per crawler."""
         if self._page_slug_cache is None:
-            slugs: List[str] = []
+            slugs: list[str] = []
             page = 1
             while True:
                 resp = self.get_response(
@@ -157,7 +155,7 @@ class JgardenCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         cats = self._api(
             "categories", search=query, per_page=50, _fields="name,slug,count"
         )
@@ -170,8 +168,8 @@ class JgardenCrawler(Crawler):
             if c.get("count", 0) > 0 and c.get("slug") not in META_CATEGORIES
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         resp = self.get_response(
             f"{self.home_url}wp-json/wp/v2/categories"
             "?per_page=100&orderby=count&order=desc&_fields=name,slug,count"
@@ -211,7 +209,7 @@ class JgardenCrawler(Crawler):
             logger.info("No series page found for category '%s'", cat["slug"])
 
         # Chapters: posts of the category, oldest first.
-        posts: List[dict] = []
+        posts: list[dict] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -228,8 +226,8 @@ class JgardenCrawler(Crawler):
         # Volume numbers can be decimal ("T6,5"): each distinct number is its
         # own volume, ordered by value. Posts without a marker stay in the
         # current volume, as before.
-        entries: List[Tuple[float, str, str]] = []  # (volume number, title, url)
-        labels: Dict[float, str] = {}
+        entries: list[tuple[float, str, str]] = []  # (volume number, title, url)
+        labels: dict[float, str] = {}
         vol_key, vol_label = 1.0, "1"
         seen_urls = set()
         for post in posts:

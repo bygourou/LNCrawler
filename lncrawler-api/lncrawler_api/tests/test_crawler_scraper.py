@@ -8,8 +8,8 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import taskman  # noqa: E402
-from lncrawl.core.scraper import Scraper, _header_url  # noqa: E402
+from lncrawl.core import taskman
+from lncrawl.core.scraper import Scraper, _header_url
 
 
 class HeaderUrlTests(SimpleTestCase):

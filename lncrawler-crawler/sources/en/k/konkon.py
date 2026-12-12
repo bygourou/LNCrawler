@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Konkon (konkon.ink): Nuxt SSR front end over a Laravel JSON API, English web novels.
 
 - Novel: /read/<slug> is server rendered. Its __NUXT_DATA__ payload (devalue format)
@@ -19,7 +18,7 @@ import base64
 import json
 import logging
 import re
-from typing import Any, List, Optional
+from typing import Any
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -30,9 +29,13 @@ logger = logging.getLogger(__name__)
 
 _SITE = "https://konkon.ink"
 _API = "https://api-k.konkon.ink"
-_NUXT_DATA = re.compile(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', re.S)
+_NUXT_DATA = re.compile(
+    r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', re.DOTALL
+)
 _CHAPTER_ID = re.compile(r"/read/chapter/(\d+)")
-_EMPTY_P = re.compile(r"<p\b[^>]*>(?:\s|&nbsp;|<br\s*/?>|</?span[^>]*>)*</p>", re.I)
+_EMPTY_P = re.compile(
+    r"<p\b[^>]*>(?:\s|&nbsp;|<br\s*/?>|</?span[^>]*>)*</p>", re.IGNORECASE
+)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -49,7 +52,7 @@ def _nuxt_payload(html: str) -> Any:
     return devalue_loads(json.loads(match.group(1)))
 
 
-def _find_dicts(node: Any, pred, acc: List[dict]) -> List[dict]:
+def _find_dicts(node: Any, pred, acc: list[dict]) -> list[dict]:
     if isinstance(node, dict):
         if pred(node):
             acc.append(node)
@@ -61,15 +64,15 @@ def _find_dicts(node: Any, pred, acc: List[dict]) -> List[dict]:
     return acc
 
 
-def _cover_url(key: Optional[str]) -> Optional[str]:
+def _cover_url(key: str | None) -> str | None:
     if not key:
         return None
     token = base64.b64encode(key.encode("utf-8")).decode("ascii")
     return f"{_API}/api/media/k/{token}"
 
 
-def _names(items: Any) -> List[str]:
-    out: List[str] = []
+def _names(items: Any) -> list[str]:
+    out: list[str] = []
     for item in items or []:
         if isinstance(item, dict) and item.get("name"):
             out.append(str(item["name"]).strip())
@@ -89,16 +92,16 @@ class KonkonCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: Optional[List[dict]] = None
+        self._catalog_cache: list[dict] | None = None
 
-    def _api(self, path: str, params: Optional[dict] = None) -> Any:
+    def _api(self, path: str, params: dict | None = None) -> Any:
         return self.get_json(
             f"{_API}{path}",
             headers={"Accept": "application/json", "Referer": f"{_SITE}/"},
             params=params,
         )
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         if self._catalog_cache is None:
             data = self._api("/api/public/novels", params={"limit": 80}) or {}
             items = data.get("data") if isinstance(data, dict) else data
@@ -117,11 +120,11 @@ class KonkonCrawler(Crawler):
             ),
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip()
         if not q:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for page in range(1, _MAX_SEARCH_PAGES + 1):
             data = self._api("/api/public/search", params={"q": q, "page": page}) or {}
             items = data.get("results") or []
@@ -131,7 +134,7 @@ class KonkonCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         ranked = sorted(
             self._catalog(), key=lambda n: _as_int(n.get("total_views")), reverse=True
         )

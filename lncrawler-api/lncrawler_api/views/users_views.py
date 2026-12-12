@@ -1,9 +1,7 @@
+import math
+import uuid
+
 from django.contrib.auth import get_user_model
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework import status
-from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction
 from django.db.models import (
     Case,
@@ -16,19 +14,21 @@ from django.db.models import (
     Subquery,
     When,
 )
-
-import math
-import uuid
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from ..languages import parse_languages
+from ..models.novels_models import Novel, NovelRating, NovelSimilarity
+from ..models.sources_models import NovelFromSource
 from ..models.users_models import (
     LibraryFolder,
     NovelBookmark,
     ReaderSettingsSlot,
     ReadingHistory,
 )
-from ..models.novels_models import Novel, NovelRating, NovelSimilarity
-from ..models.sources_models import NovelFromSource
 from ..serializers.novels_serializers import NovelSerializer
 from ..serializers.reading_history_serializers import ReadingHistorySerializer
 from ..serializers.users_serializers import (

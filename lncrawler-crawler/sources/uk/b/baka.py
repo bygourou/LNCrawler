@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """baka.in.ua — Ukrainian fan translations and original prose (Rails SSR).
 
 Everything needed is server-rendered, so the native backend is enough:
@@ -19,7 +18,6 @@ so chapters are read from the HTML reader instead.
 import json
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import urlencode, urlparse
 
 from bs4 import Tag
@@ -60,8 +58,8 @@ class BakaCrawler(Crawler):
                 return data
         return {}
 
-    def _cards(self, container) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _cards(self, container) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for a in container.select('a[href^="/fictions/"]'):
             href = a.get("href") or ""
@@ -84,7 +82,7 @@ class BakaCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -92,8 +90,8 @@ class BakaCrawler(Crawler):
         frame = soup.select_one("#fictions-section") or soup
         return self._cards(frame)[:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = max(1, offset // 4 + 1)
         while len(results) < offset + limit and page <= 500:
@@ -264,7 +262,7 @@ class BakaCrawler(Crawler):
                 )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
 
-    def _parse_rows(self, container) -> List[tuple]:
+    def _parse_rows(self, container) -> list[tuple]:
         rows = []
         for li in container.select("li"):
             link = li.select_one('a[href^="/chapters/"]')
@@ -279,7 +277,7 @@ class BakaCrawler(Crawler):
             rows.append((self.absolute_url(link.get("href") or ""), title or "Chapter"))
         return rows
 
-    def _inline_chapters(self, soup) -> List[tuple]:
+    def _inline_chapters(self, soup) -> list[tuple]:
         rows = []
         seen = set()
         for link in soup.select('a[href^="/chapters/"]'):
@@ -296,7 +294,7 @@ class BakaCrawler(Crawler):
             rows.append((self.absolute_url(href), title or "Chapter"))
         return rows
 
-    def _section_chapters(self, slug: str, key: str) -> List[tuple]:
+    def _section_chapters(self, slug: str, key: str) -> list[tuple]:
         url = (
             f"{self.home_url}fictions/{slug}/chapter_section"
             f"?{urlencode({'order': 'asc', 'section': key, 'offset': 0, 'limit': 'all'})}"
@@ -312,7 +310,7 @@ class BakaCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
-        body: Optional[Tag] = soup.select_one("#user-content")
+        body: Tag | None = soup.select_one("#user-content")
         if not isinstance(body, Tag):
             body = soup.select_one("article .prose")
         if not isinstance(body, Tag):

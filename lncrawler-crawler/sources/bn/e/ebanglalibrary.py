@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """eBanglalibrary (ebanglalibrary.com) — free Bengali books read online.
 
 WordPress + LearnDash. A book page ``/books/<slug>/`` exposes the cover
@@ -11,10 +10,9 @@ the real HTML. Search is ``/?s=<query>`` and browse is ``/books/``.
 
 import logging
 import re
-from typing import List
+from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
-from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult
@@ -38,8 +36,8 @@ class EBanglaLibraryCrawler(Crawler):
         tag = soup.select_one(f'meta[property="{name}"]')
         return (tag.get("content") or "").strip() if tag else ""
 
-    def _book_results(self, soup: BeautifulSoup, limit: int = 10) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _book_results(self, soup: BeautifulSoup, limit: int = 10) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/books/"]'):
             url = a["href"]
@@ -149,12 +147,12 @@ class EBanglaLibraryCrawler(Crawler):
             return ""
         return self.cleaner.extract_contents(body)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote(query)}")
         return self._book_results(soup)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 100:

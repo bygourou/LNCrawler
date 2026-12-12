@@ -27,13 +27,13 @@ from ..services.record import read_record
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import app as core_app  # noqa: E402
-from lncrawl.core import downloader, novel_info  # noqa: E402
-from lncrawl.core.app import App  # noqa: E402
-from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.core.keys import chapter_key  # noqa: E402
-from lncrawl.models import Chapter  # noqa: E402
-from lncrawl.utils.words import count_words  # noqa: E402
+from lncrawl.core import app as core_app
+from lncrawl.core import downloader, novel_info
+from lncrawl.core.app import App
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.keys import chapter_key
+from lncrawl.models import Chapter
+from lncrawl.utils.words import count_words
 
 HAS_7Z = shutil.which("7z") is not None
 SITE = "https://stub.invalid"

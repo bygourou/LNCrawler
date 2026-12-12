@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Akatsuki (暁 〜小説投稿サイト〜, www.akatsuki-novels.com) - Japanese.
 
 Server-rendered UTF-8 HTML, no login needed for the pages sampled. Search is the
@@ -15,7 +14,6 @@ Chapter body: the concatenated ``div.body-novel`` blocks of
 import html
 import logging
 import re
-from typing import List, Optional, Tuple
 
 from bs4 import Tag
 
@@ -43,7 +41,7 @@ def _html_to_paragraphs(raw: str) -> str:
     return "\n".join(f"<p>{html.escape(line)}</p>" for line in lines if line)
 
 
-def _block_lines(block: Tag) -> List[str]:
+def _block_lines(block: Tag) -> list[str]:
     for br in block.find_all("br"):
         br.replace_with("\n")
     # Keep bold headings such as 前書き / 後書き using private markers.
@@ -70,8 +68,8 @@ class AkatsukiCrawler(Crawler):
 
     # -- search ---------------------------------------------------------- #
 
-    def _search_results(self, soup) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _search_results(self, soup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a.novel-title[href*="/stories/index/novel_id~"]'):
             match = _NOVEL_ID_RE.search(a.get("href", ""))
@@ -92,7 +90,7 @@ class AkatsukiCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         keyword = " ".join(query.split())
         if not keyword:
             return []
@@ -118,9 +116,9 @@ class AkatsukiCrawler(Crawler):
 
     # -- browse ---------------------------------------------------------- #
 
-    def _listing(self, url: str) -> List[SearchResult]:
+    def _listing(self, url: str) -> list[SearchResult]:
         soup = self.get_soup(url)
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/stories/index/novel_id~"]'):
             match = _NOVEL_ID_RE.search(a.get("href", ""))
@@ -138,7 +136,7 @@ class AkatsukiCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         pages = [f"{SITE}/novels/ranking"]
         for number in range(1, MAX_PAGES + 1):
             if number == 1:
@@ -146,7 +144,7 @@ class AkatsukiCrawler(Crawler):
             else:
                 pages.append(f"{SITE}/novels/index/page~{number}")
 
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for url in pages:
             if len(results) >= offset + limit:
@@ -162,14 +160,14 @@ class AkatsukiCrawler(Crawler):
     # -- novel info ------------------------------------------------------ #
 
     @staticmethod
-    def _novel_id(url: str) -> Optional[str]:
+    def _novel_id(url: str) -> str | None:
         match = _NOVEL_ID_RE.search(url or "") or re.search(
             r"/novels/view/(\d+)", url or ""
         )
         return match.group(1) if match else None
 
     @staticmethod
-    def _field(soup, label: str) -> Optional[Tag]:
+    def _field(soup, label: str) -> Tag | None:
         # Two layouts exist: label and value side by side (th + td in one row),
         # or a full-width header row (th colspan=2) with the value in the next row.
         for th in soup.select("th"):
@@ -203,7 +201,7 @@ class AkatsukiCrawler(Crawler):
         if synopsis is not None:
             self.novel_synopsis = _html_to_paragraphs(synopsis.decode_contents())
 
-        tags: List[str] = []
+        tags: list[str] = []
         original = self._field(view, "原作")
         if original is not None:
             tags.append(original.get_text(" ", strip=True))
@@ -235,8 +233,8 @@ class AkatsukiCrawler(Crawler):
                 )
             )
 
-    def _toc_stories(self, novel_id: str) -> List[Tuple[str, str]]:
-        stories: List[Tuple[str, str]] = []
+    def _toc_stories(self, novel_id: str) -> list[tuple[str, str]]:
+        stories: list[tuple[str, str]] = []
         seen = set()
         for number in range(1, MAX_PAGES + 1):
             url = f"{SITE}/stories/index/novel_id~{novel_id}"
@@ -261,7 +259,7 @@ class AkatsukiCrawler(Crawler):
         soup = self.get_soup(chapter.url)
         for junk in soup.select(_JUNK):
             junk.decompose()
-        lines: List[str] = []
+        lines: list[str] = []
         for block in soup.select("div.body-novel"):
             lines.extend(_block_lines(block))
         return "\n".join(lines)

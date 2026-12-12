@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """WeTruyen (wetruyen.com) - Vietnamese web novel reader (TruyenFull family).
 
 Server-rendered HTML, no Cloudflare challenge on content pages, no login.
@@ -10,7 +9,6 @@ per page (``<novel>/trang-N/#chapter-list``). Chapter text lives in
 import logging
 import re
 import unicodedata
-from typing import List
 from urllib.parse import quote_plus
 
 from bs4 import Comment, NavigableString, Tag
@@ -49,7 +47,7 @@ class WeTruyenCrawler(Crawler):
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}tim-kiem/?tukhoa={quote_plus(query)}")
         results = []
         for row in soup.select("div.list-truyen div.row[itemscope]"):
@@ -66,7 +64,7 @@ class WeTruyenCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = []
         page = 1
         while len(results) < offset + limit:

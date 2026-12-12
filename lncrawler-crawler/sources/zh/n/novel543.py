@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """稷下書院 (novel543.com) — Traditional Chinese web novels, mostly original work.
 
 - Novel page ``/<id>/``: title, author, cover, synopsis, category, update date.
@@ -26,7 +25,6 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
 from bs4 import Tag
@@ -63,13 +61,13 @@ class Novel543Crawler(Crawler):
         return self.make_soup(resp)
 
     @staticmethod
-    def _novel_id(url: str) -> Optional[str]:
+    def _novel_id(url: str) -> str | None:
         m = _NOVEL_ID.search(urlparse(url).path)
         return m.group(1) if m else None
 
     @staticmethod
-    def _cards(soup: Tag) -> List[Dict]:
-        out: List[Dict] = []
+    def _cards(soup: Tag) -> list[dict]:
+        out: list[dict] = []
         for li in soup.select("li.media"):
             a = li.select_one("h3 a[href]")
             if not isinstance(a, Tag):
@@ -103,7 +101,7 @@ class Novel543Crawler(Crawler):
         # a Cloudflare layer and bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _catalog(self, build: bool = False) -> List[Dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "novel543_listings",
             self._download_catalog,
@@ -112,12 +110,12 @@ class Novel543Crawler(Crawler):
             build=build,
         )
 
-    def _download_catalog(self) -> List[Dict]:
+    def _download_catalog(self) -> list[dict]:
         """Walk the ongoing and completed listings, one page at a time.
 
         Raises on a challenge page so a partial catalog is never cached.
         """
-        entries: Dict[str, Dict] = {}
+        entries: dict[str, dict] = {}
         for end, status in (("1", "ongoing"), ("2", "completed")):
             for page in range(1, _MAX_LIST_PAGES + 1):
                 if page > 1:
@@ -148,7 +146,7 @@ class Novel543Crawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Search the cached catalog of the public listings by title or author.
 
         The site's own search endpoint is behind a Cloudflare challenge. The
@@ -157,7 +155,7 @@ class Novel543Crawler(Crawler):
         terms = [t for t in (query or "").lower().split() if t]
         if not terms:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for e in self._catalog():
             title = e["title"].lower()
             author = e["author"].lower()
@@ -174,14 +172,14 @@ class Novel543Crawler(Crawler):
                     break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Novels in the site's default listing order (``/bookstack/``).
 
         Fetches only the listing pages that cover ``offset + limit``.
         """
         need = offset + limit
         pages_needed = min(_MAX_LIST_PAGES, -(-need // _PER_PAGE))
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, pages_needed + 1):
             if page > 1:
@@ -343,5 +341,5 @@ class Novel543Crawler(Crawler):
                 else m.group(0)
             ),
             body,
-            flags=re.S,
+            flags=re.DOTALL,
         )

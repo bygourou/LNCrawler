@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novelonomicon (novelonomicon.com) — English translations of web novels.
 
 WordPress site. Each novel is a WordPress category and its chapters are the
@@ -18,7 +17,6 @@ galleries and other non-chapter posts are not.
 import logging
 import re
 from html import unescape
-from typing import List, Optional
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -31,15 +29,15 @@ logger = logging.getLogger(__name__)
 # keyword anywhere in the last path segment. The "chap" stem also catches
 # misspellings (slug "sna-chapte-542-2", title "Chapte 542.2"). Illustrations
 # and idle-talk posts are not chapters.
-_CHAPTER_SLUG_RE = re.compile(r"chap|prologue|side-story|extra", re.I)
-_SKIP_SLUG_RE = re.compile(r"illustration|idle-talk|gallery", re.I)
-_CHAPTER_TITLE_RE = re.compile(r"chap|prologue|side story|extra", re.I)
+_CHAPTER_SLUG_RE = re.compile(r"chap|prologue|side-story|extra", re.IGNORECASE)
+_SKIP_SLUG_RE = re.compile(r"illustration|idle-talk|gallery", re.IGNORECASE)
+_CHAPTER_TITLE_RE = re.compile(r"chap|prologue|side story|extra", re.IGNORECASE)
 # Theme-injected navigation and Patreon promo lines that sit inside chapter bodies.
-_NAV_RE = re.compile(r"^(?:previous|next|toc|\s)+$", re.I)
-_PATREON_NOTE_RE = re.compile(r"^read .{0,120}(?:on patreon|in advance)", re.I)
-_SYNOPSIS_PROMO_RE = re.compile(r"~\s*read chapters?[^~]*~", re.I)
+_NAV_RE = re.compile(r"^(?:previous|next|toc|\s)+$", re.IGNORECASE)
+_PATREON_NOTE_RE = re.compile(r"^read .{0,120}(?:on patreon|in advance)", re.IGNORECASE)
+_SYNOPSIS_PROMO_RE = re.compile(r"~\s*read chapters?[^~]*~", re.IGNORECASE)
 _PLACEHOLDER_COVER = "missingcover"
-_LOCKED_RE = re.compile(r"isn.t unlocked yet", re.I)
+_LOCKED_RE = re.compile(r"isn.t unlocked yet", re.IGNORECASE)
 _STATUS_MAP = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -57,8 +55,8 @@ class NovelonomiconCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _fetch_categories(self, query: str) -> List[dict]:
-        cats: List[dict] = []
+    def _fetch_categories(self, query: str) -> list[dict]:
+        cats: list[dict] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -73,8 +71,8 @@ class NovelonomiconCrawler(Crawler):
             page += 1
         return cats
 
-    def _fetch_posts(self, category_id: int) -> List[dict]:
-        posts: List[dict] = []
+    def _fetch_posts(self, category_id: int) -> list[dict]:
+        posts: list[dict] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -98,7 +96,7 @@ class NovelonomiconCrawler(Crawler):
         return bool(_LOCKED_RE.search(text)) and len(text) < 400
 
     @staticmethod
-    def _chapter_label(link: str, raw_title: str) -> Optional[str]:
+    def _chapter_label(link: str, raw_title: str) -> str | None:
         slug = urlparse(link).path.rstrip("/").rsplit("/", 1)[-1]
         title = unescape(raw_title).strip()
         if _SKIP_SLUG_RE.search(slug):
@@ -108,7 +106,7 @@ class NovelonomiconCrawler(Crawler):
             return None
         return title or slug.replace("-", " ").title()
 
-    def _to_results(self, cats: List[dict]) -> List[SearchResult]:
+    def _to_results(self, cats: list[dict]) -> list[SearchResult]:
         return [
             SearchResult(
                 title=unescape(c["name"]).strip(),
@@ -121,11 +119,11 @@ class NovelonomiconCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         cats = self._fetch_categories(f"search={quote_plus(query)}")
         return self._to_results(cats)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         cats = self._fetch_categories("orderby=count&order=desc")
         return self._to_results(cats)[offset : offset + limit]
 
@@ -182,7 +180,7 @@ class NovelonomiconCrawler(Crawler):
         if not self.chapters:
             logger.warning("No readable chapters found for %s", self.novel_url)
 
-    def _read_novel_page(self) -> List[str]:
+    def _read_novel_page(self) -> list[str]:
         """Fill the novel metadata from the novel page; return the chapter links it lists."""
         try:
             soup = self.get_soup(self.novel_url)

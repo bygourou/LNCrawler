@@ -19,7 +19,7 @@ from ..languages import SHARED_CONSTANTS
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import numbering  # noqa: E402
+from lncrawl.core import numbering
 
 CORPUS = {
     "en": [

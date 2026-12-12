@@ -1,10 +1,12 @@
-from django.core.management.base import BaseCommand
-from django.db.models import Sum
-from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
-from lncrawler_api.utils import chapter_utils
-from pathlib import Path
 import shutil
 import time
+from pathlib import Path
+
+from django.core.management.base import BaseCommand
+from django.db.models import Sum
+
+from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
+from lncrawler_api.utils import chapter_utils
 
 # Process novels in small id-batches so a huge catalogue never loads at once.
 CHUNK_SIZE = 200
@@ -197,7 +199,7 @@ class Command(BaseCommand):
                         failed_count += 1
                         self.stdout.write(
                             self.style.ERROR(
-                                f"    Error compressing {source.external_source.source_name}: {str(error)}"
+                                f"    Error compressing {source.external_source.source_name}: {error!s}"
                             )
                         )
 

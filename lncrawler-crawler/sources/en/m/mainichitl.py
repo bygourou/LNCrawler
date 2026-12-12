@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mainichitl.com (Mainichi TL) - English translations of Japanese web novels.
 
 WordPress with the REST API. Each novel is a post category and its chapters are
@@ -21,7 +20,6 @@ title, the "PREV TOC Next" button row, and any donation lines. Protected or
 
 import logging
 import re
-from typing import List
 
 from bs4 import Tag
 
@@ -33,18 +31,19 @@ logger = logging.getLogger(__name__)
 
 _CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 _LABEL_RE = re.compile(
-    r"^(Chapter \d+\s*:|Table of contents|Episode \d+|Synopsis$|Author\s*:)", re.I
+    r"^(Chapter \d+\s*:|Table of contents|Episode \d+|Synopsis$|Author\s*:)",
+    re.IGNORECASE,
 )
 _CONTENT_START_RE = re.compile(
-    r"^(Chapter \d+\s*:|Table of contents|Episode \d+)", re.I
+    r"^(Chapter \d+\s*:|Table of contents|Episode \d+)", re.IGNORECASE
 )
-_DONATE_RE = re.compile(r"ko-fi\.com|saweria\.co|patreon\.com|donate", re.I)
+_DONATE_RE = re.compile(r"ko-fi\.com|saweria\.co|patreon\.com|donate", re.IGNORECASE)
 _NAV_ONLY_RE = re.compile(
-    r"^(prev|previous|toc|next)(\s+(prev|previous|toc|next))*$", re.I
+    r"^(prev|previous|toc|next)(\s+(prev|previous|toc|next))*$", re.IGNORECASE
 )
 # Text made only of separators and nav words, used to trim the chapter ends.
 _EDGE_JUNK_RE = re.compile(
-    r"^(?:[\s\-–—_*•·~|]|prev|previous|toc|next|maiban)*$", re.I
+    r"^(?:[\s\-–—_*•·~|]|prev|previous|toc|next|maiban)*$", re.IGNORECASE
 )  # "Maiban" is the site sign-off, on every chapter
 
 
@@ -70,10 +69,10 @@ class MainichiTLCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         self.status = NovelStatus.unknown  # the site shows no status
         self._parse_labels(lines)
 
-    def _parse_labels(self, lines: List[str]) -> None:
+    def _parse_labels(self, lines: list[str]) -> None:
         author = ""
         for i, line in enumerate(lines):
-            m = re.match(r"^Author\s*:\s*(.*)$", line, re.I)
+            m = re.match(r"^Author\s*:\s*(.*)$", line, re.IGNORECASE)
             if m:
                 value = m.group(1).strip()
                 if not value and i + 1 < len(lines):
@@ -84,9 +83,13 @@ class MainichiTLCrawler(PassiveChallengeMixin, WPCategoryTemplate):
         if author:
             self.novel_author = author
 
-        synopsis: List[str] = []
+        synopsis: list[str] = []
         start = next(
-            (i + 1 for i, x in enumerate(lines) if re.match(r"^Synopsis$", x, re.I)),
+            (
+                i + 1
+                for i, x in enumerate(lines)
+                if re.match(r"^Synopsis$", x, re.IGNORECASE)
+            ),
             None,
         )
         for line in lines[start or len(lines) :]:
@@ -117,9 +120,12 @@ class MainichiTLCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             t = _text(el)
             if not t:
                 continue
-            if len(t) < 250 and _DONATE_RE.search(t):
-                drop.append(el)
-            elif len(t) < 40 and _NAV_ONLY_RE.match(t):
+            if (
+                len(t) < 250
+                and _DONATE_RE.search(t)
+                or len(t) < 40
+                and _NAV_ONLY_RE.match(t)
+            ):
                 drop.append(el)
         seen = set()
         for el in drop:

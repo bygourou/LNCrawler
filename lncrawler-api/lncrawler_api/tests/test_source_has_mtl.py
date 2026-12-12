@@ -16,8 +16,8 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.core.sources import load_sources  # noqa: E402
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.sources import load_sources
 
 
 class HasMtlTests(SimpleTestCase):

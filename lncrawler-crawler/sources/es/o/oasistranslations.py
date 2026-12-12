@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """oasistranslations.wordpress.com — Spanish fan translations (WordPress.com).
 
 The site is hosted on WordPress.com. Chapter posts have titles like
@@ -18,7 +17,6 @@ import logging
 import re
 import unicodedata
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -56,7 +54,7 @@ def _clean_title(raw: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _volume_id(label: Optional[str]) -> Optional[int]:
+def _volume_id(label: str | None) -> int | None:
     """Order-preserving int id: "1" -> 100, "1.1" -> 101, "1.10" -> 110, "2" -> 200.
 
     The fraction takes two digits, so decimal volumes never collide with the next
@@ -68,10 +66,10 @@ def _volume_id(label: Optional[str]) -> Optional[int]:
     return int(whole) * 100 + (int(frac) if frac else 0)
 
 
-def _ficha(text: str) -> Dict[str, str]:
+def _ficha(text: str) -> dict[str, str]:
     """Split 'Label: value Label2: value2' into {label: value}."""
     parts = FIELD_LABEL_RE.split(_clean_title(text))
-    fields: Dict[str, str] = {}
+    fields: dict[str, str] = {}
     for label, value in zip(parts[1::2], parts[2::2]):
         fields.setdefault(label, value.strip())
     return fields
@@ -90,15 +88,15 @@ class OasisTranslationsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._series_index: Optional[Dict[str, dict]] = None
+        self._series_index: dict[str, dict] | None = None
 
     # -- helpers ------------------------------------------------------- #
 
     def _series_url(self, slug: str) -> str:
         return f"{self.home_url}serie/{slug}/"
 
-    def _fetch_posts(self, extra: str = "") -> List[dict]:
-        posts: List[dict] = []
+    def _fetch_posts(self, extra: str = "") -> list[dict]:
+        posts: list[dict] = []
         page = 1
         while page <= MAX_PAGES:
             resp = self.get_response(
@@ -115,8 +113,8 @@ class OasisTranslationsCrawler(Crawler):
             page += 1
         return posts
 
-    def _build_series(self, posts: List[dict]) -> Dict[str, dict]:
-        series: Dict[str, dict] = {}
+    def _build_series(self, posts: list[dict]) -> dict[str, dict]:
+        series: dict[str, dict] = {}
         for post in posts:
             title = _clean_title(post.get("title", {}).get("rendered", ""))
             m = CHAPTER_RE.match(title)
@@ -141,20 +139,20 @@ class OasisTranslationsCrawler(Crawler):
             )
         return series
 
-    def _get_index(self) -> Dict[str, dict]:
+    def _get_index(self) -> dict[str, dict]:
         if self._series_index is None:
             self._series_index = self._build_series(self._fetch_posts())
         return self._series_index
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Uses the site's own WordPress search; series are read from matching posts.
 
         The count of chapters is left out: matching posts only give a partial count.
         """
-        posts: List[dict] = []
-        series: Dict[str, dict] = {}
+        posts: list[dict] = []
+        series: dict[str, dict] = {}
         for page in range(1, MAX_SEARCH_PAGES + 1):
             resp = self.get_response(
                 f"{API}?status=publish&per_page=100&page={page}"
@@ -173,7 +171,7 @@ class OasisTranslationsCrawler(Crawler):
             for slug, s in list(series.items())[:MAX_RESULTS]
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         index = self._get_index()
         names = sorted(index.values(), key=lambda s: s["name"].lower())
         results = []
@@ -201,8 +199,8 @@ class OasisTranslationsCrawler(Crawler):
         # Post dates give the reading order; the title numbers are not reliable
         # across kinds ("Capítulo Uno", "Capítulo 2 Parte 1", "Capítulo Final").
         chapters = sorted(entry["chapters"], key=lambda c: c["date"])
-        volume_titles: Dict[int, str] = {}
-        current_vol: Optional[int] = None
+        volume_titles: dict[int, str] = {}
+        current_vol: int | None = None
         for idx, item in enumerate(chapters, start=1):
             if item["vol"] is not None:
                 current_vol = item["vol"]
@@ -236,7 +234,7 @@ class OasisTranslationsCrawler(Crawler):
 
         paras = entry.find_all("p", recursive=False)
         texts = [_clean_title(p.get_text(" ", strip=True)) for p in paras]
-        ficha: Dict[str, str] = {}
+        ficha: dict[str, str] = {}
         for text in texts:
             if re.search(r"\b(Autor|Género|Tipo|Número de Volúmenes)\s*:", text):
                 ficha = _ficha(text)
@@ -244,7 +242,7 @@ class OasisTranslationsCrawler(Crawler):
 
         # Synopsis: the "Sinopsis" paragraph and the empty or text-only paragraphs
         # after it, up to the chapter list (which has links) or the next volume.
-        synopsis: List[str] = []
+        synopsis: list[str] = []
         in_synopsis = False
         for p, text in zip(paras, texts):
             if not in_synopsis:

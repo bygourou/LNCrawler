@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """saitoutl.com — Spanish translation hub (Next.js) with several groups.
 
 Novels live at ``/novela/<slug>``; each novel page lists its chapters as
@@ -12,7 +11,6 @@ import json
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -33,9 +31,9 @@ GROUP_HREF_RE = re.compile(r"^/a/([a-z0-9-]+)/?$")
 MAX_GROUPS = 20
 
 
-def _jsonld_names(html: str) -> Dict[str, str]:
+def _jsonld_names(html: str) -> dict[str, str]:
     """slug -> full novel title, from the ItemList. Card alt text is often cut short."""
-    names: Dict[str, str] = {}
+    names: dict[str, str] = {}
     for slug, raw in JSONLD_NAME_RE.findall(html):
         try:
             names.setdefault(slug, json.loads('"' + raw + '"').strip())
@@ -57,25 +55,25 @@ class SaitouTlCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog: Optional[Dict[str, str]] = None  # slug -> title
+        self._catalog: dict[str, str] | None = None  # slug -> title
 
     # -- helpers ------------------------------------------------------- #
 
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novela/{slug}"
 
-    def _group_slugs(self) -> List[str]:
+    def _group_slugs(self) -> list[str]:
         soup = self.get_soup(self.home_url)
-        slugs: List[str] = []
+        slugs: list[str] = []
         for a in soup.select("a[href]"):
             m = GROUP_HREF_RE.match(a["href"].split("?")[0])
             if m and m.group(1) not in slugs:
                 slugs.append(m.group(1))
         return slugs[:MAX_GROUPS]
 
-    def _cards(self, html: str) -> Dict[str, str]:
-        found: Dict[str, Optional[str]] = {}
-        pending: Optional[str] = None
+    def _cards(self, html: str) -> dict[str, str]:
+        found: dict[str, str | None] = {}
+        pending: str | None = None
         for m in CARD_RE.finditer(html):
             if m.group(1):
                 slug = m.group(1)
@@ -91,9 +89,9 @@ class SaitouTlCrawler(Crawler):
             for slug, title in found.items()
         }
 
-    def _get_catalog(self) -> Dict[str, str]:
+    def _get_catalog(self) -> dict[str, str]:
         if self._catalog is None:
-            catalog: Dict[str, str] = {}
+            catalog: dict[str, str] = {}
             for group in self._group_slugs():
                 resp = self.get_response(f"{self.home_url}a/{group}")
                 for slug, title in self._cards(resp.text).items():
@@ -105,16 +103,16 @@ class SaitouTlCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         resp = self.get_response(f"{self.home_url}buscar?q={quote_plus(query)}")
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for slug, title in self._cards(resp.text).items():
             results.append(SearchResult(title=title, url=self._novel_url(slug)))
             if len(results) >= 50:
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         catalog = self._get_catalog()
         items = sorted(catalog.items(), key=lambda kv: kv[1].lower())
         return [
@@ -150,7 +148,7 @@ class SaitouTlCrawler(Crawler):
         elif re.search(r"\bEn pausa\b", text):
             self.status = NovelStatus.hiatus
 
-        numbered: Dict[int, str] = {}
+        numbered: dict[int, str] = {}
         for a in soup.select("a[href]"):
             m = CHAPTER_HREF_RE.match(a["href"].split("?")[0])
             if not m or m.group(1) != slug:

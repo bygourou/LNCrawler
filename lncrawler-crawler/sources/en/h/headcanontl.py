@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """headcanontl.wordpress.com: WordPress.com blog of Headcanon TL (human English).
 
 Route: WordPress.com public API (wpcom_api). One category per novel, named after
@@ -11,7 +10,6 @@ novel name is dropped. Patreon and Ko-fi links are supporter links, not a gate.
 import logging
 import re
 from html import unescape
-from typing import List
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -20,9 +18,9 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 logger = logging.getLogger(__name__)
 _SITE = "headcanontl.wordpress.com"
 _NOT_NOVELS = frozenset({"uncategorized", "updates"})
-_ILLUSTRATION = re.compile(r"\bIllustrations?\s*$", re.I)
+_ILLUSTRATION = re.compile(r"\bIllustrations?\s*$", re.IGNORECASE)
 # Post titles: "<Short name> – Volume N <rest>"; the rest is "Chapter M: t", "Side Story 1: t", "Afterword", ...
-_VOLUME = re.compile(r"\bVolume\s*(\d+)\s*[:–—-]?\s*(.*)$", re.I)
+_VOLUME = re.compile(r"\bVolume\s*(\d+)\s*[:–—-]?\s*(.*)$", re.IGNORECASE)
 # Nav paragraphs left at the foot of each chapter body ("<< Previous", "Table of Contents", "Next >>").
 _NAV_P = re.compile(
     r"<p>\s*(?:(?:&lt;&lt;|<<)\s*Previous|Table of Contents|Next\s*(?:&gt;&gt;|>>))\s*</p>"
@@ -33,7 +31,7 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
     base_url = ["https://headcanontl.wordpress.com/"]
     language = "en"
 
-    def _categories(self) -> List[dict]:
+    def _categories(self) -> list[dict]:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories/?number=100"
         cats = self.get_json(url).get("categories") or []
         return [c for c in cats if c.get("slug") not in _NOT_NOVELS]

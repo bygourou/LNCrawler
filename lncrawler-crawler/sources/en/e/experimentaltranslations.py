@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """https://experimentaltranslations.com/ — experimentaltranslations.com (Experimental Translations), human English translations of light and web novels
 
 WordPress.com-hosted blog, no REST API (wp-json 404) and no public search.
@@ -22,7 +21,6 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
-from typing import List, Optional
 from urllib.parse import urljoin, urlparse
 
 from bs4 import NavigableString, Tag
@@ -41,28 +39,28 @@ _INDEX_PAGES = [
     "oneshots/",
 ]  # defaults; the home nav is read too
 _INDEX_SLUG_RE = re.compile(
-    r"^(ongoing|finished|oneshots?|one-?shots?|completed|hiatus)$", re.I
+    r"^(ongoing|finished|oneshots?|one-?shots?|completed|hiatus)$", re.IGNORECASE
 )
 # A landing page with fewer chapter links is not a novel: short series (1-4
 # chapters) are left out of the catalog on purpose.
 _MIN_CHAPTERS = 5
-_VOLUME_RE = re.compile(r"^(volume|vol\.?|part|book)\s*\d+\b", re.I)
-_AUTHOR_RE = re.compile(r"^(author|by|written by)\s*:\s*(.+)$", re.I)
+_VOLUME_RE = re.compile(r"^(volume|vol\.?|part|book)\s*\d+\b", re.IGNORECASE)
+_AUTHOR_RE = re.compile(r"^(author|by|written by)\s*:\s*(.+)$", re.IGNORECASE)
 # Index-page links that are chapters, not novels: "Chapter 3", "Ch. 3", "Part 2",
 # "Episode 4", "12: Title", and the bare prologue/interlude/epilogue. The number
 # or word boundary keeps titles such as "Chosen One Reborn" or "86 Eighty Six".
 _CHAPTER_LIKE_RE = re.compile(
     r"^\s*((chapter|ch\.?|episode|vol\.?|volume|part)\s*\d|\d+\s*[:.]"
     r"|(prologue|interlude|epilogue)\b)",
-    re.I,
+    re.IGNORECASE,
 )
 _CHAPTER_SLUG_RE = re.compile(
-    r"ch(apter)?-?\d|episode|interlude|epilogue|prologue", re.I
+    r"ch(apter)?-?\d|episode|interlude|epilogue|prologue", re.IGNORECASE
 )
 _NAV_RE = re.compile(
     r"^((previous|next)( (chapter|episode|post))?"
     r"|(chapter|episode)\s*\d+\s*[⊥|]\s*(chapter|episode)\s*\d+)$",
-    re.I,
+    re.IGNORECASE,
 )
 _NOT_NOVEL_FIRST = {
     "category",
@@ -105,7 +103,7 @@ class ExperimentalTranslationsCrawler(Crawler):
     def _host(self) -> str:
         return urlparse(self.home_url).netloc.lower().removeprefix("www.")
 
-    def _index_urls(self) -> List[str]:
+    def _index_urls(self) -> list[str]:
         """Section pages: the defaults plus the section links in the home nav."""
         urls = [urljoin(self.home_url, p) for p in _INDEX_PAGES]
         soup = self.get_soup(self.home_url)  # a failure aborts the build
@@ -117,7 +115,7 @@ class ExperimentalTranslationsCrawler(Crawler):
                     urls.append(url)
         return urls
 
-    def _internal(self, href: Optional[str], page_url: str) -> Optional[str]:
+    def _internal(self, href: str | None, page_url: str) -> str | None:
         """Absolute URL of a same-site post link, or None."""
         if not href:
             return None
@@ -138,7 +136,7 @@ class ExperimentalTranslationsCrawler(Crawler):
         path = urlparse(url).path.strip("/")
         return bool(_INDEX_SLUG_RE.match(path)) and "/" not in path
 
-    def _content(self, soup) -> Optional[Tag]:
+    def _content(self, soup) -> Tag | None:
         return soup.select_one(".entry-content")
 
     def _walk_toc(self, root: Tag, page_url: str):
@@ -171,8 +169,8 @@ class ExperimentalTranslationsCrawler(Crawler):
         title = re.sub(r"\s*~+\s*$", "", title).strip()
 
         author = ""
-        alt_titles: List[str] = []
-        synopsis: List[str] = []
+        alt_titles: list[str] = []
+        synopsis: list[str] = []
         cover = None
         for el in root.find_all(["p", "h1", "h2", "h3", "h4", "img"]):
             if el.name == "img":
@@ -184,7 +182,7 @@ class ExperimentalTranslationsCrawler(Crawler):
                     cover = self.image_url(el)
                 continue
             text = _clean_space(el.get_text(" "))
-            if re.match(r"^table of contents$", text, re.I):
+            if re.match(r"^table of contents$", text, re.IGNORECASE):
                 break
             # The chapter list starts at the first paragraph or heading with a post link.
             if any(self._internal(a.get("href"), page_url) for a in el.find_all("a")):
@@ -197,7 +195,7 @@ class ExperimentalTranslationsCrawler(Crawler):
                 value = re.split(
                     r"\s+(?:twitter|website|patreon|ko-fi|blog)\s*:|https?://",
                     value,
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 )[0]
                 author = author or value.strip()
                 continue
@@ -218,7 +216,7 @@ class ExperimentalTranslationsCrawler(Crawler):
         Chapters before the first heading get volume 0 (no volume). Headings
         with no chapter link under them are dropped.
         """
-        headings: List[str] = []
+        headings: list[str] = []
         entries = []  # (heading index 1-based or 0, url, title)
         seen = set()
         current = 0
@@ -239,9 +237,9 @@ class ExperimentalTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _candidates(self, soup, index_url: str) -> List[str]:
+    def _candidates(self, soup, index_url: str) -> list[str]:
         """Landing-page URLs linked from an index page (chapter, news and gallery posts removed)."""
-        out: List[str] = []
+        out: list[str] = []
         for a in soup.select("a[href]"):
             url = self._internal(a.get("href"), index_url)
             if not url or self._is_index(url) or url in out:
@@ -259,8 +257,8 @@ class ExperimentalTranslationsCrawler(Crawler):
             out.append(url)
         return out
 
-    def _build_catalog(self) -> List[dict]:
-        candidates: List[str] = []
+    def _build_catalog(self) -> list[dict]:
+        candidates: list[str] = []
         for index_url in self._index_urls():
             try:
                 soup = self.get_soup(index_url)
@@ -272,7 +270,7 @@ class ExperimentalTranslationsCrawler(Crawler):
             ]
             time.sleep(random.uniform(1.0, 2.5))
 
-        novels: List[dict] = []
+        novels: list[dict] = []
         failed = 0
         for url in candidates:
             time.sleep(random.uniform(1.0, 2.5))
@@ -307,7 +305,7 @@ class ExperimentalTranslationsCrawler(Crawler):
             raise LNException("No novel landing pages found on the index pages")
         return novels
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -328,7 +326,7 @@ class ExperimentalTranslationsCrawler(Crawler):
             info=f"{rec['chapters']} chapters",
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -341,7 +339,7 @@ class ExperimentalTranslationsCrawler(Crawler):
                 results.append(self._record(rec))
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._record(r) for r in self._catalog()[offset : offset + limit]]
 
     # -- novel and chapters -------------------------------------------- #
@@ -409,7 +407,7 @@ class ExperimentalTranslationsCrawler(Crawler):
         # Bare link to the original post (a credit line) and empty paragraphs.
         for para in root.find_all("p"):
             text = para.get_text(" ", strip=True)
-            if re.fullmatch(r"https?://\S+|table of contents", text, re.I) or (
+            if re.fullmatch(r"https?://\S+|table of contents", text, re.IGNORECASE) or (
                 not text and not para.find(["img", "iframe", "br"])
             ):
                 para.decompose()

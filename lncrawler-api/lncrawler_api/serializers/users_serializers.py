@@ -13,19 +13,19 @@ from django.db.models import (
 )
 from rest_framework import serializers
 
-from auth_app.serializers import SOCIAL_LINK_KEYS, absolute_media_url
 from auth_app.models import PRIVACY_CHOICES, PRIVACY_SECTIONS
+from auth_app.serializers import SOCIAL_LINK_KEYS, absolute_media_url
 
 from ..languages import is_supported_language, normalize_language, parse_languages
+from ..models.chapter_models import Chapter
+from ..models.novels_models import Tag
+from ..models.sources_models import NovelFromSource
 from ..models.users_models import (
     Friendship,
     NovelBookmark,
     ProfilePinnedNovel,
     ReadingHistory,
 )
-from ..models.chapter_models import Chapter
-from ..models.novels_models import Tag
-from ..models.sources_models import NovelFromSource
 from ..privacy import are_friends, can_view
 from ..utils.query_helpers import novel_queryset
 from .mixins import ProfileFieldsMixin
@@ -186,8 +186,8 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         return codes
 
     def get_pinned_novels(self, obj):
-        from .novels_serializers import NovelSerializer
         from ..utils.query_helpers import exclude_adult
+        from .novels_serializers import NovelSerializer
 
         pinned = ProfilePinnedNovel.objects.filter(user=obj)
         pinned = exclude_adult(pinned, self._viewer(), "novel__")

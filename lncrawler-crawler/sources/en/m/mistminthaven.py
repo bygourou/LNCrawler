@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """MistMint Haven (mistminthaven.com). English web novels, many translated from Chinese and Korean.
 
 - Catalog, search, browse and novel metadata: public JSON API at api.mistminthaven.com.
@@ -11,7 +10,6 @@
 """
 
 import logging
-from typing import List
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -53,13 +51,13 @@ class MistMintHavenCrawler(Crawler):
             cover=cover,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self._api(f"novel?keyword={quote_plus(query)}&skipPage=0&limit=50")[
             "data"
         ]
         return [self._result(n) for n in data]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         items = []
         for page in range(min((offset + limit) // _PAGE + 1, _MAX_PAGES)):
             data = self._api(f"novel?skipPage={page}&limit={_PAGE}&sort=popular")[

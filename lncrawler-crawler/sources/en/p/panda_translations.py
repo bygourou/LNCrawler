@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Panda Translations (panda-translations.com).
 
 English translation group of Chinese web novels on the WordPress MangaStream

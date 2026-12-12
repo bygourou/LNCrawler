@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Passive JS-challenge bootstrap for curl_cffi sources.
 
 Some hosts (the "hcdn" wall: ``server: hcdn``, ``/hcdn-cgi/jschallenge``,
@@ -19,10 +18,9 @@ seconds; other threads wait for it.
 
 import logging
 import re
-from io import BytesIO
 import threading
 import time
-from typing import Dict
+from io import BytesIO
 from urllib.parse import urlparse
 
 from . import shared
@@ -31,10 +29,10 @@ logger = logging.getLogger(__name__)
 
 _CHALLENGE_RE = re.compile(
     r"Checking your browser before accessing|hcdn-cgi/jschallenge|Just a moment\.\.\.",
-    re.I,
+    re.IGNORECASE,
 )
-_locks: Dict[str, threading.Lock] = {}
-_last_pass: Dict[str, float] = {}
+_locks: dict[str, threading.Lock] = {}
+_last_pass: dict[str, float] = {}
 _guard = threading.Lock()
 
 

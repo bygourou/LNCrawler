@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """BookEmpress (bookempress.org). WordPress "novel" and "chapter" CPTs, vui theme.
 
 Catalog: REST /wp-json/wp/v2/novel. Chapter list: admin-ajax
@@ -13,7 +12,6 @@ passed once in headless Chromium (no clicks), then the cookies are reused.
 import logging
 import re
 from html import unescape
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -52,7 +50,7 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
             response = super().get_response(url, *args, **kwargs)
         return response
 
-    def _novels(self, query: str = "") -> List[dict]:
+    def _novels(self, query: str = "") -> list[dict]:
         out = []
         for page in range(1, 6):
             data = self.get_json(
@@ -71,10 +69,10 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
             title=unescape(n["title"]["rendered"]).strip(), url=n["link"]
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         return [self._result(n) for n in self._novels(f"&search={query}")][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._novels()][offset : offset + limit]
 
     def read_novel_info(self) -> None:

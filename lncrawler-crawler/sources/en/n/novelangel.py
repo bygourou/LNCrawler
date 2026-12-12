@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelangel.com — English translations of Chinese, Japanese and Korean novels (CUSTOM).
 
 The site is a React front end on www.novelangel.com over a JSON API on
@@ -18,7 +17,7 @@ and sampled chapter bodies read as human-written prose, so no MTL stub.
 
 import html
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -43,7 +42,7 @@ _STATUS = {
 }
 
 
-def _unwrap(payload: Any) -> Dict[str, Any]:
+def _unwrap(payload: Any) -> dict[str, Any]:
     """API responses nest the record under ``data``; accept both shapes."""
     if isinstance(payload, dict) and isinstance(payload.get("data"), dict):
         return payload["data"]
@@ -57,7 +56,7 @@ def _as_int(value: Any) -> int:
         return 0
 
 
-def _tags(value: Any) -> List[str]:
+def _tags(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(t).strip() for t in value if str(t).strip()]
     if isinstance(value, str) and value.strip():
@@ -76,18 +75,18 @@ class NovelAngelCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: Optional[List[Dict[str, Any]]] = None
+        self._catalog_cache: list[dict[str, Any]] | None = None
 
     # -- helpers ------------------------------------------------------- #
 
-    def _api(self, path: str, params: Optional[dict] = None) -> Any:
+    def _api(self, path: str, params: dict | None = None) -> Any:
         return self.get_json(f"{_API}{path}", headers=_HEADERS, params=params)
 
-    def _catalog(self) -> List[Dict[str, Any]]:
+    def _catalog(self) -> list[dict[str, Any]]:
         if self._catalog_cache is not None:
             return self._catalog_cache
 
-        books: Dict[str, Dict[str, Any]] = {}
+        books: dict[str, dict[str, Any]] = {}
         for page in range(1, _MAX_PAGES + 1):
             resp = self._api("/books", params={"page": page, "limit": _PAGE_SIZE}) or {}
             items = resp.get("data") if isinstance(resp, dict) else None
@@ -115,7 +114,7 @@ class NovelAngelCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{_SITE}/book/{slug}"
 
-    def _result(self, b: Dict[str, Any]) -> SearchResult:
+    def _result(self, b: dict[str, Any]) -> SearchResult:
         info_parts = []
         if b.get("status"):
             info_parts.append(str(b["status"]).capitalize())
@@ -129,12 +128,12 @@ class NovelAngelCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         # The API ignores the search parameter and the site search is a
         # front-end filter over the same catalog; browse_novels covers it.
         return []
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         ranked = sorted(
             self._catalog(), key=lambda b: _as_int(b.get("views")), reverse=True
         )

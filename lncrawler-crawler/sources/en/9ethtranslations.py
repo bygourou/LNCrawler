@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """9ethtranslations.wordpress.com: WordPress.com blog of an English fan-translation group.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category: browse
@@ -11,7 +10,6 @@ the end is cut.
 """
 
 import re
-from typing import Optional
 from urllib.parse import unquote, urlparse
 
 from lncrawl.models import SearchResult
@@ -20,14 +18,14 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 _SITE = "9ethtranslations.wordpress.com"
 # Categories that are not novels.
 _NON_NOVEL = re.compile(
-    r"^(announcements?|uncategorized|not a chapter|one[- ]shot)$", re.I
+    r"^(announcements?|uncategorized|not a chapter|one[- ]shot)$", re.IGNORECASE
 )
 # Chapter body is cut at the first of these (the appeal and the links that follow it).
-_BODY_END = re.compile(r"ko-fi\.com|patreon\.com", re.I)
+_BODY_END = re.compile(r"ko-fi\.com|patreon\.com", re.IGNORECASE)
 # Paragraphs dropped from a body: the raw-source link, the TL/ED note link, the nav line.
 _DROP = re.compile(
     r"^(RAW|rawr)\s*:\s*https?://|^https?://\S+$|^TL and ED note version\b|^(←\s*)?Previous C\s*hapter\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -49,7 +47,7 @@ class NineEthTranslationsCrawler(WordPressComBlogTemplate):
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
-    def _url_slug(self) -> Optional[str]:
+    def _url_slug(self) -> str | None:
         """Category slug of the novel URL (category/<slug>/), decoded; None for other URLs."""
         segs = [
             s

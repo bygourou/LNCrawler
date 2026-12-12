@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """52书库 (www.52shuku.net) - Chinese web novel library, static HTML.
 
 Book pages are <name>.html. Each book is split into reader pages <name>_N.html,

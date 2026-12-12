@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """NovelScroll (novelscroll.com) - WordPress (GeneratePress), REST API.
 
 Each novel is a WP category; chapters are its posts, bodies come from the API.
@@ -14,27 +13,32 @@ split note and a leading heading repeating the chapter title are removed.
 import logging
 import re
 
-from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import NovelStatus, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
 
 _END_RE = re.compile(
-    r"(?:—|&#8212;|&mdash;|--)\s*THE END\s*(?:—|&#8212;|&mdash;|--)", re.I
+    r"(?:—|&#8212;|&mdash;|--)\s*THE END\s*(?:—|&#8212;|&mdash;|--)", re.IGNORECASE
 )
 _JUNK_RE = re.compile(
     r"^\s*(Prev\s*\|\s*TOC\s*\|\s*Next|Prev|TOC|Next)\s*$|Please support this translation by reading",
-    re.I,
+    re.IGNORECASE,
 )
 # Site-wide paragraph the translator repeats in chapters that are not yet out: a 'wait for update' note.
 _WAIT_NOTE_RE = re.compile(
-    r"^Waiting for update\?\s*Maybe try reading my other translated story\?", re.I
+    r"^Waiting for update\?\s*Maybe try reading my other translated story\?",
+    re.IGNORECASE,
 )
 _JUNK_P_RE = re.compile(r"<p>\s*(?:Prev\s*\|\s*TOC\s*\|\s*Next|Prev|TOC|Next)\s*</p>")
-_SITE_NOTE_RE = re.compile(r"^Here.s the extra chapter \(\d+/\d+\)\.?\s*Enjoy!$", re.I)
+_SITE_NOTE_RE = re.compile(
+    r"^Here.s the extra chapter \(\d+/\d+\)\.?\s*Enjoy!$", re.IGNORECASE
+)
 # The synopsis block carries extra notes after the blurb: stop at the first one.
-_SYN_STOP_RE = re.compile(r"^(?:Reading Tips|Note:|One-sentence summary|=+$)", re.I)
+_SYN_STOP_RE = re.compile(
+    r"^(?:Reading Tips|Note:|One-sentence summary|=+$)", re.IGNORECASE
+)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,

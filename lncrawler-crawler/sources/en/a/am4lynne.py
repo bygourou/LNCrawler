@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am4lynne.wordpress.com: WordPress.com blog, one category = one novel.
 
 Catalog: the blog's categories with posts (WordPress.com public API), minus the
@@ -11,7 +10,6 @@ author, status, synopsis and cover.
 import re
 import threading
 from html import unescape
-from typing import Optional
 from urllib.parse import urlparse
 
 from lncrawl.models import Chapter, NovelStatus
@@ -23,20 +21,24 @@ from lncrawl.templates.wpcom_api import (
 _NON_NOVEL_RE = re.compile(r"(novel-index|uncategorized|no-category|announcements?)")
 _KEYS = r"Description|Status|Author|Artist|TL/Edit|Translator|Editor|Genres?|Tags?|Note|Raws?|Table of Contents"
 _LABEL = re.compile(
-    rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS})\s*:|\s+Table of Contents|$)", re.I
+    rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS})\s*:|\s+Table of Contents|$)",
+    re.IGNORECASE,
 )
 # Navigation line at the end of a post ('Previous | Table of Contents | Next').
-_NAV_RE = re.compile(r"^(previous|prev)\b.*\b(contents?|next)\b", re.I)
-_STATUS_RE = re.compile(r"^(ongoing|completed|hiatus|cancelled|dropped)\b", re.I)
+_NAV_RE = re.compile(r"^(previous|prev)\b.*\b(contents?|next)\b", re.IGNORECASE)
+_STATUS_RE = re.compile(
+    r"^(ongoing|completed|hiatus|cancelled|dropped)\b", re.IGNORECASE
+)
 # Greeting and sign-off repeated in every chapter; a real note about the story is not matched.
 _BOILER_RE = re.compile(
     r"^(hello everyone\b|if you have any (suggestions?|feedback|novel/series request)\b"
     r"|thanks? for reading\b|enjoy!?$|important announcements?\b)",
-    re.I,
+    re.IGNORECASE,
 )
 # Credit line inside a chapter ('TL/Edit : Name'): the names are recorded, the line dropped.
 _CREDIT_RE = re.compile(
-    r"^(tl\s*/\s*edit|tl|translators?|editors?|edit|author|artist)\s*:\s*(.+)$", re.I
+    r"^(tl\s*/\s*edit|tl|translators?|editors?|edit|author|artist)\s*:\s*(.+)$",
+    re.IGNORECASE,
 )
 _NAME_SPLIT_RE = re.compile(r"\s*(?:,|&| and )\s*")
 _CREDIT_LOCK = threading.Lock()
@@ -90,17 +92,20 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         self._strip_boilerplate(soup)
         for para in soup.find_all("p"):
             text = para.get_text(" ", strip=True)
-            if not text and not para.find("img"):
-                para.decompose()
-            elif _NAV_RE.match(text) and len(text) < 200:
+            if (
+                not text
+                and not para.find("img")
+                or _NAV_RE.match(text)
+                and len(text) < 200
+            ):
                 para.decompose()
         return self.cleaner.extract_contents(soup.body or soup)
 
-    def _page_for(self, cat: dict, pages: dict) -> Optional[str]:
+    def _page_for(self, cat: dict, pages: dict) -> str | None:
         # The menu links are post URLs, not the novel: a novel is its category page.
         return f"{self.home_url}category/{cat['slug']}/" if cat.get("slug") else None
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         cats = list((post.get("categories") or {}).values())
         if any(_NON_NOVEL_RE.fullmatch(c.get("slug", "")) for c in cats):
             return None
@@ -162,7 +167,7 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if cover:
             self.novel_cover = cover
 
-    def _index_cover(self, post: dict) -> Optional[str]:
+    def _index_cover(self, post: dict) -> str | None:
         """Cover of an index post when the post has no featured image.
 
         The first real upload in its content, else its og:image. Gravatars and the

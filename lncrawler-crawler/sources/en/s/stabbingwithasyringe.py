@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """stabbingwithasyringe.home.blog: WordPress.com blog of a translator (human English).
 
 Route: HTML pages (wpcom_html). The novels are the links of the
@@ -24,34 +23,36 @@ from lncrawl.templates.wpcom_html import WPComHTMLTemplate
 
 _SECTION = "stabbingwithasyringe-translated-works"
 _PREFIXES = (_SECTION, "translations")
-_VOLUME = re.compile(r"volume-(\d+)", re.I)
-_FRONT = re.compile(r"introduction|prologue", re.I)
-_FULL_TEXT = re.compile(r"full-text/?$", re.I)
+_VOLUME = re.compile(r"volume-(\d+)", re.IGNORECASE)
+_FRONT = re.compile(r"introduction|prologue", re.IGNORECASE)
+_FULL_TEXT = re.compile(r"full-text/?$", re.IGNORECASE)
 # The site's own adult marking on a novel page: its warning paragraph.
 _ADULT = re.compile(
     r"\bwarning\.?\s*this novel has adult\b|\bnot safe for work\b|\b18\+|\bR-?18\b|\bsmut\b",
-    re.I,
+    re.IGNORECASE,
 )
 # A section link with no number ("...afterstories-chapter-") serves Chapter 1 again.
-_NO_NUMBER = re.compile(r"-chapter-?/?$", re.I)
-_EPILOGUE = re.compile(r"epilogue", re.I)
-_AFTER = re.compile(r"afterstor|afterword", re.I)
+_NO_NUMBER = re.compile(r"-chapter-?/?$", re.IGNORECASE)
+_EPILOGUE = re.compile(r"epilogue", re.IGNORECASE)
+_AFTER = re.compile(r"afterstor|afterword", re.IGNORECASE)
 # Author line of a novel page: a paragraph "Author: <name>" (also "Author：" or "Author :").
-_AUTHOR_P = re.compile(r"^Author\s*[:：]\s*(.+)$", re.I)
+_AUTHOR_P = re.compile(r"^Author\s*[:：]\s*(.+)$", re.IGNORECASE)
 # The blurb ends at the adult warning or the book list.
-_BLURB_END = re.compile(r"^(?:warning\.|book \d+ published)", re.I)
+_BLURB_END = re.compile(r"^(?:warning\.|book \d+ published)", re.IGNORECASE)
 # "Last Chapter" / "Next Chapter" paragraphs (their links are stripped by the cleaner).
-_NAV_P = re.compile(r"<p>\s*(?:last|next|previous|prev)\s+chapter\s*</p>", re.I)
+_NAV_P = re.compile(
+    r"<p>\s*(?:last|next|previous|prev)\s+chapter\s*</p>", re.IGNORECASE
+)
 # Credit and navigation paragraphs (short ones are dropped whole).
 _CREDIT_P = re.compile(
     r"<p>(?:(?!</p>).){0,300}?(?:stabbingwithasyringe|stabbing with a syringe|support the translator"
     r"|read it at our|please read at|this chapter came from|table of contents)(?:(?!</p>).){0,300}?</p>",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
 # A credit sentence inside a longer paragraph.
 _CREDIT_SENTENCE = re.compile(
     r"[^.!?<>]*(?:support the translator|stabbingwithasyringe|stabbing with a syringe)[^.!?<>]*[.!?]?",
-    re.I,
+    re.IGNORECASE,
 )
 
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """sutekisteaktranslations.com: WordPress + Jetpack/Elementor. One category =
 one novel, posts = chapters (WP REST). Lock state measured on 12 of 82
 novels (~2,600 chapters listed, 60 bodies sampled): no protected posts, no
@@ -28,7 +27,7 @@ class SutekiSTeaKCrawler(WPCategoryTemplate):
         for img in soup.find_all("img"):
             src = self.image_url(img) or ""
             if "/wp-content/uploads/" in src and not re.search(
-                r"giphy|logo", src, re.I
+                r"giphy|logo", src, re.IGNORECASE
             ):
                 self.novel_cover = src
                 break

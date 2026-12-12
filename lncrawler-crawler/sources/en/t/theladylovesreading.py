@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The Lady Loves Reading (theladylovesreading.com) - WordPress (Astra), REST API.
 
 Novels are the ``series`` taxonomy (``/series/<slug>/``), not categories
@@ -20,12 +19,14 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 logger = logging.getLogger(__name__)
 
 _MAX_PAGES = 50
-_CHAPTER_RE = re.compile(r"(Chapter\s+\d+[^/]*)$", re.I)
+_CHAPTER_RE = re.compile(r"(Chapter\s+\d+[^/]*)$", re.IGNORECASE)
 _HEAD_RE = re.compile(
     r"This entry is part\s+\d+\s+of\s+\d+\s+in the series.*?Table of Content\s*",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
-_FOOT_RE = re.compile(r"(?:Patreon\s*)?Enjoyed the chapter\?.*$", re.I | re.S)
+_FOOT_RE = re.compile(
+    r"(?:Patreon\s*)?Enjoyed the chapter\?.*$", re.IGNORECASE | re.DOTALL
+)
 
 
 class TheLadyLovesReadingCrawler(WPCategoryTemplate):

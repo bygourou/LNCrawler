@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """cclawtranslations.home.blog (CClaw Translations) — English translations of light novels.
 
 WordPress.com blog. The project list is in two static pages, ``/ongoing-projects/``
@@ -15,7 +14,6 @@ Licensed and dropped projects are not listed: their pages carry no readable TOC.
 import logging
 import re
 import time
-from typing import Dict, List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -23,13 +21,15 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-_VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)", re.I)
-_SKIP_TITLE_RE = re.compile(r"^\s*illustrations?\s*$", re.I)
-_BOILERPLATE_RE = re.compile(r"^\s*(join the discord|if you like our work)", re.I)
+_VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)", re.IGNORECASE)
+_SKIP_TITLE_RE = re.compile(r"^\s*illustrations?\s*$", re.IGNORECASE)
+_BOILERPLATE_RE = re.compile(
+    r"^\s*(join the discord|if you like our work)", re.IGNORECASE
+)
 # The project lists change rarely; one hour keeps a batch download from
 # re-reading them for every novel (each novel gets a new crawler instance).
 _PROJECT_CACHE_TTL = 3600.0
-_project_cache: Dict[str, tuple] = {}  # home_url -> (monotonic time, project map)
+_project_cache: dict[str, tuple] = {}  # home_url -> (monotonic time, project map)
 _LISTS = (
     ("ongoing-projects/", NovelStatus.ongoing),
     ("completed-projects/", NovelStatus.completed),
@@ -45,13 +45,13 @@ class CclawTranslationsCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _project_lists(self) -> Dict[str, tuple]:
+    def _project_lists(self) -> dict[str, tuple]:
         """Map each project TOC URL to (status, title), read from the project pages."""
         hit = _project_cache.get(self.home_url)
         if hit and time.monotonic() - hit[0] < _PROJECT_CACHE_TTL:
             return hit[1]
 
-        found: Dict[str, tuple] = {}
+        found: dict[str, tuple] = {}
         for path, status in _LISTS:
             soup = self.get_soup(f"{self.home_url}{path}")
             for a in soup.select("a[href]"):
@@ -68,13 +68,13 @@ class CclawTranslationsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         return [
             SearchResult(title=title, url=toc_url, info=status.value)
             for toc_url, (status, title) in self._project_lists().items()
         ]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -82,7 +82,7 @@ class CclawTranslationsCrawler(Crawler):
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -97,7 +97,7 @@ class CclawTranslationsCrawler(Crawler):
 
         title_el = soup.select_one("h1.entry-title, h1")
         raw = title_el.get_text(" ", strip=True) if title_el else ""
-        self.novel_title = re.sub(r"\s+ToC\s*$", "", raw, flags=re.I).strip()
+        self.novel_title = re.sub(r"\s+ToC\s*$", "", raw, flags=re.IGNORECASE).strip()
         if not self.novel_title:
             raise LNException(f"No title on {self.novel_url}")
 
@@ -110,8 +110,8 @@ class CclawTranslationsCrawler(Crawler):
             raise LNException(f"No table of contents on {self.novel_url}")
 
         volume_id = 0
-        volume_titles: Dict[int, str] = {}
-        covers: Dict[int, str] = {}
+        volume_titles: dict[int, str] = {}
+        covers: dict[int, str] = {}
         seen = set()
         for el in content.find_all(True):
             if el.name in ("h2", "h3"):

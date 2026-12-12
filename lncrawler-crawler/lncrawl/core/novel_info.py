@@ -1,14 +1,12 @@
 import re
 from pathlib import Path
-from typing import Dict
 
 from ..constants import META_FILE_NAME
 from ..models import Chapter, Novel, NovelStatus, Volume
-from .crawler import Crawler
-from .exeptions import LNException
 from ..utils.atomic import atomic_write
 from ..utils.language import guess_language
-
+from .crawler import Crawler
+from .exeptions import LNException
 
 # Volume/part numbers such as II or XIV; L/C/D/M are left out so words like MIX or DID are not kept upper.
 ROMAN_NUMERAL_RE = re.compile(r"[IVX]+")
@@ -119,7 +117,7 @@ def __synopsis_fallback(crawler: Crawler) -> str:
     return ""
 
 
-def __format_volume(crawler: Crawler, vol_id_map: Dict[int, int]) -> None:
+def __format_volume(crawler: Crawler, vol_id_map: dict[int, int]) -> None:
     if crawler.volumes:
         crawler.volumes = [
             vol if isinstance(vol, Volume) else Volume(**vol)
@@ -148,7 +146,7 @@ def __format_volume(crawler: Crawler, vol_id_map: Dict[int, int]) -> None:
         vol_id_map[vol.id] = index
 
 
-def __format_chapters(crawler: Crawler, vol_id_map: Dict[int, int]) -> None:
+def __format_chapters(crawler: Crawler, vol_id_map: dict[int, int]) -> None:
     crawler.chapters = [
         chap if isinstance(chap, Chapter) else Chapter(**chap)
         for chap in sorted(crawler.chapters, key=lambda x: x.get("id"))
@@ -235,7 +233,7 @@ def format_novel(crawler: Crawler) -> None:
     crawler.alternative_titles = __split_values(
         getattr(crawler, "alternative_titles", None), r"[\n;]+"
     )
-    vol_id_map: Dict[int, int] = {}
+    vol_id_map: dict[int, int] = {}
     __format_volume(crawler, vol_id_map)
     __format_chapters(crawler, vol_id_map)
     crawler.volumes = [x for x in crawler.volumes if x["chapter_count"] > 0]
@@ -289,7 +287,7 @@ def novel_from_crawler(crawler: Crawler) -> Novel:
     )
 
 
-def _body_files(app) -> Dict[int, str]:
+def _body_files(app) -> dict[int, str]:
     """The body file of each chapter this crawl named, by position.
 
     The downloader sets it on the chapter objects; passing it explicitly keeps the record

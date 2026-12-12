@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ranobemir.com — RanobeМир, a Russian reader of translated light/web novels.
 
 Novel pages (``/novel/{slug}``) are server-rendered by Laravel/Livewire.  The
@@ -11,7 +10,6 @@ catalogue listing is ``/novel?page=N``.
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import BeautifulSoup, Tag
 
@@ -45,13 +43,13 @@ class RanobeMirCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _label_container(self, soup: BeautifulSoup, label: str) -> Optional[Tag]:
+    def _label_container(self, soup: BeautifulSoup, label: str) -> Tag | None:
         for tag in soup.find_all(["div", "span", "h2", "p"]):
             if tag.get_text(" ", strip=True) == label:
                 return tag.parent
         return None
 
-    def _cards(self, soup: BeautifulSoup, page_url: str) -> List[SearchResult]:
+    def _cards(self, soup: BeautifulSoup, page_url: str) -> list[SearchResult]:
         results = []
         seen = set()
         for anchor in soup.select('a[data-card-link-type="poster"][href]'):
@@ -67,7 +65,7 @@ class RanobeMirCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -75,8 +73,8 @@ class RanobeMirCrawler(Crawler):
         soup = self.get_soup(url, params={"search": query})
         return self._cards(soup, url)[:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 100:

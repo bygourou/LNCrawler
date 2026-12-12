@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Sabertooth Translations (sabertoothtl.com) — English web novels.
 
 Stock Fictioneer site: stories at ``/story/<slug>/``. The catalog is the WP
@@ -18,7 +17,6 @@ empty.
 """
 
 import logging
-from typing import List
 
 from bs4 import BeautifulSoup
 
@@ -36,7 +34,7 @@ class SabertoothTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
     # card fallback reads the home page (see module docstring)
     stories_path = ""
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         try:
             return self._browse_rest_catalog(offset, limit)
         except Exception as e:

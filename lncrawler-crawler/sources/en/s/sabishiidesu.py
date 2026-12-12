@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """sabishiidesu.com — English web novel translations, Blogger.
 
 One label = one novel. Chapter posts are read from the label feed. The novel
@@ -11,7 +10,6 @@ the novel page's order. A chapter with neither inherits the previous one's volum
 
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 
 from lncrawl.models import Volume
 from lncrawl.templates.blogger import BloggerLabelTemplate, _clean
@@ -19,7 +17,9 @@ from lncrawl.templates.blogger import BloggerLabelTemplate, _clean
 logger = logging.getLogger(__name__)
 
 #: site-level words that are never a novel label
-_NON_NOVEL = re.compile(r"^(?:gallery|illustrations?|art|news|diary|volumes?)$", re.I)
+_NON_NOVEL = re.compile(
+    r"^(?:gallery|illustrations?|art|news|diary|volumes?)$", re.IGNORECASE
+)
 _SYMBOLS = re.compile(r"^[\s◆◇■□●•*\-–—]+")
 
 
@@ -27,21 +27,21 @@ def _url_key(url: str) -> str:
     return re.sub(r"^https?://(?:www\.)?", "", url or "").split("#")[0].rstrip("/")
 
 
-_FIELD_AUTHOR = re.compile(r"^author\s*:\s*(.*)$", re.I)
-_FIELD_ALT = re.compile(r"^other\s+title\s*:\s*(.*)$", re.I)
+_FIELD_AUTHOR = re.compile(r"^author\s*:\s*(.*)$", re.IGNORECASE)
+_FIELD_ALT = re.compile(r"^other\s+title\s*:\s*(.*)$", re.IGNORECASE)
 #: "V2C16", also "Maou-samaV2C2"; a title that is only the code; "VOLUME 2"; "Chapter 15 - X"
-_VC = re.compile(r"V(\d+)\s*C(\d+)(?!\d)", re.I)
-_BARE_CODE = re.compile(r"^\s*V\d+\s*C\d+\s*$", re.I)
-_ARC_VOL = re.compile(r"\bVOLUME\s*(\d+)\b", re.I)
-_LINK_CH = re.compile(r"^Chapter\s+(\d+)\b", re.I)
+_VC = re.compile(r"V(\d+)\s*C(\d+)(?!\d)", re.IGNORECASE)
+_BARE_CODE = re.compile(r"^\s*V\d+\s*C\d+\s*$", re.IGNORECASE)
+_ARC_VOL = re.compile(r"\bVOLUME\s*(\d+)\b", re.IGNORECASE)
+_LINK_CH = re.compile(r"^Chapter\s+(\d+)\b", re.IGNORECASE)
 
 
-def _code(title: str) -> Optional[Tuple[int, int]]:
+def _code(title: str) -> tuple[int, int] | None:
     m = _VC.search(title or "")
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
-def _volume_no(vc: Optional[Tuple[int, int]], arc: Optional[str]) -> Optional[int]:
+def _volume_no(vc: tuple[int, int] | None, arc: str | None) -> int | None:
     """The volume of a chapter: its title code, else the page's "VOLUME <n>" heading."""
     if vc is not None:
         return vc[0]
@@ -64,17 +64,17 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
         super().read_novel_info()
         label = self.novel_label()
         arcs = self._arc_map()
-        rows: List[
+        rows: list[
             tuple
         ] = []  # (chapter, (volume, chapter) or None, arc title or None)
-        last_arc: Optional[str] = None
+        last_arc: str | None = None
         for chapter in self.chapters:
             # "Saikyou no Butouka 2-25" -> "2-25"; "Maou-samaV2C2" -> "V2C2".
             cut = re.sub(
                 rf"^\s*{re.escape(label)}(?:\s+|(?=V\d+\s*C\d+))(?=\S)",
                 "",
                 chapter.title or "",
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
             chapter.title = _clean(cut) or chapter.title
             arc, text = arcs.get(_url_key(chapter.url), (None, None))
@@ -90,8 +90,8 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
             rows.append((chapter, vc, arc))
 
         # One entry per (volume, chapter); the one with a real title is kept.
-        kept: List[tuple] = []
-        at: Dict[tuple, int] = {}
+        kept: list[tuple] = []
+        at: dict[tuple, int] = {}
         dropped = 0
         for row in rows:
             vc = row[1]
@@ -130,7 +130,7 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
             ordered.sort(key=lambda t: t[0])
             volume_nos = sorted({t[3] for t in ordered})
             ids = {n: i for i, n in enumerate(volume_nos, 1)}
-            names: Dict[int, str] = {}
+            names: dict[int, str] = {}
             for _, _, arc, n in ordered:
                 if n not in names and _ARC_VOL.search(arc or ""):
                     names[n] = arc
@@ -150,8 +150,8 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
 
         if arcs:
             # No volume codes: one volume per arc run, in page order.
-            volumes: List[Volume] = []
-            last: Optional[str] = None
+            volumes: list[Volume] = []
+            last: str | None = None
             for chapter, _, arc in kept:
                 title = arc or ""
                 if not volumes or title != last:
@@ -169,7 +169,7 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
                 self._page = False
         return self._page or None
 
-    def _arc_map(self) -> Dict[str, Tuple[str, str]]:
+    def _arc_map(self) -> dict[str, tuple[str, str]]:
         """Chapter URL key -> (arc title, link text), in the novel page's order."""
         page = self._page or None
         if page is None:
@@ -179,8 +179,8 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
             return {}
         # An arc heading is a "◆" leaf (a <details> summary, a <b> or a <p>);
         # every link after it, in document order, belongs to that arc.
-        found: Dict[str, Tuple[str, str]] = {}
-        current: Optional[str] = None
+        found: dict[str, tuple[str, str]] = {}
+        current: str | None = None
         for el in body.find_all(True):
             if el.name == "a" and el.get("href"):
                 if current:

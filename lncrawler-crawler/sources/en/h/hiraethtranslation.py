@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """hiraethtranslation.com (Hiraeth Translation) — English translations of Chinese/Korean novels.
 
 Madara theme with a translation-group layer (``MadaraTLTemplate``). Novels are
@@ -15,7 +14,6 @@ Ko-fi / "System Notification" / "review on NU" paragraphs. Type labels ("Novel",
 
 import logging
 import re
-from typing import List
 
 from bs4 import BeautifulSoup
 
@@ -26,13 +24,14 @@ logger = logging.getLogger(__name__)
 
 # Type labels shown as genre/tag chips, not real tags.
 _TYPE_LABEL = re.compile(
-    r"^((web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?|cn|kr|jp|en)$", re.I
+    r"^((web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?|cn|kr|jp|en)$",
+    re.IGNORECASE,
 )
 # Site promo paragraphs (scoped flags so the pattern can join the cleaner's regex).
 _PROMO_TEXT = (
     r"(?i:ko-?fi|system notification|support us on|review (?:it |this )?(?:on|at) nu\b)"
 )
-_PLACEHOLDER_RE = re.compile(r"dflazy|^data:", re.I)
+_PLACEHOLDER_RE = re.compile(r"dflazy|^data:", re.IGNORECASE)
 
 
 class HiraethTranslationCrawler(MadaraTLTemplate):
@@ -56,11 +55,11 @@ class HiraethTranslationCrawler(MadaraTLTemplate):
 
     # -- discovery ----------------------------------------------------- #
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         page = offset // self._per_page + 1
         skip = offset - (page - 1) * self._per_page
         wanted = skip + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for _ in range(self._max_pages):
             if len(results) >= wanted:
@@ -80,7 +79,7 @@ class HiraethTranslationCrawler(MadaraTLTemplate):
             page += 1
         return results[skip:wanted]
 
-    def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".post-title a[href]") or card.select_one(

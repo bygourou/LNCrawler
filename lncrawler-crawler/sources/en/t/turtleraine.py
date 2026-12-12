@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Turtle Raine (turtleraine.com) - human English translations on Fictioneer.
 
 Novel pages live at ``/story/<slug>/``. ``/stories/`` redirects to the
@@ -29,10 +28,10 @@ logger = logging.getLogger(__name__)
 _LABEL = re.compile(r"^\s*([A-Za-z][A-Za-z ()/-]{1,30}?)\s*[:：](?!//)\s*(.*)$")
 _META_LABEL = re.compile(
     r"^\s*(raw title|author|raw link|original link|chapters?|total chapters?)\s*:",
-    re.I,
+    re.IGNORECASE,
 )
-_SYNOPSIS_LABEL = re.compile(r"^\s*synopsis\s*:?\s*$", re.I)
-_TRANSLATED_BY = re.compile(r"Translations? by\s+([^.\n]+)", re.I)
+_SYNOPSIS_LABEL = re.compile(r"^\s*synopsis\s*:?\s*$", re.IGNORECASE)
+_TRANSLATED_BY = re.compile(r"Translations? by\s+([^.\n]+)", re.IGNORECASE)
 _SOURCE_HOSTS = {"jjwxc": "JJWXC"}
 
 

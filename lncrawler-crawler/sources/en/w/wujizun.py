@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 
@@ -12,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 # Labelled lines in the novel header: "Author: ...", "Genre: ...", "Synopsis: ..."
 _LABEL_RE = re.compile(
-    r"^(Author|Genre|Tags|Original Synopsis|Synopsis|Note)\s*:\s*(.*)$", re.I
+    r"^(Author|Genre|Tags|Original Synopsis|Synopsis|Note)\s*:\s*(.*)$", re.IGNORECASE
 )
 
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """drunkentls.wordpress.com — fan translations of web novels (Drunken Translations).
 
 WordPress.com blog. Each novel is a WordPress category holding its chapter posts, and the
@@ -24,7 +23,6 @@ Catalog: WordPress.com categories with posts, minus MTL novels (search and brows
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional, Set
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -43,23 +41,23 @@ logger = logging.getLogger(__name__)
 # templates. "Better than MTL" and "no MTL" still do not match.
 _MTL_DISCLOSURE_RE = DISCLOSURE_RE
 # The footer of a chapter: "(End of chapter……… Thank you for reading……)".
-_FOOTER_RE = re.compile(r"\bend of chapter\b.*\bthank you for reading\b", re.I)
+_FOOTER_RE = re.compile(r"\bend of chapter\b.*\bthank you for reading\b", re.IGNORECASE)
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 # Names of a site's own non-novel posts, matched in a "Name | ..." title with no category.
-_ORPHAN_SKIP_RE = re.compile(r"announcement|notice|hiatus|update", re.I)
+_ORPHAN_SKIP_RE = re.compile(r"announcement|notice|hiatus|update", re.IGNORECASE)
 # Navigation and support links at the foot of a chapter: "Previous Chapter", "Index", and
 # the Ko-fi / NovelUpdates buttons. Matched by link text or by the link's host.
 _NAV_LINK_RE = re.compile(
     r"^\W*((previous|next|prev)\s+chapter|index|table of contents|support on|review on)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _SUPPORT_HOST_RE = re.compile(
-    r"(^|\.)(ko-fi\.com|novelupdates\.com|patreon\.com)$", re.I
+    r"(^|\.)(ko-fi\.com|novelupdates\.com|patreon\.com)$", re.IGNORECASE
 )
 # A short block made only of nav phrases and "|||" separators ("Previous Chapter ||| Index |||").
 _NAV_PHRASE_RE = re.compile(
     r"(previous|next|prev)\s+chapter|\bindex\b|table of contents|(support|review) on\s+\S+",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -67,10 +65,10 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
     base_url = ["https://drunkentls.wordpress.com/"]
     language = "en"
     category_fallback = True
-    locked_re = re.compile(r"\b(?:early access|available on patreon)\b", re.I)
+    locked_re = re.compile(r"\b(?:early access|available on patreon)\b", re.IGNORECASE)
     _mtl_slugs_cache = None
-    _posts_cache: Optional[List[dict]] = None
-    _groups_cache: Optional[Dict[str, dict]] = None
+    _posts_cache: list[dict] | None = None
+    _groups_cache: dict[str, dict] | None = None
 
     def novel_key(self, post: dict):
         # The post's first category that is a novel (the template's default bucket is skipped).
@@ -85,18 +83,18 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         # No category filter: Uncategorized chapters are matched by their title, so all posts are read.
         return None
 
-    def _posts(self) -> List[dict]:
+    def _posts(self) -> list[dict]:
         # Read once per crawler: the catalog and a novel's info both need every post.
         if self._posts_cache is None:
             self._posts_cache = super()._posts()
         return self._posts_cache
 
-    def _novel_groups(self) -> Dict[str, dict]:
+    def _novel_groups(self) -> dict[str, dict]:
         """Novels read from all posts, keyed by slug: {"name", "titles"}. MTL novels are left out."""
         if self._groups_cache is not None:
             return self._groups_cache
         mtl = self._mtl_slugs()
-        groups: Dict[str, dict] = {}
+        groups: dict[str, dict] = {}
         for post in self._posts():
             name = self.novel_key(post)
             key = slugify(name) if name else ""
@@ -107,17 +105,17 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         self._groups_cache = groups
         return groups
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         pages = self._menu_pages()
         cats = {slugify(c["name"]): c for c in self._categories()}
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         for key, group in self._novel_groups().items():
             cat = cats.get(key)
             if cat is not None:
-                url: Optional[str] = self._page_for(cat, pages)
+                url: str | None = self._page_for(cat, pages)
             elif any("|" in t for t in group["titles"]) and not _ORPHAN_SKIP_RE.search(
                 group["name"]
             ):
@@ -133,7 +131,7 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         self._catalog_cache = out
         return out
 
-    def _mtl_slugs(self) -> Set[str]:
+    def _mtl_slugs(self) -> set[str]:
         """Slugs of the categories that have a post disclosing MTL. Memoized per crawler."""
         if self._mtl_slugs_cache is not None:
             return self._mtl_slugs_cache
@@ -141,7 +139,7 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         data = self.get_json(
             f"{_API}{host}/posts/?search=MTL&number=100&fields=ID,title,categories,content"
         )
-        slugs: Set[str] = set()
+        slugs: set[str] = set()
         for post in data.get("posts") or []:
             text = self.make_soup(post.get("content") or "").get_text(" ", strip=True)
             if _MTL_DISCLOSURE_RE.search(text):

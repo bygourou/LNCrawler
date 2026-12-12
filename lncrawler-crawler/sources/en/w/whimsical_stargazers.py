@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Whimsical Stargazers (whimsical-stargazers.net): Next.js App Router site.
 
 - Catalog: /novels, one page with every novel in the Next.js RSC payload ("novels" array):
@@ -13,8 +12,6 @@
 """
 
 import logging
-import re
-from typing import List, Optional
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -45,7 +42,7 @@ class WhimsicalStargazersCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _novels(self) -> List[dict]:
+    def _novels(self) -> list[dict]:
         page = self.get_response(f"{_SITE}/novels").text
         novels = rsc_value(rsc_payload(page), '"novels":[')
         if not isinstance(novels, list):
@@ -55,7 +52,7 @@ class WhimsicalStargazersCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{_SITE}/novels/{slug}"
 
-    def _cover(self, novel: dict) -> Optional[str]:
+    def _cover(self, novel: dict) -> str | None:
         path = novel.get("coverImage")
         return self.absolute_url(path, _SITE + "/") if path else None
 
@@ -67,7 +64,7 @@ class WhimsicalStargazersCrawler(Crawler):
             cover=self._cover(novel),
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
@@ -79,7 +76,7 @@ class WhimsicalStargazersCrawler(Crawler):
         ]
         return [self._search_result(n) for n in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._search_result(n) for n in self._novels()[offset : offset + limit]]
 
     # ---- novel page --------------------------------------------------
@@ -140,7 +137,7 @@ class WhimsicalStargazersCrawler(Crawler):
             for k, v in (novel.get("volumes") or {}).items()
             if str(k).isdigit()
         }
-        used: List[int] = []
+        used: list[int] = []
         for c in open_chapters:
             vol = c.get("volume")
             if vol is not None and vol not in used:

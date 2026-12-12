@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Blume Verse (blume-verse.com).
 
 English site, WordPress MangaStream theme (ts- theme, Family B markup): novels

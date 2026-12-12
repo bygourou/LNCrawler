@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """illanovels.com (Illa Novels) - English translations of Chinese web novels.
 
 Blogger on a custom domain. One label per novel; the label's novel page
@@ -9,7 +8,6 @@ Chapters are free text with no lock on the site.
 """
 
 import re
-from typing import Optional
 
 from bs4 import Tag
 
@@ -21,11 +19,11 @@ _BOILERPLATE = [
     r"^\s*-*\s*Support our hard work!.*$",
 ]
 #: "by <Author>" in the novel page's first line, before the synopsis heading
-_AUTHOR_RE = re.compile(r"\bby\s+(.{1,80}?)\s+(?:Summary|Synopsis)\b", re.I)
-_SYNOPSIS_HEAD_RE = re.compile(r"^\s*(?:summary|synopsis|sypnosis)\s*$", re.I)
+_AUTHOR_RE = re.compile(r"\bby\s+(.{1,80}?)\s+(?:Summary|Synopsis)\b", re.IGNORECASE)
+_SYNOPSIS_HEAD_RE = re.compile(r"^\s*(?:summary|synopsis|sypnosis)\s*$", re.IGNORECASE)
 #: the synopsis ends at the table of contents or a chapter list
 _SYNOPSIS_END_RE = re.compile(
-    r"^\s*(?:tables? of contents?|contents?|chapters?)\b", re.I
+    r"^\s*(?:tables? of contents?|contents?|chapters?)\b", re.IGNORECASE
 )
 #: ad slots and scripts sitting between the synopsis paragraphs (never text)
 _JUNK_TAGS = ("script", "style", "noscript", "ins")
@@ -63,7 +61,7 @@ class IllaNovelsCrawler(BloggerLabelTemplate):
     @staticmethod
     def _synopsis(body: Tag) -> str:
         """Text after the "Summary" heading, up to the table of contents or the next heading."""
-        head: Optional[Tag] = next(
+        head: Tag | None = next(
             (
                 h
                 for h in body.find_all(["h1", "h2", "h3"])

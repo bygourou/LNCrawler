@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """nightjarreads.com — Next.js App Router (RSC), human translations from Chinese.
 
 Routes (all server-rendered, no API):
@@ -26,7 +25,6 @@ import html as html_lib
 import json
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import parse_qs, quote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -42,13 +40,13 @@ _CHAPTER_START = re.compile(r'\{"novel"')
 _PLAN_START = '"plan":'
 _WATERMARK = re.compile(
     r"Advance chapters at Nightjar Reads|nightjarreads\.com|patreon|ko-?fi",
-    re.I,
+    re.IGNORECASE,
 )
-_END_MARK = re.compile(r"^\(?\s*end of (this|the) chapter\s*\)?$", re.I)
+_END_MARK = re.compile(r"^\(?\s*end of (this|the) chapter\s*\)?$", re.IGNORECASE)
 _TYPE_LABELS = {"original", "translation", "translated"}
 
 
-def _plan(payload: str) -> Optional[dict]:
+def _plan(payload: str) -> dict | None:
     """The ``plan`` object of a novel page (free and premium chapter rows)."""
     index = payload.find(_PLAN_START)
     if index < 0:
@@ -71,7 +69,7 @@ def _clean(value) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
-def _image_url(src) -> Optional[str]:
+def _image_url(src) -> str | None:
     """Absolute cover URL; unwraps ``/_next/image?url=`` and skips avatars."""
     src = _clean(src)
     if not src:
@@ -126,12 +124,12 @@ class NightjarReadsCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novel/{quote(slug)}"
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         html = self.get_response(f"{self.home_url}browse").text
-        rows: List[dict] = []
+        rows: list[dict] = []
         seen = set()
         for obj in rsc_objects(rsc_payload(html), _SLUG_START):
             slug = obj.get("slug")
@@ -159,13 +157,13 @@ class NightjarReadsCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
         html = self.get_response(f"{self.home_url}search?q={quote(query)}").text
         soup = self.make_soup(html)
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for item in soup.select("li"):
             link = item.select_one('a[href^="/novel/"]')
@@ -190,7 +188,7 @@ class NightjarReadsCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             self._card_result(card) for card in self._catalog()[offset : offset + limit]
         ]
@@ -232,8 +230,8 @@ class NightjarReadsCrawler(Crawler):
                 break
         self.status = status
 
-        genres: List[str] = []
-        tags: List[str] = []
+        genres: list[str] = []
+        tags: list[str] = []
         for chip in soup.select(".chip"):
             text = _clean(chip.get_text())
             if text.startswith("#"):

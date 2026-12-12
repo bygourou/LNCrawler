@@ -16,8 +16,8 @@ from ..services.record import UnsupportedRecordVersion, read_record
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import numbering  # noqa: E402
-from lncrawl.core.record import RECORD_VERSION, STATUSES, ChapterRecord, Record  # noqa: E402
+from lncrawl.core import numbering
+from lncrawl.core.record import RECORD_VERSION, STATUSES, ChapterRecord, Record
 
 
 def chapter(**overrides):
@@ -56,7 +56,7 @@ class RecordSchemaTests(SimpleTestCase):
         restored = Record.model_validate(json.loads(record.model_dump_json()))
         self.assertEqual(restored, record)
         self.assertEqual(restored.record_version, 3)
-        self.assertEqual(restored.chapters[0].number, Decimal("1"))
+        self.assertEqual(restored.chapters[0].number, Decimal(1))
         self.assertEqual(restored.novel.genres, ["Fantasy"])
         self.assertEqual(restored.chapters[0].kind, "main")
         self.assertEqual(restored.chapters[0].number_source, "parsed")

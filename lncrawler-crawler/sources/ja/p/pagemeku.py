@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """pagemeku.com — PageMeku, a Japanese original read/write web novel site.
 
 Books live at ``/books/{id}`` and chapters at ``/books/{id}/chapters/{cid}``.
@@ -10,7 +9,6 @@ DOM.  Search and listings are plain GET pages.
 import json
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import Tag
 
@@ -38,7 +36,7 @@ class PageMekuCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _card(self, card: Tag, page_url: str) -> Optional[SearchResult]:
+    def _card(self, card: Tag, page_url: str) -> SearchResult | None:
         link = card.select_one('h6 a[href*="/books/"]')
         if not isinstance(link, Tag):
             return None
@@ -75,16 +73,16 @@ class PageMekuCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
         soup = self.get_soup(f"{self.home_url}search", params={"p": query})
-        self._items: List[SearchResult] = []
+        self._items: list[SearchResult] = []
         self._collect(soup, f"{self.home_url}search", set())
         return list(self._items)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         self._items = []
         seen = set()
         page = 1

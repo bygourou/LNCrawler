@@ -20,10 +20,10 @@ from PIL import Image
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import downloader, novel_info  # noqa: E402
-from lncrawl.core.app import App  # noqa: E402
-from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.utils import atomic  # noqa: E402
+from lncrawl.core import downloader, novel_info
+from lncrawl.core.app import App
+from lncrawl.core.crawler import Crawler
+from lncrawl.utils import atomic
 
 # A writer that dies inside the atomic block, after a partial write and before
 # fsync/rename: what a crash, a watchdog kill or a reboot does.
@@ -149,10 +149,9 @@ class AtomicWriteTests(_TempDirMixin, SimpleTestCase):
         target = self.make_tmp() / "meta.json"
         target.write_text('{"novel": "complete"}', encoding="utf-8")
         tmp = target.with_name(target.name + ".tmp")
-        with self.assertRaises(OSError):
-            with atomic.atomic_temp(target) as tmp_path:
-                tmp_path.write_text('{"novel": "trunc', encoding="utf-8")
-                raise OSError("disk full")
+        with self.assertRaises(OSError), atomic.atomic_temp(target) as tmp_path:
+            tmp_path.write_text('{"novel": "trunc', encoding="utf-8")
+            raise OSError("disk full")
         self.assertEqual(target.read_text(encoding="utf-8"), '{"novel": "complete"}')
         self.assertFalse(tmp.exists())
 
@@ -205,11 +204,13 @@ class MetadataWriteTests(_TempDirMixin, SimpleTestCase):
 
     def test_metadata_write_failure_is_not_swallowed(self):
         # A failed write must fail the job, not leave the crawl reporting success.
-        with mock.patch.object(
-            novel_info, "atomic_write", side_effect=OSError("disk full")
+        with (
+            mock.patch.object(
+                novel_info, "atomic_write", side_effect=OSError("disk full")
+            ),
+            self.assertRaises(OSError),
         ):
-            with self.assertRaises(OSError):
-                novel_info.save_metadata(make_app(self.make_tmp()))
+            novel_info.save_metadata(make_app(self.make_tmp()))
 
     def test_metadata_write_into_a_missing_folder_raises(self):
         with self.assertRaises(FileNotFoundError):

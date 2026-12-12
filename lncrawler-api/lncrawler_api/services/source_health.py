@@ -46,13 +46,15 @@ ANOMALY_MARKER = "import skipped by the anomaly guard"
 _DNS_RE = re.compile(
     r"could not resolve host|name or service not known|nodename nor servname|"
     r"temporary failure in name resolution|getaddrinfo|curl: \(6\)",
-    re.I,
+    re.IGNORECASE,
 )
 # curl_cffi raises an HTTPError whose text names the status ("HTTP Error 503: ..."), and a
 # report may quote a `status_code`. Anchored on those shapes: a bare 4xx/5xx number appears
 # in chapter URLs (`/chapter-404`) and in curl's throughput/timeout text ("Less than 400
 # bytes/sec"), and neither says the site answered 4xx/5xx.
-_HTTP_RE = re.compile(r"HTTP Error [45]\d\d\b|status_code[=: ]?[45]\d\d\b", re.I)
+_HTTP_RE = re.compile(
+    r"HTTP Error [45]\d\d\b|status_code[=: ]?[45]\d\d\b", re.IGNORECASE
+)
 
 # Failures that say nothing about the site: the user cancelled, the folder was busy, or no
 # crawler serves the URL. They neither pause nor kill a source.

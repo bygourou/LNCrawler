@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """woctranslations.wordpress.com (Wo Cao Translations): English translations of Chinese web novels.
 
 WordPress.com blog without a public catalog API. The novels are listed on the static page
@@ -26,10 +25,6 @@ Catalog: the novels listed on ``/projects/`` that have an on-site chapter (built
 
 import logging
 import re
-from typing import List, Optional, Tuple
-from urllib.parse import urlparse, urlunparse
-
-from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.core.mtl_flags import DISCLOSURE_RE
@@ -41,8 +36,8 @@ logger = logging.getLogger(__name__)
 # A disclosure in the novel page's text: the merged regex from `mtl_flags`, shared with
 # the WordPress template and drunkentls. A comparison or a negation does not match.
 _MTL_DISCLOSURE_RE = DISCLOSURE_RE
-_CHAPTER_TEXT_RE = re.compile(r"^\s*chapter\b", re.I)
-_CHAPTER_NUM_RE = re.compile(r"^\s*chapter\s+(\d+)\b", re.I)
+_CHAPTER_TEXT_RE = re.compile(r"^\s*chapter\b", re.IGNORECASE)
+_CHAPTER_NUM_RE = re.compile(r"^\s*chapter\s+(\d+)\b", re.IGNORECASE)
 # A chapter-page line made only of navigation words ("Table of Contents | Next").
 _NAV_WORDS = {"previous", "next", "table", "of", "contents", "toc", "index", "|"}
 _STATUS = {
@@ -50,22 +45,22 @@ _STATUS = {
     "completed": NovelStatus.completed,
     "hiatus": NovelStatus.hiatus,
 }
-_STATUS_RE = re.compile(r"Translation Status:\s*(\w+)", re.I)
+_STATUS_RE = re.compile(r"Translation Status:\s*(\w+)", re.IGNORECASE)
 _AUTHOR_RE = re.compile(
     r"\bAuthor:\s*(.+?)\s*(?=\bOriginal Published\b|\bChapters:|\bTranslation Status:|\bSynopsis\b|$)",
-    re.I,
+    re.IGNORECASE,
 )
 _BRACKETS_RE = re.compile(r"\s*[\[(（].*?[\])）]")
 # The novel page's blurb: the paragraphs after its "Synopsis" label, up to a field line ("Tags:",
 # "Main Characters:"), a separator or a bracketed note.
-_SYNOPSIS_LABEL_RE = re.compile(r"^synopsis\b", re.I)
+_SYNOPSIS_LABEL_RE = re.compile(r"^synopsis\b", re.IGNORECASE)
 _SYNOPSIS_END_RE = re.compile(
     r"^(?:\[|_{3,}|-{3,}|table of contents|(?:content\s+)?tags\s*:|main characters\s*:)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
-def _synopsis(soup) -> Optional[str]:
+def _synopsis(soup) -> str | None:
     """The blurb under the "Synopsis" label, one line per paragraph; None when the page has no label."""
     body = soup.select_one("div.entry-content")
     if body is None:
@@ -109,7 +104,7 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
             listable[url] = any(self.is_chapter(u, t) for u, t in items)
         return listable[url]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         out = []
         for r in self._all_novels():
@@ -119,8 +114,8 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
                     break
         return out
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        out: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        out: list[SearchResult] = []
         for r in self._all_novels():
             if len(out) >= offset + limit:
                 break

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """howdeadhowdead.blogspot.com (How Dead How Dead) — English web-novel
 translations, on Blogger.
 
@@ -15,7 +14,6 @@ the novel.
 
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from lncrawl.core.exeptions import LNException
@@ -39,14 +37,15 @@ _STATUS = {
 }
 #: chapter-page slugs and link texts that are site navigation, not chapters
 _NAV_SLUG = re.compile(
-    r"(?:^|-)(?:previous|next|chapter-index|index|table-of-contents?|toc)(?:-|$)", re.I
+    r"(?:^|-)(?:previous|next|chapter-index|index|table-of-contents?|toc)(?:-|$)",
+    re.IGNORECASE,
 )
-_NAV_TEXT = re.compile(r"^(?:previous|next|index|top|back|home)\b", re.I)
+_NAV_TEXT = re.compile(r"^(?:previous|next|index|top|back|home)\b", re.IGNORECASE)
 #: body lines that end the synopsis (headers, ads, donation pleas)
 _SYNOPSIS_END = re.compile(
     r"^(?:table of contents?|chapters?\b|prologue\b|if you |every little|or$|subscribe|"
     r"treat me|original author|published on|ko-?fi|the link in nu)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -71,12 +70,12 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _chapter_links(self, root) -> List[Tuple[str, str]]:
+    def _chapter_links(self, root) -> list[tuple[str, str]]:
         """(absolute url, link text) of the chapter pages linked from ``root``,
         in document order, without duplicates or site navigation."""
         host = urlsplit(self.home_url).netloc.removeprefix("www.")
         seen = set()
-        out: List[Tuple[str, str]] = []
+        out: list[tuple[str, str]] = []
         for a in root.select("a[href]"):
             href = a.get("href", "")
             parts = urlsplit(href)
@@ -97,9 +96,9 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
             out.append((url, text or slug[:-5]))
         return out
 
-    def _index_posts(self) -> List[dict]:
+    def _index_posts(self) -> list[dict]:
         """Blog posts whose body is a chapter index (feed order, newest first)."""
-        posts: List[dict] = []
+        posts: list[dict] = []
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -126,30 +125,30 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
         return indexes
 
     @staticmethod
-    def _post_url(entry: dict) -> Optional[str]:
+    def _post_url(entry: dict) -> str | None:
         for link in entry.get("link", []):
             if link.get("rel") == "alternate":
                 return link.get("href")
         return None
 
     @staticmethod
-    def _status_of(labels: List[str]) -> NovelStatus:
+    def _status_of(labels: list[str]) -> NovelStatus:
         for label in labels:
             status = _STATUS.get(label.strip().lower())
             if status:
                 return status
         return NovelStatus.unknown
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = query.lower().split()
         return [r for r in self._catalog() if all(w in r.title.lower() for w in words)][
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         results = []
         for e in self._index_posts():
             url = self._post_url(e)
@@ -222,7 +221,7 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
         return self.cleaner.extract_contents(body)
 
     @staticmethod
-    def _line_after(lines: List[str], head: str) -> Optional[str]:
+    def _line_after(lines: list[str], head: str) -> str | None:
         for i, line in enumerate(lines[:-1]):
             if line.lower().rstrip(":") == head.lower() and not _SYNOPSIS_END.match(
                 lines[i + 1]
@@ -231,14 +230,14 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
         return None
 
     @staticmethod
-    def _synopsis(lines: List[str]) -> str:
+    def _synopsis(lines: list[str]) -> str:
         """Lines after the SYNOPSIS header, up to the first chapter list or ad."""
         start = next(
             (i + 1 for i, x in enumerate(lines) if x.lower() == "synopsis"), None
         )
         if start is None:
             return ""
-        block: List[str] = []
+        block: list[str] = []
         for line in lines[start:]:
             if _SYNOPSIS_END.match(line):
                 break

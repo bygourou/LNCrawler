@@ -7,18 +7,18 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from ..models import source_links
-from ..models.source_links import (
-    AUTHOR_IMPORT_ATTEMPTS,
-    AuthorImportError,
-    _set_source_authors,
-)
 from ..models import (
     Author,
     AuthorAlias,
     Candidate,
     ExternalSource,
     NovelFromSource,
+    source_links,
+)
+from ..models.source_links import (
+    AUTHOR_IMPORT_ATTEMPTS,
+    AuthorImportError,
+    _set_source_authors,
 )
 from ..services.author_block_service import block_authors, unblock_authors
 from ..services.author_merge_service import AuthorMergeRefused, merge_authors

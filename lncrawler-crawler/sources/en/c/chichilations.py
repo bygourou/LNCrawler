@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Chichi's Dives (chichilations.home.blog) — original and translated wuxia/xianxia by Chichi.
 
 Catalog: the blog's own WordPress.com categories. A category is a novel when its posts mostly link to
@@ -11,7 +10,6 @@ outside copy; they are locked and skipped.
 import logging
 import re
 from collections import Counter
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 from slugify import slugify
@@ -24,7 +22,7 @@ logger = logging.getLogger(__name__)
 _SITE = "chichilations.home.blog"
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 # Site-level: category names and slugs that hold no novel.
-_NON_NOVEL = re.compile(r"poem|notice|announcement|quick-links", re.I)
+_NON_NOVEL = re.compile(r"poem|notice|announcement|quick-links", re.IGNORECASE)
 _NOT_PAGE = {"category", "tag", "page", "feed"}
 _POST_LINK = re.compile(r'href="https?://%s/([^"?#]+)' % re.escape(_SITE))
 _EXCERPT_END = re.compile(r"\[…\]\s*$")
@@ -32,7 +30,7 @@ _EXCERPT_END = re.compile(r"\[…\]\s*$")
 _BOILERPLATE = re.compile(
     r"stolen copy|Reposts are not allowed|I see all your likes|ko-?fi|patreon|\bdonations?\b"
     r"|buying guide|to buy the original|See the ToC linked below|^\s*(prev(ious)?|next|toc)\b.*\|",
-    re.I,
+    re.IGNORECASE,
 )
 
 _LABELS = {
@@ -50,7 +48,7 @@ _LABEL_LINE = re.compile(
     r"^(%s):\s*(.+)$"
     % "|".join(re.escape(x) for x in sorted(_LABELS, key=len, reverse=True))
 )
-_TOC = re.compile(r"^table of contents:?$", re.I)
+_TOC = re.compile(r"^table of contents:?$", re.IGNORECASE)
 
 
 def _page_title(soup) -> str:
@@ -64,7 +62,7 @@ def _page_title(soup) -> str:
     return re.split(r"\s+[|–—]\s+", raw)[0].strip()
 
 
-def _status_from(text: str) -> Optional[NovelStatus]:
+def _status_from(text: str) -> NovelStatus | None:
     s = text.lower()
     if "hiatus" in s:
         return NovelStatus.hiatus
@@ -86,17 +84,17 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._series_cache: Optional[Dict[str, Tuple[str, str]]] = (
+        self._series_cache: dict[str, tuple[str, str]] | None = (
             None  # category slug -> (title, page URL)
         )
-        self._novel_page: Optional[str] = None
+        self._novel_page: str | None = None
 
     # -- discovery ----------------------------------------------------- #
 
-    def _series(self) -> Dict[str, Tuple[str, str]]:
+    def _series(self) -> dict[str, tuple[str, str]]:
         if self._series_cache is None:
             prefix = f"https://{_SITE}/"
-            index: Dict[str, str] = {}
+            index: dict[str, str] = {}
             for a in self.get_soup(self.home_url).select("a[href]"):
                 href = a["href"].split("?")[0].split("#")[0]
                 if href.startswith(prefix):
@@ -108,8 +106,8 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
                 self.get_json(f"{_API}{_SITE}/categories?number=100").get("categories")
                 or []
             )
-            totals: Dict[str, int] = {}
-            shares: Dict[
+            totals: dict[str, int] = {}
+            shares: dict[
                 str, Counter
             ] = {}  # page slug -> category slug -> posts linking that page
             for c in cats:
@@ -133,8 +131,8 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
                         if seg in index:
                             shares.setdefault(seg, Counter())[slug] += 1
 
-            best: Dict[
-                str, Tuple[int, str]
+            best: dict[
+                str, tuple[int, str]
             ] = {}  # category -> (posts linking its page, page slug)
             for seg, counts in shares.items():
                 heavy = [
@@ -152,23 +150,23 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
                 self._series_cache[owner] = (_page_title(self.get_soup(page)), page)
         return self._series_cache
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         return [
             SearchResult(title=title, url=url) for title, url in self._series().values()
         ]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- template hooks ------------------------------------------------ #
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         """Series title of the post's category, or None for a post outside the novel categories."""
         series = self._series()
         for term in (
@@ -178,14 +176,14 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
                 return series[term["slug"]][0]
         return None
 
-    def _novel_term(self) -> Optional[str]:
+    def _novel_term(self) -> str | None:
         page = self._novel_page or self.novel_url
         for slug, (_, p) in self._series().items():
             if p == page:
                 return f"category={quote(slug)}"
         return super()._novel_term()
 
-    def _posts(self) -> List[dict]:
+    def _posts(self) -> list[dict]:
         posts = super()._posts()
         for post in posts:
             soup = self.make_soup(post.get("content") or "")

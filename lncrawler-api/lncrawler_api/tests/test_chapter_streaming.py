@@ -385,10 +385,9 @@ class SourceLockTests(StreamingTestCase):
                 pass
 
     def test_a_reader_waits_for_a_writer_and_times_out(self):
-        with source_lock(self.dir):
-            with self.assertRaises(SourceLockTimeout):
-                with source_lock(self.dir, shared=True, timeout=0.1):
-                    pass
+        with source_lock(self.dir), self.assertRaises(SourceLockTimeout):
+            with source_lock(self.dir, shared=True, timeout=0.1):
+                pass
 
     def test_a_writer_waits_for_a_reader_and_times_out(self):
         with source_lock(self.dir, shared=True):

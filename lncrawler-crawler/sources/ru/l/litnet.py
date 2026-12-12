@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Litnet (litnet.com) - largest Russian self-publishing platform.
 
 The Angular frontend is server-rendered, but every piece of data is served by
@@ -16,7 +15,6 @@ Book ids are the ``-b<id>`` suffix of ``/ru/book/<slug>-b<id>``.
 
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -62,11 +60,11 @@ class LitnetCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self._api("/v1/search/books", term=query, page=1) or {}
         return [self._search_result(item) for item in (data.get("results") or [])][:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         data = self._api("/v2/genres/top", limit=limit, offset=offset) or {}
         return [self._search_result(item) for item in (data.get("items") or [])]
 

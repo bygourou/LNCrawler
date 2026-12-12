@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Primodial Translation (primodialtranslation.com).
 
 English translation group, WordPress MangaStream theme. Novels are listed at
@@ -17,13 +16,15 @@ from lncrawl.templates.mangastream import MangaStreamTLTemplate
 # Promo blocks added by the site: a link to Patreon / Ko-fi / Novel Updates, or
 # an ask to support or review the novel. Only short blocks are candidates, and
 # labelled translator notes ("TN:", "Translator's note") are kept.
-_PROMO_LINK_RE = re.compile(r"patreon\.com|ko-fi\.com|novelupdates\.com", re.I)
+_PROMO_LINK_RE = re.compile(r"patreon\.com|ko-fi\.com|novelupdates\.com", re.IGNORECASE)
 _PROMO_TEXT_RE = re.compile(
     r"\b(support|check out|join|rate|review)\b.{0,40}\b(patreon|ko-?fi|novel ?updates|this novel|the (translation|translators?|team))\b"
     r"|\badvance chapters?\b.{0,40}\bpatreon\b",
-    re.I,
+    re.IGNORECASE,
 )
-_TRANSLATOR_NOTE_RE = re.compile(r"^(tl|tn|t/n|translator|author|note)\b", re.I)
+_TRANSLATOR_NOTE_RE = re.compile(
+    r"^(tl|tn|t/n|translator|author|note)\b", re.IGNORECASE
+)
 _PROMO_MAX_CHARS = 300
 _BLOCK_TAGS = ["p", "div", "section", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
 

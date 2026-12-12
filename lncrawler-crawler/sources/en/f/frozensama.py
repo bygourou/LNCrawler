@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """frozensama.blogspot.com (FrozenSama) — English light-novel translations by
 the FrozenSama team, on Blogger.
 
@@ -9,7 +8,6 @@ label's posts; the site has no Patreon or Ko-fi locks.
 """
 
 import re
-from typing import List, Optional
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus
@@ -19,30 +17,31 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 # collections, and the project-status tags applied on top of a novel label.
 _NON_NOVEL = re.compile(
     r"announce|special|short stor|\bSS\b|one-?shot|completed|ongoing|dropped|hiatus|for now",
-    re.I,
+    re.IGNORECASE,
 )
 # Credit and section headers that end the synopsis on a novel page.
 _CREDITS_END = re.compile(
     r"^(?:translators?|editors?|typesetting|volume\b|illustrations?|chapter\s*\d|"
     r"\[?pdf|\[?epub|short story|this project|we will tl)",
-    re.I,
+    re.IGNORECASE,
 )
 # Navigation blocks under a chapter body: a block made only of these words is
 # removed whole ("[Previous Chapter] [ Main ] [ Next Chapter ]", the Share bar).
 _NAV_BLOCK = re.compile(
-    r"^(?:\[?\s*(?:previous chapter|next chapter|main|share)\s*\]?\s*\|?\s*)+$", re.I
+    r"^(?:\[?\s*(?:previous chapter|next chapter|main|share)\s*\]?\s*\|?\s*)+$",
+    re.IGNORECASE,
 )
 # Novel-page images that are the blog's own uploads (not a stock placeholder).
-_BLOG_IMAGE = re.compile(r"//[^/]*(?:blogspot\.|googleusercontent\.com)", re.I)
-_CREDIT_HEAD = re.compile(r"^translators?\s*:?$", re.I)
+_BLOG_IMAGE = re.compile(r"//[^/]*(?:blogspot\.|googleusercontent\.com)", re.IGNORECASE)
+_CREDIT_HEAD = re.compile(r"^translators?\s*:?$", re.IGNORECASE)
 _CREDIT_STOP = re.compile(
-    r"^(?:editors?\s*:?|typesetting|pdf|volume\b|illustrations?)", re.I
+    r"^(?:editors?\s*:?|typesetting|pdf|volume\b|illustrations?)", re.IGNORECASE
 )
 
 
-def _join_lines(lines: List[str]) -> str:
+def _join_lines(lines: list[str]) -> str:
     """Join hard-wrapped lines: a line that starts lowercase continues the last."""
-    out: List[str] = []
+    out: list[str] = []
     for line in lines:
         if out and line[:1].islower():
             out[-1] += " " + line
@@ -83,7 +82,7 @@ class FrozenSamaCrawler(BloggerLabelTemplate):
             x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
         ]
 
-        if any(re.search(r"this project is dropped", x, re.I) for x in lines):
+        if any(re.search(r"this project is dropped", x, re.IGNORECASE) for x in lines):
             self.status = NovelStatus.cancelled
 
         self.translators = self._credits(lines)
@@ -93,7 +92,7 @@ class FrozenSamaCrawler(BloggerLabelTemplate):
         start = next((i + 1 for i, x in enumerate(lines) if x.lower() == title), None)
         if start is None:
             return
-        block: List[str] = []
+        block: list[str] = []
         for line in lines[start:]:
             if _CREDITS_END.match(line):
                 break
@@ -112,9 +111,9 @@ class FrozenSamaCrawler(BloggerLabelTemplate):
         return self.cleaner.extract_contents(body)
 
     @staticmethod
-    def _credits(lines: List[str]) -> List[str]:
+    def _credits(lines: list[str]) -> list[str]:
         """Names listed under a Translator(s) header, up to the next header."""
-        names: List[str] = []
+        names: list[str] = []
         on = False
         for line in lines:
             if _CREDIT_HEAD.match(line):

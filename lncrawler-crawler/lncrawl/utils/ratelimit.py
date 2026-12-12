@@ -34,8 +34,7 @@ class RateLimiter:
         # `period` apart even when the main thread and a worker share this
         # limiter (ratelimit>0 forces workers=1, but callers may still overlap).
         def inner(*args, **kwargs):
-            with self._lock:
-                with self:
-                    return fn(*args, **kwargs)
+            with self._lock, self:
+                return fn(*args, **kwargs)
 
         return inner

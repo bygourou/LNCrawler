@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ensjtrans.wordpress.com: Ensj Translations, WordPress.com blog of human translations of Korean web novels.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category. The series' project page
@@ -26,15 +25,17 @@ _NON_NOVEL = re.compile(
     r"^(?:uncategorized|no-category|announcement|comics|random-stuff|short-stories|short-story|tutorials|teaser)$"
 )
 # A post that announces a series, not a chapter.
-_NOT_CHAPTER = re.compile(r"^(?:new series|announcement|teaser|recruit|ebook)", re.I)
+_NOT_CHAPTER = re.compile(
+    r"^(?:new series|announcement|teaser|recruit|ebook)", re.IGNORECASE
+)
 _PROJECT = re.compile(r"/projects/(?:dropped/)?[^/]+$")
-_AUTHOR = re.compile(r"(?:Written by|Author)\s*:\s*([^\n]+)", re.I)
-_SYN_LABEL = re.compile(r"^(?:Synopsis|Summary)\s*:\s*(.*)", re.I)
+_AUTHOR = re.compile(r"(?:Written by|Author)\s*:\s*([^\n]+)", re.IGNORECASE)
+_SYN_LABEL = re.compile(r"^(?:Synopsis|Summary)\s*:\s*(.*)", re.IGNORECASE)
 _END = re.compile(
     r"^(?:Raws? |TOC|Table of Content|Characters|Chapter\s*\d|Links?:|Credits?:|Share this|[—–\-\s]+$)",
-    re.I,
+    re.IGNORECASE,
 )
-_PLACEHOLDER = re.compile(r"gravatar|blavatar", re.I)
+_PLACEHOLDER = re.compile(r"gravatar|blavatar", re.IGNORECASE)
 _SIMILAR = 0.85
 # The date path of a post URL, also on the old ensjtrans.com links: 2018/07/25/rmb-prologue
 _DATE_PATH = re.compile(r"/(\d{4}/\d{2}/\d{2}/[^/]+)/?$")

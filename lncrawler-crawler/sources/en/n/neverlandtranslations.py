@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """neverlandtranslations.wordpress.com: WordPress.com blog of an English fan-translation group.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category; a post is a chapter
@@ -10,7 +9,6 @@ Translator and proofreader credit lines are recorded and removed from the chapte
 
 import re
 from html import unescape
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -39,14 +37,16 @@ _OFFSITE_MAX = (
 
 _ROLES = r"TLC?|PR|Translators?|Editors?|Proofreaders?|Cleaners?"
 # A credit paragraph: 'TL: Liz PR: May'. 'TL/N:' (a translator's note) does not match.
-_CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:.{{0,250}}$", re.I)
-_CREDIT_PAIR = re.compile(rf"\b({_ROLES})\s*:\s*(.*?)(?=\s+(?:{_ROLES})\s*:|$)", re.I)
+_CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:.{{0,250}}$", re.IGNORECASE)
+_CREDIT_PAIR = re.compile(
+    rf"\b({_ROLES})\s*:\s*(.*?)(?=\s+(?:{_ROLES})\s*:|$)", re.IGNORECASE
+)
 _NAV_TOKEN = re.compile(
     r"(?:previous|next)\s+(?:chapter|post)\b.{0,30}|toc|table of contents|project page|index",
-    re.I,
+    re.IGNORECASE,
 )
 _CHAPTER_TITLE = re.compile(
-    r"chapter|episode|part|prologue|epilogue|side story|volume|\d", re.I
+    r"chapter|episode|part|prologue|epilogue|side story|volume|\d", re.IGNORECASE
 )
 
 
@@ -59,15 +59,15 @@ def _is_nav(text: str) -> bool:
 
 # A paragraph that is only the 'support the author' line of a reposting site, or a bare link.
 _WATERMARK = re.compile(
-    r"^\s*(?:Please support the author\b.{0,250}|https?://\S+)\s*$", re.I
+    r"^\s*(?:Please support the author\b.{0,250}|https?://\S+)\s*$", re.IGNORECASE
 )
-_ADULT = re.compile(r"\bR-?(?:18|19)\b|\bNSFW\b|\badult\b", re.I)
+_ADULT = re.compile(r"\bR-?(?:18|19)\b|\bNSFW\b|\badult\b", re.IGNORECASE)
 # Chapter titles: a '(CODE) ' tag, a novel-name prefix, and an abbreviation before 'Chapter N'.
 _CODE_TAG = re.compile(r"^\(\s*[^)]{1,20}\)\s*")
 _ABBREV = re.compile(
     r"^(?!Chapter\b)[A-Z][\w']{1,11}\s*(?:[—–-]\s*)?(?=(?:Chapter|Part|Episode|Prologue|Epilogue|Volume|Side Story)\b)"
     r"|^[^\s—–-]{1,12}\s*[—–-]\s*(?=(?:Chapter|Part|Episode|Prologue|Epilogue|Volume|Side Story)\b)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -79,14 +79,17 @@ def _chapter_title(title: str, novel: str) -> str:
     t = _CODE_TAG.sub("", unescape(title)).strip()
     if novel:
         t = re.sub(
-            rf"^{re.escape(novel)}\s*(?:[—–:|-]\s*|(?=Chapter\b))", "", t, flags=re.I
+            rf"^{re.escape(novel)}\s*(?:[—–:|-]\s*|(?=Chapter\b))",
+            "",
+            t,
+            flags=re.IGNORECASE,
         ).strip()
     return _ABBREV.sub("", t).strip() or title.strip()
 
 
-def _credits(posts) -> Tuple[List[str], List[str]]:
+def _credits(posts) -> tuple[list[str], list[str]]:
     """Translators (TL / Translator) and editors (TLC, PR, Editor, ...) named in credit lines."""
-    found: Dict[str, Dict[str, None]] = {"translator": {}, "editor": {}}
+    found: dict[str, dict[str, None]] = {"translator": {}, "editor": {}}
     for p in posts:
         for el in BeautifulSoup(p.get("content") or "", "lxml").find_all("p"):
             t = _text(el)
@@ -112,7 +115,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
     # A Patreon early-access / locked-chapter notice in the body.
     locked_re = re.compile(
         r"\bpatreon\b[^.]{0,80}\b(?:early access|exclusive|unlock\w*)\b|\bthis chapter is locked\b",
-        re.I,
+        re.IGNORECASE,
     )
     adult_re = _ADULT
 
@@ -133,11 +136,11 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
                 p.decompose()
         return "".join(str(el) for el in soup.body.contents)
 
-    def _novel_term(self) -> Optional[str]:
+    def _novel_term(self) -> str | None:
         """Read the whole blog: the novel is found by its category, not by the URL."""
         return None
 
-    def _posts(self) -> List[dict]:
+    def _posts(self) -> list[dict]:
         if self._post_cache is None:
             self._post_cache = super()._posts()
         return self._post_cache
@@ -163,7 +166,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
                     return False
         return True
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         if not self._is_chapter(post):
             return None
         cats = list((post.get("categories") or {}).values())
@@ -176,7 +179,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
                 return c["name"]
         return None
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache is None:
             live = {self.novel_key(p) for p in self._posts()}
             self._catalog_cache = [
@@ -190,7 +193,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
             ]
         return self._catalog_cache
 
-    def _pages(self) -> Dict[str, str]:
+    def _pages(self) -> dict[str, str]:
         """Series pages: the home menu's own pages, plus the pages linked from its listing pages."""
         if self._pages_cache is None:
             base = self.home_url.rstrip("/")
@@ -209,7 +212,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
             self._pages_cache = pages
         return self._pages_cache
 
-    def _series_page(self, slug: str, name: str) -> Optional[str]:
+    def _series_page(self, slug: str, name: str) -> str | None:
         """The series page whose slug or name is the category's, or extends it (a suffix code)."""
         pages = self._pages()
         for key in (slug, slugify(name)):

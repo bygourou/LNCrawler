@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """bltranslation.blogspot.com (BL Translation): English BL web novels, Blogger.
 
 One "Novel: <title>" label per novel. Labels with only an info record and no
@@ -29,21 +28,23 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 logger = logging.getLogger(__name__)
 _MAX_PAGES = 20
 _SYNOPSIS_MAX_LEN = 1500
-_SYNOPSIS_RE = re.compile(r"synopsis\s*[:：]", re.I)
+_SYNOPSIS_RE = re.compile(r"synopsis\s*[:：]", re.IGNORECASE)
 _SYNOPSIS_END_RE = re.compile(
     r"comments?\s+(from|by)\s+the\s+translator|translator'?s?\s+(comments?|notes?)|disclaimer|dairytea's comment|back cover blurb",
-    re.I,
+    re.IGNORECASE,
 )
 # Translator/editor credit line naming ayszhang (a watermark: 224 posts, 12 novels):
 # "Translator: ...", "Editors: ...", "<Title> - English Translation by ... is licensed
 # under ...". Searched, not anchored: the footer line starts with the novel title.
 _CREDIT_RE = re.compile(
     r"\b(?:english\s+)?(?:translat(?:ors?|ions?|ed)|editors?|proofreaders?)\s*(?:[:：]|\bby\b)[^\n]*\bayszhang\b",
-    re.I,
+    re.IGNORECASE,
 )
 _CREDIT_MAX_LEN = 400
 # Credit line at the head of a body ("Proofreaders: m@o"), checked on the first lines only.
-_HEAD_CREDIT_RE = re.compile(r"^(?:proofreaders?|editors?|translators?)\s*[:：]", re.I)
+_HEAD_CREDIT_RE = re.compile(
+    r"^(?:proofreaders?|editors?|translators?)\s*[:：]", re.IGNORECASE
+)
 _HEAD_LINES = 3
 # Chapter-number navigation at the foot of a body ("Seven", "Nine").
 _NUM_WORD_RE = re.compile(
@@ -51,10 +52,10 @@ _NUM_WORD_RE = re.compile(
     r"(?:one|two|three|four|five|six|seven|eight|nine))?|zero|one|two|three|four|five|six|seven"
     r"|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
     r"|hundred)",
-    re.I,
+    re.IGNORECASE,
 )
 # "Genre 類型: modern urban 現代城市, romance 愛情": the label, then the list on the next line.
-_GENRE_RE = re.compile(r"^genres?\b[^:：\n]*[:：]\s*(.*)$", re.I)
+_GENRE_RE = re.compile(r"^genres?\b[^:：\n]*[:：]\s*(.*)$", re.IGNORECASE)
 _NON_LATIN_RE = re.compile(r"\s*[⺀-鿿　-〿＀-￯].*$")
 _NOVEL_PREFIX = "Novel:"
 

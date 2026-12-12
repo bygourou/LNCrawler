@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """cabin four translations (cabinfourtranslations.wordpress.com) - WordPress.com blog.
 
 Each novel is a category (``/category/<slug>/``) whose archive lists its
@@ -13,40 +12,38 @@ from html import unescape
 from urllib.parse import urlparse
 
 from lncrawl.templates.wpcom_html import WPComHTMLTemplate
-from lncrawl.templates.wpcom_html import (
-    page_base as archive_page1,
-    page_url as archive_page,
-)
+from lncrawl.templates.wpcom_html import page_base as archive_page1
+from lncrawl.templates.wpcom_html import page_url as archive_page
 
 logger = logging.getLogger(__name__)
 _SKIP_CATS = ("announcements", "uncategorised", "uncategorized")
-_P_RE = re.compile(r"<p(?:\s[^>]*)?>.*?</p>", re.S | re.I)
+_P_RE = re.compile(r"<p(?:\s[^>]*)?>.*?</p>", re.DOTALL | re.IGNORECASE)
 _TAG_RE = re.compile(r"<[^>]+>")
 # Credit line: a short <p> whose text matches is dropped.
-_CREDIT_RE = re.compile(r"translated by cabinfourtranslations", re.I)
+_CREDIT_RE = re.compile(r"translated by cabinfourtranslations", re.IGNORECASE)
 # Tip-jar paragraph: a short <p> with one of these phrases AND a link to a tip jar
 # is dropped. Checked on the raw HTML, because the cleaner drops hrefs.
 _TIP_TEXT_RE = re.compile(
     r"buy\s*me\s*a\s*coffee|buymeacoffee\.com|treat me to a cup of coffee"
     r"|picked this up,\s*you can read the next chapter here",
-    re.I,
+    re.IGNORECASE,
 )
-_TIP_HREF_RE = re.compile(r"buymeacoffee\.com|ko-fi\.com", re.I)
+_TIP_HREF_RE = re.compile(r"buymeacoffee\.com|ko-fi\.com", re.IGNORECASE)
 # A bare theme link left as its own paragraph: "next", "NEXT", "previous".
-_NAV_ONLY_RE = re.compile(r"next|previous", re.I)
+_NAV_ONLY_RE = re.compile(r"next|previous", re.IGNORECASE)
 _BLURB_MAX_LEN = 200
 # A chapter title ends with its number ("Chapter 12", "Side Story 3 [END]"), so
 # "Chapter 1 of the Notice" is not a chapter. Only a bracketed suffix may follow.
 _CHAPTER_RE = re.compile(
     r"^(?:(?:chapter|(?:special )?side story|extra)\s+\d+(?:\.\d+)?|(?:prologue|epilogue)(?:\s+\d+)?)"
     r"(?:\s*\[[^\]]*\])?$",
-    re.I,
+    re.IGNORECASE,
 )
 _TITLE_RE = re.compile(
-    r"\b(chapter|prologue|epilogue|(special )?side story|extra)\b.*", re.I
+    r"\b(chapter|prologue|epilogue|(special )?side story|extra)\b.*", re.IGNORECASE
 )
-_CH1_RE = re.compile(r"chapter\s+1(?![\d.])", re.I)
-_PROLOGUE_RE = re.compile(r"prologue\b", re.I)
+_CH1_RE = re.compile(r"chapter\s+1(?![\d.])", re.IGNORECASE)
+_PROLOGUE_RE = re.compile(r"prologue\b", re.IGNORECASE)
 _POST_DATE_RE = re.compile(r"/(\d{4})/(\d{2})/(\d{2})/")
 
 

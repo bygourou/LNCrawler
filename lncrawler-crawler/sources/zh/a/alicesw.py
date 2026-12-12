@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """爱丽丝书屋 (alicesw.com) - free original adult fiction, Chinese, static HTML.
 
 Novel page: /novel/<id>.html (metadata, cover, synopsis, tags).

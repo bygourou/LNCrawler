@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Flenser TL (flenser-tl.nz) — human translations on a Jekyll / Just the Docs site.
 
 Static HTML, no paywall or lock markers (the Ko-fi note is a support request).
@@ -14,7 +13,6 @@ volumes; leaf links are chapters. Novels with no groups get a single volume.
 
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import unquote, urlparse
 
 from bs4 import Tag
@@ -49,12 +47,12 @@ class FlenserTlCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog: Optional[List[SearchResult]] = None
+        self._catalog: list[SearchResult] | None = None
 
     def _nav_root(self, soup):
         return soup.select_one("nav#site-nav ul.nav-list")
 
-    def _top_items(self, nav) -> List[Tag]:
+    def _top_items(self, nav) -> list[Tag]:
         items = []
         for li in nav.find_all("li", recursive=False):
             link = li.find("a", recursive=False, href=True)
@@ -62,7 +60,7 @@ class FlenserTlCrawler(Crawler):
                 items.append(li)
         return items
 
-    def _load_catalog(self) -> List[SearchResult]:
+    def _load_catalog(self) -> list[SearchResult]:
         if self._catalog is not None:
             return self._catalog
         soup = self.get_soup(_BASE)
@@ -83,7 +81,7 @@ class FlenserTlCrawler(Crawler):
         self._catalog = results
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = [w for w in re.split(r"\s+", query.lower()) if w]
         if not words:
             return []
@@ -93,7 +91,7 @@ class FlenserTlCrawler(Crawler):
             if all(w in item.title.lower() for w in words)
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         if limit <= 0:
             return []
         return self._load_catalog()[offset : offset + limit]
@@ -131,7 +129,7 @@ class FlenserTlCrawler(Crawler):
             if value is not None and _clean(value.get_text(" ")):
                 self.alternative_titles = [_clean(value.get_text(" "))]
 
-        tags: List[str] = []
+        tags: list[str] = []
         status = NovelStatus.unknown
         tag_block = main.find("a", href=re.compile(r"tags\.html#"))
         if tag_block is not None:
@@ -183,7 +181,7 @@ class FlenserTlCrawler(Crawler):
         # (volume label, title, url) for each leaf, in nav order.
         leaves = []
 
-        def walk(ul: Tag, group: Optional[str]) -> None:
+        def walk(ul: Tag, group: str | None) -> None:
             for li in ul.find_all("li", recursive=False):
                 link = li.find("a", recursive=False, href=True)
                 sub = li.find("ul", recursive=False)
@@ -200,8 +198,8 @@ class FlenserTlCrawler(Crawler):
         walk(top.find("ul", recursive=False) or top, None)
 
         volume_ids = {}
-        volumes: List[Volume] = []
-        chapters: List[Chapter] = []
+        volumes: list[Volume] = []
+        chapters: list[Chapter] = []
         seen = set()
         for group, title, url in leaves:
             if url in seen:

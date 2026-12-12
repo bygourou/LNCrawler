@@ -1,5 +1,3 @@
-from typing import Optional
-
 from .base import Model
 
 
@@ -8,8 +6,8 @@ class SearchResult(Model):
         self,
         title: str,
         url: str,
-        info: Optional[str] = None,
-        cover: Optional[str] = None,
+        info: str | None = None,
+        cover: str | None = None,
         **kwargs,
     ) -> None:
         self.title = title

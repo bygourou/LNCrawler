@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dark Translations (darktranslations.wordpress.com) - static WordPress.com pages.
 
 No REST API. Each novel is a page at ``/<slug>/``. Its entry content links the
@@ -52,10 +51,12 @@ _CREDIT_RE = re.compile(
     r"(?:(?:\s*,\s*|\s+and\s+|\s*&\s*)(?-i:[A-Z][\w'’.\-]*)){0,3}[\s.!~\-—–=*_·•|]*$"  # "Translated by <Name>" (no colon)
     r"|(?:\S+\s+){0,3}tl['’]?er\s*:"  # "<Name>'s <Title> TL'er: ..."
     r"|tlc\b[^:]{0,20}\bby\s*:",  # "Some (unwilling) TLC action by: ..."
-    re.I,
+    re.IGNORECASE,
 )
 # "TL: Ruze, GX" / "ED: Miki": a label whose value is a short name list (not a translator note).
-_LABEL_RE = re.compile(r"(?:tl|tlc|ed)\s*(?:['’]?er|['’]?ed)?\s*:\s*(.+)$", re.I)
+_LABEL_RE = re.compile(
+    r"(?:tl|tlc|ed)\s*(?:['’]?er|['’]?ed)?\s*:\s*(.+)$", re.IGNORECASE
+)
 _FUNC_WORDS = {
     "is",
     "are",
@@ -111,29 +112,29 @@ _FUNC_WORDS = {
 _THANKS_RE = re.compile(
     r"^(?:(?:oh and|and|please|remember to(?: say)?|say|don'?t forget to)\s+)?thanks?\s+(?:to\s+|the\s+|our\s+)+"
     r"(?:two\s+)?editors?\b.{0,40}$",
-    re.I,
+    re.IGNORECASE,
 )
 # Greetings: a speaker label, then "Hi"/"Hai"/"Hey" with a welcome or chapter word.
 _GREET_RE = re.compile(
-    r"(?:[\w.]{1,20}:\s*)?(?:(?:hi+|hai+|hey+|hihi+|heho)\b[\s~!,.]*)+", re.I
+    r"(?:[\w.]{1,20}:\s*)?(?:(?:hi+|hai+|hey+|hihi+|heho)\b[\s~!,.]*)+", re.IGNORECASE
 )
 _GREET_WORD_RE = re.compile(
-    r"welcome|enjoy|\bchapter|dark ?tl|translations\b|\bhere\b", re.I
+    r"welcome|enjoy|\bchapter|dark ?tl|translations\b|\bhere\b", re.IGNORECASE
 )
 _GREET_HELLO_RE = re.compile(
     r"(?:[\w.]{1,20}:\s*)?(?:(?:hello|hi|hey) (?:all|everyone|everybody|guys)|hello,? this is"
     r"|welcome to (?:dark ?translations|itranslateln)|merry christmas"
     r"|happy (?:new year|holidays))\b[\s~!,.:\-]*"
     r"(?:enjoy (?:the|your|this) (?:next |bonus )?(?:chapter|read)\b[\s~!,.]*)?$",
-    re.I,
+    re.IGNORECASE,
 )
 _SIGNOFF_RE = re.compile(
-    r"enjoy (?:the|your|this) (?:next |bonus )?(?:chapter|read)\b", re.I
+    r"enjoy (?:the|your|this) (?:next |bonus )?(?:chapter|read)\b", re.IGNORECASE
 )
 _WIDGET_RE = re.compile(
     r"share (?:this:?|on (?:facebook|twitter|pinterest|tumblr|reddit|whatsapp|email|linkedin))$"
     r"|(?:like|related|loading\.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 _NAV_WORDS = {
     "previous",
@@ -159,13 +160,18 @@ _SYN_STOP_RE = re.compile(
 _VOL_RE = re.compile(r"/volume-\d+")
 _CREDIT_SCAN = 5  # chapters scanned for translator and editor credits
 _TRANSLATOR_RE = re.compile(
-    r"^(?:translat(?:ed|ors?)(?:\s+by)?|tl(?:c)?['’]?ed(?:\s+by)?)\s*[:,]\s*(.+)$", re.I
+    r"^(?:translat(?:ed|ors?)(?:\s+by)?|tl(?:c)?['’]?ed(?:\s+by)?)\s*[:,]\s*(.+)$",
+    re.IGNORECASE,
 )
-_EDITOR_RE = re.compile(r"(?:^|\s)edit(?:ed|ors?)(?:\s+by)?\s*[:,]\s*(.+)$", re.I)
-_TEASER_RE = re.compile(r"void translations|teaser project|credit goes to", re.I)
+_EDITOR_RE = re.compile(
+    r"(?:^|\s)edit(?:ed|ors?)(?:\s+by)?\s*[:,]\s*(.+)$", re.IGNORECASE
+)
+_TEASER_RE = re.compile(
+    r"void translations|teaser project|credit goes to", re.IGNORECASE
+)
 _NAME_RE = re.compile(r"^[A-Z][\w.'’\-]*(?:\s+[A-Z][\w.'’\-]*)*$")
 _NOT_NAME_RE = re.compile(
-    r"\b(?:no ?one|nobody|someone|anyone|more|probably|none)\b", re.I
+    r"\b(?:no ?one|nobody|someone|anyone|more|probably|none)\b", re.IGNORECASE
 )
 _MAX_SITEMAPS = 10
 
@@ -241,10 +247,13 @@ def _names(raw):
     """Names from a credit value: drops "(notes)", the TLC/editor tail and non-names."""
     raw = re.sub(r"\([^)]*\)?", "", raw)
     raw = re.split(
-        r"\s+(?:TLC|TL|Editors?|Proof\w*|Typeset\w*)\b", raw, maxsplit=1, flags=re.I
+        r"\s+(?:TLC|TL|Editors?|Proof\w*|Typeset\w*)\b",
+        raw,
+        maxsplit=1,
+        flags=re.IGNORECASE,
     )[0]
     names = []
-    for part in re.split(r",|&|\band\b|\bby\b", raw, flags=re.I):
+    for part in re.split(r",|&|\band\b|\bby\b", raw, flags=re.IGNORECASE):
         name = " ".join(part.split()).strip(" .-—–")
         if (
             name
@@ -428,7 +437,9 @@ class DarkTranslationsCrawler(Crawler):
         names = {}
         for i, line in enumerate(lines):
             m = re.fullmatch(
-                r"Volume\s+(\d+)(?:\s*<<\s*(.+?)\s*>>)?", " ".join(line.split()), re.I
+                r"Volume\s+(\d+)(?:\s*<<\s*(.+?)\s*>>)?",
+                " ".join(line.split()),
+                re.IGNORECASE,
             )
             if not m:
                 continue
@@ -442,7 +453,7 @@ class DarkTranslationsCrawler(Crawler):
                 re.search(r"[A-Za-z]", name)
                 and "|" not in name
                 and len(name) <= 80
-                and not re.match(r"(Volume|Chapter|Prologue)\b", name, re.I)
+                and not re.match(r"(Volume|Chapter|Prologue)\b", name, re.IGNORECASE)
             ):
                 names.setdefault(int(m.group(1)), name)
         return names

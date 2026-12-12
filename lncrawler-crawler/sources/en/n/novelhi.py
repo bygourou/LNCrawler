@@ -1,8 +1,6 @@
-# -*- coding: utf-8 -*-
 import codecs
 import logging
 import re
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -20,7 +18,7 @@ class NovelHiCrawler(Crawler):
     language = "en"
     version = 2
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(
             f"{self.home_url}book/searchBookListWithShelfState"
             f"?curr=1&limit=10&keyword={quote(query)}"
@@ -35,7 +33,7 @@ class NovelHiCrawler(Crawler):
             for item in (data.get("data") or {}).get("list", [])
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}ranking")
         results = [
             SearchResult(

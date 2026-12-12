@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """polterglast.blogspot.com (Polter Glast) — English web and light novel
 translations by PolterGlast, on Blogger.
 
@@ -15,7 +14,6 @@ posted in several editions under a label, its newest post is kept.
 
 import re
 import unicodedata
-from typing import List, Optional
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -23,15 +21,18 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 
 # Labels that name a format, a version or a non-novel category.
 _NON_NOVEL = re.compile(
-    r"^(?:WN|LN|Teaser|Retranslation|Proofread Version|Announcements?)$", re.I
+    r"^(?:WN|LN|Teaser|Retranslation|Proofread Version|Announcements?)$", re.IGNORECASE
 )
 # Format tags in titles: "[WN]", "[LN]", "[Re-Translation]".
-_FORMAT_TAG = re.compile(r"\[(?:WN|LN|Re-?Translation)\]\s*", re.I)
+_FORMAT_TAG = re.compile(r"\[(?:WN|LN|Re-?Translation)\]\s*", re.IGNORECASE)
 # Start of the Patreon footer that ends a free chapter body.
-_FOOTER = re.compile(r"Thank you for my Patrons|Read Advanced Chapters only", re.I)
+_FOOTER = re.compile(
+    r"Thank you for my Patrons|Read Advanced Chapters only", re.IGNORECASE
+)
 # Novel-page lines that end the synopsis.
 _SYNOPSIS_END = re.compile(
-    r"^(?:CHAPTERS?|Thank you|Try 7|Read Advanced|Become a Patron|<<|-{3,})", re.I
+    r"^(?:CHAPTERS?|Thank you|Try 7|Read Advanced|Become a Patron|<<|-{3,})",
+    re.IGNORECASE,
 )
 
 _STATUS = (
@@ -41,9 +42,9 @@ _STATUS = (
 )
 
 
-def _field(flat: str, name: str, stop: str) -> Optional[str]:
+def _field(flat: str, name: str, stop: str) -> str | None:
     """Value of a ``Name : value`` field of the flattened novel page."""
-    m = re.search(rf"\b{name}\s*[:：]\s*(.+?)\s+(?={stop})", flat, re.I)
+    m = re.search(rf"\b{name}\s*[:：]\s*(.+?)\s+(?={stop})", flat, re.IGNORECASE)
     return " ".join(m.group(1).split()) if m else None
 
 
@@ -55,7 +56,7 @@ class PolterGlastCrawler(BloggerLabelTemplate):
     # Teasers and schedule posts name a chapter without being one.
     skip_title_re = re.compile(
         r"\b(?:teaser|schedule)\b|^\s*(?:announcement|notice|index|table of contents)\b",
-        re.I,
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
@@ -64,15 +65,15 @@ class PolterGlastCrawler(BloggerLabelTemplate):
         # the markup of the line (bold, entities) may precede the text.
         self.cleaner.bad_text_regex.add(r"^\s*(?:<[^>]+>\s*)*(?:<|&lt;){2}\s*Prev\b")
 
-    def _clean_page_title(self, title: Optional[str]) -> str:
+    def _clean_page_title(self, title: str | None) -> str:
         return super()._clean_page_title(_FORMAT_TAG.sub("", title or ""))
 
     def novel_page_slug(
-        self, label: str, entries: Optional[List[dict]] = None
-    ) -> Optional[str]:
+        self, label: str, entries: list[dict] | None = None
+    ) -> str | None:
         return self._named_page(label) or super().novel_page_slug(label, entries)
 
-    def _named_page(self, label: str) -> Optional[str]:
+    def _named_page(self, label: str) -> str | None:
         """The static page whose title has every word of the label: the exact
         phrase first, then the page the label's posts link most."""
         want = _tokens(label)
@@ -175,7 +176,7 @@ class PolterGlastCrawler(BloggerLabelTemplate):
             )[0]
             self.translators = [name.strip()]
 
-        synopsis: List[str] = []
+        synopsis: list[str] = []
         on = False
         for line in lines:
             if not on:
@@ -213,13 +214,13 @@ def _chapter_title(title: str) -> str:
     return rest.strip() if sep and rest.strip() else title
 
 
-def _tokens(text: str) -> List[str]:
+def _tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
 _CHAPTER_NO = re.compile(
     r"\b(?:volume\s*(\d+)\s*)?(?:chapter|ch\.?)\s*(\d+(?:\.\d+)?)(?:\s*part\s*(\d+))?",
-    re.I,
+    re.IGNORECASE,
 )
 
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """opowiadania.pl — Polish original short stories and serialized fiction.
 
 Server-rendered Next.js app. The catalogue lives at ``/katalog``: ``?q=`` returns
@@ -29,7 +28,6 @@ email verification to log in. Credentials come from
 import json
 import logging
 import os
-from typing import List, Optional, Tuple
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -64,7 +62,7 @@ class OpowiadaniaCrawler(Crawler):
 
     # -- auth ---------------------------------------------------------- #
 
-    def get_credentials(self) -> Tuple[str, str]:
+    def get_credentials(self) -> tuple[str, str]:
         return (
             os.getenv("LNCRAWL_OPOWIADANIA_USERNAME", ""),
             os.getenv("LNCRAWL_OPOWIADANIA_PASSWORD", ""),
@@ -124,7 +122,7 @@ class OpowiadaniaCrawler(Crawler):
             soup.select_one(".reader-ending--preview"), Tag
         )
 
-    def _search_result(self, card: Tag) -> Optional[SearchResult]:
+    def _search_result(self, card: Tag) -> SearchResult | None:
         link = card.select_one("h3.story-cover__title a[href]")
         if not isinstance(link, Tag) or not link.get("href"):
             return None
@@ -143,16 +141,16 @@ class OpowiadaniaCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         # One page only: the search serves 24 hits, and the core keeps 50 per source.
         self._ensure_login()
         soup = self.get_soup(f"{self.home_url}katalog?q={quote(query)}")
         results = [self._search_result(c) for c in soup.select(".story-cover")]
         return [r for r in results if r is not None]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         self._ensure_login()
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit:
@@ -211,7 +209,7 @@ class OpowiadaniaCrawler(Crawler):
             if isinstance(byline, Tag):
                 self.novel_author = byline.get_text(" ", strip=True)
 
-        genres: List[str] = []
+        genres: list[str] = []
         breadcrumbs = self._ld_json(soup, "BreadcrumbList")
         for entry in breadcrumbs.get("itemListElement") or []:
             name = (entry.get("name") or "").strip()

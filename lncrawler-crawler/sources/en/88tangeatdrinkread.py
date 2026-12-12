@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """88tangeatdrinkread.wordpress.com (88Tang Eat Drink Read) — English translations of Chinese novels.
 
 WordPress.com blog (theme pubtwentyseventeen). Each novel has a "Table of
@@ -13,7 +12,6 @@ the chapter number they repeat.
 import logging
 import re
 import time
-from typing import Dict, List, Tuple
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -26,17 +24,17 @@ _MAX_SEARCH_PAGES = 4
 _CHAPTER_RE = re.compile(r"-chapter-(\d+)(-part-\d+)?/?$")
 _TOC_SLUG_RE = re.compile(r"-table-of-contents?$")
 # Headings read "Title by Author ~Table of\xa0Content~"; date-only anchors appear on search pages.
-_TOC_SUFFIX = re.compile(r"[\s~–\-]*Table\s+of\s+Contents?[\s~–\-]*$", re.I)
+_TOC_SUFFIX = re.compile(r"[\s~–\-]*Table\s+of\s+Contents?[\s~–\-]*$", re.IGNORECASE)
 _DATE_RE = re.compile(r"\d{1,2} \w+ \d{4}(\s+\d{1,2} \w+ \d{4})?")
 # Heading split at the word "by", with or without a space before it ("《Title》by Author").
 _BY_RE = re.compile(r"\s*\bby\b")
 _CACHE_TTL = 3600.0
-_toc_cache: Dict[
-    str, Tuple[float, Dict[str, str]]
+_toc_cache: dict[
+    str, tuple[float, dict[str, str]]
 ] = {}  # home -> (time, {toc_url: title})
 
 
-def _split_title(raw: str) -> Tuple[str, str]:
+def _split_title(raw: str) -> tuple[str, str]:
     """(title, author) from a heading "Title by Author"; author is "" when there is no "by"."""
     parts = _BY_RE.split(raw, 1)
     title = parts[0].strip().rstrip(" –-").strip()
@@ -53,7 +51,7 @@ class EatDrinkReadCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _tocs_in(self, soup, found: Dict[str, str]) -> int:
+    def _tocs_in(self, soup, found: dict[str, str]) -> int:
         """Add the TOC posts linked from a search page to ``found``; return how many were new."""
         before = len(found)
         # Results sit in <article>; sidebar and footer links list every TOC.
@@ -68,13 +66,13 @@ class EatDrinkReadCrawler(Crawler):
                 found[href] = text
         return len(found) - before
 
-    def _toc_map(self) -> Dict[str, str]:
+    def _toc_map(self) -> dict[str, str]:
         """Map each novel TOC URL to a title, read from the site search pages."""
         hit = _toc_cache.get(self.home_url)
         if hit and time.monotonic() - hit[0] < _CACHE_TTL:
             return hit[1]
 
-        found: Dict[str, str] = {}
+        found: dict[str, str] = {}
         for page in range(1, _MAX_SEARCH_PAGES + 1):
             path = "" if page == 1 else f"page/{page}/"
             soup = self.get_soup(f"{self.home_url}{path}?s=table+of+content")
@@ -88,7 +86,7 @@ class EatDrinkReadCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         results = []
         seen_titles = set()
         for url, title in self._toc_map().items():
@@ -99,20 +97,20 @@ class EatDrinkReadCrawler(Crawler):
             results.append(SearchResult(title=_split_title(title)[0], url=url))
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.strip()
         if not query:
             return []
         # The site search matches the TOC posts by title, author and Chinese title.
         soup = self.get_soup(f"{self.home_url}?s=table+of+content+{quote_plus(query)}")
-        found: Dict[str, str] = {}
+        found: dict[str, str] = {}
         self._tocs_in(soup, found)
         return [
             SearchResult(title=_split_title(t)[0], url=u)
             for u, t in list(found.items())[:50]
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -138,7 +136,7 @@ class EatDrinkReadCrawler(Crawler):
         if content is None:
             raise LNException(f"No table of contents on {toc_url}")
 
-        by_number: Dict[int, Tuple[bool, str]] = {}
+        by_number: dict[int, tuple[bool, str]] = {}
         for a in content.select("a[href]"):
             href = a["href"].split("?")[0]
             if not href.startswith(self.home_url):

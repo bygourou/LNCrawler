@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """starlitscrolls.com (Starlit Scrolls) — English translations, Blogger.
 
 One label = one novel ("AEM - Chapter N"). Catalog, novel page, early-access

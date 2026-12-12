@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """9kafe.com — novel eBook (EPUB) download catalog.
 
 Each ``/book/<slug>/`` page links to a ``/download/`` index that lists one EPUB
@@ -12,7 +11,6 @@ one :class:`~lncrawl.models.Volume`.
 import hashlib
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -35,7 +33,7 @@ class NineKafeCrawler(EpubCrawler):
 
     # -- search -------------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -47,7 +45,7 @@ class NineKafeCrawler(EpubCrawler):
             links = soup.select('.list-novel a[href*="/book/"]') or soup.select(
                 'a[href*="/book/"]'
             )
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for link in links:
             if not isinstance(link, Tag) or not link.get("href"):
@@ -86,7 +84,7 @@ class NineKafeCrawler(EpubCrawler):
         if isinstance(cover, Tag) and cover.get("content"):
             self.novel_cover = self.absolute_url(cover["content"])
 
-        tags: List[str] = []
+        tags: list[str] = []
         for selector in (".book-genres a", ".post-tags a"):
             for a in soup.select(selector):
                 text = a.get_text(" ", strip=True)
@@ -105,9 +103,9 @@ class NineKafeCrawler(EpubCrawler):
             return super().fetch_epub_bytes(key)
         return self.get_response(url, headers={"Origin": None, "Referer": None}).content
 
-    def _chunk_pages(self, download_url: str) -> List[Tuple[str, str]]:
+    def _chunk_pages(self, download_url: str) -> list[tuple[str, str]]:
         soup = self.get_soup(download_url)
-        chunks: List[Tuple[str, str]] = []
+        chunks: list[tuple[str, str]] = []
         seen = set()
         for a in soup.select("a[href]"):
             url = self.absolute_url(a["href"])
@@ -118,13 +116,13 @@ class NineKafeCrawler(EpubCrawler):
             chunks.append((label, url))
         return chunks
 
-    def _resolve_epub(self, chunk_url: str) -> Optional[str]:
+    def _resolve_epub(self, chunk_url: str) -> str | None:
         try:
             soup = self.get_soup(chunk_url)
         except Exception as e:
             logger.debug("Failed to open %s: %s", chunk_url, e)
             return None
-        fallback: Optional[str] = None
+        fallback: str | None = None
         for a in soup.select("a[href]"):
             href = a.get("href") or ""
             if any(host in href for host in _DRIVE_HOSTS):
@@ -159,7 +157,7 @@ class NineKafeCrawler(EpubCrawler):
         if not chunks:
             raise LNException("No EPUB downloads found on this novel page")
 
-        volumes: List[Tuple[str, str]] = []
+        volumes: list[tuple[str, str]] = []
         for label, chunk_url in chunks:
             # Each range is also offered as a PDF, which cannot be read here.
             if re.search(r"\bpdf\b", label, re.IGNORECASE):

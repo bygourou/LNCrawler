@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """yunyuntranslations.wordpress.com: WordPress.com blog of a Chinese web-novel translator.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category. Its info post (the post
@@ -10,7 +9,6 @@ all posts (968 at review time).
 
 import re
 from html import unescape
-from typing import Dict
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -42,7 +40,7 @@ _TOC_LABELS = {"table of contents", "table of content"}
 _BLOCKS = ["p", "li", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 
-def _info_fields(root) -> Dict[str, str]:
+def _info_fields(root) -> dict[str, str]:
     """Label values of an info post. A label's value is the text after "Label:" or the
     following lines up to the next label; the synopsis ends at a separator line or at the
     table of contents. Without a synopsis label, the text after the author is the synopsis."""
@@ -60,7 +58,7 @@ def _info_fields(root) -> Dict[str, str]:
             parsed.append((None, text))
 
     after_author = None if any(key == "synopsis" for key, _ in parsed) else "synopsis"
-    fields: Dict[str, list] = {}
+    fields: dict[str, list] = {}
     current = None
     for key, value in parsed:
         if key is not None:
@@ -101,7 +99,7 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
     language = "en"
     category_fallback = True
     locked_re = re.compile(
-        r"(?:contact|message) me (?:on|via) ko-?fi|to get the password", re.I
+        r"(?:contact|message) me (?:on|via) ko-?fi|to get the password", re.IGNORECASE
     )
 
     def initialize(self) -> None:
@@ -140,6 +138,8 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             if img is not None:
                 self.novel_cover = img.get("data-orig-file") or self.image_url(img)
         # Chapter titles without the novel name in front ("Name Chapter 3" -> "Chapter 3").
-        prefix = re.compile(rf"^\s*{re.escape(self.novel_title)}\s*[-–:|]?\s*", re.I)
+        prefix = re.compile(
+            rf"^\s*{re.escape(self.novel_title)}\s*[-–:|]?\s*", re.IGNORECASE
+        )
         for c in self.chapters:
             c.title = prefix.sub("", c.title or "").strip() or c.title

@@ -11,7 +11,7 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import taskman  # noqa: E402
+from lncrawl.core import taskman
 
 
 class FakeTime:
@@ -149,9 +149,8 @@ class HostSlowdownTests(SimpleTestCase):
         class _Error(Exception):
             response = _Response()
 
-        with self.assertRaises(_Error):
-            with gate:
-                raise _Error()
+        with self.assertRaises(_Error), gate:
+            raise _Error()
         self.assertEqual(self.slowdown.interval("a.example"), 1)
 
         with gate:  # a clean answer
@@ -171,7 +170,6 @@ class HostSlowdownTests(SimpleTestCase):
         class _Error(Exception):
             response = _Response()
 
-        with self.assertRaises(_Error):
-            with gate:
-                raise _Error()
+        with self.assertRaises(_Error), gate:
+            raise _Error()
         self.assertEqual(taskman._SLOWDOWN.interval("module.example"), 1)

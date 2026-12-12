@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """blackcattranslation.wordpress.com: WordPress.com blog of a fan translation group.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category. Its series page
@@ -8,7 +7,6 @@ and metadata: labelled lines (Synopsis, Author, Publisher, Raws, Status) under t
 
 import re
 from collections import Counter
-from typing import Dict
 from urllib.parse import urljoin, urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -18,15 +16,15 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 _SITE = "blackcattranslation.wordpress.com"
 _HOME = f"https://{_SITE}/"
 # Site-level: 'novels' lists every novel and 'uncategorized' is WordPress's default; neither is one novel.
-_NON_NOVEL = re.compile(r"^(novels|uncategorized)$", re.I)
+_NON_NOVEL = re.compile(r"^(novels|uncategorized)$", re.IGNORECASE)
 _NOT_SERIES = {"category", "tag", "page", "author", "wp-content", "feed", "comments"}
 _DATED = re.compile(r"/\d{4}/\d\d/\d\d/")
 # Credit paragraphs at the top of a chapter ('Editor: Diya & Anna', 'Raw Converter: Chii', 'Translator: Alice').
 _CREDIT = re.compile(
-    r"^(Raw (?:Converter|Provider)|Editor|Translator)s?\s*:\s*(.+)$", re.I
+    r"^(Raw (?:Converter|Provider)|Editor|Translator)s?\s*:\s*(.+)$", re.IGNORECASE
 )
 _SPLIT_NAMES = re.compile(r"\s*(?:&|\band\b|,|/)\s*")
-_ADULT = re.compile(r"\bR-?(?:18|19)\b", re.I)
+_ADULT = re.compile(r"\bR-?(?:18|19)\b", re.IGNORECASE)
 
 
 def _path(url: str) -> str:
@@ -54,15 +52,17 @@ def _page_title(soup) -> str:
 
 _KEYS = r"Alternative Titles|Alternative|Associated Names|Author|Artist|Translators?|Editors?|Illustrators?|Publisher|Genres?|Tags?|Type|Release Rate|Status|Raws?|Note|Main story|Side story|EXTRA"
 # A label is 'Key:' with the colon: a prose line starting 'Type of...' or 'Note that...' is not one.
-_LABEL = re.compile(rf"^({_KEYS})\b\s*:\s*(.*)$", re.I)
+_LABEL = re.compile(rf"^({_KEYS})\b\s*:\s*(.*)$", re.IGNORECASE)
 # The synopsis heading: bare ('Synopsis') or with a colon, the blurb's first line may follow it.
-_SYNOPSIS = re.compile(r"^Synopsis\s*(?::\s*(.*))?$", re.I)
+_SYNOPSIS = re.compile(r"^Synopsis\s*(?::\s*(.*))?$", re.IGNORECASE)
 # Comment-block residue the line filter cannot see: a joined 'Leave a Reply Cancel reply' paragraph,
 # and the pingback line ('Chapter 1 – Black Cat Translations') that starts the comments.
 _JOINED_REPLY = re.compile(r"^(Leave a Reply(\s+Cancel reply)?|Cancel reply)$")
 _PINGBACK = re.compile(r"^(.{0,80}\s[–-]\s)?Black Cat Translations$")
 # Several 'Label: value' pairs run together in one block.
-_PAIR = re.compile(rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS}|Synopsis)\s*:|$)", re.I)
+_PAIR = re.compile(
+    rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS}|Synopsis)\s*:|$)", re.IGNORECASE
+)
 # Inside the blurb, a label line must also be shorter than this: a longer paragraph is prose.
 _BLURB_LABEL_MAX = 80
 
@@ -149,7 +149,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
     def initialize(self):
         super().initialize()
         self._cache = None
-        self._credit_map: Dict[
+        self._credit_map: dict[
             str, tuple
         ] = {}  # category slug -> (translators, editors)
         # Drop the nav line that opens and closes each chapter body.
@@ -215,7 +215,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 if chapters:
                     pages[url] = (_page_title(soup), _path(url), chapters)
 
-            cats: Dict[str, list] = {}
+            cats: dict[str, list] = {}
             for p in self._posts():
                 for c in (p.get("categories") or {}).values():
                     cats.setdefault(c["slug"], []).append(p)

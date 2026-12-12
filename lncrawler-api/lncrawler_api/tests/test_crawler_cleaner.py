@@ -8,8 +8,9 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from bs4 import BeautifulSoup  # noqa: E402
-from lncrawl.core.cleaner import TextCleaner  # noqa: E402
+from bs4 import BeautifulSoup
+
+from lncrawl.core.cleaner import TextCleaner
 
 
 class CleanTextNewlineTests(SimpleTestCase):
@@ -55,7 +56,7 @@ class CleanTextNewlineTests(SimpleTestCase):
         self.assertEqual(self.cleaner.clean_text("中文\nEnglish"), "中文 English")
 
     def test_zero_width_space_is_removed(self):
-        self.assertEqual(self.cleaner.clean_text("a​b"), "ab")
+        self.assertEqual(self.cleaner.clean_text("a\u200bb"), "ab")
 
     def test_soft_hyphen_and_other_format_chars_are_removed(self):
         self.assertEqual(self.cleaner.clean_text("co­op⁠er﻿"), "cooper")

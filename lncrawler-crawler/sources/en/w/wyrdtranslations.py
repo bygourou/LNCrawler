@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """wyrdtranslations.blogspot.com: Blogger translation blog, one novel per label.
 
 Route: Blogger feeds (BloggerLabelTemplate). Each novel is a label; titles come from the
@@ -11,7 +10,6 @@ lists only some novels). Genre and non-novel labels are excluded by a site-level
 
 import logging
 import re
-from typing import Dict, Optional
 from urllib.parse import urlparse
 
 from slugify import slugify
@@ -44,10 +42,10 @@ _STATUS = {
     "completed": NovelStatus.completed,
     "hiatus": NovelStatus.hiatus,
 }
-_INDEX_RE = re.compile(r"(?<![a-z])(ongoing|completed)(?![a-z])", re.I)
+_INDEX_RE = re.compile(r"(?<![a-z])(ongoing|completed)(?![a-z])", re.IGNORECASE)
 
 
-def _info_fields(root) -> Dict[str, str]:
+def _info_fields(root) -> dict[str, str]:
     """Label values of a novel page: a label's value is the text after "Label:" or the
     following lines up to the next label. The synopsis ends at a separator line or at the
     table of contents. Blank separator lines and undecorated text are ignored."""
@@ -70,7 +68,7 @@ def _info_fields(root) -> Dict[str, str]:
 
     # Without a synopsis label, the text after the author line is the synopsis.
     after_author = None if any(key == "synopsis" for key, _ in parsed) else "synopsis"
-    fields: Dict[str, list] = {}
+    fields: dict[str, list] = {}
     current = None
     for key, value in parsed:
         if key is not None:
@@ -100,7 +98,7 @@ def _info_fields(root) -> Dict[str, str]:
 class WyrdTranslationsCrawler(BloggerLabelTemplate):
     base_url = ["https://wyrdtranslations.blogspot.com/"]
     language = "en"
-    excluded_label_re = re.compile(r"^(bl|fyi|amazon)$", re.I)
+    excluded_label_re = re.compile(r"^(bl|fyi|amazon)$", re.IGNORECASE)
     # Chapter navigation line ("<Prev> / ToC / <Next>") and the Patreon promo line.
     # One rule for both the paragraph cleaner and the link/text removal in the body.
     # Scoped flag: cleaner.bad_text_regex is matched case-sensitively.
@@ -131,7 +129,7 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
                 s.extract()
         return self.cleaner.extract_contents(body)
 
-    def _novel_page_slug(self, label: str) -> Optional[str]:
+    def _novel_page_slug(self, label: str) -> str | None:
         """The novel page whose chapter list links the label's posts. The label feed has no
         bodies, so the posts' URLs are matched against the pages; pages titled like the
         label are tried first. Cached per label once found."""

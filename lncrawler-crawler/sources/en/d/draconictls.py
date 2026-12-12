@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Draconictls (draconictls.com): English light novel translations, custom site (no API).
 
 - Discovery: the home page links every chapter as ``/<slug>/chapter/<n>``. A slug is either a
@@ -17,7 +16,6 @@
 
 import logging
 import re
-from typing import Dict, List, Optional
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -28,10 +26,10 @@ _CHAPTER_HREF = re.compile(r"^/([a-z0-9_-]+)/chapter/(\d+)/?$")
 _SERIES_HREF = re.compile(r"^/([a-z0-9_-]+)/?$")
 _VOLUME_SUFFIX = re.compile(r"-v(\d+)(?:_(\d+))?$")
 _TITLE_TAIL = re.compile(r"\s+-\s+(Chapter|Volume)\s.*$")
-_TRANSLATION = re.compile(r"Complete English Translation by\s+(.+)", re.I)
-_EDITION = re.compile(r"\b(light|web) novel series\b", re.I)
+_TRANSLATION = re.compile(r"Complete English Translation by\s+(.+)", re.IGNORECASE)
+_EDITION = re.compile(r"\b(light|web) novel series\b", re.IGNORECASE)
 _LABEL_LINE = re.compile(r"^([A-Za-z][A-Za-z ]{1,30}):\s*(.+)$")
-_SYNOPSIS_HEAD = re.compile(r"synopsis|about this novel", re.I)
+_SYNOPSIS_HEAD = re.compile(r"synopsis|about this novel", re.IGNORECASE)
 # Series Information labels -> where the value goes.
 _FIELD = {
     "author": "author",
@@ -50,15 +48,15 @@ class DraconicTlsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._groups: Optional[List[dict]] = None
+        self._groups: list[dict] | None = None
 
     # ---- discovery -------------------------------------------------------
 
-    def _build_groups(self) -> List[dict]:
+    def _build_groups(self) -> list[dict]:
         if self._groups is not None:
             return self._groups
         soup = self.get_soup(self.home_url)
-        chapters: Dict[str, Dict[int, str]] = {}  # slug -> {number: label}
+        chapters: dict[str, dict[int, str]] = {}  # slug -> {number: label}
         for a in soup.select("a[href]"):
             m = _CHAPTER_HREF.match(a["href"].split("#")[0])
             if m:
@@ -67,7 +65,7 @@ class DraconicTlsCrawler(Crawler):
 
         # Series pages: single-segment links that are not chapter slugs. Only the ones with
         # an "Available Volumes" section are series.
-        series: Dict[str, dict] = {}
+        series: dict[str, dict] = {}
         for a in soup.select("a[href]"):
             m = _SERIES_HREF.match(a["href"].split("#")[0])
             if not m or m.group(1) in chapters or m.group(1) in series:
@@ -81,7 +79,7 @@ class DraconicTlsCrawler(Crawler):
             if vols:
                 series[m.group(1)] = {"soup": page, "vols": vols}
 
-        groups: List[dict] = []
+        groups: list[dict] = []
         claimed = set()
         for slug, info in series.items():
             slugs = [s for s in info["vols"] if s in chapters]
@@ -97,7 +95,7 @@ class DraconicTlsCrawler(Crawler):
                 }
             )
 
-        by_base: Dict[str, List[str]] = {}
+        by_base: dict[str, list[str]] = {}
         for slug in chapters:
             if slug not in claimed:
                 by_base.setdefault(_VOLUME_SUFFIX.sub("", slug), []).append(slug)
@@ -121,7 +119,7 @@ class DraconicTlsCrawler(Crawler):
         self._groups = groups
         return groups
 
-    def _available_volumes(self, page) -> Dict[str, str]:
+    def _available_volumes(self, page) -> dict[str, str]:
         """Volume slug -> cover URL ('' when none) from the page's "Available Volumes" section."""
         heading = next(
             (
@@ -134,7 +132,7 @@ class DraconicTlsCrawler(Crawler):
         if heading is None:
             return {}
         section = heading.find_parent() or heading
-        out: Dict[str, str] = {}
+        out: dict[str, str] = {}
         for a in section.select("a[href]"):
             m = _SERIES_HREF.match(a["href"].split("#")[0])
             if m and m.group(1) not in out:
@@ -153,7 +151,7 @@ class DraconicTlsCrawler(Crawler):
                     break
         return out
 
-    def _group_title(self, g: dict, chapters: Dict[str, Dict[int, str]]) -> str:
+    def _group_title(self, g: dict, chapters: dict[str, dict[int, str]]) -> str:
         if g["soup"] is not None and g["soup"].select_one("h1"):
             return g["soup"].select_one("h1").get_text(" ", strip=True)
         title = ""
@@ -169,7 +167,7 @@ class DraconicTlsCrawler(Crawler):
                 break
         return title
 
-    def _group_for(self, url: str) -> Optional[dict]:
+    def _group_for(self, url: str) -> dict | None:
         url = url.rstrip("/")
         slug = url.split("/")[-1]
         for g in self._build_groups():
@@ -179,7 +177,7 @@ class DraconicTlsCrawler(Crawler):
 
     # ---- listings ----------------------------------------------------------
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [
             SearchResult(title=g["title"], url=g["url"])
@@ -187,7 +185,7 @@ class DraconicTlsCrawler(Crawler):
             if g["title"] and q in g["title"].lower()
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=g["title"], url=g["url"])
             for g in self._build_groups()
@@ -209,7 +207,7 @@ class DraconicTlsCrawler(Crawler):
         if h1 is not None and h1.get_text(" ", strip=True) == self.novel_title:
             self._apply_series_page(soup)
 
-        volumes: List[tuple] = []  # (number, slug)
+        volumes: list[tuple] = []  # (number, slug)
         for slug in group["slugs"]:
             m = _VOLUME_SUFFIX.search(slug)
             num = (

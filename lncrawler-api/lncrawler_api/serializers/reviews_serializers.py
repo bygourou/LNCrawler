@@ -1,8 +1,9 @@
 from rest_framework import serializers
+
 from ..models.reviews_models import Review, ReviewReaction
-from .users_serializers import UserSerializer
-from .mixins import ProfileFieldsMixin
 from ..utils.ip_utils import get_client_ip
+from .mixins import ProfileFieldsMixin
+from .users_serializers import UserSerializer
 
 
 class ReactionSerializer(serializers.ModelSerializer):

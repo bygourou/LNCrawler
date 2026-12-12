@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Zirus Musings (zirusmusings.net): Next.js Pages Router site, translator Ziru.
 
 - Catalog: /series lists the series in __NEXT_DATA__ (seriesData). The adult series
@@ -14,7 +13,7 @@
 import datetime
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -27,7 +26,7 @@ _SITE = "https://zirusmusings.net"
 _LISTING_HOSTS = [_SITE, "https://lewd.zirusmusings.net"]
 
 
-def _released(stamp: Optional[str]) -> Optional[datetime.date]:
+def _released(stamp: str | None) -> datetime.date | None:
     """Release date of a 'MM/DD/YYYY HH:MM:SS' stamp, None when missing or unparsable."""
     try:
         return datetime.datetime.strptime(stamp[:10], "%m/%d/%Y").date()
@@ -42,7 +41,7 @@ class ZirusMusingsCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _page_data(self, url: str) -> Dict[str, Any]:
+    def _page_data(self, url: str) -> dict[str, Any]:
         data = next_data(self.get_response(url).text)
         page = (
             data.get("props", {}).get("pageProps") if isinstance(data, dict) else None
@@ -51,9 +50,9 @@ class ZirusMusingsCrawler(Crawler):
             raise LNException(f"Page data not found: {url}")
         return page
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         """Series with at least one free chapter, in listing order, deduplicated by id."""
-        seen: Dict[str, dict] = {}
+        seen: dict[str, dict] = {}
         for host in _LISTING_HOSTS:
             for s in self._page_data(f"{host}/series").get("seriesData") or []:
                 seen.setdefault(s["seriesID"], s)
@@ -72,7 +71,7 @@ class ZirusMusingsCrawler(Crawler):
             else None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
@@ -85,7 +84,7 @@ class ZirusMusingsCrawler(Crawler):
         ]
         return [self._result(s) for s in hits]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(s) for s in self._catalog()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
@@ -115,7 +114,7 @@ class ZirusMusingsCrawler(Crawler):
             self.status = NovelStatus.unknown
 
         today = datetime.date.today()
-        translators: List[str] = []
+        translators: list[str] = []
         locked = unreleased = 0
         for vi, vol in enumerate(d.get("volumes") or [], 1):
             vol_title = (vol.get("title") or "").strip()

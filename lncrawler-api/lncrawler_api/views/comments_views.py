@@ -1,23 +1,24 @@
 import uuid
 
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-from rest_framework import status
 from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
 from ..models.comments_models import Comment, CommentVote
-from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
-from ..utils import (
-    get_client_ip,
-    resolve_novel_slug,
-    resolve_author,
-    validate_message,
-)
 from ..serializers.comments_serializers import (
     CommentSerializer,
     chapter_comment_context,
 )
+from ..utils import (
+    get_client_ip,
+    resolve_author,
+    resolve_novel_slug,
+    validate_message,
+)
+from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
 
 # How many reply levels are loaded under a page's roots. Deeper replies are not shown.
 MAX_REPLY_DEPTH = 50

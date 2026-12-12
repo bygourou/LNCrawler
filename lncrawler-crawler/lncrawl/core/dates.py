@@ -19,7 +19,7 @@ an ISO string, or parse it itself and hand over a ``date``).
 """
 
 import re
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 # A bare ISO date, or an ISO datetime whose offset may be missing.
 _ISO_RE = re.compile(
@@ -106,9 +106,9 @@ def parse_datetime(value):
     not the site's, and the record requires an aware value (`AwareDatetime`).
     """
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
     if isinstance(value, date):
-        return datetime(value.year, value.month, value.day, tzinfo=timezone.utc)
+        return datetime(value.year, value.month, value.day, tzinfo=UTC)
     text = str(value or "").strip()
     if not text:
         return None
@@ -117,11 +117,11 @@ def parse_datetime(value):
             parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
         except ValueError:
             return None
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
     day = parse_date(text)
     if day is None:
         return None
-    return datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
 def parse_year(value):

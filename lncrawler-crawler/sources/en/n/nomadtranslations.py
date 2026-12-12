@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """nomad-translations.com: self-hosted WordPress, English fan translations.
 
 Catalog: the "novel list" page (/novel-list-2/, paginated with ?query-0-page=N).
@@ -13,7 +12,6 @@ page's body is the article content.
 """
 
 import re
-from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -22,15 +20,15 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 _LIST = "https://nomad-translations.com/novel-list-2/"
 _MAX_LIST_PAGES = 10
-_STATUS = re.compile(r"Nomad translation\s*[–-]\s*(\w+)", re.I)
-_NAV_TEXT = re.compile(r"^(next|prev(ious)?|next page.*|→|←)$", re.I)
+_STATUS = re.compile(r"Nomad translation\s*[–-]\s*(\w+)", re.IGNORECASE)
+_NAV_TEXT = re.compile(r"^(next|prev(ious)?|next page.*|→|←)$", re.IGNORECASE)
 # Footer lines of a chapter page: 'Next: X →', 'X Contents Page', 'Leave a Reply'.
 _FOOTER = re.compile(
-    r"^(←\s*)?(Previous|Prev|Next)\b.*|.*Contents Page$|^Leave a Reply", re.I
+    r"^(←\s*)?(Previous|Prev|Next)\b.*|.*Contents Page$|^Leave a Reply", re.IGNORECASE
 )
 # The comment block under a chapter: 'One response to “…”', '2 responses to “…”'.
-_COMMENTS = re.compile(r"^(One|\d+) responses? to\b", re.I)
-_CHAPTER_URL = re.compile(r"chapter-\d", re.I)
+_COMMENTS = re.compile(r"^(One|\d+) responses? to\b", re.IGNORECASE)
+_CHAPTER_URL = re.compile(r"chapter-\d", re.IGNORECASE)
 _API = "https://nomad-translations.com/wp-json/wp/v2"
 
 
@@ -55,12 +53,12 @@ class NomadTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _novels(self) -> List[SearchResult]:
+    def _novels(self) -> list[SearchResult]:
         cached = getattr(self, "_novel_cache", None)
         if cached is not None:
             return cached
         host = urlparse(self.home_url).netloc
-        out: Dict[str, str] = {}
+        out: dict[str, str] = {}
         for page in range(1, _MAX_LIST_PAGES + 1):
             url = _LIST if page == 1 else f"{_LIST}?query-0-page={page}"
             soup = self.get_soup(url)
@@ -99,13 +97,13 @@ class NomadTranslationsCrawler(Crawler):
         self._novel_cache = rows
         return rows
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         return [r for r in self._novels() if all(t in r.title.lower() for t in terms)][
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._novels()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -162,7 +160,7 @@ class NomadTranslationsCrawler(Crawler):
     def _chapters_from(self, content, novel_url: str) -> None:
         host = urlparse(novel_url).netloc
         base = urlparse(novel_url).path.rstrip("/") + "/"
-        titles: Dict[str, str] = {}
+        titles: dict[str, str] = {}
         for a in content.select("a[href]"):
             href = a["href"].split("?")[0].split("#")[0]
             p = urlparse(href)
@@ -176,9 +174,13 @@ class NomadTranslationsCrawler(Crawler):
                 continue
             label = " ".join(a.get_text(" ", strip=True).split())
             full = f"https://{host}{path}"
-            if full not in titles or (titles[full] and _NAV_TEXT.match(titles[full])):
-                titles[full] = label
-            elif label and not _NAV_TEXT.match(label) and not titles[full]:
+            if (
+                full not in titles
+                or (titles[full] and _NAV_TEXT.match(titles[full]))
+                or label
+                and not _NAV_TEXT.match(label)
+                and not titles[full]
+            ):
                 titles[full] = label
         if not titles:
             raise LNException(f"No chapters on {novel_url}")

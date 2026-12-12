@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Konila (konila.com) — English novels, custom Vite/Tailwind site.
 
 - Catalog: ``/novels?page=N`` (24 cards per page); search: ``/novels?q=``.
@@ -12,10 +11,9 @@
 
 import logging
 import re
-from typing import List, Optional
+from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
-from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -32,7 +30,7 @@ _STATUS = {
 _MAX_BROWSE_PAGES = 10
 
 
-def _meta_row(soup: BeautifulSoup, label: str) -> Optional[Tag]:
+def _meta_row(soup: BeautifulSoup, label: str) -> Tag | None:
     for p in soup.select("div.my-4 p"):
         if p.get_text(" ", strip=True).startswith(label):
             return p
@@ -48,7 +46,7 @@ class KonilaCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         results = {}
         for a in soup.select('a[href^="/novels/"]'):
             if not re.fullmatch(r"/novels/[^/?#]+", a.get("href", "")):
@@ -67,12 +65,12 @@ class KonilaCrawler(Crawler):
             )
         return list(results.values())
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels?q={quote_plus(query)}")
         return self._cards(soup)[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             soup = self.get_soup(f"{self.home_url}novels?page={page}")

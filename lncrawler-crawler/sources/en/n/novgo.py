@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from urllib.parse import quote_plus
@@ -15,9 +14,7 @@ class NovgoCrawler(Crawler):
     version = 2
 
     def search_novel(self, query):
-        soup = self.get_soup(
-            "{0}search?keyword={1}".format(self.home_url, quote_plus(query))
-        )
+        soup = self.get_soup(f"{self.home_url}search?keyword={quote_plus(query)}")
         results = []
         seen = set()
         for a in soup.select("a[href]"):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """chipoholictranslations.blogspot.com (Chipoholic Translations): English
 translations of Chinese web novels, Blogger, one label per novel.
 
@@ -17,7 +16,6 @@ author, status or tag fields.
 """
 
 import re
-from typing import Dict, Optional, Set
 from urllib.parse import quote
 
 from lncrawl.core import body_migrations
@@ -28,19 +26,20 @@ from lncrawl.templates.blogger import _MAX_PAGES, BloggerLabelTemplate, _alt_lin
 _FOOTER_RE = re.compile(r"\A(?:Previous|TOC|Next|┃|\s)+\Z")
 _FOOTER_MAX_LEN = 80
 _BLURB_STOP_RE = re.compile(
-    r"^(TOC|Note\s*:?|Translator\s*:?|Translator's summary:?)$", re.I
+    r"^(TOC|Note\s*:?|Translator\s*:?|Translator's summary:?)$", re.IGNORECASE
 )
 _BLURB_MAX_LEN = 1500
 _NU_HOST = "novelupdates"
 # inline credit the blog pastes into chapter text: "This is stolen from https://...",
 # "Work stolen from https://...", "This work has been stolen from https://..."
 _WATERMARK_RE = re.compile(
-    r"(?:Work|This(?: work)?(?: is| has been)?)\s+stolen\s+from\s+https?://\S+", re.I
+    r"(?:Work|This(?: work)?(?: is| has been)?)\s+stolen\s+from\s+https?://\S+",
+    re.IGNORECASE,
 )
 # homepage link texts that are archive or date labels, never a novel title
 _HOME_LINK_SKIP_RE = re.compile(r"^(?:\d{4}|[A-Za-z]+ \d{4}|.*\d{1,2}:\d{2}.*)$")
 # a trailing bracket tag on a title: "[Oneshot]", "[Two-shot]"
-_SHOT_TAG_RE = re.compile(r"\s*\[[^\[\]]*shots?\s*\]\s*$", re.I)
+_SHOT_TAG_RE = re.compile(r"\s*\[[^\[\]]*shots?\s*\]\s*$", re.IGNORECASE)
 
 
 def _plain(url: str) -> str:
@@ -56,7 +55,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         r"^(?:home(?:page)?|index|about|contact|privacy|disclaimer|terms|faq|donat|support"
         r"|ko-?fi|patreon|raw-provider|raws?|glossary|novel-list|novels|projects|series|toc"
         r"|table-of-contents)(?:-|$)",
-        re.I,
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
@@ -64,8 +63,8 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         self.cleaner.bad_text_regex.add(
             r"^(Previous|TOC|Next|┃)(\s*┃?\s*(Previous|TOC|Next))*$"
         )
-        self._oldest: Dict[str, Optional[dict]] = {}
-        self._members: Dict[str, Set[str]] = {}
+        self._oldest: dict[str, dict | None] = {}
+        self._members: dict[str, set[str]] = {}
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         return self._clean_body(super().download_chapter_body(chapter))
@@ -95,7 +94,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         )
         return self.get_json(url).get("feed", {}) or {}
 
-    def _oldest_post(self, label: str) -> Optional[dict]:
+    def _oldest_post(self, label: str) -> dict | None:
         """The label's oldest post: the feed entry at start-index = total (the feed is newest first)."""
         if label not in self._oldest:
             total = int(
@@ -110,10 +109,10 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
             self._oldest[label] = entries[0] if entries else None
         return self._oldest[label]
 
-    def _label_members(self, label: str) -> Set[str]:
+    def _label_members(self, label: str) -> set[str]:
         """Permalinks of every post that carries the label (the label feed, all pages)."""
         if label not in self._members:
-            links: Set[str] = set()
+            links: set[str] = set()
             start = 1
             for _ in range(_MAX_PAGES):
                 feed = self._label_feed(label, start, 150)
@@ -151,7 +150,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         for href, text in links:
             if text.lower() == lab:
                 return text
-        pat = re.compile(r"(?<!\w)" + re.escape(lab) + r"(?!\w)", re.I)
+        pat = re.compile(r"(?<!\w)" + re.escape(lab) + r"(?!\w)", re.IGNORECASE)
         for href, text in links:
             if pat.search(text):
                 return text
@@ -167,7 +166,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         for other in cats:
             o = other.strip().lower()
             if o and o != lab:
-                o_pat = re.compile(r"(?<!\w)" + re.escape(o) + r"(?!\w)", re.I)
+                o_pat = re.compile(r"(?<!\w)" + re.escape(o) + r"(?!\w)", re.IGNORECASE)
                 for href, text in links:
                     if o_pat.search(text):
                         return text

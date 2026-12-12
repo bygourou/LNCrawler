@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mothmantl.wordpress.com: WordPress.com blog of a BL translation group (human English).
 
 Route: WordPress.com public API (wpcom_api) for the posts; the novel list is the
@@ -20,7 +19,6 @@ Each novel's page gives the author and synopsis.
 import logging
 import re
 from html import unescape
-from typing import List, Optional, Tuple
 from urllib.parse import unquote, urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -34,9 +32,9 @@ _ARCHIVE = f"https://{_SITE}/project-archive/"
 _CHAPTER = re.compile(
     r"^(?P<prefix>.+?)\s*(?:[–—-]|\[)\s*"
     r"(?P<rest>(?:Chapter|Prologue|Extra|Epilogue|Family Tree)\b[^\]]*?)\s*\]?$",
-    re.I,
+    re.IGNORECASE,
 )
-_NUMBER = re.compile(r"^Chapter\s+(\d+)\b", re.I)
+_NUMBER = re.compile(r"^Chapter\s+(\d+)\b", re.IGNORECASE)
 _DATED = re.compile(r"/\d{4}/\d{2}/\d{2}/")
 _HEADINGS = ("h1", "h2", "h3", "h4")
 # Nav paragraphs at the foot of each body ("<< Previous Chapter", "Table of Contents", "Next Chapter >>").
@@ -51,7 +49,7 @@ _STATUS_WORDS = (
 )
 _AUTHOR = re.compile(r"Author:\s*([^()]+?)\s*\([^)]*\)\s*")
 # The site's Ko-fi footer line, the last paragraph of most bodies.
-_KOFI_TAIL = re.compile(r"<p[^>]*>\s*Buy me a coffee\??\s*</p>\s*$", re.I)
+_KOFI_TAIL = re.compile(r"<p[^>]*>\s*Buy me a coffee\??\s*</p>\s*$", re.IGNORECASE)
 
 
 def _slug_of_page(url: str) -> str:
@@ -62,7 +60,7 @@ def _norm(url: str) -> str:
     return unquote(url).rstrip("/")
 
 
-def _parse(title: str) -> Optional[Tuple[str, str]]:
+def _parse(title: str) -> tuple[str, str] | None:
     """(prefix, rest) of a chapter post title, or None if the title is not a chapter."""
     m = _CHAPTER.match(unescape(title).strip())
     if not m:
@@ -70,7 +68,7 @@ def _parse(title: str) -> Optional[Tuple[str, str]]:
     return m.group("prefix").strip(), m.group("rest").strip()
 
 
-def _number(rest: str) -> Optional[int]:
+def _number(rest: str) -> int | None:
     m = _NUMBER.match(rest)
     return int(m.group(1)) if m else None
 
@@ -80,13 +78,13 @@ class MothmantlCrawler(WordPressComBlogTemplate):
     language = "en"
     _archive_cache = None
 
-    def _archive(self) -> List[Tuple[str, str, NovelStatus]]:
+    def _archive(self) -> list[tuple[str, str, NovelStatus]]:
         """(slug, title, status) of the novels on the archive page, Dropped ones included."""
         if self._archive_cache is None:
             self._archive_cache = self._read_archive()
         return self._archive_cache
 
-    def _read_archive(self) -> List[Tuple[str, str, NovelStatus]]:
+    def _read_archive(self) -> list[tuple[str, str, NovelStatus]]:
         soup = self.get_soup(_ARCHIVE)
         main = soup.select_one("div.entry-content") or soup.body
         out, seen = [], set()

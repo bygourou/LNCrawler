@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Illusia (pt-BR) — WordPress + Fictioneer child theme ("illusia-theme").
 
 Story pages (``/story/<slug>/``) are server-rendered with the metadata, stats
@@ -9,7 +8,6 @@ archive use the child theme's ``.illusia-card`` markup.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -51,7 +49,7 @@ class IllusiaCrawler(Crawler):
         # Cloudflare/LiteSpeed answers bursts with 429; space requests out.
         self.init_executor(ratelimit=2)
 
-    def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         return [
             SearchResult(
                 title=a.get_text(" ", strip=True),
@@ -67,12 +65,12 @@ class IllusiaCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote(query)}&post_type=fcn_story")
         return self._parse_cards(soup)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = f"{self.home_url}historias/"
@@ -122,8 +120,8 @@ class IllusiaCrawler(Crawler):
         logger.info("Novel author: %s", self.novel_author)
 
         # Secondary credits look like: "Tradução: <a>…</a> · Revisão: <a>…</a>"
-        translators: List[str] = []
-        editors: List[str] = []
+        translators: list[str] = []
+        editors: list[str] = []
         secondary = soup.select_one(".illusia-single-story__credits-secondary")
         if isinstance(secondary, Tag):
             label = ""
@@ -166,7 +164,7 @@ class IllusiaCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
         logger.info("Novel synopsis: %d chars", len(self.novel_synopsis or ""))
 
-        volumes: List[Volume] = []
+        volumes: list[Volume] = []
         for group in soup.select(".chapter-group"):
             name_tag = group.select_one(
                 "button.chapter-group__name, .chapter-group__name"

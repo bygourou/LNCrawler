@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Literotica — English adult fiction. HTML only.
 
 Stories and series are split into "Page X of N" chunks (?page=N), so a body
@@ -8,7 +7,6 @@ redirect to www, so only the main host is covered.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -27,7 +25,7 @@ class LiteroticaCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def search_novel(self, query) -> List[SearchResult]:
+    def search_novel(self, query) -> list[SearchResult]:
         soup = self.get_soup(
             f"https://search.literotica.com/?query={quote_plus(query)}", timeout=50
         )
@@ -43,10 +41,10 @@ class LiteroticaCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset=0, limit=50) -> List[SearchResult]:
+    def browse_novels(self, offset=0, limit=50) -> list[SearchResult]:
         # Each top list shows one page of 20; walk the genre lists until enough.
         wanted = offset + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for soup in self._top_pages():
             for a in soup.select("article h3 a[href]"):

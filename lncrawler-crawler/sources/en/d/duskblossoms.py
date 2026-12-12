@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """duskblossoms.com (Dusk Blossoms) — English translations, Madara with coins.
 
 Novels are at ``/novel/<slug>/``; the chapter list comes from
@@ -30,7 +29,6 @@ placeholder family, so it is dropped too).
 
 import logging
 import re
-from typing import List
 
 from bs4 import BeautifulSoup, Tag
 
@@ -41,18 +39,22 @@ from lncrawl.templates.madara import MadaraTLTemplate
 logger = logging.getLogger(__name__)
 
 # Rating labels shown as genres; they set is_adult instead of being tags.
-_ADULT_LABEL = re.compile(r"^(r-?1[89]|r-?18\+?|18\+|adult|mature|smut)$", re.I)
+_ADULT_LABEL = re.compile(
+    r"^(r-?1[89]|r-?18\+?|18\+|adult|mature|smut)$", re.IGNORECASE
+)
 # Type / rating chips that are not real tags.
 _TYPE_LABEL = re.compile(
-    r"^(web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$", re.I
+    r"^(web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$", re.IGNORECASE
 )
-_PLACEHOLDER_RE = re.compile(r"^data:|dflazy|placeholder|no-?image|/default", re.I)
+_PLACEHOLDER_RE = re.compile(
+    r"^data:|dflazy|placeholder|no-?image|/default", re.IGNORECASE
+)
 # Image shortcodes left in chapter text: [sc name="add_image" image_url="..."][/sc]
-_SHORTCODE_RE = re.compile(r"\[sc\s+name=.*?\](?:\s*\[/sc\])?", re.S)
+_SHORTCODE_RE = re.compile(r"\[sc\s+name=.*?\](?:\s*\[/sc\])?", re.DOTALL)
 # Translator boilerplate pasted at the top of every synopsis.
 _SUMMARY_BOILERPLATE = re.compile(
     r"<p>~ As long as neither the novel page.*?</p>|<p>~ I’m just not exactly The Flash.*?</p>|<p>\(ﾉ◕ヮ◕\)ﾉ\*:･ﾟ✧</p>",
-    re.S,
+    re.DOTALL,
 )
 # Ezoic ad slots and their injected scripts, plus the Madara promo badges.
 _AD_CSS = [
@@ -129,9 +131,9 @@ class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
 
     # -- search and browse --------------------------------------------- #
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         wanted = offset + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, self._max_pages + 1):
             if len(results) >= wanted:
@@ -150,7 +152,7 @@ class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
             results.extend(fresh)
         return results[offset:wanted]
 
-    def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".post-title h3 a, .post-title h2 a, .post-title a")

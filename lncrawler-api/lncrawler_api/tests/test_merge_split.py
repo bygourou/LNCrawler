@@ -7,11 +7,10 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
-
 from django.db.models import Sum
-
 from django.urls import reverse
 from django.utils import timezone
+
 from lncrawl.core.keys import chapter_key
 
 from ..models import (
@@ -31,16 +30,14 @@ from ..models import (
     SourceVote,
     WeeklySourceView,
 )
-
 from ..services import (
     MergeError,
     SplitError,
     build_merge_plan,
-    move_sources,
     merge_novels,
+    move_sources,
     split_novel,
 )
-
 from ..services.novel_operations import dedupe_source, file_journal
 from ..utils import resolve_novel_slug
 from .helpers import MergeTestCase, bare_novel, write_chapter
@@ -1390,12 +1387,14 @@ class FileJournalTests(MergeTestCase):
                 raise OSError("simulated failure")
             return real_rename(src, dst)
 
-        with mock.patch(
-            "lncrawler_api.services.novel_operations.os.rename",
-            side_effect=flaky_rename,
+        with (
+            mock.patch(
+                "lncrawler_api.services.novel_operations.os.rename",
+                side_effect=flaky_rename,
+            ),
+            self.assertRaises(MergeError),
         ):
-            with self.assertRaises(MergeError):
-                merge_novels(self.duplicate, self.target)
+            merge_novels(self.duplicate, self.target)
 
         self.assertEqual(len(calls), 3)  # two moves, then the undo of the first
         self.assertTrue(Novel.objects.filter(slug="lom").exists())
@@ -1436,11 +1435,13 @@ class MergeRollbackTests(MergeTestCase):
         )
 
     def test_failed_save_after_a_move_restores_the_folder_and_the_rows(self):
-        with mock.patch.object(
-            NovelFromSource, "save", side_effect=IntegrityError("simulated")
+        with (
+            mock.patch.object(
+                NovelFromSource, "save", side_effect=IntegrityError("simulated")
+            ),
+            self.assertRaises(IntegrityError),
         ):
-            with self.assertRaises(IntegrityError):
-                merge_novels(self.duplicate, self.target)
+            merge_novels(self.duplicate, self.target)
 
         self.assertTrue(Novel.objects.filter(slug="lom").exists())
         self.assertFalse(NovelAlias.objects.filter(slug="lom").exists())

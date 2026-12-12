@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """thenightwithoutthedawn.blogspot.com (The Night Without the Dawn): English
 translations of Chinese web novels, Blogger.
 

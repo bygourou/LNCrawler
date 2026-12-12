@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """dingdiann.com (顶点小说) — Chinese reprint library, GBK static HTML.
 
 dingdiann.com redirects through several domains to www.diandingnnn.cc, which
@@ -20,7 +19,6 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Dict, List
 
 from bs4 import Tag
 
@@ -38,7 +36,7 @@ _CATALOG_PAGES = (
     + ["/full.html"]
 )
 _NOVEL_HREF = re.compile(r"^(https?://[^/]+)?/ddk\d+/?$")
-_BOILERPLATE = re.compile(r"各位书友要是觉得.*$", re.S)
+_BOILERPLATE = re.compile(r"各位书友要是觉得.*$", re.DOTALL)
 # site banner and link lines at the end of bodies, and an inline "雅文吧" mark in some
 _LINE_WATERMARK = re.compile(r"^1秒记住顶点小说|^\(https?://[^)\s]+\)$")
 _INLINE_WATERMARK = re.compile(r"﹏﹎＞[\s>]*﹎雅文吧")
@@ -61,8 +59,8 @@ class DingdiannCrawler(Crawler):
 
     # -- catalog -------------------------------------------------------- #
 
-    def _download_catalog(self) -> List[Dict[str, str]]:
-        novels: Dict[str, Dict[str, str]] = {}
+    def _download_catalog(self) -> list[dict[str, str]]:
+        novels: dict[str, dict[str, str]] = {}
         for i, path in enumerate(_CATALOG_PAGES):
             if i:
                 time.sleep(random.uniform(1.0, 2.5))
@@ -92,7 +90,7 @@ class DingdiannCrawler(Crawler):
             raise LNException("Catalog is empty")
         return list(novels.values())
 
-    def _catalog(self, build: bool = False) -> List[Dict[str, str]]:
+    def _catalog(self, build: bool = False) -> list[dict[str, str]]:
         return cached_catalog(
             "dingdiann_novels",
             self._download_catalog,
@@ -106,7 +104,7 @@ class DingdiannCrawler(Crawler):
 
     # -- search / browse ------------------------------------------------ #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -122,7 +120,7 @@ class DingdiannCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         catalog = self._catalog()
         return [
             SearchResult(title=r["title"], url=r["url"], info=r["info"] or None)
@@ -198,11 +196,11 @@ class DingdiannCrawler(Crawler):
         else:
             logger.warning("No chapters found for %s", self.novel_url)
 
-    def _chapter_links(self, soup) -> List[Tag]:
+    def _chapter_links(self, soup) -> list[Tag]:
         # The 正文卷 block (oldest first) holds the full list; the 最新章节
         # block above it repeats only the newest entries.
         listing = soup.select_one(".listmain dl") or soup
-        links: List[Tag] = []
+        links: list[Tag] = []
         in_body = False
         for node in listing.find_all(["dt", "dd"]):
             if node.name == "dt":
@@ -243,4 +241,4 @@ class DingdiannCrawler(Crawler):
                 return ""
             return f"<p>{text}</p>"
 
-        return re.sub(r"<p>(.*?)</p>", fix, body, flags=re.S)
+        return re.sub(r"<p>(.*?)</p>", fix, body, flags=re.DOTALL)

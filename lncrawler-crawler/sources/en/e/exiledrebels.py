@@ -1,7 +1,5 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import SearchResult
@@ -24,7 +22,7 @@ class ExiledRebelsCrawler(Crawler):
         self.user_agent = ua
         self.set_header("User-Agent", ua)
 
-    def search_novel(self, query) -> List[SearchResult]:
+    def search_novel(self, query) -> list[SearchResult]:
         soup = self.get_soup(self.home_url + "?s=" + query.replace(" ", "+"))
         results = []
         seen = set()
@@ -78,18 +76,20 @@ class ExiledRebelsCrawler(Crawler):
         seen = set()
         for p in contents.select("p"):
             text = p.get_text(" ", strip=True)
-            if re.match(r"^by\s", text, re.I):
+            if re.match(r"^by\s", text, re.IGNORECASE):
                 if not self.novel_author:
-                    self.novel_author = re.sub(r"^by\s+", "", text, flags=re.I).strip()
+                    self.novel_author = re.sub(
+                        r"^by\s+", "", text, flags=re.IGNORECASE
+                    ).strip()
                 continue
-            if re.match(r"^Genre\s*:", text, re.I):
+            if re.match(r"^Genre\s*:", text, re.IGNORECASE):
                 self.novel_tags = [
                     tag.strip()
                     for tag in text.split(":", 1)[1].split(",")
                     if tag.strip()
                 ]
                 continue
-            if re.match(r"^SUMMARY\s*:", text, re.I):
+            if re.match(r"^SUMMARY\s*:", text, re.IGNORECASE):
                 summary = []
                 for sib in p.find_next_siblings():
                     body = sib.get_text(" ", strip=True)

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """warriorlegendtrad.wordpress.com — French fan translations (WordPress.com).
 
 The site's own ``/wp-json`` is not served, so the WordPress.com public API is
@@ -12,7 +11,6 @@ a password are skipped and counted in the log.
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -36,11 +34,11 @@ class WarriorlegendtradCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._cats: Optional[List[dict]] = None
+        self._cats: list[dict] | None = None
 
     # -- helpers ------------------------------------------------------- #
 
-    def _categories(self) -> List[dict]:
+    def _categories(self) -> list[dict]:
         if self._cats is None:
             data = self.get_json(f"{API}categories?number=100")
             self._cats = data.get("categories", [])
@@ -53,7 +51,7 @@ class WarriorlegendtradCrawler(Crawler):
                 )
         return self._cats
 
-    def _novel_cats(self) -> List[dict]:
+    def _novel_cats(self) -> list[dict]:
         return [
             c
             for c in self._categories()
@@ -69,7 +67,7 @@ class WarriorlegendtradCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = [w.lower() for w in query.split() if w]
         if not words:
             return []
@@ -80,7 +78,7 @@ class WarriorlegendtradCrawler(Crawler):
                 results.append(SearchResult(title=name, url=self._novel_url(c["slug"])))
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = [
             SearchResult(
                 title=self._clean(c["name"]),
@@ -108,7 +106,7 @@ class WarriorlegendtradCrawler(Crawler):
         self.novel_cover = None
 
         # Series-level category holds the posts of every tome.
-        posts: List[dict] = []
+        posts: list[dict] = []
         handle = None
         while True:
             url = (
@@ -125,7 +123,7 @@ class WarriorlegendtradCrawler(Crawler):
             if not batch or not handle:
                 break
 
-        volumes: Dict[int, Volume] = {}
+        volumes: dict[int, Volume] = {}
         skipped = 0
         untagged = 0
         seen = set()

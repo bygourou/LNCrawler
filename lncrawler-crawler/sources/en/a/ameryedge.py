@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ameryedge.com (Amery Edge) — English translations, self-hosted WordPress.
 
 One novel = one post category; its chapters are the category's posts, read
@@ -12,7 +11,6 @@ and cover.
 
 import re
 from html import unescape
-from typing import List, Optional, Tuple
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult
@@ -28,13 +26,13 @@ _NOT_NOVEL = {
     "polls",
     "uncategorized",
 }
-_INDEX_POST = re.compile(r"\bIndex\b(?:\s*\[[^\]]*\])?\s*$", re.I)
+_INDEX_POST = re.compile(r"\bIndex\b(?:\s*\[[^\]]*\])?\s*$", re.IGNORECASE)
 _SEPARATOR = re.compile(r"^\s*[:\-–—|~]+\s*")
 _LABEL_LINE = re.compile(r"^[A-Za-z][A-Za-z ]{1,40}:$")
 # A line of the chapter list that some index posts put under the blurb: "Raws", "Chapters",
 # "CHAPTER 4 [TRANSLATOR]".
 _CHAPTER_LIST_LINE = re.compile(
-    r"^(?:raws?|chapters?):?$|^chapter\s*\d+\s*(?:\[[^\]]*\])?$", re.I
+    r"^(?:raws?|chapters?):?$|^chapter\s*\d+\s*(?:\[[^\]]*\])?$", re.IGNORECASE
 )
 
 
@@ -45,18 +43,21 @@ def _norm(text: str) -> str:
 
 # Navigation bar vocabulary ("PREVIOUS – INDEX – NEXT", "<<PREV | TOC | NEXT>>").
 _NAV_WORD = r"(?:(?:pre\w*|previous|next)\s+chapter|pre\w*\s*v?|previous|next|index|toc|table of contents|home|back)"
-_NAV_BLOCK = re.compile(rf"^[\W_]*{_NAV_WORD}(?:[\W_]+{_NAV_WORD})*[\W_]*$", re.I)
+_NAV_BLOCK = re.compile(
+    rf"^[\W_]*{_NAV_WORD}(?:[\W_]+{_NAV_WORD})*[\W_]*$", re.IGNORECASE
+)
 # Translator and editor credit lines.
 _CREDIT_LINE = re.compile(
-    r"^\s*(?:TL|ED|PR|Editors?|Translators?|Proofreaders?)\s*:", re.I
+    r"^\s*(?:TL|ED|PR|Editors?|Translators?|Proofreaders?)\s*:", re.IGNORECASE
 )
 # A separator rule: dashes, stars, tildes and the like. Dots and ellipses are text.
 _RULE_LINE = re.compile(r"^[\s*~\-–—_=+#•|]+$")
 # WordPress poll shortcode left as text.
-_POLL_SHORTCODE = re.compile(r"^\[poll\b[^\]]*\]$", re.I)
+_POLL_SHORTCODE = re.compile(r"^\[poll\b[^\]]*\]$", re.IGNORECASE)
 # Promo posts: teaser bundles and newsletter issues, matched on title and excerpt.
 _PROMO = re.compile(
-    r"teasers?\b.*\bbundle|bundle\b.*\bteasers?|\bnewsletter|\bedgenotes\b", re.I | re.S
+    r"teasers?\b.*\bbundle|bundle\b.*\bteasers?|\bnewsletter|\bedgenotes\b",
+    re.IGNORECASE | re.DOTALL,
 )
 _BLOCK_TAGS = [
     "p",
@@ -79,8 +80,8 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
     language = "en"
     excluded_categories = _NOT_NOVEL
 
-    def _all_categories(self) -> List[dict]:
-        out: List[dict] = []
+    def _all_categories(self) -> list[dict]:
+        out: list[dict] = []
         for page in range(1, 6):
             data = self.get_json(
                 f"{self.api}categories?per_page=100&page={page}&hide_empty=false"
@@ -93,7 +94,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 break
         return out
 
-    def _promo_cat_ids(self, ids: List[int]) -> set:
+    def _promo_cat_ids(self, ids: list[int]) -> set:
         """Categories whose every post is a teaser bundle or newsletter issue."""
         all_promo: dict = {}
         for page in range(1, 6):
@@ -112,7 +113,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 break
         return {cid for cid, promo in all_promo.items() if promo}
 
-    def _novel_cats(self) -> List[dict]:
+    def _novel_cats(self) -> list[dict]:
         cats = self._all_categories()
         grouping = {c["parent"] for c in cats if c.get("parent")}
         out = []
@@ -128,7 +129,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
         promo = self._promo_cat_ids([c["id"] for c in out])
         return [c for c in out if c["id"] not in promo]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = query.lower().split()
         cats = [
             c
@@ -137,7 +138,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
         ]
         return [self._cat_result(c) for c in cats][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         cats = sorted(self._novel_cats(), key=lambda c: -(c.get("count") or 0))
         return [self._cat_result(c) for c in cats][offset : offset + limit]
 
@@ -171,7 +172,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 node.decompose()  # [poll id="4"] and the like
         return self.cleaner.extract_contents(root)
 
-    def _index_post(self, name: str) -> Optional[dict]:
+    def _index_post(self, name: str) -> dict | None:
         """The "<novel> – Index" post for a novel, found by title."""
         ids = [
             c["id"]
@@ -193,7 +194,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 return p
         return None
 
-    def _index_fields(self, post: dict) -> Tuple[str, str, Optional[str]]:
+    def _index_fields(self, post: dict) -> tuple[str, str, str | None]:
         """Author, synopsis and cover from an index post's "Label:" paragraphs."""
         soup = self.make_soup(post.get("content", {}).get("rendered", ""))
         texts = [
@@ -232,7 +233,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
             self.novel_synopsis = synopsis or self.novel_synopsis
             self.novel_cover = cover or self.novel_cover
         name = self.novel_title.lower()
-        kept: List[Chapter] = []
+        kept: list[Chapter] = []
         for c in self.chapters:
             title = c.title or ""
             if _INDEX_POST.search(title):

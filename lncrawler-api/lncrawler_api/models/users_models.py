@@ -1,9 +1,11 @@
-from django.db import models
 import uuid
+
 from django.conf import settings
-from django.db.models.functions import Least, Greatest
+from django.db import models
+from django.db.models.functions import Greatest, Least
+
 from .novels_models import Novel
-from .sources_models import NovelFromSource, Chapter
+from .sources_models import Chapter, NovelFromSource
 
 
 class LibraryFolder(models.Model):

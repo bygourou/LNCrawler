@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Black Lotus Novel (blacklotusnovel.com) - WordPress (GeneratePress), REST API.
 
 Each novel is a WP category; its page is ``/<slug>/`` (same slug). Chapters are
@@ -7,7 +6,6 @@ is nothing to skip. Novel page gives cover, status (badge) and a synopsis.
 """
 
 import re
-from typing import List
 
 from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -71,7 +69,7 @@ class BlackLotusNovelCrawler(WPCategoryTemplate):
             lambda t: t.name in ("h2", "h3") and t.get_text(strip=True) == "Synopsis"
         )
         if heading is not None:
-            lines: List[str] = []
+            lines: list[str] = []
             for sib in heading.find_next_siblings():
                 if sib.name != "p":
                     break

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Zia Reads (ziareads.com).
 
 WordPress on the WP REST API: one category per novel, one post per chapter,
@@ -20,7 +19,6 @@ import logging
 import re
 from difflib import SequenceMatcher
 from html import unescape
-from typing import Dict, List, Optional
 
 from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -32,7 +30,7 @@ _LABEL_RE = re.compile(
     r"^(Original title|Original author|Original publisher|Author|Title|Total chapters|"
     r"Chapters|Translation|Status|Tags|Summary|Novel synopsis|Synopsis|Share this|Like this)"
     r"\s*(?::|$)\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 _MULTI = {"tags", "summary", "novel synopsis", "synopsis"}
 _JUNK_LINE = re.compile(
@@ -44,10 +42,10 @@ def _strip_abbr(title: str) -> str:
     return _ABBR_RE.sub("", unescape(title)).strip()
 
 
-def _sections(lines: List[str]) -> Dict[str, str]:
+def _sections(lines: list[str]) -> dict[str, str]:
     """Label -> value. Single-line fields take one line; tags and synopsis run on."""
-    out: Dict[str, List[str]] = {}
-    cur: Optional[str] = None
+    out: dict[str, list[str]] = {}
+    cur: str | None = None
     pending = False
     for raw in lines:
         line = raw.strip()
@@ -119,7 +117,7 @@ class ZiaReads(WPCategoryTemplate):
         res.title = _strip_abbr(res.title)
         return res
 
-    def _novel_page(self, name: str) -> Optional[tuple]:
+    def _novel_page(self, name: str) -> tuple | None:
         """(url, title) of the dated novel post listed on /projects/."""
         soup = self.get_soup(f"{self.home_url}projects/")
         for a in soup.select("a[href]"):

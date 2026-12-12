@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Zhuzhi Teahouse (zhuzhiteahouse.com).
 
 WordPress on the REST API: one category per novel, one post per chapter. Some
@@ -17,14 +16,13 @@ counts, status and the one-line summary.
 import logging
 import re
 from html import unescape
-from typing import List
 
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
 
-_PATREON_RE = re.compile(r"To view this content|Patreon", re.I)
+_PATREON_RE = re.compile(r"To view this content|Patreon", re.IGNORECASE)
 _STATUS = {"completed": NovelStatus.completed, "ongoing": NovelStatus.ongoing}
 
 
@@ -35,13 +33,13 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
 
     locked_body_re = re.compile(
         r"To view this content, you must be a member|Premium Chapter Locked|This chapter is locked",
-        re.I,
+        re.IGNORECASE,
     )
 
     def read_novel_info(self) -> None:
         cat = self.novel_category()
         self.novel_title = cat["name"].strip()
-        posts: List[dict] = []
+        posts: list[dict] = []
         for page in range(1, 51):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
@@ -104,7 +102,7 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
         if img is not None:
             self.novel_cover = self.image_url(img)
 
-    def _read_blurb(self, lines: List[str]) -> None:
+    def _read_blurb(self, lines: list[str]) -> None:
         # Some novels put a bracketed tag line before the blurb; some start the
         # blurb with "One-line Summary:". Both precede the synopsis body.
         if lines and lines[0].startswith("[") and lines[0].endswith("]"):
@@ -112,7 +110,7 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
                 t.strip() for t in lines[0][1:-1].split("+") if t.strip()
             ]
             lines = lines[1:]
-        blurb: List[str] = []
+        blurb: list[str] = []
         for line in lines:
             if line.startswith(("Setting Notes", "Share", "Like this", "Related")):
                 break

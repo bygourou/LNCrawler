@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelup.plus — NovelUp Plus, Hobby Japan's original Japanese web novel site.
 
 Story pages (``/story/{id}``) are server-rendered and expose the full metadata
@@ -15,7 +14,6 @@ to the native session, after which curl_cffi passes normally.
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import Tag
 
@@ -46,7 +44,7 @@ class NovelUpCrawler(Crawler):
         match = re.search(r"/story/(\d+)", url or self.novel_url)
         return match.group(1) if match else ""
 
-    def _card(self, card: Tag) -> Optional[SearchResult]:
+    def _card(self, card: Tag) -> SearchResult | None:
         title = card.select_one(".story_name a")
         if not isinstance(title, Tag):
             return None
@@ -146,7 +144,7 @@ class NovelUpCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -154,11 +152,11 @@ class NovelUpCrawler(Crawler):
             f"{self.home_url}search",
             params={"q": query, "search[story]": "1"},
         )
-        self._cards: List[SearchResult] = []
+        self._cards: list[SearchResult] = []
         self._collect_cards(soup, set())
         return list(self._cards)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         self._cards = []
         seen = set()
         page = 1

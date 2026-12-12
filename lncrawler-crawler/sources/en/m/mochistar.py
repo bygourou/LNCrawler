@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Mochistar (mochistar.org) - WordPress, jormuntl theme, CPTs ``webnovel`` and ``chapter``.
 
 - Only ``mochistar.org`` is used. ``mochistar.com`` answers HTTP 402 ("Store unavailable")
@@ -19,7 +18,6 @@
 import html
 import logging
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -47,15 +45,15 @@ class MochistarCrawler(WPWebnovelTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._chapter_index: Optional[Dict[int, List[dict]]] = None
-        self._body_ids: Dict[str, int] = {}
+        self._chapter_index: dict[int, list[dict]] | None = None
+        self._body_ids: dict[str, int] = {}
         self._skipped_locked = 0
 
     # -- catalog ------------------------------------------------------- #
 
     @staticmethod
-    def _term_names(w: dict, taxonomy: str) -> List[str]:
-        names: List[str] = []
+    def _term_names(w: dict, taxonomy: str) -> list[str]:
+        names: list[str] = []
         for group in (w.get("_embedded") or {}).get("wp:term") or []:
             for term in group or []:
                 if term.get("taxonomy") == taxonomy:
@@ -63,7 +61,7 @@ class MochistarCrawler(WPWebnovelTemplate):
         return [n for n in names if n]
 
     @staticmethod
-    def _embedded_cover(w: dict) -> Optional[str]:
+    def _embedded_cover(w: dict) -> str | None:
         try:
             return w["_embedded"]["wp:featuredmedia"][0]["source_url"] or None
         except KeyError, IndexError, TypeError:
@@ -124,13 +122,13 @@ class MochistarCrawler(WPWebnovelTemplate):
                 self.novel_url,
             )
 
-    def _index_for(self, novel_id: int) -> List[dict]:
+    def _index_for(self, novel_id: int) -> list[dict]:
         if self._chapter_index is None:
             self._chapter_index = self._load_chapter_index()
         return self._chapter_index.get(novel_id, [])
 
-    def _load_chapter_index(self) -> Dict[int, List[dict]]:
-        index: Dict[int, List[dict]] = {}
+    def _load_chapter_index(self) -> dict[int, list[dict]]:
+        index: dict[int, list[dict]] = {}
         fields = "id,link,novel_id,chapter_number,title,content"
         page, total = 1, 1
         while page <= total:

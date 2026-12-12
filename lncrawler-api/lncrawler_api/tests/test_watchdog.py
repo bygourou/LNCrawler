@@ -9,16 +9,15 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
-from datetime import timedelta
-
+import watchdog
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-import watchdog
 from ..models import ScheduledTask
 from ..scheduler import (
     DEFAULT_TASK_MAX_RUNTIME,

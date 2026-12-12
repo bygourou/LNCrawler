@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ReadNovel EU (readnovel.eu, formerly wuxiaworld.eu) — English, Next.js site.
 
 Pages carry their data in ``__NEXT_DATA__``, and the same data is served as JSON
@@ -23,7 +22,6 @@ detail says MTL are still read, with ``has_mtl`` set.
 import html
 import logging
 import re
-from typing import Dict, List, Optional
 from urllib.parse import quote, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -107,7 +105,7 @@ class ReadNovelEuCrawler(Crawler):
             cover=cover,
         )
 
-    def _listing_results(self, items: List[dict]) -> List[SearchResult]:
+    def _listing_results(self, items: list[dict]) -> list[SearchResult]:
         results = []
         for item in items:
             if not item.get("slug"):
@@ -120,7 +118,7 @@ class ReadNovelEuCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -138,11 +136,11 @@ class ReadNovelEuCrawler(Crawler):
         )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         wanted = offset + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
-        first_page_mtl: Optional[int] = None
+        first_page_mtl: int | None = None
         first_page_size = 0
         page = 1
         while len(results) < wanted and page <= _MAX_BROWSE_PAGES:
@@ -198,7 +196,7 @@ class ReadNovelEuCrawler(Crawler):
 
         genres = novel.get("genres") or []
         tags = novel.get("tags") or []
-        names: List[str] = []
+        names: list[str] = []
         for entry in genres + tags:
             name = (entry.get("name") or "").strip()
             if name and name not in names:
@@ -218,7 +216,7 @@ class ReadNovelEuCrawler(Crawler):
         )
 
         toc = pp.get("toc") or {}
-        numbered: Dict[int, dict] = {}
+        numbered: dict[int, dict] = {}
         pages_read = [(toc.get("range") or {}).get("page", 1)]
         items = list(toc.get("items") or [])
         for rng in toc.get("ranges") or []:

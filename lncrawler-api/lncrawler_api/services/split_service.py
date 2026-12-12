@@ -14,7 +14,6 @@ of a moved source finds the new novel instead of re-joining the old one.
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Optional
 
 from django.conf import settings
 from django.db import transaction
@@ -33,7 +32,6 @@ from .novel_operations import (
     source_completeness,
 )
 
-
 logger = logging.getLogger("lncrawler_api")
 
 
@@ -46,7 +44,7 @@ class SplitPlan:
     novel: Novel
     sources: list
     remaining_sources: list
-    target_novel: Optional[Novel] = None
+    target_novel: Novel | None = None
     new_slug: str = ""
     moves: list = field(default_factory=list)
     dedupes: list = field(default_factory=list)
@@ -295,15 +293,14 @@ def move_sources(novel, sources, target_novel):
                 _reload_sources(sources),
                 target_novel=target_novel,
             )
-            with file_journal() as files:
-                with transaction.atomic():
-                    _run_target_moves(plan, files)
-                    _repoint_reading_history(novel, target_novel)
-                    refresh_naming(novel)
-                    refresh_naming(target_novel)
-                    recount_comment_count(novel)
-                    recount_comment_count(target_novel)
-                    files.schedule()
+            with file_journal() as files, transaction.atomic():
+                _run_target_moves(plan, files)
+                _repoint_reading_history(novel, target_novel)
+                refresh_naming(novel)
+                refresh_naming(target_novel)
+                recount_comment_count(novel)
+                recount_comment_count(target_novel)
+                files.schedule()
     except FileOperationError as exc:
         raise SplitError(str(exc)) from exc
 

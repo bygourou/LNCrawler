@@ -1,9 +1,10 @@
 from django.contrib import admin
+from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.utils.html import format_html
-from ..models import Comment, Review, Friendship, ProfilePinnedNovel
+
+from ..models import Comment, Friendship, ProfilePinnedNovel, Review
 from .display import comment_target, truncate
-from django.contrib.auth import get_user_model
 
 CustomUser = get_user_model()
 

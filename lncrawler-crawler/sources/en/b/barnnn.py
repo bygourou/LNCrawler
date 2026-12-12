@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """barnnn.blogspot.com (Barnnn's Translations): English fan translations, Blogger.
 
 Novels are the labels that have a novel page (``/p/<slug>.html``): the page
@@ -12,7 +11,6 @@ Without a "Synopsis" line, the blurb is the prose after the page's header fields
 """
 
 import re
-from typing import List, Optional
 
 from slugify import slugify
 
@@ -23,21 +21,21 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 # Header fields of a novel page (site labels, not data); the blurb follows the last one.
 _FIELD = re.compile(
     r"^(?:Author|Illustrator|Original Material|Publisher|Publishing Label|Status(?: in COO)?|Translation Progress)\b[^:]*:",
-    re.I,
+    re.IGNORECASE,
 )
 # Store and support notes between the header and the blurb.
 _NOTE = re.compile(
     r"official (?:release|translation)|available (?:now|physically|digitally)|^(?:link|read more)$",
-    re.I,
+    re.IGNORECASE,
 )
 _BLURB_STOP = {"Chapters", "Contents", "Table of Contents", "Translation Progress"}
 _NAV = re.compile(
     r"^\W*(Last Chapter\s*\|\s*TOC\s*\|\s*Next Chapter|Previous Chapter|Next Chapter|Table of Contents)\W*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
-def _blurb(lines: List[str]) -> str:
+def _blurb(lines: list[str]) -> str:
     """The prose after the last header field, up to the contents list. Lines
     under 25 characters (media lists, buttons) and "*" notes are dropped."""
     fields = [k for k, x in enumerate(lines[:40]) if _FIELD.match(x)]
@@ -58,17 +56,17 @@ def _heading(title: str) -> re.Pattern:
     """A body line that repeats the chapter title: the title without a trailing
     parenthesis, then end of line or a separator."""
     core = re.sub(r"\s*\(.*\)$", "", title.strip())
-    return re.compile(rf"^{re.escape(core)}\s*(?:[:\-–—]|$)", re.I)
+    return re.compile(rf"^{re.escape(core)}\s*(?:[:\-–—]|$)", re.IGNORECASE)
 
 
 class BarnnnCrawler(BloggerLabelTemplate):
     base_url = ["https://barnnn.blogspot.com/"]
     language = "en"
     excluded_label_re = re.compile(
-        r"^(?:japanese|voice drama|short stor(?:y|ies))$", re.I
+        r"^(?:japanese|voice drama|short stor(?:y|ies))$", re.IGNORECASE
     )
 
-    def _page(self, label: str) -> Optional[str]:
+    def _page(self, label: str) -> str | None:
         """The label's novel page slug: the page its posts link, else the page
         with the label's slug (Cross Road's posts link no page)."""
         slug = self.novel_page_slug(label)
@@ -77,11 +75,13 @@ class BarnnnCrawler(BloggerLabelTemplate):
         key = slugify(label) + ".html"
         return key if key in self.pages() else None
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         return [t for t in super().list_labels() if self._page(t)]
 
     def parse_novel_extras(self, label: str) -> None:
-        prefix = re.compile(rf"^\s*{re.escape(self.novel_title)}\s*[-–:]\s*", re.I)
+        prefix = re.compile(
+            rf"^\s*{re.escape(self.novel_title)}\s*[-–:]\s*", re.IGNORECASE
+        )
         for c in self.chapters:
             c.title = re.sub(r"^Volume\s+\d+,\s*", "", prefix.sub("", c.title)).strip()
         slug = self._page(label)
@@ -103,7 +103,7 @@ class BarnnnCrawler(BloggerLabelTemplate):
         st = re.search(
             r"\bStatus(?: in COO)?:?\s+(Ongoing|Completed|Complete|Hiatus)\b",
             flat,
-            re.I,
+            re.IGNORECASE,
         )
         if st:
             self.status = (
@@ -114,7 +114,7 @@ class BarnnnCrawler(BloggerLabelTemplate):
         prog = re.search(
             r"Translation Progress:?\s*(?:(\d+)\s*/\s*(\d+)|(Complete[d]?|Ongoing|Hiatus)\b)",
             flat,
-            re.I,
+            re.IGNORECASE,
         )
         if prog and prog.group(1):
             done = int(prog.group(1)) >= int(prog.group(2))

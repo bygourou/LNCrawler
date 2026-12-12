@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """toasteful.com — Blogger translation blog, English, human translations.
 
 - Catalog: the blog's label list minus the genre/tag/status vocabulary. The
@@ -15,7 +14,6 @@
 import difflib
 import logging
 import re
-from typing import Dict, List, Optional
 
 from bs4 import BeautifulSoup
 
@@ -26,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 _INFO_LABEL = "Web Novel"
 _STATUS_LABELS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed}
-_VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)\s+(?=Chapter\b)", re.I)
+_VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)\s+(?=Chapter\b)", re.IGNORECASE)
 _ADULT_TAGS = {"r18", "r-18", "adult", "mature", "smut", "erotica"}
 _LABEL_FIELDS = {
     "Alternative Title(s):",
@@ -59,13 +57,13 @@ class ToastefulCrawler(BloggerLabelTemplate):
                 "div[style*='text-align-last']",
             }
         )
-        self._info_cache: Optional[List[dict]] = None
-        self._vocab_cache: Optional[set] = None
-        self._labels_cache: Optional[List[str]] = None
+        self._info_cache: list[dict] | None = None
+        self._vocab_cache: set | None = None
+        self._labels_cache: list[str] | None = None
 
     # -- info posts ---------------------------------------------------- #
 
-    def _info_posts(self) -> List[dict]:
+    def _info_posts(self) -> list[dict]:
         if self._info_cache is None:
             data = self.get_json(
                 f"{self.home_url}feeds/posts/default/-/{_INFO_LABEL.replace(' ', '%20')}"
@@ -101,7 +99,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
             self._vocab_cache = vocab
         return self._vocab_cache
 
-    def _info_for(self, label: str) -> Optional[dict]:
+    def _info_for(self, label: str) -> dict | None:
         target = _norm(label)
         if not target:
             return None
@@ -128,7 +126,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         if self._labels_cache is None:
             data = self.get_json(
                 f"{self.home_url}feeds/posts/summary?alt=json&max-results=0"
@@ -161,7 +159,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
     def read_novel_info(self) -> None:
         super().read_novel_info()
         # Chapter titles carry "Volume N"; split it into real volumes.
-        volumes: Dict[int, None] = {}
+        volumes: dict[int, None] = {}
         current = 1
         for chapter in self.chapters:
             m = _VOLUME_RE.match(chapter.title)
@@ -189,7 +187,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
         lines = [
             x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()
         ]
-        fields: Dict[str, List[str]] = {}
+        fields: dict[str, list[str]] = {}
         current = None
         for line in lines:
             if line in _LABEL_FIELDS:

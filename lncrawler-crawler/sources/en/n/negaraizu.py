@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """negaraizu.wordpress.com: Nega Translations, a WordPress.com blog of human translations.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category; the novel list is
@@ -59,44 +58,48 @@ _CREDIT_RE = re.compile(
     r"\b(Translat(?:or|ors)|Editor|TLC|Proofreader|Cleaner)\s*:\s*"
     r"([A-Za-z0-9’'_&.\- ]{1,30}?)"
     r"(?=\s*(?:/|$|[~!.]\s|\s(?:Translat|Editor|TLC|Proofread|Cleaner|Enjoy|Chapter|Thank|Happy|Merry|Weekly|Patreon|Vol|Volume|Sorry|Arigatou|Ch)\b))",
-    re.I,
+    re.IGNORECASE,
 )
 # Posts that are not chapters even when long: announcements, illustrations, previews, info posts.
-_NOTICE_TITLE_RE = re.compile(r"announce|illustration|preview|\binfo\b|\bPV\b", re.I)
+_NOTICE_TITLE_RE = re.compile(
+    r"announce|illustration|preview|\binfo\b|\bPV\b", re.IGNORECASE
+)
 # Chapter number in a title: 'ch.97', 'Chapter 58.5', 'ch.96-5(A)'; the rest of the title follows it.
-_CHAPTER_RE = re.compile(r"\bch(?:apter)?\.?\s*(\d+(?:\.\d+)?)(.*)$", re.I)
+_CHAPTER_RE = re.compile(r"\bch(?:apter)?\.?\s*(\d+(?:\.\d+)?)(.*)$", re.IGNORECASE)
 # A rest-of-title naming another work (a side story or epilogue), not the main text of the chapter.
 _SIDE_RE = re.compile(
     r"side\s*story|interlude|intermission|epilogue|prologue|bonus|special|glossary",
-    re.I,
+    re.IGNORECASE,
 )
 # The chapter number a post's text names: 'Chapter 97' in the body.
-_BODY_NUM_RE = re.compile(r"\bchapter\s*(\d+(?:\.\d+)?)\b", re.I)
+_BODY_NUM_RE = re.compile(r"\bchapter\s*(\d+(?:\.\d+)?)\b", re.IGNORECASE)
 # An unnumbered first entry of a series.
-_PROLOGUE_RE = re.compile(r"\bprologue\b", re.I)
+_PROLOGUE_RE = re.compile(r"\bprologue\b", re.IGNORECASE)
 # A rest-of-title that marks a part of a chapter rather than a repost.
 _PART_RE = re.compile(
-    r"^\s*(?:[-–—]\s*\d+|\(\s*[A-Za-z0-9]{1,3}\s*\)|EXTRA\b|Part\b)", re.I
+    r"^\s*(?:[-–—]\s*\d+|\(\s*[A-Za-z0-9]{1,3}\s*\)|EXTRA\b|Part\b)", re.IGNORECASE
 )
 # Where the series name ends in a chapter title ('<Series> Vol.4 ch.5', '<Series> ch.5').
 _SERIES_CUT_RE = re.compile(
-    r"\s*(?:\bvol(?:ume)?\.?\s*\d|\bch(?:apter)?\.?\s*\d|\(|[-–—]\s*\d)", re.I
+    r"\s*(?:\bvol(?:ume)?\.?\s*\d|\bch(?:apter)?\.?\s*\d|\(|[-–—]\s*\d)", re.IGNORECASE
 )
 # Words dropped when comparing a title with a series name.
 _STOP_WORDS = {"the", "a", "an", "of", "and"}
 # Blog navigation lines left in the body ('[ Previous Chapter ] – [ Table Of Contents ] – [Next Chapter]').
-_NAV_RE = re.compile(r"Previous Chapter|Table Of Contents|Next Chapter", re.I)
+_NAV_RE = re.compile(r"Previous Chapter|Table Of Contents|Next Chapter", re.IGNORECASE)
 # Volume marker in a chapter title: 'Vol.4 Ch.1', 'Volume 2 - ...'.
-_VOL_RE = re.compile(r"\bVol(?:ume)?\.?\s*(\d+)\s*[:\-–—]?\s*", re.I)
+_VOL_RE = re.compile(r"\bVol(?:ume)?\.?\s*(\d+)\s*[:\-–—]?\s*", re.IGNORECASE)
 # Begging or support paragraphs added by the blog (kept short so translator notes stay).
-_PATRON_RE = re.compile(r"\b(?:patreon|patrons)\b", re.I)
+_PATRON_RE = re.compile(r"\b(?:patreon|patrons)\b", re.IGNORECASE)
 _PATRON_MAX_CHARS = 400
 # Series-page labels, read as 'Label: value' pairs (the page's text runs them together).
 _LABELS = r"Full Title|Original|Author|Artist|Translators?|Editors?|Sypnosis|Synopsis|Summary|Description|Status|Genres?|Tags?|Alternative(?:\s+titles?|\s+names?)?"
-_PAIR = re.compile(rf"\b({_LABELS})\s*:\s*(.*?)(?=\s+(?:{_LABELS})\s*:|$)", re.I)
+_PAIR = re.compile(
+    rf"\b({_LABELS})\s*:\s*(.*?)(?=\s+(?:{_LABELS})\s*:|$)", re.IGNORECASE
+)
 _DATED_RE = re.compile(r"/\d{4}/\d{2}/")
 _FULL_TITLE_RE = re.compile(
-    rf"\bFull Title\s*:\s*(.*?)(?=\s+(?:{_LABELS})\s*:|$)", re.I
+    rf"\bFull Title\s*:\s*(.*?)(?=\s+(?:{_LABELS})\s*:|$)", re.IGNORECASE
 )
 
 
@@ -140,7 +143,7 @@ def _is_offsite(href: str) -> bool:
 
 _NAME_CUT_RE = re.compile(
     r"\s+(?:episode|ep|vol|volume|ch|chapter|prologue|epilogue|interlude|extra|proofread\w*|cleaner|tlc|and)\b.*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 

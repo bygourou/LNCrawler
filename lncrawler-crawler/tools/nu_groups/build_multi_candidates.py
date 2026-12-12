@@ -7,7 +7,11 @@
 #   - only groups with more than 5 series are kept. Rows whose directory publishes
 #     no series count go to multi_candidates_nocount.csv instead, for triage.
 # Liveness, manga/novel and paywall are left to the coordinator's triage.
-import csv, glob, json, os, re
+import csv
+import glob
+import json
+import os
+import re
 from urllib.parse import urlsplit
 
 O = os.path.expanduser("~/.cache/nu-groups")

@@ -1,7 +1,5 @@
-# -*- coding: utf-8 -*-
 import logging
 from html import unescape
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -36,7 +34,7 @@ class WanderingInnCrawler(Crawler):
         base = "%swp-json/wp/v2/posts" % self.home_url
         return "%s?categories=%s&%s" % (base, self._writing_category, params)
 
-    def search_novel(self, query) -> List[SearchResult]:
+    def search_novel(self, query) -> list[SearchResult]:
         posts = self.get_json(
             self._chapters_url(
                 "search=%s&per_page=10&_fields=id,title,link" % quote(query)

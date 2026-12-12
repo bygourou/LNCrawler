@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from urllib.parse import quote
@@ -112,7 +111,7 @@ class XenForoMixin:
         if blurb is None:
             return ""
         html = self.cleaner.extract_contents(blurb)[:4000]
-        return re.sub(r"^(<p>)\s*Synopsis:\s*", r"\1", html, flags=re.I)
+        return re.sub(r"^(<p>)\s*Synopsis:\s*", r"\1", html, flags=re.IGNORECASE)
 
     @staticmethod
     def _status(soup):

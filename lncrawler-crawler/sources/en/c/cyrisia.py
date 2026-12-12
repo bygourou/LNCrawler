@@ -23,7 +23,6 @@ import hashlib
 import logging
 import os
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from bs4 import Tag
@@ -59,7 +58,7 @@ class CyrisiaCrawler(EpubCrawler):
 
     # -- auth ---------------------------------------------------------- #
 
-    def get_credentials(self) -> Tuple[str, str]:
+    def get_credentials(self) -> tuple[str, str]:
         return (
             os.getenv("LNCRAWL_CYRISIA_USERNAME", ""),
             os.getenv("LNCRAWL_CYRISIA_PASSWORD", ""),
@@ -107,11 +106,11 @@ class CyrisiaCrawler(EpubCrawler):
     # -- search -------------------------------------------------------- #
 
     @staticmethod
-    def _meta_terms(meta: Optional[dict]) -> List[str]:
+    def _meta_terms(meta: dict | None) -> list[str]:
         """Searchable alias/genre/tag terms for one catalog entry."""
         if not meta:
             return []
-        terms: List[str] = []
+        terms: list[str] = []
         for key in ("aliases", "romaji", "synonyms", "title_en", "title_ja"):
             value = meta.get(key)
             if isinstance(value, str):
@@ -123,12 +122,12 @@ class CyrisiaCrawler(EpubCrawler):
         return [term.lower() for term in terms if term]
 
     @staticmethod
-    def _is_mtl(meta: Optional[dict]) -> bool:
+    def _is_mtl(meta: dict | None) -> bool:
         tags = (meta or {}).get("tags") or []
         return any(str(tag).strip().lower() == "mtl" for tag in tags)
 
     @classmethod
-    def _search_rank(cls, name: str, meta: Optional[dict], query: str) -> Optional[int]:
+    def _search_rank(cls, name: str, meta: dict | None, query: str) -> int | None:
         query = query.lower()
         name_l = name.lower()
         terms = cls._meta_terms(meta)
@@ -144,7 +143,7 @@ class CyrisiaCrawler(EpubCrawler):
             return 4
         return None
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -243,7 +242,7 @@ class CyrisiaCrawler(EpubCrawler):
         if not isinstance(meta, dict):
             return
 
-        tags: List[str] = []
+        tags: list[str] = []
         for key in ("genres", "tags"):
             for value in meta.get(key) or []:
                 text = str(value).strip()
@@ -253,7 +252,7 @@ class CyrisiaCrawler(EpubCrawler):
             self.has_mtl = True
         self.novel_tags = [tag for tag in tags if tag.lower() != "mtl"]
 
-        titles: List[str] = []
+        titles: list[str] = []
         for key in ("title_en", "title_ja", "romaji", "synonyms", "aliases"):
             value = meta.get(key)
             if key in ("synonyms", "aliases") and isinstance(value, str):
@@ -266,7 +265,7 @@ class CyrisiaCrawler(EpubCrawler):
                     titles.append(text)
         self.alternative_titles = titles
 
-    def _parse_volumes(self, soup) -> List[Tuple[str, str]]:
+    def _parse_volumes(self, soup) -> list[tuple[str, str]]:
         # ``data-epub-url`` sits on the download <button>, not on the reader
         # <a>, and the same volume is repeated in the list and grid views.
         seen = set()
@@ -293,7 +292,7 @@ class CyrisiaCrawler(EpubCrawler):
         return matches[-1] if matches else None
 
     @classmethod
-    def _volume_number(cls, name: str) -> Optional[Tuple[int, int]]:
+    def _volume_number(cls, name: str) -> tuple[int, int] | None:
         match = cls._volume_match(name)
         if not match:
             return None
@@ -304,7 +303,7 @@ class CyrisiaCrawler(EpubCrawler):
         return first, abs(last - first)
 
     @classmethod
-    def _dedupe_volumes(cls, volumes: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    def _dedupe_volumes(cls, volumes: list[tuple[str, str]]) -> list[tuple[str, str]]:
         """Keep one EPUB per volume number.
 
         The site lists several editions of the same volume — different
@@ -319,7 +318,7 @@ class CyrisiaCrawler(EpubCrawler):
             publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
         chosen: dict = {}
-        unnumbered: List[Tuple[int, str, str]] = []
+        unnumbered: list[tuple[int, str, str]] = []
         for index, (name, url) in enumerate(volumes):
             number = cls._volume_number(name)
             if not number:
@@ -338,7 +337,7 @@ class CyrisiaCrawler(EpubCrawler):
         merged.sort(key=lambda item: item[0])
         return [(name, url) for _index, name, url in merged]
 
-    def _volumes_from_catalog(self, series_name: str) -> List[Tuple[str, str]]:
+    def _volumes_from_catalog(self, series_name: str) -> list[tuple[str, str]]:
         try:
             catalog = self.get_json(f"{self.home_url}api/bookshelf") or []
         except Exception:

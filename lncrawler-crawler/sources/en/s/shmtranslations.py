@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """SHMTranslations (shmtranslations.com) - WordPress (twentytwentythree), REST API.
 
 Each novel is a WP category (``/category/<slug>/``) holding the chapter posts.
@@ -12,14 +11,13 @@ here. Chapter titles are kept as published.
 
 import logging
 import re
-from typing import List, Optional, Tuple
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
 
-_STATUS_DIRS: Tuple[Tuple[str, NovelStatus], ...] = (
+_STATUS_DIRS: tuple[tuple[str, NovelStatus], ...] = (
     ("ongoing", NovelStatus.ongoing),
     ("completed", NovelStatus.completed),
     ("dropped", NovelStatus.unknown),
@@ -27,7 +25,7 @@ _STATUS_DIRS: Tuple[Tuple[str, NovelStatus], ...] = (
 _FIELD_RE = re.compile(
     r"^(Alternative Titles|Synopsis|Raw|Author|Illustrator|Tags|More Info|"
     r"Anime Trailer|Vol\s*\d+\s*Trailer|Equivalent Chapters|Just a reminder|Please)\b\s*:?\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 _NAV_TEXT = r"^\s*(Previous|Next|ToC|\|)(\s*\|?\s*(Previous|Next|ToC))*\s*\|?\s*$"
 
@@ -47,7 +45,7 @@ class ShmTranslationsCrawler(WPCategoryTemplate):
 
     # -- novel page ---------------------------------------------------- #
 
-    def _find_novel_page(self, cat: dict) -> Optional[tuple]:
+    def _find_novel_page(self, cat: dict) -> tuple | None:
         want = _norm(cat.get("name", ""))
         if not want:
             return None

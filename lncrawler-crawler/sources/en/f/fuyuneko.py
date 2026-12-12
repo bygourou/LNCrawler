@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """fuyuneko.org (Fuyu Neko's Translations) — English translations of Chinese web novels.
 
 Squarespace site. Chapters are blog items: ``?format=json`` on a collection
@@ -39,7 +38,6 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -59,16 +57,18 @@ _MAX_RESULTS = 50
 # "<Novel> - Ch 232", "Wu Gate Ch 33.2", "OOC Villainess - Extra 12 (End)"
 _CHAPTER_RE = re.compile(
     r"^(?P<name>.*?)\s*(?:-\s*)?\b(?P<kind>Ch(?:apter)?\.?|Extra)\s*(?P<num>\d+(?:\.\d+)?)\b\s*(?P<rest>.*)$",
-    re.I,
+    re.IGNORECASE,
 )
-_TRANSLATOR_RE = re.compile(r"Translator:\s*(.+)$", re.I)
+_TRANSLATOR_RE = re.compile(r"Translator:\s*(.+)$", re.IGNORECASE)
 _FIELD_TRANSLATOR_RE = re.compile(
-    r"Translator:\s*\|?\s*(.+?)\s*(?=\||Summary:|Alternative Name:|Click here|$)", re.I
+    r"Translator:\s*\|?\s*(.+?)\s*(?=\||Summary:|Alternative Name:|Click here|$)",
+    re.IGNORECASE,
 )
 _FIELD_ALT_RE = re.compile(
-    r"Alternative Name:\s*\|?\s*(.+?)\s*(?=\||Translator:|Summary:|Click here|$)", re.I
+    r"Alternative Name:\s*\|?\s*(.+?)\s*(?=\||Translator:|Summary:|Click here|$)",
+    re.IGNORECASE,
 )
-_NAV_RE = re.compile(r"Table of Contents|Previous\s*\|", re.I)
+_NAV_RE = re.compile(r"Table of Contents|Previous\s*\|", re.IGNORECASE)
 _SLUG_RE = re.compile(r"^/([A-Za-z0-9][A-Za-z0-9-]*)/?$")
 _NOT_COLLECTIONS = {"work", "search", "index"}
 
@@ -80,8 +80,7 @@ def _path(url: str) -> str:
 def _slug(href: str) -> str:
     """Collection/TOC slug of a site-relative or absolute link, or ''."""
     href = str(href or "").split("?")[0].split("#")[0]
-    if href.startswith(_BASE):
-        href = href[len(_BASE) :]
+    href = href.removeprefix(_BASE)
     m = _SLUG_RE.match(href)
     if m and m.group(1) not in _NOT_COLLECTIONS:
         return m.group(1)
@@ -108,7 +107,7 @@ def _score(name: str, cand: str) -> int:
     return 0
 
 
-def _fields(text: str) -> Tuple[str, str]:
+def _fields(text: str) -> tuple[str, str]:
     """(translator, alternative name) from a "Field: value | ..." text."""
     tm = _FIELD_TRANSLATOR_RE.search(text)
     am = _FIELD_ALT_RE.search(text)
@@ -133,7 +132,7 @@ class FuyunekoCrawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "fuyuneko_novels",
             self._download_catalog,
@@ -141,8 +140,8 @@ class FuyunekoCrawler(Crawler):
             build=build,
         )
 
-    def _collections(self, work: BeautifulSoup) -> List[str]:
-        slugs: List[str] = []
+    def _collections(self, work: BeautifulSoup) -> list[str]:
+        slugs: list[str] = []
         for a in work.select("a[href]"):
             slug = _slug(a["href"])
             if slug and slug not in slugs:
@@ -151,9 +150,9 @@ class FuyunekoCrawler(Crawler):
             raise LNException("No collections found in the site navigation")
         return slugs
 
-    def _toc_cards(self, work: BeautifulSoup) -> List[dict]:
+    def _toc_cards(self, work: BeautifulSoup) -> list[dict]:
         """TOC pages named on /work: project cards and teaser pages."""
-        tocs: Dict[str, dict] = {}
+        tocs: dict[str, dict] = {}
         for card in work.select("div.project[data-url]"):
             slug = _slug(card.get("data-url"))
             if not slug or slug in tocs:
@@ -170,9 +169,9 @@ class FuyunekoCrawler(Crawler):
                 tocs[slug] = {"slug": slug, "card_text": "", "card_cover": None}
         return list(tocs.values())
 
-    def _walk(self, slug: str) -> List[dict]:
-        items: List[dict] = []
-        path: Optional[str] = f"/{slug}?format=json"
+    def _walk(self, slug: str) -> list[dict]:
+        items: list[dict] = []
+        path: str | None = f"/{slug}?format=json"
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
                 time.sleep(random.uniform(1.0, 2.5))
@@ -190,9 +189,9 @@ class FuyunekoCrawler(Crawler):
             )
         return items
 
-    def _items(self, slugs: List[str]) -> Tuple[int, List[dict]]:
+    def _items(self, slugs: list[str]) -> tuple[int, list[dict]]:
         """Every chapter post: name, key, number, label, url."""
-        out: List[dict] = []
+        out: list[dict] = []
         seen_urls = set()
         seen_keys = set()
         total = 0
@@ -229,11 +228,11 @@ class FuyunekoCrawler(Crawler):
                 )
         return total, out
 
-    def _load_tocs(self, cards: List[dict], items: List[dict]) -> List[dict]:
+    def _load_tocs(self, cards: list[dict], items: list[dict]) -> list[dict]:
         """Fetch each TOC page: its title, metadata and the chapters it links."""
         by_path = {it["path"]: it for it in items}
         claimed = set()
-        tocs: List[dict] = []
+        tocs: list[dict] = []
         for card in cards:
             slug = card["slug"]
             try:
@@ -276,17 +275,19 @@ class FuyunekoCrawler(Crawler):
 
     @staticmethod
     def _synopsis_text(card: dict) -> str:
-        m = re.search(r"\bSummary:\s*\|?\s*(.+)$", card.get("card_text", ""), re.I)
+        m = re.search(
+            r"\bSummary:\s*\|?\s*(.+)$", card.get("card_text", ""), re.IGNORECASE
+        )
         if not m:
             return ""
         text = m.group(1).strip()
         return f"<p>{html.escape(text)}</p>" if text else ""
 
     @staticmethod
-    def _assign(key: str, tocs: List[dict]) -> Optional[int]:
+    def _assign(key: str, tocs: list[dict]) -> int | None:
         """Index of the one TOC whose names best match a chapter key, else None."""
         best = 0
-        winners: List[int] = []
+        winners: list[int] = []
         for i, toc in enumerate(tocs):
             names = {_norm(it["name"]) for it in toc["linked"]} | {_norm(toc["title"])}
             score = max((_score(key, c) for c in names), default=0)
@@ -296,7 +297,7 @@ class FuyunekoCrawler(Crawler):
                 winners.append(i)
         return winners[0] if best > 0 and len(winners) == 1 else None
 
-    def _download_catalog(self) -> List[dict]:
+    def _download_catalog(self) -> list[dict]:
         work = self.get_soup(f"{_BASE}/work")
         total, items = self._items(self._collections(work))
         if total < _MIN_ITEMS:
@@ -309,7 +310,7 @@ class FuyunekoCrawler(Crawler):
             for it in toc["linked"]:
                 toc_of[it["path"]] = i
 
-        groups: Dict[tuple, dict] = {}
+        groups: dict[tuple, dict] = {}
         for it in items:
             i = toc_of.get(it["path"])
             if i is None:
@@ -346,7 +347,7 @@ class FuyunekoCrawler(Crawler):
             raise LNException(f"Catalog holds only {len(novels)} novels")
         return novels
 
-    def _find(self, url: str) -> Optional[dict]:
+    def _find(self, url: str) -> dict | None:
         for rec in self._catalog():
             if rec["url"] == url:
                 return rec
@@ -354,7 +355,7 @@ class FuyunekoCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.casefold().strip()
         out = [
             SearchResult(title=r["title"], url=r["url"], info=f"{r['count']} chapters")
@@ -363,7 +364,7 @@ class FuyunekoCrawler(Crawler):
         ]
         return out[:_MAX_RESULTS]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         recs = self._catalog()
         return [
             SearchResult(title=r["title"], url=r["url"], info=f"{r['count']} chapters")
@@ -422,7 +423,7 @@ class FuyunekoCrawler(Crawler):
             ps = block.find_all("p")
             for i, p in enumerate(ps):
                 text = p.get_text(" ", strip=True)
-                m = re.search(r"\bSummary:\s*", text, re.I)
+                m = re.search(r"\bSummary:\s*", text, re.IGNORECASE)
                 if not m:
                     continue
                 parts = [text[m.end() :].strip()]
@@ -436,7 +437,7 @@ class FuyunekoCrawler(Crawler):
         return ""
 
     @staticmethod
-    def _pick_body(soup: BeautifulSoup) -> Optional[Tag]:
+    def _pick_body(soup: BeautifulSoup) -> Tag | None:
         blocks = soup.select(".sqs-html-content")
         if not blocks:
             return None

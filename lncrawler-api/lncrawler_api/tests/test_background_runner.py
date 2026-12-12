@@ -26,8 +26,8 @@ from ..utils.crawler_path import ensure_crawler_on_path
 from .helpers import MergeTestCase, bare_novel, make_source
 
 ensure_crawler_on_path()
-from lncrawl.core.fingerprint import fingerprint, to_signed  # noqa: E402
-from lncrawl.utils.words import count_words  # noqa: E402
+from lncrawl.core.fingerprint import fingerprint, to_signed
+from lncrawl.utils.words import count_words
 
 BODY = "word " * 240
 
@@ -406,14 +406,16 @@ class ProcessingTests(RunnerFixture):
             read_paths.append(path)
             yield from real_iter(path, **kwargs)
 
-        with mock.patch.object(
-            runner, "iter_source_chapters", side_effect=recording_iter
-        ):
-            with mock.patch.object(
+        with (
+            mock.patch.object(
+                runner, "iter_source_chapters", side_effect=recording_iter
+            ),
+            mock.patch.object(
                 runner, "fingerprint", side_effect=KeyboardInterrupt("freeze")
-            ):
-                with self.assertRaises(KeyboardInterrupt):
-                    runner.run_background_runner(pause_seconds=0)
+            ),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            runner.run_background_runner(pause_seconds=0)
 
         frozen.refresh_from_db()
         self.assertIsNone(frozen.fingerprinted_at)

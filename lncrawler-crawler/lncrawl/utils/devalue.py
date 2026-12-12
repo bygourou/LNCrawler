@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """devalue helpers shared by the sources (SvelteKit ``__data.json``, Nuxt ``__NUXT_DATA__``).
 
 devalue flattens a value into an array. Each object or list holds indexes into that
@@ -14,7 +13,7 @@ array, and the root is element 0. ``devalue_loads`` rebuilds the root value:
 """
 
 import logging
-from typing import Any, Dict, List
+from typing import Any
 
 __all__ = ["devalue_loads"]
 
@@ -33,11 +32,11 @@ _DEVALUE_TAGS = {
 }
 
 
-def devalue_loads(flat: List[Any]) -> Any:
+def devalue_loads(flat: list[Any]) -> Any:
     """Decode a devalue flat array into its root value. None for an empty array."""
     if not flat:
         return None
-    memo: Dict[int, Any] = {}
+    memo: dict[int, Any] = {}
     bad: set = set()
 
     def revive(value: Any) -> Any:
@@ -52,7 +51,7 @@ def devalue_loads(flat: List[Any]) -> Any:
             return memo[value]
         item = flat[value]
         if isinstance(item, dict):
-            out: Dict[str, Any] = {}
+            out: dict[str, Any] = {}
             memo[value] = out
             for key, child in item.items():
                 out[key] = revive(child)
@@ -67,7 +66,7 @@ def devalue_loads(flat: List[Any]) -> Any:
             if isinstance(head, str) and head in _DEVALUE_TAGS:
                 memo[value] = None
                 return None
-            out_list: List[Any] = []
+            out_list: list[Any] = []
             memo[value] = out_list
             for child in item:
                 out_list.append(revive(child))

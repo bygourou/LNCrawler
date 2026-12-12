@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Velicres Realm (velicresrealm.com). English, WordPress with custom novel/chapter types.
 
 - Catalog: REST ``novel`` (one page of 100 covers the whole site).
@@ -16,7 +15,6 @@
 import logging
 import re
 from html import unescape
-from typing import List, Optional
 from urllib.parse import quote, quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -32,7 +30,7 @@ _PROMO = re.compile(r"(?i)celebration is live|unlock more chapter")
 # In-story reader comments pasted into the blurb ("Reader A: ...").
 _READER_COMMENT = re.compile(r"^Reader [A-Z]\s*[:：]")
 # Generic author-image placeholder: the REST meta points at it but the novel page never shows it.
-_PLACEHOLDER_COVER = re.compile(r"authorimagespace", re.I)
+_PLACEHOLDER_COVER = re.compile(r"authorimagespace", re.IGNORECASE)
 _NUM = re.compile(r"(?i)^ch(?:apter)?\s*([\d.]+)")
 
 
@@ -42,7 +40,7 @@ class VelicresRealmCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._genres: Optional[dict] = None
+        self._genres: dict | None = None
         self._translators: dict = {}
 
     @property
@@ -51,7 +49,7 @@ class VelicresRealmCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _cover(self, n: dict) -> Optional[str]:
+    def _cover(self, n: dict) -> str | None:
         covers = (n.get("meta_box") or {}).get("novel_cover") or []
         if (
             covers
@@ -116,7 +114,7 @@ class VelicresRealmCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = (
             self.get_json(
                 f"{self.api}novel?search={quote_plus(query)}&per_page=50"
@@ -126,8 +124,8 @@ class VelicresRealmCrawler(Crawler):
         )
         return [self._result(n) for n in data]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        out: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        out: list[SearchResult] = []
         page = 1
         while len(out) < offset + limit and page <= 20:
             data = (

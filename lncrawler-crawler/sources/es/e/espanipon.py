@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Espanipon (novelasligeras.com) — Spanish fan translations of JP/CN/KR light
 and web novels, hosted on Google Blogger.
 
@@ -15,7 +14,6 @@ Not to be confused with the disabled novelasligeras.net ("NOVA") source.
 
 import logging
 import re
-from typing import List, Tuple
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -33,9 +31,9 @@ CHAPTER_TEXT_RE = re.compile(
 # Volume download links (ebook files) sit next to the chapter links; they are not chapters.
 DOWNLOAD_HOST_RE = re.compile(
     r"https?://(?:[\w-]+\.)?(?:adf\.ly|mega\.nz|drive\.google\.com|mediafire\.com)/",
-    re.I,
+    re.IGNORECASE,
 )
-SYNOPSIS_LABEL_RE = re.compile(r"^\s*Sinopsis\s*:", re.I)
+SYNOPSIS_LABEL_RE = re.compile(r"^\s*Sinopsis\s*:", re.IGNORECASE)
 
 STATUS_MAP = {
     "en publicacion": NovelStatus.ongoing,
@@ -80,8 +78,8 @@ class EspaniponCrawler(Crawler):
     def _synopsis_label(body: Tag):
         return body.find(string=SYNOPSIS_LABEL_RE)
 
-    def _chapter_anchors(self, body: Tag, label=None) -> List[Tuple[str, str]]:
-        anchors: List[Tuple[str, str]] = []
+    def _chapter_anchors(self, body: Tag, label=None) -> list[tuple[str, str]]:
+        anchors: list[tuple[str, str]] = []
         seen = set()
         novel_url = self.novel_url.rstrip("/")
         links = body.select("a[href]")
@@ -107,7 +105,7 @@ class EspaniponCrawler(Crawler):
         dated = [x for x in anchors if POST_URL_RE.search(x[1])]
         return dated or anchors
 
-    def _feed_chapters(self, title: str) -> List[Tuple[str, str]]:
+    def _feed_chapters(self, title: str) -> list[tuple[str, str]]:
         """Blogger feed discovery fallback (used when a page lists no links)."""
         if not title:
             return []
@@ -117,7 +115,7 @@ class EspaniponCrawler(Crawler):
         )
         data = self.get_json(url) or {}
         entries = (data.get("feed") or {}).get("entry") or []
-        chapters: List[Tuple[str, str]] = []
+        chapters: list[tuple[str, str]] = []
         needle = title.lower()
         for entry in entries:
             entry_title = ((entry.get("title") or {}).get("$t") or "").strip()
@@ -234,7 +232,7 @@ class EspaniponCrawler(Crawler):
             return ""
         return self.cleaner.extract_contents(body)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -252,7 +250,7 @@ class EspaniponCrawler(Crawler):
             return []
         body = self._body(soup) or soup
         needle = query.lower()
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in body.select("a[href]"):
             href = a["href"]

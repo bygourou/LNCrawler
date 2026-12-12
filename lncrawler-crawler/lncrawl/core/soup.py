@@ -1,5 +1,4 @@
 import logging
-from typing import Optional, Union
 
 from bs4 import BeautifulSoup
 
@@ -11,20 +10,20 @@ DEFAULT_PARSER = "lxml"
 
 
 class SoupMaker:
-    def __init__(self, parser: Optional[str] = None) -> None:
+    def __init__(self, parser: str | None = None) -> None:
         self.init_parser(parser)
 
-    def init_parser(self, parser: Optional[str] = None) -> None:
+    def init_parser(self, parser: str | None = None) -> None:
         """Select the BeautifulSoup parser. Sources may override this."""
         self._parser = parser or DEFAULT_PARSER
 
     def make_soup(
         self,
-        data: Union[object, bytes, str],
-        encoding: Optional[str] = None,
+        data: object | bytes | str,
+        encoding: str | None = None,
     ) -> BeautifulSoup:
         if hasattr(data, "content"):
-            return self.make_soup(getattr(data, "content"), encoding)
+            return self.make_soup(data.content, encoding)
         if isinstance(data, bytes):
             html = data.decode(encoding or "utf8", "ignore")
         elif isinstance(data, str):

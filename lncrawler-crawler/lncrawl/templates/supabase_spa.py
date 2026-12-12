@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Shared base for Vite/React single-page sites whose data lives in Supabase.
 
 These sites serve an empty HTML shell and fetch everything from a Supabase
@@ -34,9 +33,10 @@ import base64
 import json
 import logging
 import re
+from collections.abc import Iterable
 from datetime import datetime
 from html import escape
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 from urllib.parse import quote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -56,7 +56,7 @@ _MAX_PAGES = 100
 _PAGE_SIZE = 1000
 
 
-def _jwt_claims(token: str) -> Optional[Dict[str, Any]]:
+def _jwt_claims(token: str) -> dict[str, Any] | None:
     """Payload of a JWT, without verifying it (only used to read ``role``/``ref``)."""
     try:
         payload = token.split(".")[1]
@@ -105,8 +105,8 @@ class SupabaseSPATemplate(Crawler):
         )
 
     @staticmethod
-    def _keys_in_bundle(text: str) -> Optional[Tuple[str, str]]:
-        projects: Dict[str, str] = {}
+    def _keys_in_bundle(text: str) -> tuple[str, str] | None:
+        projects: dict[str, str] = {}
         for m in _PROJECT_RE.finditer(text):
             projects.setdefault(m.group(1), m.group(0))
         for token in _JWT_RE.findall(text):
@@ -133,22 +133,22 @@ class SupabaseSPATemplate(Crawler):
         self._ensure_supabase()
         return f"{self.supabase_url}/rest/v1/"
 
-    def _auth_headers(self) -> Dict[str, str]:
+    def _auth_headers(self) -> dict[str, str]:
         self._ensure_supabase()
         return {"apikey": self.anon_key, "Authorization": f"Bearer {self.anon_key}"}
 
     # -- PostgREST / RPC ---------------------------------------------- #
 
-    def rest(self, table: str, query: str) -> List[dict]:
+    def rest(self, table: str, query: str) -> list[dict]:
         """One GET on ``/rest/v1/<table>?<query>``; ``[]`` for a non-list reply."""
         data = self.get_json(
             f"{self._api_root()}{table}?{query}", headers=self._auth_headers()
         )
         return data if isinstance(data, list) else []
 
-    def rest_all(self, table: str, query: str) -> List[dict]:
+    def rest_all(self, table: str, query: str) -> list[dict]:
         """All rows of ``table`` for ``query``, paged until an empty page."""
-        rows: List[dict] = []
+        rows: list[dict] = []
         for _ in range(_MAX_PAGES):
             chunk = self.rest(table, f"{query}&limit={_PAGE_SIZE}&offset={len(rows)}")
             if not chunk:
@@ -208,7 +208,7 @@ class SupabaseSPATemplate(Crawler):
         return NovelStatus.unknown
 
     @staticmethod
-    def parse_time(value: Any) -> Optional[datetime]:
+    def parse_time(value: Any) -> datetime | None:
         if not value:
             return None
         try:
@@ -217,8 +217,8 @@ class SupabaseSPATemplate(Crawler):
             return None
 
     @staticmethod
-    def clean_list(values: Iterable[Any]) -> List[str]:
-        out: List[str] = []
+    def clean_list(values: Iterable[Any]) -> list[str]:
+        out: list[str] = []
         for v in values:
             text = str(v or "").strip()
             if text and text not in out:

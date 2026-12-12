@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """bella-novels.blogspot.com (Bella Novels): English translations, Blogger.
 
 One novel per label. A label is listed when it has a novel page (a post links it,
@@ -13,26 +12,25 @@ Navigation lines ("Last Chapter | TOC | Next Chapter") are removed from bodies.
 """
 
 import re
-from typing import Dict, List, Optional, Tuple
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
-_PAGES: Dict[str, Dict[str, Tuple[str, str]]] = {}
-_READABLE: Dict[str, bool] = {}
+_PAGES: dict[str, dict[str, tuple[str, str]]] = {}
+_READABLE: dict[str, bool] = {}
 _MIN_PROSE = 500  # characters of prose in one of a label's newest chapter pages
 _NAV = re.compile(
     r"^\W*(Last Chapter\s*\|\s*TOC\s*\|\s*Next Chapter|Last Chapter\s*\|\s*TOC|TOC\s*\|\s*Next Chapter"
     r"|Previous Chapter|Next Chapter|Table of Contents|Last Chapter|TOC)\W*$",
-    re.I,
+    re.IGNORECASE,
 )
 _STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed}
 _DATED = re.compile(r"\(\d{2}/\d{2}/\d{4}\)")
 # Early-access / Discord / Patreon promo paragraphs in the translator's note.
 _PROMO = re.compile(
     r"early access|discord|boost|advanced chapters|raw provider|newsletter|patreon|ko-?fi",
-    re.I,
+    re.IGNORECASE,
 )
 # Translator's-note sentences the site repeats in the same words in nearly every chapter.
 _BOILERPLATE = (
@@ -51,10 +49,10 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
     skip_locked_in_feed = True
     locked_re = re.compile(
         r"Get instant access to all chapters|This chapter is locked|Read Chapter \w+ on Discord",
-        re.I,
+        re.IGNORECASE,
     )
 
-    def _pages_by_key(self) -> Dict[str, Tuple[str, str]]:
+    def _pages_by_key(self) -> dict[str, tuple[str, str]]:
         """Novel page title key -> (page url, page title). Raw-provider pages are not novels."""
         cache = _PAGES.get(self.home_url)
         if cache is None:
@@ -80,11 +78,11 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
             _PAGES[self.home_url] = cache
         return cache
 
-    def _page_url(self, title: str) -> Optional[str]:
+    def _page_url(self, title: str) -> str | None:
         hit = self._pages_by_key().get(_key(title))
         return hit[0] if hit else None
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         """Labels with a novel page and a readable chapter."""
         return [
             t
@@ -119,7 +117,9 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
             return 0
         for p in body.find_all("p"):
             text = p.get_text(" ", strip=True)
-            if _PROMO.search(text) or re.match(r"translator'?s note", text, re.I):
+            if _PROMO.search(text) or re.match(
+                r"translator'?s note", text, re.IGNORECASE
+            ):
                 p.decompose()
         return len(body.get_text(" ", strip=True))
 

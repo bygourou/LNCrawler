@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """daylightscanlationcom.wordpress.com — Daylight Scanlation, WordPress.com blog.
 
 Catalog: the blog's novel info posts (one WordPress.com API call).
@@ -12,7 +11,6 @@ markers.
 
 import re
 from html import unescape
-from typing import List
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -27,7 +25,7 @@ _BOILERPLATE = (
     r"|buymeacoffee|consider donat|recruiting staff|If you like what we are doing"
 )
 # Language and status labels, not genres.
-_NOT_TAG = re.compile(r"novel|^(completed|ongoing|dropped|hiatus)$", re.I)
+_NOT_TAG = re.compile(r"novel|^(completed|ongoing|dropped|hiatus)$", re.IGNORECASE)
 _STATUS = {
     "completed": NovelStatus.completed,
     "ongoing": NovelStatus.ongoing,
@@ -36,16 +34,16 @@ _STATUS = {
 
 
 # "Author:", "AUTHOR –", "Author:-" and "Author：" all label the author.
-_AUTHOR_RE = re.compile(r"\s*author\s*[:：–—-]\s*(.*)", re.I)
+_AUTHOR_RE = re.compile(r"\s*author\s*[:：–—-]\s*(.*)", re.IGNORECASE)
 # Translator and note lines that some info posts put among the synopsis paragraphs.
 # The author's hiatus remark is note text too; the premise sentence after it is kept.
 _NOTE_RE = re.compile(
     r"^(T/N\b|Reason to be dropped|Author[’']s Note|It has been a long time since I wrote\b"
     r"|(Translator|Editor|Proofreader|Raw Provider)\s*[:/–—-])",
-    re.I,
+    re.IGNORECASE,
 )
 # The translator's note that ends the blurb: nothing after it is synopsis.
-_NOTE_END_RE = re.compile(r"^Reason to be dropped", re.I)
+_NOTE_END_RE = re.compile(r"^Reason to be dropped", re.IGNORECASE)
 # Aggregator begging line that some chapter bodies end with.
 _DISCORD = r"discord\.gg|[Jj]oin our [Dd]iscord"
 
@@ -79,7 +77,7 @@ def _synopsis(paras: list) -> str:
     start = next(
         (i + 1 for i, t in enumerate(texts) if t.upper().startswith("DESCRIPTION")), 0
     )
-    out: List[str] = []
+    out: list[str] = []
     skip_next = False
     for p, t in zip(paras[start:], texts[start:]):
         if p.select_one("a[href]") or len(out) >= 20:
@@ -128,7 +126,7 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
             return url
         return super()._chapter_href(href, page_url)
 
-    def _crawl_novels(self) -> List[dict]:
+    def _crawl_novels(self) -> list[dict]:
         data = self.get_json(
             f"{_API}{self._host}/posts/?number=100&fields=ID,title,URL&order=ASC"
         )

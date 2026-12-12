@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelha.net — Persian fan translations of Chinese/Korean/English webnovels.
 
 Next.js SSR plus a small same-origin JSON API; no anti-bot, so the native
@@ -19,7 +18,6 @@ inside the real paragraphs. Both are stripped before extraction.
 import json
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import quote, urlencode
 
 from bs4 import Tag
@@ -87,7 +85,7 @@ class NovelhaCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -97,8 +95,8 @@ class NovelhaCrawler(Crawler):
         items = data.get("data") if isinstance(data, dict) else []
         return [self._search_result(x) for x in (items or [])][:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         start = offset
         while len(results) < offset + limit:
             data = (
@@ -215,7 +213,7 @@ class NovelhaCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
-        body: Optional[Tag] = (
+        body: Tag | None = (
             soup.select_one('[class*="page_content"]')
             or soup.select_one('[class*="protectedContent"]')
             or soup.find("article")

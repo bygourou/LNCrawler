@@ -48,7 +48,7 @@ DISCLOSURE_RE = re.compile(
     r"(?:(?!(?:not|no|never|than|unlike|without)\b)[\w-]+\s+){0,2}MTL\b"
     + _MTAIL
     + r"|(?<!\bnot )(?<!\bno )(?<!\bnot an )\bedited[- ]MTL\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 # The flag set: the disclosure above, the bare acronym behind the same guards,
@@ -61,11 +61,11 @@ FLAG_DISCLOSURE_RE = re.compile(
     + r"\bMTL\b"
     + _MTAIL
     + r"|机翻|機翻|機械翻訳|dịch máy|traducción automática|traduction automatique",
-    re.I,
+    re.IGNORECASE,
 )
 LLM_LEFTOVERS = re.compile(
     r"here is the translation|as an ai\b|translated text:|i cannot translate|note: this translation",
-    re.I,
+    re.IGNORECASE,
 )
 # Han, Hiragana, Katakana and Hangul: what a translated-but-not-cleaned chapter keeps.
 _CJK = re.compile("[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")

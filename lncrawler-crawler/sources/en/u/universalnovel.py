@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Universal Novel (universalnovel.com) - WordPress (lightnovel theme), REST API.
 
 Catalog = the site's own ``/series/`` index (paged with ``?page=N``). A novel is
@@ -8,7 +7,6 @@ without a category that has posts are not novels here and are not listed.
 
 import re
 from functools import cached_property
-from typing import List
 
 from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -45,7 +43,7 @@ class UniversalNovelCrawler(WPCategoryTemplate):
         """slug -> WP category, fetched once per run."""
         return {c["slug"]: c for c in self._categories("", 3)}
 
-    def _novels(self) -> List[SearchResult]:
+    def _novels(self) -> list[SearchResult]:
         cats = self._category_map
         out = []
         for slug, title in self._index.items():
@@ -61,11 +59,11 @@ class UniversalNovelCrawler(WPCategoryTemplate):
             )
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower().strip()
         return [r for r in self._novels() if q in r.title.lower()][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._novels()[offset : offset + limit]
 
     def read_novel_info(self) -> None:

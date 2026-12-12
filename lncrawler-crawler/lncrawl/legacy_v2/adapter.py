@@ -46,7 +46,6 @@ API's `read_record` validates it again at import.
 """
 
 import re
-from typing import Optional
 
 from ..core.dates import parse_date, parse_datetime, parse_year
 from ..core.keys import chapter_key as default_chapter_key
@@ -79,7 +78,7 @@ STATUS_VALUES = {
 }
 
 
-def status_value(status) -> Optional[str]:
+def status_value(status) -> str | None:
     """The record's status value for a crawler's `NovelStatus`, or None when it says nothing."""
     if status is None:
         return None

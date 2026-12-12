@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """نادي الروايات (Rewayat Club) - https://rewayat.club
 
 A leading Arabic platform for authored and translated web novels.  The Nuxt
@@ -10,7 +9,6 @@ rewayat.com) are now parked; rewayat.club is the live site.
 """
 
 import logging
-from typing import List
 from urllib.parse import quote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -60,12 +58,12 @@ class RewayatClubCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(f"{API}/novels/?search={quote(query)}", headers=HEADERS)
         return [self._search_result(item) for item in (data.get("results") or [])[:20]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             data = self.get_json(

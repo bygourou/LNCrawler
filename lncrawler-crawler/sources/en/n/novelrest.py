@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelrest.com (formerly bunnynovel.com) — English translations of Chinese web novels.
 
 WordPress site. Each novel is a WordPress category and its chapters are the
@@ -14,7 +13,6 @@ Chinese originals, so the content is not machine translated.
 import logging
 import re
 from html import unescape
-from typing import List
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -51,8 +49,8 @@ class NovelrestCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}series/{slug}/"
 
-    def _fetch_categories(self, query: str) -> List[dict]:
-        cats: List[dict] = []
+    def _fetch_categories(self, query: str) -> list[dict]:
+        cats: list[dict] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -67,8 +65,8 @@ class NovelrestCrawler(Crawler):
             page += 1
         return cats
 
-    def _fetch_chapter_posts(self, category_id: int) -> List[dict]:
-        posts: List[dict] = []
+    def _fetch_chapter_posts(self, category_id: int) -> list[dict]:
+        posts: list[dict] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -86,7 +84,7 @@ class NovelrestCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         cats = self._fetch_categories(f"search={quote_plus(query)}")
         return [
             SearchResult(
@@ -98,7 +96,7 @@ class NovelrestCrawler(Crawler):
             if c.get("count", 0) > 0
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Every category is a novel on this site (no meta categories).
         cats = self._fetch_categories("orderby=count&order=desc")
         results = [
@@ -131,7 +129,7 @@ class NovelrestCrawler(Crawler):
         status = _info_value(soup, "Status")
         self.status = parse_status(status.lower()) or NovelStatus.unknown
 
-        tags: List[str] = []
+        tags: list[str] = []
         for a in soup.select(".genxed a, .bottom.tags a"):
             tag = a.get_text(" ", strip=True)
             if tag and tag not in tags:

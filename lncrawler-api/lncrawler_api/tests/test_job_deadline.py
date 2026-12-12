@@ -7,15 +7,15 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core.crawler import Crawler  # noqa: E402
+from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import (
-    FallbackToBrowser,  # noqa: E402
+    FallbackToBrowser,
     JobDeadlineExceeded,
 )
-from lncrawl.core.scraper import Scraper  # noqa: E402
-from lncrawl.models import Chapter  # noqa: E402
-from lncrawl.templates.browser import shared  # noqa: E402
-from lncrawl.templates.browser.basic import BasicBrowserTemplate  # noqa: E402
+from lncrawl.core.scraper import Scraper
+from lncrawl.models import Chapter
+from lncrawl.templates.browser import shared
+from lncrawl.templates.browser.basic import BasicBrowserTemplate
 
 
 class SleepyCrawler(Crawler):
@@ -52,7 +52,7 @@ class CountingSession:
 
 class JobDeadlineTests(SimpleTestCase):
     def tearDown(self):
-        import lncrawl.core.taskman as taskman
+        from lncrawl.core import taskman
 
         taskman.reset_slowdown()
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """cntranslations.com (CN Translations): English BL/GL web novels, Blogger.
 
 One label per novel. A label whose posts are all announcements ("New Series")
@@ -9,7 +8,6 @@ cntranslations [dot] com") and a Previous | Next | ToC bar.
 """
 
 import re
-from typing import Optional
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -33,7 +31,7 @@ class CNTranslationsCrawler(BloggerLabelTemplate):
     language = "en"
     #: announcement posts; a label left with none of these is not a novel
     skip_title_re = re.compile(
-        r"^\s*(announcement|notice|index|table of contents|new series)\b", re.I
+        r"^\s*(announcement|notice|index|table of contents|new series)\b", re.IGNORECASE
     )
     body_selector = "div.post-body"
 
@@ -53,7 +51,7 @@ class CNTranslationsCrawler(BloggerLabelTemplate):
         self.cleaner.bad_css.update({"#snippet", ".chapter-nav"})
         self.cleaner.bad_text_regex.add(r"posted on cntranslations")
 
-    def _page_slug(self, label: str) -> Optional[str]:
+    def _page_slug(self, label: str) -> str | None:
         """The static page whose title is the novel's title (the posts do not link pages)."""
         want = re.sub(r"[^a-z0-9]+", "", self.label_title(label).lower())
         for slug, title in self.pages().items():

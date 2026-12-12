@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """WordPress webnovel sites: jormuntl theme, CPTs ``webnovel`` and ``chapter``.
 
 Public surface of ``WPWebnovelTemplate`` (subclass it, set ``base_url``/``language``):
@@ -30,7 +29,6 @@ import json
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -38,8 +36,10 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-_LOCK_CLASS_RE = re.compile(r"(^|[-_])(lock|locked|padlock|premium|paid)($|[-_])", re.I)
-_PLACEHOLDER_RE = re.compile(r"placeholder|default|no-?image", re.I)
+_LOCK_CLASS_RE = re.compile(
+    r"(^|[-_])(lock|locked|padlock|premium|paid)($|[-_])", re.IGNORECASE
+)
+_PLACEHOLDER_RE = re.compile(r"placeholder|default|no-?image", re.IGNORECASE)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -51,8 +51,8 @@ class WPWebnovelTemplate(Crawler):
     is_template = True
 
     catalog_embed = "_embed=wp:featuredmedia"
-    catalog_max_pages: Optional[int] = 5
-    empty_info: Optional[str] = ""
+    catalog_max_pages: int | None = 5
+    empty_info: str | None = ""
     credit_site = ""
     extra_bad_css: frozenset = frozenset()
     toc_max_pages = 40  # TOC pages per novel (50 rows each)
@@ -60,12 +60,12 @@ class WPWebnovelTemplate(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self.cleaner.bad_css.update(self.extra_bad_css)
-        self._term_cache: Dict[str, dict] = {}
-        self._nonce: Optional[str] = None
+        self._term_cache: dict[str, dict] = {}
+        self._nonce: str | None = None
         self._credit_re = re.compile(
             rf"^\W*(read on {re.escape(self.credit_site)}|visit our site|"
             r"stolen content|unauthorized copy)\W*$",
-            re.I,
+            re.IGNORECASE,
         )
 
     @property
@@ -92,7 +92,7 @@ class WPWebnovelTemplate(Crawler):
             )
         return self._term_cache[taxonomy]
 
-    def _names_of(self, taxonomy: str, ids) -> List[str]:
+    def _names_of(self, taxonomy: str, ids) -> list[str]:
         names = self._terms(taxonomy)
         return [names[i] for i in ids or [] if i in names]
 
@@ -104,7 +104,7 @@ class WPWebnovelTemplate(Crawler):
     # -- catalog ------------------------------------------------------- #
 
     @staticmethod
-    def _embedded_cover(rec: dict) -> Optional[str]:
+    def _embedded_cover(rec: dict) -> str | None:
         try:
             url = rec["_embedded"]["wp:featuredmedia"][0]["source_url"]
         except KeyError, IndexError, TypeError:
@@ -120,8 +120,8 @@ class WPWebnovelTemplate(Crawler):
             cover=self._embedded_cover(rec),
         )
 
-    def _webnovels(self, query: str, pages: int) -> List[dict]:
-        out: List[dict] = []
+    def _webnovels(self, query: str, pages: int) -> list[dict]:
+        out: list[dict] = []
         for page in range(1, pages + 1):
             data = self.get_json(
                 f"{self.api}webnovel?per_page=100&page={page}&{self.catalog_embed}{query}"
@@ -133,11 +133,11 @@ class WPWebnovelTemplate(Crawler):
                 break
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self._webnovels(f"&search={quote_plus(query)}", 1)
         return [self._result(w) for w in data][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         pages = (offset + limit) // 100 + 1
         if self.catalog_max_pages is not None:
             pages = min(self.catalog_max_pages, pages)
@@ -187,7 +187,7 @@ class WPWebnovelTemplate(Crawler):
                     return True
         return False
 
-    def _row_chapter(self, row, href: str) -> Optional[Chapter]:
+    def _row_chapter(self, row, href: str) -> Chapter | None:
         if self._is_locked(row):
             return None
         h4 = row.select_one("h4.jt-toc-title")
@@ -200,9 +200,9 @@ class WPWebnovelTemplate(Crawler):
             chapter.id = len(self.chapters) + 1
             self.chapters.append(chapter)
 
-    def _toc_chapters(self, novel_id) -> List[Chapter]:
+    def _toc_chapters(self, novel_id) -> list[Chapter]:
         nonce = self._get_nonce()
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         seen = set()
         locked = 0
         for page in range(1, self.toc_max_pages + 1):

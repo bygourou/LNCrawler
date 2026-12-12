@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """liliesareflowers.blogspot.com (Lilies are Flowers) - English translations.
 
 Blogger, one label per novel; the label's static novel page makes it a novel.
@@ -10,11 +9,9 @@ Password: ..."): those are skipped and counted, not read.
 """
 
 import re
-from typing import List
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.templates.blogger import BloggerLabelTemplate
-
 
 #: site boilerplate: the support-me footer and a bare "Next" nav link
 _BOILERPLATE = [
@@ -26,15 +23,16 @@ _NAV_LINK_RE = re.compile(
     r"^\s*(?:[Tt][Oo][Cc]|[Tt]able of [Cc]ontents|[Pp]revious|[Nn]ext)\s*$"
 )
 #: an announcement post: its title or a category says so ("[Announcement]", "[Annoucement]")
-_ANNOUNCE_RE = re.compile(r"^\s*\[?\s*annou", re.I)
+_ANNOUNCE_RE = re.compile(r"^\s*\[?\s*annou", re.IGNORECASE)
 #: "Author: X" on a novel page; the value ends at the next field label
 _AUTHOR_RE = re.compile(
     r"\bAuthor:\s*(.+?)(?=\s+(?:Chapters?|Synopsis|Contents?|Support|Raws?|Raw title|Title|Translat\w*)\b\s*:?|$)",
-    re.I,
+    re.IGNORECASE,
 )
 #: the synopsis: text after "Synopsis:" up to the contents list or the author's note
 _SYNOPSIS_RE = re.compile(
-    r"\bSynopsis:\s*(.+?)(?=\s*(?:Contents?:|Chapters?:|A/N|———|$))", re.I | re.S
+    r"\bSynopsis:\s*(.+?)(?=\s*(?:Contents?:|Chapters?:|A/N|———|$))",
+    re.IGNORECASE | re.DOTALL,
 )
 #: the lock emoji in a novel page title (the locked posts' title mark)
 _LOCK_MARK_RE = re.compile(r"\s*🔒\s*")
@@ -57,13 +55,13 @@ class LiliesAreFlowersCrawler(BloggerLabelTemplate):
         r"^(?:bl|cn web novel|jp web novel|jp light novel|mature|erova|announcements?"
         r"|personal|original story|teasers?|what i read|gush|translated|not translated"
         r"|rant|manga|blogger set-up|ramblings|reading list|commissions)$",
-        re.I,
+        re.IGNORECASE,
     )
     # The full-content feed is read so password-gated posts are skipped here.
     skip_locked_in_feed = True
     locked_re = re.compile(
         r"Please ensure that you are of legal age before proceeding|To view, key \"",
-        re.I,
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
@@ -71,7 +69,7 @@ class LiliesAreFlowersCrawler(BloggerLabelTemplate):
         for pattern in _BOILERPLATE:
             self.cleaner.bad_text_regex.add(pattern)
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         return [x for x in super().list_labels() if not self._only_announcements(x)]
 
     def _only_announcements(self, label: str) -> bool:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ByteTranslations (bytetranslations.com). English WordPress site, custom post types.
 
 - Catalog: REST ``novel`` posts (``/wp-json/wp/v2/novel``), 9 novels at last check.
@@ -16,7 +15,6 @@ by comparing the two lists and logged as skipped.
 import logging
 import re
 from html import unescape
-from typing import List
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -59,14 +57,14 @@ class ByteTranslationsCrawler(Crawler):
             cover=media.get("source_url") or None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(
             f"{self.api}novel?search={quote_plus(query)}&per_page=50&_embed"
         )
         statuses = self._status_names()
         return [self._result(n, statuses) for n in data or []][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         pages = (offset + limit) // _PER_PAGE + 1
         out: list = []
         for page in range(1, min(pages, _MAX_PAGES) + 1):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 
@@ -28,7 +27,7 @@ class WuxiaDreamsCrawler(Crawler):
         )
 
     def search_novel(self, query):
-        soup = self.get_soup("{0}novels".format(self.home_url), params={"q": query})
+        soup = self.get_soup(f"{self.home_url}novels", params={"q": query})
         results = []
         seen = set()
         for a in soup.select("a[href]"):

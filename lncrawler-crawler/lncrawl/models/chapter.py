@@ -1,5 +1,3 @@
-from typing import Dict, Optional
-
 from .base import Model
 
 
@@ -9,10 +7,10 @@ class Chapter(Model):
         id: int,
         url: str = "",
         title: str = "",
-        volume: Optional[int] = None,
-        volume_title: Optional[str] = None,
-        body: Optional[str] = None,
-        images: Optional[Dict[str, str]] = None,
+        volume: int | None = None,
+        volume_title: str | None = None,
+        body: str | None = None,
+        images: dict[str, str] | None = None,
         success: bool = False,
         **kwargs,
     ) -> None:
@@ -27,7 +25,7 @@ class Chapter(Model):
         self.update(kwargs)
 
     @staticmethod
-    def without_body(item: "Chapter") -> "Chapter":
+    def without_body(item: Chapter) -> Chapter:
         result = item.copy()
         result.body = None
         return result

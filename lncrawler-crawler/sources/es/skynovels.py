@@ -1,7 +1,5 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -26,7 +24,7 @@ class SkyNovelsCrawler(Crawler):
     language = "es"
     version = 2
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(f"{API_URL}/novels?q={quote(query)}&page=1&limit=10")
         return [
             SearchResult(
@@ -43,7 +41,7 @@ class SkyNovelsCrawler(Crawler):
             for item in data.get("novels", [])
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = []
         page = 1
         while len(results) < offset + limit:

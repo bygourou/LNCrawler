@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lynxtls.wordpress.com: Lynx TLS, a WordPress.com blog of human translations.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category; its title is the

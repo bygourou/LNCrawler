@@ -1,9 +1,11 @@
 # Import all admin modules to ensure they are registered
+# Regroup the admin sidebar into categories (see app_groups).
 from . import (
+    app_groups,  # noqa: F401
     author_merge_admin,
     candidate_admin,
-    chat_admin,
     chapter_admin,
+    chat_admin,
     comment_admin,
     cover_admin,
     downloader_admin,
@@ -16,6 +18,3 @@ from . import (
     source_admin,
     user_admin,
 )
-
-# Regroup the admin sidebar into categories (must come last).
-from . import app_groups  # noqa: E402,F401

@@ -1,5 +1,5 @@
 import logging
-from typing import Generator, Union
+from collections.abc import Generator
 
 from bs4 import BeautifulSoup, Tag
 
@@ -70,10 +70,10 @@ class GeneralBrowserTemplate(BasicBrowserTemplate, GeneralSoupTemplate):
     def parse_cover_in_browser(self) -> str:
         return self.parse_cover(self.browser.soup)
 
-    def parse_authors_in_browser(self) -> Generator[str, None, None]:
+    def parse_authors_in_browser(self) -> Generator[str]:
         yield from self.parse_authors(self.browser.soup)
 
-    def parse_genres_in_browser(self) -> Generator[str, None, None]:
+    def parse_genres_in_browser(self) -> Generator[str]:
         yield from self.parse_genres(self.browser.soup)
 
     def parse_summary_in_browser(self) -> str:
@@ -81,7 +81,7 @@ class GeneralBrowserTemplate(BasicBrowserTemplate, GeneralSoupTemplate):
 
     def parse_chapter_list_in_browser(
         self,
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    ) -> Generator[Chapter | Volume]:
         return self.parse_chapter_list(self.browser.soup)
 
     def download_chapter_body_in_soup(self, chapter: Chapter) -> str:

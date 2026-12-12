@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """www.mvlempyr.io (My Virtual Library Empire) — English original and translated novels.
 
 The Webflow front end on www.mvlempyr.io is served behind Cloudflare, but the
@@ -22,7 +21,6 @@ import random
 import time
 from datetime import timedelta
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -66,7 +64,7 @@ class MvlempyrIoCrawler(Crawler):
             else None,
         )
 
-    def _fetch_all_novels(self, build: bool = False) -> List[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "mvlempyr_novels",
             self._download_all_novels,
@@ -82,9 +80,9 @@ class MvlempyrIoCrawler(Crawler):
         # Catalog and chapter requests are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _download_all_novels(self) -> List[dict]:
-        novels: List[dict] = []
-        expected: Optional[int] = None
+    def _download_all_novels(self) -> list[dict]:
+        novels: list[dict] = []
+        expected: int | None = None
         fetched = 0
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
@@ -111,15 +109,15 @@ class MvlempyrIoCrawler(Crawler):
             )
         return novels
 
-    def _fetch_novel_by_slug(self, slug: str) -> Optional[dict]:
+    def _fetch_novel_by_slug(self, slug: str) -> dict | None:
         found = self.get_json(f"{_API}/mvl-novels?slug={slug}&per_page=1")
         for rec in found if isinstance(found, list) else []:
             if isinstance(rec, dict) and rec.get("slug") == slug:
                 return rec
         return None
 
-    def _fetch_chapter_posts(self, novel_code: int) -> List[dict]:
-        posts: List[dict] = []
+    def _fetch_chapter_posts(self, novel_code: int) -> list[dict]:
+        posts: list[dict] = []
         tag = _tag_id(novel_code)
         for page in range(1, _MAX_CHAPTER_PAGES + 1):
             resp = self.get_response(
@@ -136,7 +134,7 @@ class MvlempyrIoCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -150,7 +148,7 @@ class MvlempyrIoCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Ordered by site rank (1 is the top ranked novel); unranked ones last.
         novels = sorted(
             self._fetch_all_novels(),
@@ -174,7 +172,7 @@ class MvlempyrIoCrawler(Crawler):
         status = (rec.get("status") or "").strip().lower()
         self.status = parse_status(status) or NovelStatus.unknown
 
-        tags: List[str] = []
+        tags: list[str] = []
         for value in (rec.get("genre") or []) + (rec.get("tags") or []):
             value = unescape(str(value)).strip()
             if value and value not in tags:
@@ -189,7 +187,7 @@ class MvlempyrIoCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(soup)
 
         posts = self._fetch_chapter_posts(code)
-        numbered: Dict[int, dict] = {}
+        numbered: dict[int, dict] = {}
         for post in posts:
             acf = post.get("acf") or {}
             try:

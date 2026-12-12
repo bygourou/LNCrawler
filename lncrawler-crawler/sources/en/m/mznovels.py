@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mznovels.com — Django site; novels at /novel/<id>/, chapters at /novel/<id>/chapter/<n>/.
 
 Chapter bodies are only served to logged-in readers: guests get a
@@ -19,13 +18,12 @@ email). Credentials come from ``LNCRAWL_MZNOVELS_USERNAME`` /
 import json
 import logging
 import re
-from typing import Dict, List, Tuple
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
 
-from lncrawl.core.exeptions import LNException
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
@@ -78,7 +76,7 @@ class MZNovelsCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         results = []
         for a in soup.select("a.search-result-title-link"):
             href = a.get("href")
@@ -89,8 +87,8 @@ class MZNovelsCrawler(Crawler):
 
     def _paged(
         self, path: str, cap: int, offset: int, limit: int
-    ) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    ) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, cap + 1):
             url = self.absolute_url(
@@ -109,10 +107,10 @@ class MZNovelsCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         return self._paged(f"/search/?q={quote(query)}", SEARCH_PAGE_CAP, 0, 50)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._paged("/advanced-search/", BROWSE_PAGE_CAP, offset, limit)
 
     # -- novel --------------------------------------------------------- #
@@ -141,7 +139,7 @@ class MZNovelsCrawler(Crawler):
         word = status.get_text(strip=True).lower() if isinstance(status, Tag) else ""
         self.status = _STATUS.get(word, NovelStatus.unknown)
 
-        genres: List[str] = []
+        genres: list[str] = []
         m = re.search(r'"genre":\s*(\[[^\]]*\])', str(soup))
         if m:
             try:
@@ -158,8 +156,8 @@ class MZNovelsCrawler(Crawler):
         meta = soup.select_one('meta[property="og:site_name"]')
         return str(meta.get("content") or "").strip() if isinstance(meta, Tag) else ""
 
-    def _chapters(self) -> List[Chapter]:
-        found: Dict[int, Tuple[str, str]] = {}
+    def _chapters(self) -> list[Chapter]:
+        found: dict[int, tuple[str, str]] = {}
         for page in range(1, CHAPTER_PAGE_CAP + 1):
             soup = self.get_soup(f"{self.novel_url.rstrip('/')}/?page={page}")
             links = soup.select("ul.chapter-list a.chapter-link")

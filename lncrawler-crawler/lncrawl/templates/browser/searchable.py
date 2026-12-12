@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from typing import Generator, List
+from collections.abc import Generator
 
 from bs4 import Tag
 
@@ -12,17 +12,15 @@ from .general import GeneralBrowserTemplate
 class SearchableBrowserTemplate(GeneralBrowserTemplate, SearchableSoupTemplate):
     """Attempts to crawl using the native backend first, if failed use the browser."""
 
-    def search_novel_in_soup(self, query: str) -> List[SearchResult]:
+    def search_novel_in_soup(self, query: str) -> list[SearchResult]:
         tags = self.select_search_items(query)
         return list(self.process_search_results(tags))
 
-    def search_novel_in_browser(self, query: str) -> List[SearchResult]:
+    def search_novel_in_browser(self, query: str) -> list[SearchResult]:
         tags = self.select_search_items_in_browser(query)
         return list(self.process_search_results_in_browser(tags))
 
-    def process_search_results_in_browser(
-        self, tags: Generator[Tag, None, None]
-    ) -> Generator[Tag, None, None]:
+    def process_search_results_in_browser(self, tags: Generator[Tag]) -> Generator[Tag]:
         """Process novel item tag and generates search results from the browser"""
         count = 0
         for tag in tags:
@@ -34,10 +32,10 @@ class SearchableBrowserTemplate(GeneralBrowserTemplate, SearchableSoupTemplate):
             yield self.parse_search_item_in_browser(tag)
 
     @abstractmethod
-    def select_search_items(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items(self, query: str) -> Generator[Tag]:
         raise FallbackToBrowser()
 
-    def select_search_items_in_browser(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items_in_browser(self, query: str) -> Generator[Tag]:
         """Select novel items found by the query using the browser"""
         yield from self.select_search_items(self.browser.soup)
 

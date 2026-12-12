@@ -74,7 +74,7 @@ _RUN_PYTHON = "-- Raw Python operation"
 
 def _migration_names():
     """Every migration of the app newer than the last v2 one, in name order."""
-    number_of = lambda name: int(name.split("_", 1)[0])  # noqa: E731
+    number_of = lambda name: int(name.split("_", 1)[0])
     cutoff = number_of(LAST_V2_MIGRATION)
     names = [
         name

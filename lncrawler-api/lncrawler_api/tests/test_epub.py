@@ -221,7 +221,7 @@ class EpubJobTests(MergeTestCase):
         self.assertIn("word word", position_named)
 
     def test_epub_metadata_title_page_landmarks_and_volumes(self):
-        import xml.dom.minidom as minidom
+        from xml.dom import minidom
 
         from ..models import Tag
 
@@ -284,11 +284,13 @@ class EpubJobTests(MergeTestCase):
         """A crawl compressing the source holds the lock; the job must stay retryable."""
         job = enqueue_epub_job(self.source)
 
-        with patch.object(
-            epub_service, "get_or_build_epub", side_effect=SourceLockTimeout("busy")
+        with (
+            patch.object(
+                epub_service, "get_or_build_epub", side_effect=SourceLockTimeout("busy")
+            ),
+            self.assertRaises(SourceLockTimeout),
         ):
-            with self.assertRaises(SourceLockTimeout):
-                run_epub_job(job.id, job.query)
+            run_epub_job(job.id, job.query)
 
         job.refresh_from_db()
         self.assertNotEqual(job.status, Job.STATUS_FAILED)

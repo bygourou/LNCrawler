@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """penguin-squad.com — Next.js App Router (RSC), human translations.
 
 Routes (all server-rendered, no API):
@@ -24,14 +23,14 @@ import json
 import logging
 import re
 from html import escape
-from typing import List
 from urllib.parse import quote, urlencode
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.utils.nextjs import rsc_objects, rsc_payload
-from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +43,10 @@ _CHAPTER_START = re.compile(r'\{"id":"[0-9a-f-]{36}","title":')
 # -- helpers --------------------------------------------------------------- #
 
 
-def _names(value) -> List[str]:
+def _names(value) -> list[str]:
     """Names from an LD+JSON value: a dict, a list of dicts, or plain strings."""
     items = value if isinstance(value, list) else [value]
-    names: List[str] = []
+    names: list[str] = []
     for item in items:
         name = item.get("name") if isinstance(item, dict) else item
         if isinstance(name, str) and name.strip() and name.strip() not in names:
@@ -55,8 +54,8 @@ def _names(value) -> List[str]:
     return names
 
 
-def _unique(values) -> List[str]:
-    out: List[str] = []
+def _unique(values) -> list[str]:
+    out: list[str] = []
     for value in values:
         value = (value or "").strip()
         if value and value not in out:
@@ -75,8 +74,8 @@ class PenguinSquadCrawler(Crawler):
         match = re.search(r"/novels/([^/?#]+)", url or self.novel_url)
         return match.group(1) if match else ""
 
-    def _cards(self, soup) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _cards(self, soup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for link in soup.select('a[href^="/novels/"]'):
             href = (link.get("href") or "").split("?")[0]
@@ -106,15 +105,15 @@ class PenguinSquadCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
         soup = self.get_soup(f"{self.home_url}search?{urlencode({'q': query})}")
         return self._cards(soup)[:_SEARCH_LIMIT]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             if len(results) >= offset + limit:

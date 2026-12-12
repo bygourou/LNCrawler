@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """zkytl.wordpress.com - English translations of Japanese web novels.
 
 WordPress.com blog. Each novel is a post category and its chapters are the posts
@@ -27,7 +26,6 @@ the novel's own category name or menu code loses that prefix.
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote_plus, urljoin
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -38,24 +36,27 @@ logger = logging.getLogger(__name__)
 
 _AUTHOR_RE = re.compile(
     r"\bAuthors?\s*:\s*(.+?)\s+(?=(?:Raws?|Sources?|Alternative Titles?|Synopsis|Support)\b|$)",
-    re.I,
+    re.IGNORECASE,
 )
 _ALT_RE = re.compile(
     r"\bAlternative Titles?\s*:\s*(.+?)\s+(?=(?:Author|Raws?|Sources?|Synopsis|Support)\b|$)",
-    re.I,
+    re.IGNORECASE,
 )
 _NAV_RE = re.compile(
-    r"(?:prev(?:ious)?|toc|next)(?:\s*[|·•]?\s*(?:prev(?:ious)?|toc|next))*", re.I
+    r"(?:prev(?:ious)?|toc|next)(?:\s*[|·•]?\s*(?:prev(?:ious)?|toc|next))*",
+    re.IGNORECASE,
 )
-_SUPPORT_HREF_RE = re.compile(r"patreon\.com", re.I)
+_SUPPORT_HREF_RE = re.compile(r"patreon\.com", re.IGNORECASE)
 _CREDIT_RE = re.compile(
-    r"^(?:Authors?|Raws?|Sources?|Translators?|Alternative Titles?)\s*:", re.I
+    r"^(?:Authors?|Raws?|Sources?|Translators?|Alternative Titles?)\s*:", re.IGNORECASE
 )
-_SYNOPSIS_RE = re.compile(r"^Synopsis\s*:\s*(.*)$", re.I)
-_CHAPTERS_RE = re.compile(r"^(?:Chapters?|Table of Contents|Contents)\s*:?$", re.I)
-_PROMO_RE = re.compile(r"^(?:Support the author|Want more\?)", re.I)
+_SYNOPSIS_RE = re.compile(r"^Synopsis\s*:\s*(.*)$", re.IGNORECASE)
+_CHAPTERS_RE = re.compile(
+    r"^(?:Chapters?|Table of Contents|Contents)\s*:?$", re.IGNORECASE
+)
+_PROMO_RE = re.compile(r"^(?:Support the author|Want more\?)", re.IGNORECASE)
 _ARC_RE = re.compile(r"^~.*~$")
-_WN_RE = re.compile(r"\s*\(WN\)\s*$", re.I)
+_WN_RE = re.compile(r"\s*\(WN\)\s*$", re.IGNORECASE)
 _MAX_PAGES = 50
 
 
@@ -68,17 +69,19 @@ def _page_title(page: dict) -> str:
     return " ".join(unescape((page.get("title") or {}).get("rendered", "")).split())
 
 
-def _split_edition(title: str) -> Tuple[str, str]:
+def _split_edition(title: str) -> tuple[str, str]:
     """The title without a trailing "(WN)" tag, and the edition that tag names ("" if none)."""
     if _WN_RE.search(title):
         return _WN_RE.sub("", title).strip(), "Web Novel"
     return title, ""
 
 
-def _strip_prefix(title: str, prefixes: List[str]) -> str:
+def _strip_prefix(title: str, prefixes: list[str]) -> str:
     """Drop the novel's own code or name from the start of a title: "LIV Chapter 1" -> "Chapter 1"."""
     for prefix in sorted(prefixes, key=len, reverse=True):
-        m = re.match(re.escape(prefix) + r"(?!\w)[\s:\-–—|]*(?=\S)", title, re.I)
+        m = re.match(
+            re.escape(prefix) + r"(?!\w)[\s:\-–—|]*(?=\S)", title, re.IGNORECASE
+        )
         if m:
             return title[m.end() :]
     return title
@@ -86,7 +89,7 @@ def _strip_prefix(title: str, prefixes: List[str]) -> str:
 
 def _page_synopsis(soup) -> str:
     """The novel blurb: the paragraphs after the credits, up to the chapter list or the next rule."""
-    lines: List[str] = []
+    lines: list[str] = []
     for el in (soup.body or soup).find_all(recursive=False):
         if el.name in ("ul", "ol", "table"):
             break
@@ -118,10 +121,10 @@ class ZkytlCrawler(WPCategoryTemplate):
     def api(self) -> str:
         return "https://public-api.wordpress.com/wp/v2/sites/zkytl.wordpress.com/"
 
-    def _pages(self) -> Dict[str, dict]:
+    def _pages(self) -> dict[str, dict]:
         """The site's pages by slug (read once per instance)."""
         if not hasattr(self, "_page_cache"):
-            pages: Dict[str, dict] = {}
+            pages: dict[str, dict] = {}
             for page in range(1, 11):
                 data = self.get_json(
                     f"{self.api}pages?per_page=100&page={page}&_fields=slug,title,content.rendered"
@@ -140,10 +143,10 @@ class ZkytlCrawler(WPCategoryTemplate):
             self._page_cache = pages
         return self._page_cache
 
-    def _menu_links(self) -> Dict[str, List[str]]:
+    def _menu_links(self) -> dict[str, list[str]]:
         """Home-page link text -> last path segments of the site pages it links to, in page order."""
         if not hasattr(self, "_menu_cache"):
-            links: Dict[str, List[str]] = {}
+            links: dict[str, list[str]] = {}
             base = self.home_url.rstrip("/") + "/"
             for a in self.get_soup(self.home_url).select("a[href]"):
                 url = urljoin(base, a["href"]).split("?")[0].split("#")[0].rstrip("/")
@@ -153,7 +156,7 @@ class ZkytlCrawler(WPCategoryTemplate):
             self._menu_cache = links
         return self._menu_cache
 
-    def _novel_page(self, cat: dict) -> Optional[dict]:
+    def _novel_page(self, cat: dict) -> dict | None:
         """The page the home menu links under the category name, if that page exists."""
         pages = self._pages()
         for slug in self._menu_links().get(_norm(cat.get("name", "")), []):
@@ -161,7 +164,7 @@ class ZkytlCrawler(WPCategoryTemplate):
                 return pages[slug]
         return None
 
-    def _merge_root(self, cat: dict, cats: List[dict]) -> Optional[dict]:
+    def _merge_root(self, cat: dict, cats: list[dict]) -> dict | None:
         """The other category whose novel page cat names, or None when cat is a novel of its own."""
         slug = cat.get("slug", "")
         name = _norm(cat.get("name", ""))
@@ -175,11 +178,11 @@ class ZkytlCrawler(WPCategoryTemplate):
                 return other
         return None
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         cats = super()._categories(query, pages)
         return [c for c in cats if self._merge_root(c, cats) is None]
 
-    def _novel_group(self, cat: dict) -> Tuple[dict, List[dict]]:
+    def _novel_group(self, cat: dict) -> tuple[dict, list[dict]]:
         """The novel a category belongs to (its root category) and all categories merged into it."""
         cats = super()._categories("", 10)
         root = self._merge_root(cat, cats) or cat
@@ -191,7 +194,7 @@ class ZkytlCrawler(WPCategoryTemplate):
                 members.append(c)
         return root, members
 
-    def _title_prefixes(self, root: dict, members: List[dict]) -> List[str]:
+    def _title_prefixes(self, root: dict, members: list[dict]) -> list[str]:
         """Names that may lead a chapter title: the member categories' names and the menu texts that link the novel page."""
         names = {unescape(m.get("name", "")).strip() for m in members}
         page = self._novel_page(root)
@@ -203,8 +206,8 @@ class ZkytlCrawler(WPCategoryTemplate):
             }
         return sorted(n for n in names if n)
 
-    def _fetch_posts(self, cat_id: int) -> List[dict]:
-        posts: List[dict] = []
+    def _fetch_posts(self, cat_id: int) -> list[dict]:
+        posts: list[dict] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?categories={cat_id}&per_page=100&page={page}"
@@ -262,7 +265,7 @@ class ZkytlCrawler(WPCategoryTemplate):
             self.novel_edition = edition
         if root.get("description"):
             self.novel_synopsis = root["description"].strip()
-        posts: List[dict] = []
+        posts: list[dict] = []
         for member in members:
             posts += self._fetch_posts(member["id"])
         posts.sort(

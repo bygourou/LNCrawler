@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """dominantprogrammer.wordpress.com: WordPress.com blog of a human translator (Dominant Programmer).
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category: browse
@@ -14,7 +13,6 @@ Series Status, Translator and Genre (Fetish/Tags); its "Summary" row is the syno
 
 import html
 import re
-from typing import Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
 from bs4 import Tag
@@ -25,14 +23,14 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 _SITE = "dominantprogrammer.wordpress.com"
 _MIN_POSTS = 1
 # Categories that are not novels.
-_NON_NOVEL = re.compile(r"^(one[- ]?shots?|uncategorized)$", re.I)
+_NON_NOVEL = re.compile(r"^(one[- ]?shots?|uncategorized)$", re.IGNORECASE)
 # Nav line at the very start or end of a chapter body.
-_NAV_START = re.compile(r"^\s*(?:Prev\s+)?ToC(?:\s+Next)?\s*", re.I)
-_NAV_END = re.compile(r"\s*(?:Prev\s+)?ToC(?:\s+Next)?\s*$", re.I)
+_NAV_START = re.compile(r"^\s*(?:Prev\s+)?ToC(?:\s+Next)?\s*", re.IGNORECASE)
+_NAV_END = re.compile(r"\s*(?:Prev\s+)?ToC(?:\s+Next)?\s*$", re.IGNORECASE)
 # A paragraph that holds only nav words ("ToC", "Next", "Prev ToC"): dropped at either end of a body.
-_NAV_ONLY = re.compile(r"^(?:(?:Prev|ToC|Next)\s*)+$", re.I)
+_NAV_ONLY = re.compile(r"^(?:(?:Prev|ToC|Next)\s*)+$", re.IGNORECASE)
 # Summary paragraph that is a posting-schedule note, not the blurb.
-_SCHEDULE_NOTE = re.compile(r"\bscheduled\b|\bschedule\b", re.I)
+_SCHEDULE_NOTE = re.compile(r"\bscheduled\b|\bschedule\b", re.IGNORECASE)
 
 
 def _key(text: str) -> str:
@@ -42,7 +40,7 @@ def _key(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
 
 
-def _cell_text(el: Optional[Tag]) -> str:
+def _cell_text(el: Tag | None) -> str:
     return " ".join((el.get_text("", strip=True) if el else "").split())
 
 
@@ -59,7 +57,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
-    def _url_slug(self) -> Optional[str]:
+    def _url_slug(self) -> str | None:
         """Category slug of the novel URL (category/<slug>/), decoded; None for other URLs."""
         segs = [
             s
@@ -130,7 +128,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
             return
         self._read_project_page(page)
 
-    def _project_page(self, title_key: str, slug: Optional[str]) -> Optional[Tag]:
+    def _project_page(self, title_key: str, slug: str | None) -> Tag | None:
         """Content of the project page whose title or URL slug is the novel's."""
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/posts/?type=page&number=100&fields=ID,title,URL,content"
         for post in self.get_json(url).get("posts") or []:
@@ -143,7 +141,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
 
     def _read_project_page(self, root: Tag) -> None:
         # "Novel Information" table: the label is the row's first cell (<th> or <td>), the value the second.
-        rows: Dict[str, Tag] = {}
+        rows: dict[str, Tag] = {}
         for tr in root.find_all("tr"):
             cells = tr.find_all(["th", "td"])
             if len(cells) >= 2:
@@ -167,14 +165,14 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
 
         # Tags: a "Genre" cell holding a "Fetish/Tags" bullet with nested bullets, or a
         # "Fetish/Tags" row whose value is one tag per line (<br>).
-        tags: List[str] = []
+        tags: list[str] = []
         genre = rows.get("genre")
         if genre:
             for li in genre.select("li"):
-                if re.match(r"fetish\s*/\s*tags", _cell_text(li), re.I):
+                if re.match(r"fetish\s*/\s*tags", _cell_text(li), re.IGNORECASE):
                     tags += [_cell_text(t) for t in li.select("li") if _cell_text(t)]
         for label, cell in rows.items():
-            if re.match(r"fetish\s*/\s*tags", label, re.I):
+            if re.match(r"fetish\s*/\s*tags", label, re.IGNORECASE):
                 tags += [
                     s
                     for s in (

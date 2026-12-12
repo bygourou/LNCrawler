@@ -1,6 +1,9 @@
-from django.db import models
 import uuid
+
+from django.db import models
+
 from auth_app.models import CustomUser
+
 from .novels_models import Novel
 
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Joylada (joylada.com) - large Thai original/fanfic reading platform.
 
 Story pages and the JSON table-of-contents endpoint

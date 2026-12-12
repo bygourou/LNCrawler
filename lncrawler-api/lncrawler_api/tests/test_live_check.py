@@ -38,8 +38,8 @@ from ..management.commands.live_check import (
     template_family,
 )
 from ..models import Chapter, ExternalSource, Novel, NovelFromSource, ReadingHistory
-from ..verify.checks import GATE_SET
 from ..utils.crawler_path import ensure_crawler_on_path
+from ..verify.checks import GATE_SET
 
 ensure_crawler_on_path()
 
@@ -482,24 +482,26 @@ class LiveCheckCommandTests(TestCase):
     def run_command(self, behaviour, *extra):
         runner = fake_runner(behaviour)
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch(
-            "lncrawler_api.management.commands.live_check.default_runner", runner
+        with (
+            mock.patch(
+                "lncrawler_api.management.commands.live_check.default_runner", runner
+            ),
+            self.assertRaises(SystemExit) as raised,
         ):
-            with self.assertRaises(SystemExit) as raised:
-                call_command(
-                    "live_check",
-                    "--list",
-                    str(self.list_path),
-                    "--reports-dir",
-                    str(self.reports),
-                    "--date",
-                    self.day,
-                    "--timeout",
-                    "7",
-                    *extra,
-                    stdout=out,
-                    stderr=err,
-                )
+            call_command(
+                "live_check",
+                "--list",
+                str(self.list_path),
+                "--reports-dir",
+                str(self.reports),
+                "--date",
+                self.day,
+                "--timeout",
+                "7",
+                *extra,
+                stdout=out,
+                stderr=err,
+            )
         return raised.exception.code, runner, out.getvalue(), err.getvalue()
 
     def make_crawled_source(self, source_name, url, content=1):
@@ -690,22 +692,24 @@ class WriteListCommandTests(TestCase):
             # off.test is absent: its crawler is disabled, so it resolves to nothing.
         }
         out = io.StringIO()
-        with mock.patch(
-            "lncrawler_api.management.commands.live_check.load_enabled_families",
-            return_value=families,
+        with (
+            mock.patch(
+                "lncrawler_api.management.commands.live_check.load_enabled_families",
+                return_value=families,
+            ),
+            self.assertRaises(SystemExit) as raised,
         ):
-            with self.assertRaises(SystemExit) as raised:
-                call_command(
-                    "live_check",
-                    "--write-list",
-                    "--list",
-                    str(self.list_path),
-                    "--top",
-                    "1",
-                    "--per-family",
-                    "1",
-                    stdout=out,
-                )
+            call_command(
+                "live_check",
+                "--write-list",
+                "--list",
+                str(self.list_path),
+                "--top",
+                "1",
+                "--per-family",
+                "1",
+                stdout=out,
+            )
         self.assertEqual(raised.exception.code, 0)
         self.assertEqual(
             self.list_path.read_text(encoding="utf-8"), "big.test\nmad.test\n"
@@ -718,19 +722,21 @@ class WriteListCommandTests(TestCase):
         outputs = []
         for _ in range(2):
             out = io.StringIO()
-            with mock.patch(
-                "lncrawler_api.management.commands.live_check.load_enabled_families",
-                return_value=families,
+            with (
+                mock.patch(
+                    "lncrawler_api.management.commands.live_check.load_enabled_families",
+                    return_value=families,
+                ),
+                self.assertRaises(SystemExit) as raised,
             ):
-                with self.assertRaises(SystemExit) as raised:
-                    call_command(
-                        "live_check",
-                        "--write-list",
-                        "--dry-run",
-                        "--list",
-                        str(self.list_path),
-                        stdout=out,
-                    )
+                call_command(
+                    "live_check",
+                    "--write-list",
+                    "--dry-run",
+                    "--list",
+                    str(self.list_path),
+                    stdout=out,
+                )
             self.assertEqual(raised.exception.code, 0)
             outputs.append(out.getvalue())
         self.assertEqual(outputs[0], outputs[1])

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """noveldeglace.com — French fan translations (WordPress, "tempera" theme).
 
 Novels are the "roman" custom post type, served at ``/roman/<slug>/``. That page
@@ -15,7 +14,6 @@ as the chapter URL and as the body source.
 import logging
 import re
 from html import unescape
-from typing import Dict, List
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -46,7 +44,7 @@ class NoveldeglaceCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}roman/{slug}/"
 
-    def _fetch_categories(self, ids: List[int]) -> Dict[int, dict]:
+    def _fetch_categories(self, ids: list[int]) -> dict[int, dict]:
         if not ids:
             return {}
         data = self.get_json(
@@ -58,7 +56,7 @@ class NoveldeglaceCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         posts = self.get_json(
             f"{self.home_url}wp-json/wp/v2/posts"
             f"?search={quote_plus(query)}&per_page=20&_fields=id,title,categories"
@@ -66,7 +64,7 @@ class NoveldeglaceCrawler(Crawler):
         cat_ids = sorted({c for p in posts for c in p.get("categories", [])})
         cats = self._fetch_categories(cat_ids)
 
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for post in posts:
             candidates = [
@@ -90,8 +88,8 @@ class NoveldeglaceCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             resp = self.get_response(

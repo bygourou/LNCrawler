@@ -1,5 +1,5 @@
 import re
-from typing import Iterable
+from collections.abc import Iterable
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag

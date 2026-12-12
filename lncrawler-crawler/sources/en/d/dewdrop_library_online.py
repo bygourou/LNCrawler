@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dewdrop Library (dewdrop-library.online) - English translations on Fictioneer.
 
 Novel pages live at ``/story/<slug>``; the paged listing is ``/all-stories/``
@@ -26,9 +25,10 @@ logger = logging.getLogger(__name__)
 # "Key: value" lines; a colon followed by "//" is a URL, not a label.
 _LABEL = re.compile(r"^\s*([A-Za-z][A-Za-z ()/-]{1,30}?)\s*[:：](?!//)\s*(.*)$")
 _LABEL_BLOCK = re.compile(
-    r"^\s*(raw title|raw source|author|total chapters?|update schedule)\b", re.I
+    r"^\s*(raw title|raw source|author|total chapters?|update schedule)\b",
+    re.IGNORECASE,
 )
-_PROMO = re.compile(r"purchase (the )?complete translation", re.I)
+_PROMO = re.compile(r"purchase (the )?complete translation", re.IGNORECASE)
 _SOURCE_HOSTS = {"gongzicp": "Gongzicp"}
 
 
@@ -131,7 +131,9 @@ class DewdropLibraryCrawler(FictioneerTemplate):
                 el.name == "hr"
                 or _LABEL_BLOCK.match(text)
                 or _PROMO.search(text)
-                or el.find("a", href=re.compile(r"gongzicp|novelupdates", re.I))
+                or el.find(
+                    "a", href=re.compile(r"gongzicp|novelupdates", re.IGNORECASE)
+                )
             ):
                 el.decompose()
                 continue

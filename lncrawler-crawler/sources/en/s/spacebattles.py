@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from urllib.parse import quote
@@ -115,7 +114,9 @@ class XenForoMixinSB:
                     and (
                         node.name == "hr"
                         or re.search(
-                            r"text-align\s*:\s*center", node.get("style") or "", re.I
+                            r"text-align\s*:\s*center",
+                            node.get("style") or "",
+                            re.IGNORECASE,
                         )
                     )
                 ),
@@ -141,7 +142,7 @@ class XenForoMixinSB:
         if blurb is None:
             return ""
         html = self.cleaner.extract_contents(blurb)[:4000]
-        return re.sub(r"^(<p>)\s*Synopsis:\s*", r"\1", html, flags=re.I)
+        return re.sub(r"^(<p>)\s*Synopsis:\s*", r"\1", html, flags=re.IGNORECASE)
 
     @staticmethod
     def _tags(soup):

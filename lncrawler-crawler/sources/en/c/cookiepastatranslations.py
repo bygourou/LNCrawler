@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Cookiepasta Translations (cookiepastatranslations.com). WordPress (Neve/Solace theme), human English.
 
 Catalog: /novel/ archive (5 novels); search: /?s=. Novel page: cover, author, genre, blurb and a

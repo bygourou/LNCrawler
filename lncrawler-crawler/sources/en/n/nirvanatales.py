@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """nirvanatales.com - English web novel translations, self-hosted WordPress.
 
 One post category = one novel; posts are chapters. Chapters behind the site's coin paywall
@@ -11,8 +10,7 @@ name prefix. The cover comes from the novel's category page; the site exposes no
 import logging
 import re
 from html import unescape
-from typing import List
-from urllib.parse import quote_plus, urljoin
+from urllib.parse import urljoin
 
 from lncrawl.models import Chapter, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -20,7 +18,7 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 logger = logging.getLogger(__name__)
 
 # Coin-paywall prompt that replaces the text of a locked chapter.
-_LOCKED = re.compile(r"Please Login to Buy Points", re.I)
+_LOCKED = re.compile(r"Please Login to Buy Points", re.IGNORECASE)
 # A locked post's whole text is the prompt; a longer text is a real chapter that quotes it.
 _LOCKED_MAX = 300
 
@@ -63,9 +61,9 @@ class NirvanaTalesCrawler(WPCategoryTemplate):
         self.volumes = [Volume(id=1)]
         self.parse_novel_extras(cat)
 
-    def _category_posts(self, cat: dict) -> List[dict]:
+    def _category_posts(self, cat: dict) -> list[dict]:
         """Every post of the category, oldest first, with the body in the list call."""
-        posts: List[dict] = []
+        posts: list[dict] = []
         for page in range(1, 51):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
@@ -102,6 +100,6 @@ def _strip_novel_prefix(title: str, novel: str) -> str:
     if not novel:
         return title
     rest = re.sub(
-        rf"^\s*{re.escape(novel)}\s*[-–—:|]*\s*", "", title, flags=re.I
+        rf"^\s*{re.escape(novel)}\s*[-–—:|]*\s*", "", title, flags=re.IGNORECASE
     ).strip()
     return rest or title

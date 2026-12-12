@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """decodednovels.ca (Decoded Novels) — human English translations of Korean web novels.
 
 WordPress site. Each novel has a metadata page under ``/novels/<slug>/``
@@ -15,7 +14,6 @@ counted; no such post was seen on the sampled novels.
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -33,16 +31,18 @@ _LABEL_RE = re.compile(
 )
 # A lock notice opens the (short) body of a locked post. Anchored at the start,
 # so ordinary prose such as "...was locked in her room" does not match.
-_LOCK_RE = re.compile(r"^\W*(locked|patreon|members? only|premium)\b", re.I)
+_LOCK_RE = re.compile(r"^\W*(locked|patreon|members? only|premium)\b", re.IGNORECASE)
 _PER_PAGE = 100
 _MAX_PAGES = 20  # 2000 posts; the largest novel here has 340
 _CATEGORY_LOOKUPS = 3  # chapter slugs tried to find the novel's category
 # Story-page furniture that is not text: chapter dropdown, collapsible chapter
 # list, separator rule.
 _NAV_CSS = "select, hr, .collapsible-container"
-_NAV_TEXT_RE = re.compile(r"^\W*(previous\b.*\bnext|toc|table of contents)\W*$", re.I)
+_NAV_TEXT_RE = re.compile(
+    r"^\W*(previous\b.*\bnext|toc|table of contents)\W*$", re.IGNORECASE
+)
 _CHAPTER_LIST_RE = re.compile(
-    r"^\W*chapter lists?\b", re.I
+    r"^\W*chapter lists?\b", re.IGNORECASE
 )  # label of the chapter-list block
 
 
@@ -58,15 +58,15 @@ class DecodedNovelsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._bodies: Dict[
+        self._bodies: dict[
             int, str
         ] = {}  # rendered post content kept from the novel listing
 
     # -- catalog ------------------------------------------------------- #
 
-    def _listing(self) -> List[SearchResult]:
+    def _listing(self) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels/")
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = self.absolute_url(a["href"]).split("#")[0]
@@ -89,14 +89,14 @@ class DecodedNovelsCrawler(Crawler):
                 return r.title
         return ""
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         # The site has no novel search; filter the (small) novel listing by title.
         words = [w for w in re.split(r"\s+", query.lower()) if w]
         return [r for r in self._listing() if all(w in r.title.lower() for w in words)][
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._listing()[offset : offset + limit]
 
     # -- helpers ------------------------------------------------------- #
@@ -104,16 +104,16 @@ class DecodedNovelsCrawler(Crawler):
     def _get_json_list(self, path: str) -> list:
         return self.get_json(f"{self.home_url}wp-json/wp/v2/{path}")
 
-    def _category_id_from_page(self, content: BeautifulSoup) -> Optional[int]:
+    def _category_id_from_page(self, content: BeautifulSoup) -> int | None:
         # Only links inside the novel's own content: the page chrome links to other novels.
-        slugs: List[str] = []
+        slugs: list[str] = []
         for a in content.select("a[href]"):
             m = _POST_LINK_RE.search(a["href"])
             if m and m.group(1) not in slugs:
                 slugs.append(m.group(1))
                 if len(slugs) == _CATEGORY_LOOKUPS:
                     break
-        found: List[List[int]] = []
+        found: list[list[int]] = []
         for slug in slugs:
             posts = self._get_json_list(
                 f"posts?slug={quote_plus(slug)}&_fields=categories"
@@ -130,8 +130,8 @@ class DecodedNovelsCrawler(Crawler):
                 return c
         return None
 
-    def _fetch_posts(self, category_id: int) -> List[dict]:
-        posts: List[dict] = []
+    def _fetch_posts(self, category_id: int) -> list[dict]:
+        posts: list[dict] = []
         page = 1
         while page <= _MAX_PAGES:
             try:
@@ -159,7 +159,7 @@ class DecodedNovelsCrawler(Crawler):
         return posts
 
     @staticmethod
-    def _labels(lines: List[str]) -> dict:
+    def _labels(lines: list[str]) -> dict:
         """Map 'Label: value' lines (and 'Label:' followed by value) to values."""
         out = {}
         for i, line in enumerate(lines):

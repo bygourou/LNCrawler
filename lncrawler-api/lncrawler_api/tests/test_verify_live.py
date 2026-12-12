@@ -25,9 +25,8 @@ from pathlib import Path
 from unittest import mock
 
 from django.core.management import call_command
-
-from PIL import Image
 from django.test import SimpleTestCase
+from PIL import Image
 
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 from ..verify import VerifyError, verify_live
@@ -35,7 +34,7 @@ from ..verify import sources as verify_sources
 from ..verify.checks import FAIL, INFO, NA, PASS, Cover, browse, cover, search
 
 ensure_crawler_on_path()
-from lncrawl.core.crawler import Crawler  # noqa: E402
+from lncrawl.core.crawler import Crawler
 
 DATA = Path(__file__).with_name("data")
 

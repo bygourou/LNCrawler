@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Ranobe-Novels (ranobe-novels.ru) - Russian fan translations, mostly by
 GoblinTeam and similar teams (credited in titles and tags). WordPress theme:
 novel pages are server-rendered, chapter lists come from a theme AJAX endpoint,
@@ -7,6 +6,7 @@ and search uses a theme JSON endpoint. Bodies are free without login."""
 import logging
 
 from bs4 import Tag
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import NovelStatus, SearchResult
 

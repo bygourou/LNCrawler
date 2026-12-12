@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DarNan Translations (gratuit-4049025.webador.com). Webador (JouwWeb) static site, human English.
 
 Novel index: /on-going-novels and /finished-novels (the index also gives the status). Novel page: metadata
@@ -30,7 +29,7 @@ META_STOP = (
     r"(?:Alternative|\d+\s+chapters|Original novel|Genre|Translation|Description)"
 )
 # Site-wide notice printed under the chapter list of the novel page and in chapter bodies.
-BOILERPLATE_RE = re.compile(r"^Even chapters are available", re.I)
+BOILERPLATE_RE = re.compile(r"^Even chapters are available", re.IGNORECASE)
 # Genre words on the page run together with spaces, so they are matched from a known list (longest first).
 GENRES = (
     "Shounen Ai",
@@ -56,7 +55,9 @@ GENRES = (
     "Wuxia",
     "Xuanhuan",
 )
-GENRE_RE = re.compile(r"\b(" + "|".join(re.escape(g) for g in GENRES) + r")\b", re.I)
+GENRE_RE = re.compile(
+    r"\b(" + "|".join(re.escape(g) for g in GENRES) + r")\b", re.IGNORECASE
+)
 
 
 class DarNanCrawler(Crawler):
@@ -121,7 +122,7 @@ class DarNanCrawler(Crawler):
                 t.strip() for t in m.group(1).split(",") if t.strip()
             ]
         self.translators = ["DarNan Translations"]
-        m = re.search(rf"Genre\s*:\s*(.+?)\s+Description", text)
+        m = re.search(r"Genre\s*:\s*(.+?)\s+Description", text)
         genre = m.group(1).strip() if m else ""
         seen = []
         for g in GENRE_RE.findall(genre):

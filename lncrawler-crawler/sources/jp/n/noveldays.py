@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """NOVEL DAYS (noveldays.com) — Kodansha's Japanese web-novel platform.
 
 ``noveldays.com`` 301-redirects to the canonical ``novel.daysneo.com``. Work
@@ -9,7 +8,6 @@ browser needed.
 """
 
 import logging
-from typing import Dict, List
 
 from bs4 import Tag
 
@@ -37,9 +35,9 @@ class NovelDaysCrawler(Crawler):
     language = "ja"
 
     @staticmethod
-    def _info_map(soup) -> Dict[str, str]:
+    def _info_map(soup) -> dict[str, str]:
         """Flatten the ``<dl class="dl03"><dt>label</dt><dd>value</dd>`` rows."""
-        info: Dict[str, str] = {}
+        info: dict[str, str] = {}
         for dl in soup.select("dl.dl03"):
             dt = dl.find("dt")
             dd = dl.find("dd")
@@ -63,7 +61,7 @@ class NovelDaysCrawler(Crawler):
         elif cover.get("src"):
             self.novel_cover = self.absolute_url(cover["src"])
 
-        authors: List[str] = []
+        authors: list[str] = []
         seen = set()
         for a in soup.select("div.dspFbx.cover.top div.author a"):
             name = a.get_text(" ", strip=True)

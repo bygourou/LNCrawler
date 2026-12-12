@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """en.skyworldtl.com — Blogger, English, human translations (translator's notes).
 
 - Catalog: the blog's label list (each novel is a label named after its
@@ -14,7 +13,6 @@
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import BeautifulSoup
 
@@ -48,11 +46,11 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
                 r"VIP membership ad-free",
             }
         )
-        self._library: Optional[List[dict]] = None
+        self._library: list[dict] | None = None
 
     # -- catalog ------------------------------------------------------- #
 
-    def _library_entries(self) -> List[dict]:
+    def _library_entries(self) -> list[dict]:
         if self._library is None:
             try:
                 data = self.get_json(f"{self.home_url}series/api/library")
@@ -66,7 +64,7 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
             )
         return self._library
 
-    def _library_for(self, label: str) -> Optional[dict]:
+    def _library_for(self, label: str) -> dict | None:
         target = _norm(label)
         if not target:
             return None
@@ -101,7 +99,9 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
         super().read_novel_info()
         title = self.novel_title
         prefix = (
-            re.compile(rf"^{re.escape(title)}\s*[-–:,]?\s*", re.I) if title else None
+            re.compile(rf"^{re.escape(title)}\s*[-–:,]?\s*", re.IGNORECASE)
+            if title
+            else None
         )
         if prefix:
             for chapter in self.chapters:

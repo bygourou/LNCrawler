@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """quillofchaos.com (Quill of Chaos) — English translations, Blogger.
 
 One label = one novel ("ATPCN - Chapter N"). Catalog, novel page and chapter
@@ -21,9 +20,9 @@ from lncrawl.templates.blogger import BloggerKofiTemplate
 logger = logging.getLogger(__name__)
 
 #: explicit-content wording in a novel's title or synopsis
-_ADULT_RE = re.compile(r"erotic|lewd|smut|nsfw|r-?18", re.I)
+_ADULT_RE = re.compile(r"erotic|lewd|smut|nsfw|r-?18", re.IGNORECASE)
 #: the early-access line of a locked post (not "all the chapters", which is free)
-_GATE_RE = re.compile(r"instant access to all chapters\b", re.I)
+_GATE_RE = re.compile(r"instant access to all chapters\b", re.IGNORECASE)
 
 
 class QuillOfChaosCrawler(BloggerKofiTemplate):

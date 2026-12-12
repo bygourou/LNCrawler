@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Puzha.com (Malayalam) - original web fiction in the magazine's novel section.
 
 WordPress with the REST API open. Each instalment of a serial is an ordinary
@@ -12,7 +11,6 @@ several were posted out of order. Posts that repeat an instalment are dropped.
 import html
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -92,8 +90,8 @@ _VOWELS = "അആഇഈഉഊഋഎഏഐഒഓഔ"
 _SKELETON_DROP = re.compile(r"[ംഃയാ-ൄെ-ൈൊ-്ൗ\s]")
 
 
-def _build_number_words() -> Dict[str, int]:
-    table: Dict[str, int] = {}
+def _build_number_words() -> dict[str, int]:
+    table: dict[str, int] = {}
 
     def add(words, number: int) -> None:
         for word in words:
@@ -193,14 +191,14 @@ def _slug_stem(slug: str) -> str:
     return re.sub(r"([_-]last|[_-]?[0-9]+)$", "", unquote(slug or ""))
 
 
-def _series_keys(posts: List[Dict]) -> Dict[int, str]:
+def _series_keys(posts: list[dict]) -> dict[int, str]:
     """Serial key per post id.
 
     A post whose title carries no serial name (a bare number, or text in a
     legacy font) joins the one serial whose posts share its slug stem.
     """
     keys = {post["id"]: _series_key(post["title"]["rendered"]) for post in posts}
-    stems: Dict[str, set] = {}
+    stems: dict[str, set] = {}
     for post in posts:
         if _has_name(keys[post["id"]]):
             stems.setdefault(_slug_stem(post["slug"]), set()).add(keys[post["id"]])
@@ -212,9 +210,9 @@ def _series_keys(posts: List[Dict]) -> Dict[int, str]:
     return keys
 
 
-def _group(posts: List[Dict]) -> Dict[str, List[Dict]]:
+def _group(posts: list[dict]) -> dict[str, list[dict]]:
     keys = _series_keys(posts)
-    groups: Dict[str, List[Dict]] = {}
+    groups: dict[str, list[dict]] = {}
     for post in posts:
         groups.setdefault(keys[post["id"]], []).append(post)
     return groups
@@ -229,7 +227,7 @@ def _skeleton(text: str) -> str:
     return _SKELETON_DROP.sub("", _norm_word(text))
 
 
-def _body_words(text: str) -> List[str]:
+def _body_words(text: str) -> list[str]:
     """Normalised words of a title or key, without the part labels."""
     words = [_norm_word(w) for w in re.split(r"[\s\-–—:|,]+", text)]
     return [w for w in words if w and w not in _LABEL_WORDS]
@@ -240,7 +238,7 @@ _NUMBER_STEMS_NORM = tuple(_norm_word(stem) for stem in _NUMBER_STEMS)
 _NUMBER_WORDS = _build_number_words()
 
 
-def _title_number(text: str) -> Optional[int]:
+def _title_number(text: str) -> int | None:
     """Instalment number, when the title is nothing but a number.
 
     "അധ്യായം മുപ്പത്തി രണ്ട്", "ഭാഗം 2" and "അധ്യായം – 46" count. A title such as
@@ -266,7 +264,7 @@ def _chapter_title(rendered: str, series: str) -> str:
     return title
 
 
-def _instalment_order(posts: List[Dict], series: str) -> List[Dict]:
+def _instalment_order(posts: list[dict], series: str) -> list[dict]:
     """One post per instalment, in reading order.
 
     The number comes from the title when the title is only a number, else from
@@ -286,8 +284,8 @@ def _instalment_order(posts: List[Dict], series: str) -> List[Dict]:
     numbered = [n for n, last, _, _ in entries if n is not None and not last]
     final = max(numbered) if numbered else None
 
-    chosen: Dict[int, Tuple] = {}
-    unnumbered: List[Dict] = []
+    chosen: dict[int, tuple] = {}
+    unnumbered: list[dict] = []
     for number, is_last, slug, post in entries:
         if number is None and is_last:
             number = final
@@ -348,14 +346,14 @@ class PuzhaCrawler(Crawler):
     def _slug_from_url(url: str) -> str:
         return unquote(urlparse(url or "").path.strip("/").rsplit("/", 1)[-1])
 
-    def _novel_posts(self) -> List[Dict]:
+    def _novel_posts(self) -> list[dict]:
         """Every novel-section instalment (cached per instance).
 
         Paged by id: several posts share one publish second, and paging by date
         drops or repeats posts between pages.
         """
         if getattr(self, "_novel_cache", None) is None:
-            posts: List[Dict] = []
+            posts: list[dict] = []
             for page in range(1, 21):
                 try:
                     batch = self._api(
@@ -380,7 +378,7 @@ class PuzhaCrawler(Crawler):
             self._novel_cache = posts
         return self._novel_cache
 
-    def _genres(self, ids: List[int]) -> List[str]:
+    def _genres(self, ids: list[int]) -> list[str]:
         if not ids:
             return []
         try:
@@ -392,7 +390,7 @@ class PuzhaCrawler(Crawler):
             )
         except Exception:
             return []
-        names: List[str] = []
+        names: list[str] = []
         for term in terms:
             name = _clean(term.get("name", ""))
             if (
@@ -403,7 +401,7 @@ class PuzhaCrawler(Crawler):
                 names.append(name)
         return names
 
-    def _cover(self, post: Dict) -> Optional[str]:
+    def _cover(self, post: dict) -> str | None:
         media_id = post.get("featured_media")
         if not media_id:
             return None
@@ -428,7 +426,7 @@ class PuzhaCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _novels(self) -> List[Dict]:
+    def _novels(self) -> list[dict]:
         """Serial groups with at least two instalments, in site order."""
         groups = _group(self._novel_posts())
         return [
@@ -437,11 +435,11 @@ class PuzhaCrawler(Crawler):
             if len(posts) >= 2 and _has_name(key)
         ]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         needle = _clean(query).lower()
         if not needle:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for novel in self._novels():
             if needle not in novel["title"].lower():
                 continue
@@ -456,7 +454,7 @@ class PuzhaCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = [
             SearchResult(title=novel["title"], url=novel["posts"][0]["link"], info=None)
             for novel in self._novels()

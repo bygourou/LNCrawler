@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """精品小说网 (jpxs123.cc / jpxs123.top) — Chinese original web novels, static HTML, GBK.
 
 - Chapter URLs: /<category>/<book_id>/<n>.html, whole table of contents on the book page.

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """hiohbye.wordpress.com: personal fan-translation blog on WordPress.com.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category with at least

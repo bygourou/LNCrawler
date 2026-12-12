@@ -1,6 +1,5 @@
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -85,7 +84,7 @@ def _strip_watermarks(html: str, title: str) -> str:
     return "".join(str(p) for i, p in enumerate(paras) if i not in drop)
 
 
-def _unique(values) -> List[str]:
+def _unique(values) -> list[str]:
     return list(dict.fromkeys(v for v in values if v))
 
 
@@ -180,16 +179,16 @@ class Kolnovel(MangaStreamTemplate):
             raise LNException("No novel title")
         return _clean(title.get_text(" ", strip=True))
 
-    def parse_cover(self, soup: BeautifulSoup) -> Optional[str]:
+    def parse_cover(self, soup: BeautifulSoup) -> str | None:
         return self.image_url(soup.select_one(".kol-series-editorial__cover img"))
 
-    def parse_authors(self, soup: BeautifulSoup) -> List[str]:
+    def parse_authors(self, soup: BeautifulSoup) -> list[str]:
         return _unique(
             _clean(a.get_text(" ", strip=True))
             for a in soup.select(".kol-series-editorial__byline a[href*='/writer/']")
         )
 
-    def parse_genres(self, soup: BeautifulSoup) -> List[str]:
+    def parse_genres(self, soup: BeautifulSoup) -> list[str]:
         # The "النوع" facts (web novel, korean...) are type labels, not genres.
         return _unique(
             _clean(a.get_text(" ", strip=True))
@@ -203,7 +202,7 @@ class Kolnovel(MangaStreamTemplate):
         )
         return self.cleaner.extract_contents(prose) if prose else ""
 
-    def parse_alternative_titles(self, soup: BeautifulSoup) -> List[str]:
+    def parse_alternative_titles(self, soup: BeautifulSoup) -> list[str]:
         alt = soup.select_one(".kol-series-editorial__alt-title")
         if not alt:
             return []
@@ -216,10 +215,10 @@ class Kolnovel(MangaStreamTemplate):
         label = _clean(value.get_text(" ", strip=True)) if value else ""
         return STATUSES.get(label, NovelStatus.unknown)
 
-    def fetch_chapter_rows(self) -> List[Tag]:
+    def fetch_chapter_rows(self) -> list[Tag]:
         """Every chapter row of the table, oldest first, without duplicates."""
         base = self.novel_url.split("?")[0].rstrip("/") + "/"
-        rows: List[Tag] = []
+        rows: list[Tag] = []
         seen = set()
         for page in range(1, CHAPTER_PAGE_LIMIT + 1):
             soup = self.get_soup(f"{base}?chapter_order=oldest&chapter_page={page}")
@@ -244,9 +243,9 @@ class Kolnovel(MangaStreamTemplate):
             )
         return rows
 
-    def parse_chapter_rows(self, rows: List[Tag]) -> Tuple[List[Volume], List[Chapter]]:
-        volumes: List[Volume] = []
-        chapters: List[Chapter] = []
+    def parse_chapter_rows(self, rows: list[Tag]) -> tuple[list[Volume], list[Chapter]]:
+        volumes: list[Volume] = []
+        chapters: list[Chapter] = []
         current_label = None
         for li in rows:
             label = self.parse_volume_label(li)
@@ -265,7 +264,7 @@ class Kolnovel(MangaStreamTemplate):
             )
         return volumes, chapters
 
-    def parse_volume_label(self, li: Tag) -> Optional[str]:
+    def parse_volume_label(self, li: Tag) -> str | None:
         tag = li.select_one(".kol-series-chapter__volume")
         label = _clean(tag.get_text(" ", strip=True)) if tag else ""
         return None if label in NO_VOLUME_LABELS else label

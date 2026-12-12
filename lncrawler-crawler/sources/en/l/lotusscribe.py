@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lotusscribe.com — Next.js pages router (``__NEXT_DATA__``), human translations.
 
 Routes (all server-rendered, no API):
@@ -18,9 +17,8 @@ homepage list, since no search route was found on the site.
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html import escape
-from typing import List
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -32,7 +30,7 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 _SEARCH_LIMIT = 20
-_NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+_NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.DOTALL)
 _NOVEL_SLUG = re.compile(r"/novel/([^/?#]+)")
 
 
@@ -63,12 +61,12 @@ def _is_future(value, now: datetime) -> bool:
     except ValueError:
         return False
     if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
+        when = when.replace(tzinfo=UTC)
     return when > now
 
 
-def _unique(values) -> List[str]:
-    out: List[str] = []
+def _unique(values) -> list[str]:
+    out: list[str] = []
     for value in values:
         value = (value or "").strip()
         if value and value not in out:
@@ -100,12 +98,12 @@ class LotusScribeCrawler(Crawler):
                 props = {}
         return html, props
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         _, props = self._fetch(self.home_url)
-        rows: List[dict] = []
+        rows: list[dict] = []
         seen = set()
         for item in props.get("novelInfo") or []:
             slug = item.get("novel_title_slug")
@@ -136,11 +134,11 @@ class LotusScribeCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         needle = (query or "").strip().lower()
         if not needle:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for item in self._catalog():
             haystack = " ".join(
                 str(item.get(key) or "")
@@ -152,7 +150,7 @@ class LotusScribeCrawler(Crawler):
                     break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(item) for item in self._catalog()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
@@ -206,7 +204,7 @@ class LotusScribeCrawler(Crawler):
         if not isinstance(rows, list):
             rows = []
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         paid = future = unlinked = 0
         self.volumes.append(Volume(id=1, title="Volume 1"))
         for row in sorted(rows, key=lambda r: _int(r.get("chapter_no"))):

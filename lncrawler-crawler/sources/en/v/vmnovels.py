@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """vmnovels.com (Vanilla Muse): WordPress, one post category = one novel.
 
 Catalog: the WordPress REST categories, minus the site's non-novel buckets
@@ -13,7 +12,6 @@ lines ('As chosen by Patreon Vote...', 'Bonus Ko-Fi Update!...') are dropped.
 import logging
 import re
 from html import unescape
-from typing import Dict, List
 
 from bs4 import BeautifulSoup
 
@@ -28,59 +26,63 @@ _NON_NOVEL_RE = re.compile(r"(fanfictions?|recaps?|recommendations?|uncategorize
 # Info post: 'Author : ... Genre : ...' near its top; a chapter never has both.
 _INFO_RE = re.compile(r"Author\s*:")
 _GENRE_RE = re.compile(r"Genres?\s*:")
-_TRANSLATION_STATUS_RE = re.compile(r"Translation Status\s*:\s*(\w+)", re.I)
-_ORIGIN_STATUS_RE = re.compile(r"Status in Country of Origin\s*:[^()]*\((\w+)\)", re.I)
+_TRANSLATION_STATUS_RE = re.compile(r"Translation Status\s*:\s*(\w+)", re.IGNORECASE)
+_ORIGIN_STATUS_RE = re.compile(
+    r"Status in Country of Origin\s*:[^()]*\((\w+)\)", re.IGNORECASE
+)
 _AUTHOR_RE = re.compile(
     r"Author\s*:\s*(.+?)\s*(?=Genres?\s*:|Status|Translation|Raws?\s*:|Novel Updates|Patreon|Table of Contents|$)",
-    re.I,
+    re.IGNORECASE,
 )
 _GENRE_VALUE_RE = re.compile(
     r"Genres?\s*:\s*(.+?)\s*(?=Status|Translation|Raws?\s*:|Novel Updates|Patreon|Table of Contents|$)",
-    re.I,
+    re.IGNORECASE,
 )
-_SUMMARY_RE = re.compile(r"Summary\s*(?:\[[^\]]*\])?\s*", re.I)
+_SUMMARY_RE = re.compile(r"Summary\s*(?:\[[^\]]*\])?\s*", re.IGNORECASE)
 # Table-of-contents posts ('<Novel> – Contents') are not chapters.
 _TOC_RE = re.compile(
     r"(\bcontents|\bT\.?O\.?C\.?|characters?(\s+list)?|locations?|glossary|\d+\s*[–-]\s*\d+)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 # Prev | Contents | Next navigation paragraph.
-_NAV_RE = re.compile(r"^(prev|previous)\b.*\b(contents?|next)\b", re.I)
+_NAV_RE = re.compile(r"^(prev|previous)\b.*\b(contents?|next)\b", re.IGNORECASE)
 # Site credit / watermark / promo lines ('Support the translator...', 'As chosen by Patreon
 # Vote...', 'Bonus Ko-Fi Update!...', supporter thank-yous); long blocks are left alone.
 _CREDIT_RE = re.compile(
     r"(vmnovels|support the translator|read this on|reading this anywhere else"
     r"|patreon|ko-?fi|brought to you by)",
-    re.I,
+    re.IGNORECASE,
 )
 # A watermark pasted inside a story paragraph; narrower, so a linked note stays.
 _WATERMARK_RE = re.compile(
     r"(vmnovels|support the translator|read this on|reading this anywhere else|brought to you by)",
-    re.I,
+    re.IGNORECASE,
 )
 _CREDIT_MAX = 400
 # Translator note ('T/N: ...', '[T/N: ...]'): a note, not a site credit.
-_TN_RE = re.compile(r"^\s*\[?\s*t/n\b", re.I)
+_TN_RE = re.compile(r"^\s*\[?\s*t/n\b", re.IGNORECASE)
 # Trailing credits of the info post's Summary section.
 _CREDITS_RE = re.compile(
     r"\s*Translations?\s+(?:in|into|by|are\s+by)\b.*$",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
 
 
 # Patreon tier page: title ends in '– Patreon', or a short price list ('Level A ($80)').
-_PATREON_TITLE_RE = re.compile(r"[–—-]\s*patreon\s*$", re.I)
+_PATREON_TITLE_RE = re.compile(r"[–—-]\s*patreon\s*$", re.IGNORECASE)
 _TIER_RE = re.compile(r"\(\$\d+\)")
-_PATREON_PAGE_RE = re.compile(r"Public Chapters|Back to Information|patreon", re.I)
+_PATREON_PAGE_RE = re.compile(
+    r"Public Chapters|Back to Information|patreon", re.IGNORECASE
+)
 # Supporter shout-out: a paragraph naming patrons, coffees, etc.; name-only lines follow it.
 _SHOUTOUT_RE = re.compile(
     r"\b(patrons?|patreon|supporters?|coffees?|cookies|shout[- ]?outs?|donat\w*|treats?)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _HEADING_RE = re.compile(
     r"^(chapter|ch\.|part|volume|vol\.|book|arc|episode|prologue|epilogue|interlude|extra|bonus"
     r"|next|prev|previous|link|pw|password|t/n)\b|^\[|^\d+(\.\d+)?\s*[–-]",
-    re.I,
+    re.IGNORECASE,
 )
 # 'PW: x', 'Next Chapter: x', 'Q : x': labels, not names.
 _LABEL_RE = re.compile(r"^[A-Za-z][\w’' /]{0,24}:")
@@ -95,9 +97,9 @@ def _is_name_line(text: str) -> bool:
     return bool(re.search(r"[^\W\d_]", text)) or len(text) <= 40
 
 
-def _segments(p) -> List[str]:
+def _segments(p) -> list[str]:
     """Text of each line of a paragraph; a <br> starts a new line."""
-    parts = re.split(r"<br\s*/?>", p.decode_contents(), flags=re.I)
+    parts = re.split(r"<br\s*/?>", p.decode_contents(), flags=re.IGNORECASE)
     texts = [
         " ".join(BeautifulSoup(x, "lxml").get_text(" ", strip=True).split())
         for x in parts
@@ -179,14 +181,14 @@ class VMNovelsCrawler(WPCategoryTemplate):
     # Non-novel buckets are matched by _NON_NOVEL_RE, not by the template's set.
     excluded_categories: set = set()
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         cats = super()._categories(query, pages)
         return [
             c for c in cats if not _NON_NOVEL_RE.fullmatch(c.get("slug", "").lower())
         ]
 
-    def _posts(self, cat: dict) -> List[dict]:
-        posts: List[dict] = []
+    def _posts(self, cat: dict) -> list[dict]:
+        posts: list[dict] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
@@ -219,7 +221,7 @@ class VMNovelsCrawler(WPCategoryTemplate):
     def read_novel_info(self) -> None:
         cat = self.novel_category()
         self.novel_title = unescape(cat["name"]).strip()
-        self._bodies: Dict[str, str] = {}
+        self._bodies: dict[str, str] = {}
         info_found = False
         locked = 0
         seen = set()

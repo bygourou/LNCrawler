@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """blogspot-translatedstories.blogspot.com (A Dreamer's World) — English
 translations of Chinese web novels, Blogger, one label per novel.
 
@@ -14,7 +13,6 @@ whose posts carry the NSFW or SMUT label is marked adult.
 
 import logging
 import re
-from typing import Dict, List, Optional, Set, Tuple
 from urllib.parse import quote, urlparse
 
 from slugify import slugify
@@ -26,52 +24,54 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 logger = logging.getLogger(__name__)
 
 #: a previous/next word, with "chapter" after it when there is one
-_NAV_WORD_RE = re.compile(r"\b(?:previous|next)(?:\s+chapter)?\b", re.I)
+_NAV_WORD_RE = re.compile(r"\b(?:previous|next)(?:\s+chapter)?\b", re.IGNORECASE)
 #: an arrow or angle quote: the mark that makes a bare previous/next word nav
 _ARROW_RE = re.compile(r"[«»‹›←→⇐⇒<>]")
 #: "<<Previous- Next>>" inside a longer text
-_INLINE_RE = re.compile(r"<<\s*previous\W{0,4}next\s*>>", re.I)
+_INLINE_RE = re.compile(r"<<\s*previous\W{0,4}next\s*>>", re.IGNORECASE)
 #: a whole text that is only a separator run ("-----", "_____", "<<<")
 _SEP_RE = re.compile(
     r"[\s\-–—_~|*=]*[-–—_]{3,}[\s\-–—_~|*=]*|[\s<>«»]*[<>«»]{2,}[\s<>«»]*"
 )
 _ADULT_LABELS = {"nsfw", "smut"}
 #: a translator's note label at the start of a paragraph (kept, even when it mentions a patreon)
-_TN_RE = re.compile(r"^\W*(?:t\s*/\s*n|tl\s*note|translator'?s?\s+note)\b", re.I)
+_TN_RE = re.compile(
+    r"^\W*(?:t\s*/\s*n|tl\s*note|translator'?s?\s+note)\b", re.IGNORECASE
+)
 #: a shoutout, patron or donation mention; a short paragraph with one is promo
 _PROMO_TERM = (
     r"\bshout\s*-?\s*outs?\b|\bpatreon\b|\bko-?fi\b|\bkofi\b|\bpaypal\b|\bbuy me a coffee\b"
     r"|\bmember of my\b|\bpatron members?\b|\bthank\w*\b[^.!?\n]{0,80}@"
 )
-_PROMO_RE = re.compile(_PROMO_TERM, re.I)
+_PROMO_RE = re.compile(_PROMO_TERM, re.IGNORECASE)
 #: the sentence holding a promo term, inside a translator's note
 _PROMO_SENT_RE = re.compile(
-    r"[^.!?\n]*(?:" + _PROMO_TERM + r")[^.!?\n]*[.!?]*\s*", re.I
+    r"[^.!?\n]*(?:" + _PROMO_TERM + r")[^.!?\n]*[.!?]*\s*", re.IGNORECASE
 )
 #: a promo paragraph is short; a longer one is story text
 _PROMO_MAX = 300
 #: a status word in a page title or a novel page's first line, to a status
 _STATUS_WORDS = [
-    (re.compile(r"complet", re.I), NovelStatus.completed),
-    (re.compile(r"hiatus", re.I), NovelStatus.hiatus),
-    (re.compile(r"dropped", re.I), NovelStatus.cancelled),
+    (re.compile(r"complet", re.IGNORECASE), NovelStatus.completed),
+    (re.compile(r"hiatus", re.IGNORECASE), NovelStatus.hiatus),
+    (re.compile(r"dropped", re.IGNORECASE), NovelStatus.cancelled),
     # handed over to another group: this site's translation stopped
-    (re.compile(r"continued by", re.I), NovelStatus.cancelled),
-    (re.compile(r"^updat", re.I), NovelStatus.ongoing),
+    (re.compile(r"continued by", re.IGNORECASE), NovelStatus.cancelled),
+    (re.compile(r"^updat", re.IGNORECASE), NovelStatus.ongoing),
 ]
 _BRACKET_RE = re.compile(r"\(([^()]*)\)")
 _NO_VALUE = {"unknown", "n/a", "na", "none", "-"}
 #: "Author: X" on a novel page; the value ends at the next field label
 _AUTHOR_RE = re.compile(
     r"\bAuthors?:\s*(.+?)\s*(?=\b(?:Translators?|Chapters?|Sypnosis|Synopsis|Status|Genres?|Tags?)\b|$)",
-    re.I,
+    re.IGNORECASE,
 )
 #: the synopsis heading on a novel page (the site spells it "Sypnosis")
-_SYNOPSIS_HEAD_RE = re.compile(r"^(?:sypnosis|synopsis|summary)\s*:?$", re.I)
+_SYNOPSIS_HEAD_RE = re.compile(r"^(?:sypnosis|synopsis|summary)\s*:?$", re.IGNORECASE)
 #: what ends the synopsis: the table of contents, a chapter line, or another field
 _SYNOPSIS_END_RE = re.compile(
     r"^(?:\|?\s*table of contents\s*\||chapters?\b|translators?\b|authors?\b|status\b|genres?\b|tags?\b)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -80,7 +80,7 @@ def _is_nav_text(text: str, linked: bool) -> bool:
     word is nav. Plain text is nav only with an arrow beside the word, or with both
     Previous and Next; a bare "Next." or "Previous was better" is prose."""
     t = " ".join(text.split())
-    if re.fullmatch(r"[\W_]*(?:previous|next)\s+chapter[\W_]*", t, re.I):
+    if re.fullmatch(r"[\W_]*(?:previous|next)\s+chapter[\W_]*", t, re.IGNORECASE):
         return True
     words = _NAV_WORD_RE.findall(t)
     if not words or re.sub(r"[\W_]+", "", _NAV_WORD_RE.sub("", t)):
@@ -88,7 +88,7 @@ def _is_nav_text(text: str, linked: bool) -> bool:
     return linked or len(words) >= 2 or bool(_ARROW_RE.search(t))
 
 
-def _status_of(word: str) -> Optional[NovelStatus]:
+def _status_of(word: str) -> NovelStatus | None:
     """The project status of a bracketed word: "On Hiatus" -> hiatus, "Dropped" -> cancelled."""
     word = (word or "").strip()
     for pattern, status in _STATUS_WORDS:
@@ -97,7 +97,7 @@ def _status_of(word: str) -> Optional[NovelStatus]:
     return None
 
 
-def _body_status(body) -> Optional[NovelStatus]:
+def _body_status(body) -> NovelStatus | None:
     """A bracketed status word on the novel page's first lines, e.g. "Title (On Hiatus)"."""
     lines = [
         x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
@@ -163,27 +163,29 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
     base_url = ["https://blogspot-translatedstories.blogspot.com/"]
     language = "en"
     #: content tags and mixed tags, not novels
-    excluded_label_re = re.compile(r"^(?:translation|info|nsfw|smut|original)$", re.I)
+    excluded_label_re = re.compile(
+        r"^(?:translation|info|nsfw|smut|original)$", re.IGNORECASE
+    )
     #: a bracketed status after a page title, then the default cuts
     page_title_cut_re = re.compile(
         r"\s*\([^()]*(?:complet|hiatus|updat|dropped|going|continued)[^()]*\)\s*$"
         r"|\s*[-–—|:~]+\s*(?:table of contents|toc|index|chapter list|chapters)\s*$"
         r"|\s+~\s+.*$",
-        re.I,
+        re.IGNORECASE,
     )
     #: "2|Title" numbered posts are chapters, not a novel-title prefix
     post_title_chapter_re = re.compile(
         r"^\s*\d+\s*\|.*$"
         r"|\s*(?:[-–—:|~]\s*)?\b(?:chapter|chap\.?|ch\.?|episode|ep\.?|part|prologue"
         r"|epilogue|extra|side story|bonus|book|bab|vol(?:ume)?\.?)\b.*$",
-        re.I,
+        re.IGNORECASE,
     )
 
-    def pages(self) -> Dict[str, str]:
+    def pages(self) -> dict[str, str]:
         """Static pages feed (slug.html -> title), titled by the index page where it lists
         them. A page titled "CODE" or "CODE (status)" is also keyed by its label code."""
         index = self._index_titles()
-        pages: Dict[str, str] = {}
+        pages: dict[str, str] = {}
         for s, t in super().pages().items():
             pages[s] = index.get(s) or t
             m = re.match(r"^\s*([^()]+?)\s*(?:\(|$)", t)
@@ -191,12 +193,12 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 pages.setdefault(f"{slugify(m.group(1))}.html", pages[s])
         return pages
 
-    def _index_titles(self) -> Dict[str, str]:
+    def _index_titles(self) -> dict[str, str]:
         """The novel index page's links to novel pages: slug.html -> title."""
         cache = self._cache()
         if "index" not in cache:
             soup = self.get_soup(f"{self.home_url}p/novel-lists.html")
-            titles: Dict[str, str] = {}
+            titles: dict[str, str] = {}
             for a in soup.select("a[href*='/p/']"):
                 slug = a["href"].rsplit("/p/", 1)[-1].split("?")[0].split("#")[0]
                 title = a.get_text(" ", strip=True)
@@ -205,11 +207,11 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
             cache["index"] = titles
         return cache["index"]
 
-    def _label_terms(self, label: str) -> Set[str]:
+    def _label_terms(self, label: str) -> set[str]:
         """Lowercase categories of the label's posts (summary feed, paged)."""
         terms = self._cache().setdefault("terms", {})
         if label not in terms:
-            found: Set[str] = set()
+            found: set[str] = set()
             start = 1
             for _ in range(20):
                 data = self.get_json(
@@ -242,8 +244,8 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
         self._fill_from_novel_page(label)
 
     def novel_page_slug(
-        self, label: str, entries: Optional[List[dict]] = None
-    ) -> Optional[str]:
+        self, label: str, entries: list[dict] | None = None
+    ) -> str | None:
         """The page the template matches from the label's posts; else the novel page whose
         text links to the label's posts (novel pages link their chapters, not the reverse)."""
         slug = super().novel_page_slug(label, entries)
@@ -259,11 +261,11 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
         """The year/month/file part of a post URL (the same for the feed's and a page's link)."""
         return "/".join(urlparse(url).path.rstrip("/").split("/")[-3:])
 
-    def _label_post_keys(self, label: str) -> Set[str]:
+    def _label_post_keys(self, label: str) -> set[str]:
         """Post keys of the label's posts (summary feed, paged)."""
         cache = self._cache().setdefault("post_keys", {})
         if label not in cache:
-            keys: Set[str] = set()
+            keys: set[str] = set()
             start = 1
             for _ in range(20):
                 data = self.get_json(
@@ -283,7 +285,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
             cache[label] = keys
         return cache[label]
 
-    def _page_post_keys(self, slug: str) -> Set[str]:
+    def _page_post_keys(self, slug: str) -> set[str]:
         """Post keys of the post links in a novel page's text."""
         cache = self._cache().setdefault("page_keys", {})
         if slug not in cache:
@@ -293,11 +295,11 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
             cache[slug] = {k for k in keys if re.fullmatch(r"\d{4}/\d{2}/.+", k)}
         return cache[slug]
 
-    def _page_of_label(self, label: str) -> Optional[str]:
+    def _page_of_label(self, label: str) -> str | None:
         """The static page whose text links to the most of the label's posts; failing that,
         the page whose title carries the label's code ("DUAARM (Complete in Novel Updates)")."""
         posts = self._label_post_keys(label)
-        best: Tuple[int, Optional[str]] = (0, None)
+        best: tuple[int, str | None] = (0, None)
         if posts:
             for slug in super().pages():
                 if self.excluded_page_re.search(slug[:-5]):

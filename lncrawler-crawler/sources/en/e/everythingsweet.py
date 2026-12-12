@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """everythingsweet.me (Everything Sweet): drama blog with Blogger novel series.
 
 Novels are the series labels on the posts filed under the blog's novel category
@@ -11,7 +10,6 @@ tail are dropped.
 """
 
 import re
-from typing import Dict, List, Set
 from urllib.parse import quote
 
 from lncrawl.core import body_migrations
@@ -22,7 +20,7 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 _CREDIT_RE = re.compile(
     r"^(?:image(?:\s+(?:source|taken from))?|pic(?:ture)?\s+credit|photo\s+credit|credit)\s*:"
     r"|^https?://\S*(?:deviantart|photobucket|pinterest|tumblr)\.\S+$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -33,12 +31,12 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
     excluded_label_re = re.compile(
         r"^(?:chinese novels|translations|dramaqueen.*|fan ?fiction|it.?s okay.*|its okay.*"
         r"|古代.*|ancient|仙侠.*|xian xia)$",
-        re.I,
+        re.IGNORECASE,
     )
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         # label -> ids of the category posts that carry it
-        by_label: Dict[str, Set[str]] = {}
+        by_label: dict[str, set[str]] = {}
         for cat in self.novel_category_labels:
             data = self.get_json(
                 f"{self.home_url}feeds/posts/default/-/{quote(cat, safe='')}?alt=json&max-results=150"
@@ -50,7 +48,7 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
                     if term and not self.excluded_label_re.search(term):
                         by_label.setdefault(term, set()).add(post_id)
         # Merge labels that share posts into one group (one novel).
-        groups: List[tuple] = [({t}, set(ids)) for t, ids in by_label.items()]
+        groups: list[tuple] = [({t}, set(ids)) for t, ids in by_label.items()]
         merged_any = True
         while merged_any:
             merged_any = False

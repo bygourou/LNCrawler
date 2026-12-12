@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """pasteltales.com (Pastel Tales) — English translations of romance web novels, many 18+.
 
 Madara theme with a translation-group layer (``MadaraTLTemplate``). Novels are
@@ -28,7 +27,6 @@ dropped from the tags.
 
 import logging
 import re
-from typing import List
 
 from bs4 import BeautifulSoup, Tag
 
@@ -39,15 +37,16 @@ logger = logging.getLogger(__name__)
 
 # Type labels shown as genre/tag chips, not real tags.
 _TYPE_LABEL = re.compile(
-    r"^(free to read|web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$", re.I
+    r"^(free to read|web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$",
+    re.IGNORECASE,
 )
 # Age ratings shown as a genre chip ("R19", "R18", "18+"); they set is_adult instead.
-_RATING = re.compile(r"^(r-?1[89]|18\+)$", re.I)
+_RATING = re.compile(r"^(r-?1[89]|18\+)$", re.IGNORECASE)
 # Support promo paragraphs (scoped flags so the pattern can join the cleaner's regex).
 _PROMO_TEXT = r"(?i:\bko-?fi\b|support (?:me|us) on (?:patreon|ko-?fi)|buy me a coffee)"
-_PLACEHOLDER_RE = re.compile(r"dflazy|^data:|placeholder|no-?image", re.I)
+_PLACEHOLDER_RE = re.compile(r"dflazy|^data:|placeholder|no-?image", re.IGNORECASE)
 # WordPress prefixes the title of a password-protected post with "Protected: ".
-_PROTECTED = re.compile(r"^protected:\s*", re.I)
+_PROTECTED = re.compile(r"^protected:\s*", re.IGNORECASE)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -134,9 +133,9 @@ class PasteltalesCrawler(MadaraTLTemplate):
 
     # -- discovery ----------------------------------------------------- #
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         wanted = offset + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, self._max_pages + 1):
             if len(results) >= wanted:
@@ -158,7 +157,7 @@ class PasteltalesCrawler(MadaraTLTemplate):
             results.extend(fresh)
         return results[offset:wanted]
 
-    def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".post-title h3 a, .post-title h2 a, .post-title a")

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """TuuhMN (tuuh.mn) - Mongolian original fiction platform, static HTML.
 
 Each story lives at /p/<id> and is a single short-story piece (genre shown as

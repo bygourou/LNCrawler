@@ -9,10 +9,9 @@ import os
 from pathlib import Path
 from unittest import mock
 
-
 from ..models import ExternalSource, Job, Novel, NovelAlias, NovelFromSource
-from ..services.downloader_helpers import choose_crawl_output_path
 from ..services import novel_naming
+from ..services.downloader_helpers import choose_crawl_output_path
 from ..services.novel_naming import create_free_novel_folder, sync_novel_naming
 from ..services.novel_operations import FileJournal
 from ..utils.lncrawler_paths import novel_folder_name

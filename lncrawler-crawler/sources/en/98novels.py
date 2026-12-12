@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """98Novels (98novels.com) — English translations on Fictioneer.
 
 The site answers curl_cffi with an hcdn passive JS challenge (403 "Checking
@@ -40,7 +39,7 @@ _KNOWN_LABELS = {
 }
 _LABEL = re.compile(r"^\s*([A-Za-z][A-Za-z ]{0,30}?)\s*[:：]\s*(.*)$")
 _BOILERPLATE = re.compile(
-    r"ko-?fi|patreon|support me|^novel updates$|^\(\d+\s*ch|^summary:?$", re.I
+    r"ko-?fi|patreon|support me|^novel updates$|^\(\d+\s*ch|^summary:?$", re.IGNORECASE
 )
 _BLANK = re.compile(r"^[\s\-–—]*$")
 

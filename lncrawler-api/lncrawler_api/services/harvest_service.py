@@ -22,7 +22,6 @@ import time
 from django.conf import settings
 from django.db.models import Max
 from django.utils import timezone
-
 from loop_backoff import Backoff
 
 from ..utils.lncrawler_paths import job_host, normalize_source_name

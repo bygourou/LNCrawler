@@ -13,9 +13,10 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from bs4 import BeautifulSoup  # noqa: E402
-from lncrawl.core import downloader  # noqa: E402
-from lncrawl.models import Chapter, Volume  # noqa: E402
+from bs4 import BeautifulSoup
+
+from lncrawl.core import downloader
+from lncrawl.models import Chapter, Volume
 
 VOL1_URL = "https://img.example/vol1.jpg"
 VOL2_URL = "https://img.example/vol2.jpg"

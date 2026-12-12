@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """jcgtranslations.blogspot.com: Blogger translation blog, built on BloggerLabelTemplate.
 
 Labels are opaque codes (one per novel). A label counts as a novel when its posts
@@ -17,26 +16,26 @@ from lncrawl.models import Chapter
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 # A sponsor promo line or clause: Ko-fi, Patreon or a Discord invite.
-_PROMO_RE = re.compile(r"ko-?fi|\bkofi\b|patreon\.com|discord\.gg", re.I)
+_PROMO_RE = re.compile(r"ko-?fi|\bkofi\b|patreon\.com|discord\.gg", re.IGNORECASE)
 # A sponsor sentence inside a note: also covers the paid-chapter and donation wording.
 _SPONSOR_SENTENCE_RE = re.compile(
     r"ko-?fi|\bkofi\b|patreon|discord\.gg|\badvanced (?:bulk )?chapters?\b|\bdonations?\b"
     r"|^\s*(?:thanks|thank you)[.!~]*\s*$|thank (?:you|s) (?:for|so much for) (?:reading|your support)"
     r"|i appreciate the support|^hi (?:guys|everyone)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # The note's label ("Note :", "T/N :"), kept in front of the remaining note text.
-_NOTE_LABEL_RE = re.compile(r"^((?:t/n|tl note|notes?|tln)\s*:\s*)", re.I)
+_NOTE_LABEL_RE = re.compile(r"^((?:t/n|tl note|notes?|tln)\s*:\s*)", re.IGNORECASE)
 # The promo part of a note that also says something else: ", thanks to X's support on Ko-Fi".
 _PROMO_PART_RE = re.compile(
     r"[,\s]*(?:thanks?(?:\s+to)?|thank you|big thanks to|courtesy of|dedicating this chapter)"
     r"[^,.;!?…]*?(?:ko-?fi|kofi|patreon|discord\.gg)(?:\s*(?:page|donation|support))?[.!?…]?",
-    re.I,
+    re.IGNORECASE,
 )
 # The promo stub a cleaned note can start with ("Early chapter release,").
 _STUB_RE = re.compile(
     r"^(?:(?:early|extra|bonus|advanced)\s+(?:chapter\s+)?release[s]?)\b\s*(?:[,!.;:]\s*)?",
-    re.I,
+    re.IGNORECASE,
 )
 # Leading kaomoji left in front of the first sentence a promo removal exposed.
 _DECOR_RE = re.compile(r"^[^A-Za-z\u4e00-\u9fff]*")

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """amarytranslations.blogspot.com (Amary Translations): English web novels, Blogger.
 
 One label = one novel ("Title - Chapter N"). The catalog is the label list
@@ -10,7 +9,6 @@ Cover, genres, status and synopsis come from the novel's static index page.
 
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 
 from lncrawl.core import body_migrations
 from lncrawl.models import NovelStatus
@@ -27,7 +25,7 @@ _STATUS = {
     "hiatus": NovelStatus.hiatus,
 }
 # Static page feed, cached per host: [(page url, normalised page title)]
-_PAGES: Dict[str, List[Tuple[str, str]]] = {}
+_PAGES: dict[str, list[tuple[str, str]]] = {}
 # A page title is cut at its first separator: "Isekai Domination Can Wait. First, I Need..."
 # names the novel "Isekai Domination Can Wait".
 _TITLE_HEAD_RE = re.compile(r"\s*[.:~|]\s*")
@@ -43,10 +41,10 @@ def _slug(text: str) -> str:
 
 def _page_tail(link: str) -> str:
     """The page slug of a /p/ link, without its .html suffix."""
-    return re.sub(r"\.html?$", "", link.rsplit("/p/", 1)[-1], flags=re.I)
+    return re.sub(r"\.html?$", "", link.rsplit("/p/", 1)[-1], flags=re.IGNORECASE)
 
 
-def _index_link(crawler, label: str) -> Optional[str]:
+def _index_link(crawler, label: str) -> str | None:
     """Novel index page of a label: the page with that exact slug, else the page whose
     title, cut at its first separator, is the label.
 
@@ -90,16 +88,16 @@ _SUPPORT_RE = re.compile(
     r"(?=.*\b(?:support (?:us|me)|supporting us|join (?:us|me|my|our|to|for)|become an?|subscribe|tip me|early access|supporters?)\b)"
     r"|^(?:patreon|ko-fi)$"
     r"|^(?:https?://)?(?:www\.)?(?:patreon\.com|ko-fi\.com)/\S*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
-def _lines(soup) -> List[str]:
+def _lines(soup) -> list[str]:
     post = soup.select_one("div.post-body") or soup
     return [x.strip() for x in post.get_text("\n", strip=True).split("\n") if x.strip()]
 
 
-def _value(lines: List[str], label: str) -> str:
+def _value(lines: list[str], label: str) -> str:
     """Value of a "Label:" field, whether it sits on the same line or the next one."""
     for i, line in enumerate(lines):
         if line == label and i + 1 < len(lines):

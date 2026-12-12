@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """czbooks.net (小說狂人) - Taiwan Chinese web novel library.
 
 Server-rendered HTML (no public JSON API). Works through the default
@@ -11,7 +10,6 @@ curl_cffi Chrome impersonation of Scraper; plain curl gets HTTP 403.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -32,7 +30,7 @@ class CzbooksCrawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def _novel_results(self, soup) -> List[SearchResult]:
+    def _novel_results(self, soup) -> list[SearchResult]:
         results = []
         for a in soup.select(".novel-item-cover-wrapper > a[href]"):
             url = self.absolute_url(str(a["href"]))
@@ -61,8 +59,8 @@ class CzbooksCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def search_novel(self, query: str) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         encoded = quote(query, safe="")
         for page in range(1, _MAX_SEARCH_PAGES + 1):
@@ -79,8 +77,8 @@ class CzbooksCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= _MAX_BROWSE_PAGES:

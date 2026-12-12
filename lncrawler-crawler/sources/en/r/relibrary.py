@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
+from collections.abc import Generator
 from html import unescape
-from typing import Generator, List, Optional, Union
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -43,7 +42,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             }
         )
 
-    def _search_cover(self, item: dict) -> Optional[str]:
+    def _search_cover(self, item: dict) -> str | None:
         page = BeautifulSoup(
             item.get("content", {}).get("rendered") or "", "html.parser"
         )
@@ -52,7 +51,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             return None
         return self.image_url(tag)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         params = {"search": query, "parent": 30, "per_page": 50}
         data = self.get_json(f"{self.home_url}wp-json/wp/v2/pages?{urlencode(params)}")
         return [
@@ -65,7 +64,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             if isinstance(item, dict) and item.get("link")
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}translations/most-popular/")
         results = [
             SearchResult(
@@ -130,7 +129,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         src = tag.get("data-src") or tag.get("src")
         return self.absolute_url(src)
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         for row in soup.select(".entry-content table tr"):
             cells = row.find_all("td")
             if len(cells) >= 2 and "Author" in cells[0].get_text():
@@ -139,18 +138,16 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
                 if name:
                     yield name
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         for a in soup.select(".entry-content a[href*='/tag/']"):
             name = a.get_text(strip=True)
             if name:
                 yield name
 
-    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag, None, None]:
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
         yield from soup.select(".entry-content .rl-subpages a[href]")
 
-    def parse_chapter_list(
-        self, soup: BeautifulSoup
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:
         # The index groups chapters in spoiler blocks, one per volume ("Forums" too).
         sections = [
             s
@@ -184,7 +181,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
 
     def parse_chapter_list_in_browser(
         self,
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    ) -> Generator[Chapter | Volume]:
         yield from self.parse_chapter_list(self.browser.soup)
 
     def parse_chapter_item(self, tag: Tag, id: int) -> Chapter:

@@ -15,7 +15,7 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import fingerprint as fp  # noqa: E402
+from lncrawl.core import fingerprint as fp
 
 PLAIN = "word " * 240
 
@@ -251,8 +251,27 @@ class PerturbedPositivesTests(SimpleTestCase):
 
     def test_a_footer_stays_the_same_text(self):
         footer = " ".join(
-            "thank you for reading this chapter at our website please support the "
-            "translator by visiting the original site today".split()
+            [
+                "thank",
+                "you",
+                "for",
+                "reading",
+                "this",
+                "chapter",
+                "at",
+                "our",
+                "website",
+                "please",
+                "support",
+                "the",
+                "translator",
+                "by",
+                "visiting",
+                "the",
+                "original",
+                "site",
+                "today",
+            ]
             * 6
         )
         self.assertEqual(len(footer.split()), 114)

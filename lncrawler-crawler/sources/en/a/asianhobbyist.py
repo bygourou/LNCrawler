@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import html
 import logging
 import re
@@ -110,7 +109,7 @@ class AsianHobbyistCrawler(Crawler):
                 self.novel_author = author.group(1).strip()
 
             edition = re.search(
-                r"\bType\s*:\s*([^\n]*?)[ \t]*(?:Genres\s*:|$)", text, re.M
+                r"\bType\s*:\s*([^\n]*?)[ \t]*(?:Genres\s*:|$)", text, re.MULTILINE
             )
             if edition and edition.group(1).strip():
                 self.novel_edition = edition.group(1).strip()
@@ -124,7 +123,9 @@ class AsianHobbyistCrawler(Crawler):
             self.novel_synopsis = _synopsis_html(text)
 
             genres = re.search(
-                r"\bGenres\s*:\s*([^\n]*?)[ \t]*(?:\bSynopsis\s*:|$)", text, re.M
+                r"\bGenres\s*:\s*([^\n]*?)[ \t]*(?:\bSynopsis\s*:|$)",
+                text,
+                re.MULTILINE,
             )
             if genres:
                 self.genres = [
@@ -142,9 +143,7 @@ class AsianHobbyistCrawler(Crawler):
         links = soup.select(".tableBody a[href]")
         if not links:
             slug = self.novel_url.rstrip("/").split("/")[-1]
-            pattern = re.compile(
-                r"^https?://[^/]+/{0}/[^/]+/?$".format(re.escape(slug))
-            )
+            pattern = re.compile(rf"^https?://[^/]+/{re.escape(slug)}/[^/]+/?$")
             links = [
                 a for a in soup.select("a[href]") if pattern.match(a.get("href", ""))
             ]

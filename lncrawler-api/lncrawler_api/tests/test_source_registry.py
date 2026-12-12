@@ -136,11 +136,13 @@ class LoadRegistryTests(TestCase):
 
     def test_a_registry_that_cannot_load_gives_nothing(self):
         _ensure_crawler_path()
-        with patch(
-            "lncrawl.core.sources.load_sources", side_effect=RuntimeError("boom")
+        with (
+            patch(
+                "lncrawl.core.sources.load_sources", side_effect=RuntimeError("boom")
+            ),
+            self.assertLogs("lncrawler_api", level="WARNING"),
         ):
-            with self.assertLogs("lncrawler_api", level="WARNING"):
-                self.assertIsNone(load_registry())
+            self.assertIsNone(load_registry())
 
     def test_the_key_wins_over_the_name(self):
         registry = _registry(

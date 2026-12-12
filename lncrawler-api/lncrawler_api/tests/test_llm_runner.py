@@ -11,9 +11,9 @@ from django.utils import timezone
 from ..models import Author, Candidate, ExternalSource, Novel, Tag
 from ..services import candidate_service, llm_service, llm_tasks
 from ..services.author_merge_service import merge_authors
-from ..services.merge_service import fold_tag, merge_novels
 from ..services.candidate_service import CandidateError
 from ..services.llm_service import LLMError, RateLimited
+from ..services.merge_service import fold_tag, merge_novels
 from .helpers import MergeTestCase, make_novel
 from .llm_helpers import llm_chain
 

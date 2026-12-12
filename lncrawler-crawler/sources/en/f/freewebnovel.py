@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
-import unicodedata
 import re
+import unicodedata
 
 from bs4 import BeautifulSoup, Tag
 

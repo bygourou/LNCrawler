@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Project Runeberg (runeberg.org) — public-domain Nordic literature.
 
 Covers Swedish, Danish, Norwegian, Finnish and Icelandic works. A work is a
@@ -15,7 +14,6 @@ languages; the class-level ``language`` stays empty.
 import html
 import logging
 import re
-from typing import List, Optional
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -59,7 +57,7 @@ _FOOTER_RE = re.compile(r"Project\s+Runeberg,.*$", re.DOTALL)
 _PAGE_NUMBER_RE = re.compile(r"^\d{1,4}$")
 
 # Shared across crawler instances in the same process.
-_CATALOG: Optional[List[SearchResult]] = None
+_CATALOG: list[SearchResult] | None = None
 
 
 class ProjectRunebergCrawler(Crawler):
@@ -67,13 +65,13 @@ class ProjectRunebergCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         global _CATALOG
         if _CATALOG is not None:
             return _CATALOG
 
         soup = self.get_soup(f"{self.home_url}katalog.html")
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             match = _WORK_HREF_RE.match(a.get("href") or "")
@@ -90,7 +88,7 @@ class ProjectRunebergCrawler(Crawler):
         return results
 
     @staticmethod
-    def _work_pages(soup) -> List[str]:
+    def _work_pages(soup) -> list[str]:
         """Scanned-page file names (``0001.html``) linked from the index."""
         pages = set()
         for a in soup.select("a[href]"):
@@ -101,14 +99,14 @@ class ProjectRunebergCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         needle = (query or "").strip().lower()
         if not needle:
             return []
         matches = [item for item in self._catalog() if needle in item.title.lower()]
         return matches[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel info ---------------------------------------------------- #
@@ -121,7 +119,7 @@ class ProjectRunebergCrawler(Crawler):
         if not self.novel_title:
             raise LNException("No title found on work index page")
 
-        authors: List[str] = []
+        authors: list[str] = []
         for a in soup.select('a[href^="/authors/"]'):
             name = a.get_text(" ", strip=True)
             if name and name not in authors:

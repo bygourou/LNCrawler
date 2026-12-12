@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """moonlightteatime.com — Next.js App Router, human translations from Chinese.
 
 Routes:
@@ -26,7 +25,6 @@ The chapter body is the HTML of one RSC text block (``<id>:T<hex-bytes>,``):
 import html as html_lib
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -42,7 +40,7 @@ API = "https://moonlight-teatime-production.up.railway.app/api"
 _PAGE_SIZE = 20
 _MAX_CATALOG_PAGES = 20
 _CHAPTER_START = re.compile(r'\{"id":"[0-9a-f-]{36}","chapter_number":\d+,')
-_BR_RUN = re.compile(r"(?:<br\s*/?>\s*)+", re.I)
+_BR_RUN = re.compile(r"(?:<br\s*/?>\s*)+", re.IGNORECASE)
 
 
 # -- helpers --------------------------------------------------------------- #
@@ -54,7 +52,7 @@ def _clean(value) -> str:
 
 _SYNOPSIS_TAIL = re.compile(
     r"\s*(?:Update Schedule For Free Chapter|Translator\s*:|Please read my translation)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -106,7 +104,7 @@ class MoonlightTeatimeCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novel/{quote(slug)}"
 
-    def _result(self, item: dict) -> Optional[SearchResult]:
+    def _result(self, item: dict) -> SearchResult | None:
         slug = str(item.get("slug") or "").strip()
         if not slug:
             return None
@@ -121,21 +119,21 @@ class MoonlightTeatimeCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
         data = self.get_json(f"{API}/novels/suggestions?q={quote(query)}")
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for item in (data or {}).get("suggestions") or []:
             result = self._result(item)
             if result is not None:
                 results.append(result)
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         wanted = offset + limit
-        rows: List[SearchResult] = []
+        rows: list[SearchResult] = []
         page = 1
         while len(rows) < wanted and page <= _MAX_CATALOG_PAGES:
             data = self.get_json(f"{API}/novels?page={page}&limit={_PAGE_SIZE}") or {}

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """TS Lily Archive (tslilyarchive.store) - Blogus theme (WordPress), TS/yuri web novels.
 
 Catalog: /novels/ paginated (/novels/page/N/). Novel page lists every chapter in
@@ -8,7 +7,6 @@ Catalog: /novels/ paginated (/novels/page/N/). Novel page lists every chapter in
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus, urljoin
 
 from lncrawl.core.crawler import Crawler
@@ -41,11 +39,11 @@ class TSLilyArchiveCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: List[SearchResult] = []
+        self._catalog_cache: list[SearchResult] = []
 
     # -- listing ------------------------------------------------------- #
 
-    def _novel_cards(self, soup) -> List[SearchResult]:
+    def _novel_cards(self, soup) -> list[SearchResult]:
         out = []
         for a in soup.select('a[href*="/novels/"]'):
             url = urljoin(self.home_url, a.get("href", ""))
@@ -72,7 +70,7 @@ class TSLilyArchiveCrawler(Crawler):
             out.append(SearchResult(title=title or url, url=url))
         return out
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache:
             return self._catalog_cache
         seen = {}
@@ -98,14 +96,14 @@ class TSLilyArchiveCrawler(Crawler):
         self._catalog_cache = list(seen.values())
         return self._catalog_cache
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}&post_type=novel")
         seen = {}
         for r in self._novel_cards(soup):
             seen.setdefault(r.url, r)
         return list(seen.values())[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #

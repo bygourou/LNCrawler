@@ -1,10 +1,11 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 from urllib.parse import quote_plus
+
+from bs4 import element
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import NovelStatus, SearchResult
-from bs4 import element
 
 logger = logging.getLogger(__name__)
 search_url = "https://yomou.syosetu.com/search.php?word=%s"

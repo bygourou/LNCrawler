@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dragonholic Translations (dragonholictranslations.com). English, WordPress (Lumina theme).
 
 The old host dragonholic.com only serves a "We Have Moved" page; it is kept in
@@ -20,7 +19,6 @@ are fully free, others are mostly locked.
 import logging
 import re
 from html import unescape
-from typing import List
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -48,7 +46,7 @@ class DragonholicCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _cards(self, soup) -> List[SearchResult]:
+    def _cards(self, soup) -> list[SearchResult]:
         out, seen = [], set()
         for a in soup.select('a.group.flex[href^="/series/"]'):
             url = self.absolute_url(a["href"]).rstrip("/")
@@ -70,13 +68,13 @@ class DragonholicCrawler(Crawler):
             )
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}series/?search={quote_plus(query)}")
         return self._cards(soup)[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         pages = min(-(-(offset + limit) // _CARDS_PER_PAGE), _MAX_PAGES)
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         seen = set()
         for page in range(1, pages + 1):
             path = "series/" if page == 1 else f"series/page/{page}/"

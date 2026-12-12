@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """MarineTL (marinetl.xyz) — English web novels (cultivation, xianxia).
 
 WP Fictioneer child theme. The REST API answers 401 (rest_insufficient_permission),
@@ -15,7 +14,6 @@ browser" (server: hcdn); the PassiveChallengeMixin passes it in a headless brows
 """
 
 import re
-
 
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
 from lncrawl.templates.fictioneer import FictioneerTemplate

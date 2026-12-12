@@ -6,9 +6,10 @@ import shutil
 import uuid
 from pathlib import Path
 
-from django.core.management.base import BaseCommand, CommandError
 from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+
 from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.source_helpers import truncate
 from lncrawler_api.services.folder_guard import locked_move

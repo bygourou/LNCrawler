@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """taptotale.com - self-hosted WordPress, REST API, one category = one novel.
 
 Novel metadata lives in the category description: an Author / Translator /
@@ -21,7 +20,7 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 _LABEL = re.compile(r"^(Author|Translator|Schedule|Synopsis|Table of Contents)\s*:?$")
 _SPLIT = re.compile(r"\s*[;,]\s*")
 # Credit block opening a chapter body: "Translator: X from Site", "Proofreader: Y".
-_CREDIT = re.compile(r"^\s*(Translator|Proofreader|Editor)\s*:", re.I)
+_CREDIT = re.compile(r"^\s*(Translator|Proofreader|Editor)\s*:", re.IGNORECASE)
 _PROSE_MIN = 40
 
 
@@ -34,11 +33,15 @@ class TapToTaleCrawler(WPCategoryTemplate):
     body_migrations = {2: "_migrate_v2"}
 
     def _migrate_v2(self, body: str, chapter: dict) -> str:
-        return body_migrations.drop_matching(body, _CREDIT, re.I, max_length=200)
+        return body_migrations.drop_matching(
+            body, _CREDIT, re.IGNORECASE, max_length=200
+        )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
-        return body_migrations.drop_matching(html, _CREDIT, re.I, max_length=200)
+        return body_migrations.drop_matching(
+            html, _CREDIT, re.IGNORECASE, max_length=200
+        )
 
     @staticmethod
     def _prose_paragraph(soup) -> list:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """thesylthorian.com — original English web novels by The Sylthorian.
 
 The site runs on Squarespace (not WordPress), so there is no REST API. Each
@@ -13,7 +12,6 @@ this can only be seen when the chapter is downloaded.
 
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -36,7 +34,7 @@ MIN_COVER_SIDE = 500
 
 def _synopsis_text(soup) -> str:
     """Paragraphs between the "Synopsis:" label and the "Tags:" line."""
-    lines: List[str] = []
+    lines: list[str] = []
     inside = False
     for el in soup.find_all(["p", "h3"]):
         if el.name == "h3":
@@ -54,7 +52,7 @@ def _synopsis_text(soup) -> str:
     return "\n".join(lines)
 
 
-def _tags(soup) -> List[str]:
+def _tags(soup) -> list[str]:
     """Comma-separated tags in the paragraph after the "Tags:" label."""
     texts = [el.get_text(" ", strip=True) for el in soup.find_all("p")]
     for i, text in enumerate(texts[:-1]):
@@ -85,9 +83,9 @@ class ThesylthorianCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _series_links(self) -> List[SearchResult]:
+    def _series_links(self) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}web-novels-1")
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/web-novels-1/"]'):
             href = a.get("href") or ""
@@ -105,13 +103,13 @@ class ThesylthorianCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = [w.lower() for w in query.split() if w]
         return [
             r for r in self._series_links() if all(w in r.title.lower() for w in words)
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._series_links()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #

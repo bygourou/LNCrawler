@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ranobe.me — Russian reader of translated Chinese light novels.
 
 Custom PHP site rendered as static HTML (no JS challenge). Search is
@@ -9,7 +8,6 @@ chapter list inline; chapter bodies are ``/ranobe<id>/<n>``.
 
 import logging
 import re
-from typing import Dict, List
 
 from bs4 import NavigableString, Tag
 
@@ -29,8 +27,8 @@ class RanobeMeCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _cards(self, soup, page_url: str) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _cards(self, soup, page_url: str) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for anchor in soup.select(".FicTable_Title a[href]"):
             href = anchor.get("href") or ""
@@ -52,8 +50,8 @@ class RanobeMeCrawler(Crawler):
             )
         return results
 
-    def _info_rows(self, soup) -> Dict[str, Tag]:
-        rows: Dict[str, Tag] = {}
+    def _info_rows(self, soup) -> dict[str, Tag]:
+        rows: dict[str, Tag] = {}
         for row in soup.select(".FicHeadRight .tr"):
             label = row.select_one(".title")
             content = row.select_one(".content")
@@ -85,7 +83,7 @@ class RanobeMeCrawler(Crawler):
         )
 
     @classmethod
-    def _drop_tag_block(cls, synopsis: Tag) -> List[str]:
+    def _drop_tag_block(cls, synopsis: Tag) -> list[str]:
         """Cut the trailing "#" tag cloud from the summary and return its tag names.
 
         Only the run of tag-only nodes at the very end of the blurb counts as the
@@ -116,7 +114,7 @@ class RanobeMeCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -124,8 +122,8 @@ class RanobeMeCrawler(Crawler):
         soup = self.get_soup(url, params={"section": "search", "str": query})
         return self._cards(soup, url)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 100:
@@ -174,7 +172,7 @@ class RanobeMeCrawler(Crawler):
             self.novel_author = ", ".join(a for a in authors if a)
 
         genres_row = rows.get("Жанры")
-        tags: List[str] = []
+        tags: list[str] = []
         if isinstance(genres_row, Tag):
             # The age rating ("16+") sits in the genre row; it is not a genre.
             tags = [

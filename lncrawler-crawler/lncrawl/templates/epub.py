@@ -32,7 +32,6 @@ import tempfile
 import threading
 import zipfile
 from io import BytesIO
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
 import defusedxml.ElementTree as _DefusedET
@@ -177,19 +176,19 @@ class _Epub:
         self.label = ""
         self.opf_path = ""
         self.opf_dir = ""
-        self.manifest: Dict[str, dict] = {}
-        self.media_by_path: Dict[str, str] = {}
-        self.spine: List[Tuple[str, str]] = []
+        self.manifest: dict[str, dict] = {}
+        self.media_by_path: dict[str, str] = {}
+        self.spine: list[tuple[str, str]] = []
         self.metadata: dict = {}
-        self.nav_titles: Dict[str, str] = {}
+        self.nav_titles: dict[str, str] = {}
         self.cover_id = ""
-        self.cover_path: Optional[str] = None
+        self.cover_path: str | None = None
         self.entries = set(zf.namelist())
-        self.entries_lower: Dict[str, str] = {}
+        self.entries_lower: dict[str, str] = {}
         for name in self.entries:
             self.entries_lower.setdefault(name.lower(), name)
 
-    def find(self, path: str) -> Optional[str]:
+    def find(self, path: str) -> str | None:
         if not path:
             return None
         if path in self.entries:
@@ -205,13 +204,13 @@ class EpubCrawler(Crawler):
 
     def _init_state(self) -> None:
         if not hasattr(self, "_books"):
-            self._books: Dict[str, _Epub] = {}
-            self._book_locks: Dict[str, threading.Lock] = {}
+            self._books: dict[str, _Epub] = {}
+            self._book_locks: dict[str, threading.Lock] = {}
             self._book_locks_guard = threading.Lock()
         if not hasattr(self, "_chapter_source"):
-            self._chapter_source: Dict[int, Tuple[str, str]] = {}
+            self._chapter_source: dict[int, tuple[str, str]] = {}
         if not hasattr(self, "_volume_urls_by_key"):
-            self._volume_urls_by_key: Dict[str, str] = {}
+            self._volume_urls_by_key: dict[str, str] = {}
         if not hasattr(self, "_epub_tmp"):
             self._sweep_stale_epub_dirs()
             self._epub_tmp = tempfile.TemporaryDirectory(
@@ -276,7 +275,7 @@ class EpubCrawler(Crawler):
             return self.get_response(url).content
         return self.open_epub()
 
-    def _ensure_book(self, key: str) -> Optional["_Epub"]:
+    def _ensure_book(self, key: str) -> _Epub | None:
         """Return a parsed volume, fetching it from the network on first use.
 
         Chapters of one volume are downloaded concurrently, so the first access
@@ -300,9 +299,9 @@ class EpubCrawler(Crawler):
         with self._book_locks_guard:
             return self._book_locks.setdefault(key, threading.Lock())
 
-    def _existing_by_volume(self) -> Dict[str, List[dict]]:
+    def _existing_by_volume(self) -> dict[str, list[dict]]:
         """Group the caller-provided previous chapters by their volume key."""
-        grouped: Dict[str, List[dict]] = {}
+        grouped: dict[str, list[dict]] = {}
         for raw in getattr(self, "existing_chapters", None) or []:
             data = (
                 raw
@@ -322,13 +321,13 @@ class EpubCrawler(Crawler):
         return grouped
 
     def _reused_chapters(
-        self, book_key: str, volume_id: int, existing: Dict[str, List[dict]]
-    ) -> List[Chapter]:
+        self, book_key: str, volume_id: int, existing: dict[str, list[dict]]
+    ) -> list[Chapter]:
         """Rebuild a volume's chapters from the previous list (no archive fetch)."""
         entries = existing.get(book_key)
         if not entries:
             return []
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         for data in entries:
             cid = data.get("id")
             parsed = self._split_epub_url(data.get("url") or "")
@@ -513,7 +512,7 @@ class EpubCrawler(Crawler):
             except Exception as e:
                 logger.debug("ncx parse failed for %s: %s", book.key, e)
 
-    def _find_ncx(self, book: _Epub) -> Optional[str]:
+    def _find_ncx(self, book: _Epub) -> str | None:
         toc_id = book.metadata.get("toc_id")
         if toc_id and toc_id in book.manifest:
             path = book.find(book.manifest[toc_id]["path"])
@@ -565,7 +564,7 @@ class EpubCrawler(Crawler):
             if actual and title:
                 book.nav_titles.setdefault(actual, title)
 
-    def _resolve_cover(self, book: _Epub) -> Optional[str]:
+    def _resolve_cover(self, book: _Epub) -> str | None:
         candidates = []
         if book.cover_id and book.cover_id in book.manifest:
             candidates.append(book.manifest[book.cover_id]["path"])
@@ -583,7 +582,7 @@ class EpubCrawler(Crawler):
                 return resolved
         return None
 
-    def _cover_candidate(self, book: _Epub, path: str) -> Optional[str]:
+    def _cover_candidate(self, book: _Epub, path: str) -> str | None:
         actual = book.find(path or "")
         if not actual:
             return None
@@ -655,7 +654,7 @@ class EpubCrawler(Crawler):
         volume_id: int,
         start_id: int,
         skip_matter: bool = True,
-    ) -> Tuple[List[Chapter], int]:
+    ) -> tuple[list[Chapter], int]:
         """Turn a parsed book's reading order into chapters."""
         items = []
         seen = set()
@@ -710,7 +709,7 @@ class EpubCrawler(Crawler):
             if first_text:
                 selected = selected[first_text:]
 
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         chapter_id = start_id
         for item, title in selected:
             path = book.find(item["path"])
@@ -740,7 +739,7 @@ class EpubCrawler(Crawler):
         if not self.novel_cover and book.cover_path:
             self.novel_cover = self.book_cover_url(book)
 
-    def book_cover_url(self, book: _Epub) -> Optional[str]:
+    def book_cover_url(self, book: _Epub) -> str | None:
         """URL of a book's cover image, usable as novel_cover or Volume.cover_url."""
         return f"{EPUB_SCHEME}{book.key}/{book.cover_path}" if book.cover_path else None
 
@@ -771,7 +770,7 @@ class EpubCrawler(Crawler):
         self.volumes = [Volume(id=1, title="Volume 1")]
         self.progress = 1
 
-    def _split_epub_url(self, url: str) -> Optional[Tuple[str, str]]:
+    def _split_epub_url(self, url: str) -> tuple[str, str] | None:
         if not isinstance(url, str) or not url.startswith(EPUB_SCHEME):
             return None
         rest = url[len(EPUB_SCHEME) :]
@@ -780,7 +779,7 @@ class EpubCrawler(Crawler):
             return None
         return key, path
 
-    def _resolve_resource(self, book: _Epub, base_dir: str, src: str) -> Optional[str]:
+    def _resolve_resource(self, book: _Epub, base_dir: str, src: str) -> str | None:
         src = (src or "").strip()
         if not src:
             return None

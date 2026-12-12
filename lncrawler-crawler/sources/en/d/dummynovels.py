@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """dummynovels.com (Dummy Novels) — human English translations of Chinese web novels.
 
 WordPress site (GeneratePress child theme, Elementor). Each novel has a page at
@@ -20,7 +19,6 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
-from typing import List
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -34,24 +32,25 @@ logger = logging.getLogger(__name__)
 
 _NOVEL_RE = re.compile(r"^https://dummynovels\.com/novel/([^/]+)/?$")
 _CHAPTER_RE = re.compile(r"^https://dummynovels\.com/novel/([^/]+)/([^/?#]+)/?$")
-_LOCK_RE = re.compile(r"\b(locked|patreon only|early access)\b", re.I)
+_LOCK_RE = re.compile(r"\b(locked|patreon only|early access)\b", re.IGNORECASE)
 # On this site pages 2+ of the listing repeat the novels of page 1, so the walk
 # stops at the first page that adds no new novel. The param is an Elementor widget id.
 _LISTING_PAGES = 6
 _LISTING_PARAM = "e-page-41293e8"
 _CATALOG_KEY = "dummynovels_novels"
 _CREDIT_RE = re.compile(
-    r"^\s*(editor|translator|proofreader|proof-?read|cleaner|typesetter)s?\s*:", re.I
+    r"^\s*(editor|translator|proofreader|proof-?read|cleaner|typesetter)s?\s*:",
+    re.IGNORECASE,
 )
 _PROMO_RE = re.compile(
     r"ko-?fi|discord|patreon|reuploading|buying chapters|shubl|\bps\.|notifications every time"
     r"|react to the|has been stolen|anywhere except on|try these out|read next",
-    re.I,
+    re.IGNORECASE,
 )
 # Short watermark lines only, so a long translator's note that mentions VIP chapters is kept.
 _SHORT_PROMO_RE = re.compile(
     r"currently translating|found at https?://|vip chapters|support (the )?author|author-?sama|jjwxc\.net|\btl by\b|you can try out",
-    re.I,
+    re.IGNORECASE,
 )
 _STATUS_RE = re.compile(r"\b(Completed|Ongoing|Hiatus)\b")
 _EMPTY_FIELD = {"none", "-", "–", "—", "n/a"}
@@ -92,7 +91,7 @@ class DummyNovelsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _build_catalog(self) -> List[dict]:
+    def _build_catalog(self) -> list[dict]:
         """Union of the novel listing pages, keeping the first real title seen per slug."""
         found: dict = {}
         for page in range(1, _LISTING_PAGES + 1):
@@ -130,7 +129,7 @@ class DummyNovelsCrawler(Crawler):
             raise LNException("No novels found on the listing pages")
         return catalog
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -148,7 +147,7 @@ class DummyNovelsCrawler(Crawler):
     def _record(rec: dict) -> SearchResult:
         return SearchResult(title=rec["title"], url=rec["url"], info="")
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         # The site search is limited; filter the cached catalog by title words.
         words = [w for w in re.split(r"\s+", query.lower()) if w]
         return [
@@ -157,7 +156,7 @@ class DummyNovelsCrawler(Crawler):
             if all(w in r["title"].lower() for w in words)
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._record(r) for r in self._catalog()[offset : offset + limit]]
 
     # -- novel --------------------------------------------------------- #
@@ -170,7 +169,7 @@ class DummyNovelsCrawler(Crawler):
         return "" if value.lower() in _EMPTY_FIELD else value
 
     @staticmethod
-    def _synopsis(lines: List[str]) -> str:
+    def _synopsis(lines: list[str]) -> str:
         # The synopsis heading appears twice; the text follows the last one.
         starts = [i for i, l in enumerate(lines) if re.fullmatch(r"\W*Synopsis\W*", l)]
         if not starts:

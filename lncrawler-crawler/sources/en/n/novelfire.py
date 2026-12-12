@@ -1,8 +1,6 @@
-# -*- coding: utf-8 -*-
 import itertools
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from bs4 import Tag
@@ -32,7 +30,7 @@ class NovelFireCrawler(Crawler):
         # Cloudflare 429s on burst; space requests (~0.5s) and serialise.
         self.init_executor(ratelimit=2)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search?keyword={quote_plus(query)}")
         return [
             SearchResult(
@@ -43,7 +41,7 @@ class NovelFireCrawler(Crawler):
             for a in soup.select("ul.novel-list li.novel-item > a[href]")
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}ranking")
         results = []
         for item in soup.select("li.novel-item"):

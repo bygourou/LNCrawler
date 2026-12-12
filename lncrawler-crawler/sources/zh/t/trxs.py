@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """同人小说网 (trxs.cc). Chinese fan fiction / original web novels, GBK-encoded.
 
 - Listing: /tongren/ and /tongren/index_N.html (20 novels per page), latest first.
@@ -12,7 +11,6 @@
 import logging
 import re
 from html import escape
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -38,7 +36,7 @@ class TrxsCrawler(Crawler):
     is_adult = False
     version = 2
 
-    def _parse_listing(self, soup) -> List[SearchResult]:
+    def _parse_listing(self, soup) -> list[SearchResult]:
         results = []
         seen = set()
         for a in soup.select("a[href]"):
@@ -67,7 +65,7 @@ class TrxsCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Keyword search on title. Encodes the query as GBK for the site's form.
 
         Returns at most a few result pages (about 15 per page). Returns [] when
@@ -84,7 +82,7 @@ class TrxsCrawler(Crawler):
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             encoding="gbk",
         )
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for page in range(_MAX_SEARCH_PAGES):
             if soup.title and "信息提示" in soup.title.get_text():
                 logger.warning("trxs search rate-limited (one search per 60 seconds)")
@@ -96,9 +94,9 @@ class TrxsCrawler(Crawler):
             soup = self.get_soup(self.absolute_url(nxt["href"]), encoding="gbk")
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Latest novels from /tongren/, 20 per page."""
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         page = offset // _PER_PAGE + 1
         skip = offset % _PER_PAGE

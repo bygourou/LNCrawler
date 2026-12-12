@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """blsnacks.wordpress.com: WordPress.com blog of English translations.
 
 Route: WordPress.com public API (wpcom_api). One category per novel, named
@@ -24,21 +23,24 @@ _LANG_SLUG = re.compile(r"^en-")
 # Smallest similarity for a menu page to stand for a category whose slug it does not repeat exactly.
 _SIMILAR = 0.85
 _KEYS = r"Alternative|Associated Names|Author|Artist|Publisher|Genres?|Tags?|Status|Raws?|Note|Main story|Side story|EXTRA"
-_LABEL = re.compile(rf"^({_KEYS}|Synopsis)\b\s*:?\s*(.*)$", re.I)
+_LABEL = re.compile(rf"^({_KEYS}|Synopsis)\b\s*:?\s*(.*)$", re.IGNORECASE)
 # Several 'Label: value' pairs run together in one block.
-_PAIR = re.compile(rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS}|Synopsis)\s*:|$)", re.I)
+_PAIR = re.compile(
+    rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS}|Synopsis)\s*:|$)", re.IGNORECASE
+)
 # Raw labels that are age ratings, not a publisher: 'novel18', '18+', 'R18'.
-_AGE_LABEL = re.compile(r"^(novel\s*|r-?)?1[5-9]\+?$", re.I)
+_AGE_LABEL = re.compile(r"^(novel\s*|r-?)?1[5-9]\+?$", re.IGNORECASE)
 # Spaces between two CJK characters are artifacts of the site's text: '竜 王' -> '竜王'.
 _CJK = r"　-〿぀-ヿ㐀-䶿一-鿿＀-￯"
 _CJK_GAP = re.compile(rf"(?<=[{_CJK}])\s+(?=[{_CJK}])")
 # Credit line in a chapter body: 'Translator/Editor : Léabyss', or 'Translator : Leca / Editor : Léabyss'.
 _CREDIT = re.compile(
-    r"^(?:Translat\s*\w*|Editor\w*)(?:\s*/\s*Editor\w*)?\s*:.{1,80}$", re.I
+    r"^(?:Translat\s*\w*|Editor\w*)(?:\s*/\s*Editor\w*)?\s*:.{1,80}$", re.IGNORECASE
 )
 # One role and its name in a credit line; a role joined to 'Editor' names both a translator and an editor.
 _CREDIT_PAIR = re.compile(
-    r"(Translat\s*\w*|Editor\w*)(\s*/\s*Editor\w*)?\s*:\s*([^/:]+?)(?=\s*(?:/|$))", re.I
+    r"(Translat\s*\w*|Editor\w*)(\s*/\s*Editor\w*)?\s*:\s*([^/:]+?)(?=\s*(?:/|$))",
+    re.IGNORECASE,
 )
 _DISCORD_BUTTON = "Discord 🤗"
 # Menu groups of the home page and the status each gives a novel listed in them.
@@ -80,7 +82,7 @@ def _parse(soup):
 
 
 _VOL = re.compile(r"^Volume (\d+)\s*(?:[–-]\s*)?")
-_SIDE = re.compile(r"^Side stor(?:y|ies)\s*(\d+)\s*(?:[–-]\s*)?", re.I)
+_SIDE = re.compile(r"^Side stor(?:y|ies)\s*(\d+)\s*(?:[–-]\s*)?", re.IGNORECASE)
 
 
 def _split_volumes(chapters):
@@ -168,7 +170,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         name = re.escape(self.novel_title).replace(
             "'", "['’]"
         )  # site titles may use a curly apostrophe
-        skip = re.compile(rf"^{name}[\s:\-–]*", re.I)
+        skip = re.compile(rf"^{name}[\s:\-–]*", re.IGNORECASE)
         for ch in self.chapters:
             ch.title = skip.sub("", ch.title)
         self.volumes = _split_volumes(self.chapters)

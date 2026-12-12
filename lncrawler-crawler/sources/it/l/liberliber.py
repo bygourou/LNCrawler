@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Liber Liber (liberliber.it) — public-domain Italian literature.
 
 Each work lives at ``/autori/<letter>/<author>/<work>/`` and carries a
@@ -10,7 +9,6 @@ spine document of the EPUB becomes a chapter via :class:`EpubCrawler`.
 
 import logging
 import re
-from typing import Dict, List
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -44,10 +42,10 @@ class LiberLiberCrawler(EpubCrawler):
         return bool(_MATTER_IT_RE.search(f"{path} {title}"))
 
     @staticmethod
-    def _fields(post: Tag) -> Dict[str, str]:
+    def _fields(post: Tag) -> dict[str, str]:
         """Read ``label: value`` pairs from the work metadata block."""
         strings = list(post.stripped_strings)
-        fields: Dict[str, str] = {}
+        fields: dict[str, str] = {}
         for index, text in enumerate(strings[:-1]):
             if text.endswith(":") and len(text) < 40:
                 key = text[:-1].strip().lower()
@@ -55,8 +53,8 @@ class LiberLiberCrawler(EpubCrawler):
                     fields[key] = strings[index + 1]
         return fields
 
-    def _work_results(self, soup) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _work_results(self, soup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/autori/"]'):
             url = self.absolute_url(a.get("href") or "").rstrip("/") + "/"
@@ -71,14 +69,14 @@ class LiberLiberCrawler(EpubCrawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote(query)}")
         return self._work_results(soup)[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Works are listed per author: walk the alphabetical author index and
         # collect works from each author page until offset + limit are found.
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for letter in "abcdefghijklmnopqrstuvwxyz":
             if len(results) >= offset + limit:

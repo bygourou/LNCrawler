@@ -4,10 +4,8 @@ import json
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
-
 from django.urls import reverse
 
 from ..models import (

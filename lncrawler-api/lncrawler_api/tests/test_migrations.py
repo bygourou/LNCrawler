@@ -3,16 +3,10 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-
 from django.db import connection
-
 from django.db.migrations.executor import MigrationExecutor
-
 from django.test import TransactionTestCase
-
 from django.utils import timezone
-
-from ..models import ChatMessage, Comment
 
 
 class BoardToChatMigrationTests(TransactionTestCase):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """HangulPlanet (hangulplanet.com) — human English translations of Korean web novels.
 
 Next.js App Router site. Novel and chapter pages carry no ``__NEXT_DATA__`` and
@@ -21,7 +20,6 @@ listed for logged-out readers. They are skipped and their count is logged.
 import json
 import logging
 import re
-from typing import Dict, List, Tuple
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -34,10 +32,10 @@ logger = logging.getLogger(__name__)
 
 _NOVEL_PATH_RE = re.compile(r"^/novel/([a-z0-9-]+)/?$")
 _CPAGE_RE = re.compile(r"[?&]cpage=(\d+)")
-_PREMIUM_RE = re.compile(r"Premium chapters\s*\(\s*(\d+)\s*\)", re.I)
-_SYNOPSIS_LABEL_RE = re.compile(r"^\s*Synopsis\s*$", re.I)
+_PREMIUM_RE = re.compile(r"Premium chapters\s*\(\s*(\d+)\s*\)", re.IGNORECASE)
+_SYNOPSIS_LABEL_RE = re.compile(r"^\s*Synopsis\s*$", re.IGNORECASE)
 # Aggregator promo paragraphs appended to every chapter (link to a Discord/Patreon/Ko-fi invite).
-_PROMO_HREF_RE = re.compile(r"discord\.(gg|com)|patreon\.com|ko-fi\.com", re.I)
+_PROMO_HREF_RE = re.compile(r"discord\.(gg|com)|patreon\.com|ko-fi\.com", re.IGNORECASE)
 # Decorative divider paragraphs with no letters or digits (e.g. "⚬──────✧──────⚬").
 _DIVIDER_RE = re.compile(r"[\s⚬─━═✧✦★☆※*~\-_=·•◆◇◈]*")
 _MAX_CHAPTER_PAGES = 30
@@ -52,7 +50,7 @@ _STATUSES = {
 }
 
 
-def _names(value) -> List[str]:
+def _names(value) -> list[str]:
     """Names from a JSON-LD value: a string, a Person/Organization dict, or a list of either."""
     if not value:
         return []
@@ -61,14 +59,14 @@ def _names(value) -> List[str]:
     if isinstance(value, dict):
         return _names(value.get("name"))
     if isinstance(value, list):
-        out: List[str] = []
+        out: list[str] = []
         for item in value:
             out.extend(_names(item))
         return out
     return []
 
 
-def _split_keywords(value) -> List[str]:
+def _split_keywords(value) -> list[str]:
     if isinstance(value, list):
         return [str(v).strip() for v in value if str(v).strip()]
     return [k.strip() for k in str(value or "").split(",") if k.strip()]
@@ -94,13 +92,13 @@ class HangulPlanetCrawler(Crawler):
                     return item
         return {}
 
-    def _browse_cards(self, query: str = "") -> List[SearchResult]:
+    def _browse_cards(self, query: str = "") -> list[SearchResult]:
         url = f"{self.home_url}browse"
         if query:
             url += "?q=" + quote_plus(query)
         soup = self.get_soup(url)
 
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href^="/novel/"]'):
             match = _NOVEL_PATH_RE.match(
@@ -126,7 +124,7 @@ class HangulPlanetCrawler(Crawler):
 
     def _chapter_rows(
         self, soup: BeautifulSoup, slug: str
-    ) -> List[Tuple[int, str, str]]:
+    ) -> list[tuple[int, str, str]]:
         """(number, url, title) for each chapter link of this novel on the page."""
         rows = []
         pattern = re.compile(rf"^/novel/{re.escape(slug)}/chapter-(\d+)/?$")
@@ -169,11 +167,11 @@ class HangulPlanetCrawler(Crawler):
 
     # -- contract ------------------------------------------------------ #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Site search (``/browse?q=``), first page only, as the site returns it."""
         return self._browse_cards(query)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """The whole catalog is one page; slice it."""
         return self._browse_cards()[offset : offset + limit]
 
@@ -226,7 +224,7 @@ class HangulPlanetCrawler(Crawler):
         self.status = _STATUSES.get(status, NovelStatus.unknown)
 
         # Chapter list: free chapters, newest first, paged with ?cpage=N.
-        found: Dict[int, Tuple[str, str]] = {}
+        found: dict[int, tuple[str, str]] = {}
         pages = self._chapter_page_count(soup)
         for page in range(1, pages + 1):
             page_soup = (

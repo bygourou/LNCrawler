@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Broken Mondays (brokenmondays.com) — original English web fiction.
 
 Stock Fictioneer site: stories at ``/story/<slug>/``, listing at ``/stories/``,
@@ -11,7 +10,6 @@ synopsis. Search cards are labelled "Novel" (the template only accepts
 
 import logging
 import re
-from typing import List
 
 from bs4 import BeautifulSoup
 
@@ -31,7 +29,7 @@ class BrokenMondaysCrawler(FictioneerTemplate):
     base_url = ["https://brokenmondays.com/"]
     language = "en"
 
-    def parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         results = []
         for card in soup.select("li.card, .card-list > li"):
             label = card.select_one(".card__label")

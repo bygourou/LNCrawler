@@ -34,7 +34,7 @@ TIMEOUT = 20
 PARKED_RE = re.compile(
     r"domain (is|may be) for sale|buy this domain|parked free|sedoparking|hugedomains"
     r"|dan\.com|domain has expired|this domain is available",
-    re.I,
+    re.IGNORECASE,
 )
 PLATFORMS = (
     "wordpress.com",

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dragon's Heaven (dragonsheaven.com) — Phoenix LiveView site, Korean web novels in English.
 
 - Catalog: ``/catalog`` and ``/catalog/page/N`` until a page has no new novel
@@ -16,7 +15,6 @@
 import json
 import logging
 import re
-from typing import List
 
 from bs4 import BeautifulSoup, Tag
 
@@ -26,8 +24,8 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
-_LOCK_ROW = re.compile(r"free in \d|\bEarly \d", re.I)
-_LOCK_BODY = re.compile(r"early access", re.I)
+_LOCK_ROW = re.compile(r"free in \d|\bEarly \d", re.IGNORECASE)
+_LOCK_BODY = re.compile(r"early access", re.IGNORECASE)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -46,7 +44,7 @@ class DragonsHeavenCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _novel_links(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _novel_links(self, soup: BeautifulSoup) -> list[SearchResult]:
         results, seen = [], set()
         for a in soup.select('a[href^="/novel/"]'):
             href = a.get("href", "")
@@ -80,11 +78,11 @@ class DragonsHeavenCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}catalog?q={query.replace(' ', '+')}")
         return self._novel_links(soup)[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         found, seen = [], set()
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             url = (
@@ -186,7 +184,7 @@ class DragonsHeavenCrawler(Crawler):
                     return item
         return {}
 
-    def _chapter_rows(self, soup: BeautifulSoup, slug_path: str) -> List[Tag]:
+    def _chapter_rows(self, soup: BeautifulSoup, slug_path: str) -> list[Tag]:
         rows = []
         for a in soup.select(f'a.group[href^="{slug_path}/"]'):
             if re.search(r"/\d+$", a.get("href", "")):

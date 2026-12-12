@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Crumblyn (crumblyn.com) - Fictioneer theme.
 
 Catalog is ``/all-novels/`` (not ``/stories/``). Chapter rows marked

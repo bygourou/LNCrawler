@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """nitsikan.com — Supabase-backed SPA, built on SupabaseSPATemplate.
 
 Novels are served at ``/novel/<slug>``; chapters at ``/novel/<slug>/chapter/<n>``.
@@ -16,7 +15,6 @@ Metadata: ``publisher`` is the English publisher, ``licensor`` the original one.
 
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -26,7 +24,7 @@ from lncrawl.templates.supabase_spa import SupabaseSPATemplate
 logger = logging.getLogger(__name__)
 
 _UUID_RE = re.compile(
-    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE
 )
 _LIST_COLS = "id,title,slug,cover_url,author_name,status,view_count"
 _NOVEL_COLS = (
@@ -55,7 +53,7 @@ class NitsikanCrawler(SupabaseSPATemplate):
 
     # -- search / browse --------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower().strip()
         rows = self.rest_all(
             "novels", f"select={_LIST_COLS}&status=neq.draft&order=id.asc"
@@ -68,7 +66,7 @@ class NitsikanCrawler(SupabaseSPATemplate):
         ]
         return [self._result(n) for n in hits][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = self.rest(
             "novels",
             f"select={_LIST_COLS}&status=neq.draft&order=view_count.desc,id.asc&limit={limit}&offset={offset}",
@@ -147,7 +145,7 @@ class NitsikanCrawler(SupabaseSPATemplate):
         if not self.volumes:
             self.volumes = [Volume(id=1)]
 
-    def _volume_for(self, number) -> Optional[int]:
+    def _volume_for(self, number) -> int | None:
         try:
             num = float(number)
         except TypeError, ValueError:

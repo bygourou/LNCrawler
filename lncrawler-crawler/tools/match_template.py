@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Check a site against the engine templates in lncrawl/templates/.
 
 Usage:

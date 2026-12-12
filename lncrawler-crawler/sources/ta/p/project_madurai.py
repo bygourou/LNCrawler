@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Project Madurai (projectmadurai.org) - public-domain Tamil etexts.
 
 Every work is a static Unicode HTML file under ``/pm_etexts/utf8/`` (long
@@ -10,7 +9,6 @@ sharing the same ``pmuniNNNN`` work id become its chapters.
 
 import logging
 import re
-from typing import List, Tuple
 
 from bs4 import Tag
 
@@ -46,7 +44,7 @@ def _work_id(url: str) -> str:
     return match.group(1) if match else ""
 
 
-def _part_key(url: str) -> Tuple[int, ...]:
+def _part_key(url: str) -> tuple[int, ...]:
     name = (url or "").rsplit("/", 1)[-1]
     match = re.search(r"pmuni\d{4}((?:_\d+)*)\.html$", name)
     if not match or not match.group(1):
@@ -65,13 +63,13 @@ class ProjectMaduraiCrawler(Crawler):
 
     # -- catalogue ----------------------------------------------------- #
 
-    def _load_catalog(self) -> List[dict]:
+    def _load_catalog(self) -> list[dict]:
         global _CATALOG
         if _CATALOG is not None:
             return _CATALOG
 
         soup = self.get_soup(WORKS_URL)
-        rows: List[dict] = []
+        rows: list[dict] = []
         for tr in soup.select("table.sortable tbody tr"):
             cells = tr.find_all("td")
             if len(cells) < 6:
@@ -96,8 +94,8 @@ class ProjectMaduraiCrawler(Crawler):
         return _CATALOG
 
     @staticmethod
-    def _results(rows: List[dict]) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _results(rows: list[dict]) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for row in rows:
             url = row["links"][0]
@@ -109,7 +107,7 @@ class ProjectMaduraiCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip().lower()
         rows = [
             row
@@ -121,7 +119,7 @@ class ProjectMaduraiCrawler(Crawler):
         ]
         return self._results(rows)[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._results(self._load_catalog())[offset : offset + limit]
 
     # -- novel details ------------------------------------------------- #

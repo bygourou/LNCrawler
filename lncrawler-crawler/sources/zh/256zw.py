@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """新256文学 (256wx.org, formerly 256zw.com) - original Chinese BL/danmei web novels.
 
 Static HTML, UTF-8, no bot wall, no JSON API. Search is a POST form that
@@ -8,7 +7,6 @@ redirects to a result page. Each novel is split into numbered reading pages
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import Tag
 
@@ -40,7 +38,7 @@ class Zw256Crawler(Crawler):
             return title.strip(), author.strip()
         return text.strip(), ""
 
-    def _parse_listing(self, soup) -> List[SearchResult]:
+    def _parse_listing(self, soup) -> list[SearchResult]:
         results = []
         for a in soup.select("h3 a[href*='/read/']"):
             title, author = self._split_title_author(a.get_text(" ", strip=True))
@@ -55,7 +53,7 @@ class Zw256Crawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Searches the first result page only (the site's own search form)."""
         soup = self.submit_form_for_soup(
             f"{self.home_url.rstrip('/')}/e/search/",
@@ -68,12 +66,12 @@ class Zw256Crawler(Crawler):
         )
         return self._parse_listing(soup)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         need = offset + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for section in BROWSE_SECTIONS:
-            page_url: Optional[str] = self.absolute_url(section, page_url=self.home_url)
+            page_url: str | None = self.absolute_url(section, page_url=self.home_url)
             pages = 0
             while page_url and len(results) < need and pages < MAX_PAGES_PER_SECTION:
                 soup = self.get_soup(page_url)

@@ -1,16 +1,18 @@
-import time
-import threading
 import logging
 import os
 import subprocess
 import sys
+import threading
+import time
 import uuid
+from collections.abc import Callable
+
+import watchdog
 from django.conf import settings
 from django.core.management import call_command
 from django.db import close_old_connections
 from django.utils import timezone
-from typing import Optional, Callable, Dict
-import watchdog
+
 from .models import ScheduledTask
 from .services import llm_service
 
@@ -70,10 +72,10 @@ class DatabaseScheduler:
 
     def __init__(self):
         if not self._initialized:
-            self.registered_tasks: Dict[str, Callable] = {}
+            self.registered_tasks: dict[str, Callable] = {}
             # Hang guard per task: the task's own runtime budget, set by
             # register_task from the interval.
-            self.task_max_runtime: Dict[str, int] = {}
+            self.task_max_runtime: dict[str, int] = {}
             self.running = False
             self.thread = None
             self.worker_id = f"worker-{os.getpid()}-{uuid.uuid4().hex[:8]}"
@@ -87,8 +89,8 @@ class DatabaseScheduler:
     def register_task(
         self,
         interval: int,
-        name: Optional[str] = None,
-        max_runtime: Optional[int] = None,
+        name: str | None = None,
+        max_runtime: int | None = None,
     ):
         """Register a task to run at a specific interval (in seconds).
 
@@ -117,7 +119,7 @@ class DatabaseScheduler:
                     f"Registered scheduled task: {task_name} (interval: {interval}s)"
                 )
             except Exception as e:
-                logger.error(f"Failed to register task {task_name}: {str(e)}")
+                logger.error(f"Failed to register task {task_name}: {e!s}")
 
             return func
 
@@ -203,7 +205,7 @@ class DatabaseScheduler:
                         self._execute_task(task)
 
             except Exception as e:
-                logger.error(f"Error in scheduler main loop: {str(e)}", exc_info=True)
+                logger.error(f"Error in scheduler main loop: {e!s}", exc_info=True)
 
             # Sleep for a short while before checking again
             time.sleep(5)  # Check every 5 seconds
@@ -259,7 +261,7 @@ class DatabaseScheduler:
             logger.info(f"Task '{task.name}' completed successfully")
 
         except Exception as e:
-            error_msg = f"Task execution failed: {str(e)}"
+            error_msg = f"Task execution failed: {e!s}"
             logger.error(
                 f"Error executing task '{task.name}': {error_msg}", exc_info=True
             )
@@ -539,7 +541,7 @@ def refresh_novel_rankings_task():
             name_counts,
         )
     except Exception as e:
-        logger.error(f"Error refreshing novel rankings: {str(e)}", exc_info=True)
+        logger.error(f"Error refreshing novel rankings: {e!s}", exc_info=True)
         raise  # Re-raise to mark task as failed
 
 
@@ -569,7 +571,7 @@ def refresh_chapter_stats_task():
         updated = refresh_chapter_stats(skip_locked=True)
         logger.info("Chapter stats refresh completed: %s row(s) updated", updated)
     except Exception as e:
-        logger.error(f"Error refreshing chapter stats: {str(e)}", exc_info=True)
+        logger.error(f"Error refreshing chapter stats: {e!s}", exc_info=True)
         raise  # Re-raise to mark task as failed
 
 
@@ -598,7 +600,7 @@ def reconcile_novel_adult_task():
         else:
             logger.info("Adult flags reconciled: nothing to correct")
     except Exception as e:
-        logger.error(f"Error reconciling novel adult flags: {str(e)}", exc_info=True)
+        logger.error(f"Error reconciling novel adult flags: {e!s}", exc_info=True)
         raise  # Re-raise to mark task as failed
 
 

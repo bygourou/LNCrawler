@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lightnovelasia.com — Supabase-backed SPA, built on SupabaseSPATemplate.
 
 Novels are served at ``/novel/<slug>``; chapters at ``/novel/<slug>/chapter/<id>``,
@@ -23,7 +22,6 @@ adult-rating or translator fields, so ``is_adult`` stays False.
 """
 
 import logging
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -59,7 +57,7 @@ class LightNovelAsiaCrawler(SupabaseSPATemplate):
 
     # -- search / browse --------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         pattern = quote(f"*{query.strip()}*", safe="*")
         rows = self.rest(
             "novel_catalog",
@@ -67,7 +65,7 @@ class LightNovelAsiaCrawler(SupabaseSPATemplate):
         )
         return [self._result(n) for n in rows if n.get("slug")]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = self.rest(
             "novel_catalog",
             f"select={_CATALOG_COLS}&{_VISIBLE}&order=total_views.desc,id.asc&limit={limit}&offset={offset}",

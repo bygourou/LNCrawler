@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novelib (novelib.com) — English translations of Asian web novels.
 
 Fictioneer WordPress theme. Catalog: ``/browse/`` (cards, ``/browse/page/N/``).
@@ -12,7 +11,6 @@ it in the same element are cut before the base extracts it.
 
 import logging
 import re
-from typing import Optional
 
 from bs4 import BeautifulSoup
 
@@ -33,7 +31,7 @@ _RATING_TAGS = {"adult", "mature", "everyone", "teen", "18+"}
 # First paragraph of the synopsis block that is not part of the blurb.
 _SYNOPSIS_END = re.compile(
     r"^\s*(Genre/Setting|Keywords|Top \(|Bottom \(|Sub-Bottom|Recommended for|Key Quote|Read at|Tags?\s*:)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -66,7 +64,7 @@ class NovelibCrawler(FictioneerTemplate):
     language = "en"
     stories_path = "browse/"
 
-    _story_page: Optional[BeautifulSoup] = None
+    _story_page: BeautifulSoup | None = None
 
     def initialize(self) -> None:
         super().initialize()
@@ -105,7 +103,7 @@ class NovelibCrawler(FictioneerTemplate):
         self.novel_tags = [t for t in self.novel_tags if t.lower() not in _RATING_TAGS]
 
     @staticmethod
-    def _parse_status(page: BeautifulSoup) -> Optional[NovelStatus]:
+    def _parse_status(page: BeautifulSoup) -> NovelStatus | None:
         for el in page.select(".story-status-meta"):
             key = el.get_text(" ", strip=True).lower()
             if key in _STATUS:

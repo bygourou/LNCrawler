@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """biquge365.net (笔趣阁) - Chinese reprint library, UTF-8 static HTML.
 
 Reprints of web novels, chapters copied from readers' uploads. Not MTL.
@@ -13,8 +12,6 @@ Reprints of web novels, chapters copied from readers' uploads. Not MTL.
 
 import logging
 import re
-from typing import List
-from urllib.parse import quote
 
 from bs4 import Tag
 
@@ -28,7 +25,7 @@ _MAX_BROWSE_PAGES = 60
 _BANNER_MARK = "一秒记住"
 _PLACEHOLDER_COVER = "zanwu"
 _AD_MARK = "content_tip"
-_AD_BLOCK = re.compile(r"<div[^>]*content_tip.*?</div>", re.S)
+_AD_BLOCK = re.compile(r"<div[^>]*content_tip.*?</div>", re.DOTALL)
 # long chapters are one page split in parts: "(第1/2页)" headings and a "本章未完" note
 _PAGE_NOTE = re.compile(r"（本章未完[^）<]*）")
 _PAGE_HEADING = re.compile(r"<p>[^<]*\(第\d+/\d+页\)</p>")
@@ -50,7 +47,7 @@ class Biquge365Crawler(Crawler):
         # absolute_url() strips the trailing slash, which these pages 404 without.
         return self.home_url.rstrip("/") + path
 
-    def _novel_results(self, soup) -> List[SearchResult]:
+    def _novel_results(self, soup) -> list[SearchResult]:
         results = []
         # ul.search: search results; ul.gengxin: /sort/ and /full/ lists.
         for li in soup.select("ul.search li, ul.gengxin li"):
@@ -72,7 +69,7 @@ class Biquge365Crawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.post_soup(
             self._url("/s.php"),
             data={"type": "articlename", "s": query},
@@ -82,8 +79,8 @@ class Biquge365Crawler(Crawler):
             logger.debug("No search results for %r", query)
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         pages = 0
         for cat in _CATEGORY_IDS:

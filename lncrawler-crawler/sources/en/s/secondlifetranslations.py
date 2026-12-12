@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import html
 import logging
 import re
@@ -108,7 +107,7 @@ class SecondLifeTransCrawler(Crawler):
                 if (
                     not text
                     or (text.endswith(":") and len(text) < 40)
-                    or re.match(r"(tags?|translators?)\b", text, re.I)
+                    or re.match(r"(tags?|translators?)\b", text, re.IGNORECASE)
                 ):
                     continue
                 paragraphs.append(f"<p>{html.escape(text, quote=False)}</p>")

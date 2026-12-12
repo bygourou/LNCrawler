@@ -9,8 +9,8 @@ from .llm_helpers import llm_chain
 
 class SchedulerOrphanTaskTests(TestCase):
     def test_orphan_task_rows_are_removed(self):
-        from ..scheduler import scheduler
         from ..models import ScheduledTask
+        from ..scheduler import scheduler
 
         ScheduledTask.get_or_create_task("calculate_similarities", 604800)
         ScheduledTask.get_or_create_task("ghost_task", 60)

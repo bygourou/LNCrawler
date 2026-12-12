@@ -1,8 +1,9 @@
 from django.contrib import admin
+from django.urls import reverse
+from django.utils.html import format_html
+
 from ..models import Chapter, Comment
 from ..services.chapter_stats import refresh_chapter_stats
-from django.utils.html import format_html
-from django.urls import reverse
 from .display import truncate
 from .perf import CappedCountPaginator
 

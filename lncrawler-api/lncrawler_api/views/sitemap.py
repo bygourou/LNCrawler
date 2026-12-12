@@ -1,6 +1,7 @@
-from django.contrib.sitemaps import Sitemap
-from django.conf import settings
 from urllib.parse import urlparse
+
+from django.conf import settings
+from django.contrib.sitemaps import Sitemap
 from django.db import models
 from django.db.models import F
 from django.db.models.functions import Coalesce

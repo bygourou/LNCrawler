@@ -11,7 +11,6 @@ import os
 import shutil
 import subprocess
 import tempfile
-
 from decimal import Decimal
 from unittest.mock import patch
 

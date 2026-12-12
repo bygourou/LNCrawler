@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Fictioneer WordPress theme (many English translation-group sites).
 
 Markers: ``fictioneer`` in the page, stories at ``/story/<slug>/``,
@@ -21,7 +20,6 @@ import copy
 import html
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -43,7 +41,9 @@ _STATUS = {
 }
 _LOCKED_ROW = re.compile(r"(^|\s)_(password|premium|private)(\s|$)")
 _UNRELEASED_ROW = re.compile(r"(^|\s)_(scheduled|future|draft)(\s|$)")
-_AUTHOR_LINE = re.compile(r"^\s*(?:Original\s+)?Author\s*[:：]\s*(.+)$", re.I | re.M)
+_AUTHOR_LINE = re.compile(
+    r"^\s*(?:Original\s+)?Author\s*[:：]\s*(.+)$", re.IGNORECASE | re.MULTILINE
+)
 _MAX_BROWSE_PAGES = 50
 
 
@@ -98,7 +98,7 @@ class FictioneerTemplate(Crawler):
             cover=self.image_url(img) if img else None,
         )
 
-    def parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         selector = (
             "li[id^='story-card-']"
             if self.rest_story_catalog
@@ -119,7 +119,7 @@ class FictioneerTemplate(Crawler):
                 results.append(res)
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}?s={quote_plus(query)}&post_type=fcn_story"
         )
@@ -131,7 +131,7 @@ class FictioneerTemplate(Crawler):
             url += f"page/{page}/"
         return url
 
-    def _browse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _browse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         # sidebars (featured stories) reuse the card markup: read the main column first
         for scope in soup.select("main, #main, .main__content"):
             cards = self.parse_cards(scope)
@@ -139,7 +139,7 @@ class FictioneerTemplate(Crawler):
                 return cards
         return self.parse_cards(soup)
 
-    def _browse_rest_catalog(self, offset: int, limit: int) -> List[SearchResult]:
+    def _browse_rest_catalog(self, offset: int, limit: int) -> list[SearchResult]:
         recs: list = []
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             batch = self.get_json(
@@ -157,7 +157,7 @@ class FictioneerTemplate(Crawler):
             results.append(SearchResult(title=title, url=rec["link"]))
         return results[offset : offset + limit]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         if self.rest_story_catalog:
             return self._browse_rest_catalog(offset, limit)
         # page 1 is always fetched: its card count tells which page holds `offset`
@@ -168,7 +168,7 @@ class FictioneerTemplate(Crawler):
             return []
         start = offset // per + 1
         first_index = (start - 1) * per  # listing index of results[0]
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = {r.url for r in first_cards} if start > 1 else set()
         for page in range(start, start + _MAX_BROWSE_PAGES):
             if page == 1:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ninetysevenkoi.wordpress.com: Ninety Seven Koi, a WordPress.com blog of human translations.
 
 Route: WordPress.com public API (wpcom_api). Each series is a category, and most category
@@ -36,13 +35,13 @@ _DROP_RE = re.compile(
     r"^(?:(?:read|translated|posted|published) (?:from|on|at) \S*ninetysevenkoi"
     r"|please do not repost\b|(?:t/n[.:]?\s*)?(?:translated|edited|proofread) by\b"
     r"|overview$|\(?find pw\b|\S.*?\s[–—-]\s+chapter\s+\d+\s*/\s*\d+$)",
-    re.I,
+    re.IGNORECASE,
 )
 _DROP_MAX = 120
 # Ko-fi/Patreon/Discord blocks: support and donation thank-yous, event accounting.
-_PROMO_RE = re.compile(r"ko-?fi|\bkofi\b|patreon\.com|discord\.gg", re.I)
+_PROMO_RE = re.compile(r"ko-?fi|\bkofi\b|patreon\.com|discord\.gg", re.IGNORECASE)
 # A promo button image left alone by the cleaner once its link is gone.
-_PROMO_IMG_RE = re.compile(r"ko-?fi\.com|patreon\.com|discord", re.I)
+_PROMO_IMG_RE = re.compile(r"ko-?fi\.com|patreon\.com|discord", re.IGNORECASE)
 # A chat-excerpt line, e.g. "JQ: ...": the excerpt above a series blurb is not the blurb.
 _SPEAKER_RE = re.compile(r"^[A-Z][A-Za-z]{0,3}: ")
 

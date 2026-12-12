@@ -1,11 +1,12 @@
 from rest_framework import serializers
+
 from ..models import NovelFromSource
 from ..utils import build_media_url, get_client_ip
 from ..utils.crawler_registry import has_crawler
 from ..utils.query_helpers import reading_history_queryset
+from .chapter_serializers import ChapterSerializer
 from .mixins import ProfileFieldsMixin
 from .reading_history_serializers import ReadingHistorySerializer
-from .chapter_serializers import ChapterSerializer
 
 
 class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):

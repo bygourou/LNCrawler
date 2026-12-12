@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novel Mania (pt-BR) — TanStack Start SPA backed by a public JSON API.
 
 The site is client-rendered, but everything the crawler needs is served by the
@@ -14,7 +13,6 @@ Chapter bodies are server-rendered HTML on the reader page
 """
 
 import logging
-from typing import List, Optional
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -74,7 +72,7 @@ class NovelManiaCrawler(Crawler):
         return parts[-1]
 
     @staticmethod
-    def _status(value: Optional[str]) -> NovelStatus:
+    def _status(value: str | None) -> NovelStatus:
         return _STATUS_MAP.get((value or "").strip().lower(), NovelStatus.unknown)
 
     @staticmethod
@@ -104,12 +102,12 @@ class NovelManiaCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self._api("/api/novels", q=query, items=24, page=1)
         return [self._search_result(item) for item in (data.get("data") or [])]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             data = self._api("/api/novels", items=50, page=page)
@@ -168,8 +166,8 @@ class NovelManiaCrawler(Crawler):
 
     def _read_chapter_list(self, slug: str) -> None:
         volume_ids: dict = {}
-        editors: List[str] = []
-        translators: List[str] = []
+        editors: list[str] = []
+        translators: list[str] = []
         page = 1
         while True:
             data = self._api(f"/api/novels/{quote(slug)}/chapters", page=page, items=50)

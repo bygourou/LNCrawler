@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelcity.ir — Persian fan translations of web novels (WordPress + Elementor).
 
 Every novel is a WordPress category whose slug equals the novel slug; the
@@ -11,7 +10,6 @@ are read from the post page.
 import html
 import logging
 import re
-from typing import List
 from urllib.parse import urlencode
 
 from bs4 import Tag
@@ -36,7 +34,7 @@ class NovelCityCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _novel_categories(self, items) -> List[dict]:
+    def _novel_categories(self, items) -> list[dict]:
         out = []
         for cat in items or []:
             if not isinstance(cat, dict):
@@ -57,7 +55,7 @@ class NovelCityCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -67,8 +65,8 @@ class NovelCityCrawler(Crawler):
         )
         return [self._novel_result(c) for c in self._novel_categories(items)]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while True:
             response = self.get_response(

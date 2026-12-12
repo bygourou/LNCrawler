@@ -8,7 +8,6 @@ not Postgres.
 
 import contextlib
 import logging
-import subprocess
 import os
 import subprocess
 import sys
@@ -18,9 +17,9 @@ from unittest import mock
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from loop_backoff import CEILING_SECONDS, Backoff
 
 from lncrawler_api.services import harvest_service
-from loop_backoff import CEILING_SECONDS, Backoff
 
 
 def _supervisor():

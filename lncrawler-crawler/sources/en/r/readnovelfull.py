@@ -1,12 +1,11 @@
-# -*- coding: utf-8 -*-
 import logging
-from typing import Iterable
+from collections.abc import Iterable
 from urllib.parse import urlencode
 
 from bs4.element import Tag
 
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import NovelStatus
 from lncrawl.templates.novelfull import NovelFullTemplate
 
 logger = logging.getLogger(__name__)

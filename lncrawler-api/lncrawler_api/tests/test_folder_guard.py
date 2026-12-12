@@ -10,8 +10,8 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
-from django.urls import reverse
 from django.test import TransactionTestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from ..management.commands.prune_epub_cache import Command as PruneEpubCache
@@ -19,6 +19,7 @@ from ..models import Candidate, ExternalSource, Job, Novel, NovelFromSource
 from ..services import candidate_service, llm_tasks
 from ..services.covers import overview
 from ..services.downloader_service import DownloaderService
+from ..services.epub_service import _build_lock
 from ..services.folder_guard import (
     BUSY_MESSAGE,
     FolderBusy,
@@ -27,16 +28,15 @@ from ..services.folder_guard import (
     register_crawl,
 )
 from ..services.merge_service import merge_novels
-from ..services.split_service import move_sources, split_novel
 from ..services.novel_operations import FileJournal, FileOperationError, file_journal
-from ..services.epub_service import _build_lock
+from ..services.split_service import move_sources, split_novel
 from ..utils.chapter_utils import source_lock
 from ..utils.crawler_path import ensure_crawler_on_path
 from ..utils.folders import make_subfolders
 from .helpers import MergeTestCase, bare_novel
 
 ensure_crawler_on_path()
-from lncrawl.core import downloader  # noqa: E402
+from lncrawl.core import downloader
 
 ACTIVE_STATUSES = (
     Job.STATUS_CREATED,
@@ -88,9 +88,8 @@ class LockedMoveTests(MergeTestCase):
         self.assertTrue(register_crawl(job, self.novel))
         job.refresh_from_db()
         self.assertEqual(job.novel_id, self.novel.pk)
-        with self.assertRaises(FolderBusy):
-            with locked_move(self.novel):
-                pass
+        with self.assertRaises(FolderBusy), locked_move(self.novel):
+            pass
 
     def test_register_crawl_on_a_missing_novel_returns_false(self):
         job = make_job(novel=None)
@@ -102,14 +101,13 @@ class LockedMoveTests(MergeTestCase):
     def test_exception_inside_locked_move_undoes_disk_and_database(self):
         old = os.path.join(self.tmp, "lotm")
         new = os.path.join(self.tmp, "renamed")
-        with self.assertRaises(RuntimeError):
-            with locked_move(self.novel):
-                with file_journal() as files:
-                    with transaction.atomic():
-                        files.move(old, new)
-                        self.novel.novel_path = "renamed"
-                        self.novel.save(update_fields=["novel_path"])
-                        raise RuntimeError("boom")
+        with self.assertRaises(RuntimeError), locked_move(self.novel):
+            with file_journal() as files:
+                with transaction.atomic():
+                    files.move(old, new)
+                    self.novel.novel_path = "renamed"
+                    self.novel.save(update_fields=["novel_path"])
+                    raise RuntimeError("boom")
         self.assertTrue(os.path.isdir(os.path.join(old, "site-a")))
         self.assertFalse(os.path.exists(new))
         self.novel.refresh_from_db()
@@ -199,12 +197,10 @@ class LockedMoveTests(MergeTestCase):
 
     def test_deleted_novel_makes_locked_move_busy_and_locked_raise(self):
         ghost = Novel(pk=987654321, slug="ghost", novel_path="ghost")
-        with self.assertRaises(FolderBusy):
-            with locked_move(ghost):
-                self.fail("the block must not run for a deleted novel")
-        with self.assertRaises(Novel.DoesNotExist):
-            with locked(ghost):
-                self.fail("the block must not run for a deleted novel")
+        with self.assertRaises(FolderBusy), locked_move(ghost):
+            self.fail("the block must not run for a deleted novel")
+        with self.assertRaises(Novel.DoesNotExist), locked(ghost):
+            self.fail("the block must not run for a deleted novel")
 
     def test_file_journal_move_does_not_create_a_missing_parent(self):
         src = os.path.join(self.tmp, "lotm")
@@ -253,9 +249,8 @@ class WritersWithOutdatedPathTests(MergeTestCase):
 
     def test_source_lock_raises_and_does_not_recreate_the_folder(self):
         missing = os.path.join(self.tmp, "gone", "site")
-        with self.assertRaises(FileNotFoundError):
-            with source_lock(missing):
-                self.fail("the lock must not be taken on a missing folder")
+        with self.assertRaises(FileNotFoundError), source_lock(missing):
+            self.fail("the lock must not be taken on a missing folder")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
     def test_chapter_write_raises_and_does_not_recreate_the_folder(self):
@@ -292,9 +287,8 @@ class WritersWithOutdatedPathTests(MergeTestCase):
 
     def test_epub_build_lock_raises_on_a_missing_cache_folder(self):
         dest = os.path.join(self.tmp, "gone", "site", "epub_cache", "book.epub")
-        with self.assertRaises(FileNotFoundError):
-            with _build_lock(dest):
-                self.fail("the lock must not be taken on a missing folder")
+        with self.assertRaises(FileNotFoundError), _build_lock(dest):
+            self.fail("the lock must not be taken on a missing folder")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
 
@@ -342,11 +336,10 @@ class LockedRowTests(TransactionTestCase):
         try:
             self.assertTrue(holding.wait(timeout=10))
             started = time.monotonic()
-            with self.assertRaises(FolderBusy):
-                with locked_move(self.novel):
-                    self.fail(
-                        "the block must not run while another transaction holds the row"
-                    )
+            with self.assertRaises(FolderBusy), locked_move(self.novel):
+                self.fail(
+                    "the block must not run while another transaction holds the row"
+                )
             self.assertLess(time.monotonic() - started, 5)
         finally:
             release.set()
@@ -465,11 +458,13 @@ class BusyMessageTests(MergeTestCase):
             status=Candidate.STATUS_REVIEW,
             verdict={"answer": "yes", "confidence": 0.99, "reason": ""},
         )
-        with mock.patch.object(
-            llm_tasks.NovelMergeTask, "apply_change", side_effect=FolderBusy()
+        with (
+            mock.patch.object(
+                llm_tasks.NovelMergeTask, "apply_change", side_effect=FolderBusy()
+            ),
+            self.assertRaises(candidate_service.CandidateError) as raised,
         ):
-            with self.assertRaises(candidate_service.CandidateError) as raised:
-                candidate_service.apply_candidate(candidate)
+            candidate_service.apply_candidate(candidate)
         self.assertEqual(str(raised.exception), BUSY_MESSAGE)
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_REVIEW)

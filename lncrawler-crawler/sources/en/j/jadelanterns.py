@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Jade Lanterns (jadelanterns.space) — English translations on Fictioneer.
 
 Stock Fictioneer site: stories at ``/story/<slug>/``, catalogue at ``/stories/``
@@ -17,7 +16,7 @@ from lncrawl.templates.fictioneer import FictioneerTemplate
 _CREDIT = re.compile(r"<p><i>Translator:[^<]*</i></p>")
 # supporter thank-you that opens some chapter bodies ("Thank you, <name>, for your support on Ko-fi!")
 _KOFI_THANKS = re.compile(
-    r"<p>(?:(?!</p>).)*for your support on Ko-fi(?:(?!</p>).)*</p>", re.S
+    r"<p>(?:(?!</p>).)*for your support on Ko-fi(?:(?!</p>).)*</p>", re.DOTALL
 )
 
 

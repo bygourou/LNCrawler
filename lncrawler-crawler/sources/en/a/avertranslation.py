@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """avertranslation.blogspot.com (AVER Translation) — English translations, Blogger.
 
 One label = one novel. Catalog, novel titles (static-pages feed) and chapter
@@ -16,12 +15,11 @@ reader-view notes) are removed. The novel page supplies the synopsis.
 """
 
 import re
-from typing import List, Optional
 from urllib.parse import quote
 
-from lncrawl.core.exeptions import LockedChapter, LNException
+from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter
-from lncrawl.templates.blogger import BloggerLabelTemplate, _CHAPTER_PAGE_RE
+from lncrawl.templates.blogger import _CHAPTER_PAGE_RE, BloggerLabelTemplate
 
 # Footer lines: a whole short paragraph that matches one of these. Matching
 # is anchored to the paragraph, so prose that merely contains a word is kept.
@@ -33,23 +31,27 @@ _FOOTER_RE = re.compile(
     r"|join (?:our|the) discord.{0,60}"
     r"|(?:patreon|ko-?fi)\b.{0,60}"
     r"|safe for (?:both )?reader view.{0,60}",
-    re.I,
+    re.IGNORECASE,
 )
 _FOOTER_MAX_LEN = 200
 # A post shorter than this that links to a same-site page keeps only a pointer.
 _SHORT_POST_WORDS = 200
 # A post with at least this many words is story text on its own.
 _STORY_MIN_WORDS = 100
-_CHAPTER_NUM_RE = re.compile(r"\bchapter\s*(\d+(?:\.\d+)?)", re.I)
+_CHAPTER_NUM_RE = re.compile(r"\bchapter\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 # Release posts ("Release: Title Chapter 3") carry a label-like prefix.
-_RELEASE_PREFIX_RE = re.compile(r"^\s*(?:release|announcement)\s*[:：]\s*", re.I)
+_RELEASE_PREFIX_RE = re.compile(
+    r"^\s*(?:release|announcement)\s*[:：]\s*", re.IGNORECASE
+)
 # Novel page fields, as plain "Label: value" lines.
-_SYNOPSIS_HEAD_RE = re.compile(r"^(?:story\s+)?synopsis\s*[:：]?$", re.I)
+_SYNOPSIS_HEAD_RE = re.compile(r"^(?:story\s+)?synopsis\s*[:：]?$", re.IGNORECASE)
 _SYNOPSIS_STOP_RE = re.compile(
     r"^(?:raw|romanji|jp title|title|author|part\s+\d|chapter\s+\d|prologue|volume)\b",
-    re.I,
+    re.IGNORECASE,
 )
-_AUTHOR_RE = re.compile(r"^(?:original\s+)?(?:author|writer)\s*[:：]\s*(.+)$", re.I)
+_AUTHOR_RE = re.compile(
+    r"^(?:original\s+)?(?:author|writer)\s*[:：]\s*(.+)$", re.IGNORECASE
+)
 
 
 class AverTranslationCrawler(BloggerLabelTemplate):
@@ -61,7 +63,7 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         title = _RELEASE_PREFIX_RE.sub("", super().label_title(label)).strip()
         return title or label
 
-    def novel_page_slug(self, label: str, entries=None) -> Optional[str]:
+    def novel_page_slug(self, label: str, entries=None) -> str | None:
         """The template reads only the label's five newest posts, and those
         often do not link the novel page. Use the full label feed instead."""
         if entries is None:
@@ -72,7 +74,7 @@ class AverTranslationCrawler(BloggerLabelTemplate):
             entries = (data.get("feed") or {}).get("entry") or []
         return super().novel_page_slug(label, entries)
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         return [
             label for label in super().list_labels() if self._has_onsite_story(label)
         ]
@@ -84,7 +86,7 @@ class AverTranslationCrawler(BloggerLabelTemplate):
                 return True
         return False
 
-    def _site_page_href(self, node) -> Optional[str]:
+    def _site_page_href(self, node) -> str | None:
         """The first link to a same-site ``/p/`` page inside ``node``."""
         prefix = self.home_url + "p/"
         for a in node.find_all("a"):

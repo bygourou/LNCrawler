@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """fanxiaorong.wordpress.com (Xiao Rong Translations): fan translations of Chinese web novels.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a child category of "Translations".
@@ -38,11 +37,11 @@ def _key(text: str) -> str:
 
 # A "(Dropped)" marker on a novel's name: the translation was abandoned. The model has no dropped
 # status; "cancelled" is the status the other sources use for it (tsundoku).
-_DROPPED_RE = re.compile(r"\s*\(\s*dropped\s*\)", re.I)
-_AUTHOR = re.compile(r"Author:\s*(.+?)\s*Summary:", re.S)
+_DROPPED_RE = re.compile(r"\s*\(\s*dropped\s*\)", re.IGNORECASE)
+_AUTHOR = re.compile(r"Author:\s*(.+?)\s*Summary:", re.DOTALL)
 _SUMMARY = re.compile(
     r"Summary:\s*(.+?)(?=\s*(?:Table of Contents|Contents:|Chapter\s*\d|$))",
-    re.S | re.I,
+    re.DOTALL | re.IGNORECASE,
 )
 # A bracketed, comma-separated list closing the summary: the novel's genre tags.
 _TAGS_END = re.compile(r"\[([^\[\]]*,[^\[\]]*)\]\s*$")

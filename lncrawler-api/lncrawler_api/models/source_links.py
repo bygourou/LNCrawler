@@ -3,7 +3,6 @@ from django.db import transaction
 from ..db_locks import lock_pks
 from .novels_models import Author
 
-
 TAG_IMPORT_ATTEMPTS = 3
 
 

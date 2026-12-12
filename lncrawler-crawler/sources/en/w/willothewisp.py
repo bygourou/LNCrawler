@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Willo the Wisp (willothewisp.to) — English BL and romance web novels.
 
 Fictioneer theme with the stock markup, so the template does the work. Each

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Indra Translations (indratranslations.com): WordPress theme with a per-novel paywall.
 
 - Catalog: /series/ and /series/page/N/ (``series-card`` tiles with an onclick link).
@@ -13,7 +12,6 @@
 import json
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -24,7 +22,7 @@ logger = logging.getLogger(__name__)
 _SITE = "https://indratranslations.com"
 _MAX_CATALOG_PAGES = 20
 _CARD = re.compile(r'series-card[^"]*" onclick="location\.href=\'([^\']+)\'')
-_CHAPTERS = re.compile(r"var TD_Story_Chapters = (\[.*?\]);\s*\n", re.S)
+_CHAPTERS = re.compile(r"var TD_Story_Chapters = (\[.*?\]);\s*\n", re.DOTALL)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -45,8 +43,8 @@ class IndraTranslationsCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _catalog(self, limit: int = 0) -> List[str]:
-        urls: List[str] = []
+    def _catalog(self, limit: int = 0) -> list[str]:
+        urls: list[str] = []
         seen = set()
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             url = f"{_SITE}/series/" if page == 1 else f"{_SITE}/series/page/{page}/"
@@ -69,7 +67,7 @@ class IndraTranslationsCrawler(Crawler):
             info=None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
@@ -80,7 +78,7 @@ class IndraTranslationsCrawler(Crawler):
         ]
         return [self._result(u) for u in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             self._result(u)
             for u in self._catalog(limit=offset + limit)[offset : offset + limit]

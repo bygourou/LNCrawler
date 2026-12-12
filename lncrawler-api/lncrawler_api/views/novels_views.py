@@ -1,25 +1,32 @@
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-from rest_framework import status
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import F, Avg, Q, Count, Sum, Value, Case, When, FloatField
+from django.db.models import Avg, Case, Count, F, FloatField, Q, Sum, Value, When
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Coalesce
+from rest_framework import status
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from ..languages import parse_languages
 from ..models import (
-    Novel,
-    NovelRating,
-    Tag,
-    TagAlias,
     Author,
     AuthorAlias,
+    Novel,
     NovelFromSource,
-    WeeklySourceView,
+    NovelRating,
     ReadingHistory,
+    Tag,
+    TagAlias,
+    WeeklySourceView,
 )
-from ..languages import parse_languages
 from ..models.reviews_models import Review
+from ..serializers import (
+    NovelSerializer,
+    NovelSourceSerializer,
+)
+from ..serializers.reviews_serializers import ReviewSerializer
 from ..utils import get_client_ip, resolve_novel_slug
+from ..utils.pagination import paginated_response
 from ..utils.query_helpers import (
     _canonical_tag_names,
     adult_allowed,
@@ -32,13 +39,7 @@ from ..utils.query_helpers import (
     sources_queryset,
     text_match_ids,
 )
-from ..utils.pagination import paginated_response
 from ..utils.search import title_rank
-from ..serializers import (
-    NovelSerializer,
-    NovelSourceSerializer,
-)
-from ..serializers.reviews_serializers import ReviewSerializer
 
 
 @api_view(["GET"])

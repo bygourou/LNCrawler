@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gadgetizedpanda.net (.com redirects here) - human translations, WordPress REST API.
 
 One WordPress category = one novel, posts = chapters (WPCategoryTemplate).
@@ -31,25 +30,27 @@ logger = logging.getLogger(__name__)
 
 _INTRO = re.compile(
     r"This page tracks our English translation on the (Light|Web) Novel edition of (.+?)\s*/\s*(.+?)\s+NovelUpdates",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
-_EDITION = re.compile(r"\b(light|web)\s+novel\b", re.I)
-_SYN_LABEL = re.compile(r"^synopsis\s*:?\s*(.*)$", re.I | re.S)
+_EDITION = re.compile(r"\b(light|web)\s+novel\b", re.IGNORECASE)
+_SYN_LABEL = re.compile(r"^synopsis\s*:?\s*(.*)$", re.IGNORECASE | re.DOTALL)
 _SYNOPSIS_STOP = re.compile(
     r"^(Index|Illustrations?|Chapters?|Volume\s*\d|Amazon|Ko-fi|Please|Previous|Next|Raw\s*:)",
-    re.I,
+    re.IGNORECASE,
 )
 # Translator notes after a volume's synopsis (not part of the synopsis).
-_SYNOPSIS_NOTE = re.compile(r"^(?:I[’']m not\b|TLNOTE|Translator|Note\s*:)", re.I)
-_NOT_CHAPTER = re.compile(r"\bIllustrations?\b|\(LN\)|\(WN\)|^Index$", re.I)
-_VOLUME = re.compile(r"^(?:.*?\s)?Volume\s+(\d+)\s*", re.I)
+_SYNOPSIS_NOTE = re.compile(
+    r"^(?:I[’']m not\b|TLNOTE|Translator|Note\s*:)", re.IGNORECASE
+)
+_NOT_CHAPTER = re.compile(r"\bIllustrations?\b|\(LN\)|\(WN\)|^Index$", re.IGNORECASE)
+_VOLUME = re.compile(r"^(?:.*?\s)?Volume\s+(\d+)\s*", re.IGNORECASE)
 _BODY_JUNK = re.compile(
     r"ko-?fi|donat|BUY THE SOURCE|READ THE ORIGINAL|Kindly click|Previous Chapters?|Next Chapter"
     r"|Please consider|Please send more|accepting translation requests|support the author|requesting this",
-    re.I,
+    re.IGNORECASE,
 )
 _SITE_CREDIT = re.compile(r"Also check out my friend \w+ for more LN translations!?")
-_SITE_PROMO = re.compile(r"^TLNOTE\s*:\s*My friend", re.I)
+_SITE_PROMO = re.compile(r"^TLNOTE\s*:\s*My friend", re.IGNORECASE)
 
 
 class GadgetizedPandaCrawler(WPCategoryTemplate):

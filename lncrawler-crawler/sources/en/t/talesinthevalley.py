@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tales in the Valley (talesinthevalley.com) - English web-fiction on Fictioneer.
 
 Novel pages live at ``/story/<slug>/``, chapters at ``/chapter/<slug>/`` and
@@ -22,8 +21,8 @@ from lncrawl.templates.fictioneer import FictioneerTemplate
 
 logger = logging.getLogger(__name__)
 
-_SYNOPSIS_LABEL = re.compile(r"^\s*(novel\s+)?synopsis\s*:?\s*$", re.I)
-_SYNOPSIS_PREFIX = re.compile(r"^\s*(novel\s+)?synopsis\s*:\s*", re.I)
+_SYNOPSIS_LABEL = re.compile(r"^\s*(novel\s+)?synopsis\s*:?\s*$", re.IGNORECASE)
+_SYNOPSIS_PREFIX = re.compile(r"^\s*(novel\s+)?synopsis\s*:\s*", re.IGNORECASE)
 
 
 class TalesInTheValleyCrawler(FictioneerTemplate):

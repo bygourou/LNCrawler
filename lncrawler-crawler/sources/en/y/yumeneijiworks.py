@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Yume Neiji's Works (yumeneijiworks.com) - WordPress.com-hosted, human TL.
 
 Catalog: /novels/ lists one TOC post per novel (dated links to each chapter post).
@@ -7,7 +6,6 @@ Bodies are plain ``.entry-content``. All free. Index posts are excluded by title
 
 import logging
 import re
-from typing import List
 from urllib.parse import urljoin
 
 from lncrawl.core.crawler import Crawler
@@ -15,12 +13,12 @@ from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
-_NAV = re.compile(r"^\W*(Previous|Prev)\b.*\bNext\b", re.I)
+_NAV = re.compile(r"^\W*(Previous|Prev)\b.*\bNext\b", re.IGNORECASE)
 _DATED = re.compile(r"/\d{4}/\d{2}/\d{2}/[^/]+/?$")
 _ALIAS = re.compile(r"^https?://yumeineijiworks\.wordpress\.com/")
-_NOT_NOVEL = re.compile(r"\bindex\b|glossary|about|contact|character", re.I)
+_NOT_NOVEL = re.compile(r"\bindex\b|glossary|about|contact|character", re.IGNORECASE)
 # Credit line some chapters end with (white text in a paragraph); not story text.
-_CREDIT = re.compile(r"^\W*This is translated by Yume Neiji\b", re.I)
+_CREDIT = re.compile(r"^\W*This is translated by Yume Neiji\b", re.IGNORECASE)
 
 
 class YumeNeijiWorksCrawler(Crawler):
@@ -29,11 +27,11 @@ class YumeNeijiWorksCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: List[SearchResult] = []
+        self._catalog_cache: list[SearchResult] = []
 
     # -- listing ------------------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if not self._catalog_cache:
             soup = self.get_soup(f"{self.home_url}novels/")
             seen = {}
@@ -61,11 +59,11 @@ class YumeNeijiWorksCrawler(Crawler):
             self._catalog_cache = list(seen.values())
         return self._catalog_cache
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [r for r in self._catalog() if q in r.title.lower()][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -91,7 +89,9 @@ class YumeNeijiWorksCrawler(Crawler):
             if (
                 len(t) < 60
                 or p.select_one('a[href*="/20"]')
-                or re.match(r"(Translator|Original|Author|Illustrator)", t, re.I)
+                or re.match(
+                    r"(Translator|Original|Author|Illustrator)", t, re.IGNORECASE
+                )
             ):
                 continue
             paras.append(t)
@@ -126,8 +126,6 @@ class YumeNeijiWorksCrawler(Crawler):
             raise LNException(f"Chapter content not found: {chapter.url}")
         for el in content.find_all(["p", "div"]):
             t = el.get_text(" ", strip=True)
-            if len(t) < 120 and _NAV.search(t):
-                el.decompose()
-            elif len(t) < 200 and _CREDIT.search(t):
+            if len(t) < 120 and _NAV.search(t) or len(t) < 200 and _CREDIT.search(t):
                 el.decompose()
         return self.cleaner.extract_contents(content)

@@ -28,14 +28,15 @@ from urllib.parse import urlsplit
 
 from django.test import SimpleTestCase
 
-from ..utils.lncrawler_paths import normalize_source_name as api_normalize_source_name
 from ..utils.crawler_path import ensure_crawler_on_path
+from ..utils.lncrawler_paths import normalize_source_name as api_normalize_source_name
 
 ensure_crawler_on_path()
-from lncrawl.constants import SOURCES_DIR  # noqa: E402
-from lncrawl.core import keys, sources as sources_module  # noqa: E402
-from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.core.sources import load_sources  # noqa: E402
+from lncrawl.constants import SOURCES_DIR
+from lncrawl.core import keys
+from lncrawl.core import sources as sources_module
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.sources import load_sources
 
 LOCK_PATH = Path(SOURCES_DIR) / "keys.lock"
 

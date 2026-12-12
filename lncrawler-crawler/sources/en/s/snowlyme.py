@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Snowlyme (snowlyme.com) - WordPress site, read from its HTML pages.
 
 The catalog is the site's own ``ongoing-translations`` page: each novel is a
@@ -12,7 +11,6 @@ not read. Locked (password-protected) chapters are skipped.
 
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import urlparse
 
 from lncrawl.models import NovelStatus
@@ -21,20 +19,22 @@ from lncrawl.templates.wpcom_html import WPComHTMLTemplate
 logger = logging.getLogger(__name__)
 
 # The breadcrumb at the top of every chapter ("Home / Devil / Chapter 177").
-_BREADCRUMB_RE = re.compile(r"^Home\s*/", re.I)
+_BREADCRUMB_RE = re.compile(r"^Home\s*/", re.IGNORECASE)
 # Previous / Next navigation paragraphs at the bottom (short, so story text is kept).
-_NAV_TEXT_P_RE = re.compile(r"^(previous|next)\b", re.I)
+_NAV_TEXT_P_RE = re.compile(r"^(previous|next)\b", re.IGNORECASE)
 # Novel-page labels, with or without a colon: "Author: ...", "Genre ...".
-_LABEL_RE = re.compile(r"^(author|genre|translators?|status)\s*:?\s+(.+)$", re.I)
+_LABEL_RE = re.compile(
+    r"^(author|genre|translators?|status)\s*:?\s+(.+)$", re.IGNORECASE
+)
 # The synopsis follows the "Support the author..." line; a "Summary – ..." prefix is dropped.
-_SUPPORT_RE = re.compile(r"^Support the author\b", re.I)
-_SUMMARY_RE = re.compile(r"^Summary\s*[–—\-:]\s*(.*)$", re.I)
+_SUPPORT_RE = re.compile(r"^Support the author\b", re.IGNORECASE)
+_SUMMARY_RE = re.compile(r"^Summary\s*[–—\-:]\s*(.*)$", re.IGNORECASE)
 # Genre labels that mark an adult novel; they set is_adult and are not tags.
 _ADULT_TAGS = {"adult", "mature"}
 # A ``?page_id=N`` chapter link: a static page that redirects to the chapter's post.
 _PAGE_ID_RE = re.compile(r"page_id=\d+")
 # The chapter index that follows the summary ("Table of contents", then ranges).
-_TOC_RE = re.compile(r"^Table of contents\b", re.I)
+_TOC_RE = re.compile(r"^Table of contents\b", re.IGNORECASE)
 # Comment threads and reply forms that follow the chapter text.
 _COMMENT_CSS = ", ".join(
     [
@@ -46,7 +46,7 @@ _COMMENT_CSS = ", ".join(
 )
 
 
-def _split(value: str) -> List[str]:
+def _split(value: str) -> list[str]:
     return [v.strip() for v in re.split(r",|/|&| and ", value) if v.strip()]
 
 
@@ -62,7 +62,7 @@ class SnowlymeCrawler(WPComHTMLTemplate):
     # Block theme: the novel name is the post title; the first h1 is the site logo.
     title_selectors = ("h2.wp-block-post-title", "h1.entry-title", "h1")
 
-    def _crawl_novels(self) -> List[dict]:
+    def _crawl_novels(self) -> list[dict]:
         # The ongoing list gives covers, authors and latest chapters but no novel
         # names, so each title is read from its novel page (sequential, once per warm).
         rows = super()._crawl_novels()
@@ -79,7 +79,7 @@ class SnowlymeCrawler(WPComHTMLTemplate):
                     break
         return rows
 
-    def _chapter_href(self, href: str, page_url: str) -> Optional[str]:
+    def _chapter_href(self, href: str, page_url: str) -> str | None:
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
         if (
@@ -90,7 +90,7 @@ class SnowlymeCrawler(WPComHTMLTemplate):
             return url  # resolved in _chapter_links
         return super()._chapter_href(href, page_url)
 
-    def _chapter_links(self, soup, page_url: str) -> List[Tuple[str, str]]:
+    def _chapter_links(self, soup, page_url: str) -> list[tuple[str, str]]:
         found, seen = [], set()
         for url, title in super()._chapter_links(soup, page_url):
             if urlparse(url).query:
@@ -102,7 +102,7 @@ class SnowlymeCrawler(WPComHTMLTemplate):
                 found.append((url, title))
         return found
 
-    def _post_of(self, url: str) -> Optional[str]:
+    def _post_of(self, url: str) -> str | None:
         """The chapter post a ``?page_id=N`` page redirects to; one request, None if not a chapter."""
         try:
             resp = self.get_response(url)
@@ -121,11 +121,13 @@ class SnowlymeCrawler(WPComHTMLTemplate):
                 div.decompose()
         for p in body.find_all("p"):
             text = " ".join(p.get_text(" ", strip=True).split())
-            if _BREADCRUMB_RE.match(text):
-                p.decompose()
-            elif len(text) <= 40 and _NAV_TEXT_P_RE.match(text):
-                p.decompose()
-            elif not text and not p.find("img"):
+            if (
+                _BREADCRUMB_RE.match(text)
+                or len(text) <= 40
+                and _NAV_TEXT_P_RE.match(text)
+                or not text
+                and not p.find("img")
+            ):
                 p.decompose()
         for hr in body.find_all("hr"):
             hr.decompose()
@@ -137,7 +139,7 @@ class SnowlymeCrawler(WPComHTMLTemplate):
         self.status = NovelStatus.unknown
         if ec is None:
             return
-        blurb: List[str] = []
+        blurb: list[str] = []
         in_blurb = False
         for p in ec.find_all("p"):
             text = " ".join(p.get_text(" ", strip=True).split())

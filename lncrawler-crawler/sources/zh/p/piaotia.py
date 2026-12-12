@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """飘天文学 (piaotia.com) - Simplified Chinese web novel library.
 
 Pages are GBK encoded.  Book info lives at ``/bookinfo/<dir>/<id>.html`` (where
@@ -11,7 +10,6 @@ text at ``/html/<dir>/<id>/<cid>.html``.  Search uses
 import html
 import logging
 import re
-from typing import List
 from urllib.parse import quote
 
 from bs4 import Comment, Tag
@@ -34,7 +32,7 @@ class PiaotiaCrawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         key = quote(query.encode(ENCODING, errors="ignore"))
         soup = self.get_soup(
             self.absolute_url(
@@ -45,7 +43,7 @@ class PiaotiaCrawler(Crawler):
         return self._book_results(soup)
 
     def browse_novels(self, offset=0, limit=50):
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for genre in GENRE_IDS:
             page = 1
@@ -68,7 +66,7 @@ class PiaotiaCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def _book_results(self, soup) -> List[SearchResult]:
+    def _book_results(self, soup) -> list[SearchResult]:
         out = []
         seen = set()
         for a in soup.select('a[href*="/bookinfo/"]'):

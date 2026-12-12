@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Two Moons Library (twomoonslibrary.com) — English translations of Korean BL.
 
 Fictioneer theme, but with its own markup in places, so ``read_novel_info`` is
@@ -21,7 +20,6 @@ profiles and the blurb stay.
 
 import logging
 import re
-from typing import List, Optional
 from urllib.parse import quote_plus
 
 from bs4 import Tag
@@ -41,12 +39,12 @@ _STATUS = {
 }
 _LOCKED_ROW = re.compile(r"(^|\s)_(password|premium|private)(\s|$)")
 _UNRELEASED_ROW = re.compile(r"(^|\s)_(scheduled|future|draft)(\s|$)")
-_META_LABEL = re.compile(r"background|genre|setting|keyword", re.I)
+_META_LABEL = re.compile(r"background|genre|setting|keyword", re.IGNORECASE)
 # a block that opens with a metadata label: "Work Keywords: ...", "• Genre: ..."
 _BLOCK_LABEL = re.compile(
-    r"^[^\w]*(?:background|genre|keywords?|setting)[^:]{0,40}:", re.I
+    r"^[^\w]*(?:background|genre|keywords?|setting)[^:]{0,40}:", re.IGNORECASE
 )
-_SCHEDULE = re.compile(r"^[^\w]*(?:update|release) schedule", re.I)
+_SCHEDULE = re.compile(r"^[^\w]*(?:update|release) schedule", re.IGNORECASE)
 _STORY_HREF = re.compile(r"/stories/[^/?#]+/?$")
 # country-of-origin labels that the site files under genre taxonomy (e.g. KR)
 _ORIGIN_TAGS = {"kr", "cn", "jp", "tw"}
@@ -108,13 +106,13 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
 
         self.parse_volumes(soup)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         # The search page is a grid of ``a.cover-card`` links to stories and
         # chapters mixed together; keep only the story links of the first page.
         soup = self.get_soup(
             f"{self.home_url}?s={quote_plus(query)}&post_type=fcn_story"
         )
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a.cover-card[href]"):
             if not _STORY_HREF.search(a["href"]):
@@ -181,11 +179,11 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
 
     def parse_volumes(self, soup) -> None:
         """Walk the chapter list in document order; each "Volume N" heading opens a volume."""
-        heading_title: Optional[str] = None
+        heading_title: str | None = None
         need_volume = True
         seen = set()
         locked = 0
-        current_vol: Optional[int] = None
+        current_vol: int | None = None
 
         for li in soup.select(
             ".chapter-group li.chapter-group__heading, "

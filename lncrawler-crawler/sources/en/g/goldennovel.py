@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Golden Novel (goldennovel.com) - English translations of Chinese web novels.
 
 WordPress site with the custom "novelpress" theme (``np-`` class prefixes).
@@ -15,7 +14,6 @@ Gravitytales.com serves the same content and is not registered separately.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus, urlparse
 from xml.etree import ElementTree
 
@@ -34,7 +32,7 @@ class GoldenNovelCrawler(Crawler):
     base_url = "https://goldennovel.com/"
     language = "en"
 
-    _genres: List[str] = []
+    _genres: list[str] = []
 
     # -- helpers ----------------------------------------------------------
 
@@ -47,7 +45,7 @@ class GoldenNovelCrawler(Crawler):
         genre, slug = m.group(1), m.group(2)
         return self.absolute_url(f"/index.php/category/{genre}/{slug}/")
 
-    def _cards_to_results(self, soup) -> List[SearchResult]:
+    def _cards_to_results(self, soup) -> list[SearchResult]:
         results = []
         seen = set()
         for card in soup.select(".np-novel-card"):
@@ -78,7 +76,7 @@ class GoldenNovelCrawler(Crawler):
             )
         return results
 
-    def _genre_slugs(self) -> List[str]:
+    def _genre_slugs(self) -> list[str]:
         if not self._genres:
             soup = self.get_soup(self.home_url)
             slugs = []
@@ -91,12 +89,12 @@ class GoldenNovelCrawler(Crawler):
 
     # -- search / browse --------------------------------------------------
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}")
         return self._cards_to_results(soup)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for genre in self._genre_slugs():
             page = 1

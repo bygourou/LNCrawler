@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """rechapters.com — English web-novel translation platform (Next.js + JSON API).
 
 Unlike a typical Next.js SPA, the reader content is served by a plain JSON API
@@ -22,7 +21,6 @@ import html
 import json
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import quote, urlencode, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -75,7 +73,7 @@ class ReChaptersCrawler(Crawler):
             info=info or None,
         )
 
-    def _book_slug_id(self, url: str = "") -> Tuple[str, str]:
+    def _book_slug_id(self, url: str = "") -> tuple[str, str]:
         path = urlparse(url or self.novel_url).path
         parts = [part for part in path.split("/") if part]
         token = ""
@@ -93,7 +91,7 @@ class ReChaptersCrawler(Crawler):
     def _book_id(self, url: str = "") -> str:
         return self._book_slug_id(url)[1]
 
-    def _enrich_from_search(self, nano_id: str, title: str) -> Optional[dict]:
+    def _enrich_from_search(self, nano_id: str, title: str) -> dict | None:
         """Look the book up in search to grab status/alt titles/tags/authors."""
         if not title:
             return None
@@ -134,7 +132,7 @@ class ReChaptersCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -144,8 +142,8 @@ class ReChaptersCrawler(Crawler):
         items = ((data or {}).get("data") or {}).get("items") or []
         return [self._search_result(item) for item in items[:10]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         cursor = None
         while len(results) < offset + limit:
             params = {"pageSize": min(limit, 50)}
@@ -307,12 +305,12 @@ class ReChaptersCrawler(Crawler):
 
     # -- content ------------------------------------------------------- #
 
-    def _fetch_blocks(self, chapter: Chapter) -> List[dict]:
+    def _fetch_blocks(self, chapter: Chapter) -> list[dict]:
         provider = (
             f"{self._api}/account/chapter/{quote(self._book_id())}/"
             f"{quote(chapter.get('chapterNanoId') or '')}/content"
         )
-        blocks: List[dict] = []
+        blocks: list[dict] = []
         page = 1
         while True:
             params = urlencode({"languageCode": "en", "weightPage": page})
@@ -335,8 +333,8 @@ class ReChaptersCrawler(Crawler):
         return self._blocks_to_html(blocks)
 
     @staticmethod
-    def _blocks_to_html(blocks: List[dict]) -> str:
-        parts: List[str] = []
+    def _blocks_to_html(blocks: list[dict]) -> str:
+        parts: list[str] = []
         for entry in blocks:
             block = entry.get("block") or {}
             kind = block.get("type")

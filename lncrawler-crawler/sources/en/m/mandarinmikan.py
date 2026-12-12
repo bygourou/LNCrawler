@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mandarinmikan.wordpress.com: WordPress.com blog of an English fan translation team.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category; its posts are the chapters.
@@ -17,7 +16,6 @@ recorded (the team's own name is not) and removed from the chapter text. Transla
 import re
 from collections import OrderedDict
 from html import unescape
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -28,13 +26,16 @@ from lncrawl.templates.wpcom_api import (
 )
 
 # Non-novel buckets, matched on category slugs. A teaser bucket post is a chapter only with its work.
-_TEASER = re.compile(r"^teasers?$", re.I)
+_TEASER = re.compile(r"^teasers?$", re.IGNORECASE)
 _NON_NOVEL = re.compile(
-    r"^(?:teasers?|announcements?|miscellaneous|no-category|uncategorized)$", re.I
+    r"^(?:teasers?|announcements?|miscellaneous|no-category|uncategorized)$",
+    re.IGNORECASE,
 )
 # Short-story bucket, matched on category names: each post in it is one work.
-_ONE_SHOT = re.compile(r"1-?pg|one-?shot|short[- ]?stor", re.I)
-_FAKE = re.compile(r"this was a fake chapter|not part of the original story", re.I)
+_ONE_SHOT = re.compile(r"1-?pg|one-?shot|short[- ]?stor", re.IGNORECASE)
+_FAKE = re.compile(
+    r"this was a fake chapter|not part of the original story", re.IGNORECASE
+)
 _TEXT_MIN = (
     300  # prose characters (paragraphs of 60+ characters) a text post has at least
 )
@@ -47,11 +48,13 @@ _VIDEO_TEXT = (
 )
 _PROSE_PARA = 60
 _ROLES = r"TLC?|PR|Translators?|Editors?|Proofreaders?|Cleaners?|Authors?"
-_CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:.{{0,250}}$", re.I)
-_CREDIT_PAIR = re.compile(rf"\b({_ROLES})\s*:\s*(.*?)(?=\s+(?:{_ROLES})\s*:|$)", re.I)
+_CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:.{{0,250}}$", re.IGNORECASE)
+_CREDIT_PAIR = re.compile(
+    rf"\b({_ROLES})\s*:\s*(.*?)(?=\s+(?:{_ROLES})\s*:|$)", re.IGNORECASE
+)
 # The footer labels, as the whole text of one element: prose that merely contains the words is not nav.
 _NAV = re.compile(
-    r"^[\W_]*(?:(?:Previous Chapter|Next Chapter|Project Page)[\W_]*)+$", re.I
+    r"^[\W_]*(?:(?:Previous Chapter|Next Chapter|Project Page)[\W_]*)+$", re.IGNORECASE
 )
 _DECOR = re.compile(r"^[\s❀⥳⥴«»|]*$")
 _TEAM = {
@@ -59,18 +62,18 @@ _TEAM = {
     "mikan",
     "mandarin mikan",
 }  # the team's own name: a credit naming it is skipped
-_PROJECT = re.compile(r"Project Page", re.I)
+_PROJECT = re.compile(r"Project Page", re.IGNORECASE)
 _LABEL = re.compile(
     r"^\s*(Alt(?:ernative)?\.?\s*(?:Names?|Titles?)|Author|Synopsis|Status)\s*:\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 _NSFW = re.compile(r"\bNSFW\b")
-_DROPPED = re.compile(r"\bdrop(?:ping|ped)\b", re.I)
+_DROPPED = re.compile(r"\bdrop(?:ping|ped)\b", re.IGNORECASE)
 _STATUS = (
-    (re.compile(r"drop|cancel", re.I), NovelStatus.cancelled),
-    (re.compile(r"complete|finish", re.I), NovelStatus.completed),
-    (re.compile(r"hiatus|on hold", re.I), NovelStatus.hiatus),
-    (re.compile(r"ongoing|progress", re.I), NovelStatus.ongoing),
+    (re.compile(r"drop|cancel", re.IGNORECASE), NovelStatus.cancelled),
+    (re.compile(r"complete|finish", re.IGNORECASE), NovelStatus.completed),
+    (re.compile(r"hiatus|on hold", re.IGNORECASE), NovelStatus.hiatus),
+    (re.compile(r"ongoing|progress", re.IGNORECASE), NovelStatus.ongoing),
 )
 
 
@@ -78,7 +81,7 @@ def _text(el) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
-def _terms(post: dict) -> List[dict]:
+def _terms(post: dict) -> list[dict]:
     return [c for c in (post.get("categories") or {}).values() if c.get("name")]
 
 
@@ -88,11 +91,11 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._post_cache: Optional[List[dict]] = None
-        self._catalog_cache: Optional[List[SearchResult]] = None
-        self._story_cache: Dict[int, bool] = {}
+        self._post_cache: list[dict] | None = None
+        self._catalog_cache: list[SearchResult] | None = None
+        self._story_cache: dict[int, bool] = {}
 
-    def _posts(self) -> List[dict]:
+    def _posts(self) -> list[dict]:
         # A novel's category page reads only its own posts; the catalog and one-shots need all.
         if self._novel_term() is not None:
             return super()._posts()
@@ -126,7 +129,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         self._story_cache[pid] = ok
         return ok
 
-    def _work(self, post: dict) -> Optional[Tuple[str, str]]:
+    def _work(self, post: dict) -> tuple[str, str] | None:
         """(name, novel URL) of the work a post belongs to, or None if it is not a chapter."""
         terms = _terms(post)
         if not self._is_story(post):
@@ -139,14 +142,14 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return unescape(c["name"]).strip(), f"{self.home_url}category/{c['slug']}/"
         return None
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         work = self._work(post)
         return work[0] if work else None
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache is None:
             # url -> [name, chapter posts, whether any of them is in the teaser bucket]
-            groups: "OrderedDict[str, list]" = OrderedDict()
+            groups: OrderedDict[str, list] = OrderedDict()
             for p in self._posts():
                 work = self._work(p)
                 if work:
@@ -186,7 +189,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if not mine:
             raise LNException(f"No posts for {self.novel_url}")
         self.novel_title = mine[0][0]
-        self._bodies: Dict[str, str] = {}
+        self._bodies: dict[str, str] = {}
         seen = set()
         for _, p in mine:
             if p["URL"] in seen or self._is_locked(p):
@@ -204,10 +207,10 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if not self.chapters:
             raise LNException(f"No unlocked chapters for {self.novel_url}")
         self.volumes = [Volume(id=1)]
-        translators: List[str] = []
-        editors: List[str] = []
-        authors: List[str] = []
-        project: Optional[str] = None
+        translators: list[str] = []
+        editors: list[str] = []
+        authors: list[str] = []
+        project: str | None = None
         for p in posts:
             soup = self.make_soup(p.get("content") or "")
             work = self._work(p)
@@ -242,7 +245,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                         target = editors
                     for name in re.split(r"\s*(?:&|/|,|\band\b)\s*", value):
                         name = re.sub(
-                            r"\s*\((?:part|partial)\)", "", name, flags=re.I
+                            r"\s*\((?:part|partial)\)", "", name, flags=re.IGNORECASE
                         ).strip(" .")
                         if not name or len(name.split()) > 3 or re.search(r"\d", name):
                             continue

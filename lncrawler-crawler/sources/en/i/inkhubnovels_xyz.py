@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """InkHub Novels (inkhubnovels.xyz). Madara theme with the coin/premium chapter plugin.
 
 Paywall is per novel. In the sampled catalog (24 novels) 12 are fully free and the
@@ -21,7 +20,6 @@ pages show "This chapter is locked!" with no body.
 import logging
 import re
 from html import unescape
-from typing import List, Optional
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -35,7 +33,7 @@ _PROMO_RE = re.compile(
     r"Sect Missions|Sponsor Mass Release|Login to Donate|Tip the translator|"
     r"Support the Translator|bonus chapters?\b.*Inks|\d+\s*/\s*\d+\s*Inks|"
     r"^\[?(?:content\s+)?tags\s*:",
-    re.I,
+    re.IGNORECASE,
 )
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
@@ -46,16 +44,19 @@ _STATUS = {
 _UPLOADER = {"ink hub", "inkhub", "translator"}
 _NOVEL_RE = re.compile(r"^https?://inkhubnovels\.xyz/manga/([a-z0-9-]+)/?$")
 # Genre slugs that mark a comic, not a novel (site type categories).
-_NON_NOVEL_GENRE_RE = re.compile(r"^(manga|manhwa|manhua|comics?|webtoons?)$", re.I)
+_NON_NOVEL_GENRE_RE = re.compile(
+    r"^(manga|manhwa|manhua|comics?|webtoons?)$", re.IGNORECASE
+)
 _SYN_LABEL_RE = re.compile(
-    r"^(official\s+)?(synopsis|summary|description)(\s*&\s*teaser)?\s*:?$", re.I
+    r"^(official\s+)?(synopsis|summary|description)(\s*&\s*teaser)?\s*:?$",
+    re.IGNORECASE,
 )
 
 
 class InkHubCrawler(Crawler):
     base_url = ["https://inkhubnovels.xyz/"]
     language = "en"
-    _excluded: Optional[set] = None
+    _excluded: set | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -63,7 +64,7 @@ class InkHubCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     @staticmethod
-    def _cover(img) -> Optional[str]:
+    def _cover(img) -> str | None:
         if img is None:
             return None
         for attr in ("data-src", "data-lazy-src", "data-cfsrc", "src"):
@@ -116,7 +117,7 @@ class InkHubCrawler(Crawler):
             return True
         return row.select_one(".fa-lock, .fas.fa-lock, i[class*=lock]") is not None
 
-    def _chapter_urls(self, soup) -> List[str]:
+    def _chapter_urls(self, soup) -> list[str]:
         """Free chapter URLs in reading order from the Madara TOC."""
         toc = self._toc_soup(soup)
         rows = toc.select("li.wp-manga-chapter")
@@ -139,7 +140,7 @@ class InkHubCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _items(self, soup) -> List[SearchResult]:
+    def _items(self, soup) -> list[SearchResult]:
         out, seen = [], set()
         for item in soup.select(".page-item-detail"):
             a = item.select_one(".item-thumb a[href]") or item.select_one("h3 a[href]")
@@ -202,7 +203,7 @@ class InkHubCrawler(Crawler):
         body = chapter.select_one(".reading-content")
         return len(body.select("p")) >= 5 and not body.select("img")
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}?s={quote_plus(query)}&post_type=wp-manga"
         )
@@ -218,8 +219,8 @@ class InkHubCrawler(Crawler):
             )
         return out[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        out: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        out: list[SearchResult] = []
         excluded = self._non_novel_urls()
         seen = set()
         page = 1
@@ -280,8 +281,8 @@ class InkHubCrawler(Crawler):
         # the info row reads "Author: Translator: <name>" when only a translator is credited
         for box in soup.select(".manga-author, .author-content"):
             text = re.sub(r"\s+", " ", box.get_text(" ", strip=True)).strip()
-            text = re.sub(r"^(?:authors?\s*:\s*)+", "", text, flags=re.I)
-            tm = re.search(r"translators?\s*:\s*(.+)$", text, re.I)
+            text = re.sub(r"^(?:authors?\s*:\s*)+", "", text, flags=re.IGNORECASE)
+            tm = re.search(r"translators?\s*:\s*(.+)$", text, re.IGNORECASE)
             if tm:
                 self.translators = [
                     x.strip() for x in tm.group(1).split(",") if x.strip()
@@ -294,7 +295,7 @@ class InkHubCrawler(Crawler):
         status_m = re.search(
             r"Chapters\s+(Completed|OnGoing|Ongoing|On Hold|Hiatus|Dropped)\b",
             text,
-            re.I,
+            re.IGNORECASE,
         )
         if status_m:
             self.status = _STATUS.get(status_m.group(1).lower(), NovelStatus.unknown)
@@ -354,7 +355,7 @@ class InkHubCrawler(Crawler):
         # the translator's "Cultural Lore & Footnotes Index" is a notes block after the
         # story text; drop it and everything after it
         marker = body.find(
-            string=re.compile(r"Cultural Lore\s*(&|&amp;)\s*Footnotes", re.I)
+            string=re.compile(r"Cultural Lore\s*(&|&amp;)\s*Footnotes", re.IGNORECASE)
         )
         if marker is not None:
             block = marker.find_parent("p") or marker.parent

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """weavingadreaminadream.wordpress.com — fan translations of Chinese web novels.
 
 WordPress.com blog. Each novel is a WordPress category holding its chapter posts, and the
@@ -12,7 +11,6 @@ Catalog: WordPress.com categories with posts (search and browse, read live).
 
 import logging
 import re
-from typing import Optional
 from urllib.parse import unquote
 
 from slugify import slugify
@@ -26,19 +24,19 @@ from lncrawl.templates.wpcom_api import (
 
 logger = logging.getLogger(__name__)
 
-_AUTHOR_RE = re.compile(r"^Author\s*:\s*(.+)$", re.I)
-_STATUS_RE = re.compile(r"^Status in COO\s*:\s*(.+)$", re.I)
-_TAGS_RE = re.compile(r"^((content\s+)?tags?|others)\s*:\s*(.+)$", re.I)
+_AUTHOR_RE = re.compile(r"^Author\s*:\s*(.+)$", re.IGNORECASE)
+_STATUS_RE = re.compile(r"^Status in COO\s*:\s*(.+)$", re.IGNORECASE)
+_TAGS_RE = re.compile(r"^((content\s+)?tags?|others)\s*:\s*(.+)$", re.IGNORECASE)
 _LABEL_RE = re.compile(r"^[A-Za-z][\w /&-]{0,40}:")
-_BLURB_HEAD_RE = re.compile(r"^(synopsis|description)\b", re.I)
-_SCHEDULE_RE = re.compile(r"^(📅|(public|patreon) release\b)", re.I)
+_BLURB_HEAD_RE = re.compile(r"^(synopsis|description)\b", re.IGNORECASE)
+_SCHEDULE_RE = re.compile(r"^(📅|(public|patreon) release\b)", re.IGNORECASE)
 # Site-wide Patreon promo paragraphs ("join my Patreon", "EPUB available on my Patreon"):
 # a short block that names Patreon together with a call to action. A story or translator
 # note that merely mentions Patreon has no such cue and is kept.
-_PATREON_RE = re.compile(r"\bpatreon\b", re.I)
+_PATREON_RE = re.compile(r"\bpatreon\b", re.IGNORECASE)
 _PROMO_CUE_RE = re.compile(
     r"\b(join|support|subscri|epub|available|early access|wrapped|month|ahead|ko-?fi|tip)\w*|\$\s?\d",
-    re.I,
+    re.IGNORECASE,
 )
 _PROMO_MAX_LENGTH = 400
 
@@ -75,7 +73,7 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return term["name"]
         return None
 
-    def _novel_page(self, slug: str) -> Optional[str]:
+    def _novel_page(self, slug: str) -> str | None:
         """The one link on /novels/ whose path or text contains the category slug or name.
         No match, or more than one, means no novel page."""
         try:

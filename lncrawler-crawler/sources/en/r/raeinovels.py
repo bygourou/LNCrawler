@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """RAEI Novels (raeinovels.com) — human Korean→English fan translation group.
 
 Vite SPA backed by a clean JSON API on ``api.raeinovels.com``; this source
@@ -16,7 +15,6 @@ ahead of the last posted number, and those are the paid ones.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote, urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -65,7 +63,7 @@ class RaeiNovelsCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -75,8 +73,8 @@ class RaeiNovelsCrawler(Crawler):
         novels = payload.get("novels") or []
         return [self._search_result(n) for n in novels][:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = offset // max(limit, 1) + 1
         while len(results) < offset + limit:
             params = urlencode({"page": page, "limit": 100})
@@ -114,7 +112,7 @@ class RaeiNovelsCrawler(Crawler):
             self.alternative_titles = [source_title]
 
         genres = [str(g).strip() for g in (novel.get("genre") or []) if str(g).strip()]
-        tags: List[str] = []
+        tags: list[str] = []
         for key in ("novelTags", "nuTags"):
             for tag in novel.get(key) or []:
                 text = str(tag).strip()

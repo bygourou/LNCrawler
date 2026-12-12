@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lazygirltranslations.com (Lazy Girl Translations) — human English translations of BL / danmei web novels.
 
 WordPress site with a novel theme. All novels are "Web Novel" / "Chinese Novel" type; no manga or
@@ -22,7 +21,6 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
-from typing import List, Optional
 
 from bs4 import Comment, Tag
 
@@ -43,16 +41,16 @@ _MAX_RESULTS = 50
 
 _SERIES_RE = re.compile(r"/series/([^/?#]+)/?")
 _CH_COUNT_RE = re.compile(r"\bCh\.\s*(\d+)\b")
-_VOL_RE = re.compile(r"\bVol\.?\s*(\d+)\b", re.I)
+_VOL_RE = re.compile(r"\bVol\.?\s*(\d+)\b", re.IGNORECASE)
 # Site-wide support blocks added to chapter ends (Patreon / Ko-fi / PayPal calls to action).
 _PROMO_RE = re.compile(
     r"patreon|ko-?fi|paypal|early access|support the translator|donat|"
     r"unlocks? up to \d+ chapters|show (?:your )?(?:support|appreciation)|"
     r"if you (?:enjoy|like) this (?:novel|story)",
-    re.I,
+    re.IGNORECASE,
 )
 # "< Previous Chapter < Table of Contents > Next Chapter >" lines.
-_NAV_RE = re.compile(r"previous chapter|next chapter|table of contents", re.I)
+_NAV_RE = re.compile(r"previous chapter|next chapter|table of contents", re.IGNORECASE)
 _LOCK_SELECTOR = "[class*=lock], [class*=vip], [class*=premium]"
 _REMOVE_CSS = (
     "script, style, iframe, form, ins, .sharedaddy, .sd-sharing, "
@@ -100,7 +98,7 @@ class LazyGirlTranslationsCrawler(Crawler):
             cover=rec.get("cover"),
         )
 
-    def _catalog_record(self, art: Tag) -> Optional[dict]:
+    def _catalog_record(self, art: Tag) -> dict | None:
         link = art.select_one("a[href*='/series/']")
         if link is None:
             return None
@@ -118,7 +116,7 @@ class LazyGirlTranslationsCrawler(Crawler):
             "latest": int(counts[-1]) if counts else 0,
         }
 
-    def _download_catalog(self) -> List[dict]:
+    def _download_catalog(self) -> list[dict]:
         novels: dict = {}
         first = True
         for letter in _LETTERS:
@@ -147,7 +145,7 @@ class LazyGirlTranslationsCrawler(Crawler):
             )
         return list(novels.values())
 
-    def _fetch_catalog(self, build: bool = False) -> List[dict]:
+    def _fetch_catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             _CATALOG_KEY,
             self._download_catalog,
@@ -164,11 +162,11 @@ class LazyGirlTranslationsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for rec in self._fetch_catalog():
             if all(t in rec["title"].lower() for t in terms):
                 results.append(self._result(rec))
@@ -176,7 +174,7 @@ class LazyGirlTranslationsCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # No ranking on the site: most recent chapter number first, then by title.
         novels = sorted(
             self._fetch_catalog(),
@@ -198,7 +196,7 @@ class LazyGirlTranslationsCrawler(Crawler):
         if cover is not None:
             self.novel_cover = self.image_url(cover)
 
-        authors: List[str] = []
+        authors: list[str] = []
         for row in soup.select(".sertoauth .serl"):
             label = row.select_one(".sername")
             value = row.select_one(".serval")
@@ -236,7 +234,7 @@ class LazyGirlTranslationsCrawler(Crawler):
     def _read_chapters(self, soup) -> None:
         seen = set()
         locked = 0
-        current_volume: Optional[int] = None
+        current_volume: int | None = None
         for item in soup.select(".eplister li"):
             link = item.select_one("a[href]")
             if link is None:
@@ -296,11 +294,14 @@ class LazyGirlTranslationsCrawler(Crawler):
         # and stay even when they mention Patreon or Ko-fi.
         for p in body.find_all("p"):
             text = _clean(p.get_text(" "))
-            if not text and p.find("img") is None:
-                p.decompose()
-            elif len(text) <= 500 and _PROMO_RE.search(text):
-                p.decompose()
-            elif len(text) <= 200 and _NAV_RE.search(text):
+            if (
+                not text
+                and p.find("img") is None
+                or len(text) <= 500
+                and _PROMO_RE.search(text)
+                or len(text) <= 200
+                and _NAV_RE.search(text)
+            ):
                 p.decompose()
         _trim_edges(body)
 

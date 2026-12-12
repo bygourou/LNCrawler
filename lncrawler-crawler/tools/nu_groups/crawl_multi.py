@@ -15,7 +15,14 @@ Liveness, manga/novel and the >5 series filter are left to build_multi_candidate
 and the coordinator's triage.
 """
 
-import argparse, html as html_module, json, os, re, sys, time, urllib.parse
+import argparse
+import html as html_module
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
 
 import curl_cffi.requests as creq
 
@@ -58,8 +65,8 @@ def get(url, tries=3, timeout=40):
 
 
 def text_of(html):
-    html = re.sub(r"<script.*?</script>", " ", html, flags=re.S | re.I)
-    html = re.sub(r"<style.*?</style>", " ", html, flags=re.S | re.I)
+    html = re.sub(r"<script.*?</script>", " ", html, flags=re.DOTALL | re.IGNORECASE)
+    html = re.sub(r"<style.*?</style>", " ", html, flags=re.DOTALL | re.IGNORECASE)
     txt = re.sub(r"<[^>]+>", " | ", html)
     txt = txt.replace("&nbsp;", " ").replace("&amp;", "&")
     return re.sub(r"\s+", " ", txt)
@@ -110,7 +117,7 @@ def crawl_novelindex():
             series = int(m.group(1).replace(" ", ""))
         # Official links: the "Liens officiels" list holds the team's own site (title="Site internet — X")
         site = ""
-        sec = re.search(r"Liens officiels</h2>(.*?)</ul>", html, re.S)
+        sec = re.search(r"Liens officiels</h2>(.*?)</ul>", html, re.DOTALL)
         if sec:
             for href, title in re.findall(
                 r'<a[^>]+href="(https?://[^"]+)"[^>]*title="([^"]*)"', sec.group(1)
@@ -119,7 +126,7 @@ def crawl_novelindex():
                 d = d.lower().removeprefix("www.")
                 if any(s in d for s in SOCIAL) or not d:
                     continue
-                if re.search(r"site internet", title, re.I):
+                if re.search(r"site internet", title, re.IGNORECASE):
                     site = href
                     break
                 if not site:
@@ -127,7 +134,9 @@ def crawl_novelindex():
         # fallback: the description often names the site ("liens de lecture vers <domaine>")
         if not site:
             dm = re.search(
-                r"(?:vers|sur)\s+([a-z0-9][a-z0-9.-]*\.[a-z]{2,})", text_of(html), re.I
+                r"(?:vers|sur)\s+([a-z0-9][a-z0-9.-]*\.[a-z]{2,})",
+                text_of(html),
+                re.IGNORECASE,
             )
             if dm:
                 site = "https://" + dm.group(1).lower()
@@ -154,18 +163,23 @@ def crawl_miraik():
     start = seg.find("<ol>")
     end = seg.find("</ol>", start)
     block = seg[start:end]
-    items = re.findall(r"<li[^>]*>(.*?)</li>", block, re.S)
+    items = re.findall(r"<li[^>]*>(.*?)</li>", block, re.DOTALL)
     print(f"miraik: {len(items)} list items", file=sys.stderr)
     rows = []
     for it in items:
-        links = re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', it, re.S)
+        links = re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', it, re.DOTALL)
         page = next(
-            (h for h, t in links if re.search(r"p[áa]gina|blog|site", t, re.I)), ""
+            (
+                h
+                for h, t in links
+                if re.search(r"p[áa]gina|blog|site", t, re.IGNORECASE)
+            ),
+            "",
         )
         if not page:
             continue
         # name = text with the [Página] [Facebook] link labels removed
-        label = re.sub(r"<a[^>]*>.*?</a>", " ", it, flags=re.S)
+        label = re.sub(r"<a[^>]*>.*?</a>", " ", it, flags=re.DOTALL)
         label = re.sub(r"<[^>]+>", " ", label)
         label = re.sub(r"\[|\]", " ", label)
         label = re.sub(r"\s+", " ", html_module.unescape(label)).strip(" -–—\xa0")
@@ -230,14 +244,18 @@ def crawl_rodovia():
 def crawl_novelreleases():
     url = "https://novelreleases.com/group"
     html = get(url)
-    txt = re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", html, flags=re.S))
+    txt = re.sub(
+        r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", html, flags=re.DOTALL)
+    )
     txt = re.sub(r"\s+", " ", txt.replace("&amp;", "&"))
     rows = []
     seen = set()
     for m in re.finditer(r"(\d[\d,]*) series\s+([\d,]+) releases", txt):
         series = int(m.group(1).replace(",", ""))
         before = txt[max(0, m.start() - 220) : m.start()]
-        dm = re.search(r"published at\s+([a-z0-9][a-z0-9.-]*\.[a-z]{2,})", before, re.I)
+        dm = re.search(
+            r"published at\s+([a-z0-9][a-z0-9.-]*\.[a-z]{2,})", before, re.IGNORECASE
+        )
         site = dm.group(1).lower() if dm else ""
         name = re.sub(r".*?(?:releases|series)\s+", "", before)
         name = re.sub(

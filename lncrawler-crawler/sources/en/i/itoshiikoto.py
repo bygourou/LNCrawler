@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """itoshiikoto.wordpress.com — いとしいこと, fan translations of Japanese BL novels (WordPress.com API).
 
 Novel = the base title of its posts ("Parasitic Soul: Vol 1 – Ch 1" -> "Parasitic Soul";
@@ -19,7 +18,6 @@ import time
 from collections import Counter
 from datetime import timedelta
 from html import unescape
-from typing import Dict, List, Optional, Set
 from urllib.parse import quote, unquote, urlparse
 
 from slugify import slugify
@@ -37,17 +35,19 @@ _FIELDS = "ID,title,URL,content,categories,tags,date"
 _CATALOG_VERSION = 2
 _MIN_CHAPTERS = 3
 # Series suffixes: "[Illustrated]", ": Chapter 1", " – Prologue", ", Vol. 1: ...".
-_SUFFIX = re.compile(r"\s*(?:\[[^\]]*\]|,\s*Vol\.?\s*\d+.*|:\s.*|\s[–—-]\s.*)$", re.I)
+_SUFFIX = re.compile(
+    r"\s*(?:\[[^\]]*\]|,\s*Vol\.?\s*\d+.*|:\s.*|\s[–—-]\s.*)$", re.IGNORECASE
+)
 _PAREN_NUMBER = re.compile(r"\s*\((\d+)\)$")
-_SHORT_STORY = re.compile(r"\bStory \d+\b", re.I)
-_VOLUME = re.compile(r"\bVol(?:ume)?\.?\s*(\d+)\b", re.I)
-_VOLUME_LABEL = re.compile(r"volume\s*(\d+)", re.I)
-_TOC_HEADING = re.compile(r"\W*table of contents\W*", re.I)
+_SHORT_STORY = re.compile(r"\bStory \d+\b", re.IGNORECASE)
+_VOLUME = re.compile(r"\bVol(?:ume)?\.?\s*(\d+)\b", re.IGNORECASE)
+_VOLUME_LABEL = re.compile(r"volume\s*(\d+)", re.IGNORECASE)
+_TOC_HEADING = re.compile(r"\W*table of contents\W*", re.IGNORECASE)
 # Navigation link under each chapter: "Table of Content", to the series page.
-_NAV_LINK = re.compile(r"\W*table of contents?\W*", re.I)
+_NAV_LINK = re.compile(r"\W*table of contents?\W*", re.IGNORECASE)
 
 
-def _novel_base(title: str) -> Optional[str]:
+def _novel_base(title: str) -> str | None:
     title = unescape(title or "").replace("’", "'")
     if _SHORT_STORY.search(title):
         return None
@@ -63,7 +63,7 @@ def _slug_of(url: str) -> str:
     return segs[-1].lower() if segs else ""
 
 
-def _title_volume(title: str) -> Optional[int]:
+def _title_volume(title: str) -> int | None:
     m = _VOLUME.search(unescape(title or ""))
     return int(m.group(1)) if m else None
 
@@ -74,19 +74,19 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._rows_cache: Optional[List[dict]] = None
-        self._posts_cache: Optional[List[dict]] = None
-        self._toc_cache: Optional[Dict[str, int]] = None
+        self._rows_cache: list[dict] | None = None
+        self._posts_cache: list[dict] | None = None
+        self._toc_cache: dict[str, int] | None = None
 
     # ---- posts ---------------------------------------------------------
 
-    def _all_posts(self) -> List[dict]:
+    def _all_posts(self) -> list[dict]:
         """Every post, oldest first. Raises rather than return part of them: a catalog built on
         part of the list would be cached as complete."""
         host = urlparse(self.home_url).netloc
-        posts: List[dict] = []
+        posts: list[dict] = []
         handle = None
-        seen: Set[str] = set()
+        seen: set[str] = set()
         for _ in range(_MAX_PAGES):
             url = f"{_API}{host}/posts/?number=100&order=ASC&fields={_FIELDS}"
             if handle:
@@ -108,16 +108,16 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
             f"More than {_MAX_PAGES} pages of posts on {host}: not read in full"
         )
 
-    def _posts(self) -> List[dict]:
+    def _posts(self) -> list[dict]:
         if self._posts_cache is None:
             self._posts_cache = self._all_posts()
         return self._posts_cache
 
     # ---- catalog -------------------------------------------------------
 
-    def _build_rows(self) -> List[dict]:
+    def _build_rows(self) -> list[dict]:
         counts: Counter = Counter()
-        shown: Dict[str, str] = {}
+        shown: dict[str, str] = {}
         for post in self._posts():
             base = _novel_base(post.get("title"))
             if not base:
@@ -133,7 +133,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
             raise LNException(f"Only {len(rows)} novels on {self.home_url}")
         return rows
 
-    def _rows(self, build: bool = False) -> List[dict]:
+    def _rows(self, build: bool = False) -> list[dict]:
         if self._rows_cache is None:
             self._rows_cache = cached_catalog(
                 f"wpcom_titles:v{_CATALOG_VERSION}:{self.home_url}",
@@ -147,7 +147,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
         self._rows_cache = None
         return len(self._rows(build=True))
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=r["title"], url=f"{self.home_url}{slugify(r['title'])}/")
             for r in self._rows()[offset : offset + limit]
@@ -155,7 +155,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
 
     # ---- template hooks ------------------------------------------------
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         return _novel_base(post.get("title"))
 
     def read_novel_info(self) -> None:
@@ -194,10 +194,10 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
                 return text
         return ""
 
-    def _toc_volumes(self) -> Dict[str, int]:
+    def _toc_volumes(self) -> dict[str, int]:
         """Chapter permalink slug -> volume, from each "Volume N" entry of a table of contents."""
         if self._toc_cache is None:
-            out: Dict[str, int] = {}
+            out: dict[str, int] = {}
             for post in self._posts():
                 content = post.get("content") or ""
                 if "Table of Contents" not in content:

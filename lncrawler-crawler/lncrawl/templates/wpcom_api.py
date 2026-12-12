@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """WordPress.com-hosted blogs (Jetpack, ``*.data.blog``) without ``/wp-json/wp/v2``.
 
 Posts come from the public WordPress.com REST API
@@ -25,7 +24,6 @@ Sites whose novels are categories can opt in to search and browse with
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional, Set
 from urllib.parse import quote, unquote, urlparse
 
 from slugify import slugify
@@ -41,7 +39,7 @@ _MAX_PAGES = 50
 _FIELDS = "ID,title,URL,content,categories,tags,date"
 
 
-def _name_slugs(post: dict, name: str) -> Set[str]:
+def _name_slugs(post: dict, name: str) -> set[str]:
     """Slugs for a novel name: its slugify() and the WordPress slug of a term with that name
     (WordPress slugs "Boss's" as "bosss", slugify as "boss-s")."""
     want = slugify(name)
@@ -53,7 +51,7 @@ def _name_slugs(post: dict, name: str) -> Set[str]:
     return slugs
 
 
-def _term_names(post: dict) -> List[str]:
+def _term_names(post: dict) -> list[str]:
     """Category and tag names of a post."""
     return [
         t["name"]
@@ -67,21 +65,21 @@ class WordPressComBlogTemplate(Crawler):
     is_template = True
     # Subclass hooks: locked_re matches a post's text (Patreon, Ko-fi, early access);
     # adult_re matches the category and tag names of the novel.
-    locked_re: Optional[re.Pattern] = None
-    adult_re: Optional[re.Pattern] = None
+    locked_re: re.Pattern | None = None
+    adult_re: re.Pattern | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         """Hook: novel name of a post, or None if the post is not a chapter."""
         raise NotImplementedError()
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """No catalog: these blogs are read by novel URL only."""
         return []
 
-    def _novel_term(self) -> Optional[str]:
+    def _novel_term(self) -> str | None:
         """Query part for a novel URL ``.../category/<slug>/`` or ``.../tag/<slug>/``."""
         segs = [s for s in urlparse(self.novel_url).path.split("/") if s]
         if len(segs) >= 2 and segs[0] in ("category", "tag"):
@@ -99,14 +97,14 @@ class WordPressComBlogTemplate(Crawler):
             self.locked_re.search(self.make_soup(content).get_text(" ", strip=True))
         )
 
-    def _posts(self) -> List[dict]:
+    def _posts(self) -> list[dict]:
         """Posts of the blog, or of the novel's category/tag, oldest first."""
         host = urlparse(self.home_url).netloc
         term = self._novel_term()
         query = f"&{term}" if term else ""
-        posts: List[dict] = []
+        posts: list[dict] = []
         handle = None
-        seen: Set[str] = set()
+        seen: set[str] = set()
         for _ in range(_MAX_PAGES):
             # order=ASC: oldest first, so a page cap drops the newest posts, not the oldest.
             url = f"{_API}{host}/posts/?number=100&fields={_FIELDS}&order=ASC{query}"
@@ -142,7 +140,7 @@ class WordPressComBlogTemplate(Crawler):
         ):
             self.is_adult = True
 
-        self._bodies: Dict[str, str] = {}
+        self._bodies: dict[str, str] = {}
         seen = set()
         locked = 0
         for _, post in matches:
@@ -204,9 +202,9 @@ class WordPressComCatalogMixin:
 
     non_novel_re: re.Pattern = _NON_NOVEL_RE
     category_fallback: bool = False
-    catalog_info: Optional[str] = None
+    catalog_info: str | None = None
 
-    def _categories(self) -> List[dict]:
+    def _categories(self) -> list[dict]:
         host = urlparse(self.home_url).netloc
         data = self.get_json(f"{_API}{host}/categories?number=100") or {}
         return [
@@ -216,9 +214,9 @@ class WordPressComCatalogMixin:
             and not self.non_novel_re.match(c.get("slug", ""))
         ]
 
-    def _menu_pages(self) -> Dict[str, str]:
+    def _menu_pages(self) -> dict[str, str]:
         """Series pages linked from the home menu, keyed by path slug and by link text slug."""
-        pages: Dict[str, str] = {}
+        pages: dict[str, str] = {}
         base = self.home_url.rstrip("/")
         for a in self.get_soup(self.home_url).select("a[href]"):
             href = a["href"].split("?")[0].split("#")[0].rstrip("/")
@@ -230,18 +228,18 @@ class WordPressComCatalogMixin:
                 pages.setdefault(text, href + "/")
         return pages
 
-    def _page_for(self, cat: dict, pages: Dict[str, str]) -> Optional[str]:
+    def _page_for(self, cat: dict, pages: dict[str, str]) -> str | None:
         url = pages.get(cat.get("slug", "")) or pages.get(slugify(cat.get("name", "")))
         if not url and self.category_fallback:
             url = f"{self.home_url}category/{cat['slug']}/"
         return url or None
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         pages = self._menu_pages()
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         for c in self._categories():
             url = self._page_for(c, pages)
             if url:
@@ -255,7 +253,7 @@ class WordPressComCatalogMixin:
         self._catalog_cache = out
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -263,5 +261,5 @@ class WordPressComCatalogMixin:
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]

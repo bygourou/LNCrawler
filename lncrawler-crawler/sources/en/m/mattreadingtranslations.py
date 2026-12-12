@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mattreadingtranslations.com (MattReading) - English translations, self-hosted WordPress.
 
 One WordPress category per novel; its posts are the chapters. The category
@@ -13,7 +12,6 @@ Discord and ad-free promo lines are removed from the body.
 
 import re
 from html import unescape
-from typing import Optional
 
 from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -38,7 +36,7 @@ _PROMO_PATTERNS = [
     r"Tired of (?:seeing )?Ads",
     r"Any tier of subscription",
 ]
-_PROMO_RE = re.compile("|".join(_PROMO_PATTERNS), re.I)
+_PROMO_RE = re.compile("|".join(_PROMO_PATTERNS), re.IGNORECASE)
 
 
 def _key(text: str) -> str:
@@ -53,7 +51,8 @@ class MattReadingCrawler(WPCategoryTemplate):
     excluded_categories = WPCategoryTemplate.excluded_categories | {"novels"}
     #: Patreon early-access posts show this wall in their body
     locked_body_re = re.compile(
-        r"To view this content, you must be a member of|Unlock with Patreon", re.I
+        r"To view this content, you must be a member of|Unlock with Patreon",
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
@@ -73,7 +72,9 @@ class MattReadingCrawler(WPCategoryTemplate):
         # the post repeats its chapter heading as the first paragraph
         paras = [p for p in body.find_all("p") if p.get_text(strip=True)]
         if paras and re.match(
-            re.escape(chapter.title) + r"\b", paras[0].get_text(" ", strip=True), re.I
+            re.escape(chapter.title) + r"\b",
+            paras[0].get_text(" ", strip=True),
+            re.IGNORECASE,
         ):
             paras[0].decompose()
         # trailing Patreon / Discord promo paragraphs; translator notes above them stay
@@ -120,7 +121,7 @@ class MattReadingCrawler(WPCategoryTemplate):
         if paras:
             self.novel_synopsis = "\n".join(paras)
 
-    def _list_entry(self, name: str) -> Optional[tuple]:
+    def _list_entry(self, name: str) -> tuple | None:
         """(novel page URL, status word) of the /novels/ entry titled ``name``."""
         wanted = _key(name)
         for a in self.get_soup(f"{self.home_url}novels/").select("a[href]"):

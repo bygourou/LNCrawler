@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Nova Translations (novatls.com) — human Korean/Chinese→English team.
 
 Next.js (App Router) site with no anti-bot layer. The series page is fully
@@ -16,7 +15,6 @@ are collected.
 import json
 import logging
 import re
-from typing import List
 from urllib.parse import unquote, urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -38,7 +36,9 @@ _STATUSES = {
 }
 
 # Site footer line appended to some chapters, not part of the text.
-_SITE_FOOTER_RE = re.compile(r"best reading experience at\s+(www\.)?novatls\.com", re.I)
+_SITE_FOOTER_RE = re.compile(
+    r"best reading experience at\s+(www\.)?novatls\.com", re.IGNORECASE
+)
 
 
 def _strip_footer(body: str) -> str:
@@ -91,7 +91,7 @@ class NovaTlsCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
@@ -101,9 +101,9 @@ class NovaTlsCrawler(Crawler):
         results = data.get("results") if isinstance(data, dict) else []
         return [self._search_result(item) for item in (results or [])][:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.home_url)
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for link in soup.select('a[href^="/series/"]'):
             if not isinstance(link, Tag):

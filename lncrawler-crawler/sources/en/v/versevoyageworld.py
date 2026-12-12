@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """versevoyageworld.com (Verse Voyage) — English translations, Blogger.
 
 One label = one novel ("BST - Chapter N"). Catalog, novel page, early-access
@@ -8,14 +7,13 @@ translator or tags, so none are set.
 """
 
 import re
-from typing import Optional, Tuple
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter
 from lncrawl.templates.blogger import BloggerKofiTemplate
 
 # Synopsis labels that follow the real blurb on the novel page.
-_SYNOPSIS_CUT = re.compile(r"^\s*(Content Warnings|Metadata|Tags:)", re.I)
+_SYNOPSIS_CUT = re.compile(r"^\s*(Content Warnings|Metadata|Tags:)", re.IGNORECASE)
 
 
 class VerseVoyageWorldCrawler(BloggerKofiTemplate):
@@ -25,7 +23,7 @@ class VerseVoyageWorldCrawler(BloggerKofiTemplate):
     # The "Get instant access to all the chapters now." footer is on every
     # chapter of the label, including the free ones with the full text, so it
     # is not an early-access lock here. The footer is dropped from the body.
-    def _scan_entry(self, content: str) -> Tuple[bool, Optional[str]]:
+    def _scan_entry(self, content: str) -> tuple[bool, str | None]:
         _, heading = super()._scan_entry(content)
         return False, heading
 

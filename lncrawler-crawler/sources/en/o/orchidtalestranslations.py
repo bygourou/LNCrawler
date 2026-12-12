@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """orchidtalestranslations.wordpress.com: WordPress.com blog of an English Chinese-novel translation team.
 
 Route: WordPress.com public API (wpcom_api). One category = one novel: its posts are the
@@ -19,7 +18,6 @@ skipped and counted, and translator notes stay in the body.
 
 import logging
 import re
-from typing import Dict, Optional
 from html import unescape
 from urllib.parse import quote, unquote, urlparse
 
@@ -36,16 +34,16 @@ logger = logging.getLogger(__name__)
 # WordPress buckets that are not novels.
 _NON_NOVEL = re.compile(r"^(no-category|uncategorized|author)$")
 # Adult-content category or tag names.
-_ADULT = re.compile(r"^(18\+|r-?18|adult|nsfw|mature)$", re.I)
+_ADULT = re.compile(r"^(18\+|r-?18|adult|nsfw|mature)$", re.IGNORECASE)
 # Paywall text on a post (early access, Patreon-only).
 _LOCKED = re.compile(
-    r"\b(?:early access|available on patreon|patreon exclusive)\b", re.I
+    r"\b(?:early access|available on patreon|patreon exclusive)\b", re.IGNORECASE
 )
 # Labels on a series page: "Author:" (value on the same or next line), "Synopsis:" block,
 # and the end of the synopsis block.
 _AUTHOR = re.compile(r"^Author:\s*(.*)$")
 _SYN_HEAD = re.compile(r"^Synopsis:\s*(.*)$")
-_SYN_END = re.compile(r"^(Custom Tags:|Table of Contents:|Translator)", re.I)
+_SYN_END = re.compile(r"^(Custom Tags:|Table of Contents:|Translator)", re.IGNORECASE)
 _TAGS = re.compile(r"^Custom Tags:\s*(.*)$")
 
 
@@ -53,9 +51,9 @@ _TAGS = re.compile(r"^Custom Tags:\s*(.*)$")
 _WATERMARK = [
     re.compile(
         r"If you are not reading this on\s+\S+,?\s+(?:then\s+)?this has been posted without (?:the )?translator[’']s consent\.?",
-        re.I,
+        re.IGNORECASE,
     ),
-    re.compile(r"This translation is the property of [^.]*\.?", re.I),
+    re.compile(r"This translation is the property of [^.]*\.?", re.IGNORECASE),
     re.compile(r"^\s*©[^.\n]{0,80}$"),
 ]
 
@@ -91,7 +89,7 @@ class OrchidTalesTranslationsCrawler(
             self._raw_cache = super()._categories()
         return self._raw_cache
 
-    def _bucket_children(self) -> Dict[int, list]:
+    def _bucket_children(self) -> dict[int, list]:
         """Child novel names of each bucket category, keyed by the bucket's category ID."""
         if getattr(self, "_children_cache", None) is None:
             self._children_cache = {}
@@ -101,7 +99,7 @@ class OrchidTalesTranslationsCrawler(
                     self._children_cache.setdefault(c["parent"], []).append(name)
         return self._children_cache
 
-    def _novel_term(self) -> Optional[str]:
+    def _novel_term(self) -> str | None:
         """A child novel is read through its bucket: the API returns a bucket's posts with its
         children's, and the bucket-only prologue is among them. read_novel_info keeps the
         posts whose novel_key is this novel."""
@@ -132,7 +130,9 @@ class OrchidTalesTranslationsCrawler(
         # The navigation table ("<chapter> | TOC | <chapter>") at the top goes; its figure goes with it.
         for tb in root.find_all("table"):
             t = " ".join(tb.get_text(" ", strip=True).split())
-            if len(t) < 300 and re.search(r"\b(TOC|Table of Contents)\b", t, re.I):
+            if len(t) < 300 and re.search(
+                r"\b(TOC|Table of Contents)\b", t, re.IGNORECASE
+            ):
                 parent = tb.parent
                 tb.decompose()
                 if (
@@ -165,10 +165,10 @@ class OrchidTalesTranslationsCrawler(
                 p.decompose()
         return self.cleaner.extract_contents(root)
 
-    def _page_for(self, cat: dict, pages: Dict[str, str]) -> Optional[str]:
+    def _page_for(self, cat: dict, pages: dict[str, str]) -> str | None:
         return f"{self.home_url}category/{cat['slug']}/" if cat.get("slug") else None
 
-    def novel_key(self, post: dict) -> Optional[str]:
+    def novel_key(self, post: dict) -> str | None:
         cats = [
             c
             for c in (post.get("categories") or {}).values()
@@ -189,7 +189,7 @@ class OrchidTalesTranslationsCrawler(
                 return kid
         return None
 
-    def _series_page(self, slug: str, name: str) -> Optional[str]:
+    def _series_page(self, slug: str, name: str) -> str | None:
         if getattr(self, "_pages_cache", None) is None:
             self._pages_cache = self._menu_pages()
         return self._pages_cache.get(slug) or self._pages_cache.get(slugify(name))

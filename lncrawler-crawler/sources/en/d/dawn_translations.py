@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """dawn-translations.com (Dawn) — English human translations, SvelteKit.
 
 Routes (GET, no login, Referer sent):
@@ -24,23 +23,25 @@ Not on the site: translators, alternative titles, original publisher, adult flag
 
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.utils.devalue import devalue_loads
 
 logger = logging.getLogger(__name__)
 
-_GENERATED_TITLE = re.compile(r"^\d{4}\s+.*?\s*-\s*(?:Chapter\s*)?(\d+)\s*$", re.I)
+_GENERATED_TITLE = re.compile(
+    r"^\d{4}\s+.*?\s*-\s*(?:Chapter\s*)?(\d+)\s*$", re.IGNORECASE
+)
 # "<novel title> Chapter 16": the site repeats the novel title in each chapter title.
-_NOVEL_PREFIXED_TITLE = re.compile(r"^.+\s+Chapter\s*(\d+)\s*$", re.I)
+_NOVEL_PREFIXED_TITLE = re.compile(r"^.+\s+Chapter\s*(\d+)\s*$", re.IGNORECASE)
 # Markdown heading marker at the start of a paragraph.
 _MD_HEADING = re.compile(r"^\s*(#{1,6})\s+")
 
 
-def _devalue_chapter(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _devalue_chapter(payload: dict[str, Any]) -> dict[str, Any] | None:
     """The ``chapter`` object of a route's ``__data.json`` payload, or None."""
     for node in payload.get("nodes") or []:
         if not isinstance(node, dict) or node.get("type") != "data":
@@ -56,7 +57,7 @@ class DawnTranslationsCrawler(Crawler):
     base_url = ["https://dawn-translations.com/"]
     language = "en"
 
-    _catalog_cache: Optional[List[dict]] = None
+    _catalog_cache: list[dict] | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -68,7 +69,7 @@ class DawnTranslationsCrawler(Crawler):
             self.absolute_url(path), headers={"Referer": self.home_url}
         )
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         if self._catalog_cache is None:
             data = self._api("/api/novels/catalog")
             self._catalog_cache = [
@@ -92,7 +93,7 @@ class DawnTranslationsCrawler(Crawler):
 
     # -- listings -------------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Title or author substring match against the catalogue (the site has no search API)."""
         q = query.strip().lower()
         hits = [
@@ -103,7 +104,7 @@ class DawnTranslationsCrawler(Crawler):
         ]
         return [self._result(p) for p in hits]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(p) for p in self._catalog()[offset : offset + limit]]
 
     # -- novel ----------------------------------------------------------- #

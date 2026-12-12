@@ -1,7 +1,6 @@
-# -*- coding: utf-8 -*-
-
 import logging
 import re
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import SearchResult
 

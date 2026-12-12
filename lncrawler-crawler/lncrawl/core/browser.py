@@ -10,7 +10,7 @@ import asyncio
 import enum
 import logging
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from bs4 import BeautifulSoup
 
@@ -33,7 +33,7 @@ class Browser:
         self,
         headless: bool = True,
         timeout: int = 30,
-        user_agent: Optional[str] = None,
+        user_agent: str | None = None,
         soup_maker: Any = None,
     ) -> None:
         self.headless = headless
@@ -51,7 +51,7 @@ class Browser:
         # Raw Playwright cookie list (name/value/domain/path/...) last seen.
         # Harvested by BasicBrowserTemplate during fallbacks so the native
         # curl_cffi session can reuse the challenge/JS cookies.
-        self.cookies_snapshot: List[Dict[str, Any]] = []
+        self.cookies_snapshot: list[dict[str, Any]] = []
 
     # -- lifecycle ----------------------------------------------------- #
 
@@ -64,7 +64,7 @@ class Browser:
             # worker leaks descriptors on every browser-backed job.
             self._loop.close()
 
-    def _call(self, coro, timeout: Optional[float] = None):
+    def _call(self, coro, timeout: float | None = None):
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
         return future.result((timeout or self.timeout) + 30)
 
@@ -124,7 +124,7 @@ class Browser:
         except Exception:
             pass
 
-    def __enter__(self) -> "Browser":
+    def __enter__(self) -> Browser:
         return self
 
     def __exit__(self, *exc) -> None:
@@ -183,6 +183,6 @@ class Browser:
         except Exception:
             logger.debug("Timed out waiting for %s", selector)
 
-    def wait(self, selector: str, by=None, timeout: Optional[float] = None) -> None:
+    def wait(self, selector: str, by=None, timeout: float | None = None) -> None:
         if by in (None, By.CSS_SELECTOR):
             self._call(self._wait_for(selector))

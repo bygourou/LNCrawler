@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
-
 import logging
 import re
 import unicodedata
-from typing import List
 from urllib.parse import quote_plus, urlencode
 
 from bs4 import Tag
@@ -77,7 +74,7 @@ class NoveLightCrawler(Crawler):
     def initialize(self) -> None:
         self.cleaner.bad_css.update(["div.advertisment"])
 
-    def search_novel(self, query) -> List[SearchResult]:
+    def search_novel(self, query) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}catalog/?search={quote_plus(query.lower())}"
         )
@@ -92,7 +89,7 @@ class NoveLightCrawler(Crawler):
             if isinstance(a, Tag)
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = []
         page = 1
         while len(results) < offset + limit:

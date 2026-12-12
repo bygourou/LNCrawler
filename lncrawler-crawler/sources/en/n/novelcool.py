@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
 
@@ -30,7 +29,7 @@ _SITE_NOTE_RE = re.compile(
     r"|^\(end of this chapter\)"
     r"|if you find any errors \("
     r"|please report us if you find any errors",
-    re.I,
+    re.IGNORECASE,
 )
 
 

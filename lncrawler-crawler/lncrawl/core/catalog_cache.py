@@ -14,15 +14,16 @@ import tempfile
 import threading
 import time
 import zlib
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import timedelta
-from typing import Any, Callable, Dict, Iterator, Optional, Tuple
+from typing import Any
 
 from .exeptions import LNException
 
 logger = logging.getLogger(__name__)
 
-_memo: Dict[str, Tuple[Any, float]] = {}
+_memo: dict[str, tuple[Any, float]] = {}
 _memo_lock = threading.Lock()
 
 
@@ -43,7 +44,7 @@ def _safe_key(key: str) -> str:
     return re.sub(r"[^a-z0-9_-]", "_", key.lower())
 
 
-def _load(name: str, path: str) -> Optional[Tuple[Any, float]]:
+def _load(name: str, path: str) -> tuple[Any, float] | None:
     """Return (data, mtime) of the cache file, or None if missing or unreadable."""
     try:
         mtime = os.stat(path).st_mtime
@@ -67,7 +68,7 @@ def _load(name: str, path: str) -> Optional[Tuple[Any, float]]:
     return data, mtime
 
 
-def _load_fresh(name: str, path: str, ttl: timedelta) -> Optional[Any]:
+def _load_fresh(name: str, path: str, ttl: timedelta) -> Any | None:
     loaded = _load(name, path)
     if loaded is None:
         return None
@@ -96,7 +97,7 @@ def _write(name: str, path: str, data: Any) -> None:
 
 
 @contextmanager
-def _file_lock(lock_path: str) -> Iterator[Optional[OSError]]:
+def _file_lock(lock_path: str) -> Iterator[OSError | None]:
     """Yield None while holding the lock, or the OSError if the lock file is unusable."""
     try:
         f = open(lock_path, "a")
@@ -111,7 +112,7 @@ def _file_lock(lock_path: str) -> Iterator[Optional[OSError]]:
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def _last_attempt(attempt_path: str) -> Optional[float]:
+def _last_attempt(attempt_path: str) -> float | None:
     try:
         with open(attempt_path) as f:
             return float(f.read().strip())

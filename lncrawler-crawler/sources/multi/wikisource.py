@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Generic Wikimedia Wikisource crawler (MediaWiki API).
 
 Public-domain texts from the language Wikisource editions. A "work" is a wiki
@@ -19,7 +18,6 @@ setting it in ``read_novel_info()`` works; the host subdomain is mapped here.
 
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlencode, urlparse
 
 from bs4 import Tag
@@ -59,7 +57,7 @@ _PARAM_RE = re.compile(
     r"\|\s*([^=\n|]+?)[ \t]*=[ \t]*"
     r"((?:\{\{(?:[^{}]|\{\{[^{}]*\}\})*\}\}|[^{}]|\{(?!\{)|\}(?!\}))*?)[ \t]*"
     r"(?=\n\s*[|}]|\s*\|\s*[^=\n|{}\[\]]+?[ \t]*=|\s*\}\}|$)",
-    re.S,
+    re.DOTALL,
 )
 _HTML_RE = re.compile(r"<[^>]+>")
 
@@ -90,7 +88,7 @@ class WikisourceCrawler(Crawler):
     # Template parameters carrying the same meaning across editions. Matching
     # is exact (case-insensitive), so an edition whose template uses a key not
     # listed here simply leaves that field empty rather than picking a wrong one.
-    FIELD_ALIASES: Dict[str, List[str]] = {
+    FIELD_ALIASES: dict[str, list[str]] = {
         "title": [
             "title",
             "नाम",
@@ -163,9 +161,9 @@ class WikisourceCrawler(Crawler):
         return ""
 
     def _site(self) -> str:
-        return "{0.scheme}://{0.netloc}/".format(self.origin)
+        return f"{self.origin.scheme}://{self.origin.netloc}/"
 
-    def _api(self, params: Dict[str, str]) -> dict:
+    def _api(self, params: dict[str, str]) -> dict:
         query = dict(params)
         query["format"] = "json"
         url = self._site() + self.api_path + "?" + urlencode(query)
@@ -180,8 +178,7 @@ class WikisourceCrawler(Crawler):
         # ("wiki/" or "") so the same code serves every MediaWiki layout.
         path = unquote(urlparse(url).path)
         site_path = urlparse(self._site()).path or "/"
-        if path.startswith(site_path):
-            path = path[len(site_path) :]
+        path = path.removeprefix(site_path)
         if self.article_path and path.startswith(self.article_path):
             path = path[len(self.article_path) :]
         return path.replace("_", " ").strip("/")
@@ -189,7 +186,7 @@ class WikisourceCrawler(Crawler):
     # -- template / wikitext helpers ---------------------------------- #
 
     @staticmethod
-    def _parse_params(wikitext: str) -> Dict[str, str]:
+    def _parse_params(wikitext: str) -> dict[str, str]:
         return {
             match.group(1).strip(): match.group(2).strip()
             for match in _PARAM_RE.finditer(wikitext or "")
@@ -203,7 +200,7 @@ class WikisourceCrawler(Crawler):
         text = re.sub(r"'{2,}", "", text)
         return re.sub(r"\s+", " ", text).strip()
 
-    def _field(self, params: Dict[str, str], field: str) -> str:
+    def _field(self, params: dict[str, str], field: str) -> str:
         aliases = {a.lower() for a in self.FIELD_ALIASES.get(field, [])}
         for key, value in params.items():
             if key.lower() in aliases:
@@ -217,14 +214,14 @@ class WikisourceCrawler(Crawler):
     def _is_chapter(self, title: str, page: str) -> bool:
         return title.startswith(page + "/")
 
-    def _chapter_entries(self, page: str, soup: Tag) -> List[Tuple[str, str]]:
+    def _chapter_entries(self, page: str, soup: Tag) -> list[tuple[str, str]]:
         """Ordered ``(title, label)`` chapter links from the work page."""
         body = soup.select_one(".mw-parser-output") or soup
         for selector in self._toc_bad_css:
             for tag in body.select(selector):
                 tag.decompose()
 
-        found: Dict[str, str] = {}
+        found: dict[str, str] = {}
         for anchor in body.select("a[title]"):
             if "index.php" in (anchor.get("href") or ""):
                 continue  # red link / edit link
@@ -237,7 +234,7 @@ class WikisourceCrawler(Crawler):
                 )
         return list(found.items())
 
-    def _subpages(self, page: str) -> List[Tuple[str, str]]:
+    def _subpages(self, page: str) -> list[tuple[str, str]]:
         data = self._api(
             {
                 "action": "query",
@@ -254,7 +251,7 @@ class WikisourceCrawler(Crawler):
 
     # -- search / browse ---------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self._api(
             {
                 "action": "query",
@@ -277,9 +274,9 @@ class WikisourceCrawler(Crawler):
         # Subpages ("Work/Chapter 1") are chapters, not works.
         return "/" not in title
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
-        cont: Optional[str] = None
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
+        cont: str | None = None
         # ponytail: restarts pagination per call (offset not server-side); fine
         # for the small limits the harvest tooling uses.
         while len(results) < offset + limit:
@@ -407,7 +404,7 @@ class WikisourceCrawler(Crawler):
             )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
 
-    def _file_url(self, name: str) -> Optional[str]:
+    def _file_url(self, name: str) -> str | None:
         data = self._api(
             {
                 "action": "query",
@@ -422,7 +419,7 @@ class WikisourceCrawler(Crawler):
                 return info[0].get("url")
         return None
 
-    def _redirects(self, page: str) -> List[str]:
+    def _redirects(self, page: str) -> list[str]:
         data = self._api(
             {
                 "action": "query",
@@ -431,7 +428,7 @@ class WikisourceCrawler(Crawler):
                 "rdlimit": "20",
             }
         )
-        titles: List[str] = []
+        titles: list[str] = []
         for entry in data.get("query", {}).get("pages", {}).values():
             for redirect in entry.get("redirects", []):
                 title = redirect.get("title")

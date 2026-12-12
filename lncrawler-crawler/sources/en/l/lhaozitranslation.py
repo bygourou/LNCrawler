@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Lhaozi Translation (lhaozitranslation.com) - English web novels (fantasy, romance, ...).
 
 Stock Fictioneer site (``/story/<slug>/``, catalog ``/stories/``), behind the
@@ -31,13 +30,13 @@ from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
 from lncrawl.templates.fictioneer import _STATUS, FictioneerTemplate
 
-_LOCKED_BODY = re.compile(r"locked\s+and\s+exclusive", re.I)
+_LOCKED_BODY = re.compile(r"locked\s+and\s+exclusive", re.IGNORECASE)
 _CREDIT = re.compile(
     r"^(translated by|translator|edited by|editor|proofread by|proofreader|"
     r"author|raw title|original title)\s*:\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
-_COUNTS = re.compile(r"^(total chapters|translated chapters)\s*:", re.I)
+_COUNTS = re.compile(r"^(total chapters|translated chapters)\s*:", re.IGNORECASE)
 _TRANSLATOR_LABELS = {"translated by", "translator"}
 _EDITOR_LABELS = {"edited by", "editor", "proofread by", "proofreader"}
 _ADULT_TAGS = {"adult", "smut", "18+"}

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """PuffinFolio (puffinfolio.com) — human English translations of Chinese and Japanese web novels.
 
 Astro-rendered HTML, no public API. ``/browse`` lists every novel with its
@@ -16,7 +15,6 @@ read.
 import json
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -31,7 +29,7 @@ _STATUS_MAP = {
     "hiatus": NovelStatus.hiatus,
 }
 _STATUS_RE = re.compile(r"\b(Ongoing|Completed|Hiatus)\b")
-_PAYWALL_RE = re.compile(r"isn.t unlocked yet|unlock early", re.I)
+_PAYWALL_RE = re.compile(r"isn.t unlocked yet|unlock early", re.IGNORECASE)
 
 
 def _ld_book(soup) -> dict:
@@ -47,7 +45,7 @@ def _ld_book(soup) -> dict:
     return {}
 
 
-def _ld_names(value) -> List[str]:
+def _ld_names(value) -> list[str]:
     """Names from a JSON-LD ``author`` value: one person, a list, or strings."""
     people = value if isinstance(value, list) else [value]
     names = []
@@ -68,9 +66,9 @@ class PuffinFolioCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _browse_cards(self) -> List[SearchResult]:
+    def _browse_cards(self) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}browse")
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href^="/novel/"]'):
             href = a.get("href", "")
@@ -102,13 +100,13 @@ class PuffinFolioCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = [w.lower() for w in query.split() if w]
         return [
             r for r in self._browse_cards() if all(w in r.title.lower() for w in words)
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._browse_cards()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #
@@ -178,7 +176,7 @@ class PuffinFolioCrawler(Crawler):
         for number in sorted(numbered):
             a = numbered[number]
             if a.select_one("svg[aria-label*=lock i]") or re.search(
-                r"locked|patreon", a.get_text(" ", strip=True), re.I
+                r"locked|patreon", a.get_text(" ", strip=True), re.IGNORECASE
             ):
                 skipped += 1
                 continue

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """OssanTL (ossantl.my.id).
 
 English translation group of Chinese web novels, WordPress MangaStream theme

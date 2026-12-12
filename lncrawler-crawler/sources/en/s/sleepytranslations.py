@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Sleepy Translations (sleepytranslations.com) — human Korean/Chinese romance TL.
 
 Madara/Manga WordPress theme. Everything is native: no JS challenge, so HTML is
@@ -13,7 +12,7 @@ The TOC comes back newest-first, so it is reversed before use.
 
 import logging
 import re
-from typing import Generator, List, Union
+from collections.abc import Generator
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -65,17 +64,17 @@ class SleepyTranslationsCrawler(MadaraTemplate):
 
     # -- discovery ----------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         url = f"{self.home_url}?s={quote_plus(query)}&post_type=wp-manga"
         soup = self.get_soup(url)
         return list(
             self._parse_listing(soup, ".c-tabs-item__content .post-title a[href]")
         )[:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         per_page = 16
         page = offset // per_page + 1
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}series/page/{page}/")
             listing = soup.select_one(".page-content-listing")
@@ -97,8 +96,8 @@ class SleepyTranslationsCrawler(MadaraTemplate):
         return unique[offset : offset + limit]
 
     def _parse_listing(
-        self, scope: Union[BeautifulSoup, Tag], selector: str
-    ) -> Generator[SearchResult, None, None]:
+        self, scope: BeautifulSoup | Tag, selector: str
+    ) -> Generator[SearchResult]:
         for a in scope.select(selector):
             href = a.get("href") or ""
             if not _SERIES_LINK.search(href):
@@ -161,7 +160,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
         return None
 
     @staticmethod
-    def _genre_list(soup: Tag) -> List[str]:
+    def _genre_list(soup: Tag) -> list[str]:
         genres = []
         for a in soup.select(".genres-content a"):
             name = a.get_text(" ", strip=True)
@@ -181,7 +180,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
             return tag["content"] if isinstance(tag, Tag) else ""
         return self.absolute_url(tag.get("data-src") or tag.get("src"))
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         tag = soup.select_one(".author-content")
         if isinstance(tag, Tag):
             seen = set()
@@ -191,7 +190,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
                     seen.add(name)
                     yield name
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         yield from self._genre_list(soup)
 
     def parse_summary(self, soup: BeautifulSoup) -> str:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Doby Translations (dobytranslations.com).
 
 WordPress MangaStream theme (Family B markup), the same markup as dobynovels.com:
@@ -17,7 +16,7 @@ repeat the first and latest chapters; the full list follows, newest first.
 import copy
 import logging
 import re
-from typing import Generator, Optional
+from collections.abc import Generator
 
 from bs4 import Tag
 
@@ -32,14 +31,14 @@ _NUM_RE = re.compile(r"\d+")
 _BARE_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 #: blurb paragraphs after which the site lists metadata (reading guide, content tags, ...)
 _SYNOPSIS_STOP_RE = re.compile(
-    r"^(reading guide|content tags|one-line summary|theme)\s*:", re.I
+    r"^(reading guide|content tags|one-line summary|theme)\s*:", re.IGNORECASE
 )
-_CONTENT_TAGS_RE = re.compile(r"^content tags\s*:\s*", re.I)
+_CONTENT_TAGS_RE = re.compile(r"^content tags\s*:\s*", re.IGNORECASE)
 #: ad slots and the prev / all / next chapter bars inside the chapter container
 _BODY_JUNK_CSS = [".code-block", ".kln", ".bottomnav", ".naveps", ".navimedia"]
 
 
-def _chapter_number(li: Tag) -> Optional[int]:
+def _chapter_number(li: Tag) -> int | None:
     """Chapter number from the row's number label, else its first number in the title."""
     for el in (li.select_one(".epl-num"), li.select_one(".epl-title")):
         m = _NUM_RE.search(el.get_text(" ", strip=True)) if el is not None else None
@@ -100,7 +99,7 @@ class DobyTranslationsCrawler(MangaStreamTLTemplate):
                         yield part
                 return
 
-    def select_chapter_tags(self, tag: Tag) -> Generator[Tag, None, None]:
+    def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
         rows = [li for li in tag.select(".eplister li") if li.select_one("a[href]")]
         markers = [li for li in rows if _MARKER_CLASSES & set(li.get("class") or [])]
         body = [li for li in rows if not _MARKER_CLASSES & set(li.get("class") or [])]

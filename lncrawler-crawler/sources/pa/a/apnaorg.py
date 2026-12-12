@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """APNA — Academy of the Punjab in North America (apnaorg.com).
 
 Scope: works published as a poem browser on a WordPress page, currently the

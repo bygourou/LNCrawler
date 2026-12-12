@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Candy Treats (candytreatstl.wordpress.com) - WordPress.com blog, no REST API.
 
 Novels are listed on the ``/candies/`` page. Each novel page carries a
@@ -11,7 +10,6 @@ chapter number (``gpod-c01``, ``gpod-c02``, ...), ordered by that number.
 import logging
 import re
 from html import unescape
-from typing import List, Optional, Set, Tuple
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -24,7 +22,8 @@ logger = logging.getLogger(__name__)
 
 _LABEL_RE = re.compile(r"^([A-Za-z][A-Za-z ]{1,20}?)\s*:\s*(.*)$")
 _NAV_P_RE = re.compile(
-    r"<p>(?:<[^>]+>|\s)*(?:TOC|Next|Previous|Like|Related)(?:<[^>]+>|\s)*</p>", re.I
+    r"<p>(?:<[^>]+>|\s)*(?:TOC|Next|Previous|Like|Related)(?:<[^>]+>|\s)*</p>",
+    re.IGNORECASE,
 )
 _LABELS = (
     "author",
@@ -53,13 +52,13 @@ def _slug(url: str) -> str:
     return urlparse(url).path.rstrip("/").split("/")[-1]
 
 
-def _chapter_no(url: str) -> Optional[Tuple[str, int]]:
+def _chapter_no(url: str) -> tuple[str, int] | None:
     """``/2025/09/26/gpod-c01/`` -> ``("gpod", 1)``; None if the slug has no number."""
     m = _SLUG_RE.fullmatch(_slug(url))
     return (m.group(1), int(m.group(2))) if m else None
 
 
-def _initials(title: str) -> Set[str]:
+def _initials(title: str) -> set[str]:
     """Acronyms of a title: all words, and the words without small words ('Mountain and River Pillow' -> MARP, MRP)."""
     words = re.findall(r"[a-z0-9]+", title.lower())
     kept = [w for w in words if w not in _SMALL_WORDS]
@@ -83,7 +82,7 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
     def download_chapter_body(self, chapter) -> str:
         return _NAV_P_RE.sub("", super().download_chapter_body(chapter))
 
-    def _blog_posts(self) -> List[Tuple[str, str]]:
+    def _blog_posts(self) -> list[tuple[str, str]]:
         """Every chapter-shaped post of the blog, from ``feed/?paged=N`` (newest first)."""
         out, seen = [], set()
         for page in range(1, _FEED_MAX_PAGES + 1):
@@ -137,7 +136,7 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
             for i, (u, (_, t)) in enumerate(ordered, 1)
         ]
 
-    def _work_title(self, slug: str) -> Optional[str]:
+    def _work_title(self, slug: str) -> str | None:
         """Title of a category's work: a tag on every post of the category whose initials spell the slug
         ('ardse' <- 'After Raising The Daughter Of My Sworn Enemy')."""
         want = slug.replace("-", "")
@@ -158,7 +157,7 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
                 return unescape(name).strip()
         return None
 
-    def _crawl_novels(self) -> List[dict]:
+    def _crawl_novels(self) -> list[dict]:
         """The /candies/ links, plus each WordPress category with posts that no link covers.
 
         A category is covered when a link title spells its slug (GPOD, MRP, ABFMPBH, TVKWHB).
@@ -169,7 +168,7 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
             rows = super()._crawl_novels()
         except LNException:
             rows = []
-        keys: Set[str] = set()
+        keys: set[str] = set()
         for r in rows:
             keys |= _initials(r["title"])
         data = (

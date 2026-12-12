@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """pengsocietyofdanmei.wordpress.com: WordPress.com blog of a fan-translation team (danmei novels).
 
 Catalog: the home menu and the blog's pages list name the series pages. A series page is a novel
@@ -13,7 +12,6 @@ R18 novels are listed on the site's R18 page: they are marked as adult.
 
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import quote, urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -27,7 +25,7 @@ _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 _ADULT_MARK = "\U0001f51e"  # the 18+ sign used in R18 novel titles
 _SITE_SUFFIX = re.compile(r"\s+[–-]\s+[^–-]*$")
 _STATUS = re.compile(
-    r"\bStatus\s*:\s*(Ongoing|Completed|Hiatus|Cancelled|Dropped)\b", re.I
+    r"\bStatus\s*:\s*(Ongoing|Completed|Hiatus|Cancelled|Dropped)\b", re.IGNORECASE
 )
 # 'Dropped' has no NovelStatus of its own: a dropped series is cancelled.
 _STATUS_MAP = {
@@ -43,9 +41,10 @@ _LABEL = r"(?:Translators?|Editors?|Uploaders?|Genres?|Schedule|Status|Summary|S
 _AUTHOR = re.compile(rf"\bBy\s*:?\s*(.+?)\s+(?={_LABEL}\b|$)")
 _AUTHOR_INLINE = re.compile(rf"\bAuthor\s*:\s*(.+?)\s+(?={_LABEL}\b|$)")
 # 'Author:' alone on its line: the value is the next block of the page.
-_AUTHOR_LINE = re.compile(r"^(?:author|by)\s*:?$", re.I)
+_AUTHOR_LINE = re.compile(r"^(?:author|by)\s*:?$", re.IGNORECASE)
 _NOT_VALUE = re.compile(
-    r"^(?:Hit Like|Loading|Summary|Synopsis|Status|Translators?|Chapters)\b", re.I
+    r"^(?:Hit Like|Loading|Summary|Synopsis|Status|Translators?|Chapters)\b",
+    re.IGNORECASE,
 )
 _TRANSLATOR = re.compile(rf"\bTranslators?\s*:\s*(.+?)\s+(?={_LABEL}\b|$)")
 # The synopsis ends where the header's tag block, the chapter list or the comment form starts
@@ -55,19 +54,19 @@ _SUMMARY = re.compile(
     r"(?i:\b(?:Content Tags?|Search Keywords?|One-Sentence Summary|Original title|Protagonists?)\b|Tags?\s*:)"
     r"|Turn on JavaScript|Leave a comment|Leave a Reply|$)"
 )
-_NOISE = re.compile(r"Hit Like buttons for appreciation:?|Loading…?", re.I)
+_NOISE = re.compile(r"Hit Like buttons for appreciation:?|Loading…?", re.IGNORECASE)
 # A navigation paragraph: arrows and the words Previous / Next / Chapters only.
 _NAV = re.compile(
     r"^[\s←→«»<>|]*(previous|prev|next|chapters?|table of contents|contents)?[\s←→«»<>|]*$",
-    re.I,
+    re.IGNORECASE,
 )
 _HEADING = ["h1", "h2", "h3", "h4", "h5", "h6"]
 _NON_CHAPTER = re.compile(r"/(category|tag|author|page|feed|comments?)/")
 # Comment links ('Reply') and donation appeals ('please support me by donating on ko-fi').
-_COMMENT_LABEL = re.compile(r"^(reply|leave a reply|comments?|edit)$", re.I)
+_COMMENT_LABEL = re.compile(r"^(reply|leave a reply|comments?|edit)$", re.IGNORECASE)
 _SUPPORT = re.compile(
     r"\b(ko-?fi|patreon|buy me a coffee|paypal|donat(?:e|es|ing|ion|ions)|support (?:me|us)|you can support)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -81,15 +80,15 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._catalog_cache: Optional[List[SearchResult]] = None
-        self._r18: Optional[set] = None
+        self._catalog_cache: list[SearchResult] | None = None
+        self._r18: set | None = None
 
     # -- site structure ------------------------------------------------ #
 
-    def _series_links(self) -> List[Tuple[str, str]]:
+    def _series_links(self) -> list[tuple[str, str]]:
         """(slug, link text) of the home menu's depth-1 links, in menu order."""
         base = self.home_url.rstrip("/")
-        out: List[Tuple[str, str]] = []
+        out: list[tuple[str, str]] = []
         seen = set()
         for a in self.get_soup(self.home_url).select("a[href]"):
             href = a["href"].split("?")[0].split("#")[0].rstrip("/")
@@ -105,11 +104,11 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
                 out.append((slug, ""))
         return out
 
-    def _page_slugs(self) -> List[str]:
+    def _page_slugs(self) -> list[str]:
         """Depth-1 page slugs from the WordPress.com pages API: the menu omits some series."""
         host = urlparse(self.home_url).netloc
         base = self.home_url.rstrip("/")
-        out: List[str] = []
+        out: list[str] = []
         handle = None
         try:
             for _ in range(20):
@@ -146,7 +145,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
                 logger.warning("No R18 page: %s", e)
         return self._r18
 
-    def _chapter_links(self, soup) -> List[Tuple[str, str]]:
+    def _chapter_links(self, soup) -> list[tuple[str, str]]:
         """(url, label) of the chapter posts a series page lists after its "Chapters" heading."""
         base = self.home_url.rstrip("/")
         head = None
@@ -157,7 +156,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         if head is None:
             return []  # no chapter list on this page: a list page, not a series
         anchors = head.find_all_next("a", href=True)
-        out: List[Tuple[str, str]] = []
+        out: list[tuple[str, str]] = []
         seen = set()
         for a in anchors:
             href = a["href"].split("?")[0].split("#")[0].rstrip("/")
@@ -185,11 +184,11 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache is not None:
             return self._catalog_cache
         base = self.home_url.rstrip("/")
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         for slug, label in self._series_links():
             url = f"{base}/{slug}/"
             try:
@@ -203,7 +202,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         self._catalog_cache = out
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -211,7 +210,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #

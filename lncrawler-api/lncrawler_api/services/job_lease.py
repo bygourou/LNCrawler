@@ -15,7 +15,6 @@ from datetime import timedelta
 
 from django.db import close_old_connections, connection
 from django.utils import timezone
-
 from job_lease import LEASE_SECONDS, RENEW_EVERY_SECONDS
 
 from ..models import Job

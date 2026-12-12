@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """sekaitranslations.com: English translations of Chinese novels, free chapters only.
 
 The site is a React app on a Convex backend (deployment elated-cardinal-622). The
@@ -15,7 +14,7 @@ so only chapters listed as free are requested.
 import json
 import logging
 import re
-from typing import Any, List
+from typing import Any
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -83,17 +82,17 @@ class SekaiTranslationsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
         items = self._query("novels:search", {"query": query}) or []
         return [self._result(item) for item in items][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # novels:list is newest first, the order of the site's Latest tab.
         needed = offset + limit
-        found: List[SearchResult] = []
+        found: list[SearchResult] = []
         cursor = None
         for _ in range(MAX_PAGES):
             page = self._query(

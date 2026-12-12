@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Ophelia Scans (opheliascans.com): Next.js App Router (RSC), English translations.
 
 - Catalog: /novels, one page with every novel as an RSC card object (id, title,
@@ -15,7 +14,6 @@
 import json
 import logging
 import re
-from typing import List, Optional
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -36,15 +34,15 @@ _LD_SERIES = '{"@type":"ComicSeries"'
 _STATUS_VALUE = re.compile(r'"status":"([A-Za-z ]+)"')
 
 
-def _cover(path: Optional[str]) -> Optional[str]:
+def _cover(path: str | None) -> str | None:
     if not path:
         return None
     return path if path.startswith("http") else f"{_SITE}{path}"
 
 
-def _cards(payload: str) -> List[dict]:
+def _cards(payload: str) -> list[dict]:
     decoder = json.JSONDecoder()
-    out: List[dict] = []
+    out: list[dict] = []
     seen = set()
     for m in _CARD.finditer(payload):
         try:
@@ -70,7 +68,7 @@ class OpheliaScansCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         payload = rsc_payload(self.get_response(f"{_SITE}/novels").text)
         cards = _cards(payload)
         if not cards:
@@ -85,14 +83,14 @@ class OpheliaScansCrawler(Crawler):
             cover=_cover(card.get("cover")),
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
         hits = [c for c in self._catalog() if q in (c.get("title") or "").lower()]
         return [self._result(c) for c in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(c) for c in self._catalog()[offset : offset + limit]]
 
     # ---- novel page --------------------------------------------------

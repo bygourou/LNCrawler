@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """中文成人文学网 (book.xbookcn.net) - free raw Chinese adult fiction.
 
 Blogger site. The public Blogger JSON feeds (/feeds/posts/default, label feeds)
@@ -15,7 +14,6 @@ answer "The feed ... is not enabled", so this source works on the HTML instead:
 
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -28,7 +26,7 @@ logger = logging.getLogger(__name__)
 LABEL_PATH = "/search/label/"
 LABEL_INDEX_PATH = "/2000/01/list.html"
 CHAPTER_NUM_RE = re.compile(r"第\s*(\d+)\s*[章回节话集]")
-PROLOGUE_RE = re.compile(r"序|前言|楔子|简介|prologue", re.I)
+PROLOGUE_RE = re.compile(r"序|前言|楔子|简介|prologue", re.IGNORECASE)
 MAX_PAGES = 500
 
 
@@ -42,12 +40,12 @@ class XbookcnCrawler(Crawler):
     def _label_url(self, name: str) -> str:
         return f"{self.home_url.rstrip('/')}{LABEL_PATH}{quote(name)}"
 
-    def _label_names(self) -> List[str]:
+    def _label_names(self) -> list[str]:
         """Novel labels in directory order, deduplicated (cached per run)."""
         cached = getattr(self, "_xbook_labels", None)
         if cached is not None:
             return cached
-        names: List[str] = []
+        names: list[str] = []
         seen = set()
         try:
             soup = self.get_soup(f"{self.home_url.rstrip('/')}{LABEL_INDEX_PATH}")
@@ -67,8 +65,8 @@ class XbookcnCrawler(Crawler):
         return names
 
     @staticmethod
-    def _posts(soup: BeautifulSoup) -> List[Tuple[str, str]]:
-        posts: List[Tuple[str, str]] = []
+    def _posts(soup: BeautifulSoup) -> list[tuple[str, str]]:
+        posts: list[tuple[str, str]] = []
         for a in soup.select("h3.post-title a, h2.post-title a"):
             href = a.get("href")
             title = a.get_text(" ", strip=True)
@@ -77,17 +75,17 @@ class XbookcnCrawler(Crawler):
         return posts
 
     @staticmethod
-    def _older_link(soup: BeautifulSoup) -> Optional[str]:
+    def _older_link(soup: BeautifulSoup) -> str | None:
         a = soup.select_one("a.blog-pager-older-link") or soup.select_one(
             "#blog-pager-older-link a"
         )
         return a.get("href") if isinstance(a, Tag) and a.get("href") else None
 
-    def _label_posts(self, label_url: str) -> List[Tuple[str, str]]:
+    def _label_posts(self, label_url: str) -> list[tuple[str, str]]:
         """All posts of one label, following the older-posts pager."""
-        posts: List[Tuple[str, str]] = []
+        posts: list[tuple[str, str]] = []
         seen_pages = set()
-        url: Optional[str] = label_url
+        url: str | None = label_url
         while url and url not in seen_pages and len(seen_pages) < MAX_PAGES:
             seen_pages.add(url)
             soup = self.get_soup(url)
@@ -96,7 +94,7 @@ class XbookcnCrawler(Crawler):
         return posts
 
     @staticmethod
-    def _sort_key(title: str, idx: int) -> Tuple[int, int]:
+    def _sort_key(title: str, idx: int) -> tuple[int, int]:
         m = CHAPTER_NUM_RE.search(title)
         if m:
             return (1, int(m.group(1)) * 100000 + idx)
@@ -106,13 +104,13 @@ class XbookcnCrawler(Crawler):
 
     # -- Crawler API --------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()
         if not query:
             return []
         names = self._label_names()
         needle = query.lower()
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
 
         def add(name: str) -> None:
@@ -142,7 +140,7 @@ class XbookcnCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # The directory page is ordered by category, not by popularity.
         names = self._label_names()[offset : offset + limit]
         return [SearchResult(title=n, url=self._label_url(n)) for n in names]
@@ -157,7 +155,7 @@ class XbookcnCrawler(Crawler):
         logger.info("Found %d posts under label %s", len(posts), name)
 
         synopsis_url = None
-        chapter_posts: List[Tuple[int, str, str]] = []
+        chapter_posts: list[tuple[int, str, str]] = []
         seen = set()
         for idx, (title, url) in enumerate(posts):
             if not title.startswith(name + " ") or url in seen:

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """EAP / EatApplePies (eatapplepies.com) — Korean→English fan translations.
 
 Long-running human translation group (Trash of the Count's Family, TWSB,
@@ -16,7 +15,6 @@ A novel URL may be either the series landing page or the table-of-contents page.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -30,7 +28,7 @@ logger = logging.getLogger(__name__)
 _CHAPTER_RE = re.compile(
     r"^\s*(?:[\u2013\u2014-]+\s*)?(?:Part\s+\d+\s+)?"
     r"(?:Chapter|Side\s+Story|Epilogue|Prologue|Bonus|Extra|S\d+\b)",
-    re.I,
+    re.IGNORECASE,
 )
 _LEAD_RE = re.compile(r"^[\s\u2013\u2014-]+")
 # The bookmark widget, once its class is gone: its text is split over three paragraphs.
@@ -80,9 +78,9 @@ class EatApplePiesCrawler(Crawler):
 
     @staticmethod
     def _labeled(text: str, label: str) -> str:
-        match = re.search(rf"{label}:\s*(.+?)\s+{_LABEL_STOP}", text, re.I)
+        match = re.search(rf"{label}:\s*(.+?)\s+{_LABEL_STOP}", text, re.IGNORECASE)
         if not match:
-            match = re.search(rf"{label}:\s*(.+)$", text, re.I)
+            match = re.search(rf"{label}:\s*(.+)$", text, re.IGNORECASE)
         return match.group(1).strip() if match else ""
 
     def _page(self, slug: str):
@@ -100,7 +98,7 @@ class EatApplePiesCrawler(Crawler):
             seen.add(href)
             yield _LEAD_RE.sub("", text), href
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(
             f"{self._api}/search?search={quote(query)}&subtype=page&per_page=10"
         )
@@ -110,7 +108,7 @@ class EatApplePiesCrawler(Crawler):
             if isinstance(item, dict) and item.get("url")
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         utility = {
             "home",
             "mybookmarks",
@@ -140,7 +138,7 @@ class EatApplePiesCrawler(Crawler):
             r"\s*Table of Contents\s*$",
             "",
             self._plain(page.get("title", {}).get("rendered", "")),
-            flags=re.I,
+            flags=re.IGNORECASE,
         )
 
         media_id = page.get("featured_media")

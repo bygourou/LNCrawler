@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from typing import Generator, Union
+from collections.abc import Generator
 
 from bs4 import BeautifulSoup, Tag
 
@@ -8,9 +8,7 @@ from .general import GeneralSoupTemplate
 
 
 class OptionalVolumeSoupTemplate(GeneralSoupTemplate):
-    def parse_chapter_list(
-        self, soup: BeautifulSoup
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:
         vol_id = 0
         chap_id = 0
         for vol in self.select_volume_tags(soup):
@@ -46,7 +44,7 @@ class OptionalVolumeSoupTemplate(GeneralSoupTemplate):
         return Volume(id=id)
 
     @abstractmethod
-    def select_chapter_tags(self, parent: Tag) -> Generator[Tag, None, None]:
+    def select_chapter_tags(self, parent: Tag) -> Generator[Tag]:
         raise NotImplementedError()
 
     @abstractmethod

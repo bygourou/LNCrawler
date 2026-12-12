@@ -1,5 +1,5 @@
 import enum
-from typing import Any, Dict
+from typing import Any
 
 
 def _jsonable(value: Any) -> Any:
@@ -50,14 +50,14 @@ class Model:
         return getattr(self, key)
 
     def update(self, *args, **kwargs) -> None:
-        data: Dict[str, Any] = dict(*args, **kwargs)
+        data: dict[str, Any] = dict(*args, **kwargs)
         for key, value in data.items():
             setattr(self, key, value)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {k: _jsonable(v) for k, v in self.__dict__.items()}
 
-    def copy(self) -> "Model":
+    def copy(self) -> Model:
         clone = type(self).__new__(type(self))
         clone.__dict__.update(self.__dict__)
         return clone

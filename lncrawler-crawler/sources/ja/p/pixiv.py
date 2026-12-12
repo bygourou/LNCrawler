@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Pixiv novels (www.pixiv.net) - Japanese.
 
 Reads the public ajax JSON endpoints with the ``Referer`` header Pixiv expects.
@@ -18,7 +17,6 @@ import html
 import logging
 import re
 import time
-from typing import List, Optional, Tuple
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -90,9 +88,9 @@ def _strip_series_prefix(title: str, series: str) -> str:
     return title
 
 
-def _pixiv_tags(tags_obj) -> List[str]:
+def _pixiv_tags(tags_obj) -> list[str]:
     items = tags_obj.get("tags") if isinstance(tags_obj, dict) else tags_obj
-    out: List[str] = []
+    out: list[str] = []
     for item in items or []:
         name = item.get("tag") if isinstance(item, dict) else item
         if isinstance(name, str):
@@ -109,7 +107,7 @@ class PixivCrawler(Crawler):
 
     # -- API helpers ----------------------------------------------------- #
 
-    def _api(self, path: str, params: Optional[dict] = None):
+    def _api(self, path: str, params: dict | None = None):
         time.sleep(REQUEST_DELAY)
         try:
             payload = self.get_json(f"{API}/{path}", headers=HEADERS, params=params)
@@ -122,7 +120,7 @@ class PixivCrawler(Crawler):
             return None
         return payload.get("body")
 
-    def _search_page(self, word: str, order: str, page: int) -> List[SearchResult]:
+    def _search_page(self, word: str, order: str, page: int) -> list[SearchResult]:
         body = self._api(
             f"search/novels/{quote(word, safe='')}",
             params={"word": word, "order": order, "mode": "safe", "p": page},
@@ -145,14 +143,14 @@ class PixivCrawler(Crawler):
 
     # -- crawler API ----------------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         return self._search_page(query, "popular_d", 1)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # The ranking pages are client-rendered, so browse uses the popular
         # search with a generic wildcard word (an empty or space-only word
         # returns no results).
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= MAX_PAGES:
@@ -207,7 +205,7 @@ class PixivCrawler(Crawler):
     # -- parsing helpers ------------------------------------------------- #
 
     @staticmethod
-    def _novel_id(url: str) -> Optional[str]:
+    def _novel_id(url: str) -> str | None:
         match = _NOVEL_RE.search(url or "")
         return match.group(1) if match else None
 
@@ -251,8 +249,8 @@ class PixivCrawler(Crawler):
                 )
             )
 
-    def _series_episodes(self, series_id: str) -> List[Tuple[int, str, str]]:
-        episodes: List[Tuple[int, str, str]] = []
+    def _series_episodes(self, series_id: str) -> list[tuple[int, str, str]]:
+        episodes: list[tuple[int, str, str]] = []
         seen = set()
         last_order = 0
         for _ in range(MAX_PAGES):

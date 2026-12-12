@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """kowebnovel.com: Lovable/Vite single-page site on Supabase, built on SupabaseSPATemplate.
 
 Novels are served at ``/novel/<uuid>``; chapters at ``/novel/<uuid>/chapter/<n>``.
@@ -14,7 +13,6 @@ recorded as a translator.
 """
 
 import logging
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -44,7 +42,7 @@ class KowebnovelCrawler(SupabaseSPATemplate):
 
     # -- search / browse --------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower().strip()
         rows = self.rest_all("novels", f"select={_LIST_COLS}&order=title.asc")
         hits = [
@@ -55,7 +53,7 @@ class KowebnovelCrawler(SupabaseSPATemplate):
         ]
         return [self._result(n) for n in hits][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = self.rest(
             "novels",
             f"select={_LIST_COLS}&order=title.asc&limit={limit}&offset={offset}",

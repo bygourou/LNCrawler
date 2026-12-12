@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Razure (razure.org). WordPress "series" CPT, theme cn-/cr-. Same theme as hoxionia.com.
 
 Catalog: the series listing filtered to Type=Novel (?format=novel), which
@@ -9,7 +8,6 @@ counted. Bodies are in article .cr-full-prose of each chapter page.
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -26,9 +24,9 @@ class RazureCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _listing(self, query: str = "") -> List[SearchResult]:
+    def _listing(self, query: str = "") -> list[SearchResult]:
         """Novel-type series from the site's own Type filter. Pages end at the first empty page."""
-        out: List[SearchResult] = []
+        out: list[SearchResult] = []
         seen = set()
         extra = f"&search={quote_plus(query)}" if query else ""
         for page in range(1, 51):
@@ -55,10 +53,10 @@ class RazureCrawler(Crawler):
                 )
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         return self._listing(query)[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._listing()[offset : offset + limit]
 
     def read_novel_info(self) -> None:

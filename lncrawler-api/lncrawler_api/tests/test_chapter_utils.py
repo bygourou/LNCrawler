@@ -63,7 +63,7 @@ class ChapterArchiveWriteTests(TestCase):
         )
         if crawler_path not in sys.path:
             sys.path.insert(0, crawler_path)
-        import lncrawl.core.downloader as downloader
+        from lncrawl.core import downloader
 
         tmp = tempfile.mkdtemp(prefix="lncrawl-archive-")
         self.addCleanup(shutil.rmtree, tmp, True)

@@ -1,10 +1,8 @@
-# -*- coding: utf-8 -*-
 import csv
 import io
 import logging
 import re
 import zipfile
-from typing import List
 
 from bs4 import Tag
 
@@ -34,7 +32,7 @@ class AozoraCrawler(Crawler):
         query = (query or "").strip().lower()
         if not query:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for row in self._load_index():
             if (
@@ -57,7 +55,7 @@ class AozoraCrawler(Crawler):
         return results
 
     def browse_novels(self, offset=0, limit=50):
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for row in self._load_index():
             if row["id"] in seen or not row["card"]:
@@ -168,7 +166,7 @@ class AozoraCrawler(Crawler):
             )
         if len(self.chapters) > 1:
             for index, chapter in enumerate(self.chapters, 1):
-                chapter["title"] = "{0} ({1})".format(self.novel_title, index)
+                chapter["title"] = f"{self.novel_title} ({index})"
 
     @staticmethod
     def _cell(table, label):

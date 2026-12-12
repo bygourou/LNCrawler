@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novel Dek-D (novel.dek-d.com), Thailand's largest novel platform.
 
 The public web reader lives on the Cloudflare-Turnstile-protected
@@ -15,7 +14,6 @@ pages are never fetched.
 import logging
 import re
 from html import unescape
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -51,7 +49,7 @@ class NovelDekDCrawler(Crawler):
             match = re.search(r"(\d{4,})", url or "")
         return match.group(1) if match else ""
 
-    def _cards(self, soup) -> List[SearchResult]:
+    def _cards(self, soup) -> list[SearchResult]:
         results = []
         for card in soup.select("article.writer-novel-full-card"):
             link = card.select_one("a[href*='writer/view.php?id=']")
@@ -68,7 +66,7 @@ class NovelDekDCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         url = (
             "https://novel.dek-d.com/search/?category=0_-1&language=ALL&other=ALL"
             f"&product=novel&rate=ALL&sort=UPDATE&status=ALL&textMode=all&type=ALL"
@@ -76,8 +74,8 @@ class NovelDekDCrawler(Crawler):
         )
         return self._cards(self.get_soup(url))
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"https://novel.dek-d.com/list/top/0_-1/?page={page}")
@@ -114,7 +112,7 @@ class NovelDekDCrawler(Crawler):
         )
         # "นิยาย" is the generic "novel" type label, not a tag
         self.tags = [unescape(t) for t in (data.get("tags") or []) if t and t != "นิยาย"]
-        self.genres: List[str] = []
+        self.genres: list[str] = []
 
         page = 1
         while page <= 2000:

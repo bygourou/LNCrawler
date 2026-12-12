@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mixer3007.wordpress.com - English translations of web novels.
 
 WordPress.com blog. Each novel is a post category and its chapters are the posts

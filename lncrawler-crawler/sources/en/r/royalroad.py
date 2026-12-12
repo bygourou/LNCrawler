@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Royal Road (royalroad.com) - English web fiction platform.
 
 Quirks:
@@ -14,7 +13,6 @@ Quirks:
 import logging
 import math
 import re
-from typing import List, Optional
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -48,7 +46,7 @@ class RoyalRoadCrawler(Crawler):
 
     # -- listings ------------------------------------------------------- #
 
-    def _parse_listing(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _parse_listing(self, soup: BeautifulSoup) -> list[SearchResult]:
         results = []
         for item in soup.select(".fiction-list-item"):
             a = item.select_one(".fiction-title a[href]") or item.select_one(
@@ -77,23 +75,23 @@ class RoyalRoadCrawler(Crawler):
             )
         return results
 
-    def _find_status(self, root: Tag) -> Optional[NovelStatus]:
+    def _find_status(self, root: Tag) -> NovelStatus | None:
         for label in root.select("span.label"):
             key = label.get_text(strip=True).lower()
             if key in _STATUSES:
                 return _STATUSES[key]
         return None
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Searches the fiction index by keyword (all result pages on RR's first page)."""
         soup = self.get_soup(
             f"{self.home_url}fictions/search?keyword={quote_plus(query)}"
         )
         return self._parse_listing(soup)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Best-rated fictions, in RR's own order."""
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         needed = offset + limit
         max_pages = math.ceil(needed / _ITEMS_PER_PAGE) + 1
         for page in range(1, max_pages + 1):

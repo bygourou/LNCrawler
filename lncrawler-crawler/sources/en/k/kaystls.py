@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """kaystls.site (Kay's translations) - English translations, WordPress.
 
 - Catalog: ``/browse/`` cards via admin-ajax ``kay_browse_query`` (nonce from the grid),
@@ -16,7 +15,6 @@
 import json
 import logging
 import re
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -65,7 +63,7 @@ class KaysTLCrawler(Crawler):
             f"{self.home_url}wp-admin/admin-ajax.php", data=data, headers=headers
         ).json()
 
-    def _cards(self, html: str) -> List[SearchResult]:
+    def _cards(self, html: str) -> list[SearchResult]:
         out = []
         for card in self.make_soup(html).select(".kay-card"):
             a = card.select_one(".kay-card-title a[href]") or card.select_one("a[href]")
@@ -82,7 +80,7 @@ class KaysTLCrawler(Crawler):
             )
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         rows = self._ajax({"action": "kay_series_search", "q": query.strip()})
         return [
             SearchResult(title=r["title"], url=r["url"], cover=r.get("image") or None)
@@ -90,11 +88,11 @@ class KaysTLCrawler(Crawler):
             if r.get("url")
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         nonce = self.get_soup(f"{self.home_url}browse/").select_one("#kay-browse-grid")[
             "data-nonce"
         ]
-        items: List[SearchResult] = []
+        items: list[SearchResult] = []
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             res = self._ajax(
                 {

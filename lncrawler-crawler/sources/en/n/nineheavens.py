@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Nine Heavens (nineheavens.org). Korean web novels (murim, fantasy) translated into English.
 
 - Catalog and search: /novels/ cards (?page=N, ?q=term), 30 per page.
@@ -11,11 +10,10 @@
 
 import logging
 import re
-from typing import List
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.core.exeptions import LNException, LockedChapter
+from lncrawl.core.exeptions import LockedChapter
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -31,7 +29,7 @@ _STATUS_CHIPS = {"ongoing", "completed", "hiatus"}
 # Header/footer lines the site's translators paste into every chapter body.
 _WATERMARK_RE = re.compile(
     r"^(=+|Translated by .*|Updated by .*|Read (more |it )?(only )?(at|on) nineheavens\.org\.?)$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -42,7 +40,7 @@ class NineHeavensCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _cards(self, soup) -> List[SearchResult]:
+    def _cards(self, soup) -> list[SearchResult]:
         out = []
         for card in soup.select("article.novel-card"):
             a = card.select_one("h3 a")
@@ -66,10 +64,10 @@ class NineHeavensCrawler(Crawler):
             )
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         return self._cards(self.get_soup(f"{SITE}/novels/?q={quote_plus(query)}"))[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         items, seen = [], set()
         for page in range(1, _MAX_PAGES + 1):
             cards = self._cards(self.get_soup(f"{SITE}/novels/?page={page}"))
@@ -97,7 +95,7 @@ class NineHeavensCrawler(Crawler):
             dd = kv.get(key)
             return dd.get_text(" ", strip=True) if dd is not None else ""
 
-        def names(key: str) -> List[str]:
+        def names(key: str) -> list[str]:
             dd = kv.get(key)
             if dd is None:
                 return []

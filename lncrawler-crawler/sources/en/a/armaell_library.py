@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """armaell-library.net — static archive of compiled light-novel EPUBs/PDFs.
 
 Each novel page lists one EPUB download per volume. ``/download/...`` is an ad
@@ -15,7 +14,6 @@ the HTML page does not show.
 import hashlib
 import logging
 import re
-from typing import List, Optional, Tuple
 from urllib.parse import urlparse
 
 from bs4 import Tag
@@ -44,7 +42,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         try:
             data = self.get_json(self.absolute_url("/api/novel/list"))
         except Exception as e:
@@ -58,7 +56,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
         terms.extend(entry.get("titles") or [])
         return " ".join(str(t) for t in terms).lower()
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip().lower()
         results = []
         for entry in self._catalog():
@@ -78,7 +76,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results = [
             SearchResult(
                 title=(entry.get("title") or "").strip(),
@@ -151,7 +149,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
 
     # -- volumes ------------------------------------------------------- #
 
-    def _resolve_epub(self, download_url: str) -> Optional[str]:
+    def _resolve_epub(self, download_url: str) -> str | None:
         """Resolve a ``/download/...`` interstitial to the real ``/file/...`` URL."""
         try:
             soup = self.get_soup(download_url)
@@ -163,9 +161,9 @@ class ArmaellLibraryCrawler(EpubCrawler):
             return self.absolute_url(link["href"])
         return None
 
-    def _volume_urls(self, soup) -> List[Tuple[str, str]]:
+    def _volume_urls(self, soup) -> list[tuple[str, str]]:
         """(EPUB url, site volume name) per volume card, in page order."""
-        volumes: List[Tuple[str, str]] = []
+        volumes: list[tuple[str, str]] = []
         seen = set()
         for card in soup.select(".bookpresentation"):
             link = card.select_one("a.download-link[href*='/download/book/epub/']")

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dreamy Translations (dreamytranslations.com), not dreamy-translations.com.
 
 WordPress on the REST API: one category per novel, one post per chapter. The
@@ -12,7 +11,6 @@ excerpts, so no chapter is skipped.
 import logging
 import re
 from html import unescape
-from typing import List
 
 from bs4 import BeautifulSoup
 
@@ -24,9 +22,9 @@ logger = logging.getLogger(__name__)
 # "Author︰" uses the fullwidth colon U+FE30; accept ":" and "︰" and "：".
 _META_RE = re.compile(
     r"^(Reading Guide|Main Characters|One-Line Summary|Motto|Tags|Raw Title|Author)\s*[:︰：]",
-    re.I,
+    re.IGNORECASE,
 )
-_FIELD_RE = re.compile(r"^(Raw Title|Author|Tags)\s*[:︰：]\s*(.*)$", re.I)
+_FIELD_RE = re.compile(r"^(Raw Title|Author|Tags)\s*[:︰：]\s*(.*)$", re.IGNORECASE)
 
 
 class DreamyTranslationsCrawler(WPCategoryTemplate):
@@ -42,7 +40,7 @@ class DreamyTranslationsCrawler(WPCategoryTemplate):
         soup = BeautifulSoup(desc, "lxml")
         lines = [x.strip() for x in soup.get_text("\n").split("\n") if x.strip()]
 
-        blurb: List[str] = []
+        blurb: list[str] = []
         for i, line in enumerate(lines):
             if (
                 i == 0

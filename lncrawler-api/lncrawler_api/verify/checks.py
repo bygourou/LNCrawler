@@ -23,12 +23,12 @@ Thresholds are stated here; where a wording needed a decision (the gap runs, the
 length, the `n/a` cases) the comment in front of the check says what was decided and why.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Iterable, Optional
 
 from lncrawl.core import fingerprint as fp
-from lncrawl.core.mtl_flags import flags_report, flagged
+from lncrawl.core.mtl_flags import flagged, flags_report
 
 from ..languages import SUPPORTED_LANGUAGES
 from . import language as language_reader
@@ -118,7 +118,7 @@ class Check:
     name: str
     verdict: str
     detail: str
-    value: Optional[float] = None
+    value: float | None = None
     threshold: str = ""
 
     def __post_init__(self):
@@ -622,7 +622,7 @@ def browse(results, live: bool = False) -> Check:
     )
 
 
-def cover(cover: Optional[Cover], live: bool = False) -> Check:
+def cover(cover: Cover | None, live: bool = False) -> Check:
     """The cover downloads, Pillow opens it, and it is at least 100 × 100 (live only)."""
     if not live:
         return _n_a("cover", "live only")
@@ -666,7 +666,7 @@ def run_checks(
     live: bool = False,
     search_results=None,
     browse_results=None,
-    cover_result: Optional[Cover] = None,
+    cover_result: Cover | None = None,
     adapted: bool = False,
 ) -> tuple:
     """Every check for one record, in scorecard order, plus the MTL flag report.

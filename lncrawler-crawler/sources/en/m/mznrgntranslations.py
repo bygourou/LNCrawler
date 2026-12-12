@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """mznrgntranslations.blogspot.com (MZNRGN Translations) — English fan translations, Blogger.
 
 - Catalog: labels that match exactly one row of the Novel List page (the blog's
@@ -17,7 +16,6 @@
 
 import logging
 import re
-from typing import Dict, List, Tuple
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -28,19 +26,21 @@ _NOVEL_LIST = "p/blog-page_1.html"
 _MAX_SYNOPSIS_LINES = 60
 _STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed}
 # Status line of the novel page: "ONGOING", "ON GOING [1/213]", "COMPLETED"
-_STATUS_LINE_RE = re.compile(r"^(on\s*going|completed)(?:\s*\[[\d/]+\])?$", re.I)
+_STATUS_LINE_RE = re.compile(
+    r"^(on\s*going|completed)(?:\s*\[[\d/]+\])?$", re.IGNORECASE
+)
 # Words a title can drop when its label code is built from initials.
 _STOP_WORDS = {"a", "an", "the", "of", "to", "as", "in", "on", "for", "is", "be", "and"}
 # Per-host caches: Novel List rows [(title, href, info, cover)], label -> row title
-_LIST_CACHE: Dict[str, List[tuple]] = {}
-_MAP_CACHE: Dict[str, Dict[str, str]] = {}
+_LIST_CACHE: dict[str, list[tuple]] = {}
+_MAP_CACHE: dict[str, dict[str, str]] = {}
 
 
 def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", text.lower())
 
 
-def _page_info(lines: List[str]) -> Tuple[Dict[str, str], str]:
+def _page_info(lines: list[str]) -> tuple[dict[str, str], str]:
     """Author / Alternative Title values and the status word from the info block at
     the top of a novel page ("Author:" then its value, then the status line)."""
     top = lines[:12]
@@ -91,11 +91,11 @@ class MznrgnCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _label_map(self) -> Dict[str, str]:
+    def _label_map(self) -> dict[str, str]:
         """label -> novel title, for labels matching exactly one Novel List row."""
         if self.home_url not in _MAP_CACHE:
             rows = self._novel_rows()
-            mapping: Dict[str, str] = {}
+            mapping: dict[str, str] = {}
             for label in super().list_labels():
                 code = re.sub(r"[^A-Za-z0-9]", "", label).upper()
                 hits = [
@@ -113,7 +113,7 @@ class MznrgnCrawler(BloggerLabelTemplate):
             _MAP_CACHE[self.home_url] = mapping
         return _MAP_CACHE[self.home_url]
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         mapped = list(self._label_map())
         extra = [
             t
@@ -127,7 +127,7 @@ class MznrgnCrawler(BloggerLabelTemplate):
 
     # -- novel list (metadata) ----------------------------------------- #
 
-    def _novel_rows(self) -> List[tuple]:
+    def _novel_rows(self) -> list[tuple]:
         if self.home_url not in _LIST_CACHE:
             soup = self.get_soup(self.home_url + _NOVEL_LIST)
             rows = []
@@ -195,7 +195,7 @@ class MznrgnCrawler(BloggerLabelTemplate):
 
         body = page.select_one("div.post-body") or page
         # The synopsis carries the age notice: "recommended for readers aged 18 and above".
-        if re.search(r"aged\s+18\b", body.get_text(" ", strip=True), re.I):
+        if re.search(r"aged\s+18\b", body.get_text(" ", strip=True), re.IGNORECASE):
             self.is_adult = True
         blines = [
             x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
@@ -214,7 +214,7 @@ class MznrgnCrawler(BloggerLabelTemplate):
                     for i in range(start + 1, len(blines))
                     if blines[i] in ("Tags:", "Chapter List")
                     or "Chapter List" in blines[i]
-                    or re.match(r"^CHAPTER\s+\d+", blines[i], re.I)
+                    or re.match(r"^CHAPTER\s+\d+", blines[i], re.IGNORECASE)
                 ),
                 None,
             )

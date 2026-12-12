@@ -10,11 +10,24 @@ from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
+from django.conf import settings
+from django.contrib import admin
+from django.contrib import messages as django_messages
+from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.core.management import call_command
+from django.db import IntegrityError
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from ..admin.novel_admin import NovelAdmin
+from ..admin.source_admin import (
+    ExternalSourceAdmin,
+    NovelFromSourceAdmin,
+    TagAdmin,
+    TagAdminForm,
+)
 from ..models import (
     Candidate,
     ExternalSource,
@@ -23,21 +36,8 @@ from ..models import (
     NovelFromSource,
     Tag,
     TagAlias,
+    sources_models,
 )
-from django.conf import settings
-from django.contrib import admin
-from django.contrib import messages as django_messages
-from django.contrib.auth import get_user_model
-from django.contrib.messages import get_messages
-from django.db import IntegrityError
-from ..admin.novel_admin import NovelAdmin
-from ..admin.source_admin import (
-    ExternalSourceAdmin,
-    NovelFromSourceAdmin,
-    TagAdmin,
-    TagAdminForm,
-)
-from ..models import sources_models
 from ..models.source_links import TAG_IMPORT_ATTEMPTS, TagImportError
 from ..models.sources_models import (
     _set_source_tags,
@@ -45,13 +45,17 @@ from ..models.sources_models import (
     refresh_adult_for_tags,
     refresh_novel_adult,
 )
-from ..utils.query_helpers import exclude_adult, public_novels, public_sources
-from ..services import MergeError, llm_service, merge_tags, rename_tag
-from ..services import embedding_service, llm_tasks, merge_service
+from ..services import (
+    MergeError,
+    embedding_service,
+    llm_service,
+    llm_tasks,
+    merge_service,
+    merge_tags,
+    rename_tag,
+)
 from ..services import tag_merge_service as tms
 from ..services.candidate_blocks import blocked_pairs, pair_key
-from ..services.novel_operations import file_journal, move_source_to_novel
-from ..services.novel_rankings import refresh_name_counts
 from ..services.candidate_service import (
     CandidateError,
     apply_candidate,
@@ -59,8 +63,10 @@ from ..services.candidate_service import (
     undo_candidate,
 )
 from ..services.merge_common import sorted_pk_signature
+from ..services.novel_operations import file_journal, move_source_to_novel
+from ..services.novel_rankings import refresh_name_counts
+from ..utils.query_helpers import exclude_adult, public_novels, public_sources
 from ..utils.tag_utils import normalize_tag
-
 from .helpers import bare_novel, make_source
 from .llm_helpers import llm_chain
 
@@ -290,9 +296,9 @@ class TagResolveTests(TestCase):
             mock.patch.object(
                 type(Tag.objects), "get_or_create", side_effect=IntegrityError("race")
             ),
+            self.assertRaises(IntegrityError),
         ):
-            with self.assertRaises(IntegrityError):
-                Tag.resolve("Nothing")
+            Tag.resolve("Nothing")
 
     def test_find_never_creates(self):
         self.assertIsNone(Tag.find("Nothing Here"))
@@ -1706,11 +1712,13 @@ class ImportContinuesTests(TestCase):
 
     def test_tag_error_is_caught_at_the_call_site(self):
         path = self._write_meta()
-        with mock.patch.object(
-            sources_models, "_set_source_tags", side_effect=TagImportError("boom")
+        with (
+            mock.patch.object(
+                sources_models, "_set_source_tags", side_effect=TagImportError("boom")
+            ),
+            self.assertLogs("lncrawler_api", level="WARNING"),
         ):
-            with self.assertLogs("lncrawler_api", level="WARNING"):
-                source = NovelFromSource.from_meta_json(path)
+            source = NovelFromSource.from_meta_json(path)
         self.assertEqual(source.alternative_titles.get().name, "Alt Title")
 
 

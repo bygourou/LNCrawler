@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Cloud Translations (cloudtls.wordpress.com) - WordPress.com blog, no REST API.
 
 Series are listed on ``/projects/``; each series page holds the metadata block
@@ -41,7 +40,7 @@ _STOP_RE = re.compile(
     # the labels stay case-sensitive: prose such as "Tags of the heroine" or "Theme parks" goes on
     r"|(?-i:Theme|Tags?|CHAPTERS|One-sentence(?: summary)?)\s*(?:[:–-]|$)"
     r"|Share this|This Translation|.*\(Opens in|(First|Second|Third|Fourth|Final) Arc)",
-    re.I,
+    re.IGNORECASE,
 )
 # a Latin letter followed by CJK text gets a space: "Mountain King請叫我山大王" -> "Mountain King 請叫我山大王"
 _CJK_JOIN_RE = re.compile(r"(?<=[A-Za-z])(?=[぀-ヿ㐀-鿿豈-﫿])")
@@ -138,9 +137,7 @@ class CloudTLSCrawler(WPComHTMLTemplate):
     def _paged(self, first_url, extract, first_soup=None):
         if extract == self._chapter_links and first_url == self.novel_url:
             slug = first_url.rstrip("/").split("/")[-1]
-            cat = (
-                f"{self.home_url}category/{slug[:-2] if slug.endswith('-0') else slug}/"
-            )
+            cat = f"{self.home_url}category/{slug.removesuffix('-0')}/"
             try:
                 soup = self.get_soup(cat)
             except Exception as e:
@@ -202,7 +199,9 @@ class CloudTLSCrawler(WPComHTMLTemplate):
                 if by:
                     self.novel_author = _CJK_JOIN_RE.sub(" ", by.group(1).strip())
                     break
-        translator = re.sub(r"^\(Me\)\s*", "", fields.get("translator", ""), flags=re.I)
+        translator = re.sub(
+            r"^\(Me\)\s*", "", fields.get("translator", ""), flags=re.IGNORECASE
+        )
         if translator:
             self.translators = [translator]
         if fields.get("original publisher"):

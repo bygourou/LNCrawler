@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """firsttrytranslations.wordpress.com: First Try Translations, WordPress.com blog of Japanese light and web novel translations.
 
 Route: WordPress.com public API (wpcom_api). The blog has no novel categories: a novel is the series
@@ -17,15 +16,15 @@ from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 # Group announcements and illustration posts are not chapters.
-_NOT_CHAPTER = re.compile(r"^\[|illustrations?\b", re.I)
+_NOT_CHAPTER = re.compile(r"^\[|illustrations?\b", re.IGNORECASE)
 # The series name is the title before its '(LN)', colon, or dash-separated chapter part.
 _SPLIT = re.compile(r"\s*(?:\(LN\)|:|\s[–-]\s)")
 _TOC = re.compile(r"(?:table-of-contents|-toc)$")
 _LABEL = re.compile(
     r"(Raw Title|Author|Artist|Illustrations?|Description|Share this)\s*:|(Table of Contents)\s*:?",
-    re.I,
+    re.IGNORECASE,
 )
-_PLACEHOLDER = re.compile(r"gravatar|blavatar", re.I)
+_PLACEHOLDER = re.compile(r"gravatar|blavatar", re.IGNORECASE)
 
 
 class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
@@ -40,7 +39,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
 
     def _novel_term(self):
         """No category or tag filter: every post is read and matched by series name."""
-        return None
+        return
 
     def _catalog(self):
         if getattr(self, "_cat", None) is None:

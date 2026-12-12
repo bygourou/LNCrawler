@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """hibiscuspavilion.wordpress.com (The Hibiscus Pavilion) — English translations of Chinese web novels.
 
 WordPress.com blog. The library page ``/2024/12/08/all-titles/`` links one post per novel. Each
@@ -25,7 +24,6 @@ Catalog: the landing posts linked from the library page (search and browse read 
 
 import logging
 import re
-from typing import List, Set
 from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
@@ -49,16 +47,19 @@ logger = logging.getLogger(__name__)
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 _DATED_RE = re.compile(r"/\d{4}/\d{2}/\d{2}/[^/]+/?$")
 _CHAPTER_RE = re.compile(
-    r"\b(chapter|prologue|epilogue|extra|interlude|side[- ]story)\b|\bch\.?\s*\d", re.I
+    r"\b(chapter|prologue|epilogue|extra|interlude|side[- ]story)\b|\bch\.?\s*\d",
+    re.IGNORECASE,
 )
-_STATUS_TEXT_RE = re.compile(r"^\W*(ongoing|completed|hiatus|dropped)\W*$", re.I)
+_STATUS_TEXT_RE = re.compile(
+    r"^\W*(ongoing|completed|hiatus|dropped)\W*$", re.IGNORECASE
+)
 # The blog's default image, shared by five novels: a placeholder, not a cover.
 _PLACEHOLDER_COVER_RE = re.compile(r"/1fab7\.png(?:\?|$)")
 # The landing post's tag block follows the blurb, one label per line ("Content Tags:",
 # "Characters:", "Elements:"): the synopsis ends where it starts.
 _TAG_BLOCK_RE = re.compile(
     r"\n\s*(?:Content Tags?|Search Keywords?|Tags|Characters|Elements|Protagonists?)\s*:",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -79,8 +80,8 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
     body_selector = "div.entry-content"
     # The landing post's h1 is the site name on every novel: the title is og:title instead.
     title_selectors = ()
-    adult_re = re.compile(r"^r-?18$", re.I)
-    _mtl_urls_cache: Set[str] = None
+    adult_re = re.compile(r"^r-?18$", re.IGNORECASE)
+    _mtl_urls_cache: set[str] = None
 
     # -- catalog ------------------------------------------------------- #
 
@@ -100,7 +101,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
             return None
         return url.rstrip("/")
 
-    def _crawl_novels(self) -> List[dict]:
+    def _crawl_novels(self) -> list[dict]:
         # A landing post that discloses machine translation is left out of the catalog.
         kept = []
         for row in super()._crawl_novels():
@@ -135,7 +136,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
 
     # -- MTL ----------------------------------------------------------- #
 
-    def _mtl_chapter_urls(self) -> Set[str]:
+    def _mtl_chapter_urls(self) -> set[str]:
         """URLs of the posts whose text discloses machine translation. One search, memoized."""
         if self._mtl_urls_cache is not None:
             return self._mtl_urls_cache
@@ -143,7 +144,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         data = self.get_json(
             f"{_API}{host}/posts/?search=MTL&number=100&fields=ID,URL,content"
         )
-        urls: Set[str] = set()
+        urls: set[str] = set()
         for post in data.get("posts") or []:
             text = self.make_soup(post.get("content") or "").get_text(" ", strip=True)
             if _MTL_DISCLOSURE_RE.search(text):
@@ -182,7 +183,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         original = _field(text, "Original title")
         if original:
             self.alternative_titles = [original]
-        m = re.search(r"\b(ongoing|completed|hiatus)\b", text, re.I)
+        m = re.search(r"\b(ongoing|completed|hiatus)\b", text, re.IGNORECASE)
         if m:
             self.status = _STATUS[m.group(1).lower()]
         self.novel_tags = [
@@ -193,7 +194,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         ]
         # The synopsis runs to the chapter list (a line that is only "Chapter N").
         syn = re.search(
-            r"Synopsis\s*\n(.+?)(?=\n\s*Chapter\s+\d+\s*(?:\n|$)|\Z)", text, re.S
+            r"Synopsis\s*\n(.+?)(?=\n\s*Chapter\s+\d+\s*(?:\n|$)|\Z)", text, re.DOTALL
         )
         if syn:
             blurb = _TAG_BLOCK_RE.split(syn.group(1), 1)[0]

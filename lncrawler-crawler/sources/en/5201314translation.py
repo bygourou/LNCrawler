@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """5201314translation.wordpress.com (5201314 Translation) — English translations of Chinese novels.
 
 WordPress.com blog (theme pub). Novels are listed on ``/completed/`` and
@@ -10,7 +9,6 @@ link have no in-site chapter list and are skipped.
 import logging
 import re
 import time
-from typing import Dict, List, Tuple
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -23,19 +21,22 @@ _DATED_RE = re.compile(r"/\d{4}/\d{2}/\d{2}/[^/]+/?$")
 # Announcement and rules posts share the post format but are not chapters. Matched on the whole slug
 # only, so a novel whose title merely starts with "rules" is kept.
 _NOT_CHAPTER_SLUG_RE = re.compile(
-    r"^(announcements?|rules)(-\d{4})?(-(update|guidelines|and-guidelines))?$", re.I
+    r"^(announcements?|rules)(-\d{4})?(-(update|guidelines|and-guidelines))?$",
+    re.IGNORECASE,
 )
 # Novel pages list their chapters after a "Main Story" heading; links above it (rules, role sheets) are
 # not chapters. A page without the heading keeps every link.
-_MAIN_STORY_RE = re.compile(r"main\s+story", re.I)
+_MAIN_STORY_RE = re.compile(r"main\s+story", re.IGNORECASE)
 # On the completed/ongoing lists, series entries follow a "Series" heading and one-shot entries follow
 # a "One shot" heading. One-shots are not novels in the catalog.
-_SERIES_RE = re.compile(r"series\b", re.I)
-_ONE_SHOT_RE = re.compile(r"one[\s-]?shots?", re.I)
+_SERIES_RE = re.compile(r"series\b", re.IGNORECASE)
+_ONE_SHOT_RE = re.compile(r"one[\s-]?shots?", re.IGNORECASE)
 # Chapter nav line at the end of a body: "PREV TOC NEXT".
-_NAV_LINE_RE = re.compile(r"^\s*((prev|previous|next|toc)\s*)+$", re.I)
+_NAV_LINE_RE = re.compile(r"^\s*((prev|previous|next|toc)\s*)+$", re.IGNORECASE)
 # Novel pages title themselves "<Title> TOC"; the suffix is not part of the title.
-_TOC_SUFFIX_RE = re.compile(r"[\s–\-~|:]*\b(table\s+of\s+contents?|toc)\s*$", re.I)
+_TOC_SUFFIX_RE = re.compile(
+    r"[\s–\-~|:]*\b(table\s+of\s+contents?|toc)\s*$", re.IGNORECASE
+)
 _CACHE_TTL = 3600.0
 # A chapter body that is only a link to an off-site copy (e.g. a Google Docs file) has little other text.
 _URL_RE = re.compile(r"https?://\S+")
@@ -48,7 +49,7 @@ def _is_announcement_slug(slug: str) -> bool:
 
 
 # home -> (time, {novel_url: (status, title)})
-_catalog_cache: Dict[str, Tuple[float, Dict[str, Tuple[NovelStatus, str]]]] = {}
+_catalog_cache: dict[str, tuple[float, dict[str, tuple[NovelStatus, str]]]] = {}
 
 
 class Translation5201314Crawler(Crawler):
@@ -60,7 +61,7 @@ class Translation5201314Crawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _series_links(self, soup) -> List[Tuple[str, str]]:
+    def _series_links(self, soup) -> list[tuple[str, str]]:
         """(url, title) of the series entries on a completed/ongoing list page."""
         out = []
         for article in soup.select("article"):
@@ -99,12 +100,12 @@ class Translation5201314Crawler(Crawler):
                 return True
         return False
 
-    def _novel_map(self) -> Dict[str, Tuple[NovelStatus, str]]:
+    def _novel_map(self) -> dict[str, tuple[NovelStatus, str]]:
         hit = _catalog_cache.get(self.home_url)
         if hit and time.monotonic() - hit[0] < _CACHE_TTL:
             return hit[1]
 
-        found: Dict[str, Tuple[NovelStatus, str]] = {}
+        found: dict[str, tuple[NovelStatus, str]] = {}
         for path, status in _LISTS:
             soup = self.get_soup(f"{self.home_url}{path}")
             for href, text in self._series_links(soup):
@@ -117,13 +118,13 @@ class Translation5201314Crawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _catalog(self) -> List[SearchResult]:
+    def _catalog(self) -> list[SearchResult]:
         return [
             SearchResult(title=title, url=url, info=status.value)
             for url, (status, title) in self._novel_map().items()
         ]
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -131,7 +132,7 @@ class Translation5201314Crawler(Crawler):
             :50
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     # -- novel --------------------------------------------------------- #

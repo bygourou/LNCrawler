@@ -479,7 +479,8 @@ class FailingSiteEndToEndTests(TestCase):
     """
 
     def setUp(self):
-        import lncrawl.core.taskman as taskman
+        from lncrawl.core import taskman
+
         from ..utils.crawler_path import ensure_crawler_on_path
 
         ensure_crawler_on_path()

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """哔哩轻小说 (linovelib.com) - Chinese light novels, simplified Chinese.
 
 Server-rendered HTML behind Cloudflare (a normal browser User-Agent is enough).
@@ -17,7 +16,6 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
-from typing import List, Optional
 from urllib.parse import urlparse
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -41,7 +39,7 @@ def _normalize(text: str) -> str:
     return _to_simplified(text)
 
 
-def _image_path(url: Optional[str]) -> str:
+def _image_path(url: str | None) -> str:
     """Image path without the cache-busting query string."""
     return urlparse(url).path if url else ""
 
@@ -55,8 +53,8 @@ class LinovelibCrawler(Crawler):
         # Rank pages are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _download_all_novels(self) -> List[dict]:
-        novels: List[dict] = []
+    def _download_all_novels(self) -> list[dict]:
+        novels: list[dict] = []
         seen = set()
         for page in range(1, MAX_RANK_PAGES + 1):
             if page > 1:
@@ -101,7 +99,7 @@ class LinovelibCrawler(Crawler):
             )
         return novels
 
-    def _fetch_all_novels(self, build: bool = False) -> List[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "linovelib_catalog",
             self._download_all_novels,
@@ -113,11 +111,11 @@ class LinovelibCrawler(Crawler):
     def warm_catalog(self) -> int:
         return len(self._fetch_all_novels(build=True))
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [_normalize(t) for t in query.split() if t.strip()]
         if not terms:
             return []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for rec in self._fetch_all_novels():
             title = _normalize(rec.get("title", ""))
             if all(term in title for term in terms):
@@ -130,7 +128,7 @@ class LinovelibCrawler(Crawler):
                     break
         return results
 
-    def _cover(self, link) -> Optional[str]:
+    def _cover(self, link) -> str | None:
         """Real cover of the rank row holding ``link``; ``src`` is a placeholder svg."""
         row = link.find_parent(class_="rank_d_list")
         img = row.select_one(".rank_d_book_img img") if row else None

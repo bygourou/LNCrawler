@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """plumlizi.com - English translations of Chinese web novels, self-hosted WordPress.
 
 One WordPress category per novel; chapters are its posts. Announcement, donation and
@@ -12,7 +11,6 @@ are removed from the body and recorded as the novel's translators and editors.
 
 import re
 from html import unescape
-from typing import List
 from urllib.parse import urljoin, urlparse
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -23,13 +21,13 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 _NON_NOVEL_RE = re.compile(
     r"announce|donate|uncategorized|news|update|"
     r"bahasa|indonesia|espa(?:n|ñ)ol|portugu|deutsch|fran(?:c|ç)ais|vietnam|ti(?:e|ế)ng",
-    re.I,
+    re.IGNORECASE,
 )
 #: "Translated by X", "TL: X", "Edited by Y", "Proofread by Z" at the start of a paragraph
 _CREDIT_RE = re.compile(
     r"^\s*(translated|translation|translator|tl|edited|editing|editor|proofread|proofreading|pr)"
     r"\s*(?:by)?\s*:?\s+(.+?)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 #: site promo and navigation lines (the cleaner matches these case-sensitively)
 _PROMO_PATTERNS = [
@@ -38,7 +36,9 @@ _PROMO_PATTERNS = [
     r"^\s*<?\s*[Pp]revious\s*>?\s*(?:\||<?\s*)[Ii]ndex\s*>?\s*(?:\||<?\s*)[Nn]ext\s*>?\s*$",
 ]
 #: a paragraph that is only the 'Previous | Index | Next' links of a chapter
-_NAV_LINE = re.compile(r"^\s*<?\s*previous\s*\|\s*index\s*\|\s*next\s*>?\s*$", re.I)
+_NAV_LINE = re.compile(
+    r"^\s*<?\s*previous\s*\|\s*index\s*\|\s*next\s*>?\s*$", re.IGNORECASE
+)
 #: element tags that can hold a credit line
 _TEXT_TAGS = [
     "p",
@@ -59,7 +59,7 @@ _HANDOFF_MAX = 1000
 #: a site-wide notice paragraph (donation box, Discord, character list, chapter links)
 _PROMO_LINE = re.compile(
     r"donate by going|donations? for faster|join our discord|character list:|chapter links?:",
-    re.I,
+    re.IGNORECASE,
 )
 #: the cleaner puts a space between an inline tag and the punctuation after it: 'Liu <em>jie</em> .'
 _INLINE_SPACE = re.compile(r"(</(?:em|i|strong|b|span|u)>) (?=[.,!?;:)’”])")
@@ -70,17 +70,17 @@ class PlumliziCrawler(WPCategoryTemplate):
     language = "en"
     has_mtl = False
     locked_body_re = re.compile(
-        r"This chapter is locked|unlock this chapter|Premium Chapter", re.I
+        r"This chapter is locked|unlock this chapter|Premium Chapter", re.IGNORECASE
     )
 
     def initialize(self) -> None:
         super().initialize()
         for pattern in _PROMO_PATTERNS:
             self.cleaner.bad_text_regex.add(pattern)
-        self.translators: List[str] = []
-        self.editors: List[str] = []
+        self.translators: list[str] = []
+        self.editors: list[str] = []
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         cats = super()._categories(query, pages)
 
         def is_non_novel(c: dict) -> bool:

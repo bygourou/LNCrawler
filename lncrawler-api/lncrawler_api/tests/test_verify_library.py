@@ -33,7 +33,7 @@ from ..verify.checks import CHECK_NAMES, FAIL, NA
 from ..verify.sources import build_crawler_class
 
 ensure_crawler_on_path()
-from lncrawl.core.record import RECORD_VERSION  # noqa: E402
+from lncrawl.core.record import RECORD_VERSION
 
 # (source name, family, path under the library, declared language of the record)
 # The two custom replacements for the disabled `www.fanfiktion.de` / `ln.hako.vn`

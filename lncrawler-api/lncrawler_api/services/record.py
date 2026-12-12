@@ -9,7 +9,7 @@ from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
-from lncrawl.core.record import RECORD_VERSION, Record  # noqa: E402
+from lncrawl.core.record import RECORD_VERSION, Record
 
 
 class UnsupportedRecordVersion(ValueError):

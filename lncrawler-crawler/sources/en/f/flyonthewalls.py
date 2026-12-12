@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Fly on the Walls (flyonthewalls.blog) — English translations of Korean BL novels.
 
 Fictioneer WordPress theme. The catalog is the WP REST ``fcn_story`` collection
@@ -11,7 +10,6 @@ base. The rating span on the story page sets ``is_adult``.
 
 import logging
 import re
-from typing import Optional
 
 from bs4 import BeautifulSoup, NavigableString
 
@@ -30,12 +28,14 @@ _STATUS = {
 # Rating and warning labels that appear among the genre pills.
 _RATING_TAGS = {"adult", "mature", "18+"}
 _ADULT_RATINGS = {"adult", "mature"}
-_AUTHOR_LINE = re.compile(r"^\s*(?:Original\s+)?Author\s*[:：]\s*(.+)$", re.I | re.M)
+_AUTHOR_LINE = re.compile(
+    r"^\s*(?:Original\s+)?Author\s*[:：]\s*(.+)$", re.IGNORECASE | re.MULTILINE
+)
 # A labelled metadata line in the blurb ("Tags:", "Background/Genre:",
 # "Story Keywords:"). It and everything after it is site metadata.
 _LABEL = re.compile(
     r"^\s*(?:Background\s*/\s*)?(?:Story\s+)?(?:Genre|Keywords?|Tags?|Setting)\s*[:：]",
-    re.I | re.M,
+    re.IGNORECASE | re.MULTILINE,
 )
 
 
@@ -72,7 +72,7 @@ class FlyOnTheWallsCrawler(FictioneerTemplate):
     # The homepage lists only a slice of the catalog; the REST collection has all.
     rest_story_catalog = True
 
-    _story_page: Optional[BeautifulSoup] = None
+    _story_page: BeautifulSoup | None = None
 
     def initialize(self) -> None:
         super().initialize()
@@ -133,7 +133,7 @@ class FlyOnTheWallsCrawler(FictioneerTemplate):
             self.status = status
 
     @staticmethod
-    def _parse_status(page: BeautifulSoup) -> Optional[NovelStatus]:
+    def _parse_status(page: BeautifulSoup) -> NovelStatus | None:
         for el in page.select(".story__status, .story__meta-item"):
             key = el.get_text(" ", strip=True).lower()
             if key in _STATUS:

@@ -1,7 +1,6 @@
-# -*- coding: utf-8 -*-
 import logging
 import re
-from typing import Dict, Generator, List, Union
+from collections.abc import Generator
 from urllib.parse import unquote
 
 from bs4 import BeautifulSoup, Tag
@@ -25,7 +24,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
 
     # -- search -------------------------------------------------------- #
 
-    def select_search_items(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items(self, query: str) -> Generator[Tag]:
         soup = self.get_soup(f"{self.home_url}search?query={query}&type=ranobe")
         for card in soup.select("div.book-card"):
             if card.select_one('a[href^="/ranobe/"]'):
@@ -124,10 +123,10 @@ class RanobeHubCrawler(SearchableSoupTemplate):
                 yield text
 
     @staticmethod
-    def _volume_titles(soup: BeautifulSoup) -> Dict[int, str]:
+    def _volume_titles(soup: BeautifulSoup) -> dict[int, str]:
         # Each accordion trigger reads "Том N" and, when the volume has a name,
         # a <small> with the full title, e.g. "Том 5: Красный Жрец".
-        titles: Dict[int, str] = {}
+        titles: dict[int, str] = {}
         for item in soup.select(".book-volume-list [data-slot='accordion-item']"):
             trigger = item.select_one("[data-slot='accordion-trigger']")
             if not isinstance(trigger, Tag):
@@ -143,10 +142,10 @@ class RanobeHubCrawler(SearchableSoupTemplate):
             titles[int(match.group())] = source.get_text(" ", strip=True)
         return titles
 
-    def _chapter_items(self, book_id: int) -> List[dict]:
+    def _chapter_items(self, book_id: int) -> list[dict]:
         # The novel page only renders the first chapters of the first volume.
         # The full list comes from this listing, in reading order.
-        items: List[dict] = []
+        items: list[dict] = []
         seen = set()
         offset = 0
         for _ in range(CHAPTER_PAGE_CAP):
@@ -171,9 +170,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
         logger.warning("Chapter listing stopped at the page cap for book %s", book_id)
         return items
 
-    def parse_chapter_list(
-        self, soup: BeautifulSoup
-    ) -> Generator[Union[Volume, Chapter], None, None]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Volume | Chapter]:
         match = re.search(r"/ranobe/(\d+)", self.novel_url)
         if not match:
             raise LNException("Cannot find the book id in the novel URL")
@@ -182,7 +179,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
         slug = slug_match.group(1) if slug_match else str(book_id)
         titles = self._volume_titles(soup)
 
-        chapters: List[Chapter] = []
+        chapters: list[Chapter] = []
         for item in self._chapter_items(book_id):
             title = " ".join(str(item.get("title") or "").split())
             if item.get("number") == 0 or "иллюстрации" in title.lower():

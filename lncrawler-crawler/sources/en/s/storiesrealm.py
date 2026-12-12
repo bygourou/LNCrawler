@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """storiesrealm.com (Stories Realm) — Madara translation-group theme.
 
 Novels are served at ``/manga/<slug>/``; chapters at ``/manga/<slug>/chapter-N/``.
@@ -21,7 +20,7 @@ type labels, not tags, and are dropped.
 
 import logging
 import re
-from typing import Generator, List
+from collections.abc import Generator
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -34,9 +33,9 @@ logger = logging.getLogger(__name__)
 # Type labels shown as genre chips, not real tags.
 _TYPE_LABEL = re.compile(
     r"^((free to read|web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?|cn|kr|jp|en)$",
-    re.I,
+    re.IGNORECASE,
 )
-_PLACEHOLDER_RE = re.compile(r"dflazy|^data:", re.I)
+_PLACEHOLDER_RE = re.compile(r"dflazy|^data:", re.IGNORECASE)
 _CARD = ".manga__content_item, .page-item-detail"
 
 
@@ -73,7 +72,7 @@ class StoriesRealmCrawler(MadaraTLTemplate):
 
     # -- discovery ----------------------------------------------------- #
 
-    def select_search_items(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items(self, query: str) -> Generator[Tag]:
         params = dict(
             s=query,
             post_type="wp-manga",
@@ -86,11 +85,11 @@ class StoriesRealmCrawler(MadaraTLTemplate):
         soup = self.get_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select(_CARD)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         page = offset // self._per_page + 1
         skip = offset - (page - 1) * self._per_page
         wanted = skip + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for _ in range(self._max_pages):
             if len(results) >= wanted:
@@ -110,7 +109,7 @@ class StoriesRealmCrawler(MadaraTLTemplate):
             page += 1
         return results[skip:wanted]
 
-    def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
+    def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out = []
         for card in soup.select(_CARD):
             a = card.select_one(".post-title a[href]")

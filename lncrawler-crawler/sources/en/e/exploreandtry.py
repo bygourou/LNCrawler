@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """exploreandtry.blogspot.com (Explore and Try): English translations of Chinese novels, Blogger.
 
 The blog has no labels. Novels are listed on the translation index page
@@ -17,7 +16,6 @@ previous/next and table-of-contents links, patron and feed footers) is dropped.
 
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
 from bs4 import Tag
@@ -29,7 +27,7 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 _HOST_RE = re.compile(
-    r"^(?:https?://)?(?:www\.)?exploreandtry\.blogspot\.(?:com|ie)", re.I
+    r"^(?:https?://)?(?:www\.)?exploreandtry\.blogspot\.(?:com|ie)", re.IGNORECASE
 )
 _INDEX_PATH = "p/novel-translation.html"
 # A novel's static page under /p/ (the index itself is excluded).
@@ -45,14 +43,16 @@ _FOOTER_RE = re.compile(
     r"dark mode|previous chapter|next chapter|table of content|^\s*(previous|next|synopsis)\s*$"
     r"|become a patron|feed maggie|^links:?$|patreon|support (me|us)|buy me a coffee|quiz"
     r"|^[\s\-–—=*_~|.•]*$",
-    re.I,
+    re.IGNORECASE,
 )
 _FOOTER_MAX_LEN = 160
 # The first chapter-list line of a novel page: ends the synopsis.
-_CHAPTER_LINE_RE = re.compile(r"^(chapter\s*\d+|ch\.?\s*\d+|read here!?)\b", re.I)
+_CHAPTER_LINE_RE = re.compile(
+    r"^(chapter\s*\d+|ch\.?\s*\d+|read here!?)\b", re.IGNORECASE
+)
 _FIELD_RE = re.compile(
     r"^(Name|Author|Raw Status|Status|Label|Translator|Genre|Tags?)\s*[:：]\s*(.*)$",
-    re.I,
+    re.IGNORECASE,
 )
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
@@ -63,7 +63,7 @@ _STATUS = {
 }
 
 
-def _norm(url: str, base: str) -> Optional[str]:
+def _norm(url: str, base: str) -> str | None:
     """Absolute https URL on the blog's host (either .com or .ie), no fragment."""
     absu = urljoin(base, url or "")
     if not _HOST_RE.match(absu):
@@ -72,7 +72,7 @@ def _norm(url: str, base: str) -> Optional[str]:
     return f"https://exploreandtry.blogspot.com{p.path}"
 
 
-def _chapter_path(url: str) -> Optional[str]:
+def _chapter_path(url: str) -> str | None:
     m = _CHAPTER_RE.match(urlparse(url).path)
     return m.group(1) if m else None
 
@@ -83,11 +83,11 @@ class ExploreAndTryCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._novels: Optional[List[Tuple[str, str]]] = None  # (title, url)
+        self._novels: list[tuple[str, str]] | None = None  # (title, url)
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> List[Tuple[str, str]]:
+    def _catalog(self) -> list[tuple[str, str]]:
         """Novels from the index: (title, page url). A novel page is kept only if
         it links to at least one chapter post."""
         if self._novels is not None:
@@ -95,7 +95,7 @@ class ExploreAndTryCrawler(Crawler):
         index = self.get_soup(f"{self.home_url}{_INDEX_PATH}")
         body = index.select_one("div.post-body") or index
         seen = set()
-        candidates: List[str] = []
+        candidates: list[str] = []
         for a in body.select("a[href]"):
             url = _norm(a["href"], self.home_url)
             if not url or url in seen:
@@ -104,7 +104,7 @@ class ExploreAndTryCrawler(Crawler):
                 continue
             seen.add(url)
             candidates.append(url)
-        novels: List[Tuple[str, str]] = []
+        novels: list[tuple[str, str]] = []
         for url in candidates:
             try:
                 soup = self.get_soup(url)
@@ -127,11 +127,11 @@ class ExploreAndTryCrawler(Crawler):
         slug = _NOVEL_PAGE_RE.match(urlparse(url).path).group(1)
         return slug.replace("-", " ").title()
 
-    def _chapter_links(self, soup, page_url: str) -> List[Tuple[str, str]]:
+    def _chapter_links(self, soup, page_url: str) -> list[tuple[str, str]]:
         """(title, url) of the chapter posts linked from a novel page, ordered by
         the chapter number in the slug when every link has one, else page order."""
         body = soup.select_one("div.post-body") or soup
-        links: List[Tuple[str, str]] = []
+        links: list[tuple[str, str]] = []
         seen = set()
         for a in body.select("a[href]"):
             url = _norm(a["href"], page_url)
@@ -147,7 +147,7 @@ class ExploreAndTryCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = query.lower().split()
         results = []
         for title, url in self._catalog():
@@ -155,7 +155,7 @@ class ExploreAndTryCrawler(Crawler):
                 results.append(SearchResult(title=title, url=url))
         return results[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         items = self._catalog()[offset : offset + limit]
         return [SearchResult(title=t, url=u) for t, u in items]
 
@@ -178,11 +178,11 @@ class ExploreAndTryCrawler(Crawler):
         ]
         self.volumes = [Volume(id=1)]
 
-    def _follow_next(self, first_url: str) -> List[Tuple[str, str]]:
+    def _follow_next(self, first_url: str) -> list[tuple[str, str]]:
         """Chapter posts from ``first_url`` on, by their "Next" links."""
-        out: List[Tuple[str, str]] = []
+        out: list[tuple[str, str]] = []
         seen = set()
-        url: Optional[str] = first_url
+        url: str | None = first_url
         while url and url not in seen and len(out) < _MAX_CHAPTERS:
             seen.add(url)
             try:
@@ -202,7 +202,9 @@ class ExploreAndTryCrawler(Crawler):
             out.append((title, url))
             nxt = None
             for a in (soup.select_one("div.post-body") or soup).select("a[href]"):
-                if re.fullmatch(r"\s*next\s*", a.get_text(" ", strip=True), re.I):
+                if re.fullmatch(
+                    r"\s*next\s*", a.get_text(" ", strip=True), re.IGNORECASE
+                ):
                     cand = _norm(a["href"], url)
                     if cand and _chapter_path(cand) is not None:
                         nxt = cand
@@ -210,7 +212,7 @@ class ExploreAndTryCrawler(Crawler):
             url = nxt
         return out, False
 
-    def _feed_tail(self, last_url: str) -> List[Tuple[str, str]]:
+    def _feed_tail(self, last_url: str) -> list[tuple[str, str]]:
         """Posts after ``last_url`` that share its slug prefix (``whm-`` for
         ``whm-14``) and have a higher number, from the blog feed. Used when the
         "Next" chain breaks at an unpublished post."""
@@ -219,7 +221,7 @@ class ExploreAndTryCrawler(Crawler):
             return []
         pat = re.compile(r"^" + re.escape(m.group(1)) + r"(\d+)$")
         last_no = int(m.group(2))
-        found: Dict[int, Tuple[str, str]] = {}
+        found: dict[int, tuple[str, str]] = {}
         start = 1
         for _ in range(_FEED_MAX_PAGES):
             data = self.get_json(
@@ -263,8 +265,8 @@ class ExploreAndTryCrawler(Crawler):
             if src and "88x31" not in src:
                 self.novel_cover = src
                 break
-        fields: Dict[str, str] = {}
-        synopsis: List[str] = []
+        fields: dict[str, str] = {}
+        synopsis: list[str] = []
         for ln in [
             x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
         ]:

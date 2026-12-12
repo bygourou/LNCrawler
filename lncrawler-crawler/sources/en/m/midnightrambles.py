@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """midnightrambles.in: WordPress (REST API). A novel is a post in category
 "Novel" (id 545) whose body is the novel page with a table of contents; each
 chapter is its own post (fetched by slug). Lock state measured on all 36
@@ -22,17 +21,17 @@ STATUS = {
     602967755: NovelStatus.hiatus,
 }
 CHAPTER_PATH = re.compile(r"^/\d{4}/\d{2}/\d{2}/[^/]+/?$")
-PLACEHOLDER = re.compile(r"midnight-rambles|^data:|\.svg", re.I)
+PLACEHOLDER = re.compile(r"midnight-rambles|^data:|\.svg", re.IGNORECASE)
 # Support / sponsor / navigation boilerplate added by the site, not story text.
 NOISE = re.compile(
     r"patreon|ko-?fi|for patrons|advance(d)? chapter|bonus chapter|support me|"
     r"adblock|sponsor|become a patron|^translator:|^editor:|table of contents",
-    re.I,
+    re.IGNORECASE,
 )
 SYNOPSIS_END = re.compile(
     r"^(NU Link|Schedule|Tags?\s*:|Raw Link|Table of Contents|Translator|Status|"
     r"Alternative|Author|Genre|Why I|Previous|Next)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -91,7 +90,9 @@ class MidnightRamblesCrawler(Crawler):
         self.novel_synopsis = self._synopsis(soup)
         tags = []
         for p in soup.find_all("p"):
-            m = re.match(r"^Tags?\s*:\s*(.+)$", p.get_text(" ", strip=True), re.I)
+            m = re.match(
+                r"^Tags?\s*:\s*(.+)$", p.get_text(" ", strip=True), re.IGNORECASE
+            )
             if m:
                 tags = [t.strip() for t in m.group(1).split(",") if t.strip()]
         self.novel_tags = tags
@@ -115,7 +116,7 @@ class MidnightRamblesCrawler(Crawler):
             (
                 i + 1
                 for i, t in enumerate(lines)
-                if re.match(r"^(description|summary)\s*:?$", t, re.I)
+                if re.match(r"^(description|summary)\s*:?$", t, re.IGNORECASE)
             ),
             None,
         )
@@ -154,7 +155,7 @@ class MidnightRamblesCrawler(Crawler):
             1
             for td in soup.find_all("td")
             if not td.find("a")
-            and re.match(r"(chapter|ch\.?|\d)", td.get_text(strip=True), re.I)
+            and re.match(r"(chapter|ch\.?|\d)", td.get_text(strip=True), re.IGNORECASE)
         )
         if locked:
             logger.info(

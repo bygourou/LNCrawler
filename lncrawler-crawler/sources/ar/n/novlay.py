@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Novlay (novlay.com) — Arabic original web novels on Google Blogger.
 
 Each novel is a Blogger post carrying the cover, synopsis, a Firebase doc id
@@ -13,7 +12,6 @@ needs auth) is required. Section/genre/status come from the post labels and
 import html
 import logging
 import re
-from typing import List, Tuple
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -56,7 +54,7 @@ class NovlayCrawler(Crawler):
         return (tag.get("content") or "").strip() if tag else ""
 
     @staticmethod
-    def _labels(soup: BeautifulSoup) -> List[str]:
+    def _labels(soup: BeautifulSoup) -> list[str]:
         return [
             a.get_text(" ", strip=True)
             for a in soup.select('a[rel="tag"]')
@@ -68,9 +66,9 @@ class NovlayCrawler(Crawler):
         el = soup.select_one("#novel-doc-id")
         return el.get_text(strip=True) if isinstance(el, Tag) else ""
 
-    def _feed_entries(self, label: str) -> List[dict]:
+    def _feed_entries(self, label: str) -> list[dict]:
         """All posts for a label, following Atom pagination."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         start = 1
         while True:
             url = (
@@ -87,8 +85,8 @@ class NovlayCrawler(Crawler):
             start += len(batch)
         return entries
 
-    def _load_chapters(self, label_id: str, doc_id: str) -> List[Tuple[str, str]]:
-        entries: List[dict] = self._feed_entries(label_id) if label_id else []
+    def _load_chapters(self, label_id: str, doc_id: str) -> list[tuple[str, str]]:
+        entries: list[dict] = self._feed_entries(label_id) if label_id else []
         # A label can group several novels by the same author, so keep only the
         # posts that carry this novel's Firebase doc id.
         if doc_id:
@@ -111,7 +109,7 @@ class NovlayCrawler(Crawler):
                     if doc_id in ((e.get("content") or {}).get("$t") or "")
                 ]
 
-        chapters: List[Tuple[str, str, str]] = []
+        chapters: list[tuple[str, str, str]] = []
         novel_url = self.novel_url.rstrip("/")
         paid = 0
         for entry in entries:
@@ -229,14 +227,14 @@ class NovlayCrawler(Crawler):
         ]
         return "".join(f"<p>{line}</p>" for line in lines)
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         url = (
             f"{self.home_url.rstrip('/')}/feeds/posts/default"
             f"?alt=json&q={quote(query)}&max-results=25"
         )
         data = self.get_json(url) or {}
         entries = (data.get("feed") or {}).get("entry") or []
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for entry in entries:
             content = (entry.get("content") or {}).get("$t") or ""
@@ -264,8 +262,8 @@ class NovlayCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         start = 1
         label = quote("روايات عربية")

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """HangukHub (hangukhub.com): Korean web novels, English fan translations.
 
 Next.js App Router (RSC):
@@ -16,8 +15,7 @@ Next.js App Router (RSC):
 
 import logging
 import re
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import UTC, datetime
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -37,7 +35,7 @@ _EDITIONS = {"WEB_NOVEL": "Web Novel", "LIGHT_NOVEL": "Light Novel"}
 _TOTAL = re.compile(r'"totalCount":(\d+)')
 
 
-def _iso(value: Optional[str]) -> Optional[datetime]:
+def _iso(value: str | None) -> datetime | None:
     # RSC dates are "$D2026-12-17T16:10:00.000Z"
     if not value:
         return None
@@ -64,7 +62,7 @@ class HangukHubCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _novels(self) -> List[dict]:
+    def _novels(self) -> list[dict]:
         page = self.get_response(f"{_SITE}/series").text
         novels = rsc_value(rsc_payload(page), '"novels":[')
         if not isinstance(novels, list):
@@ -79,7 +77,7 @@ class HangukHubCrawler(Crawler):
             cover=novel.get("coverImage") or None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
@@ -92,7 +90,7 @@ class HangukHubCrawler(Crawler):
         ]
         return [self._result(n) for n in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._novels()[offset : offset + limit]]
 
     # ---- novel page --------------------------------------------------
@@ -130,7 +128,7 @@ class HangukHubCrawler(Crawler):
             )
 
         rows = self._chapter_rows(slug)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         locked = [c for c in rows if _is_locked(c, now)]
         if locked:
             logger.info(
@@ -150,8 +148,8 @@ class HangukHubCrawler(Crawler):
                 )
             )
 
-    def _chapter_rows(self, slug: str) -> List[dict]:
-        rows: List[dict] = []
+    def _chapter_rows(self, slug: str) -> list[dict]:
+        rows: list[dict] = []
         seen = set()
         total = None
         for page in range(1, _MAX_CHAPTER_PAGES + 1):

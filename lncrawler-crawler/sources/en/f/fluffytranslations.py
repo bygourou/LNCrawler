@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """fluffytranslations.home.blog (Fluffy Translations) — English translations of web novels.
 
 WordPress blog without a usable public catalog: the novels are listed on the static page
@@ -28,7 +27,6 @@ Catalog: the novels listed on ``/novels/`` that have an on-site chapter (built o
 
 import logging
 import re
-from typing import List, Tuple
 from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
@@ -51,15 +49,19 @@ logger = logging.getLogger(__name__)
 # The author's list of other works at a chapter's tail: "《Title》 (description) about ..." and
 # "《Title》 <jjwxc link>", plus the line that introduces them.
 _PROMO_TITLE_RE = re.compile(r"^《[^》]+》")
-_PROMO_LEAD_RE = re.compile(r"^If you are interested, please check out\b", re.I)
-_WATERMARK_RE = re.compile(r"^\W*(read and enjoy|fluffy translations)\W*$", re.I)
-_DISCLAIMER_RE = re.compile(r"\bI DO NOT OWN\b|if you.re seeing this", re.I)
+_PROMO_LEAD_RE = re.compile(
+    r"^If you are interested, please check out\b", re.IGNORECASE
+)
+_WATERMARK_RE = re.compile(
+    r"^\W*(read and enjoy|fluffy translations)\W*$", re.IGNORECASE
+)
+_DISCLAIMER_RE = re.compile(r"\bI DO NOT OWN\b|if you.re seeing this", re.IGNORECASE)
 # The page's meta description runs on after the blurb with the page's other labels and chrome
 # ("Author: ... Status: Completed Dark Mode: <link>") and the fan-translation disclaimer.
 _SYNOPSIS_END_RE = re.compile(
     r"\s*(?:\b(?:Authors?|Status|Dark Mode|Translators?|Editors?|Genres?|Tags?|"
     r"Alternative (?:names?|titles?))\s*:|https?://|I DO NOT OWN)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -84,9 +86,12 @@ def _clean_body(body) -> None:
         if el.decomposed:
             continue
         text = el.get_text(" ", strip=True)
-        if _WATERMARK_RE.match(text) or _NAV_ONLY_RE.match(text):
-            el.decompose()
-        elif _DISCLAIMER_RE.search(text) and len(text) < 300:
+        if (
+            _WATERMARK_RE.match(text)
+            or _NAV_ONLY_RE.match(text)
+            or _DISCLAIMER_RE.search(text)
+            and len(text) < 300
+        ):
             el.decompose()
 
 
@@ -99,7 +104,7 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
     chapter_link_re = r"-ch(?:apter)?-?\d+/?$"
     body_selector = "div.entry-content"
 
-    def _crawl_novels(self) -> List[dict]:
+    def _crawl_novels(self) -> list[dict]:
         # A novel with no on-site chapter link has nothing to read: it is left out of the catalog.
         # Its title is the novel page's h1: the index link text is often empty or a heading.
         kept = []
@@ -117,7 +122,7 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
 
     def _chapter_links(
         self, soup: BeautifulSoup, page_url: str
-    ) -> List[Tuple[str, str]]:
+    ) -> list[tuple[str, str]]:
         found = super()._chapter_links(soup, page_url)
         area = soup.select_one(self.body_selector)
         if area is None:
@@ -125,7 +130,7 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
         skipped = 0
         for a in area.select("a[href]"):
             text = " ".join(a.get_text(" ").split())
-            if not re.search(r"\bch(apter)?\b", text, re.I):
+            if not re.search(r"\bch(apter)?\b", text, re.IGNORECASE):
                 continue
             url = self.absolute_url(a["href"], page_url)
             p = urlparse(url)
@@ -170,7 +175,9 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
             self.novel_author = ", ".join(_names(authors))
         self.translators = _names(_field(flat, "Translator"))
         self.editors = _names(_field(flat, "Editor"))
-        m = re.search(r"Status\s*:?\s*(ongoing|completed|hiatus)\b", text, re.I)
+        m = re.search(
+            r"Status\s*:?\s*(ongoing|completed|hiatus)\b", text, re.IGNORECASE
+        )
         if m:
             self.status = _STATUS[m.group(1).lower()]
         self.novel_tags = [

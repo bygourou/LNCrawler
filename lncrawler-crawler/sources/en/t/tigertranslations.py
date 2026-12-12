@@ -1,8 +1,8 @@
-# -*- coding: utf-8 -*-
 import logging
 from html import escape
 
 from bs4.element import Tag
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult
 

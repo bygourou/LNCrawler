@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """itsame-translations.com (It's A Me Translations): self-hosted WordPress, human translations.
 
 One WordPress category per novel; its posts are the chapters. The novel's landing page (linked as
@@ -12,13 +11,12 @@ import math
 import re
 from collections import Counter
 from html import unescape
-from typing import Dict, List, Optional, Set, Tuple
 
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 #: a post title that is a site notice, not a chapter
-_ANNOUNCEMENT_RE = re.compile(r"^\s*(?:announcements?|notices?)\b", re.I)
+_ANNOUNCEMENT_RE = re.compile(r"^\s*(?:announcements?|notices?)\b", re.IGNORECASE)
 #: support, social and navigation paragraphs of the translation template
 _PROMO = [
     r"(?i:\bsponsored?\s+chapters?\b|\bsponsor(?:ing)?\s+(?:an\s+extra\s+)?chapters?\b)",
@@ -28,13 +26,13 @@ _PROMO = [
     r"(?i:^\W*(?:previ\s*ous\b.*?)?\btoc\b.*\bnext\b)",
 ]
 
-_SUFFIX_RE = re.compile(r"\s*\((?:LN|WN)\)\s*$", re.I)
-_VOL_RE = re.compile(r"\bvol(?:ume)?\.?[\s-]*(\d+)", re.I)
-_CH_RE = re.compile(r"\b(?:chapter|ch|episode|ep)\.?[\s-]*(\d+)", re.I)
-_PART_RE = re.compile(r"\bpart[\s-]*([ivx]+|\d+)\b", re.I)
+_SUFFIX_RE = re.compile(r"\s*\((?:LN|WN)\)\s*$", re.IGNORECASE)
+_VOL_RE = re.compile(r"\bvol(?:ume)?\.?[\s-]*(\d+)", re.IGNORECASE)
+_CH_RE = re.compile(r"\b(?:chapter|ch|episode|ep)\.?[\s-]*(\d+)", re.IGNORECASE)
+_PART_RE = re.compile(r"\bpart[\s-]*([ivx]+|\d+)\b", re.IGNORECASE)
 _MARK_RE = re.compile(
     r"\b(?:vol(?:ume)?|chapter|ch|episode|ep|prologue|epilogue|afterword|illustrations?)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _ROMAN = {
     "i": 1,
@@ -48,16 +46,16 @@ _ROMAN = {
     "ix": 9,
     "x": 10,
 }
-_VOL_HEAD_RE = re.compile(r"^\s*vol(?:ume)?\.?\s*(\d+)\s*$", re.I)
+_VOL_HEAD_RE = re.compile(r"^\s*vol(?:ume)?\.?\s*(\d+)\s*$", re.IGNORECASE)
 _TAG_RE = re.compile(r"<[^>]+>")
-_SYNOPSIS_HEAD_RE = re.compile(r"^\s*(?:description|summary)\s*:?\s*", re.I)
+_SYNOPSIS_HEAD_RE = re.compile(r"^\s*(?:description|summary)\s*:?\s*", re.IGNORECASE)
 
 
 def _norm_url(url: str) -> str:
     return url.split("#")[0].rstrip("/").lower()
 
 
-def _words(text: str) -> Set[str]:
+def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
@@ -71,7 +69,7 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         for pattern in _PROMO:
             self.cleaner.bad_text_regex.add(pattern)
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         cats = super()._categories(query, pages)
 
         def announcement_only(cat: dict) -> bool:
@@ -111,8 +109,8 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         super().read_novel_info()
         self.novel_title = _SUFFIX_RE.sub("", self.novel_title).strip()
         landing = self._landing_url()
-        by_url: Dict[str, int] = {}
-        by_num: Dict[int, int] = {}
+        by_url: dict[str, int] = {}
+        by_num: dict[int, int] = {}
         if landing:
             soup = self.get_soup(landing)
             self._read_landing(soup)
@@ -121,7 +119,7 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
                 self.status = NovelStatus.ongoing
         self._arrange_chapters(by_url, by_num)
 
-    def _landing_url(self) -> Optional[str]:
+    def _landing_url(self) -> str | None:
         """The novel page: the most common "ToC" link among a few sampled chapter posts.
 
         One post can link to another page (a stale or moved ToC), so the vote is over several.
@@ -154,21 +152,23 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
             return
         parts = [_SYNOPSIS_HEAD_RE.sub("", lines[start], count=1)]
         for text in lines[start + 1 :]:
-            if re.match(r"^(?:toc\b|table of contents?|vol(?:ume)?\b)", text, re.I):
+            if re.match(
+                r"^(?:toc\b|table of contents?|vol(?:ume)?\b)", text, re.IGNORECASE
+            ):
                 break
             parts.append(text)
         parts = [_TAG_RE.sub("", unescape(p)).strip() for p in parts]
         self.novel_synopsis = "\n".join(p for p in parts if p)
 
-    def _toc_volumes(self, soup) -> Tuple[Dict[str, int], Dict[int, int]]:
+    def _toc_volumes(self, soup) -> tuple[dict[str, int], dict[int, int]]:
         """Volume of each chapter link of the landing page's "Vol N" table of contents.
 
         Returns (chapter URL -> volume, chapter number -> volume). The number map covers links whose
         slug differs from the post URL.
         """
         body = soup.select_one(".entry-content") or soup.body
-        by_url: Dict[str, int] = {}
-        by_num: Dict[int, int] = {}
+        by_url: dict[str, int] = {}
+        by_num: dict[int, int] = {}
         current = 0
         for el in body.find_all(True) if body else []:
             if el.name == "a" and el.get("href"):
@@ -192,23 +192,23 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         listed = {_norm_url(a["href"]) for a in soup.select("a[href]") if a.get("href")}
         return _norm_url(landing) in listed
 
-    def _arrange_chapters(self, by_url: Dict[str, int], by_num: Dict[int, int]) -> None:
+    def _arrange_chapters(self, by_url: dict[str, int], by_num: dict[int, int]) -> None:
         """Clean titles, order chapters by volume and number, and split them into volumes."""
         name_words = _words(self.novel_title)
         rows = []
-        raw_vols: List[Optional[int]] = []
+        raw_vols: list[int | None] = []
         for idx, chap in enumerate(self.chapters):
             title = self._clean_title(chap.title, name_words)
             vol = _VOL_RE.search(title)
             ch = _CH_RE.search(title)
-            if re.search(r"\billustrations?\b", title, re.I):
+            if re.search(r"\billustrations?\b", title, re.IGNORECASE):
                 num = -2
-            elif re.search(r"\bprologue\b", title, re.I):
+            elif re.search(r"\bprologue\b", title, re.IGNORECASE):
                 num = -1
             else:
                 num = int(ch.group(1)) if ch else math.inf
             if vol:
-                vol_no: Optional[int] = int(vol.group(1))
+                vol_no: int | None = int(vol.group(1))
             else:
                 vol_no = by_url.get(_norm_url(chap.url))
                 if vol_no is None and ch:
@@ -250,7 +250,7 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         ]
 
     @staticmethod
-    def _clean_title(title: str, name_words: Set[str]) -> str:
+    def _clean_title(title: str, name_words: set[str]) -> str:
         title = _SUFFIX_RE.sub("", title).strip()
         mark = _MARK_RE.search(title)
         if mark and mark.start() > 0:

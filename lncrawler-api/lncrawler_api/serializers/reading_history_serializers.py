@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from ..models import ReadingHistory, Chapter
+from ..models import Chapter, ReadingHistory
 from .chapter_serializers import ChapterSerializer
 from .mixins import ProfileFieldsMixin
 

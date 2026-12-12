@@ -5,7 +5,6 @@ from django.conf import settings
 from ..utils import lncrawler_paths
 from ..utils.title_signals import edition_label_from_title, same_work
 
-
 # The editions of one work share a novel folder: a same-work check compares the work only.
 _ANY_EDITION = "any"
 

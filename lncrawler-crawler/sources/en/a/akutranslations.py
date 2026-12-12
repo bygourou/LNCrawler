@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """AkuTranslations (akutranslations.com) - Next.js front end over a JSON API.
 
 The pages are Next.js apps whose data is served by the site's own API, so the
@@ -28,11 +27,10 @@ and editors. Translator notes are kept.
 import logging
 import re
 from html import escape
-from typing import List
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.core.exeptions import LockedChapter, LNException
+from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
@@ -41,41 +39,43 @@ _MAX_PAGES = 50
 _NOVEL_ID_RE = re.compile(r"/novel/([^/?#]+)")
 _CHAPTER_IDS_RE = re.compile(r"/novel/([^/?#]+)/chapter/([^/?#]+)")
 _HTML_TAG_RE = re.compile(
-    r"<(?:p|div|br|img|h[1-6]|span|strong|em|i|b|blockquote)\b", re.I
+    r"<(?:p|div|br|img|h[1-6]|span|strong|em|i|b|blockquote)\b", re.IGNORECASE
 )
-_DATA_IMG_RE = re.compile(r"^data:", re.I)
+_DATA_IMG_RE = re.compile(r"^data:", re.IGNORECASE)
 
 # "Translated by X", "Editor: X", "TL: X", "Proofread by X" ...
 _CREDIT_RE = re.compile(
     r"^\s*(?P<role>translators?|translated|translation|tl|editors?|edited|editing|"
     r"proof-?read(?:er)?|typeset(?:ter)?|cleaned)\s*(?::|\bby\b)\s*(?P<name>.+)$",
-    re.I,
+    re.IGNORECASE,
 )
 # "This chapter was brought to you by X", "This chapter is translated by X" ...
 _CREDIT_BROUGHT_RE = re.compile(
     r"^\s*this chapter (?:was|is) (?P<role>brought to you by|translated by|edited by|"
     r"made possible by)\s+(?P<name>.+)$",
-    re.I,
+    re.IGNORECASE,
 )
-_EDITOR_ROLE_RE = re.compile(r"edit|proof|typeset|clean", re.I)
+_EDITOR_ROLE_RE = re.compile(r"edit|proof|typeset|clean", re.IGNORECASE)
 
 # First block of a body that repeats the chapter heading (the title is already
 # the chapter's title, so the heading would be a duplicate).
-_HEAD_RE = re.compile(r"^(?:chapter|volume)\s*\d+(?:\.\d+)?\b.{0,150}$", re.I)
+_HEAD_RE = re.compile(r"^(?:chapter|volume)\s*\d+(?:\.\d+)?\b.{0,150}$", re.IGNORECASE)
 
 # Lines that point elsewhere, ask for reviews or open a sign-off.
-_LINK_RE = re.compile(r"https?://|www\.|\b(?:patreon|ko-?fi|discord|paypal)\b", re.I)
+_LINK_RE = re.compile(
+    r"https?://|www\.|\b(?:patreon|ko-?fi|discord|paypal)\b", re.IGNORECASE
+)
 _REVIEW_RE = re.compile(
     r"\b(?:five|5)-star\b|\b(?:leave|give) (?:us |me )?(?:a )?(?:review|rating)s?\b|"
     r"\bplease (?:review|rate)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _SIGNOFF_RE = re.compile(
     r"^\s*(?:sincerely|yours truly|your host|until next time|bringing you the latest|"
     r"thanks for reading|read (?:at|on)\b|find (?:us|the original)\b|follow us\b)",
-    re.I,
+    re.IGNORECASE,
 )
-_SITE_CREDIT_RE = re.compile(r"translat|group|team|staff|host|sincerely", re.I)
+_SITE_CREDIT_RE = re.compile(r"translat|group|team|staff|host|sincerely", re.IGNORECASE)
 _MAX_WATERMARK_LEN = 300
 _MAX_HEAD_LEN = 160
 
@@ -107,8 +107,8 @@ class AkuTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> List[dict]:
-        items: List[dict] = []
+    def _catalog(self) -> list[dict]:
+        items: list[dict] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(f"{self.api}?page={page}&limit=100&includeCount=1")
             if not isinstance(data, dict):
@@ -129,7 +129,7 @@ class AkuTranslationsCrawler(Crawler):
             cover=self.absolute_url(n.get("image") or "") or None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         needle = " ".join((query or "").lower().split())
         if not needle:
             return []
@@ -140,7 +140,7 @@ class AkuTranslationsCrawler(Crawler):
                 hits.append(self._novel_result(n))
         return hits[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         items = self._catalog()
         return [self._novel_result(n) for n in items][offset : offset + limit]
 
@@ -185,7 +185,7 @@ class AkuTranslationsCrawler(Crawler):
             )
 
     def _read_chapters(self, nid: str) -> None:
-        raw: List[dict] = []
+        raw: list[dict] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}/{nid}/chapters?page={page}&limit=100&order=asc&sort=chapterNumber"
@@ -306,7 +306,7 @@ class AkuTranslationsCrawler(Crawler):
         name = name.strip().rstrip(" .;,")
         # "Zen from Zen Translations": the group is what follows "from".
         if " from " in name.lower():
-            name = re.split(r"\s+from\s+", name, flags=re.I)[-1].strip()
+            name = re.split(r"\s+from\s+", name, flags=re.IGNORECASE)[-1].strip()
         if not name or len(name) > 80:
             return
         attr = "editors" if _EDITOR_ROLE_RE.search(role) else "translators"

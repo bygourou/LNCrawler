@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """abysswhispers.in — English translations, WordPress (Lightnovel theme).
 
 Novels at /novels/<slug>/ with the chapter list in .eplister (newest first) and
@@ -13,7 +12,7 @@ Synopses are returned as plain text, one paragraph per line.
 
 import logging
 import re
-from typing import Generator
+from collections.abc import Generator
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -25,7 +24,7 @@ from lncrawl.templates.mangastream import MangaStreamTLTemplate
 logger = logging.getLogger(__name__)
 
 _RESTRICTED = "restricted content"
-_EXTRA_RE = re.compile(r"^ch\.?\s*extra\b", re.I)
+_EXTRA_RE = re.compile(r"^ch\.?\s*extra\b", re.IGNORECASE)
 
 
 class AbyssWhispersCrawler(MangaStreamTLTemplate):
@@ -46,7 +45,7 @@ class AbyssWhispersCrawler(MangaStreamTLTemplate):
             paragraphs = [root.get_text(" ", strip=True)]
         return "\n".join(p for p in paragraphs if p)
 
-    def select_chapter_tags(self, tag: Tag) -> Generator[Tag, None, None]:
+    def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
         skipped = 0
         for link in super().select_chapter_tags(tag):
             row = link.find_parent("li")

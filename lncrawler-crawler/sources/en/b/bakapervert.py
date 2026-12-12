@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """bakapervert.wordpress.com: WordPress (WP.com-hosted) blog of fan translations.
 
 Catalog: the site menu has an "Ongoing Projects" and a "Finished Projects"
@@ -12,26 +11,25 @@ illustration and manga pages are not chapters and are left out.
 """
 
 import re
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 _SKIP_PATH = re.compile(
     r"/(?:projects|links|gallery|about_me|comment-page|category|tag|page|feed)(?:/|$)|\?|#",
-    re.I,
+    re.IGNORECASE,
 )
-_NOT_CHAPTER = re.compile(r"illustrat|manga|\bgallery\b|\bpdf\b", re.I)
+_NOT_CHAPTER = re.compile(r"illustrat|manga|\bgallery\b|\bpdf\b", re.IGNORECASE)
 _AUTHOR = re.compile(r"Author\s*:\s*([^\n]{1,160})")
-_NAV_TEXT = re.compile(r"^(share|bagikan|comments?|next|prev(ious)?)$", re.I)
+_NAV_TEXT = re.compile(r"^(share|bagikan|comments?|next|prev(ious)?)$", re.IGNORECASE)
 # Navigation line of a chapter page: 'Prev Table of Content Next', 'Previous Table of Content Next'.
 # Licensor promo under licensed novels (site-wide, not a novel).
-_PROMO = re.compile(r"\bJ-Novel Club\b", re.I)
+_PROMO = re.compile(r"\bJ-Novel Club\b", re.IGNORECASE)
 _NAV_LINE = re.compile(
     r"^(Prev(ious)?|Next|Table of Contents?|\|)(\s+(Prev(ious)?|Next|Table of Contents?|\|))*\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -56,13 +54,13 @@ class BakapervertCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _novels(self) -> List[Tuple[str, str, NovelStatus]]:
+    def _novels(self) -> list[tuple[str, str, NovelStatus]]:
         """(title, url, status) of every novel listed in the site menu."""
         cached = getattr(self, "_novel_cache", None)
         if cached is not None:
             return cached
         soup = self.get_soup(self.home_url)
-        out: List[Tuple[str, str, NovelStatus]] = []
+        out: list[tuple[str, str, NovelStatus]] = []
         seen = set()
         for group in soup.select("div.menu-header > ul.menu > li"):
             label = group.find("a")
@@ -81,7 +79,7 @@ class BakapervertCrawler(Crawler):
         self._novel_cache = out
         return out
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         return [
             self._result(t, u, s)
@@ -89,7 +87,7 @@ class BakapervertCrawler(Crawler):
             if all(x in t.lower() for x in terms)
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = self._novels()
         return [self._result(t, u, s) for t, u, s in rows[offset : offset + limit]]
 
@@ -138,7 +136,7 @@ class BakapervertCrawler(Crawler):
             if _PROMO.search(t):
                 break  # licensor promo closes the blurb; nothing after it belongs in it
             if len(t) >= 80 and not re.match(
-                r"^(Author|Illustrator|Translat)", t, re.I
+                r"^(Author|Illustrator|Translat)", t, re.IGNORECASE
             ):
                 parts.append(t)
         return "\n".join(parts[:4])
@@ -146,9 +144,9 @@ class BakapervertCrawler(Crawler):
     def _chapters_from(self, content, novel_url: str) -> None:
         host = urlparse(self.home_url).netloc
         novel_path = urlparse(novel_url).path.rstrip("/")
-        index: Dict[str, int] = {}
-        titles: Dict[str, str] = {}
-        volume_of: Dict[str, int] = {}
+        index: dict[str, int] = {}
+        titles: dict[str, str] = {}
+        volume_of: dict[str, int] = {}
         volume = 0
         new_volume = (
             True  # a heading since the last chapter; the next chapter opens a volume

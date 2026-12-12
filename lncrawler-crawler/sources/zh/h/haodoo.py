@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """好讀書櫃 (haodoo.net) - Traditional Chinese classics and modern literature, static HTML.
 
 Book pages are ?M=book&P=<id>. A book has one or more volumes, each opened by a
@@ -17,7 +16,6 @@ import re
 import time
 from datetime import timedelta
 from html import escape
-from typing import List
 
 from bs4 import NavigableString
 
@@ -92,10 +90,10 @@ class HaodooCrawler(Crawler):
             )
         return self._parse_entries(self.make_soup(resp))
 
-    def _download_all_novels(self) -> List[dict]:
+    def _download_all_novels(self) -> list[dict]:
         """Walk every category listing sequentially. The same held-page rule as
         browse_novels drops the generic repeated page past the last real one."""
-        records: List[dict] = []
+        records: list[dict] = []
         seen = set()
         first = True
         for cat in BROWSE_CATEGORIES:
@@ -130,7 +128,7 @@ class HaodooCrawler(Crawler):
             seen.add(sid)
             records.append({"title": title, "url": f"{SITE}/?M=book&P={sid}"})
 
-    def _fetch_all_novels(self, build: bool = False) -> List[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "haodoo_catalog",
             self._download_all_novels,

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Gadya Kosh (https://www.gadyakosh.org/gk/), a Hindi public-domain prose wiki.
 
 A MediaWiki installed under ``/gk/`` (API at ``/gk/api.php``, no bot challenge).

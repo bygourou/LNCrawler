@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """AniPalace - Heaven Official's Blessing Hungarian fan translation.
 
 The novel lives on the ``tgcf`` subdomain of anipalace.hu: a static Hugo site.
@@ -16,7 +15,6 @@ import logging
 import re
 import threading
 import zipfile
-from typing import Dict, List
 from urllib.parse import urlparse
 
 from bs4 import Tag
@@ -41,8 +39,8 @@ class AniPalaceCrawler(Crawler):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._lock = threading.Lock()
-        self._epubs: Dict[str, bytes] = {}
-        self._anchors: Dict[str, Dict[int, str]] = {}
+        self._epubs: dict[str, bytes] = {}
+        self._anchors: dict[str, dict[int, str]] = {}
 
     # -- novel info ---------------------------------------------------- #
 
@@ -86,8 +84,8 @@ class AniPalaceCrawler(Crawler):
         self.volumes.append(Volume(id=1, title="Volume 1"))
         self._read_chapters()
 
-    def _home_info(self, soup) -> Dict[str, str]:
-        info: Dict[str, str] = {}
+    def _home_info(self, soup) -> dict[str, str]:
+        info: dict[str, str] = {}
         for li in soup.select(".markdown-content li"):
             strong = li.find("strong")
             if not isinstance(strong, Tag):
@@ -143,7 +141,7 @@ class AniPalaceCrawler(Crawler):
         if not isinstance(heading, Tag) or soup.body is None:
             return ""
 
-        parts: List[str] = []
+        parts: list[str] = []
         collecting = False
         for element in soup.body.find_all(recursive=False):
             if element is heading:
@@ -171,7 +169,7 @@ class AniPalaceCrawler(Crawler):
         match = _NUMBER_RE.search(url or "")
         return int(match.group(1)) if match else 0
 
-    def _anchors_for(self, group: str) -> Dict[int, str]:
+    def _anchors_for(self, group: str) -> dict[int, str]:
         with self._lock:
             found = self._anchors.get(group)
         if found is not None:

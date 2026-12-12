@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """AbsoluteMystery (absolutemystery.com): Nuxt SSR site of translated novels.
 
 - Catalog: /api/platform/novels returns every novel in one unpaged JSON list. No site
@@ -14,7 +13,7 @@ import json
 import logging
 import re
 from html import escape
-from typing import Any, Dict, List
+from typing import Any
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -24,7 +23,9 @@ from lncrawl.utils.devalue import devalue_loads
 logger = logging.getLogger(__name__)
 
 _SITE = "https://absolutemystery.com"
-_NUXT_DATA = re.compile(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', re.S)
+_NUXT_DATA = re.compile(
+    r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', re.DOTALL
+)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -32,7 +33,7 @@ _STATUS = {
 }
 
 
-def _nuxt_payload(html: str) -> Dict[str, Any]:
+def _nuxt_payload(html: str) -> dict[str, Any]:
     """Hydrated __NUXT_DATA__ of a page. Values are flat-indexed (devalue): each
     object or list holds indexes into the flat array, negative indexes are null."""
     match = _NUXT_DATA.search(html)
@@ -48,7 +49,7 @@ class AbsoluteMysteryCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         novels = self.get_json(f"{_SITE}/api/platform/novels") or []
         return [n for n in novels if n.get("slug") and n.get("chaptersCount")]
 
@@ -61,7 +62,7 @@ class AbsoluteMysteryCrawler(Crawler):
             cover=self.absolute_url(n["imageUrl"]) if n.get("imageUrl") else None,
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         if not q:
             return []
@@ -71,7 +72,7 @@ class AbsoluteMysteryCrawler(Crawler):
             if q in (n.get("name") or "").lower()
         ]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._catalog()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
@@ -90,7 +91,7 @@ class AbsoluteMysteryCrawler(Crawler):
         )
         self.status = _STATUS.get(novel.get("status"), NovelStatus.unknown)
 
-        keep: List[dict] = []
+        keep: list[dict] = []
         locked = 0
         for c in entry.get("chapters") or []:
             if c.get("isLocked") or not c.get("hasAccess") or c.get("isPlaceholder"):

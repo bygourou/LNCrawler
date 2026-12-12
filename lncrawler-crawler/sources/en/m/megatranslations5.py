@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """megatranslations5.wordpress.com (MegaTranslations) — English light novel translations.
 
 WordPress.com theme without the REST API (wp-json and ?rest_route return 404).
@@ -11,7 +10,6 @@ The catalog is the WordPress.com categories with posts, each read from its serie
 import logging
 import re
 from html import unescape
-from typing import Dict, List
 from urllib.parse import quote, urlsplit
 
 from bs4 import Tag
@@ -24,18 +22,18 @@ from lncrawl.templates.wpcom_api import WordPressComCatalogMixin
 
 logger = logging.getLogger(__name__)
 
-_VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)", re.I)
+_VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)", re.IGNORECASE)
 # PDF/EPUB link text after a volume heading, e.g. "Volume 1 ( PDF – Epub )": not part of the title.
 _FILE_LABEL_RE = re.compile(
-    r"\s*\(\s*(?:(?:pdf|epub|mobi|azw3?)\s*[–—\-/,&]*\s*)+\)\s*$", re.I
+    r"\s*\(\s*(?:(?:pdf|epub|mobi|azw3?)\s*[–—\-/,&]*\s*)+\)\s*$", re.IGNORECASE
 )
-_FILE_RE = re.compile(r"\.(pdf|epub|jpe?g|png|zip)(\?|$)", re.I)
+_FILE_RE = re.compile(r"\.(pdf|epub|jpe?g|png|zip)(\?|$)", re.IGNORECASE)
 _NAV_RE = re.compile(
     r"^\s*((index|content|contents|previous|prev|next|chapter|table of contents|toc|back to top|[«»←→|])\s*)+$",
-    re.I,
+    re.IGNORECASE,
 )
 _SUPPORT_RE = re.compile(
-    r"^\s*(support the series|want to give me a thank you|ko-fi)", re.I
+    r"^\s*(support the series|want to give me a thank you|ko-fi)", re.IGNORECASE
 )
 # Start of the reader-comment area: "5 responses to ..." (or "Leave a Reply" when there are none).
 _COMMENTS_RE = re.compile(r"^(?:\d+ responses? to |One response to |Leave a Reply)")
@@ -46,7 +44,7 @@ _NAV_PART = (
 )
 _NAV_END_RE = re.compile(
     rf"^(?:(?:previous|next) chapter(?:\s*\|\s*{_NAV_PART})*|(?:previous|next)(?:\s*\|\s*{_NAV_PART})+)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 _NAV_END_MAX_LEN = 80
 
@@ -142,11 +140,11 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
         # Walk the page in order: "Author:" line, "Synopsis" section, volume headings and chapter links.
         series = self.novel_url.rstrip("/").rsplit("/", 1)[-1]
         section = ""
-        synopsis: List[str] = []
-        other_names: List[str] = []
+        synopsis: list[str] = []
+        other_names: list[str] = []
         # Chapters above the first "Volume N" heading (e.g. a Prologue) belong to volume 1.
         volume_id = 1
-        volume_titles: Dict[int, str] = {}
+        volume_titles: dict[int, str] = {}
         seen = set()
         for el in content.find_all(["h2", "h3", "h4", "p", "a"]):
             if el.name == "a":
@@ -266,11 +264,14 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
         _drop_from_nav(body)
         for p in body.find_all("p"):
             text = p.get_text(" ", strip=True)
-            if not text and not p.find("img"):
-                p.extract()
-            elif (
-                len(text) <= 60 and (_NAV_RE.match(text) or _NAV_END_RE.match(text))
-            ) or _SUPPORT_RE.match(text):
+            if (
+                not text
+                and not p.find("img")
+                or (
+                    len(text) <= 60 and (_NAV_RE.match(text) or _NAV_END_RE.match(text))
+                )
+                or _SUPPORT_RE.match(text)
+            ):
                 p.extract()
 
         return self.cleaner.extract_contents(body)

@@ -1,17 +1,13 @@
-# -*- coding: utf-8 -*-
-
 import logging
 import re
-
-from typing import Generator, Union
+from collections.abc import Generator
+from urllib.parse import quote_plus, urljoin
 
 from bs4 import BeautifulSoup, Tag
 
+from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
 from lncrawl.templates.browser.searchable import SearchableBrowserTemplate
-from lncrawl.core.exeptions import FallbackToBrowser, LNException
-
-from urllib.parse import urljoin, quote_plus
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +43,10 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
             ]
         )
 
-    def select_search_items_in_browser(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items_in_browser(self, query: str) -> Generator[Tag]:
         raise LNException("Browser Search not supported")
 
-    def select_search_items(self, query: str) -> Generator[Tag, None, None]:
+    def select_search_items(self, query: str) -> Generator[Tag]:
         soup = self.get_soup(
             f"{self.home_url}series-finder/?sf=1&sh={quote_plus(query)}"
         )
@@ -108,11 +104,11 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
         if tag.has_attr("src"):
             return self.absolute_url(tag["src"])
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         for a in soup.select(".auth_name_fic"):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str, None, None]:
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         for a in soup.select("a.fic_genre"):
             yield a.text.strip()
 
@@ -122,7 +118,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
 
     def parse_chapter_list_in_browser(
         self,
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    ) -> Generator[Chapter | Volume]:
         _pages = max(
             [
                 int(digit_regex.search(a["href"]).group(1))
@@ -143,9 +139,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
                 id=_id, url=self.absolute_url(_t.get("href")), title=_t.text.strip()
             )
 
-    def parse_chapter_list(
-        self, soup: BeautifulSoup
-    ) -> Generator[Union[Chapter, Volume], None, None]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:
         possible_mypostid = soup.select_one("input#mypostid")
         assert isinstance(possible_mypostid, Tag)
         mypostid = int(str(possible_mypostid["value"]))

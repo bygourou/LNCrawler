@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -26,7 +25,9 @@ CHAPTER_QUERY = "query($id:Int!){ chapter(chapterId:$id){ id free protected cont
 
 STATUS = {"complete": NovelStatus.completed, "writing": NovelStatus.ongoing}
 # Empty spacer paragraphs such as <p><span></span><br></p>.
-EMPTY_P_RE = re.compile(r"<p>(?:\s|&nbsp;|<br\s*/?>|<span[^>]*>|</span>)*</p>", re.I)
+EMPTY_P_RE = re.compile(
+    r"<p>(?:\s|&nbsp;|<br\s*/?>|<span[^>]*>|</span>)*</p>", re.IGNORECASE
+)
 
 
 class BookriverCrawler(Crawler):
@@ -38,14 +39,14 @@ class BookriverCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _cover(self, images: Any) -> Optional[str]:
+    def _cover(self, images: Any) -> str | None:
         if isinstance(images, list):
             for img in images:
                 if isinstance(img, dict) and img.get("url"):
                     return img["url"]
         return None
 
-    def _info(self, book: Dict[str, Any]) -> str:
+    def _info(self, book: dict[str, Any]) -> str:
         parts = ["free" if book.get("free") else "paid"]
         status = {"complete": "completed", "writing": "ongoing"}.get(
             book.get("statusComplete") or "", ""
@@ -56,7 +57,7 @@ class BookriverCrawler(Crawler):
             parts.append(f"{book['symbols']} chars")
         return ", ".join(parts)
 
-    def _to_result(self, book: Dict[str, Any]) -> SearchResult:
+    def _to_result(self, book: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=book.get("name") or "",
             url=f"{SITE}/book/{book['slug']}",
@@ -64,10 +65,10 @@ class BookriverCrawler(Crawler):
             cover=self._cover(book.get("coverImages")),
         )
 
-    def _books_page(self, path: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _books_page(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
         return self.get_json(f"{API}{path}", params=params, headers=HEADERS)
 
-    def _graphql(self, query: str, variables: Dict[str, Any]) -> Dict[str, Any]:
+    def _graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         payload = {"query": query, "variables": variables}
         data = self.post_response(GRAPHQL, json=payload, headers=HEADERS).json()
         if data.get("errors"):
@@ -78,8 +79,8 @@ class BookriverCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def search_novel(self, query: str) -> list[SearchResult]:
+        results: list[SearchResult] = []
         for page in range(1, SEARCH_PAGE_CAP + 1):
             data = self._books_page(
                 "/search/books",
@@ -91,14 +92,14 @@ class BookriverCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Free section: fully free books, most popular first. Only the pages that
         # offset + limit reach are fetched, and paging stops at the section's total.
         if limit <= 0:
             return []
         first_page = offset // PAGE_SIZE + 1
         last_page = (offset + limit - 1) // PAGE_SIZE + 1
-        collected: List[Dict[str, Any]] = []
+        collected: list[dict[str, Any]] = []
         for page in range(first_page, last_page + 1):
             data = self._books_page(
                 "/books",

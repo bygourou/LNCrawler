@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """SM Tamil Novels (smtamilnovels.com) - original Tamil serial stories.
 
 The site is a WordPress install.  Each chapter of a serial is a plain blog
@@ -11,7 +10,6 @@ sharing one slug base, and a chapter URL maps to the post with that slug.
 import html
 import logging
 import re
-from typing import Dict, List, Tuple
 from urllib.parse import unquote, urlparse
 
 from bs4 import Tag
@@ -45,7 +43,7 @@ def _chapter_no(slug: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def _chapter_key(post: Dict) -> Tuple[int, int]:
+def _chapter_key(post: dict) -> tuple[int, int]:
     """Reading order from the title: 'ஆட்டம்-45(2)' -> (45, 2).
 
     Slugs are not reliable for split chapters ('ஆட்டம்-8(1)' is slug -71),
@@ -73,13 +71,13 @@ class SmTamilNovelsCrawler(Crawler):
     def _slug_from_url(url: str) -> str:
         return unquote(urlparse(url or "").path.strip("/").rsplit("/", 1)[-1])
 
-    def _post(self, slug: str) -> Dict:
+    def _post(self, slug: str) -> dict:
         posts = self._api("/posts", slug=slug, per_page=1, _fields=_POST_FIELDS)
         if not posts:
             raise LNException(f"No WordPress post found for slug: {slug}")
         return posts[0]
 
-    def _series(self, post: Dict) -> List[Dict]:
+    def _series(self, post: dict) -> list[dict]:
         """All posts sharing this post's slug base, oldest chapter first."""
         base = _strip_chapter(_unescape(post["title"]["rendered"]))
         found = self._api(
@@ -93,8 +91,8 @@ class SmTamilNovelsCrawler(Crawler):
         siblings.sort(key=_chapter_key)
         return siblings
 
-    def _terms(self, post: Dict) -> List[str]:
-        names: List[str] = []
+    def _terms(self, post: dict) -> list[str]:
+        names: list[str] = []
         for taxonomy in ("tags", "categories"):
             ids = [str(i) for i in post.get(taxonomy) or []]
             if not ids:
@@ -116,8 +114,8 @@ class SmTamilNovelsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _dedupe(self, posts: List[Dict]) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def _dedupe(self, posts: list[dict]) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for post in posts:
             base = _strip_chapter(_unescape(post["title"]["rendered"]))
@@ -127,14 +125,14 @@ class SmTamilNovelsCrawler(Crawler):
             results.append(SearchResult(title=base, url=post["link"], info=None))
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         posts = self._api(
             "/posts", search=(query or "").strip(), per_page=100, _fields=_POST_FIELDS
         )
         return self._dedupe(posts)[:10]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        results: List[SearchResult] = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit and page <= 20:
             posts = self._api("/posts", per_page=100, page=page, _fields=_POST_FIELDS)

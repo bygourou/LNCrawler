@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """半夏小說 (xbanxia.cc, banxia.cc redirects here) - free Chinese web novel library.
 
 Static HTML, UTF-8, served through Cloudflare but fine with the scraper.
@@ -10,7 +9,6 @@ not mark its content as adult, so is_adult stays False.
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import Tag
 
@@ -46,7 +44,7 @@ class XbanxiaCrawler(Crawler):
             raise LNException(f"No novel id in URL: {url}")
         return match.group(1)
 
-    def _parse_listing(self, soup) -> List[SearchResult]:
+    def _parse_listing(self, soup) -> list[SearchResult]:
         results = []
         for li in soup.select("li.pop-book2"):
             a = li.select_one("a[href*='/books/'] h2.pop-tit")
@@ -69,7 +67,7 @@ class XbanxiaCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Uses the site's own search form (first result page only)."""
         soup = self.submit_form_for_soup(
             f"{self.home_url.rstrip('/')}/modules/article/search_t.php",
@@ -77,12 +75,12 @@ class XbanxiaCrawler(Crawler):
         )
         return self._parse_listing(soup)
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         need = offset + limit
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         seen = set()
         for cat in CATEGORY_IDS:
-            page_url: Optional[str] = f"{self.home_url.rstrip('/')}/list/{cat}_1.html"
+            page_url: str | None = f"{self.home_url.rstrip('/')}/list/{cat}_1.html"
             pages = 0
             while page_url and len(results) < need and pages < MAX_PAGES_PER_CATEGORY:
                 soup = self.get_soup(page_url)

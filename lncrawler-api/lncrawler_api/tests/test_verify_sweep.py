@@ -33,7 +33,7 @@ from ..verify import VerifyError
 from ..verify import sources as verify_sources
 
 ensure_crawler_on_path()
-from lncrawl.core.crawler import Crawler  # noqa: E402
+from lncrawl.core.crawler import Crawler
 
 REGISTRY_FAIL_OPEN = (
     "lncrawler_api.management.commands.enqueue_verify_sweep.load_registry"

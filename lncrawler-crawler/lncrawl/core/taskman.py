@@ -2,9 +2,10 @@ import functools
 import logging
 import time
 from collections import OrderedDict, deque
+from collections.abc import Generator, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock, Semaphore
-from typing import Any, Generator, Iterable, Optional
+from typing import Any
 
 from ..constants import DEFAULT_WORKERS, MAX_REQUESTS_PER_DOMAIN, RATE_LIMIT_STATUSES
 from ..utils.ratelimit import RateLimiter
@@ -36,7 +37,7 @@ def _is_clean(status: int) -> bool:
 
 
 class _HostSlowdownState:
-    __slots__ = ("interval", "next_allowed_at", "clean")
+    __slots__ = ("clean", "interval", "next_allowed_at")
 
     def __init__(self) -> None:
         self.interval = 0.0  # seconds to leave between two requests to this host
@@ -59,7 +60,7 @@ class HostSlowdown:
         self._sleep = sleep
         self._lock = Lock()
         # Least recently used first: an evicted host simply starts from 0 again.
-        self._hosts: "OrderedDict[str, _HostSlowdownState]" = OrderedDict()
+        self._hosts: OrderedDict[str, _HostSlowdownState] = OrderedDict()
 
     def __len__(self) -> int:
         return len(self._hosts)
@@ -85,7 +86,7 @@ class HostSlowdown:
             self._hosts.move_to_end(host)
         return state
 
-    def gate(self, host: str, semaphore: Optional[Semaphore] = None) -> "HostGate":
+    def gate(self, host: str, semaphore: Semaphore | None = None) -> HostGate:
         """The context manager for one request to ``host``: delay, then concurrency slot."""
         host = host or ""
         return HostGate(self, host, semaphore or _host_semaphore(host))
@@ -105,7 +106,7 @@ class HostSlowdown:
         if delay > 0:
             self._sleep(delay)
 
-    def record(self, host: str, status: Optional[int]) -> None:
+    def record(self, host: str, status: int | None) -> None:
         """Learn from one request: ``status`` is the answer, None a transport error.
 
         A 5xx is the site failing (a 500 counted as clean would halve a delay the crawl
@@ -140,14 +141,14 @@ class HostSlowdown:
 class HostGate:
     """The context manager ``TaskManager.domain_gate`` returns: delay, then semaphore."""
 
-    __slots__ = ("_slowdown", "_host", "_semaphore")
+    __slots__ = ("_host", "_semaphore", "_slowdown")
 
     def __init__(self, slowdown: HostSlowdown, host: str, semaphore: Semaphore) -> None:
         self._slowdown = slowdown
         self._host = host
         self._semaphore = semaphore
 
-    def __enter__(self) -> "HostGate":
+    def __enter__(self) -> HostGate:
         self._slowdown.wait(self._host)
         self._semaphore.acquire()
         return self
@@ -184,8 +185,8 @@ class TaskManager:
 
     def __init__(
         self,
-        workers: Optional[int] = None,
-        ratelimit: Optional[float] = None,
+        workers: int | None = None,
+        ratelimit: float | None = None,
     ) -> None:
         self.init_executor(workers, ratelimit)
 
@@ -209,8 +210,8 @@ class TaskManager:
 
     def init_executor(
         self,
-        workers: Optional[int] = None,
-        ratelimit: Optional[float] = None,
+        workers: int | None = None,
+        ratelimit: float | None = None,
     ) -> None:
         self.shutdown()
 
@@ -225,7 +226,7 @@ class TaskManager:
             thread_name_prefix="lncrawl_scraper",
         )
 
-    def domain_gate(self, hostname: Optional[str]) -> HostGate:
+    def domain_gate(self, hostname: str | None) -> HostGate:
         """The per-host gate: the learnt delay, then the per-host concurrency semaphore."""
         return _SLOWDOWN.gate(hostname or "")
 
@@ -239,9 +240,9 @@ class TaskManager:
     def resolve_as_generator(
         self,
         futures: Iterable[Future],
-        timeout: Optional[float] = None,
+        timeout: float | None = None,
         **kwargs: Any,
-    ) -> Generator[Any, None, None]:
+    ) -> Generator[Any]:
         try:
             for future in futures:
                 try:
@@ -257,8 +258,8 @@ class TaskManager:
     def resolve_bounded(
         self,
         calls: Iterable[tuple],
-        window: Optional[int] = None,
-    ) -> Generator[Any, None, None]:
+        window: int | None = None,
+    ) -> Generator[Any]:
         """Submit ``(fn, *args)`` calls with a bounded sliding window and yield
         results in submission order.
 

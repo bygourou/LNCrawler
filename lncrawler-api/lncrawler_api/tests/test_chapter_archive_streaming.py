@@ -23,9 +23,9 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from .test_crawler_bodies import HAS_7Z, CrawlCase, body, chapter, url
+from lncrawl.core import downloader
 
-from lncrawl.core import downloader  # noqa: E402
+from .test_crawler_bodies import HAS_7Z, CrawlCase, body, chapter, url
 
 LOGGER = "lncrawl.core.downloader"
 

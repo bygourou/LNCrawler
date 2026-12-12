@@ -323,7 +323,7 @@ class NumberStepTests(ApplyTestCase):
             self.dead.chapters.get(chapter_id=20),
             self.live.chapters.get(chapter_id=21),
         ):
-            Chapter.objects.filter(pk=chapter.pk).update(number=Decimal("20"), volume=1)
+            Chapter.objects.filter(pk=chapter.pk).update(number=Decimal(20), volume=1)
         self.reader = self.history(self.novel, self.dead, position=20)
 
     def test_the_number_step_wins_over_the_position(self):

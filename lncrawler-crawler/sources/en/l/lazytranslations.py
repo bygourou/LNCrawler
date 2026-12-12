@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Lazy Translations (lazytranslations.com) - WordPress, REST API.
 
 Each novel is a WP category under a translation group (``tl``, ``og``); chapters are
@@ -13,7 +12,6 @@ the summary and the status: the "Status:" genre label, else the menu group the n
 import logging
 import re
 from html import unescape
-from typing import Dict, List, Optional
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -23,7 +21,8 @@ logger = logging.getLogger(__name__)
 _TIER_RE = re.compile(r"^tier|-t\d$")
 _SECTION_NAME_RE = re.compile(r"^\d+-")
 _LABEL_RE = re.compile(
-    r"^(Author|Genre|Associated names|Other links|Summary|Chapters)\s*:\s*(.*)$", re.I
+    r"^(Author|Genre|Associated names|Other links|Summary|Chapters)\s*:\s*(.*)$",
+    re.IGNORECASE,
 )
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
@@ -32,11 +31,11 @@ _STATUS = {
     "dropped": NovelStatus.cancelled,
 }
 _MAX_PAGES = 10
-_VOLUME_RE = re.compile(r"^VOLUME\s+[IVXLCDM\d]+\b", re.I)
-_CHAPTER_NUM_RE = re.compile(r"chapter\s+(\d+[a-z]?(?:\.\d+[a-z]?)?)", re.I)
+_VOLUME_RE = re.compile(r"^VOLUME\s+[IVXLCDM\d]+\b", re.IGNORECASE)
+_CHAPTER_NUM_RE = re.compile(r"chapter\s+(\d+[a-z]?(?:\.\d+[a-z]?)?)", re.IGNORECASE)
 
 
-def _chapter_key(text: str) -> Optional[tuple]:
+def _chapter_key(text: str) -> tuple | None:
     """The chapter number in a title or link label, leading zeros dropped: 'Chapter 01.1' and
     'Chapter 1.1: ...' both give ('1', '1'). The novel page's links use other permalinks than
     the API, so the number is the only key both sides share."""
@@ -50,7 +49,8 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
     base_url = ["https://lazytranslations.com/"]
     language = "en"
     locked_body_re = re.compile(
-        r"Membership Required|You must be a member to access this content", re.I
+        r"Membership Required|You must be a member to access this content",
+        re.IGNORECASE,
     )
 
     def initialize(self) -> None:
@@ -84,7 +84,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
                 c["id"] for c in full if _TIER_RE.search(c.get("slug", ""))
             }
 
-    def _categories(self, query: str, pages: int) -> List[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict]:
         # Paging, search and browse sorting come from the template; this only drops
         # tiers, numbered section names and group parents.
         self._load_meta()
@@ -179,8 +179,8 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             elif cur:
                 sections[cur].append(line.strip())
 
-        def items(key: str) -> List[str]:
-            out: List[str] = []
+        def items(key: str) -> list[str]:
+            out: list[str] = []
             for line in sections.get(key, []):
                 out += [x.strip() for x in line.split(",") if x.strip()]
             return list(dict.fromkeys(out))
@@ -218,7 +218,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         """Volumes are the page's "VOLUME N: ..." headings; a chapter link belongs to the
         last heading above it, matched to a chapter by its number. Chapters the page does not
         link keep the previous volume."""
-        vol_of: Dict[tuple, str] = {}
+        vol_of: dict[tuple, str] = {}
         current = None
         for el in body.find_all(
             ["h1", "h2", "h3", "h4", "h5", "h6", "p", "strong", "li", "a"]
@@ -231,7 +231,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             text = el.get_text(" ", strip=True)
             if len(text) < 120 and _VOLUME_RE.match(text):
                 current = text
-        ids: Dict[str, int] = {}
+        ids: dict[str, int] = {}
         last = 1
         for ch in self.chapters:
             name = vol_of.get(_chapter_key(ch.title or ""))

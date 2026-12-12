@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """weebsread.com — Blogger (custom theme), English, group translations.
 
 - Catalog: the "novel" label feed. Each novel has an info post (labelled
@@ -13,7 +12,6 @@
 
 import logging
 import re
-from typing import List, Optional
 
 from bs4 import BeautifulSoup
 
@@ -64,7 +62,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_text_regex.add(r"^\W*Translation by\s*:\s*Weebsread")
-        self._info_cache: Optional[dict] = None
+        self._info_cache: dict | None = None
 
     # -- catalog ------------------------------------------------------- #
 
@@ -96,7 +94,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
             self._info_cache = mapping
         return self._info_cache
 
-    def list_labels(self) -> List[str]:
+    def list_labels(self) -> list[str]:
         return list(self._info_map())
 
     def label_title(self, label: str) -> str:
@@ -112,7 +110,11 @@ class WeebsReadCrawler(BloggerLabelTemplate):
         super().read_novel_info()
         # Drop the info post itself and the novel title prefix from titles.
         title = self.novel_title
-        prefix = re.compile(rf"^{re.escape(title)}\s*[-–:]\s*", re.I) if title else None
+        prefix = (
+            re.compile(rf"^{re.escape(title)}\s*[-–:]\s*", re.IGNORECASE)
+            if title
+            else None
+        )
         kept = []
         for chapter in self.chapters:
             if info_url and chapter.url == info_url:
@@ -137,7 +139,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
             x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()
         ]
 
-        def after(header: str) -> Optional[str]:
+        def after(header: str) -> str | None:
             if header in lines:
                 i = lines.index(header)
                 if i + 1 < len(lines):

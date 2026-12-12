@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Inove Translation (inoveltranslation.com): Next.js front end on a Payload CMS REST API.
 
 - Catalog: /api/novels (paged; depth=1 expands author, tags and cover). Drafts are skipped.
@@ -14,8 +13,7 @@
 
 import html
 import logging
-import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -50,9 +48,9 @@ def _lexical_text(node: Any) -> str:
     return "".join(_lexical_text(c) for c in node.get("children") or [])
 
 
-def _lexical_paragraphs(tree: Any) -> List[str]:
+def _lexical_paragraphs(tree: Any) -> list[str]:
     """Plain text of each block in a Lexical rich-text tree (images and embeds are skipped)."""
-    out: List[str] = []
+    out: list[str] = []
 
     def walk(nodes: Any) -> None:
         for n in nodes or []:
@@ -70,7 +68,7 @@ def _lexical_paragraphs(tree: Any) -> List[str]:
     return out
 
 
-def _paragraphs_html(paras: List[str]) -> str:
+def _paragraphs_html(paras: list[str]) -> str:
     return "".join(
         "<p>" + html.escape(t, quote=False).replace("\n", "<br>") + "</p>"
         for t in paras
@@ -90,8 +88,8 @@ class InoveTranslationCrawler(Crawler):
 
     # ---- API helpers -------------------------------------------------
 
-    def _paged(self, collection: str, query: str) -> List[dict]:
-        docs: List[dict] = []
+    def _paged(self, collection: str, query: str) -> list[dict]:
+        docs: list[dict] = []
         for page in range(1, _MAX_PAGES + 1):
             url = f"{_API}/{collection}?limit={_PAGE_LIMIT}&page={page}&{query}"
             data = self.get_json(url)
@@ -100,14 +98,14 @@ class InoveTranslationCrawler(Crawler):
                 break
         return docs
 
-    def _catalog(self, query: str = "") -> List[dict]:
+    def _catalog(self, query: str = "") -> list[dict]:
         docs = self._paged("novels", "depth=1&" + query if query else "depth=1")
         return [d for d in docs if d.get("_status", "published") == "published"]
 
     def _novel_url(self, nid: str) -> str:
         return f"{_SITE}/novels/{nid}"
 
-    def _cover(self, doc: dict) -> Optional[str]:
+    def _cover(self, doc: dict) -> str | None:
         url = (doc.get("cover") or {}).get("url")
         return self.absolute_url(url) if url else None
 
@@ -121,7 +119,7 @@ class InoveTranslationCrawler(Crawler):
 
     # ---- listings ----------------------------------------------------
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = quote(query.strip(), safe="")
         if not q:
             return []
@@ -130,13 +128,13 @@ class InoveTranslationCrawler(Crawler):
         )
         return [self._search_result(d) for d in docs[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         docs = self._catalog()
         return [self._search_result(d) for d in docs[offset : offset + limit]]
 
     # ---- novel page --------------------------------------------------
 
-    def _staff(self, nid: str) -> List[str]:
+    def _staff(self, nid: str) -> list[str]:
         """Translator names from the novel page's "Staff" label (the API only has user ids)."""
         soup = self.get_soup(self._novel_url(nid))
         for dt in soup.find_all("dt"):
@@ -147,8 +145,8 @@ class InoveTranslationCrawler(Crawler):
                 return [s.strip() for s in text.split(",") if s.strip()]
         return []
 
-    def _chapters(self, nid: str) -> List[dict]:
-        raw: List[dict] = []
+    def _chapters(self, nid: str) -> list[dict]:
+        raw: list[dict] = []
         for page in range(1, _MAX_PAGES + 1):
             url = (
                 f"{_API}/chapters?where[novel][equals]={nid}&sort=chapter&depth=0"
@@ -160,7 +158,7 @@ class InoveTranslationCrawler(Crawler):
                 break
 
         locked = drafts = 0
-        keep: List[dict] = []
+        keep: list[dict] = []
         for c in raw:
             if c.get("tier"):
                 locked += 1
@@ -202,7 +200,7 @@ class InoveTranslationCrawler(Crawler):
         self.status = _STATUS.get(doc.get("publication"), NovelStatus.unknown)
         self.translators = self._staff(nid)
 
-        vol_ids: Dict[Any, int] = {}
+        vol_ids: dict[Any, int] = {}
         for c in self._chapters(nid):
             key = c.get("volume")
             if key is not None and key not in vol_ids:

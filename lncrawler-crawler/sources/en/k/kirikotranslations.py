@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """kirikotranslations.wordpress.com: WordPress.com blog of fan translations of Japanese web novels.
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category. Browse lists the
@@ -43,11 +42,11 @@ _NAV_LINK = (
 )
 _NAV = rf"^\s*(?:&lt;|<)?\W*{_NAV_LINK}(?:\s*\|\s*{_NAV_LINK})*\W*(?:&gt;|>)?\s*$"
 # A body's first block, which often repeats the chapter title.
-_FIRST_BLOCK = re.compile(r"^\s*<p>(.*?)</p>", re.S)
+_FIRST_BLOCK = re.compile(r"^\s*<p>(.*?)</p>", re.DOTALL)
 # How much subtitle a title line may add ('Chapter 8: Dragon Crystal Weapons') and still be one.
 _SUBTITLE = 80
 # A post that announces something instead of carrying a chapter.
-_NOTICE = re.compile(r"^(?:notice|update|this is not a chapter)\b", re.I)
+_NOTICE = re.compile(r"^(?:notice|update|this is not a chapter)\b", re.IGNORECASE)
 # A 'Label:' line of a series page ('RAW:', 'Author:'); a summary ends at the next one.
 _LABEL = re.compile(r"^[A-Za-z][\w .'()-]{0,40}:")
 # Hrefs of each menu page, read once per process: a novel whose slug misses reads all of them.
@@ -87,7 +86,7 @@ def _label(texts, name, block=False):
     line after the label up to the next 'Label:' line, joined by newlines (a summary).
     """
     for i, t in enumerate(texts):
-        m = re.match(rf"^{name}\s*:?\s*(.*)$", t, re.I)
+        m = re.match(rf"^{name}\s*:?\s*(.*)$", t, re.IGNORECASE)
         if m:
             value = re.sub(r"\(taken from [^)]*\)", "", m.group(1)).strip()
             if block:
@@ -192,7 +191,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         if (
             not status
             and body
-            and re.search(r"\bdropped\b", body.get_text(" ", strip=True), re.I)
+            and re.search(r"\bdropped\b", body.get_text(" ", strip=True), re.IGNORECASE)
         ):
             self.status = NovelStatus.cancelled
         # The blog's own avatar is the page's og:image, so the cover is the series page's first image.

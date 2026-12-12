@@ -11,12 +11,12 @@ from .split_service import SplitError, build_split_plan, move_sources, split_nov
 __all__ = [
     "DownloaderService",
     "MergeError",
+    "SplitError",
     "build_merge_plan",
+    "build_split_plan",
     "merge_novels",
     "merge_tags",
-    "rename_tag",
-    "SplitError",
-    "build_split_plan",
     "move_sources",
+    "rename_tag",
     "split_novel",
 ]

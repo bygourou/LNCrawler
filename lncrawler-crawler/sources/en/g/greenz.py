@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Greenz (greenz.com): English translations on a public JSON API.
 
 - Catalog: ``api.greenz.com/api/v1/novels`` (one request, 77 novels). The search
@@ -11,7 +10,6 @@
 """
 
 import logging
-from typing import List
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -34,9 +32,9 @@ class GreenzCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: List[dict] = []
+        self._catalog_cache: list[dict] = []
 
-    def _catalog(self) -> List[dict]:
+    def _catalog(self) -> list[dict]:
         if not self._catalog_cache:
             for page in range(1, 6):
                 data = self.get_json(f"{_API}/novels?page={page}&limit=100")["data"]
@@ -59,7 +57,7 @@ class GreenzCrawler(Crawler):
             cover=self._cover(novel),
         )
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
         hits = [
             n
@@ -68,7 +66,7 @@ class GreenzCrawler(Crawler):
         ]
         return [self._result(n) for n in hits[:50]]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(n) for n in self._catalog()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
@@ -94,7 +92,7 @@ class GreenzCrawler(Crawler):
             if t.get("name")
         ]
 
-        rows: List[dict] = []
+        rows: list[dict] = []
         for page in range(1, 21):
             data = self.get_json(
                 f"{_API}/chapters?novelId={novel['id']}&page={page}&limit=100"

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tranzgeek.wordpress.com: WordPress.com blog of Meraki Translations (human English translations).
 
 Route: WordPress.com public API (wpcom_api). Each novel is a category, named
@@ -29,31 +28,35 @@ _INDEX_PAGES = ("", "novels/", "complete/")
 _NON_NOVEL = re.compile(
     r"^(announcements?|entertainment updates|feature|learn chinese|reviews?|short stories"
     r"|special event!?|teaser|recommendation corner|uncategorized)$",
-    re.I,
+    re.IGNORECASE,
 )
 # Suffix of a novel name: the Chinese title after the English one.
 _CHINESE_TITLE = re.compile(r"\s*\|.*$")
 # Posts filed under a novel that are not chapters: the series overview and the translation call.
-_NOT_CHAPTER = re.compile(r"\b(Overview|Translation Project|Teaser)\b", re.I)
+_NOT_CHAPTER = re.compile(r"\b(Overview|Translation Project|Teaser)\b", re.IGNORECASE)
 # A body ends at the copyright line, the proofreader credit or the nav line, at any depth.
 _END = re.compile(
-    r"^(©|Editor/?\s*Proofreader|\[\s*Previous Chapter|Previous\s*Chapter)", re.I
+    r"^(©|Editor/?\s*Proofreader|\[\s*Previous Chapter|Previous\s*Chapter)",
+    re.IGNORECASE,
 )
 # Appeals inside a body: the Discord call, the translator call.
 _DROP = re.compile(
-    r"^(Calling for translators|Join us on Discord|Don.t forget to join us)", re.I
+    r"^(Calling for translators|Join us on Discord|Don.t forget to join us)",
+    re.IGNORECASE,
 )
 # Novel page: the "Author:" line, the credits and synopsis paragraphs after it, the chapter list.
 _AUTHOR_LABEL = re.compile(r"\bAuthor:")
 _AUTHOR = re.compile(r"\bAuthor:\s*(.+?)\s*(?:\||$)")
-_CREDIT = re.compile(r"^(Translated|Translator|Edited|Editor|Proofread)\b", re.I)
-_SYNOPSIS_LABEL = re.compile(r"^Synopsis:\s*", re.I)
+_CREDIT = re.compile(
+    r"^(Translated|Translator|Edited|Editor|Proofread)\b", re.IGNORECASE
+)
+_SYNOPSIS_LABEL = re.compile(r"^Synopsis:\s*", re.IGNORECASE)
 _SYNOPSIS_MAX = 12  # paragraphs read after the Author line when no stop line is found
 # The synopsis ends at the chapter list, the raws line, the TOC preface or the site boilerplate.
 _PAGE_END = re.compile(
     r"^(Chapters?\b|Table of Contents|Volume \d|Part \d|Raws\b|Additional Comments|Disclaimer"
     r"|Trigger Warning|Thanks to)",
-    re.I,
+    re.IGNORECASE,
 )
 # Status bracket in a page title, e.g. "[ON HIATUS] Title".
 _STATUS_TAG = re.compile(r"\[([^\]]+)\]")

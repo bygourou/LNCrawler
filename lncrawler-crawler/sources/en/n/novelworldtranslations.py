@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """novelworldtranslations.blogspot.com (Novel World Translations): English translations, Blogger.
 
 One novel per label. A label is listed only when none of its posts discloses
@@ -13,7 +12,6 @@ novel's static page.
 import logging
 import re
 from datetime import timedelta
-from typing import List, Optional
 from urllib.parse import quote
 
 from bs4 import NavigableString
@@ -30,7 +28,7 @@ logger = logging.getLogger(__name__)
 _MTL = re.compile(
     r"\(\s*this (?:part|chapter) is (?:machine[- ]translated|MTL)\s*\.?\s*\)"
     r"|^\s*this (?:part|chapter) is (?:machine[- ]translated|MTL)\b",
-    re.I | re.M,
+    re.IGNORECASE | re.MULTILINE,
 )
 # Site lines to drop from bodies: support links to other sites, nav, ornaments.
 _WATERMARKS = [
@@ -51,7 +49,7 @@ _INLINE = [
     r"\*\*\*[^*]*ko-?fi\.com/[^*]*\*\*\*",
 ]
 # Line that ends the synopsis on a novel page: dashes, or the table-of-contents rule.
-_SYNOPSIS_END = re.compile(r"^\s*-+\s*$|table of contents", re.I)
+_SYNOPSIS_END = re.compile(r"^\s*-+\s*$|table of contents", re.IGNORECASE)
 
 
 def _key(text: str) -> str:
@@ -99,9 +97,9 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _all_posts(self, label: str) -> List[dict]:
+    def _all_posts(self, label: str) -> list[dict]:
         """Every summary entry of a label, paged until the feed is exhausted."""
-        entries: List[dict] = []
+        entries: list[dict] = []
         start = 1
         while True:
             feed = (
@@ -118,7 +116,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             if not batch or start > total:
                 return entries
 
-    def _scan_label(self, label: str) -> Optional[dict]:
+    def _scan_label(self, label: str) -> dict | None:
         """A catalog row for the label, or None when a post discloses MTL or the
         label has no text. Every post is read once: one disclosing post drops the
         whole novel."""
@@ -144,7 +142,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             return None
         return {"label": label, "title": self.label_title(label)}
 
-    def _build_catalog(self) -> List[dict]:
+    def _build_catalog(self) -> list[dict]:
         rows = [
             r for r in (self._scan_label(label) for label in self.list_labels()) if r
         ]
@@ -152,7 +150,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             raise LNException("No novel without MTL disclosure on the site")
         return rows
 
-    def _rows(self, build: bool = False) -> List[dict]:
+    def _rows(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             "novelworldtranslations_novels",
             self._build_catalog,
@@ -166,7 +164,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
     def _result(self, row: dict) -> SearchResult:
         return SearchResult(title=row["title"], url=self.label_url(row["label"]))
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         words = query.lower().split()
         return [
             self._result(r)
@@ -174,12 +172,12 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             if all(w in f"{r['label']} {r['title']}".lower() for w in words)
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._result(r) for r in self._rows()[offset : offset + limit]]
 
     # -- novel --------------------------------------------------------- #
 
-    def _page_slug(self, title: str) -> Optional[str]:
+    def _page_slug(self, title: str) -> str | None:
         """The static page whose title matches the novel title, or None."""
         wanted = _key(title)
         for slug, page_title in self.pages().items():
@@ -203,7 +201,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
         if img:
             self.novel_cover = self.image_url(img)
         lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n")]
-        synopsis: List[str] = []
+        synopsis: list[str] = []
         for line in lines[1:]:  # the first line is the title
             if _SYNOPSIS_END.search(line):
                 break
@@ -220,5 +218,5 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
         _split_paragraphs(body, soup)
         text = self.cleaner.extract_contents(body)
         for pattern in _INLINE:
-            text = re.sub(pattern, "", text, flags=re.I)
+            text = re.sub(pattern, "", text, flags=re.IGNORECASE)
         return re.sub(r"<p>\s*</p>", "", text)

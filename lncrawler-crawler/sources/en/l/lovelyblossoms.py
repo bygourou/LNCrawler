@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """lovelyblossoms.com — English translations of Chinese/Korean romance and BL web novels.
 
 Madara theme with a translation-group layer (``MadaraTLTemplate``). Novels are
@@ -21,7 +20,7 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
@@ -35,14 +34,15 @@ logger = logging.getLogger(__name__)
 _CATALOG_TTL = timedelta(days=7)
 # Type labels shown as genre/tag chips, not real tags.
 _TYPE_LABEL = re.compile(
-    r"^(free to read|web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$", re.I
+    r"^(free to read|web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$",
+    re.IGNORECASE,
 )
 # Support promo paragraphs (scoped flags so the pattern can join the cleaner's regex).
 _PROMO_TEXT = r"(?i:\bko-?fi\b|support (?:me|us) on (?:patreon|ko-?fi)|buy me a coffee)"
-_PLACEHOLDER_RE = re.compile(r"dflazy|^data:|placeholder|no-?image", re.I)
+_PLACEHOLDER_RE = re.compile(r"dflazy|^data:|placeholder|no-?image", re.IGNORECASE)
 
 
-def _title_link(card: Tag) -> Optional[Tag]:
+def _title_link(card: Tag) -> Tag | None:
     """The novel's own title link, or None when the card has none.
 
     The genre badges in the same title block are relative links ("18+ BL"),
@@ -60,7 +60,7 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
 
     _listing = "manga/"
     _max_pages = 200  # safety cap; the views listing has 126 pages today
-    _results_re = re.compile(r"(\d[\d,]*)\s+results\b", re.I)
+    _results_re = re.compile(r"(\d[\d,]*)\s+results\b", re.IGNORECASE)
 
     def initialize(self) -> None:
         super().initialize()
@@ -116,26 +116,26 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
         """Build the catalog on disk. Called by the scheduler, never by browse."""
         return len(self._catalog(build=True))
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=r["title"], url=r["url"], cover=r.get("cover"))
             for r in self._catalog()[offset : offset + limit]
         ]
 
-    def _catalog(self, build: bool = False) -> List[Dict[str, Any]]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "lovelyblossoms_novels", self._crawl_catalog, ttl=_CATALOG_TTL, build=build
         )
 
-    def _crawl_catalog(self) -> List[Dict[str, Any]]:
+    def _crawl_catalog(self) -> list[dict[str, Any]]:
         """Walk the views listing once, deduplicated by URL.
 
         Raises instead of returning a partial catalog: every card on the
         listing must be either kept or skipped and counted.
         """
-        novels: List[Dict[str, Any]] = []
+        novels: list[dict[str, Any]] = []
         seen = set()
-        site_total: Optional[int] = None
+        site_total: int | None = None
         per_page = pages = last_page_cards = cards_seen = skipped = 0
 
         for page in range(1, self._max_pages + 1):
@@ -207,7 +207,7 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
             raise LNException("Listing has no results count")
         return int(m.group(1).replace(",", ""))
 
-    def _card_cover(self, card: Tag) -> Optional[str]:
+    def _card_cover(self, card: Tag) -> str | None:
         cover = self.image_url(card.select_one("img"))
         if cover and _PLACEHOLDER_RE.search(cover):
             return None

@@ -15,8 +15,8 @@ from ..models import (
     Tag,
     WeeklySourceView,
 )
-from ..models.sources_models import NovelFromSource
 from ..models.source_votes_models import SourceVote
+from ..models.sources_models import NovelFromSource
 from ..utils.author_names import normalize_author
 from ..utils.search import matching_novel_ids, normalize_query
 

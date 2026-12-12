@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """READ GON (readgon.com) - Fictioneer theme.
 
 The catalog is the site's ``fcn_story`` REST collection (one request, all
@@ -7,8 +6,6 @@ parser is kept for search results. The byline on every story is the site's
 uploader account, not an author, so it is cleared. Scheduled (future) chapter
 rows are skipped by the template and counted in the log.
 """
-
-import re
 
 from bs4 import BeautifulSoup
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ichijoutranslations.com — Spanish translations (SPA over a JSON API).
 
 The site is a single-page app. Its public API at ``api.ichijoutranslations.com/api``
@@ -22,7 +21,7 @@ import re
 import time
 from datetime import timedelta
 from html import escape
-from typing import Any, List
+from typing import Any
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -87,7 +86,7 @@ class IchijouTranslationsCrawler(Crawler):
             f"&sortBy=title&sortOrder=ASC{q}"
         )["data"]
 
-    def _volumes(self, work_id: int) -> List[dict]:
+    def _volumes(self, work_id: int) -> list[dict]:
         content = self._api(
             f"/home/getContentWork/work/{work_id}?mode=chapter&page=1&limit=100"
         )["data"]
@@ -103,8 +102,8 @@ class IchijouTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _build_catalog(self) -> List[dict]:
-        works: List[dict] = []
+    def _build_catalog(self) -> list[dict]:
+        works: list[dict] = []
         page = 1
         while True:
             data = self._catalog_page(page)
@@ -121,7 +120,7 @@ class IchijouTranslationsCrawler(Crawler):
             page += 1
             time.sleep(random.uniform(1.0, 2.5))
 
-        novels: List[dict] = []
+        novels: list[dict] = []
         skipped = 0
         for work in works:
             time.sleep(random.uniform(1.0, 2.5))
@@ -153,7 +152,7 @@ class IchijouTranslationsCrawler(Crawler):
             )
         return novels
 
-    def _catalog(self, build: bool = False) -> List[dict]:
+    def _catalog(self, build: bool = False) -> list[dict]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -167,10 +166,10 @@ class IchijouTranslationsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def search_novel(self, query: str) -> List[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         known = {rec["id"]: rec for rec in self._catalog()}
         data = self._catalog_page(1, limit=50, search=query)
-        results: List[SearchResult] = []
+        results: list[SearchResult] = []
         for work in data.get("data") or []:
             rec = known.get(work.get("id"))
             if rec is None or not self._is_novel(work):
@@ -178,7 +177,7 @@ class IchijouTranslationsCrawler(Crawler):
             results.append(self._record(rec))
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [self._record(r) for r in self._catalog()[offset : offset + limit]]
 
     # -- novel --------------------------------------------------------- #

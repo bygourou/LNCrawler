@@ -1,8 +1,6 @@
-# -*- coding: utf-8 -*-
 import json
 import logging
 import re
-from typing import List
 from urllib.parse import quote
 
 from lncrawl.core import body_migrations
@@ -28,7 +26,7 @@ _TYPE_LABELS = {"webnovel", "web novel", "novel"}
 _TAG_BLOCK_RE = re.compile(r"\s*\*{3}\s*Tags:\s*((?:\[[^\]]*\]\s*)+)\*{3}\s*")
 
 # Line the site inserts into some chapter bodies, not part of the text.
-_WATERMARK_RE = re.compile(r"read exclusive content at\b", re.I)
+_WATERMARK_RE = re.compile(r"read exclusive content at\b", re.IGNORECASE)
 
 
 def _strip_watermark(body: str) -> str:
@@ -55,7 +53,7 @@ class NovelBinCrawler(Crawler):
                 return data
         return {}
 
-    def search_novel(self, query) -> List[SearchResult]:
+    def search_novel(self, query) -> list[SearchResult]:
         url = f"{self.home_url.rstrip('/')}/search/api?keyword={quote(query)}"
         data = self.get_json(url)
         return [

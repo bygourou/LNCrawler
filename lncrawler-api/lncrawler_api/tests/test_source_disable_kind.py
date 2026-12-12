@@ -16,8 +16,8 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core.crawler import DISABLE_KINDS, Crawler  # noqa: E402
-from lncrawl.core.sources import (  # noqa: E402
+from lncrawl.core.crawler import DISABLE_KINDS, Crawler
+from lncrawl.core.sources import (
     get_crawler_by_url,
     get_disabled_entry,
     load_disabled,

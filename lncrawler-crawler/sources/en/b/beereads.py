@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """beereads.space (Bee Reads Translations) - WordPress (Kadence), REST API.
 
 The site answers plain HTTP clients with a passive JS challenge (hcdn
@@ -28,10 +27,10 @@ _STATUS = {
 _RULE = re.compile(r"^[_\-—=\s]{5,}$")
 _STOP = re.compile(
     r"^(Translator.s Note|Raw Source|Link to Original|Please support|Reading guide|Chapter\s*\d)",
-    re.I,
+    re.IGNORECASE,
 )
-_CHAPTER_TITLE = re.compile(r"(Chapter\s*\d+(?:\.\d+)?\b.*)$", re.I)
-_SYNOPSIS_LABEL = re.compile(r"^Synopsis\s*\d*\s*:?$", re.I)
+_CHAPTER_TITLE = re.compile(r"(Chapter\s*\d+(?:\.\d+)?\b.*)$", re.IGNORECASE)
+_SYNOPSIS_LABEL = re.compile(r"^Synopsis\s*\d*\s*:?$", re.IGNORECASE)
 # A blurb is a few short paragraphs; anything longer is a chapter excerpt.
 _MAX_SYNOPSIS_PARAS = 8
 _MAX_SYNOPSIS_CHARS = 1200

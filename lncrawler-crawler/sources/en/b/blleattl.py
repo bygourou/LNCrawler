@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Blleattl (blleattl.site) - Fictioneer theme.
 
 ``/stories/`` and ``/library/`` are 404 on this site, so browse uses the
@@ -16,7 +15,7 @@ from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
-_CH = re.compile(r"\bch(\d+(?:\.\d+)?)\b", re.I)
+_CH = re.compile(r"\bch(\d+(?:\.\d+)?)\b", re.IGNORECASE)
 _VIEWS = re.compile(r"^Views:\s*[\d,]+$")
 _norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
 
