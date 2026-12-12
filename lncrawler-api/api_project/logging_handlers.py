@@ -15,6 +15,7 @@ import queue
 import threading
 import time
 import traceback
+from typing import cast
 
 from django.conf import settings
 
@@ -34,11 +35,11 @@ class ReopeningRotatingFileHandler(logging.handlers.RotatingFileHandler):
     FileHandler reopens (and recreates) it.
     """
 
-    def emit(self, record) -> None:
+    def emit(self, record: logging.LogRecord) -> None:
         # Best-effort pre-check: must never raise, the record is written regardless.
         try:
             self._reopen_if_needed()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- best-effort pre-check must never raise (see comment above)
             pass
         super().emit(record)
 
@@ -65,10 +66,12 @@ class ReopeningRotatingFileHandler(logging.handlers.RotatingFileHandler):
 class GitHubIssueHandler(logging.Handler):
     def __init__(self) -> None:
         super().__init__(level=logging.ERROR)
-        self._queue = queue.Queue(maxsize=_QUEUE_SIZE)
+        self._queue: queue.Queue[tuple[str, str, str]] = queue.Queue(
+            maxsize=_QUEUE_SIZE
+        )
         self._lock = threading.Lock()
-        self._drain_thread = None
-        self._drain_pid = None
+        self._drain_thread: threading.Thread | None = None
+        self._drain_pid: int | None = None
 
     def _ensure_drain(self) -> None:
         # gunicorn is configured with preload_app=True: this handler is built in
@@ -95,7 +98,7 @@ class GitHubIssueHandler(logging.Handler):
                 self._drain_thread.start()
                 self._drain_pid = pid
 
-    def emit(self, record) -> None:
+    def emit(self, record: logging.LogRecord) -> None:
         # A logging handler must never raise; and must never block the caller.
         try:
             if getattr(record, "no_github", False):
@@ -104,23 +107,28 @@ class GitHubIssueHandler(logging.Handler):
             self._queue.put_nowait(self._build(record))
         except queue.Full:
             pass
-        except Exception:
+        except Exception:  # noqa: BLE001 -- a logging handler must never raise
             self.handleError(record)
 
-    def _build(self, record):
+    def _build(self, record: logging.LogRecord) -> tuple[str, str, str]:
         message = redact(record.getMessage())
         exc_type = "Error"
         tb = ""
         if record.exc_info:
-            exc_type = record.exc_info[0].__name__
+            exc = record.exc_info[0]
+            exc_type = exc.__name__ if exc is not None else "Error"
             tb = redact("".join(traceback.format_exception(*record.exc_info)))
 
-        fp = getattr(record, "github_fingerprint", None) or fingerprint(
-            record.name, exc_type, message
+        fp = cast(
+            str,
+            getattr(record, "github_fingerprint", None)
+            or fingerprint(record.name, exc_type, message),
         )
         first_line = message.splitlines()[0][:120] if message else exc_type
-        title = getattr(record, "github_title", None) or (
-            f"[auto] {exc_type}: {first_line} ({fp})"
+        title = cast(
+            str,
+            getattr(record, "github_title", None)
+            or (f"[auto] {exc_type}: {first_line} ({fp})"),
         )
 
         service = getattr(settings, "SERVICE_NAME", "app")
@@ -146,7 +154,7 @@ class GitHubIssueHandler(logging.Handler):
             title, body, fp = self._queue.get()
             try:
                 create_issue(title, body, fp)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- drain thread must survive a failed report
                 pass
             finally:
                 self._queue.task_done()
@@ -162,5 +170,5 @@ class GitHubIssueHandler(logging.Handler):
                     if remaining <= 0:
                         break
                     self._queue.all_tasks_done.wait(remaining)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- flush must never raise during shutdown
             pass

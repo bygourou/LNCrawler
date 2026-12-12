@@ -23,4 +23,4 @@ INSTALLED_APPS = [
 # No HTTP request handling happens in a job subprocess.
 MIDDLEWARE = []
 TEMPLATES = []
-ROOT_URLCONF = None
+ROOT_URLCONF = None  # type: ignore[assignment]  # job subprocesses serve no URLs

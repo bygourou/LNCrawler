@@ -33,6 +33,7 @@ import copy
 import logging.config
 import os
 import tempfile
+from typing import Any
 
 from django.conf import settings
 from django.test.runner import DiscoverRunner
@@ -45,13 +46,13 @@ _SANDBOX_FOLDERS = (
 )
 
 
-def _rebased_logging(logs_dir):
+def _rebased_logging(logs_dir: str) -> dict[str, Any]:
     """``settings.LOGGING`` with every file handler pointed under ``logs_dir``.
 
     By name rather than handler by handler: any handler that carries a ``filename`` is a file
     handler, whatever it is called today.
     """
-    config = copy.deepcopy(settings.LOGGING)
+    config: dict[str, Any] = copy.deepcopy(settings.LOGGING)
     for handler in config.get("handlers", {}).values():
         filename = handler.get("filename")
         if filename:
@@ -60,7 +61,7 @@ def _rebased_logging(logs_dir):
 
 
 class LncrawlerTestRunner(DiscoverRunner):
-    def setup_test_environment(self, **kwargs) -> None:
+    def setup_test_environment(self, **kwargs: Any) -> None:
         super().setup_test_environment(**kwargs)
         self._sandbox = tempfile.TemporaryDirectory(prefix="lncrawler-test-data-")
         folders = {
@@ -96,12 +97,12 @@ class LncrawlerTestRunner(DiscoverRunner):
         settings.LOGGING = _rebased_logging(folders["LOGS_DIR"])
         logging.config.dictConfig(_rebased_logging(folders["LOGS_DIR"]))
 
-    def teardown_test_environment(self, **kwargs) -> None:
+    def teardown_test_environment(self, **kwargs: Any) -> None:
         try:
             super().teardown_test_environment(**kwargs)
         finally:
             try:
-                saved = getattr(self, "_saved", {})
+                saved: dict[str, Any] = getattr(self, "_saved", {})
                 for name, value in saved.get("env", {}).items():
                     if value is None:
                         os.environ.pop(name, None)

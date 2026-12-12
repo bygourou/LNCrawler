@@ -12,15 +12,18 @@ Class-based views
     2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
 Including another URLconf
     1. Import the include() function: from django.urls import include, path
+from django.urls.resolvers import URLPattern, URLResolver
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+
+from typing import Any
 
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-urlpatterns = [
+urlpatterns: list[Any] = [
     path("admin/", admin.site.urls),
     path("", include("lncrawler_api.urls")),
     path("auth/", include("auth_app.urls")),

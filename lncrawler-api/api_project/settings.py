@@ -14,6 +14,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -28,7 +29,7 @@ SITE_DOMAIN = urlparse(SITE_URL).hostname or ""
 API_DOMAIN = urlparse(SITE_API_URL).hostname or ""
 
 
-def _origins(url):
+def _origins(url: str) -> set[str]:
     # Trust the URL as given AND its scheme+hostname. A TLS terminator sends the
     # browser an Origin with the public port (usually none), while the env URL
     # may carry the internal NGINX_PORT; trusting both keeps CSRF working either
@@ -72,6 +73,8 @@ CSRF_USE_SESSIONS = False
 CSRF_COOKIE_SAMESITE = "Lax"
 
 # Security settings for HTTPS
+SECURE_PROXY_SSL_HEADER: tuple[str, str] | None
+CSRF_COOKIE_DOMAIN: str | None
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
@@ -202,7 +205,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 STATIC_URL = "static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
-STATICFILES_DIRS = []
+STATICFILES_DIRS: list[str] = []
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
@@ -222,13 +225,13 @@ GENRE_MIN_SITES = 3
 
 # Hours a generated EPUB is reused before being rebuilt even if the source
 # hasn't changed. Also invalidated immediately when the source is updated.
-EPUB_CACHE_HOURS = int(os.environ.get("EPUB_CACHE_HOURS", 24))
+EPUB_CACHE_HOURS = int(os.environ.get("EPUB_CACHE_HOURS", "24"))
 
 # Background runner: pause between sources while the fingerprint
 # backfill reads the library. A yield point, not a throughput throttle — 1 s matches
 # compress_low_traffic_novels' between-source pause for a similarly heavy pass, and
 # is provisional until measured on the bench sizes.
-BACKGROUND_PAUSE_SECONDS = float(os.environ.get("BACKGROUND_PAUSE_SECONDS", 1))
+BACKGROUND_PAUSE_SECONDS = float(os.environ.get("BACKGROUND_PAUSE_SECONDS", "1"))
 
 # Cross-source novel dedup (find_merge_candidates). certainty is 0..1; the
 # command only queues candidates, the LLM judge (run_llm) or a
@@ -261,11 +264,13 @@ LLM_PROVIDERS = [
 ]
 
 
-def _llm_chain_entry(name):
-    def env(key, default=""):
+def _llm_chain_entry(name: str) -> dict[str, Any]:
+    def env(key: str, default: str = "") -> str:
         return os.environ.get(f"LLM_{name.upper()}_{key}", default)
 
-    def cap(key):  # empty: no cap, the provider is used until it answers 429
+    def cap(
+        key: str,
+    ) -> int | None:  # empty: no cap, the provider is used until it answers 429
         value = env(key)
         return int(value) if value else None
 
@@ -407,18 +412,18 @@ HARVEST_LOG_FILE = os.path.join(LOGS_DIR, "harvest.log")
 
 
 # Define a custom UTF-8 stream handler
-class UTF8StreamHandler(logging.StreamHandler):
+class UTF8StreamHandler(logging.StreamHandler[Any]):
     def __init__(self) -> None:
         super().__init__()
 
-    def emit(self, record) -> None:
+    def emit(self, record: logging.LogRecord) -> None:
         try:
             msg = self.format(record)
             stream = self.stream
             # Ensure the message is encoded as UTF-8
             stream.write(msg + self.terminator)
             self.flush()
-        except Exception:
+        except Exception:  # noqa: BLE001 -- a stream handler must never raise
             self.handleError(record)
 
 

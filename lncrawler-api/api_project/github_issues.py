@@ -29,28 +29,29 @@ _TIMEOUT = 10
 # Fingerprint -> monotonic time first seen. Cheap first-line filter so a tight
 # loop (worker poll, scheduler retry) does not hit the GitHub search API every
 # tick. Per-process; a second container may still race, which the search closes.
-_recent = {}
+_recent: dict[str, float] = {}
 _recent_lock = threading.Lock()
 _RECENT_TTL = 3600
 
 
-def fingerprint(*parts):
+def fingerprint(*parts: object) -> str:
     """Stable short id for an error, used to dedup issues across restarts."""
     raw = "\n".join(str(p) for p in parts)
-    return hashlib.sha1(raw.encode("utf-8", "replace")).hexdigest()[:12]
+    return hashlib.sha1(raw.encode("utf-8", "replace")).hexdigest()[:12]  # noqa: S324 -- dedup fingerprint, not a security hash
 
 
-def _disk_enabled():
+def _disk_enabled() -> bool:
     return bool(getattr(settings, "ISSUE_REPORTS_TO_DISK", False))
 
 
-def _disk_dir():
-    return getattr(settings, "ISSUE_REPORTS_DIR", None) or os.path.join(
-        settings.BASE_DIR, "issue-reports"
+def _disk_dir() -> str:
+    return str(
+        getattr(settings, "ISSUE_REPORTS_DIR", None)
+        or os.path.join(settings.BASE_DIR, "issue-reports")
     )
 
 
-def _enabled():
+def _enabled() -> bool:
     return _disk_enabled() or bool(
         getattr(settings, "GITHUB_ISSUES_ENABLED", False)
         and getattr(settings, "GITHUB_REPO", "")
@@ -58,7 +59,7 @@ def _enabled():
     )
 
 
-def _write_report(title, body, fp) -> None:
+def _write_report(title: str, body: str, fp: str) -> None:
     """Write one file per fingerprint. The file existing is the dedup, the same
     way an open GitHub issue carrying the fingerprint is."""
     directory = _disk_dir()
@@ -73,7 +74,7 @@ def _write_report(title, body, fp) -> None:
         logger.info("Error report flagged as duplicate of %s; not rewritten", path)
 
 
-def _headers():
+def _headers() -> dict[str, str]:
     return {
         "Authorization": f"Bearer {settings.GITHUB_TOKEN}",
         "Accept": "application/vnd.github+json",
@@ -81,7 +82,7 @@ def _headers():
     }
 
 
-def _open_issue_exists(fp):
+def _open_issue_exists(fp: str) -> bool | None:
     """True if an open issue carries this fingerprint, False if none, None if
     the check itself failed (so the caller can retry instead of assuming)."""
     query = f'repo:{settings.GITHUB_REPO} is:issue is:open in:title "{fp}"'
@@ -98,15 +99,15 @@ def _open_issue_exists(fp):
         # Could not determine: fail "unknown", not "exists", so a transient
         # GitHub error does not silently drop the report for the whole TTL.
         return None
-    return resp.json().get("total_count", 0) > 0
+    return bool(resp.json().get("total_count", 0) > 0)
 
 
-def _mark_recent(fp) -> None:
+def _mark_recent(fp: str) -> None:
     with _recent_lock:
         _recent[fp] = time.monotonic()
 
 
-def create_issue(title, body, fp) -> None:
+def create_issue(title: str, body: str, fp: str) -> None:
     """Create a GitHub issue unless an open one already carries this fingerprint."""
     if not _enabled():
         return

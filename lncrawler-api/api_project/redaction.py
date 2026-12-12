@@ -8,7 +8,7 @@ a log line is assumed potentially public.
 import re
 
 _SECRET_KEYS = (
-    r"authorization|proxy-authorization|cookie|set-cookie|"
+    r"authorization|proxy-authorization|cookie|set-cookie|"  # noqa: S105 -- regex of secret *key names*, not a credential
     r"password|passwd|pwd|secret|api[_-]?key|apikey|"
     r"access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|token|"
     r"private[_-]?key|client[_-]?secret"
@@ -24,7 +24,7 @@ _URL_CREDS = re.compile(r"(?i)(https?://[^:/@\s]+):([^@\s]+)@")
 _JWT = re.compile(r"\b[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
 
 
-def redact(text):
+def redact(text: str) -> str:
     if not text:
         return text
     text = str(text)
