@@ -30,23 +30,18 @@ import re
 import shutil
 import tempfile
 import threading
-import xml.etree.ElementTree as ET
 import zipfile
 from io import BytesIO
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
+import defusedxml.ElementTree as _DefusedET
 from bs4 import BeautifulSoup, Tag
 from PIL import Image
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, Volume
-
-try:  # optional hardening; not a hard dependency
-    import defusedxml.ElementTree as _DefusedET
-except Exception:
-    _DefusedET = None
 
 logger = logging.getLogger(__name__)
 
@@ -107,28 +102,32 @@ def _safe_read(zf: zipfile.ZipFile, path: str) -> bytes:
 
 
 def _xml_root(data: bytes):
-    """Parse untrusted XML with entity/DTD expansion disabled.
+    """Parse untrusted XML securely, tolerating sloppy documents.
 
-    Prefers ``defusedxml`` when installed; otherwise rejects any document that
-    declares a DOCTYPE or ENTITY before it ever reaches a parser.
+    ``defusedxml`` handles well-formed input with entity/DTD expansion
+    disabled. Documents it rejects fall back to an ``lxml`` recover parser
+    (undefined prefixes, sloppy XML), but only after rejecting any document
+    that declares a DOCTYPE or ENTITY, and with entity resolution, network
+    access and DTD loading all off -- so the fallback cannot be used for
+    entity-expansion attacks either.
     """
-    if _DefusedET is not None:
-        try:
-            return _DefusedET.fromstring(data)
-        except Exception:
-            return None
+    try:
+        return _DefusedET.fromstring(data)
+    except Exception:
+        pass
     if _XML_ENTITY_RE.search(data):
         logger.debug("Rejected XML with DOCTYPE/ENTITY declarations")
         return None
     try:
-        return ET.fromstring(data)
-    except Exception:
-        pass
-    try:
         from lxml import etree
 
         parser = etree.XMLParser(
-            recover=True, resolve_entities=False, no_network=True
+            recover=True,
+            resolve_entities=False,
+            no_network=True,
+            load_dtd=False,
+            dtd_validation=False,
+            huge_tree=False,
         )
         root = etree.fromstring(data, parser=parser)
         if root is not None:

@@ -28,19 +28,16 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-try:  # optional: Traditional/Simplified matching when opencc is installed
-    from opencc import OpenCC
+from opencc import OpenCC
 
-    _to_simplified = OpenCC("t2s").convert
-except ImportError:  # pragma: no cover - depends on environment
-    _to_simplified = None
+_to_simplified = OpenCC("t2s").convert
 
 _CHALLENGE_MARKERS = ("Just a moment", "cf-browser-verification", "captcha-delivery")
 
 
 def _normalize(text: str) -> str:
     text = (text or "").strip().lower()
-    return _to_simplified(text) if _to_simplified else text
+    return _to_simplified(text)
 
 CATEGORY_PATHS = [
     "/files/chinese/",

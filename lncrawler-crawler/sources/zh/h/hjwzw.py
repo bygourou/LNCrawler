@@ -25,12 +25,9 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
-try:  # optional: Traditional/Simplified matching when opencc is installed
-    from opencc import OpenCC
+from opencc import OpenCC
 
-    _to_simplified = OpenCC("t2s").convert
-except ImportError:  # pragma: no cover - depends on environment
-    _to_simplified = None
+_to_simplified = OpenCC("t2s").convert
 
 GENRES = [
     "玄幻", "奇幻", "武俠", "仙俠", "都市", "言情", "歷史",
@@ -43,7 +40,7 @@ _CHALLENGE_MARKERS = ("Just a moment", "cf-browser-verification", "captcha-deliv
 
 def _normalize(text: str) -> str:
     text = (text or "").strip().lower()
-    return _to_simplified(text) if _to_simplified else text
+    return _to_simplified(text)
 
 
 class HjwzwCrawler(Crawler):
