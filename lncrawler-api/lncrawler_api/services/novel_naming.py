@@ -7,7 +7,10 @@ source, then renames the folders that no longer match (the scheduled task and th
 import json
 import logging
 import os
-from collections import Counter, defaultdict, namedtuple
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, Self, cast
+from uuid import UUID
 
 from django.conf import settings
 from django.db import IntegrityError
@@ -18,6 +21,9 @@ from ..utils.lncrawler_paths import novel_folder_name
 from ..utils.query_helpers import language_tier, rank_sources
 from ..utils.slug import slugify
 from .folder_guard import FolderBusy, locked_move
+
+if TYPE_CHECKING:
+    from .novel_operations import FileJournal
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -31,11 +37,27 @@ DEFAULT_RENAME_LIMIT = 5
 ADOPT_SUFFIX_LIMIT = 10
 
 
-def _net_votes(source):
+class _NamingSource(Protocol):
+    @property
+    def pk(self) -> int: ...
+
+    @property
+    def title(self) -> str: ...
+
+    @property
+    def upvotes(self) -> int: ...
+
+    @property
+    def downvotes(self) -> int: ...
+
+
+def _net_votes(source: _NamingSource) -> int:
     return source.upvotes - source.downvotes
 
 
-def choose_canonical(sources, current):
+def choose_canonical(
+    sources: Iterable[_NamingSource], current: _NamingSource | None
+) -> _NamingSource | None:
     """The source that should name the novel, given its ``current`` canonical source.
 
     Without a current one, or when it is not among ``sources``, the best ranked source wins.
@@ -43,7 +65,7 @@ def choose_canonical(sources, current):
     ``NAMING_VOTE_MARGIN`` more net votes, so close votes do not rename the folder back and forth.
     """
     languages = [settings.NAMING_LANGUAGE]
-    best = rank_sources(sources, languages)
+    best = cast(_NamingSource | None, rank_sources(sources, languages))  # type: ignore[no-untyped-call]  # rank_sources is untyped in utils.query_helpers (cross-group)
     if best is None or current is None or not any(s.pk == current.pk for s in sources):
         return best
     if best.pk == current.pk:
@@ -55,7 +77,7 @@ def choose_canonical(sources, current):
     return current
 
 
-def refresh_naming(novel) -> None:
+def refresh_naming(novel: Novel) -> None:
     """Store the canonical source of ``novel`` again, when it changed. Keeps the caller's transaction.
 
     A novel without sources is left alone.
@@ -72,12 +94,13 @@ def refresh_naming(novel) -> None:
     )
     current = next((s for s in sources if s.pk == stored_id), None)
     chosen = choose_canonical(sources, current)
+    assert chosen is not None  # noqa: S101 -- sources is non-empty, so a canonical source exists
     if chosen.pk != stored_id:
         Novel.objects.filter(pk=novel.pk).update(canonical_source=chosen)
     novel.canonical_source_id = chosen.pk
 
 
-def refresh_naming_by_id(novel_id) -> None:
+def refresh_naming_by_id(novel_id: UUID) -> None:
     """``refresh_naming`` for a novel found by id; a no-op when the novel no longer exists."""
     novel = Novel.objects.filter(pk=novel_id).first()
     if novel is not None:
@@ -88,17 +111,27 @@ def refresh_naming_by_id(novel_id) -> None:
 # Sync task
 # ---------------------------------------------------------------------------
 
-_Candidate = namedtuple(
-    "_Candidate", "pk language upvotes downvotes available_chapters_count title"
-)
-_Planned = namedtuple("_Planned", "novel chosen desired")
+
+class _Candidate(NamedTuple):
+    pk: int
+    language: str
+    upvotes: int
+    downvotes: int
+    available_chapters_count: int
+    title: str
+
+
+class _Planned(NamedTuple):
+    novel: Novel
+    chosen: _NamingSource
+    desired: str
 
 
 class _Skip(Exception):
     """A planned change cannot be made now; the reason is logged and the next run retries."""
 
 
-def _say(stdout, text) -> None:
+def _say(stdout: Any, text: str) -> None:
     """Log ``text``, and write it to ``stdout`` when a command runs the sync."""
     logger.info(text)
     if stdout is not None:
@@ -114,41 +147,48 @@ class _Names:
     ``claim`` applies a change made during the run, so the next pick sees it.
     """
 
-    def __init__(self, root_names, novel_rows, alias_rows) -> None:
-        self.disk = {name.lower(): name for name in root_names}
-        self.folders = {}
-        self.slugs = {}
+    def __init__(
+        self,
+        root_names: Iterable[str],
+        novel_rows: Iterable[tuple[UUID, str, str]],
+        alias_rows: Iterable[tuple[str, UUID]],
+    ) -> None:
+        self.disk: dict[str, str] = {name.lower(): name for name in root_names}
+        self.folders: dict[str, UUID] = {}
+        self.slugs: dict[str, UUID] = {}
         for pk, path, slug in novel_rows:
             self.folders.setdefault(path.lower(), pk)
             self.slugs[slug] = pk
-        self.aliases = dict(alias_rows)
+        self.aliases: dict[str, UUID] = dict(alias_rows)
 
     @classmethod
-    def load(cls):
+    def load(cls) -> Self:
         root = settings.LNCRAWL_OUTPUT_PATH
         names = os.listdir(root) if os.path.isdir(root) else []
         novel_rows = Novel.objects.values_list("pk", "novel_path", "slug")
         alias_rows = NovelAlias.objects.values_list("slug", "novel_id")
         return cls(names, novel_rows, alias_rows)
 
-    def exists(self, folder):
+    def exists(self, folder: str) -> bool:
         """Whether ``folder`` is on disk, whatever its case."""
         return folder.lower() in self.disk
 
-    def claimed_by_other(self, folder, pk):
+    def claimed_by_other(self, folder: str, pk: UUID | None) -> bool:
         """Whether another novel holds the path or the slug of ``folder``, or an alias of that slug."""
         if self.folders.get(folder.lower(), pk) != pk:
             return True
         slug = slugify(folder, max_length=255)
         return self.slugs.get(slug, pk) != pk or self.aliases.get(slug, pk) != pk
 
-    def is_free(self, folder, pk, own_folder=None) -> bool:
+    def is_free(
+        self, folder: str, pk: UUID | None, own_folder: str | None = None
+    ) -> bool:
         taken_on_disk = (
             self.exists(folder) and folder.lower() != (own_folder or "").lower()
         )
         return not taken_on_disk and not self.claimed_by_other(folder, pk)
 
-    def pick(self, desired, pk, own_folder=None):
+    def pick(self, desired: str, pk: UUID | None, own_folder: str | None = None) -> str:
         """``desired`` when free, else the first free one of ``desired 2``, ``desired 3``, ..."""
         folder, number = desired, 1
         while not self.is_free(folder, pk, own_folder):
@@ -156,7 +196,9 @@ class _Names:
             folder = f"{desired} {number}"
         return folder
 
-    def claim(self, pk, old_folder, old_slug, new_folder, new_slug) -> None:
+    def claim(
+        self, pk: UUID, old_folder: str, old_slug: str, new_folder: str, new_slug: str
+    ) -> None:
         """Record that novel ``pk`` moved from ``old_folder`` to ``new_folder`` and from ``old_slug`` to ``new_slug``."""
         self.disk.pop(old_folder.lower(), None)
         self.disk[new_folder.lower()] = new_folder
@@ -172,9 +214,9 @@ class _Names:
             del self.aliases[new_slug]
 
 
-def _sources_by_novel():
+def _sources_by_novel() -> dict[UUID, list[_Candidate]]:
     """The ranking fields of every source, grouped by novel: one query for the whole library."""
-    grouped = defaultdict(list)
+    grouped: dict[UUID, list[_Candidate]] = defaultdict(list)
     rows = NovelFromSource.objects.filter(novel_id__isnull=False).values_list(
         "pk",
         "novel_id",
@@ -193,7 +235,7 @@ def _sources_by_novel():
     return grouped
 
 
-def _fresh_choice(novel_pk):
+def _fresh_choice(novel_pk: UUID) -> tuple[_NamingSource | None, str | None]:
     """The canonical source of novel ``novel_pk`` and its folder, from the rows as they are now."""
     sources = list(NovelFromSource.objects.filter(novel_id=novel_pk))
     if not sources:
@@ -205,20 +247,25 @@ def _fresh_choice(novel_pk):
     )
     current = next((s for s in sources if s.pk == stored_id), None)
     chosen = choose_canonical(sources, current)
+    assert chosen is not None  # noqa: S101 -- sources is non-empty here
     return chosen, novel_folder_name(chosen.title)
 
 
-def _source_rows(novel_pk):
+def _source_rows(novel_pk: UUID) -> list[tuple[str, str]]:
     """(source folder, source URL) of each source of a novel that has a source folder."""
     rows = (
         NovelFromSource.objects.filter(novel_id=novel_pk)
         .exclude(source_folder__isnull=True)
         .exclude(source_folder="")
     )
-    return list(rows.values_list("source_folder", "source_url"))
+    return [
+        (folder, url)
+        for folder, url in rows.values_list("source_folder", "source_url")
+        if folder is not None
+    ]
 
 
-def _meta_url(path):
+def _meta_url(path: str) -> str | None:
     """The source URL a meta.json names, or None when it cannot be read."""
     try:
         with open(path, encoding="utf-8") as handle:
@@ -230,7 +277,7 @@ def _meta_url(path):
     return url or None
 
 
-def _holds_novel_sources(root, folder, rows):
+def _holds_novel_sources(root: str, folder: str, rows: list[tuple[str, str]]) -> bool:
     """Whether ``folder`` holds a source of the novel: a source folder whose meta.json names that source's URL."""
     return any(
         source_url
@@ -240,7 +287,9 @@ def _holds_novel_sources(root, folder, rows):
     )
 
 
-def _adoptable_folder(names, novel, desired, rows):
+def _adoptable_folder(
+    names: _Names, novel: Novel, desired: str, rows: list[tuple[str, str]]
+) -> str | None:
     """The folder a crashed rename of ``novel`` left behind: ``desired`` or a suffixed name, as it is on disk.
 
     It must belong to no other novel and hold a source of this one (see ``_holds_novel_sources``).
@@ -256,7 +305,7 @@ def _adoptable_folder(names, novel, desired, rows):
     return None
 
 
-def _check_alias_free(novel, slug) -> None:
+def _check_alias_free(novel: Novel, slug: str) -> None:
     """Refuse a move whose old slug is another novel's alias: the old URL must keep naming ``novel``."""
     if (
         slug != novel.slug
@@ -267,7 +316,7 @@ def _check_alias_free(novel, slug) -> None:
         raise _Skip(f"alias '{novel.slug}' belongs to another novel")
 
 
-def _write_move(novel, folder, slug, canonical_pk) -> None:
+def _write_move(novel: Novel, folder: str, slug: str, canonical_pk: int) -> None:
     """Store a folder move in the rows: folder name, slug and canonical source, with the old slug as an alias.
 
     An alias of the new slug that this novel owns is removed (renaming back to an earlier name).
@@ -282,20 +331,24 @@ def _write_move(novel, folder, slug, canonical_pk) -> None:
     NovelAlias.objects.filter(slug=slug, novel_id=novel.pk).delete()
 
 
-def _record_move(folder, slug, canonical_pk):
+def _record_move(
+    folder: str, slug: str, canonical_pk: int
+) -> Callable[[Novel, FileJournal], None]:
     """A change that only rewrites the rows (a folder adopted after a crash)."""
 
-    def change(current, files) -> None:
+    def change(current: Novel, files: FileJournal) -> None:
         _check_alias_free(current, slug)
         _write_move(current, folder, slug, canonical_pk)
 
     return change
 
 
-def _rename_move(folder, slug, canonical_pk):
+def _rename_move(
+    folder: str, slug: str, canonical_pk: int
+) -> Callable[[Novel, FileJournal], None]:
     """A change that renames the folder on disk, then rewrites the rows. Runs under the folder lock."""
 
-    def change(current, files) -> None:
+    def change(current: Novel, files: FileJournal) -> None:
         root = settings.LNCRAWL_OUTPUT_PATH
         old_abs = os.path.join(root, current.novel_path)
         new_abs = os.path.join(root, folder)
@@ -313,7 +366,11 @@ def _rename_move(folder, slug, canonical_pk):
     return change
 
 
-def _locked_change(novel, expected, change):
+def _locked_change(
+    novel: Novel,
+    expected: tuple[int, str],
+    change: Callable[[Novel, FileJournal], None],
+) -> str | None:
     """Run ``change(current, files)`` for ``novel`` under its folder lock, with a FileJournal.
 
     ``expected`` is the (canonical pk, folder) the plan was made for. Under the lock the row and the
@@ -347,7 +404,9 @@ def _locked_change(novel, expected, change):
     return None
 
 
-def sync_novel_naming(limit=DEFAULT_RENAME_LIMIT, dry_run=False, stdout=None):
+def sync_novel_naming(
+    limit: int = DEFAULT_RENAME_LIMIT, dry_run: bool = False, stdout: Any = None
+) -> dict[str, int]:
     """Make each novel's canonical source, slug and folder agree. Returns the counts of what was done.
 
     1. Canonical: novels whose folder stays get their new canonical source, each with a compare-and-set
@@ -361,9 +420,9 @@ def sync_novel_naming(limit=DEFAULT_RENAME_LIMIT, dry_run=False, stdout=None):
     ``dry_run`` changes nothing and lists what a run would do; it does not apply ``limit``.
     ``stdout`` receives the same lines as the log when a command runs the sync.
     """
-    counts = Counter()
+    counts: Counter[str] = Counter()
     sources = _sources_by_novel()
-    plan = []
+    plan: list[_Planned] = []
     for novel in Novel.objects.only("pk", "slug", "novel_path", "canonical_source"):
         candidates = sources.get(novel.pk)
         if not candidates:
@@ -372,9 +431,10 @@ def sync_novel_naming(limit=DEFAULT_RENAME_LIMIT, dry_run=False, stdout=None):
             (c for c in candidates if c.pk == novel.canonical_source_id), None
         )
         chosen = choose_canonical(candidates, current)
+        assert chosen is not None  # noqa: S101 -- candidates is non-empty here
         plan.append(_Planned(novel, chosen, novel_folder_name(chosen.title)))
 
-    def say(text) -> None:
+    def say(text: str) -> None:
         _say(stdout, text)
 
     moves = [item for item in plan if item.novel.novel_path != item.desired]
@@ -400,7 +460,7 @@ def sync_novel_naming(limit=DEFAULT_RENAME_LIMIT, dry_run=False, stdout=None):
     if moves:
         names = _Names.load()
 
-        def perform(item, folder, slug, kind) -> str | None:
+        def perform(item: _Planned, folder: str, slug: str, kind: str) -> str | None:
             """Do one folder move, or only plan it in a dry run. Returns "busy", "skipped" or None."""
             novel = item.novel
             if kind == "rename":
@@ -489,7 +549,7 @@ def sync_novel_naming(limit=DEFAULT_RENAME_LIMIT, dry_run=False, stdout=None):
     return result
 
 
-def free_novel_folder(desired):
+def free_novel_folder(desired: str) -> str:
     """A folder name for a new novel named after ``desired``: the name when free, else a suffixed one.
 
     Free means: not on disk (case-insensitive), not another novel's folder, and its slug is neither
@@ -498,7 +558,7 @@ def free_novel_folder(desired):
     return _Names.load().pick(desired, None)
 
 
-def create_free_novel_folder(desired, attempts=5):
+def create_free_novel_folder(desired: str, attempts: int = 5) -> str:
     """Pick a free novel folder for ``desired`` and create it at once, so the name is taken.
 
     A folder another process creates between the pick and the ``mkdir`` is skipped: the pick is

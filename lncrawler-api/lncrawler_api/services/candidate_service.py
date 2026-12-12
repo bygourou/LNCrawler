@@ -8,6 +8,7 @@ LLM queue.
 """
 
 import logging
+from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
@@ -28,14 +29,14 @@ class CandidateError(MergeError):
     """A human decision that the candidate's state or data does not allow."""
 
 
-def _ensure_status(candidate, *statuses) -> None:
+def _ensure_status(candidate: Candidate, *statuses: str) -> None:
     if candidate.status not in statuses:
         raise CandidateError(
             f"This candidate is {candidate.status}; expected {' or '.join(statuses)}."
         )
 
 
-def _lock(candidate):
+def _lock(candidate: Candidate) -> Candidate:
     """The current row of ``candidate``, locked until the caller's transaction ends.
 
     The admin passes the row it loaded with the page: re-reading it under the lock makes
@@ -47,14 +48,14 @@ def _lock(candidate):
     return row
 
 
-def _ensure_unclaimed(candidate) -> None:
+def _ensure_unclaimed(candidate: Candidate) -> None:
     if candidate.claimed_at is not None:
         raise CandidateError(
             "This candidate is being judged by the LLM; try again once the judgement is saved."
         )
 
 
-def _mark(candidate, status) -> None:
+def _mark(candidate: Candidate, status: str) -> None:
     _ensure_unclaimed(candidate)
     candidate.status = status
     candidate.decided_by = Candidate.DECIDED_HUMAN
@@ -65,7 +66,9 @@ def _mark(candidate, status) -> None:
     )
 
 
-def _apply(candidate, decided_by=Candidate.DECIDED_HUMAN):
+def _apply(
+    candidate: Candidate, decided_by: str = Candidate.DECIDED_HUMAN
+) -> Candidate:
     """Make the change of ``candidate`` from its stored verdict and mark it applied.
 
     A refused change raises ``CandidateError`` and leaves the candidate as it was.
@@ -96,7 +99,9 @@ def _apply(candidate, decided_by=Candidate.DECIDED_HUMAN):
     return candidate
 
 
-def _apply_two_phase(task, candidate, decided_by=Candidate.DECIDED_HUMAN):
+def _apply_two_phase(
+    task: Any, candidate: Candidate, decided_by: str = Candidate.DECIDED_HUMAN
+) -> Candidate:
     """Apply a candidate whose change runs outside any transaction (``apply_in_transaction`` False).
 
     Phase 1 claims the candidate under its lock, so the LLM runner and a second reviewer
@@ -157,7 +162,7 @@ def _apply_two_phase(task, candidate, decided_by=Candidate.DECIDED_HUMAN):
     return candidate
 
 
-def apply_candidate(candidate):
+def apply_candidate(candidate: Candidate) -> Candidate:
     """Apply a candidate waiting in review, as the reviewer decided."""
     if not llm_tasks.REGISTRY[candidate.kind].apply_in_transaction:
         # The two-phase path locks and checks the row itself.
@@ -169,7 +174,7 @@ def apply_candidate(candidate):
         return _apply(candidate)
 
 
-def reject_candidate(candidate):
+def reject_candidate(candidate: Candidate) -> Candidate:
     """Reject a candidate waiting in review."""
     with transaction.atomic():
         candidate = _lock(candidate)
@@ -178,7 +183,7 @@ def reject_candidate(candidate):
     return candidate
 
 
-def redecide_candidate(candidate):
+def redecide_candidate(candidate: Candidate) -> Candidate:
     """Run the stored verdict of an LLM decision through the current rules again.
 
     Works on candidates in review or rejected whose decision the LLM made. The verdict
@@ -216,7 +221,7 @@ def redecide_candidate(candidate):
     return _apply(candidate, decided_by=Candidate.DECIDED_LLM)
 
 
-def _undo_novel(entry) -> None:
+def _undo_novel(entry: dict[str, Any]) -> None:
     """Split the sources a novel merge moved back out, as a new novel under its old id."""
     moved = list(
         NovelFromSource.objects.filter(pk__in=entry["moved_source_ids"]).select_related(
@@ -250,7 +255,7 @@ def _undo_novel(entry) -> None:
     )
 
 
-def _undo_entry(entry):
+def _undo_entry(entry: dict[str, Any]) -> dict[str, Any] | None:
     """Reverse one undo entry. Returns the ids it restored (``source_id``, ``target_id``) or None."""
     kind = entry["type"]
     if entry.get("undoable") is False:
@@ -270,12 +275,15 @@ def _undo_entry(entry):
         if tag is None:
             raise CandidateError("The tag no longer exists.")
         Tag.objects.filter(pk=tag.pk).update(is_adult=False)
-        refresh_adult_for_tags([tag.pk])
+        refresh_adult_for_tags([tag.pk])  # type: ignore[no-untyped-call]  # refresh_adult_for_tags is untyped in models (cross-group)
     else:
         raise CandidateError(f"Unknown undo entry type {kind!r}.")
+    return None
 
 
-def _write_back_ids(candidate, entry, restored) -> None:
+def _write_back_ids(
+    candidate: Candidate, entry: dict[str, Any], restored: dict[str, Any] | None
+) -> None:
     """Name the restored rows by their current pks: a tag undo can recreate a merged-away tag
     under a new id, and find its target under a new id when a later undo recreated it."""
     for field in ("source_id", "target_id"):
@@ -290,7 +298,7 @@ def _write_back_ids(candidate, entry, restored) -> None:
             ]
 
 
-def _undo_all(candidate) -> None:
+def _undo_all(candidate: Candidate) -> None:
     # Entries undone before (the candidate was undone, then applied again) are not
     # reversed twice: each reversed entry is stamped.
     now = timezone.now()
@@ -312,7 +320,7 @@ def _undo_all(candidate) -> None:
     )
 
 
-def _ensure_undoable(candidate) -> None:
+def _ensure_undoable(candidate: Candidate) -> None:
     _ensure_status(candidate, Candidate.STATUS_APPLIED)
     _ensure_unclaimed(candidate)
     pending = [entry for entry in candidate.undo if not entry.get("undone_at")]
@@ -328,7 +336,7 @@ def _ensure_undoable(candidate) -> None:
         )
 
 
-def undo_candidate(candidate):
+def undo_candidate(candidate: Candidate) -> Candidate:
     """Reverse every change of an applied candidate, newest first."""
     if llm_tasks.REGISTRY[candidate.kind].apply_in_transaction:
         with transaction.atomic():
@@ -353,7 +361,7 @@ def undo_candidate(candidate):
     return candidate
 
 
-def rejudge_candidate(candidate):
+def rejudge_candidate(candidate: Candidate) -> Candidate:
     """Send a candidate that is not applied back to the LLM queue, with its attempts reset."""
     with transaction.atomic():
         candidate = _lock(candidate)
@@ -361,7 +369,7 @@ def rejudge_candidate(candidate):
     return candidate
 
 
-def _rejudge(candidate) -> None:
+def _rejudge(candidate: Candidate) -> None:
     _ensure_status(
         candidate,
         Candidate.STATUS_PENDING,
