@@ -17,7 +17,7 @@ SITEMAP_PROTOCOL = parsed_site_url.scheme
 SITEMAP_DOMAIN = parsed_site_url.netloc
 
 
-class BaseSitemap(Sitemap[Any]):
+class BaseSitemap(Sitemap):  # type: ignore[type-arg]  # django-stubs declares Sitemap generic; the runtime class is not subscriptable
     limit = 1000  # Limit items per sitemap file
 
     def get_domain(self, site: Any = None) -> str:
