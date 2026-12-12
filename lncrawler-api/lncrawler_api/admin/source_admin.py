@@ -206,11 +206,13 @@ class TagAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(source_count=Count("novels"))
 
+    @admin.display(
+        description="Novel From Source Count",
+        ordering="source_count",
+    )
     def source_count(self, obj):
         return obj.source_count
 
-    source_count.short_description = "Novel From Source Count"
-    source_count.admin_order_field = "source_count"
 
     def changelist_view(self, request, extra_context=None):
         extra_context = extra_context or {}
@@ -364,16 +366,20 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
         # The full save wrote the chapter stats this form loaded back to the row: refresh them.
         refresh_chapter_stats([obj.pk])
 
+    @admin.display(
+        description="Novel"
+    )
     def link_to_novel(self, obj):
         url = reverse("admin:lncrawler_api_novel_change", args=[obj.novel.id])
         return format_html('<a href="{}">{}</a>', url, obj.novel)
 
-    link_to_novel.short_description = "Novel"
 
+    @admin.display(
+        description="Vote Score"
+    )
     def vote_score_display(self, obj):
         return obj.vote_score
 
-    vote_score_display.short_description = "Vote Score"
 
     def delete_model(self, request, obj):
         self._delete_source(obj)
@@ -414,13 +420,15 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
             refresh_novel_adult([novel_id])
             after_source_deleted(novel_id, files=files)
 
+    @admin.display(
+        description="Chapters"
+    )
     def view_chapters_link(self, obj):
         if obj.pk:
             url = f"/admin/lncrawler_api/chapter/?novel_from_source__id__exact={obj.pk}"
             return format_html('<a href="{}" target="_blank">View Chapters ({})</a>', url, obj.chapters_count)
         return "Save first to view chapters"
 
-    view_chapters_link.short_description = "Chapters"
 
 
 @admin.register(Volume)

@@ -32,12 +32,16 @@ class ChatMessageAdmin(admin.ModelAdmin):
     raw_id_fields = ("user", "parent")
     inlines = [ChatReplyInline]
 
+    @admin.display(
+        description="Message"
+    )
     def message_preview(self, obj):
         return truncate(obj.message, 60)
 
-    message_preview.short_description = "Message"
 
+    @admin.display(
+        description="Parent Message"
+    )
     def parent_message(self, obj):
         return parent_link(obj, "admin:lncrawler_api_chatmessage_change", "Top-level message")
 
-    parent_message.short_description = "Parent Message"

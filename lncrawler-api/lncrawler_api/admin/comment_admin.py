@@ -30,21 +30,27 @@ class CommentReplyInline(admin.TabularInline):
     verbose_name_plural = "Replies"
     fk_name = "parent"  # Specify which foreign key to use
 
+    @admin.display(
+        description="Vote Score"
+    )
     def vote_score(self, obj):
         return obj.vote_score
 
+    @admin.display(
+        description="Author"
+    )
     def reply_link(self, obj):
         url = reverse("admin:lncrawler_api_comment_change", args=[obj.id])
         return format_html('<a href="{}">{}</a>', url, obj.author_name)
     
+    @admin.display(
+        description="Message"
+    )
     def message_preview(self, obj):
         url = reverse("admin:lncrawler_api_comment_change", args=[obj.id])
         preview = truncate(obj.message, 50)
         return format_html('<a href="{}">{}</a>', url, preview)
 
-    vote_score.short_description = "Vote Score"
-    reply_link.short_description = "Author"
-    message_preview.short_description = "Message"
 
 
 @admin.register(Comment)
@@ -89,37 +95,50 @@ class CommentAdmin(admin.ModelAdmin):
     )
     inlines = [CommentReplyInline, CommentVoteInline]
 
+    @admin.display(
+        description="Message"
+    )
     def message_preview(self, obj):
         # Truncate long messages for display in the list
         return truncate(obj.message, 50)
 
-    message_preview.short_description = "Message"
 
+    @admin.display(
+        description="Vote Score"
+    )
     def vote_score_display(self, obj):
         return obj.vote_score
 
-    vote_score_display.short_description = "Vote Score"
 
     def get_queryset(self, request):
         # Count replies in the list query instead of one query per row.
         return super().get_queryset(request).annotate(reply_total=Count("replies"))
 
+    @admin.display(
+        description="Replies",
+        ordering="reply_total",
+    )
     def reply_count(self, obj):
         return obj.reply_total
 
-    reply_count.short_description = "Replies"
-    reply_count.admin_order_field = "reply_total"
 
+    @admin.display(
+        description="Target"
+    )
     def target_display(self, obj):
         return comment_target(obj)
 
-    target_display.short_description = "Target"
 
+    @admin.display(
+        description="Parent Comment"
+    )
     def parent_comment(self, obj):
         return parent_link(obj, "admin:lncrawler_api_comment_change", "Top-level comment")
 
-    parent_comment.short_description = "Parent Comment"
 
+    @admin.display(
+        description="Target"
+    )
     def target_link(self, obj):
         if obj.novel:
             url = reverse("admin:lncrawler_api_novel_change", args=[obj.novel.id])
@@ -129,7 +148,6 @@ class CommentAdmin(admin.ModelAdmin):
             return format_html('<a href="{}">{}</a>', url, obj.chapter.display_title)
         return "Unknown"
 
-    target_link.short_description = "Target"
 
 
 @admin.register(CommentVote)
@@ -140,14 +158,18 @@ class CommentVoteAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at", "comment_link")
     raw_id_fields = ("comment",)
 
+    @admin.display(
+        description="Comment"
+    )
     def comment_preview(self, obj):
         preview = truncate(obj.comment.message, 30)
         return f"{obj.comment.author_name}: {preview}"
 
-    comment_preview.short_description = "Comment"
 
+    @admin.display(
+        description="Comment"
+    )
     def comment_link(self, obj):
         url = reverse("admin:lncrawler_api_comment_change", args=[obj.comment.id])
         return format_html('<a href="{}">{}</a>', url, f"Comment by {obj.comment.author_name}")
 
-    comment_link.short_description = "Comment"

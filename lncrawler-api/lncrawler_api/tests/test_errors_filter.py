@@ -50,7 +50,7 @@ class BotUserAgentTests(SimpleTestCase):
             reverse("report_error"),
             json.dumps({"message": "boom"}),
             content_type="application/json",
-            HTTP_USER_AGENT=user_agent,
+            headers={"user-agent": user_agent}
         )
 
     def test_crawler_user_agents_are_ignored(self):
@@ -76,7 +76,6 @@ class BotUserAgentTests(SimpleTestCase):
             reverse("report_error"),
             json.dumps({"message": "boom"}),
             content_type="application/json",
-            HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
-            HTTP_X_RENDER_SEO="1",
+            headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "x-render-seo": "1"}
         )
         self.assertEqual(response.json(), {"detail": "ignored"})

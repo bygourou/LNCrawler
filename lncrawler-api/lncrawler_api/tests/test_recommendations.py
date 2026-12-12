@@ -93,7 +93,7 @@ class ChapterViewBotSplitTests(TestCase):
     def test_googlebot_chapter_read_is_recorded_as_bot(self):
         response = self.client.get(
             self.url,
-            HTTP_USER_AGENT="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            headers={"user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"}
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -104,7 +104,7 @@ class ChapterViewBotSplitTests(TestCase):
     def test_browser_chapter_read_is_recorded_as_user(self):
         response = self.client.get(
             self.url,
-            HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+            headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"}
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(

@@ -17,24 +17,32 @@ class UserCommentInline(admin.TabularInline):
     max_num = 20
     ordering = ("-created_at",)
 
+    @admin.display(
+        description="Edit"
+    )
     def admin_link(self, obj):
         if obj.pk:
             url = f"/admin/lncrawler_api/comment/{obj.pk}/change/"
             return format_html('<a href="{}">{}</a>', url, f"Comment #{obj.pk}")
         return ""
-    admin_link.short_description = "Edit"
 
+    @admin.display(
+        description="Target"
+    )
     def target_display(self, obj):
         return comment_target(obj)
-    target_display.short_description = "Target"
 
+    @admin.display(
+        description="Message"
+    )
     def message_preview(self, obj):
         return truncate(obj.message, 30)
-    message_preview.short_description = "Message"
 
+    @admin.display(
+        description="Vote Score"
+    )
     def vote_score(self, obj):
         return obj.vote_score
-    vote_score.short_description = "Vote Score"
 
 
 # Inline for showing user reviews
@@ -47,19 +55,24 @@ class UserReviewInline(admin.TabularInline):
     max_num = 5
     ordering = ("-created_at",)
 
+    @admin.display(
+        description="Edit"
+    )
     def admin_link(self, obj):
         if obj.pk:
             url = f"/admin/lncrawler_api/review/{obj.pk}/change/"
             return format_html('<a href="{}">{}</a>', url, f"Review #{obj.pk}")
         return ""
-    admin_link.short_description = "Edit"
 
+    @admin.display(
+        description="Content"
+    )
     def content_preview(self, obj):
         return truncate(obj.content, 50)
-    content_preview.short_description = "Content"
 
 
 # Extend the default User admin
+@admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
     inlines = UserAdmin.inlines + (
         UserCommentInline,
@@ -68,7 +81,6 @@ class CustomUserAdmin(UserAdmin):
 
 
 # Unregister the default User admin and register our custom one
-admin.site.register(CustomUser, CustomUserAdmin)
 
 
 @admin.register(Friendship)

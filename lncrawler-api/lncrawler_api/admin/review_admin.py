@@ -11,14 +11,18 @@ class ReviewAdmin(admin.ModelAdmin):
     readonly_fields = ("id", "created_at", "updated_at", "reaction_count_display")
     raw_id_fields = ("novel", "user")
 
+    @admin.display(
+        description="Rating"
+    )
     def rating_display(self, obj):
         return "★" * obj.rating
 
+    @admin.display(
+        description="Reactions"
+    )
     def reaction_count_display(self, obj):
         return obj.get_reaction_count
 
-    rating_display.short_description = "Rating"
-    reaction_count_display.short_description = "Reactions"
 
     fieldsets = (
         (
@@ -37,14 +41,18 @@ class ReviewReactionAdmin(admin.ModelAdmin):
     readonly_fields = ("id", "created_at")
     raw_id_fields = ("review", "user")
 
+    @admin.display(
+        description="Reaction"
+    )
     def reaction_display(self, obj):
         return obj.get_reaction_display()
 
+    @admin.display(
+        description="User/IP"
+    )
     def user_or_ip(self, obj):
         return obj.user.username if obj.user else f"Anonymous ({obj.ip_address})"
 
-    reaction_display.short_description = "Reaction"
-    user_or_ip.short_description = "User/IP"
 
     fieldsets = (
         (

@@ -15,6 +15,6 @@ def is_bot_request(request):
     """
     True when nginx flagged the request as a known crawler, or its User-Agent looks like a bot
     """
-    if request.META.get("HTTP_X_RENDER_SEO") == "1":
+    if request.headers.get("x-render-seo") == "1":
         return True
-    return bool(_GENERIC_BOT_UA.search(request.META.get("HTTP_USER_AGENT", "")))
+    return bool(_GENERIC_BOT_UA.search(request.headers.get("user-agent", "")))

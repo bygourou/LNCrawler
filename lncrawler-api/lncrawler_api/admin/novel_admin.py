@@ -54,16 +54,20 @@ class NovelFromSourceInline(admin.TabularInline):
     show_change_link = True
     can_delete = False
 
+    @admin.display(
+        description="Title"
+    )
     def link_to_source(self, obj):
         url = reverse("admin:lncrawler_api_novelfromsource_change", args=[obj.id])
         return format_html('<a href="{}">{}</a>', url, obj.title)
 
-    link_to_source.short_description = "Title"
 
+    @admin.display(
+        description="Source"
+    )
     def source_name(self, obj):
         return obj.external_source.source_name
 
-    source_name.short_description = "Source"
 
 
 # Inline for showing comments in Novel admin
@@ -76,13 +80,17 @@ class NovelCommentInline(admin.TabularInline):
     max_num = 50  # Limit displayed comments
     ordering = ("-created_at",)
 
+    @admin.display(
+        description="Message"
+    )
     def message_preview(self, obj):
         return truncate(obj.message, 30)
-    message_preview.short_description = "Message"
 
+    @admin.display(
+        description="Vote Score"
+    )
     def vote_score(self, obj):
         return obj.vote_score
-    vote_score.short_description = "Vote Score"
 
 
 # Inline for showing reviews in Novel admin
@@ -95,9 +103,11 @@ class NovelReviewInline(admin.TabularInline):
     max_num = 20  # Limit displayed reviews
     ordering = ("-created_at",)
 
+    @admin.display(
+        description="Content"
+    )
     def content_preview(self, obj):
         return truncate(obj.content, 50)
-    content_preview.short_description = "Content"
 
 
 class MergeNovelForm(forms.Form):
@@ -457,6 +467,9 @@ class NovelAdmin(admin.ModelAdmin):
             reverse("admin:lncrawler_api_novel_change", args=[destination.pk])
         )
 
+    @admin.display(
+        description="Views"
+    )
     def view_count_display(self, obj):
         # The total stays the total_views projection users see; only the bot
         # share comes from the buckets.
@@ -466,7 +479,6 @@ class NovelAdmin(admin.ModelAdmin):
         )['bots'] or 0
         return f"{total - bots:,} users · {bots:,} bots"
 
-    view_count_display.short_description = "Views"
 
 
 @admin.register(NovelRating)

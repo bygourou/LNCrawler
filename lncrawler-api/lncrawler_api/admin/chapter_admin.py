@@ -17,13 +17,17 @@ class ChapterCommentInline(admin.TabularInline):
     max_num = 50  # Limit displayed comments
     ordering = ("-created_at",)
 
+    @admin.display(
+        description="Message"
+    )
     def message_preview(self, obj):
         return truncate(obj.message, 30)
-    message_preview.short_description = "Message"
 
+    @admin.display(
+        description="Vote Score"
+    )
     def vote_score(self, obj):
         return obj.vote_score
-    vote_score.short_description = "Vote Score"
 
 
 @admin.register(Chapter)
@@ -47,6 +51,9 @@ class ChapterAdmin(admin.ModelAdmin):
     ordering = ("-id",)
     list_select_related = ("novel_from_source",)
 
+    @admin.display(
+        description="Novel From Source"
+    )
     def link_to_novel_source(self, obj):
         url = reverse(
             "admin:lncrawler_api_novelfromsource_change",
@@ -54,11 +61,12 @@ class ChapterAdmin(admin.ModelAdmin):
         )
         return format_html('<a href="{}">{}</a>', url, obj.novel_from_source.title)
 
-    link_to_novel_source.short_description = "Novel From Source"
 
+    @admin.display(
+        description="Comments"
+    )
     def comment_count(self, obj):
         return obj.comments.count()
-    comment_count.short_description = "Comments"
 
     # The chapter stats live on the source row: refresh every source a chapter
     # leaves or joins (ModelAdmin has no hook for this, so these wrap the save/delete).

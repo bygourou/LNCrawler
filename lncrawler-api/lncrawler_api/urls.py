@@ -122,7 +122,7 @@ urlpatterns = [
     # Server-rendered pages for crawlers/social scrapers. Reached through an
     # internal nginx rewrite of the public content URLs (see nginx-proxy).
     # Trailing slash is optional so APPEND_SLASH never leaks the internal prefix.
-    re_path(r'^seo/$', seo_views.seo_home, name='seo_home'),
+    path('seo/', seo_views.seo_home, name='seo_home'),
     re_path(r'^seo/novels/(?P<novel_slug>[-\w]+)/?$', seo_views.seo_novel, name='seo_novel'),
     re_path(r'^seo/novels/(?P<novel_slug>[-\w]+)/(?P<source_slug>[-\w]+)/?$', seo_views.seo_source, name='seo_source'),
     re_path(r'^seo/novels/(?P<novel_slug>[-\w]+)/(?P<source_slug>[-\w]+)/chapterlist/?$', seo_views.seo_chapterlist, name='seo_chapterlist'),

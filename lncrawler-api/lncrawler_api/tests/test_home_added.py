@@ -58,7 +58,7 @@ class DownloadViewAuthTests(TestCase):
             reverse(name),
             data=json.dumps(payload),
             content_type="application/json",
-            HTTP_AUTHORIZATION=f"Token {self.token.key}",
+            headers={"authorization": f"Token {self.token.key}"}
         )
 
     def test_start_search_attributes_token_user(self):
@@ -91,7 +91,7 @@ class DownloadViewAuthTests(TestCase):
             reverse("start_download", args=[job.id]),
             data=json.dumps({"novel_index": 0, "source_index": 0}),
             content_type="application/json",
-            HTTP_AUTHORIZATION=f"Token {self.token.key}",
+            headers={"authorization": f"Token {self.token.key}"}
         )
         self.assertEqual(response.status_code, 200, response.content)
         job.refresh_from_db()
@@ -106,7 +106,7 @@ class DownloadViewAuthTests(TestCase):
             reverse("start_download", args=[job.id]),
             data=json.dumps({"novel_index": 0, "source_index": 0}),
             content_type="application/json",
-            HTTP_AUTHORIZATION=f"Token {self.token.key}",
+            headers={"authorization": f"Token {self.token.key}"}
         )
         self.assertEqual(response.status_code, 200, response.content)
         job.refresh_from_db()
@@ -127,7 +127,7 @@ class DownloadViewAuthTests(TestCase):
             reverse("start_search"),
             data=json.dumps({"query": "some query"}),
             content_type="application/json",
-            HTTP_AUTHORIZATION="Token not-a-real-token",
+            headers={"authorization": "Token not-a-real-token"}
         )
         self.assertEqual(response.status_code, 200, response.content)
         job = Job.objects.get(id=response.json()["job_id"])
