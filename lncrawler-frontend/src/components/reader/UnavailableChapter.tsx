@@ -38,7 +38,7 @@ const UnavailableChapter: React.FC<UnavailableChapterProps> = ({
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
           {t('reader.unavailableMessage')}
         </Typography>
-        <Stack spacing={1.5} alignItems="stretch" sx={{ maxWidth: 320, mx: 'auto' }}>
+        <Stack spacing={1.5} sx={{ alignItems: 'stretch', maxWidth: 320, mx: 'auto' }}>
           {onNextAvailable && info.next_chapter != null && (
             <Button
               variant="contained"

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Box } from '@mui/material';
-import { Theme, useTheme } from '@mui/material/styles';
+import { Theme, useTheme, type SxProps } from '@mui/material/styles';
 import { renderReviewMarkdown } from './renderReviewMarkdown';
 
 interface ReviewContentProps {
@@ -9,7 +9,7 @@ interface ReviewContentProps {
 }
 
 // Read-only review typography (ported from the MDXEditor contenteditable styles).
-const createReviewContentStyles = (theme: Theme) => ({
+const createReviewContentStyles = (theme: Theme): SxProps<Theme> => ({
   fontFamily: theme.typography.fontFamily,
   color: theme.palette.text.primary,
   fontSize: theme.typography.body2.fontSize,

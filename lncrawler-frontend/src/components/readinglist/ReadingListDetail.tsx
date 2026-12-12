@@ -678,7 +678,7 @@ const ReadingListDetail = () => {
                 <ListItem
                   key={collaborator.id}
                   secondaryAction={
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                       <Select
                         size="small"
                         value={collaborator.role}
