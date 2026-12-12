@@ -15,6 +15,8 @@ Every step is safe to re-run, and a second run reports zeros: the window may be 
 a freeze at any point.
 """
 
+from typing import Any
+
 from django.core.management.base import BaseCommand
 
 from ...models import Job
@@ -26,7 +28,7 @@ from ...services.source_registry import (
 from ...utils.lncrawler_paths import job_host
 
 
-def backfill_job_hosts():
+def backfill_job_hosts() -> int:
     """Fill ``Job.host`` on queued and running download jobs; returns how many rows changed.
 
     Only a download job fetches from a site: a search or epub job stays NULL even
@@ -41,8 +43,10 @@ def backfill_job_hosts():
         .exclude(target_url="")
     )
 
-    by_host = {}
+    by_host: dict[str, list[str]] = {}
     for url in pending.values_list("target_url", flat=True).distinct().iterator():
+        if not url:
+            continue
         host = job_host(url)
         if host:
             by_host.setdefault(host, []).append(url)
@@ -59,7 +63,7 @@ class Command(BaseCommand):
         "from the registry, Job.host on queued and running download jobs. Idempotent."
     )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         registry = load_registry()
         if registry is None:
             self.stdout.write(

@@ -13,8 +13,9 @@ Nothing else removes them once they expire, so this command does it:
 import logging
 import os
 import time
+from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 
 from ...models import NovelFromSource
 from ...models.source_helpers import resolve_output_path
@@ -25,31 +26,32 @@ logger = logging.getLogger(__name__)
 STALE_PARTIAL_AGE = 3600  # seconds
 
 
-def _human(size) -> str | None:
+def _human(size: float) -> str:
     for unit in ("B", "KB", "MB", "GB"):
         if size < 1024 or unit == "GB":
             return f"{size:.1f} {unit}"
         size /= 1024
+    return f"{size:.1f} GB"  # unreachable: the GB iteration always returns
 
 
 class Command(BaseCommand):
     help = "Delete expired EPUB cache files, stale temp files and unused locks."
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Report what would be deleted without deleting anything.",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         dry_run = options["dry_run"]
         now = time.time()
         max_age = MAX_CACHE_AGE.total_seconds()
 
-        self.count = 0
-        self.bytes = 0
-        self.dry_run = dry_run
+        self.count: int = 0
+        self.bytes: int = 0
+        self.dry_run: bool = dry_run
 
         # Visit only each source's epub_cache folder; walking the whole library
         # would stat every chapter file of every novel.
@@ -61,6 +63,8 @@ class Command(BaseCommand):
             .iterator()
         )
         for novel_path, source_folder in source_paths:
+            if not novel_path or not source_folder:
+                continue
             source_path = os.path.join(novel_path, source_folder)
             cache_dir = os.path.join(resolve_output_path(source_path), CACHE_DIRNAME)
             try:
@@ -79,7 +83,7 @@ class Command(BaseCommand):
             f"{verb} {self.count} EPUB cache file(s), freeing {_human(self.bytes)}."
         )
 
-    def _prune_file(self, path, name, now, max_age) -> None:
+    def _prune_file(self, path: str, name: str, now: float, max_age: float) -> None:
         age = now - os.path.getmtime(path)
 
         if name.endswith(".epub"):
@@ -95,7 +99,7 @@ class Command(BaseCommand):
         if expired:
             self._remove(path, os.path.getsize(path))
 
-    def _remove(self, path, size) -> None:
+    def _remove(self, path: str, size: int) -> None:
         if not self.dry_run:
             os.remove(path)
         self.count += 1

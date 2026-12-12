@@ -7,19 +7,20 @@ finish as search_completed) once they are old enough. Jobs still referenced by a
 """
 
 from datetime import timedelta
+from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 from django.utils import timezone
 
 
 class Command(BaseCommand):
     help = "Delete finished Job rows older than the retention window."
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--days", type=int, default=30)
         parser.add_argument("--dry-run", action="store_true")
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         from django.db.models import Q
 
         from ...models import HarvestCandidate, Job

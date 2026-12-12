@@ -8,6 +8,8 @@ Fails open: a registry that cannot be read leaves every row as it is and only wa
 the alternative a broken registry would produce is a site-wide disable.
 """
 
+from typing import Any
+
 from django.core.management.base import BaseCommand
 
 from ...services.source_registry import load_registry, sync_disabled_statuses
@@ -19,7 +21,7 @@ class Command(BaseCommand):
         "clear it once the crawler is enabled again. Idempotent."
     )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         registry = load_registry()
         if registry is None:
             self.stdout.write(

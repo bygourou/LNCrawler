@@ -6,7 +6,9 @@ the same sync by hand, e.g. to drain a backlog with ``--limit``. ``--dry-run`` l
 canonical changes, renames and collisions without changing anything (it does not apply ``--limit``).
 """
 
-from django.core.management.base import BaseCommand, CommandError
+from typing import Any
+
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from ...services.novel_naming import DEFAULT_RENAME_LIMIT, sync_novel_naming
 
@@ -14,7 +16,7 @@ from ...services.novel_naming import DEFAULT_RENAME_LIMIT, sync_novel_naming
 class Command(BaseCommand):
     help = "Apply the canonical source of each novel: recompute it, then rename the folders that no longer match."
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--dry-run",
             action="store_true",
@@ -27,7 +29,7 @@ class Command(BaseCommand):
             help=f"Folder renames attempted in this run (default {DEFAULT_RENAME_LIMIT}). Ignored by --dry-run.",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         if options["limit"] < 1:
             raise CommandError("--limit must be at least 1")
         sync_novel_naming(

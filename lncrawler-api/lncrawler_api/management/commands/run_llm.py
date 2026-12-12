@@ -1,4 +1,6 @@
-from django.core.management.base import BaseCommand
+from typing import Any
+
+from django.core.management.base import BaseCommand, CommandParser
 
 from ...models import Candidate
 from ...services import llm_service, llm_tasks
@@ -10,7 +12,7 @@ class Command(BaseCommand):
         "Without a task, every task takes turns."
     )
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("task", nargs="?", choices=sorted(llm_tasks.REGISTRY))
         parser.add_argument(
             "--limit",
@@ -25,7 +27,7 @@ class Command(BaseCommand):
             help="Only report the pending candidates; make no LLM call.",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         task_name = options["task"]
         names = [task_name] if task_name else sorted(llm_tasks.REGISTRY)
 

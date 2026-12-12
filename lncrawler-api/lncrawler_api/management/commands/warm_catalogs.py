@@ -10,20 +10,21 @@ Usage:
 """
 
 import logging
+from typing import Any
 from urllib.parse import urlparse
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 logger = logging.getLogger("lncrawler_api")
 
 
-def _load_warmable_crawlers(source_filter):
+def _load_warmable_crawlers(source_filter: str | None) -> list[Any]:
     from ...services.downloader_service import _load_app
 
     _load_app()
     from lncrawl.core.sources import load_sources
 
-    selected = []
+    selected: list[Any] = []
     for cls in load_sources():
         if cls.is_disabled or cls.disable_reason:
             continue
@@ -35,7 +36,7 @@ def _load_warmable_crawlers(source_filter):
     return selected
 
 
-def _matches(cls, name):
+def _matches(cls: Any, name: str) -> bool:
     name = name.lower()
     if cls.source_name.lower() == name:
         return True
@@ -44,16 +45,16 @@ def _matches(cls, name):
 
 class Command(BaseCommand):
     help = "Build or refresh the catalog caches of sources that define warm_catalog()."
-    requires_system_checks = []
+    requires_system_checks = ()
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--source",
             default=None,
             help="Only warm this source (source name or hostname)",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         crawlers = _load_warmable_crawlers(options["source"])
         if not crawlers:
             self.stdout.write("No source to warm")
@@ -80,8 +81,8 @@ class Command(BaseCommand):
                 if crawler is not None:
                     try:
                         crawler.close()
-                    except Exception:
-                        pass
+                    except Exception as close_error:  # noqa: BLE001 -- a close failure must not mask the warm result
+                        logger.debug("Could not close %s: %s", name, close_error)
 
         total = len(crawlers)
         if failed == total and total > 0:
