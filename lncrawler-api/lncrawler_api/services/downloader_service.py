@@ -557,7 +557,7 @@ class DownloaderService:
                     "chapters": len(app.crawler.chapters),
                     "url": app.crawler.novel_url,
                 }
-                job.save_fenced(["selected_novel", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
+                job.save_fenced(["selected_novel", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
 
                 # Set custom output path. An existing source keeps writing to
                 # the folder it already lives in (important after a merge, so
