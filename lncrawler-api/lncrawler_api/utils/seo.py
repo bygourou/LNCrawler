@@ -64,17 +64,17 @@ _BODY_CLEANER = Cleaner(
 )
 
 
-def _clean_text(value, limit=300):
+def _clean_text(value: str | None, limit: int = 300) -> str:
     text = " ".join(strip_html(value).split())
     if len(text) > limit:
         text = text[: limit - 1].rstrip() + "…"
     return text
 
 
-def _sanitize_body(body, images_path):
+def _sanitize_body(body: str | None, images_path: str | None) -> str:
     # Bodies store relative `images/<file>`; the SPA rewrites these too. Then
     # clean the untrusted HTML before it is rendered with |safe.
     body = body or ""
     if images_path:
         body = body.replace('src="images/', f'src="{images_path}/')
-    return _BODY_CLEANER.clean_html(body)
+    return str(_BODY_CLEANER.clean_html(body))

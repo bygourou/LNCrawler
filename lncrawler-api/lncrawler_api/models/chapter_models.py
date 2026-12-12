@@ -141,8 +141,11 @@ class Chapter(models.Model):
     @property
     def body(self) -> Any:
         """Read the chapter body from the file (or the ``json.7z`` member) it names."""
+        absolute_path = self.novel_from_source.absolute_source_path
+        if not absolute_path:
+            return None
         parsed_chapter = chapter_utils.get_chapter(
-            self.novel_from_source.absolute_source_path,
+            absolute_path,
             body_path=chapter_access.body_path(self),
         )
         if parsed_chapter:

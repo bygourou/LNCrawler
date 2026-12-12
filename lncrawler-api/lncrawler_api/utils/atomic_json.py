@@ -2,9 +2,10 @@
 
 import json
 import os
+from typing import Any
 
 
-def load_json(path, default):
+def load_json[T](path: str | os.PathLike[str], default: T) -> T:
     """Return the JSON value at ``path``, or ``default`` when the file is missing,
     unreadable, or not the same type as ``default``."""
     try:
@@ -15,7 +16,7 @@ def load_json(path, default):
     return data if isinstance(data, type(default)) else default
 
 
-def write_json_atomic(path, data) -> None:
+def write_json_atomic(path: str | os.PathLike[str], data: Any) -> None:
     """Write ``data`` as JSON through a ``.tmp`` sibling and ``os.replace``, so a
     crash never leaves a half-written file behind."""
     tmp = f"{path}.tmp"

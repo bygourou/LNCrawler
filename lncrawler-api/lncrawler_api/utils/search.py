@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from django.contrib.postgres.search import (
     TrigramSimilarity,
     TrigramStrictWordSimilarity,
@@ -20,27 +22,28 @@ from django.db.models.functions import Coalesce, Least, Round
 from ..models import AlternativeTitle, NovelFromSource
 
 
-def normalize_query(query):
+def normalize_query(query: str) -> str:
     """Fold the query the way search_norm() folds titles (SQL side, so both match)."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT immutable_unaccent(UPPER(%s))", [query])
-        return cursor.fetchone()[0]
+        row = cursor.fetchone()
+        return cast(str, row[0])
 
 
-def _like(text) -> str:
+def _like(text: str) -> str:
     """LIKE pattern matching ``text`` literally: escapes the backslash, % and _ like Django does."""
     escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
 
 
-def _run_ids(branches):
+def _run_ids(branches: list[tuple[str, str]]) -> list[Any]:
     sql = " UNION ".join(select for select, _ in branches)
     with connection.cursor() as cursor:
         cursor.execute(sql, [value for _, value in branches])
         return [row[0] for row in cursor.fetchall()]
 
 
-def matching_novel_ids(nq, query):
+def matching_novel_ids(nq: str, query: str) -> tuple[list[Any], list[Any]]:
     """Return ``(title_ids, synopsis_ids)``: novels whose title (source or alternative) matches,
     and novels whose synopsis matches. Two queries, so the caller can rank title hits separately
     (the view's Case limits the rank work to them).
@@ -54,9 +57,9 @@ def matching_novel_ids(nq, query):
     # Substring (LIKE), whole-title typo (%), in-title typo (%>). Only LIKE takes the escaped pattern.
     operators = (("LIKE %s", _like(nq)), ("%% %s", nq), ("%%> %s", nq))
     title_selects = (
-        f"SELECT novel_id FROM {source_table} WHERE search_title",
+        f"SELECT novel_id FROM {source_table} WHERE search_title",  # noqa: S608 -- table name from model _meta; values are bound parameters
         (
-            f"SELECT s.novel_id FROM {alt_table} a"
+            f"SELECT s.novel_id FROM {alt_table} a"  # noqa: S608 -- table names from model _meta; values are bound parameters
             f" JOIN {link_table} m ON m.alternativetitle_id = a.id"
             f" JOIN {source_table} s ON s.id = m.novelfromsource_id WHERE a.search_name"
         ),
@@ -66,14 +69,14 @@ def matching_novel_ids(nq, query):
     ]
     synopsis_branches = [
         (
-            f"SELECT novel_id FROM {source_table} WHERE UPPER(synopsis) LIKE %s",
+            f"SELECT novel_id FROM {source_table} WHERE UPPER(synopsis) LIKE %s",  # noqa: S608 -- table name from model _meta; value is a bound parameter
             _like(query.upper()),
         )
     ]
     return _run_ids(title_branches), _run_ids(synopsis_branches)
 
 
-def _title_rank(col, nq):
+def _title_rank(col: str, nq: str) -> ExpressionWrapper[Any]:
     """Lower is better: match tier * 10 minus the title closeness rounded to 0.1."""
     tier = Case(
         When(**{col: nq}, then=Value(0)),
@@ -91,7 +94,7 @@ def _title_rank(col, nq):
     return ExpressionWrapper(tier * 10 - Round(score, 1), output_field=FloatField())
 
 
-def title_rank(nq):
+def title_rank(nq: str) -> Least:
     """Best (lowest) rank over the outer novel's source and alternative titles; 40 = no title match."""
     source_best = (
         NovelFromSource.objects.filter(novel=OuterRef("pk"))

@@ -34,17 +34,17 @@ _ORDINAL_SEASON_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\s+(?:season|part)\b
 _TRAILING_NUMBER_RE = re.compile(r"\S\s+" + _NUMBER + r"$")
 
 
-def _words(value):
+def _words(value: str) -> str:
     return " ".join(_NON_WORD_RE.sub(" ", value).split())
 
 
-def normalize_text(value):
+def normalize_text(value: str | None) -> str:
     """Case/accent-fold, drop bracketed suffixes and punctuation."""
     stripped = _PAREN_RE.sub(" ", fold(value))
     return _words(stripped)
 
 
-def edition_markers(title):
+def edition_markers(title: str | None) -> set[str]:
     """Return the edition markers ({"wn", "ln", "raw"}) found in ``title``.
 
     Markers count inside brackets ("Foo (WN)") or as the trailing words
@@ -63,7 +63,7 @@ def edition_markers(title):
     return found
 
 
-def _without_markers(title):
+def _without_markers(title: str | None) -> str:
     """Folded title without brackets and without trailing edition words."""
     folded = _words(_PAREN_RE.sub(" ", fold(title)))
     for marker_spellings in _EDITION_SPELLINGS.values():
@@ -73,7 +73,7 @@ def _without_markers(title):
     return folded
 
 
-def sequel_number(title):
+def sequel_number(title: str | None) -> int | None:
     """Return the sequel/volume number in ``title``, or ``None`` if absent."""
     folded = _without_markers(title)
     match = (
@@ -91,7 +91,7 @@ def sequel_number(title):
 EDITION_LABELS = {"wn": "Web Novel", "ln": "Light Novel", "raw": "Raw"}
 
 
-def edition_label_from_title(title):
+def edition_label_from_title(title: str | None) -> str:
     """The edition label implied by ``title``'s marker, or "" unless exactly one."""
     markers = edition_markers(title)
     if len(markers) == 1:
@@ -99,7 +99,7 @@ def edition_label_from_title(title):
     return ""
 
 
-def normalize_edition(value):
+def normalize_edition(value: str | None) -> str:
     """Canonical comparable key for an edition label.
 
     Known spellings map to "wn", "ln" or "raw" ("Web Novel", "webnovel", "WN"
@@ -112,7 +112,7 @@ def normalize_edition(value):
     return folded
 
 
-def _title_edition_key(title):
+def _title_edition_key(title: str | None) -> str:
     label = edition_label_from_title(title)
     if label:
         return normalize_edition(label)
@@ -122,13 +122,19 @@ def _title_edition_key(title):
     return "+".join(sorted(markers))
 
 
-def effective_edition(title, edition):
+def effective_edition(title: str | None, edition: str | None) -> str:
     """The comparable edition of a source: its explicit edition, else its title's."""
     key = normalize_edition(edition)
     return key or _title_edition_key(title)
 
 
-def same_work(title_a, edition_a, title_b, edition_b, min_ratio=0.8):
+def same_work(
+    title_a: str | None,
+    edition_a: str | None,
+    title_b: str | None,
+    edition_b: str | None,
+    min_ratio: float = 0.8,
+) -> bool:
     """Whether two source rows of one site plausibly name the same work.
 
     Used where two rows of the same site meet: matching editions and sequel
@@ -146,7 +152,7 @@ def same_work(title_a, edition_a, title_b, edition_b, min_ratio=0.8):
     return a == b or SequenceMatcher(None, a, b).ratio() >= min_ratio
 
 
-def _strip_article(value):
+def _strip_article(value: str) -> str:
     # "The Foo" and "Foo" are one work; containment in general is too lenient
     # ("Worm" vs "Worm Redux").
     for article in ("the ", "a ", "an "):

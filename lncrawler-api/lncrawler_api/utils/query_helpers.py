@@ -1,4 +1,14 @@
-from django.db.models import Avg, Count, OuterRef, Prefetch, Q, Subquery, Sum
+from collections.abc import Collection, Iterable
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
+
+from django.contrib.auth.models import AbstractUser, AnonymousUser
+from django.db.models import Avg, Count, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
+
+if TYPE_CHECKING:
+    from auth_app.models import CustomUser
+
+UserLike = AbstractUser | AnonymousUser | None
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import JSONObject
 
@@ -25,14 +35,14 @@ from ..utils.search import matching_novel_ids, normalize_query
 ADULT_ALLOWED_SETTINGS = ("yes", "blur")
 
 
-def adult_allowed(user):
+def adult_allowed(user: UserLike) -> bool:
     """Whether ``user`` may see adult novels. Anonymous visitors never can."""
     if user is None or not getattr(user, "is_authenticated", False):
         return False
     return getattr(user, "show_r18", "no") in ADULT_ALLOWED_SETTINGS
 
 
-def public_novels(queryset):
+def public_novels(queryset: QuerySet[Novel]) -> QuerySet[Novel]:
     """Novels shown to everyone: not DMCA'd and not adult.
 
     Viewer-independent, so the SEO pages and sitemaps use it as is.
@@ -40,12 +50,14 @@ def public_novels(queryset):
     return queryset.filter(is_dmca=False, is_adult=False)
 
 
-def public_sources(queryset):
+def public_sources(queryset: QuerySet[NovelFromSource]) -> QuerySet[NovelFromSource]:
     """Sources whose novel is public (see ``public_novels``)."""
     return queryset.filter(novel__is_dmca=False, novel__is_adult=False)
 
 
-def exclude_adult(queryset, user=None, path=""):
+def exclude_adult[ModelQS: QuerySet[Any, Any]](
+    queryset: ModelQS, user: UserLike = None, path: str = ""
+) -> ModelQS:
     """Drop adult novels, unless the viewer may see them.
 
     ``Novel.is_adult`` is the stored rule (see refresh_novel_adult). ``path``
@@ -57,7 +69,12 @@ def exclude_adult(queryset, user=None, path=""):
     return queryset.filter(**{f"{path}is_adult": False})
 
 
-def most_viewed_novel_ids(user, limit, exclude_ids=(), novels=None):
+def most_viewed_novel_ids(
+    user: UserLike,
+    limit: int,
+    exclude_ids: Collection[UUID] = (),
+    novels: QuerySet[Novel] | None = None,
+) -> list[UUID]:
     """Ids of the most viewed novels ``user`` may see (not DMCA'd, adult ones only when allowed), most viewed
     first (``rank_total_views``, then slug). ``novels`` narrows the candidates, ``exclude_ids`` drops ids."""
     candidates = Novel.objects.all() if novels is None else novels
@@ -70,12 +87,14 @@ def most_viewed_novel_ids(user, limit, exclude_ids=(), novels=None):
     )
 
 
-def language_tier(source, languages=()) -> int:
+def language_tier(source: NovelFromSource, languages: Collection[str] = ()) -> int:
     """0 when ``source`` is in ``languages`` (or no language is asked for), else 1."""
     return 0 if not languages or source.language in languages else 1
 
 
-def source_rank_key(source, languages=()):
+def source_rank_key(
+    source: NovelFromSource, languages: Collection[str] = ()
+) -> tuple[int, int, int, int, str]:
     """Rank a novel's sources the same everywhere: language tier, best vote score, then
     upvotes, then the most chapters with content, then title. Empty chapters
     never make a source look more complete than it reads."""
@@ -88,14 +107,16 @@ def source_rank_key(source, languages=()):
     )
 
 
-def rank_sources(sources, languages=()):
+def rank_sources(
+    sources: Iterable[NovelFromSource], languages: Collection[str] = ()
+) -> NovelFromSource | None:
     """The best of ``sources`` by ``source_rank_key``, or None when there are none."""
     return min(
         sources, key=lambda source: source_rank_key(source, languages), default=None
     )
 
 
-def _chapters_after_current():
+def _chapters_after_current() -> QuerySet[Chapter]:
     """Content chapters after a history row's current chapter, correlated on that row."""
     return Chapter.objects.filter(
         novel_from_source=OuterRef("source_id"),
@@ -104,7 +125,7 @@ def _chapters_after_current():
     )
 
 
-def unread_chapters_subquery():
+def unread_chapters_subquery() -> Subquery:
     """Content chapters after a history row's current chapter, as a
     correlated subquery so listing histories costs one query, not one COUNT
     per row (see ``ReadingHistorySerializer.get_unread_chapters``)."""
@@ -128,7 +149,7 @@ CHAPTER_CARD_COLUMNS = (
 )
 
 
-def next_chapter_subquery():
+def next_chapter_subquery() -> Subquery:
     """The content chapter after a history row's current chapter, as one JSON object of the card columns.
     Correlated, so listing histories costs no per-row Chapter query (see
     ``ReadingHistorySerializer.get_resume``). The latest chapter is not here: it is the source's
@@ -138,7 +159,9 @@ def next_chapter_subquery():
     return Subquery(chapters.annotate(card=card).values("card")[:1])
 
 
-def annotate_reading_history(queryset):
+def annotate_reading_history(
+    queryset: QuerySet[ReadingHistory],
+) -> QuerySet[ReadingHistory]:
     """Annotate the history rows ``ReadingHistorySerializer`` reads, so a list of histories resolves its
     unread count and its resume chapter in one query each."""
     return queryset.annotate(
@@ -147,7 +170,7 @@ def annotate_reading_history(queryset):
     )
 
 
-def sources_total_views_subquery(languages=None):
+def sources_total_views_subquery(languages: Collection[str] | None = None) -> Subquery:
     """Sum ``total_views`` over a novel's sources as a correlated subquery.
 
     Aggregating the ``sources`` relation directly duplicates each source row
@@ -163,7 +186,7 @@ def sources_total_views_subquery(languages=None):
     )
 
 
-def weekly_views_subquery(languages=None):
+def weekly_views_subquery(languages: Collection[str] | None = None) -> Subquery:
     """Sum the rolling-window daily views over a novel's sources.
 
     Same join-inflation guard as ``sources_total_views_subquery``; optionally
@@ -181,7 +204,7 @@ def weekly_views_subquery(languages=None):
     )
 
 
-def avg_rating_subquery():
+def avg_rating_subquery() -> Subquery:
     """Mean star rating as a correlated subquery (NULL when unrated)."""
     return Subquery(
         NovelRating.objects.filter(novel=OuterRef("pk"))
@@ -191,7 +214,7 @@ def avg_rating_subquery():
     )
 
 
-def rating_count_subquery():
+def rating_count_subquery() -> Subquery:
     """Number of star ratings as a correlated subquery."""
     return Subquery(
         NovelRating.objects.filter(novel=OuterRef("pk"))
@@ -205,7 +228,9 @@ def rating_count_subquery():
 SOURCE_PROFILES = ("card", "library", "preview", "summary", "detail")
 
 
-def sources_queryset(profile="card", ip=None, user=None):
+def sources_queryset(
+    profile: str = "card", ip: str | None = None, user: CustomUser | None = None
+) -> QuerySet[NovelFromSource]:
     """Sources with what the source serializer's ``profile`` reads (see
     ``NovelSourceSerializer.field_profiles``). Every profile joins the parent
     novel and the stored latest available chapter.
@@ -224,7 +249,7 @@ def sources_queryset(profile="card", ip=None, user=None):
     detailed = profile == "detail"
     associations = profile in ("card", "detail")
     if not associations:
-        prefetch = []
+        prefetch: list[Any] = []
     else:
         # The tag payloads read only the name and is_adult; the embedding vector is never serialized, so it is
         # left out of the tag rows.
@@ -286,7 +311,7 @@ def sources_queryset(profile="card", ip=None, user=None):
 #   counters:  the card aggregates (rating average and count, total and weekly views), annotated in SQL
 #   bookmarks: the viewer's own bookmark rows, when a user is given
 #   history:   the ReadingHistorySerializer profile of the viewer's progress rows, when a user is given
-NOVEL_PREFETCH_PROFILES = {
+NOVEL_PREFETCH_PROFILES: dict[str, dict[str, Any]] = {
     # Cards on home, search and lists: authors/tags, counters, the viewer's bookmark and progress.
     "card": {
         "sources": "card",
@@ -319,7 +344,9 @@ NOVEL_PREFETCH_PROFILES = {
 }
 
 
-def reading_history_queryset(user, history_profile):
+def reading_history_queryset(
+    user: CustomUser, history_profile: str
+) -> QuerySet[ReadingHistory]:
     """The viewer's history rows, shaped for ``ReadingHistorySerializer``'s ``history_profile``: 'detail'
     adds the novel. Both carry the source's name and latest chapter and the resume and unread counts."""
     histories = ReadingHistory.objects.filter(user=user).select_related(
@@ -332,7 +359,13 @@ def reading_history_queryset(user, history_profile):
     return annotate_reading_history(histories)
 
 
-def novel_queryset(queryset=None, user=None, profile="card", ip=None, languages=None):
+def novel_queryset(
+    queryset: QuerySet[Novel] | None = None,
+    user: CustomUser | None = None,
+    profile: str = "card",
+    ip: str | None = None,
+    languages: Collection[str] | None = None,
+) -> QuerySet[Novel]:
     """The novels ``NovelSerializer(profile=...)`` renders, with everything the profile reads resolved up front:
     the card counters as SQL annotations, and the relations of
     ``NOVEL_PREFETCH_PROFILES[profile]`` prefetched. Pass the request user so bookmark and progress lookups are
@@ -352,7 +385,7 @@ def novel_queryset(queryset=None, user=None, profile="card", ip=None, languages=
             card_total_views=sources_total_views_subquery(languages),
             card_weekly_views=weekly_views_subquery(languages),
         )
-    prefetches = [
+    prefetches: list[Any] = [
         Prefetch(
             "sources", queryset=sources_queryset(flags["sources"], ip=ip, user=user)
         )
@@ -377,7 +410,9 @@ def novel_queryset(queryset=None, user=None, profile="card", ip=None, languages=
     return queryset.prefetch_related(*prefetches)
 
 
-def reading_lists_queryset(user=None, full=True):
+def reading_lists_queryset(
+    user: CustomUser | None = None, full: bool = True
+) -> QuerySet[ReadingList]:
     """
     Reading lists with their relations prefetched so serializing a page does
     not issue per-list queries (owner, collaborators, items and their novels).
@@ -405,7 +440,7 @@ def reading_lists_queryset(user=None, full=True):
     )
 
 
-def _canonical_tag_names(names):
+def _canonical_tag_names(names: Iterable[str]) -> list[str]:
     """Map requested tag names onto the canonical tag names they now resolve to.
 
     Old URLs can carry a merged-away or case/plural variant; the alias or key
@@ -418,7 +453,7 @@ def _canonical_tag_names(names):
     return canonical
 
 
-def _author_ids(names):
+def _author_ids(names: Iterable[str]) -> set[int]:
     """Ids of every author a requested name stands for.
 
     Matches the exact name, the normalized key, and merged-away aliases. Several
@@ -429,7 +464,7 @@ def _author_ids(names):
     if not names:
         return set()
     keys = {normalize_author(name) for name in names}
-    ids = set(
+    ids: set[int] = set(
         Author.objects.filter(Q(name__in=names) | Q(normalized__in=keys)).values_list(
             "pk", flat=True
         )
@@ -442,7 +477,7 @@ def _author_ids(names):
     return ids
 
 
-def text_match_ids(query):
+def text_match_ids(query: str) -> tuple[str, list[Any], list[Any]]:
     """Ids of the novels a text query matches (title, alias or synopsis), with the title-only ids.
 
     Returns ``(normalized query, title_ids, all_ids)``. Authors are not searched.
@@ -454,14 +489,21 @@ def text_match_ids(query):
     return nq, title_ids, list(set(title_ids) | set(synopsis_ids))
 
 
-def filter_novel_ids(queryset, ids, path=""):
+def filter_novel_ids[ModelQS: QuerySet[Any, Any]](
+    queryset: ModelQS, ids: Iterable[Any], path: str = ""
+) -> ModelQS:
     """Keep the rows whose novel is one of ``ids``. ``path`` reaches the novel from the model."""
     return queryset.filter(
-        **{f"{path}id__in": RawSQL("SELECT unnest(%s::uuid[])", [ids])}
+        **{f"{path}id__in": RawSQL("SELECT unnest(%s::uuid[])", [list(ids)])}
     )
 
 
-def filter_tags(queryset, tags=(), exclude_tags=(), path=""):
+def filter_tags[ModelQS: QuerySet[Any, Any]](
+    queryset: ModelQS,
+    tags: Collection[str] = (),
+    exclude_tags: Collection[str] = (),
+    path: str = "",
+) -> ModelQS:
     """Novels with any of ``tags`` and none of ``exclude_tags``. ``path`` reaches the novel from the model."""
     if tags:
         queryset = queryset.filter(
@@ -474,7 +516,9 @@ def filter_tags(queryset, tags=(), exclude_tags=(), path=""):
     return queryset
 
 
-def filter_authors(queryset, authors, path=""):
+def filter_authors[ModelQS: QuerySet[Any, Any]](
+    queryset: ModelQS, authors: Collection[str], path: str = ""
+) -> ModelQS:
     """Novels written by any of ``authors`` (names, see ``_author_ids``). ``path`` reaches the novel from the model."""
     if authors:
         queryset = queryset.filter(
@@ -483,7 +527,9 @@ def filter_authors(queryset, authors, path=""):
     return queryset
 
 
-def filter_genres(queryset, genres=(), path=""):
+def filter_genres[ModelQS: QuerySet[Any, Any]](
+    queryset: ModelQS, genres: Collection[str] = (), path: str = ""
+) -> ModelQS:
     """Novels with every one of ``genres`` (tag names, aliases included, via ``Tag.find``).
 
     ``path`` reaches the novel from the model. Any tag name resolves (aliases via

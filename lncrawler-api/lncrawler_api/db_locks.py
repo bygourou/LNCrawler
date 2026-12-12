@@ -4,8 +4,17 @@ This module imports nothing from the app: the model modules use it, and
 ``services`` and ``utils`` both import heavy modules that import the models.
 """
 
+from collections.abc import Iterable
+from typing import Any, ClassVar, Protocol
 
-def lock_pks(model, pks, nowait=False):
+
+class _LockableModel(Protocol):
+    objects: ClassVar[Any]
+
+
+def lock_pks(
+    model: type[_LockableModel], pks: Iterable[Any], nowait: bool = False
+) -> set[Any]:
     """Row-lock ``model`` rows in one statement, ordered by pk, and return the pks still present.
 
     Callers must be inside a transaction. Taking every lock a unit of work needs

@@ -11,6 +11,8 @@ The codes are loaded from shared_constants.json, which the frontend also reads
 
 import json
 import os
+from collections.abc import Iterable
+from typing import Any
 
 with open(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "shared_constants.json"),
@@ -18,26 +20,26 @@ with open(
 ) as _shared_file:
     _SHARED_CONSTANTS = json.load(_shared_file)
 
-SHARED_CONSTANTS = _SHARED_CONSTANTS
+SHARED_CONSTANTS: dict[str, Any] = _SHARED_CONSTANTS
 
-SUPPORTED_LANGUAGES = list(_SHARED_CONSTANTS["languages"])
+SUPPORTED_LANGUAGES: list[str] = list(_SHARED_CONSTANTS["languages"])
 
 SUPPORTED_LANGUAGES_SET = set(SUPPORTED_LANGUAGES)
 
 # Arabic renders right-to-left; every other supported language is LTR.
-RTL_LANGUAGES = set(_SHARED_CONSTANTS["rtl_languages"])
+RTL_LANGUAGES: set[str] = set(_SHARED_CONSTANTS["rtl_languages"])
 
 
-def normalize_language(code):
+def normalize_language(code: str | None) -> str:
     """Lower-case and strip a language code, returning '' for falsy input."""
     return (code or "").strip().lower()
 
 
-def is_supported_language(code):
+def is_supported_language(code: str | None) -> bool:
     return normalize_language(code) in SUPPORTED_LANGUAGES_SET
 
 
-def parse_languages(raw_values):
+def parse_languages(raw_values: Iterable[object] | str | None) -> list[str]:
     """
     Normalize an iterable of raw language values into a de-duplicated list of
     supported codes, preserving first-seen order.
@@ -46,7 +48,7 @@ def parse_languages(raw_values):
         return []
     if isinstance(raw_values, str):
         raw_values = [raw_values]
-    result = []
+    result: list[str] = []
     for value in raw_values:
         for part in str(value).split(","):
             code = normalize_language(part)

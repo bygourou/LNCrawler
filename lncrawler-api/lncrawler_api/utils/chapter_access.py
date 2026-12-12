@@ -8,9 +8,13 @@ not number shows its position.
 """
 
 from decimal import Decimal
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..models.chapter_models import Chapter
 
 
-def body_path(chapter) -> str:
+def body_path(chapter: Chapter) -> str:
     """The file (or ``json.7z`` member) holding ``chapter``'s body, relative to the source
     folder: ``<chapter's body_ref>``, or the legacy position-named file.
 
@@ -22,7 +26,7 @@ def body_path(chapter) -> str:
     return position_body_path(chapter.chapter_id)
 
 
-def position_body_path(position) -> str:
+def position_body_path(position: int) -> str:
     """The legacy name of a chapter's body: ``json/<position:05>.json``, folder-relative.
 
     Permanent, not transitional: a position-named file outlives the v2 rows, and a
@@ -33,7 +37,7 @@ def position_body_path(position) -> str:
     return f"json/{position:05}.json"
 
 
-def display_number(chapter):
+def display_number(chapter: Chapter) -> int | float:
     """The number readers see: ``chapter.number`` when set, otherwise the position.
 
     A number is returned JSON-ready: ``NUMERIC(8,2)`` comes back as ``Decimal('12.00')``,
@@ -44,7 +48,7 @@ def display_number(chapter):
     return _readable(chapter.chapter_id)
 
 
-def _readable(value):
+def _readable(value: Decimal | int) -> int | float:
     """A stored number as people write it: no trailing ``.00`` and no exponent."""
     if isinstance(value, Decimal):
         return int(value) if value == value.to_integral_value() else float(value)

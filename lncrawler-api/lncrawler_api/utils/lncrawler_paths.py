@@ -4,6 +4,7 @@ import re
 import shutil
 import unicodedata
 import uuid
+from collections.abc import Collection
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -133,7 +134,7 @@ def novel_folder_name(title: str) -> str:
     return name or "unknown_novel"
 
 
-def get_novel_output_path(source, novel) -> str:
+def get_novel_output_path(source: str, novel: str) -> str:
     """
     Get the output path for a novel based on its source and name.
     The path format is BASE / NOVEL / SOURCE
@@ -205,7 +206,7 @@ def normalize_source_name(name: str) -> str:
     return normalized
 
 
-def job_host(url: str):
+def job_host(url: str | None) -> str | None:
     """The site a job fetches from, as ``Job.host`` stores it.
 
     ``normalize_source_name(<netloc>)``, so it compares with the
@@ -220,7 +221,7 @@ def job_host(url: str):
     return normalize_source_name(urlsplit(url or "").netloc) or None
 
 
-def site_name_from_folder(basename: str) -> str:
+def site_name_from_folder(basename: str | None) -> str:
     """Return the ExternalSource name for a source folder basename.
 
     ``"foo [ln]"`` and ``"foo [2]"`` name the site ``"foo"``; a plain folder is
@@ -230,7 +231,9 @@ def site_name_from_folder(basename: str) -> str:
     return stripped or (basename or "")
 
 
-def free_source_folder(novel_abs_dir: str, site: str, edition: str, taken) -> str:
+def free_source_folder(
+    novel_abs_dir: str, site: str, edition: str | None, taken: Collection[str]
+) -> str:
     """Return a folder name for another source of ``site`` inside a novel.
 
     The name is ``<site> [<edition slug>]`` when ``edition`` is set (e.g.
@@ -254,7 +257,7 @@ def free_source_folder(novel_abs_dir: str, site: str, edition: str, taken) -> st
         n += 1
 
 
-def _folder_free(novel_abs_dir: str, name: str, taken) -> bool:
+def _folder_free(novel_abs_dir: str, name: str, taken: Collection[str]) -> bool:
     return name not in taken and not os.path.lexists(os.path.join(novel_abs_dir, name))
 
 
@@ -266,14 +269,14 @@ def remove_empty_directory(path: str) -> None:
         pass
 
 
-def new_quarantine_path():
+def new_quarantine_path() -> str:
     """A unique name at the library root for a folder being deleted (one place to sweep)."""
     return os.path.join(
         settings.LNCRAWL_OUTPUT_PATH, f"{DELETING_PREFIX}{uuid.uuid4().hex}"
     )
 
 
-def remove_quarantined(path) -> None:
+def remove_quarantined(path: str) -> None:
     """Post-commit: remove a folder renamed aside by ``new_quarantine_path``.
 
     A path that is already gone is fine (a folder removed with its parent). Errors are logged.

@@ -13,12 +13,13 @@ language (regexes compiled once), so labelling a row costs no query and no compi
 
 import re
 import unicodedata
+from decimal import Decimal
 from functools import cache
 
 from ..languages import SHARED_CONSTANTS, normalize_language
 
 CHAPTER_LABELS = _LABELS = SHARED_CONSTANTS["chapter_labels"]
-_TITLE_FORMAT = SHARED_CONSTANTS["chapter_title_format"]
+_TITLE_FORMAT: str = SHARED_CONSTANTS["chapter_title_format"]
 _NUMBER_PATTERNS = [
     re.compile(p, re.IGNORECASE) for p in SHARED_CONSTANTS["chapter_number_patterns"]
 ]
@@ -27,16 +28,16 @@ _NUMBER_PATTERNS = [
 class ChapterLabeler:
     """Labels the chapters of one content language."""
 
-    def __init__(self, language) -> None:
+    def __init__(self, language: str | None) -> None:
         code = normalize_language(language).split("-")[0]
-        self._number_format = _LABELS.get(code, _LABELS["en"])
+        self._number_format: str = _LABELS.get(code, _LABELS["en"])
 
-    def number_label(self, number):
+    def number_label(self, number: float | Decimal | str) -> str:
         """ "Chapter 12" in this language."""
         return self._number_format.replace("{number}", str(number))
 
     @staticmethod
-    def has_number(title, number):
+    def has_number(title: str, number: float | Decimal | str) -> bool:
         """True when `title` starts with its own chapter number (any value: sources restart at 1
         per volume or use 5.5 for interludes) or contains ours as a standalone number."""
         # NFKC folds full-width digits (第１２章) to ASCII.
@@ -46,7 +47,7 @@ class ChapterLabeler:
         target = str(number)
         return any(run == target for run in re.findall(r"[0-9]+", text))
 
-    def label(self, title, number):
+    def label(self, title: str | None, number: float | Decimal | str) -> str:
         title = (title or "").strip()
         if not title:
             return self.number_label(number)
@@ -56,17 +57,19 @@ class ChapterLabeler:
 
 
 @cache
-def get_labeler(language):
+def get_labeler(language: str | None) -> ChapterLabeler:
     return ChapterLabeler(language)
 
 
-def format_chapter_label(title, number, language):
+def format_chapter_label(
+    title: str | None, number: float | Decimal | str, language: str | None
+) -> str:
     return get_labeler(language).label(title, number)
 
 
-def chapter_number_label(language, number):
+def chapter_number_label(language: str | None, number: float | Decimal | str) -> str:
     return get_labeler(language).number_label(number)
 
 
-def has_chapter_number(title, number):
+def has_chapter_number(title: str, number: float | Decimal | str) -> bool:
     return ChapterLabeler.has_number(title, number)

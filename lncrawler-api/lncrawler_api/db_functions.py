@@ -6,10 +6,10 @@ class ImmutableUnaccent(Func):
     """Postgres immutable_unaccent() (created in migration 0099), usable in indexes."""
 
     function = "immutable_unaccent"
-    output_field = TextField()
+    output_field = TextField()  # ty: ignore[incompatible-mutable-override] -- Django Func subclasses declare output_field as a class attribute
 
 
-def search_norm(expression):
+def search_norm(expression: str) -> ImmutableUnaccent:
     """Accent- and case-folded form of a text column, used for the search_title / search_name
     generated columns and their trigram indexes (nfs_search_title_trgm_idx,
     alttitle_search_name_trgm_idx). Changing the unaccent rules requires recomputing those stored columns.

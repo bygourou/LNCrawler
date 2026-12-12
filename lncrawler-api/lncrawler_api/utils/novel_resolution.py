@@ -1,8 +1,16 @@
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
 from django.http import Http404
+
+if TYPE_CHECKING:
+    from ..models.chapter_models import Chapter
+    from ..models.novels_models import Novel
+    from ..models.sources_models import NovelFromSource
 from django.shortcuts import get_object_or_404
 
 
-def resolve_novel_slug(novel_slug, related=()):
+def resolve_novel_slug(novel_slug: str, related: Iterable[str] = ()) -> Novel:
     """
     Return the ``Novel`` for a slug, following a merge alias when the slug was
     superseded by a merge.
@@ -31,13 +39,14 @@ def resolve_novel_slug(novel_slug, related=()):
     raise Http404(f"No novel found matching '{novel_slug}'.")
 
 
-def get_source_or_404(novel, source_slug):
+def get_source_or_404(novel: Novel, source_slug: str) -> NovelFromSource:
     """The source of ``novel`` with this slug, or ``Http404``. Its external source is loaded with it."""
     return get_object_or_404(
-        novel.sources.select_related("external_source"), source_slug=source_slug
+        novel.sources.select_related("external_source"),
+        source_slug=source_slug,  # ty: ignore[missing-attribute] -- reverse-FK manager from NovelFromSource.novel related_name
     )
 
 
-def get_chapter_or_404(source, chapter_number):
+def get_chapter_or_404(source: NovelFromSource, chapter_number: int) -> Chapter:
     """The chapter of ``source`` with this chapter id, or ``Http404``."""
-    return get_object_or_404(source.chapters, chapter_id=chapter_number)
+    return get_object_or_404(source.chapters, chapter_id=chapter_number)  # ty: ignore[missing-attribute] -- reverse-FK manager from Chapter.novel_from_source related_name

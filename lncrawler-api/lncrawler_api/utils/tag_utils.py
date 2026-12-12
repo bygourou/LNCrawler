@@ -19,7 +19,7 @@ MAX_LENGTH = 100
 _NON_ALNUM_RE = re.compile(r"[\W_]+")
 
 
-def _singular(word):
+def _singular(word: str) -> str:
     """Drop a plural "s" conservatively; leave short, non-alpha and -ss/-us/-is words alone."""
     if len(word) <= 3 or not word.isalpha():
         return word
@@ -32,7 +32,7 @@ def _singular(word):
     return word
 
 
-def normalize_tag(name):
+def normalize_tag(name: str | None) -> str:
     """Return the comparison key for a tag name (see module docstring)."""
     name = name or ""
     words = [_singular(word) for word in _NON_ALNUM_RE.sub(" ", fold(name)).split()]

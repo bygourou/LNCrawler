@@ -1,8 +1,13 @@
-from django.core.paginator import Paginator
+from typing import Any
+
+from django.core.paginator import Page, Paginator
+from django.db.models import QuerySet
+from django.http import HttpRequest
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 
 
-def parse_page_size(request, default=20, max_size=50):
+def parse_page_size(request: HttpRequest, default: int = 20, max_size: int = 50) -> int:
     """Parse a user-supplied page_size safely, clamped to [1, max_size]."""
     raw = request.GET.get("page_size", default) if hasattr(request, "GET") else default
     try:
@@ -13,8 +18,13 @@ def parse_page_size(request, default=20, max_size=50):
 
 
 def paginate(
-    request, queryset, default_size, max_size, count_queryset=None, count=None
-):
+    request: HttpRequest,
+    queryset: QuerySet[Any, Any],
+    default_size: int,
+    max_size: int,
+    count_queryset: QuerySet[Any, Any] | None = None,
+    count: int | None = None,
+) -> tuple[Paginator[Any], Page[Any]]:
     """Return ``(paginator, page)``.
 
     The total comes from one of two places, never both:
@@ -34,17 +44,17 @@ def paginate(
 
 
 def paginated_response(
-    request,
-    queryset,
-    serializer_class,
+    request: HttpRequest,
+    queryset: QuerySet[Any, Any],
+    serializer_class: type[BaseSerializer[Any]],
     *,
-    default_size=20,
-    max_size=100,
-    context=None,
-    extra=None,
-    count_queryset=None,
-    count=None,
-):
+    default_size: int = 20,
+    max_size: int = 100,
+    context: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+    count_queryset: QuerySet[Any, Any] | None = None,
+    count: int | None = None,
+) -> Response:
     """Standard list envelope: {count, total_pages, current_page, results}.
 
     ``count`` and ``count_queryset`` are mutually exclusive, see ``paginate``.
@@ -74,13 +84,13 @@ def paginated_response(
 
 
 def paginated_reviews_response(
-    request,
-    queryset,
-    serializer_class,
+    request: HttpRequest,
+    queryset: QuerySet[Any, Any],
+    serializer_class: type[BaseSerializer[Any]],
     *,
-    default_size=20,
-    max_size=50,
-):
+    default_size: int = 20,
+    max_size: int = 50,
+) -> Response:
     """Reviews envelope: {reviews, pagination:{...}}."""
     paginator, page_obj = paginate(request, queryset, default_size, max_size)
     serializer = serializer_class(page_obj, many=True, context={"request": request})

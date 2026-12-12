@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
@@ -5,7 +7,7 @@ MAX_AUTHOR_NAME_LENGTH = 100
 MAX_MESSAGE_LENGTH = 10000
 
 
-def resolve_author(request, author_name):
+def resolve_author(request: Any, author_name: object) -> tuple[Any, str]:
     """Return ``(user_or_None, display_name)`` for a submitted author.
 
     Authenticated requests are attributed to the logged-in user and their
@@ -41,7 +43,7 @@ def resolve_author(request, author_name):
     return user, author_name
 
 
-def validate_message(message):
+def validate_message(message: object) -> str:
     """Return the stripped message text, or raise ``ValidationError`` when it is blank or too long."""
     if not isinstance(message, str) or not message.strip():
         raise ValidationError("Message is required")

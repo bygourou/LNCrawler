@@ -3,7 +3,7 @@ from urllib.parse import quote
 from django.conf import settings
 
 
-def build_media_url(path):
+def build_media_url(path: str | None) -> str | None:
     """Absolute, URL-encoded public URL for a stored LNCRAWL media path."""
     if not path:
         return None

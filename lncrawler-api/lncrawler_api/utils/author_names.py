@@ -27,18 +27,18 @@ _HAN_HANGUL_RUN_RE = re.compile(rf"[{_HAN_HANGUL_CHARS}]+")
 _BRACKETED_SUFFIX_RE = r"\s*(?:\([^()]+\)|【[^【】]+】|\[[^\[\]]+\])"
 
 
-def _nfkc(name):
+def _nfkc(name: str | None) -> str:
     return unicodedata.normalize("NFKC", name or "")
 
 
-def normalize_author(name):
+def normalize_author(name: str | None) -> str:
     """Return the comparison key for an author name (see module docstring)."""
     text = " ".join(_nfkc(name).casefold().split())
     # Capped to the stored field length so lookups match saved keys.
     return text.strip(_EDGE_CHARS)[:255]
 
 
-def script_runs_with_kind(name):
+def script_runs_with_kind(name: str | None) -> list[tuple[str, str]]:
     """Return ``(kind, run)`` for the Latin and CJK runs of a mixed-script name, else [].
 
     ``kind`` is "latin" or "cjk". A name qualifies only when it has both a Latin
@@ -48,16 +48,19 @@ def script_runs_with_kind(name):
     runs = []
     kinds = set()
     for match in _SCRIPT_RUN_RE.finditer(text):
+        kind = match.lastgroup
+        if kind is None:
+            continue
         run = normalize_author(match.group())
         if run:
-            runs.append((match.lastgroup, run))
-            kinds.add(match.lastgroup)
+            runs.append((kind, run))
+            kinds.add(kind)
     if kinds != {"latin", "cjk"}:
         return []
     return runs
 
 
-def is_bracketed_original(first, second):
+def is_bracketed_original(first: str | None, second: str | None) -> bool:
     """True when one name is the other followed by a bracketed part, e.g. "Name (原名)"."""
     first, second = normalize_author(first), normalize_author(second)
     if not first or not second:
@@ -68,7 +71,7 @@ def is_bracketed_original(first, second):
     )
 
 
-def romanization_fits(first, second):
+def romanization_fits(first: str | None, second: str | None) -> bool:
     """False when a Han/Hangul-only name and a Latin name cannot be romanizations of each other.
 
     One Latin word stands for one Han or Hangul character, so the word count must
@@ -84,5 +87,5 @@ def romanization_fits(first, second):
     return True
 
 
-def _latin_words(name):
+def _latin_words(name: str | None) -> list[str]:
     return [word for word in re.split(r"[\s\-'·・]+", normalize_author(name)) if word]

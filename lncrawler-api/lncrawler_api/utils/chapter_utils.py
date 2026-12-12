@@ -8,15 +8,17 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from .chapter_access import position_body_path
 
 logger = logging.getLogger(__name__)
 
 
-def _env_int(name, default):
+def _env_int(name: str, default: str) -> int:
     try:
         return int(os.environ.get(name, default))
     except TypeError, ValueError:
@@ -43,7 +45,7 @@ class SourceLockTimeout(RuntimeError):
     """A source lock could not be taken before its deadline."""
 
 
-def _acquire_flock(fd, mode, lock_path, timeout) -> None:
+def _acquire_flock(fd: int, mode: int, lock_path: Path, timeout: float) -> None:
     """Take ``flock`` ``mode`` without blocking, retrying until ``timeout`` seconds pass."""
     deadline = time.monotonic() + timeout
     while True:
@@ -59,7 +61,9 @@ def _acquire_flock(fd, mode, lock_path, timeout) -> None:
 
 
 @contextmanager
-def source_lock(source_absolute_path, shared=False, timeout=None):
+def source_lock(
+    source_absolute_path: str | Path, shared: bool = False, timeout: float | None = None
+) -> Iterator[None]:
     """Per-source lock: exclusive for compress/extract/write, shared for archive reads.
 
     Writers keep the default ``LOCK_EX``; readers pass ``shared=True`` so several
@@ -128,16 +132,18 @@ def compress_folder_to_tar_7zip(
         # Run at low CPU priority so compression never starves web/crawler work.
         if nice_level and shutil.which("nice"):
             command = ["nice", "-n", str(nice_level)] + command
-        result = subprocess.run(command, cwd=source_absolute_path)
+        result = subprocess.run(command, cwd=source_absolute_path, check=False)  # noqa: S603 -- fixed argv built above, no shell
         if result.returncode != 0:
-            print("Compression failed. Folder not deleted.")
+            logger.error("Compression failed. Folder not deleted.")
             return False
         os.replace(tmp_path, tarfile_path)
-        print(f"Compression successful. Deleting {source_absolute_path}/{json_folder}")
+        logger.info(
+            f"Compression successful. Deleting {source_absolute_path}/{json_folder}"
+        )
         shutil.rmtree(source_absolute_path / json_folder)
         return True
-    except Exception as e:
-        print(
+    except Exception as e:  # noqa: BLE001 -- compression is best-effort; report failure, keep the folder
+        logger.error(
             f"Error while compressing {source_absolute_path}/{json_folder} to {tarfile_path}: {e}"
         )
         return False
@@ -149,7 +155,7 @@ def compress_folder_to_tar_7zip(
                 pass
 
 
-def _list_archive_members(tar_file_path: Path):
+def _list_archive_members(tar_file_path: Path) -> list[tuple[str, int, bool]] | None:
     """Return ``[(path, size, is_folder)]`` for a 7z archive's members, or None if unreadable.
 
     Read from the ``7z l -slt`` blocks after the ``----------`` line. Some builds mark
@@ -157,21 +163,22 @@ def _list_archive_members(tar_file_path: Path):
     that does not parse makes the whole listing unusable: the stream is cut by sizes.
     """
     try:
-        result = subprocess.run(
-            ["7z", "l", "-slt", str(tar_file_path), "-bso0"],
+        result = subprocess.run(  # noqa: S603 -- fixed argv, no shell
+            ["7z", "l", "-slt", str(tar_file_path), "-bso0"],  # noqa: S607 -- 7z resolved via PATH by design
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
             timeout=ARCHIVE_READ_TIMEOUT,
+            check=False,
         )
     except OSError, subprocess.TimeoutExpired:
         # The callers report the failure; logging here would open one issue per call.
         return None
     if result.returncode != 0:
         return None
-    blocks = []
+    blocks: list[dict[str, Any]] = []
     in_files = False
-    current = None
+    current: dict[str, Any] | None = None
     for line in result.stdout.splitlines():
         if line.startswith("----------"):
             in_files = True
@@ -218,22 +225,23 @@ def _extract_tar_7zip(tar_file_path: Path) -> bool:
     try:
         members = _list_archive_members(tar_file_path)
         if members is None:
-            print(f"Extraction failed: cannot list {tar_file_path}.")
+            logger.error(f"Extraction failed: cannot list {tar_file_path}.")
             return False
         if any(_is_unsafe_member(name) for name, _size, _folder in members):
-            print(f"Extraction failed: unsafe path in {tar_file_path}.")
+            logger.error(f"Extraction failed: unsafe path in {tar_file_path}.")
             return False
 
         # Extract into an isolated directory first so nothing lands outside it.
         temp_dir = tempfile.mkdtemp(
             prefix="lncrawler_7z_", dir=str(tar_file_path.parent)
         )
-        result = subprocess.run(
-            ["7z", "x", str(tar_file_path), f"-o{temp_dir}", "-bso0"],
+        result = subprocess.run(  # noqa: S603 -- fixed argv, no shell
+            ["7z", "x", str(tar_file_path), f"-o{temp_dir}", "-bso0"],  # noqa: S607 -- 7z resolved via PATH by design
             stdin=subprocess.DEVNULL,
+            check=False,
         )
         if result.returncode != 0:
-            print("Extraction failed. Folder not deleted.")
+            logger.error("Extraction failed. Folder not deleted.")
             return False
 
         parent = str(tar_file_path.parent)
@@ -249,10 +257,12 @@ def _extract_tar_7zip(tar_file_path: Path) -> bool:
                     os.remove(dst)
                 shutil.move(src, dst)
 
-        print(f"Extraction successful. Keeping {tar_file_path}")
+        logger.info(f"Extraction successful. Keeping {tar_file_path}")
         return True
-    except Exception as e:
-        print(f"Error while extracting {tar_file_path} to {tar_file_path.parent}: {e}")
+    except Exception as e:  # noqa: BLE001 -- extraction is best-effort; report failure, keep the archive
+        logger.error(
+            f"Error while extracting {tar_file_path} to {tar_file_path.parent}: {e}"
+        )
         return False
     finally:
         if temp_dir:
@@ -265,14 +275,14 @@ def extract_tar_7zip_folder(tar_file_path: Path) -> bool:
         return _extract_tar_7zip(tar_file_path)
 
 
-def _read_archive_member(archive, member):
+def _read_archive_member(archive: Path | str, member: str) -> dict[str, Any] | None:
     """One member of ``json.7z`` straight to memory (``7z x -so``), under the caller's lock.
 
     Returns the parsed chapter, or None when the member is absent (7z exits 0 with
     empty output). A failed or timed-out read is logged and gives None.
     """
-    proc = subprocess.Popen(
-        ["7z", "x", "-so", "-bd", str(archive), member],
+    proc = subprocess.Popen(  # noqa: S603 -- fixed argv, no shell
+        ["7z", "x", "-so", "-bd", str(archive), member],  # noqa: S607 -- 7z resolved via PATH by design
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -298,10 +308,11 @@ def _read_archive_member(archive, member):
         return None
     if not out:
         return None
-    return json.loads(out.decode("utf-8"))
+    parsed: dict[str, Any] = json.loads(out.decode("utf-8"))
+    return parsed
 
 
-def _is_safe_body_name(name) -> bool:
+def _is_safe_body_name(name: str) -> bool:
     """Whether a body name may be joined to the source folder and handed to 7z.
 
     A body is ``json/<name>.json``, folder-relative. ``body_ref`` comes from a crawl
@@ -316,7 +327,7 @@ def get_chapter(
     source_absolute_path: str,
     chapter_number: int | None = None,
     body_path: str | None = None,
-) -> dict:
+) -> dict[str, Any] | None:
     """
     Returns the chapter whose body is ``body_path`` — the folder-relative name
     ``chapter_access.body_path(chapter)`` gives (``json/<name>.json``), which is also its
@@ -353,7 +364,7 @@ def get_chapter(
             if compressed_path.exists():
                 return _read_archive_member(compressed_path, body_path)
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- a chapter read must degrade to None, never raise into callers
         logger.warning(
             "Error reading chapter body %s from %s: %s",
             body_path,
@@ -380,11 +391,11 @@ _ARCHIVE_ERROR_RE = re.compile(r"error|data error|crc", re.IGNORECASE)
 ARCHIVE_READ_TIMEOUT = 300
 
 
-def _basename(name):
+def _basename(name: str) -> str:
     return name.replace("\\", "/").rsplit("/", 1)[-1]
 
 
-def _member_name(name):
+def _member_name(name: str) -> str:
     """An archive member as the folder-relative body name ``body_path`` gives.
 
     ``json.7z`` holds the names inside ``json/`` (``7z a json.7z json``), so the prefix is
@@ -393,14 +404,15 @@ def _member_name(name):
     return name if name.startswith("json/") else f"json/{_basename(name)}"
 
 
-def _parse_chapter_bytes(data):
+def _parse_chapter_bytes(data: bytes) -> dict[str, Any] | None:
     try:
-        return json.loads(data.decode("utf-8"))
+        parsed: dict[str, Any] = json.loads(data.decode("utf-8"))
+        return parsed
     except UnicodeDecodeError, ValueError:
         return None
 
 
-def _read_json_file(path):
+def _read_json_file(path: Path | str) -> dict[str, Any] | None:
     try:
         with open(path, "rb") as f:
             return _parse_chapter_bytes(f.read())
@@ -408,7 +420,7 @@ def _read_json_file(path):
         return None
 
 
-def _read_exact(fd, size, keep, archive):
+def _read_exact(fd: int, size: int, keep: bool, archive: Path | str) -> bytes:
     """Read exactly ``size`` bytes from the 7z stdout ``fd``; return them if ``keep``.
 
     Each wait is bounded by ``ARCHIVE_READ_TIMEOUT`` (inactivity). A stall or an early
@@ -432,7 +444,9 @@ def _read_exact(fd, size, keep, archive):
     return b"".join(parts)
 
 
-def _stream_members(archive, members, keep):
+def _stream_members(
+    archive: Path, members: list[tuple[str, int, bool]], keep: Callable[[str], bool]
+) -> Iterator[tuple[str, bytes]]:
     """Yield ``(name, body_bytes)`` for each member ``keep(name)`` accepts.
 
     ``members`` is the ``_list_archive_members`` listing. ``7z x -so`` writes every
@@ -443,18 +457,19 @@ def _stream_members(archive, members, keep):
     ``ArchiveStreamError``, and the caller must then discard every body it got from
     this stream.
     """
-    stderr = tempfile.SpooledTemporaryFile(max_size=1 << 16)
+    stderr = tempfile.SpooledTemporaryFile(max_size=1 << 16)  # noqa: SIM115 -- closed in the finally below, outlives the child
     proc = None
     try:
         try:
-            proc = subprocess.Popen(
-                ["7z", "x", "-so", "-bd", str(archive)],
+            proc = subprocess.Popen(  # noqa: S603 -- fixed argv, no shell
+                ["7z", "x", "-so", "-bd", str(archive)],  # noqa: S607 -- 7z resolved via PATH by design
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=stderr,
             )
         except OSError as e:
             raise ArchiveStreamError(f"cannot run 7z on {archive}: {e}") from e
+        assert proc.stdout is not None  # noqa: S101 -- PIPE was requested above, so stdout is never None here
         fd = proc.stdout.fileno()
         for name, size, is_folder in members:
             if is_folder or size <= 0:
@@ -501,7 +516,11 @@ def _stream_members(archive, members, keep):
         stderr.close()
 
 
-def iter_source_chapters(source_absolute_path, strict=False, wanted_names=None):
+def iter_source_chapters(
+    source_absolute_path: str | Path | None,
+    strict: bool = False,
+    wanted_names: Iterable[str] | None = None,
+) -> Iterator[tuple[str, dict[str, Any]]]:
     """Yield ``(name, chapter)`` for a source, reading each body once.
 
     Loose ``json/*.json`` files come first, in name order. A loose file that does not
@@ -532,7 +551,7 @@ def iter_source_chapters(source_absolute_path, strict=False, wanted_names=None):
     json_dir = source_dir / "json"
     archive = source_dir / "json.7z"
 
-    def wanted_key(member):
+    def wanted_key(member: str) -> str | None:
         """The yield key of a body, or None when it was not asked for.
 
         ``member`` is folder-relative, as ``body_path`` gives it: a loose ``json/`` file or
@@ -567,7 +586,7 @@ def iter_source_chapters(source_absolute_path, strict=False, wanted_names=None):
             if members is None:
                 raise ArchiveStreamError(f"cannot list {archive}")
 
-            def keep(name):
+            def keep(name: str) -> bool:
                 if _basename(name) in clean_names:
                     return False
                 return wanted_key(_member_name(name)) is not None
@@ -579,17 +598,19 @@ def iter_source_chapters(source_absolute_path, strict=False, wanted_names=None):
                     unparsed.add(_basename(name))
                     continue
                 resolved.add(_basename(name))
-                yield wanted_key(_member_name(name)), chapter
+                key = wanted_key(_member_name(name))
+                assert key is not None  # noqa: S101 -- keep() only streams wanted members, so the key is never None
+                yield key, chapter
 
         if strict:
             for name in bad:
                 if name not in resolved:
                     raise ChapterReadError(f"cannot parse {json_dir / name}")
             if unparsed:
-                raise ChapterReadError(f"cannot parse {archive}/{sorted(unparsed)[0]}")
+                raise ChapterReadError(f"cannot parse {archive}/{min(unparsed)}")
 
 
-def chapter_dict_has_content(chapter: dict) -> bool:
+def chapter_dict_has_content(chapter: dict[str, Any]) -> bool:
     """Whether a chapter dict has real content.
 
     ``success`` is authoritative only when True; a False may be a placeholder

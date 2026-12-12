@@ -1,9 +1,17 @@
+from typing import TYPE_CHECKING
+
+from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.db.models import Q
+
+UserLike = AbstractUser | AnonymousUser | None
 
 from .models.users_models import Friendship
 
+if TYPE_CHECKING:
+    from auth_app.models import CustomUser
 
-def are_friends(a, b):
+
+def are_friends(a: UserLike, b: UserLike) -> bool:
     """True when two authenticated users have an accepted friendship."""
     if not a or not b:
         return False
@@ -11,7 +19,7 @@ def are_friends(a, b):
         b, "is_authenticated", False
     ):
         return False
-    if a.id == b.id:
+    if a.pk == b.pk:
         return False
     return (
         Friendship.objects.filter(status=Friendship.ACCEPTED)
@@ -20,12 +28,12 @@ def are_friends(a, b):
     )
 
 
-def can_view(viewer, owner, section):
+def can_view(viewer: UserLike, owner: CustomUser, section: str) -> bool:
     """Whether `viewer` may see `section` of `owner`'s profile."""
     if (
         viewer is not None
         and getattr(viewer, "is_authenticated", False)
-        and viewer.id == owner.id
+        and viewer.pk == owner.pk
     ):
         return True
     visibility = owner.visibility(section)

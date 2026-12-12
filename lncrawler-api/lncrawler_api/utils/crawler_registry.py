@@ -33,7 +33,7 @@ def has_crawler(url: str) -> bool:
             from lncrawl.core.sources import get_crawler_by_url
 
             cls = get_crawler_by_url(url)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- fail open by design: a broken registry must not disable updates
             return True
         result = cls is not None and not (
             getattr(cls, "is_disabled", False) or getattr(cls, "disable_reason", None)
