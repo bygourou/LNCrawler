@@ -76,7 +76,7 @@ class _JobHealthRow(TypedDict):
     error_message: str | None
     target_url: str | None
     host: str | None
-    novel_id: UUID | None
+    novel_id: UUID
     output_slug: str | None
     selected_novel: dict[str, Any] | None
 

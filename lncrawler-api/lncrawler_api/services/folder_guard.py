@@ -47,10 +47,10 @@ def register_crawl(job: Job, novel: Novel) -> bool:
     owns the job (its lease was reclaimed): a zombie must not register a crawl.
     """
     with transaction.atomic():
-        if not lock_pks(Novel, [novel.pk]):
+        if not lock_pks(Novel, [novel.pk]):  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
             return False
         job.novel = novel
-        if not job.save_fenced(["novel", "updated_at"]):
+        if not job.save_fenced(["novel", "updated_at"]):  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
             # This process no longer owns the job: its lease was reclaimed and another
             # attempt is running. Better a failed crawl than a folder split in two.
             raise FolderBusy()
@@ -113,7 +113,7 @@ def locked(*novels: Novel | None) -> Iterator[None]:
     """
     pks = _novel_pks(novels)
     with transaction.atomic():
-        present = lock_pks(Novel, pks)
+        present = lock_pks(Novel, pks)  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
         if len(present) != len(pks):
             raise Novel.DoesNotExist(
                 f"Novel(s) {sorted(set(pks) - present)} no longer exist"
@@ -142,7 +142,7 @@ def locked_move(*novels: Novel | None) -> Iterator[None]:
     pks = _novel_pks(novels)
     with transaction.atomic():
         try:
-            present = lock_pks(Novel, pks, nowait=True)
+            present = lock_pks(Novel, pks, nowait=True)  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
         except OperationalError as exc:
             # Postgres: 55P03 lock_not_available, a row held by another transaction.
             raise FolderBusy() from exc

@@ -281,7 +281,7 @@ def _move_comments(
     moved = 0
     for x_pk, y_pk in sorted(mapping.step_one.items()):
         moved += Comment.objects.filter(chapter_id=x_pk).update(chapter_id=y_pk)
-    recount_comment_count(novel)  # type: ignore[no-untyped-call]  # typed in novel_operations below in this same pass
+    recount_comment_count(novel)
     return moved, lost
 
 

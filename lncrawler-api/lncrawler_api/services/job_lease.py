@@ -52,7 +52,7 @@ def current_attempt(job_id: UUID | str) -> int | None:
     return Job.objects.filter(pk=job_id).values_list("attempt", flat=True).first()
 
 
-def renew(job_id: UUID | str, attempt: int | None, seconds: int) -> bool:
+def renew(job_id: UUID | str, attempt: int, seconds: int) -> bool:
     """Extend the lease of ``job_id`` if ``attempt`` still owns it; return whether it did.
 
     Only while the job still runs: a finished attempt clears its lease, and renewing it
@@ -66,7 +66,7 @@ def renew(job_id: UUID | str, attempt: int | None, seconds: int) -> bool:
 
 def _renew_loop(
     job_id: UUID | str,
-    attempt: int | None,
+    attempt: int,
     stop: threading.Event,
     every: float,
     seconds: int,
@@ -93,7 +93,7 @@ def _renew_loop(
 
 def start_renewal(
     job_id: UUID | str,
-    attempt: int | None,
+    attempt: int,
     every: float = RENEW_EVERY_SECONDS,
     seconds: int | None = None,
 ) -> threading.Event:

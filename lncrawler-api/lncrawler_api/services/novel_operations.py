@@ -12,12 +12,16 @@ import logging
 import os
 import shutil
 import uuid
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime
+from typing import Any
 
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 
+from ..models import Novel, NovelFromSource
 from ..models.sources_models import refresh_novel_adult
 from ..utils import lncrawler_paths
 from ..utils.slug import slugify
@@ -35,7 +39,7 @@ class FileOperationError(Exception):
     """A folder operation cannot be done safely, so the change is abandoned."""
 
 
-def _run_logged(fn, *args) -> None:
+def _run_logged(fn: Callable[..., Any], *args: Any) -> None:
     """Run a post-commit cleanup step; a failure is logged, never raised."""
     try:
         fn(*args)
@@ -54,11 +58,11 @@ class FileJournal:
     """
 
     def __init__(self) -> None:
-        self._undo = []
-        self._trashed = []
-        self._after_commit = []
+        self._undo: list[Callable[[], None]] = []
+        self._trashed: list[str] = []
+        self._after_commit: list[tuple[Callable[..., Any], tuple[Any, ...]]] = []
 
-    def move(self, src, dst) -> None:
+    def move(self, src: str, dst: str) -> None:
         """Rename folder ``src`` to ``dst`` (same filesystem)."""
         if not os.path.exists(src):
             return
@@ -72,7 +76,7 @@ class FileJournal:
             from ..models import NovelFromSource
 
             rel = os.path.relpath(dst, settings.LNCRAWL_OUTPUT_PATH)
-            if NovelFromSource._folder_owner(rel) is not None:
+            if NovelFromSource._folder_owner(rel) is not None:  # type: ignore[no-untyped-call]  # _folder_owner is untyped in models.sources_models (cross-group)
                 raise FileOperationError(
                     f"'{rel}' already belongs to another source; the move was cancelled."
                 )
@@ -91,7 +95,7 @@ class FileJournal:
             ) from exc
         self._undo.append(lambda: os.rename(dst, src))
 
-    def mkdir(self, path) -> None:
+    def mkdir(self, path: str) -> None:
         """Create one folder (its parent must exist). Reversed by ``rollback`` if it was created here."""
         try:
             os.mkdir(path)
@@ -99,7 +103,7 @@ class FileJournal:
             return
         self._undo.append(lambda: os.rmdir(path))
 
-    def trash(self, path) -> None:
+    def trash(self, path: str) -> None:
         """Move ``path`` into the trash; it is deleted only once the change commits."""
         if not os.path.lexists(path):
             return
@@ -113,7 +117,7 @@ class FileJournal:
         self._trashed.append(dest)
         self._undo.append(lambda: os.rename(dest, path))
 
-    def after_commit(self, fn, *args) -> None:
+    def after_commit(self, fn: Callable[..., Any], *args: Any) -> None:
         """Queue ``fn(*args)`` to run once the transaction commits."""
         self._after_commit.append((fn, args))
 
@@ -139,7 +143,7 @@ class FileJournal:
 
 
 @contextmanager
-def file_journal():
+def file_journal() -> Iterator[FileJournal]:
     """Yield a ``FileJournal``; if the block raises, reverse its file changes."""
     journal = FileJournal()
     try:
@@ -149,7 +153,9 @@ def file_journal():
         raise
 
 
-def _destination_folder(source, target_novel, target_dir, name):
+def _destination_folder(
+    source: NovelFromSource, target_novel: Novel, target_dir: str, name: str
+) -> str:
     """Folder name ``source`` takes inside ``target_dir`` (the target novel folder).
 
     ``name`` is its current folder name, kept unless another row of the target novel
@@ -158,9 +164,11 @@ def _destination_folder(source, target_novel, target_dir, name):
     """
     from ..models import NovelFromSource
 
-    taken = NovelFromSource._taken_folder_names(target_novel, exclude_pk=source.pk)
+    taken: set[str] = NovelFromSource._taken_folder_names(
+        target_novel, exclude_pk=source.pk
+    )  # type: ignore[no-untyped-call]  # _taken_folder_names is untyped in models (cross-group)
     owned = (
-        NovelFromSource._folder_owner(
+        NovelFromSource._folder_owner(  # type: ignore[no-untyped-call]  # untyped in models (cross-group)
             os.path.join(target_dir, name), exclude_pk=source.pk
         )
         is not None
@@ -170,12 +178,14 @@ def _destination_folder(source, target_novel, target_dir, name):
     return lncrawler_paths.free_source_folder(
         os.path.join(settings.LNCRAWL_OUTPUT_PATH, target_dir),
         lncrawler_paths.site_name_from_folder(name),
-        source.edition or edition_label_from_title(source.title),
+        source.edition or edition_label_from_title(source.title),  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
         taken,
     )
 
 
-def move_source_to_novel(source, target_novel, files) -> None:
+def move_source_to_novel(
+    source: NovelFromSource, target_novel: Novel, files: FileJournal
+) -> None:
     """Reassign ``source`` to ``target_novel`` and move its folder on disk.
 
     The source folder must end up inside ``target_novel``'s folder: the import
@@ -219,16 +229,16 @@ def move_source_to_novel(source, target_novel, files) -> None:
         changed.append("source_folder")
         base_slug = slugify(folder)
 
-    source.source_slug = NovelFromSource.unique_source_slug(
+    source.source_slug = NovelFromSource.unique_source_slug(  # type: ignore[no-untyped-call]  # unique_source_slug is untyped in models (cross-group)
         target_novel, base_slug, exclude_pk=source.pk
     )
     source.save(update_fields=changed)
-    refresh_novel_adult([old_novel_id, target_novel.pk])
+    refresh_novel_adult([old_novel_id, target_novel.pk])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
     refresh_naming_by_id(old_novel_id)
     refresh_naming(target_novel)
 
 
-def source_completeness(source):
+def source_completeness(source: NovelFromSource) -> tuple[int, int, datetime]:
     """Rank a source by how much readable content it holds.
 
     Chapter ids are positional, so a larger id count alone is misleading:
@@ -241,7 +251,9 @@ def source_completeness(source):
     return (with_content, total, updated)
 
 
-def find_duplicate(target_novel, source):
+def find_duplicate(
+    target_novel: Novel, source: NovelFromSource
+) -> NovelFromSource | None:
     """Find the target source representing the same work as ``source``.
 
     The exact URL is checked first: ``unique_together = ('novel', 'source_url')``
@@ -259,14 +271,14 @@ def find_duplicate(target_novel, source):
         for candidate in target_novel.sources.filter(
             external_source=source.external_source
         ).order_by("pk"):
-            if same_work(
+            if same_work(  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
                 candidate.title, candidate.edition, source.title, source.edition
             ):
                 return candidate
     return duplicate
 
 
-def recount_source_votes(source) -> None:
+def recount_source_votes(source: NovelFromSource) -> None:
     from ..models import NovelFromSource
 
     up = source.votes.filter(vote_type="up").count()
@@ -275,7 +287,9 @@ def recount_source_votes(source) -> None:
     source.upvotes, source.downvotes = up, down
 
 
-def _repoint_chapter_data(loser, winner, dest_novel) -> None:
+def _repoint_chapter_data(
+    loser: NovelFromSource, winner: NovelFromSource, dest_novel: Novel
+) -> None:
     """Carry the loser's chapter comments and reading positions to the winner.
 
     Both copies come from the same site with the same numbering, so chapters
@@ -294,8 +308,8 @@ def _repoint_chapter_data(loser, winner, dest_novel) -> None:
     by_number = {ch.chapter_id: ch for ch in winner_chapters}
 
     # loser chapter pk -> winner chapter it is repointed to
-    targets = {}
-    unmatched = []
+    targets: dict[Any, Any] = {}
+    unmatched: list[Any] = []
     for old in loser.chapters.all():
         new = (by_url.get(old.url) if old.url else None) or by_number.get(
             old.chapter_id
@@ -311,7 +325,7 @@ def _repoint_chapter_data(loser, winner, dest_novel) -> None:
             manager = rel.related_model._default_manager
             # One query finds every related row; one update per target chapter
             # moves them, instead of one query per loser chapter.
-            moves = {}
+            moves: dict[Any, tuple[Any, list[Any]]] = {}
             for pk, old_pk in manager.filter(
                 **{f"{field}__in": list(targets)}
             ).values_list("pk", field):
@@ -328,7 +342,13 @@ def _repoint_chapter_data(loser, winner, dest_novel) -> None:
         )
 
 
-def dedupe_source(loser, winner, files, *, dest_novel) -> None:
+def dedupe_source(
+    loser: NovelFromSource,
+    winner: NovelFromSource,
+    files: FileJournal,
+    *,
+    dest_novel: Novel,
+) -> None:
     """Fold a duplicate source into the winner, then remove the loser.
 
     ``files`` is the FileJournal of the surrounding operation: the loser's folder is
@@ -364,7 +384,7 @@ def dedupe_source(loser, winner, files, *, dest_novel) -> None:
 
     # Votes and reading history cascade with the source: move them first, and
     # drop votes that would collide on (source, ip_address).
-    existing_voters = set(winner.votes.values_list("ip_address", flat=True))
+    existing_voters: set[str] = set(winner.votes.values_list("ip_address", flat=True))
     SourceVote.objects.filter(source=loser).exclude(
         ip_address__in=existing_voters
     ).update(source=winner)
@@ -394,7 +414,7 @@ def dedupe_source(loser, winner, files, *, dest_novel) -> None:
         ]
     )
     loser.delete()
-    refresh_novel_adult([loser_novel_id])
+    refresh_novel_adult([loser_novel_id])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
     # Not after_source_deleted: a merge or split is still moving sources, so the loser's novel may be
     # left empty here (a merge target whose only copy was folded) and must not be deleted mid-operation.
     refresh_naming_by_id(loser_novel_id)
@@ -403,7 +423,7 @@ def dedupe_source(loser, winner, files, *, dest_novel) -> None:
     recount_source_votes(winner)
 
 
-def recount_comment_count(novel):
+def recount_comment_count(novel: Novel) -> int:
     """Recompute the denormalized novel-level comment count from scratch."""
     from ..models import Comment
 

@@ -1,14 +1,15 @@
 """Reading history: where each user is in each novel."""
 
-from django.contrib.auth.base_user import AbstractUser
 from django.db import transaction
+
+from auth_app.models import CustomUser
 
 from ..models import Chapter, Novel, NovelFromSource
 from ..models.users_models import ReadingHistory
 
 
 def set_reading_position(
-    user: AbstractUser,
+    user: CustomUser,
     novel: Novel,
     source: NovelFromSource,
     chapter: Chapter,

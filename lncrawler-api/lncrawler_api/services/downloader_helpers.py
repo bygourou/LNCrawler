@@ -29,7 +29,7 @@ def _folder_is_other_work(novel_rel: str | None, title: str) -> bool:
     )
     if novel is None or novel.canonical_source is None:
         return False
-    return not same_work(
+    return not same_work(  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
         novel.canonical_source.title, _ANY_EDITION, title, _ANY_EDITION
     )
 
@@ -73,29 +73,32 @@ def choose_crawl_output_path(
 
         return os.path.join(
             settings.LNCRAWL_OUTPUT_PATH,
-            create_free_novel_folder(novel_rel),
+            create_free_novel_folder(novel_rel),  # type: ignore[no-untyped-call]  # typed in novel_naming in this same pass
             os.path.basename(default),
         )
 
-    owner = NovelFromSource._folder_owner(rel)
+    owner = NovelFromSource._folder_owner(rel)  # type: ignore[no-untyped-call]  # _folder_owner is untyped in models (cross-group)
     if owner is None or (
-        not url_known and same_work(owner.title, owner.edition, title, edition)
+        not url_known and same_work(owner.title, owner.edition, title, edition)  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
     ):
         return default
 
     novel_abs = os.path.dirname(default)
     # The sources of the novel folder: their folder names are what is taken.
-    taken: set[str] = set(
-        NovelFromSource.objects.filter(
+    taken: set[str] = {
+        folder
+        for folder in NovelFromSource.objects.filter(
             novel__novel_path=novel_rel, source_folder__isnull=False
         )
         .exclude(source_folder="")
         .values_list("source_folder", flat=True)
-    )
+        .iterator()
+        if folder is not None
+    }
     folder = lncrawler_paths.free_source_folder(
         novel_abs,
         os.path.basename(default),
-        edition or edition_label_from_title(title),
+        edition or edition_label_from_title(title),  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
         taken,
     )
     return os.path.join(novel_abs, folder)
