@@ -73,7 +73,7 @@ def choose_crawl_output_path(
 
         return os.path.join(
             settings.LNCRAWL_OUTPUT_PATH,
-            create_free_novel_folder(novel_rel),  # type: ignore[no-untyped-call]  # typed in novel_naming in this same pass
+            create_free_novel_folder(novel_rel),
             os.path.basename(default),
         )
 
