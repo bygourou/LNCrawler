@@ -332,7 +332,6 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "tenacity" },
-    { name = "tzdata" },
     { name = "xxhash" },
 ]
 
@@ -359,7 +358,6 @@ requires-dist = [
     { name = "scikit-learn", specifier = "==1.10.0" },
     { name = "scipy", specifier = "==1.18.1" },
     { name = "tenacity", specifier = "==9.2.1" },
-    { name = "tzdata", specifier = "==2026.6" },
     { name = "xxhash", specifier = "==4.1.0" },
 ]
 
