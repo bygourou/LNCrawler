@@ -59,7 +59,7 @@ const useSearchResults = (promise: Promise<SearchLoaderData>) => {
   useEffect(() => {
     if (promise === settled.promise) return;
     let live = true;
-    promise.then((data) => { if (live) setSettled({ promise, data }); });
+    void promise.then((data) => { if (live) setSettled({ promise, data }); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promise]);
@@ -83,7 +83,7 @@ const SearchPage: React.FC = () => {
     user?.show_r18 === 'yes' || user?.show_r18 === 'blur' ? 'show' : 'hide';
 
   // Results are owned by the route loader (started before the i18n gate).
-  const { data: searchDataPromise } = useLoaderData() as AsyncData<SearchLoaderData>;
+  const { data: searchDataPromise } = useLoaderData<AsyncData<SearchLoaderData>>();
   const { data: loaderData, pending } = useSearchResults(searchDataPromise);
   const novels = loaderData.ok ? loaderData.data.results : [];
   const totalCount = loaderData.ok ? loaderData.data.count : 0;
@@ -199,7 +199,7 @@ const SearchPage: React.FC = () => {
     setMinRating(f.min_rating);
     setSortBy(f.sort_by);
     setSortOrder(f.sort_order);
-    setAdult(f.adult === 'default' ? defaultAdult : f.adult as AdultFilter);
+    setAdult(f.adult === 'default' ? defaultAdult : f.adult);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlFilterKey]);
 
@@ -596,7 +596,7 @@ const SearchPage: React.FC = () => {
                     setSelectedLanguages(
                       typeof e.target.value === 'string'
                         ? e.target.value.split(',')
-                        : (e.target.value as string[])
+                        : (e.target.value)
                     )
                   }
                   label={t('search.language')}

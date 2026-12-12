@@ -120,7 +120,7 @@ interface PhonemizeModule {
 let ortPromise: Promise<typeof Ort> | null = null;
 const getOrt = () => {
   ortPromise ??= import('onnxruntime-web/wasm').then(mod => {
-    const ort = ((mod as unknown as { default?: typeof Ort }).default ?? mod) as typeof Ort;
+    const ort = ((mod as unknown as { default?: typeof Ort }).default ?? mod);
     ort.env.wasm.wasmPaths = ORT_WASM_BASE;
     ort.env.wasm.numThreads = wasmThreads();
     return ort;
@@ -159,7 +159,7 @@ async function phonemize(text: string, espeakVoice: string): Promise<number[]> {
       try {
         resolve(JSON.parse(line).phoneme_ids);
       } catch (err) {
-        reject(err);
+        reject(err instanceof Error ? err : new Error(String(err)));
       }
     };
     try {
@@ -167,7 +167,7 @@ async function phonemize(text: string, espeakVoice: string): Promise<number[]> {
     } catch (err) {
       // A crashed runtime can't be reused: start fresh next time.
       phonemizer = null;
-      reject(err);
+      reject(err instanceof Error ? err : new Error(String(err)));
     }
   }).finally(() => { onPhonemes = null; });
 }
@@ -256,7 +256,7 @@ async function loadKokoro(requested: KokoroDevice, onProgress?: Progress): Promi
 async function synthKokoro(voice: string, text: string, device: KokoroDevice) {
   const tts = await loadKokoro(device);
   const audio = await tts.generate(text, { voice: voice as never, speed: 1 });
-  return { pcm: audio.audio as Float32Array, sampleRate: audio.sampling_rate as number };
+  return { pcm: audio.audio, sampleRate: audio.sampling_rate };
 }
 
 // ---------------------------------------------------------------------------
@@ -287,7 +287,7 @@ let supertonicRequested: SupertonicDevice | null = null;
 let ortGpuPromise: Promise<typeof Ort> | null = null;
 const getOrtGpu = () => {
   ortGpuPromise ??= import('onnxruntime-web/webgpu').then(mod => {
-    const ort = ((mod as unknown as { default?: typeof Ort }).default ?? mod) as typeof Ort;
+    const ort = ((mod as unknown as { default?: typeof Ort }).default ?? mod);
     ort.env.wasm.wasmPaths = ORT_WASM_BASE;
     ort.env.wasm.numThreads = wasmThreads();
     return ort;

@@ -33,7 +33,7 @@ const LabelledSlider = ({ label, value, min, max, onChange }: {
       min={min}
       max={max}
       step={5}
-      onChange={(_event, next) => onChange(next as number)}
+      onChange={(_event, next) => onChange(next)}
       sx={{ flex: 1, mx: 1.5, ...SLIDER_SX }}
     />
     <Typography variant="body2" component="output" sx={{ minWidth: '3em', textAlign: 'end' }}>{value}%</Typography>

@@ -23,7 +23,7 @@ const chapter = (sourceSlug = 'site'): CommentTarget => ({ kind: 'chapter', nove
 const novel = (): CommentTarget => ({ kind: 'novel', novelSlug: 'rising' });
 
 const setup = () => {
-  const fetchComments = vi.fn<(target: CommentTarget) => Promise<Comment[]>>(async () => comments());
+  const fetchComments = vi.fn<(target: CommentTarget) => Promise<Comment[]>>(() => Promise.resolve(comments()));
   return { cache: createCommentsCache(fetchComments), fetchComments };
 };
 
@@ -66,7 +66,7 @@ describe('commentsCache', () => {
   it('does not keep a failed request', async () => {
     const fetchComments = vi.fn()
       .mockRejectedValueOnce(new Error('offline'))
-      .mockImplementation(async () => comments());
+      .mockImplementation(() => Promise.resolve(comments()));
     const cache = createCommentsCache(fetchComments);
     await expect(cache.load(chapter())).rejects.toThrow('offline');
     expect(cache.peek(chapter())).toBeUndefined();

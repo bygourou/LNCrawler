@@ -16,7 +16,7 @@ const LibrarySortSelect: React.FC<LibrarySortSelectProps> = ({ value, onChange, 
   return (
     <FormControl size="small" sx={{ minWidth: 160 }}>
       <InputLabel>{t('library.sortBy')}</InputLabel>
-      <Select label={t('library.sortBy')} value={value} onChange={(e) => onChange(e.target.value as LibrarySort)}>
+      <Select label={t('library.sortBy')} value={value} onChange={(e) => onChange(e.target.value)}>
         <MenuItem value="custom">{t('library.sort.custom')}</MenuItem>
         <MenuItem value="title">{t('library.sort.title')}</MenuItem>
         <MenuItem value="date_added">{t('library.sort.date_added')}</MenuItem>

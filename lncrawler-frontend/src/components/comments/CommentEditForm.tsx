@@ -55,7 +55,7 @@ const CommentEditForm = ({ edit }: CommentEditFormProps) => {
           variant="contained"
           color="primary"
           startIcon={edit.isSubmitting ? <CircularProgress size={20} color="inherit" /> : <SaveIcon />}
-          onClick={() => edit.save()}
+          onClick={() => void edit.save()}
           disabled={edit.isSubmitting}
         >
           {t('common.save')}

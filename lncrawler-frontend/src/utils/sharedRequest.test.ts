@@ -15,7 +15,7 @@ const deferred = <T>() => {
 describe('createSharedRequests', () => {
   it('sends once for concurrent callers of a key and shares the promise', async () => {
     const shared = createSharedRequests<string>();
-    const send = vi.fn(async () => 'data');
+    const send = vi.fn(() => Promise.resolve('data'));
     const [a, b] = await Promise.all([
       shared.run('k', send, (value) => value),
       shared.run('k', send, (value) => value),
@@ -28,7 +28,7 @@ describe('createSharedRequests', () => {
   it('shares the promise itself while the request is in flight', () => {
     const shared = createSharedRequests<string>();
     const first = shared.run('k', () => new Promise<string>(() => {}), (value) => value);
-    const second = shared.run('k', vi.fn(async () => 'other'), (value) => value);
+    const second = shared.run('k', vi.fn(() => Promise.resolve('other')), (value) => value);
     expect(second).toBe(first);
   });
 
@@ -37,7 +37,7 @@ describe('createSharedRequests', () => {
     const stored: string[] = [];
     const value = await shared.run(
       'k',
-      async () => 'raw',
+      () => Promise.resolve('raw'),
       (response) => {
         stored.push(response);
         return stored.length;
@@ -49,7 +49,7 @@ describe('createSharedRequests', () => {
 
   it('frees the key once the request settles, so the next call sends again', async () => {
     const shared = createSharedRequests<string>();
-    const send = vi.fn(async () => 'data');
+    const send = vi.fn(() => Promise.resolve('data'));
     await shared.run('k', send, (value) => value);
     await shared.run('k', send, (value) => value);
     expect(send).toHaveBeenCalledTimes(2);
@@ -60,21 +60,21 @@ describe('createSharedRequests', () => {
     const failing = deferred<string>();
     const settle = vi.fn((value: string) => value);
     const first = shared.run('k', () => failing.promise, settle);
-    const second = shared.run('k', vi.fn(async () => 'never'), settle);
+    const second = shared.run('k', vi.fn(() => Promise.resolve('never')), settle);
     failing.reject(new Error('offline'));
 
     await expect(first).rejects.toThrow('offline');
     await expect(second).rejects.toThrow('offline');
     expect(settle).not.toHaveBeenCalled();
 
-    const retry = vi.fn(async () => 'back');
+    const retry = vi.fn(() => Promise.resolve('back'));
     await expect(shared.run('k', retry, (value) => value)).resolves.toBe('back');
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('keeps keys apart', async () => {
     const shared = createSharedRequests<string>();
-    const send = vi.fn(async () => 'data');
+    const send = vi.fn(() => Promise.resolve('data'));
     await Promise.all([
       shared.run('a', send, (value) => value),
       shared.run('b', send, (value) => value),

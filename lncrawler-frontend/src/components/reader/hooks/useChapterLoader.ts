@@ -68,7 +68,7 @@ export function useChapterLoader({ novelSlug, sourceSlug, chapterNumber, onLoadS
 
         // Preload next chapter if it exists
         if (chapterData.next_chapter) {
-          preloadNextChapter(chapterData.next_chapter);
+          void preloadNextChapter(chapterData.next_chapter);
         }
       } catch (err) {
         if (requestId !== loadRequestIdRef.current) return;
@@ -90,7 +90,7 @@ export function useChapterLoader({ novelSlug, sourceSlug, chapterNumber, onLoadS
       }
     };
 
-    loadCurrentChapter();
+    void loadCurrentChapter();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- t/loader/onLoadStart intentionally omitted; route params are the inputs
   }, [novelSlug, sourceSlug, chapterNumber]);
 

@@ -61,7 +61,7 @@ const DownloadStatus = () => {
 
         const finished = statusResponse.download_completed || statusResponse.job_status === 'failed';
         if (!finished) {
-          timeoutId = setTimeout(poll, POLLING_INTERVAL);
+          timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
         }
       } catch (err) {
         if (!active) return;
@@ -71,7 +71,7 @@ const DownloadStatus = () => {
           setError(t('downloader.statusError'));
           return;
         }
-        timeoutId = setTimeout(poll, POLLING_INTERVAL);
+        timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
       } finally {
         setLoading(false);
       }
@@ -81,7 +81,7 @@ const DownloadStatus = () => {
     setStatus(null);  // Reset status
     setResults(null); // Reset results
     setError(null);   // Reset error
-    poll();
+    void poll();
 
     return () => {
       active = false;

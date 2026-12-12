@@ -71,7 +71,7 @@ const FriendRequestsPanel: React.FC = () => {
                                         <Button
                                             size="small"
                                             startIcon={<CheckIcon />}
-                                            onClick={() => handleRespond(request.id, 'accept')}
+                                            onClick={() => void handleRespond(request.id, 'accept')}
                                         >
                                             {t('friends.accept')}
                                         </Button>
@@ -79,7 +79,7 @@ const FriendRequestsPanel: React.FC = () => {
                                             size="small"
                                             color="error"
                                             startIcon={<CloseIcon />}
-                                            onClick={() => handleRespond(request.id, 'decline')}
+                                            onClick={() => void handleRespond(request.id, 'decline')}
                                         >
                                             {t('friends.decline')}
                                         </Button>

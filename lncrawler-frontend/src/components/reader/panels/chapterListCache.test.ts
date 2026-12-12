@@ -16,10 +16,11 @@ const response = (page: number, search = ''): NovelChaptersResponse => ({
 
 const setup = () => {
   let clock = 0;
-  const fetchPage = vi.fn(async (request: ChapterPageRequest) => {
-    if (request.around !== undefined) return response(Math.ceil(request.around / 10) || 1);
-    return response(request.page ?? 1, request.search);
-  });
+  const fetchPage = vi.fn((request: ChapterPageRequest) => Promise.resolve(
+    request.around !== undefined
+      ? response(Math.ceil(request.around / 10) || 1)
+      : response(request.page ?? 1, request.search),
+  ));
   const cache = createChapterListCache(fetchPage, () => clock);
   const request = { novelSlug: 'rising', sourceSlug: 'site' };
   return { cache, fetchPage, request, advance: (ms: number) => { clock += ms; } };
@@ -113,8 +114,8 @@ describe('chapterListCache', () => {
         has_content: true,
       })),
     });
-    const fetchPage = vi.fn(async (request: ChapterPageRequest) =>
-      pageOfTen(request.around !== undefined ? Math.ceil(request.around / 10) : request.page ?? 1));
+    const fetchPage = vi.fn((request: ChapterPageRequest) => Promise.resolve(
+      pageOfTen(request.around !== undefined ? Math.ceil(request.around / 10) : request.page ?? 1)));
     const cache = createChapterListCache(fetchPage, () => 0);
     const request = { novelSlug: 'rising', sourceSlug: 'site' };
     await cache.load({ ...request, around: 25 }); // page 3
@@ -127,7 +128,7 @@ describe('chapterListCache', () => {
   it('a page the server answers with another number is not stored, and the listing is dropped', async () => {
     const { cache, fetchPage, request } = setup();
     await cache.load({ ...request, page: 4 });
-    fetchPage.mockImplementationOnce(async () => response(4)); // page 5 is past the end
+    fetchPage.mockImplementationOnce(() => Promise.resolve(response(4))); // page 5 is past the end
     const clamped = await cache.load({ ...request, page: 5 });
     expect(clamped.current_page).toBe(4);
     expect(cache.peek({ ...request, page: 4 })).toBeUndefined();

@@ -88,7 +88,7 @@ const PinnedNovelsPicker: React.FC<PinnedNovelsPickerProps> = ({ pinnedNovels, o
                             </Avatar>
                         }
                         label={getNovelDisplayTitle(novel)}
-                        onDelete={() => handleRemove(novel)}
+                        onDelete={() => void handleRemove(novel)}
                         deleteIcon={<CloseIcon />}
                     />
                 ))}
@@ -100,9 +100,9 @@ const PinnedNovelsPicker: React.FC<PinnedNovelsPickerProps> = ({ pinnedNovels, o
                     getOptionLabel={(option) => getNovelDisplayTitle(option)}
                     loading={searching}
                     onChange={(_, value) => {
-                        handleAdd(value);
+                        void handleAdd(value);
                     }}
-                    onInputChange={(_, value) => search(value)}
+                    onInputChange={(_, value) => void search(value)}
                     renderInput={(params) => (
                         <TextField
                             {...params}

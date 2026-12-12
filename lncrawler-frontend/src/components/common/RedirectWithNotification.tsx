@@ -23,7 +23,7 @@ const RedirectWithNotification: React.FC<Props> = ({ to, message, severity = 'er
         if (fired.current) return;
         fired.current = true;
         notify({ message, severity });
-        navigate(to, { replace: true });
+        void navigate(to, { replace: true });
     }, [notify, navigate, to, message, severity]);
 
     return null;

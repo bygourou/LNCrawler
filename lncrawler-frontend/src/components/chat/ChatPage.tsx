@@ -340,7 +340,7 @@ const ChatComposer = ({ replyTo, onCancelReply, onSubmit }: ChatComposerProps) =
         </Box>
       )}
 
-      <Box component="form" onSubmit={handleSubmit} noValidate sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+      <Box component="form" onSubmit={(e) => void handleSubmit(e)} noValidate sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
         {!isAuthenticated && (
           <TextField
             size="small"
@@ -383,7 +383,7 @@ const ChatComposer = ({ replyTo, onCancelReply, onSubmit }: ChatComposerProps) =
 const ChatPage = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { data: chatDataPromise } = useLoaderData() as AsyncData<ChatLoaderData>;
+  const { data: chatDataPromise } = useLoaderData<AsyncData<ChatLoaderData>>();
   const loaderData = use(chatDataPromise);
   const initial = loaderData.ok ? loaderData.data : null;
   const [messages, setMessages] = useState<ChatMessage[]>(initial?.results ?? []);

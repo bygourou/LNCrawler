@@ -48,7 +48,7 @@ export const pickJsonFile = (): Promise<string | null> =>
 
       const reader = new FileReader();
       reader.onload = (e) => resolve(e.target?.result as string);
-      reader.onerror = () => reject(reader.error);
+      reader.onerror = () => reject(new Error(reader.error?.message ?? 'Failed to read settings file'));
       reader.readAsText(file);
     };
 

@@ -10,7 +10,7 @@ interface AuthContextType {
   user: User | null;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  refreshUser: () => void;
+  refreshUser: () => Promise<void>;
   updateProfile: (profileData: Parameters<typeof authService._updateProfile>[0]) => Promise<void>;
 }
 
@@ -19,7 +19,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   login: async () => {},
   logout: async () => {},
-  refreshUser: () => {},
+  refreshUser: async () => {},
   updateProfile: async () => {},
 });
 

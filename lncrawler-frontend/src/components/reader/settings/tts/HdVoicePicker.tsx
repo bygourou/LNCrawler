@@ -98,7 +98,7 @@ const HdVoicePicker = ({ lang, neuralVoices, options, models, family }: HdVoiceP
             size="small"
             aria-label={t('ttsSettings.preview')}
             disabled={!!previewing || !isDownloaded}
-            onClick={e => { e.stopPropagation(); previewNeural(voice); }}
+            onClick={e => { e.stopPropagation(); void previewNeural(voice); }}
           >
             {previewing === voice.id ? <CircularProgress size={18} /> : <PlayCircleOutlineIcon fontSize="small" />}
           </IconButton>
@@ -131,7 +131,7 @@ const HdVoicePicker = ({ lang, neuralVoices, options, models, family }: HdVoiceP
               <IconButton
                 size="small"
                 aria-label={t('ttsSettings.deleteVoice')}
-                onClick={e => { e.stopPropagation(); removeVoice(voice); }}
+                onClick={e => { e.stopPropagation(); void removeVoice(voice); }}
               >
                 <DeleteOutlineIcon fontSize="small" />
               </IconButton>
@@ -142,7 +142,7 @@ const HdVoicePicker = ({ lang, neuralVoices, options, models, family }: HdVoiceP
             <IconButton
               size="small"
               aria-label={t('ttsSettings.downloadVoice')}
-              onClick={e => { e.stopPropagation(); downloadVoice(voice); }}
+              onClick={e => { e.stopPropagation(); void downloadVoice(voice); }}
             >
               <DownloadIcon fontSize="small" />
             </IconButton>
@@ -174,11 +174,11 @@ const HdVoicePicker = ({ lang, neuralVoices, options, models, family }: HdVoiceP
         {pct !== undefined ? (
           <CircularProgress size={24} variant={pct > 0 ? 'determinate' : 'indeterminate'} value={pct} />
         ) : isDownloaded ? (
-          <Button size="small" color="error" startIcon={<DeleteOutlineIcon />} onClick={() => removeVoice(first)}>
+          <Button size="small" color="error" startIcon={<DeleteOutlineIcon />} onClick={() => void removeVoice(first)}>
             {t('common.delete')}
           </Button>
         ) : (
-          <Button size="small" variant="contained" startIcon={<DownloadIcon />} onClick={() => downloadVoice(first)}>
+          <Button size="small" variant="contained" startIcon={<DownloadIcon />} onClick={() => void downloadVoice(first)}>
             {t('tts.download')}
           </Button>
         )}
@@ -230,7 +230,7 @@ const HdVoicePicker = ({ lang, neuralVoices, options, models, family }: HdVoiceP
         <Typography variant="caption" color="text.secondary">
           {t('ttsSettings.storageUsed', { size: formatMb(storageBytes) })}
         </Typography>
-        <Button size="small" color="error" onClick={removeAll} disabled={storageBytes === 0}>
+        <Button size="small" color="error" onClick={() => void removeAll()} disabled={storageBytes === 0}>
           {t('ttsSettings.deleteAll')}
         </Button>
       </Box>

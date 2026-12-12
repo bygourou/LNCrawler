@@ -44,8 +44,8 @@ const RunningJobsPage = () => {
   }, [t]);
 
   useEffect(() => {
-    fetchJobs();
-    const intervalId = setInterval(fetchJobs, POLLING_INTERVAL);
+    void fetchJobs();
+    const intervalId = setInterval(() => void fetchJobs(), POLLING_INTERVAL);
     return () => clearInterval(intervalId);
   }, [fetchJobs]);
 
@@ -138,7 +138,7 @@ const RunningJobsPage = () => {
                 <Button size="small" component={RouterLink} to={jobLink(job)}>
                   {t('downloader.jobView')}
                 </Button>
-                <Button size="small" color="error" onClick={() => handleCancel(job.id)}>
+                <Button size="small" color="error" onClick={() => void handleCancel(job.id)}>
                   {t('downloader.jobCancel')}
                 </Button>
               </Stack>

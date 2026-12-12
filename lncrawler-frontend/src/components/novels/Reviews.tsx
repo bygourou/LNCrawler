@@ -74,7 +74,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
   };
 
   useEffect(() => {
-    loadReviews();
+    void loadReviews();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- t intentionally omitted; novelSlug is the input
   }, [novelSlug]);
 
@@ -147,11 +147,13 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
         <Box sx={{ mb: 3 }}>
           <Button
             variant="contained"
-            onClick={() =>
-              user
-                ? setShowReviewForm(true)
-                : navigate('/login?redirect=' + encodeURIComponent(window.location.pathname))
-            }
+            onClick={() => {
+              if (user) {
+                setShowReviewForm(true);
+              } else {
+                void navigate('/login?redirect=' + encodeURIComponent(window.location.pathname));
+              }
+            }}
             sx={{ borderRadius: 2 }}
           >
             {user ? t('reviews.writeReview') : t('reviews.loginToReview')}
@@ -192,7 +194,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
           {!user && (
             <Button
               variant="contained"
-              onClick={() => navigate('/login?redirect=' + encodeURIComponent(window.location.pathname))}
+              onClick={() => void navigate('/login?redirect=' + encodeURIComponent(window.location.pathname))}
               sx={{ borderRadius: 2, mt: 2 }}
             >
               {t('reviews.loginToReview')}
@@ -280,7 +282,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
           <PageNav
             page={currentPage}
             totalPages={totalPages}
-            onChange={loadReviews}
+            onChange={(page) => void loadReviews(page)}
             size="large"
             sx={{ mt: 3 }}
           />
@@ -313,7 +315,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteDialogOpen(false)}>{t('common.cancel')}</Button>
-          <Button onClick={handleDeleteReview} color="error" variant="contained">
+          <Button onClick={() => void handleDeleteReview()} color="error" variant="contained">
             {t('common.delete')}
           </Button>
         </DialogActions>

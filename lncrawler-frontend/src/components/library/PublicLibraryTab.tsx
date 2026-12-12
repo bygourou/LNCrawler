@@ -67,7 +67,7 @@ const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes
   );
 
   useEffect(() => {
-    fetchLibrary(1);
+    void fetchLibrary(1);
   }, [fetchLibrary]);
 
   return (
@@ -133,7 +133,7 @@ const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes
       <PageNav
         page={page}
         totalPages={totalPages}
-        onChange={(value) => fetchLibrary(value)}
+        onChange={(value) => void fetchLibrary(value)}
         size="small"
         sx={{ my: 4 }}
       />

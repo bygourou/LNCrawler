@@ -58,12 +58,12 @@ const RegisterPage: React.FC = () => {
     // Check username/email availability with debounce
     if (name === 'username' && value.length >= 3) {
       if (usernameDebounceTimer.current) clearTimeout(usernameDebounceTimer.current);
-      usernameDebounceTimer.current = setTimeout(() => checkAvailability('username', value), 500);
+      usernameDebounceTimer.current = setTimeout(() => void checkAvailability('username', value), 500);
     }
 
     if (name === 'email' && value.includes('@')) {
       if (emailDebounceTimer.current) clearTimeout(emailDebounceTimer.current);
-      emailDebounceTimer.current = setTimeout(() => checkAvailability('email', value), 500);
+      emailDebounceTimer.current = setTimeout(() => void checkAvailability('email', value), 500);
     }
   };
 
@@ -121,7 +121,7 @@ const RegisterPage: React.FC = () => {
       // Login automatically after successful registration; go through the auth
       // context so the header/UI update immediately.
       await login(formData.username, formData.password);
-      navigate('/'); // Redirect to home after successful registration and login
+      void navigate('/'); // Redirect to home after successful registration and login
     } catch (error) {
       const apiErr = error as ApiError;
       if (apiErr.response?.data) {
@@ -169,7 +169,7 @@ const RegisterPage: React.FC = () => {
         
         {generalError && <Alert severity="error" sx={{ mb: 2 }}>{generalError}</Alert>}
         
-        <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Box component="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
           <TextField
             margin="normal"
             required

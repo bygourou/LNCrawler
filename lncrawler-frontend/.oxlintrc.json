@@ -1,5 +1,9 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Type-aware rules below follow typescript-eslint recommendedTypeChecked.
+  // The no-unsafe-* family (except enum-comparison/unary-minus) is left off:
+  // ApiResponse.data is intentionally untyped (any) at the service boundary,
+  // so those rules would only flag that design, not fixable call sites.
   "plugins": [],
   "categories": {
     "correctness": "off"
@@ -127,7 +131,29 @@
               "useAudioPlayerTime"
             ]
           }
-        ]
+        ],
+        "typescript/await-thenable": "error",
+        "typescript/no-array-delete": "error",
+        "typescript/no-base-to-string": "error",
+        "typescript/no-duplicate-type-constituents": "error",
+        "typescript/no-floating-promises": "error",
+        "typescript/no-for-in-array": "error",
+        "typescript/no-implied-eval": "error",
+        "typescript/no-misused-promises": "error",
+        "typescript/no-redundant-type-constituents": "error",
+        "typescript/no-unnecessary-type-assertion": "error",
+        "typescript/no-unsafe-enum-comparison": "error",
+        "typescript/no-unsafe-unary-minus": "error",
+        "typescript/only-throw-error": "error",
+        "typescript/prefer-promise-reject-errors": "error",
+        "typescript/require-await": "error",
+        "typescript/restrict-plus-operands": "error",
+        "typescript/restrict-template-expressions": "error",
+        "typescript/unbound-method": "error",
+        "no-implied-eval": "off",
+        "no-throw-literal": "off",
+        "prefer-promise-reject-errors": "off",
+        "require-await": "off"
       },
       "plugins": [
         "typescript",
@@ -138,5 +164,9 @@
         "browser": true
       }
     }
-  ]
+  ],
+  "options": {
+    "typeAware": true,
+    "typeCheck": true
+  }
 }

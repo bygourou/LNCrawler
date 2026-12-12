@@ -252,7 +252,7 @@ const NovelSources: React.FC<NovelSourcesProps> = ({ novel, currentSourceSlug })
           <Votes
             source={current}
             voting={!!votingInProgress[current.source_slug]}
-            onVote={handleVote}
+            onVote={(sourceSlug, voteType) => void handleVote(sourceSlug, voteType)}
             size={mobile ? 44 : 32}
           />
         </Box>
@@ -319,7 +319,7 @@ const NovelSources: React.FC<NovelSourcesProps> = ({ novel, currentSourceSlug })
           novelSlug={novel.slug}
           mobile={mobile}
           voting={!!votingInProgress[source.source_slug]}
-          onVote={handleVote}
+          onVote={(sourceSlug, voteType) => void handleVote(sourceSlug, voteType)}
         />
       ))}
 

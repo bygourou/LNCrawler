@@ -90,7 +90,7 @@ const FriendsTab: React.FC<FriendsTabProps> = ({ username }) => {
                             size="small"
                             startIcon={sending ? <CircularProgress size={16} /> : <PersonAddIcon />}
                             disabled={!selected || sending}
-                            onClick={() => handleSend(selected)}
+                            onClick={() => void handleSend(selected)}
                             sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                         >
                             {t('friends.sendRequest')}

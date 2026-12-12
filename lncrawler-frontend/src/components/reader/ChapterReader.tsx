@@ -156,13 +156,13 @@ const ChapterReader = () => {
   // Only a chapter loaded for this route counts. The redirect costs one refetch under the canonical slug.
   useEffect(() => {
     if (loading || !chapter || requestedRouteRef.current !== currentChapterKey || chapter.novel_slug === novelSlug) return;
-    navigate(`/novels/${chapter.novel_slug}/${sourceSlug}/chapter/${chapterNumber}${location.search}${location.hash}`, { replace: true, state: location.state });
+    void navigate(`/novels/${chapter.novel_slug}/${sourceSlug}/chapter/${chapterNumber}${location.search}${location.hash}`, { replace: true, state: location.state });
   }, [loading, chapter, currentChapterKey, novelSlug, sourceSlug, chapterNumber, location.search, location.hash, location.state, navigate]);
 
   // The Continue progress is applied by the first restore of the chapter; then it leaves the history state, so a refresh restores from this device
   useEffect(() => {
     if (resumeProgress === null || loading || !chapter) return;
-    navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: withoutResumeProgress(location.state) });
+    void navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: withoutResumeProgress(location.state) });
   }, [resumeProgress, loading, chapter, location, navigate]);
 
   const { goNext, goPrev, goToSource, goToChapterList, goToChapter } = useChapterNavigation({
@@ -189,7 +189,7 @@ const ChapterReader = () => {
     // The open panels live in the history state, so it is carried over; keepScroll stops the app scrolling to the top
     syncedChapterRef.current = activeNumber;
     const state = { ...(location.state && typeof location.state === 'object' ? location.state : {}), keepScroll: true };
-    navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${activeNumber}`, { replace: true, state });
+    void navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${activeNumber}`, { replace: true, state });
   };
   useActiveChapter(infinite && !loading && !!chapter, stream.chapters.length, onActiveChange);
 
@@ -209,7 +209,7 @@ const ChapterReader = () => {
     onOpenChapter: (n) => {
       // Listening moves on to a chapter, which is recorded like Next
       positionSync.onNavigate({ novelSlug, sourceSlug, chapterNumber: n });
-      navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${n}`);
+      void navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${n}`);
     },
   });
 

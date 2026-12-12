@@ -35,7 +35,7 @@ const decimalsOf = (step: number) => (String(step).split('.')[1] ?? '').length;
 // A − value + control for one number setting. Writes through the settings store.
 const Stepper = ({ settingKey, step, min, max, format, label, decreaseLabel = '−', increaseLabel = '+', value: shown, disabled }: StepperProps) => {
   const { t } = useTranslation();
-  const stored = useReaderSettings()[settingKey] as number;
+  const stored = useReaderSettings()[settingKey];
   const value = shown ?? stored;
   // At the limit the buttons stay focusable (aria-disabled), so focus is not lost on the press that reaches it
   const atMin = value <= min;

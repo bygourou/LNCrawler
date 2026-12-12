@@ -1,5 +1,5 @@
-import { createBrowserRouter, Outlet, Navigate } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { Suspense } from 'react';
 import App from './App';
 import RouteSpinner from '@components/common/RouteSpinner';
 import RouteError from '@components/common/RouteError';
@@ -23,42 +23,33 @@ import {
     galleryLoader,
     searchLoader,
 } from './router/loaders';
-
-// Route-level code splitting: each page (and everything it alone imports, e.g.
-// the reader or mdxeditor) is fetched on navigation instead of on first paint.
-const DownloaderHome = lazy(() => import('@components/downloader/DownloaderHome'));
-const SearchResults = lazy(() => import('@components/downloader/SearchResults'));
-const DownloadForm = lazy(() => import('@components/downloader/DownloadForm'));
-const DownloadStatus = lazy(() => import('@components/downloader/DownloadStatus'));
-const RunningJobsPage = lazy(() => import('@components/downloader/RunningJobsPage'));
-const NovelRedirect = lazy(() => import('@components/novels/NovelRedirect'));
-const SourceDetail = lazy(() => import('@components/novels/SourceDetail'));
-const ChapterList = lazy(() => import('@components/novels/ChapterList'));
-const ChapterReader = lazy(() => import('@components/reader/ChapterReader'));
-const SearchPage = lazy(() => import('@components/search/SearchPage'));
-const HomePage = lazy(() => import('@components/home/HomePage'));
-const LoginPage = lazy(() => import('@components/auth/LoginPage'));
-const RegisterPage = lazy(() => import('@components/auth/RegisterPage'));
-const SettingsPage = lazy(() => import('@components/auth/SettingsPage'));
-const PublicProfilePage = lazy(() => import('@components/profile/PublicProfilePage'));
-const ResetPasswordPage = lazy(() => import('@components/auth/ResetPasswordPage'));
-const LibraryPage = lazy(() => import('@components/library/LibraryPage'));
-const ReadingHistoryPage = lazy(() => import('@components/history/ReadingHistoryPage'));
-const ImageGallery = lazy(() => import('@components/novels/ImageGallery'));
-const ChatPage = lazy(() => import('@components/chat/ChatPage'));
-const ReadingListsPage = lazy(() => import('@components/readinglist/ReadingListsPage'));
-const ReadingListDetail = lazy(() => import('@components/readinglist/ReadingListDetail'));
-const NovelUpdatesImportPage = lazy(() => import('@components/import/NovelUpdatesImportPage'));
-
-// Pathless layout: keeps App's chrome (Header/Footer) while the deepest matched
-// route's loader is still pending, swapping only the Outlet for the fallback.
-const Layout = () => <Outlet />;
-
-// Each page gets its own PageBoundary (keyed by pathname) so the fallback shows
-// the instant navigation commits, instead of the previous page staying on screen
-// until the lazy chunk or the data arrives. Pages with a loader pass their skeleton.
-const S = (Page: React.LazyExoticComponent<React.ComponentType>) =>
-    <PageBoundary fallback={<RouteSpinner />}><Page /></PageBoundary>;
+import {
+    ChapterList,
+    ChapterReader,
+    ChatPage,
+    DownloadForm,
+    DownloadStatus,
+    DownloaderHome,
+    HomePage,
+    ImageGallery,
+    Layout,
+    LibraryPage,
+    LoginPage,
+    NovelRedirect,
+    NovelUpdatesImportPage,
+    PublicProfilePage,
+    ReadingHistoryPage,
+    ReadingListDetail,
+    ReadingListsPage,
+    RegisterPage,
+    ResetPasswordPage,
+    RunningJobsPage,
+    S,
+    SearchPage,
+    SearchResults,
+    SettingsPage,
+    SourceDetail,
+} from './router/pages';
 
 export const router = createBrowserRouter([
     {

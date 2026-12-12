@@ -30,7 +30,7 @@ const ChapterStatusView = ({
   // Opens a chapter of the novel, recording its position as Next does
   const openChapter = (chapterNumber: number) => {
     onNavigate?.({ novelSlug, sourceSlug, chapterNumber });
-    navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}`);
+    void navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}`);
   };
 
   if (loading) {
@@ -57,7 +57,7 @@ const ChapterStatusView = ({
             ? () => openChapter(unavailableChapter.prev_chapter!)
             : undefined
         }
-        onChapterList={() => navigate(`/novels/${novelSlug}/${sourceSlug}/chapterlist`)}
+        onChapterList={() => void navigate(`/novels/${novelSlug}/${sourceSlug}/chapterlist`)}
       />
     );
   }

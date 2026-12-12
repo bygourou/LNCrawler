@@ -18,7 +18,7 @@ window.addEventListener('unhandledrejection', (event) => {
 })
 
 // Wait for the initial locale chunk so the first paint isn't raw translation keys.
-i18nReady.finally(() => {
+void i18nReady.finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <AuthProvider>

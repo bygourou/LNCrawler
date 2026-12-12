@@ -61,7 +61,7 @@ const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, on
     const { label, icon, variant } = config[status];
 
     return (
-        <Button variant={variant} startIcon={loading ? <CircularProgress size={16} /> : icon} onClick={handleClick} disabled={loading}>
+        <Button variant={variant} startIcon={loading ? <CircularProgress size={16} /> : icon} onClick={() => void handleClick()} disabled={loading}>
             {label}
         </Button>
     );

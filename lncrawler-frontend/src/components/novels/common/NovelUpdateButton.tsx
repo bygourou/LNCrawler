@@ -79,8 +79,8 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
   useEffect(() => {
     let intervalId: ReturnType<typeof setInterval> | null = null;
     if (isPolling && updateJobId) {
-      pollDownloadStatus(); // Initial call
-      intervalId = setInterval(pollDownloadStatus, 3000); // Poll every 3 seconds
+      void pollDownloadStatus(); // Initial call
+      intervalId = setInterval(() => void pollDownloadStatus(), 3000); // Poll every 3 seconds
     }
     return () => {
       if (intervalId) {
@@ -118,7 +118,7 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
           variant="contained"
           color="info"
           startIcon={<UpdateIcon />}
-          onClick={handleUpdateClick}
+          onClick={() => void handleUpdateClick()}
           disabled={isLoading}
           fullWidth
         >
@@ -167,7 +167,7 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
           variant="outlined"
           color="primary"
           startIcon={<UpdateIcon />}
-          onClick={handleUpdateClick}
+          onClick={() => void handleUpdateClick()}
           sx={{ mt: 1 }}
           fullWidth
         >

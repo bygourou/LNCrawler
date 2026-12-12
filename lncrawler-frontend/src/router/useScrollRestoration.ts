@@ -88,7 +88,7 @@ export const useScrollRestoration = () => {
     const pathChanged = previousPath.current !== path;
     previousPath.current = path;
 
-    if (navigationType === 'POP') {
+    if (String(navigationType) === 'POP') {
       if (ownsScroll) {
         // Same page (a reader layer closed by Back): the text never moved, so it keeps its place
         if (pathChanged) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });

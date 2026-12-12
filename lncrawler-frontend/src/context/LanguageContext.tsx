@@ -3,11 +3,16 @@ import { authService } from '@services/api';
 import { availableLanguages } from '@utils/Misc';
 import { AUTH_TOKEN_KEY, readLocalStorage, writeLocalStorage } from '@utils/storage';
 import i18n, { isRtl } from '../i18n';
-
-// Keys mirror the backend field names so a profile payload can be spread in.
-const UI_LANGUAGE_KEY = 'preferred_ui_language';
-const CONTENT_LANGUAGES_KEY = 'preferred_languages';
-const LANGUAGE_FILTER_KEY = 'language_filter_enabled';
+import {
+    CONTENT_LANGUAGES_KEY,
+    LANGUAGE_FILTER_KEY,
+    UI_LANGUAGE_KEY,
+    browserLanguages,
+    getInitialContentLanguages,
+    getInitialLanguageFilterEnabled,
+    onlySupported,
+    readStoredUiLanguage,
+} from './languageInitial';
 
 interface LanguageContextType {
     // Language the interface is displayed in (empty = follow the browser)
@@ -32,54 +37,6 @@ const LanguageContext = createContext<LanguageContextType>({
 
 export const useLanguage = () => useContext(LanguageContext);
 
-const onlySupported = (codes: string[]): string[] =>
-    codes.filter((code) => availableLanguages.includes(code));
-
-// Best-effort match of the browser's preferred languages to supported ones.
-const browserLanguages = (): string[] => {
-    const candidates = [
-        ...(navigator.languages ?? []),
-        navigator.language,
-    ].filter(Boolean) as string[];
-
-    const matched: string[] = [];
-    for (const candidate of candidates) {
-        const base = candidate.toLowerCase().split('-')[0];
-        if (availableLanguages.includes(base) && !matched.includes(base)) {
-            matched.push(base);
-        }
-    }
-    return matched;
-};
-
-// i18next's detector reads the UI-language key raw, so it is stored as a plain
-// code (not JSON). Tolerate a legacy JSON-encoded value (e.g. '"fr"').
-const readStoredUiLanguage = (): string => {
-    try {
-        const raw = localStorage.getItem(UI_LANGUAGE_KEY);
-        if (!raw) return '';
-        let value = raw;
-        try {
-            const parsed = JSON.parse(raw);
-            if (typeof parsed === 'string') value = parsed;
-        } catch {
-            // not JSON, use the raw value
-        }
-        return availableLanguages.includes(value) ? value : '';
-    } catch {
-        return '';
-    }
-};
-
-// Initial preferences as they are first read from storage/browser. Exported so
-// non-React callers (route loaders) can compute the exact same request key the
-// provider seeds its state with.
-export const getInitialContentLanguages = (): string[] =>
-    onlySupported(readLocalStorage(CONTENT_LANGUAGES_KEY, browserLanguages()));
-
-export const getInitialLanguageFilterEnabled = (): boolean =>
-    readLocalStorage(LANGUAGE_FILTER_KEY, true);
-
 interface ServerPreference {
     preferred_ui_language?: string;
     preferred_languages?: string[];
@@ -102,7 +59,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     // Drive i18next and document direction from the chosen interface language.
     useEffect(() => {
         const resolved = uiLanguage || i18n.services.languageDetector?.detect() || undefined;
-        i18n.changeLanguage(resolved || undefined);
+        void i18n.changeLanguage(resolved || undefined);
         const active = uiLanguage || (i18n.resolvedLanguage ?? '');
         document.documentElement.dir = isRtl(active) ? 'rtl' : 'ltr';
         document.documentElement.lang = active;
@@ -155,7 +112,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             }
         };
 
-        syncFromServer();
+        void syncFromServer();
         // Only a login in another tab matters here. This listener runs before AuthContext's, so the API
         // header must be synced first: a request without it gets a 401, which logs every tab out.
         const handleStorage = (event: StorageEvent) => {

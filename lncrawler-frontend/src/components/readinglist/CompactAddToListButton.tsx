@@ -26,7 +26,7 @@ const CompactAddToListButton: React.FC<CompactAddToListButtonProps> = ({
     e.preventDefault();
 
     if (!isAuthenticated) {
-      navigate('/login?redirect=' + encodeURIComponent(window.location.pathname));
+      void navigate('/login?redirect=' + encodeURIComponent(window.location.pathname));
       return;
     }
 

@@ -32,7 +32,7 @@ const SearchForm = () => {
       if (isUrl(query)) {
         const response = await downloadService.startDirectDownload(query);
         if (response.status === 'success') {
-          navigate(`/download/status/${response.job_id}`);
+          void navigate(`/download/status/${response.job_id}`);
         } else {
           setError(response.message || t('downloader.directDownloadFailed'));
         }
@@ -40,7 +40,7 @@ const SearchForm = () => {
         // Regular search flow
         const response = await searchService.startSearch(query);
         if (response.status === 'success') {
-          navigate(`/download/search/${response.job_id}`);
+          void navigate(`/download/search/${response.job_id}`);
         } else {
           setError(response.message || t('downloader.searchFailed'));
         }
@@ -56,7 +56,7 @@ const SearchForm = () => {
   return (
     <Box
       component="form"
-      onSubmit={handleSearch}
+      onSubmit={(e) => void handleSearch(e)}
       sx={{
         display: 'flex',
         flexDirection: 'column',

@@ -30,7 +30,7 @@ export function useRovingRows(listRef: RefObject<HTMLElement | null>, rowCount: 
 
   // A row that takes the focus, by click or by key, is the one in the tab order from then on
   const onFocus = (event: FocusEvent<HTMLElement>) => {
-    const row = event.target as HTMLElement;
+    const row = event.target;
     if (row.dataset.index === undefined) return;
     focusedRow.current = row;
     setFocused(Number(row.dataset.index));

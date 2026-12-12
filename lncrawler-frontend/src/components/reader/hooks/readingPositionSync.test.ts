@@ -174,7 +174,7 @@ describe('resumeProgressFrom', () => {
 });
 
 describe('position queue', () => {
-  it('sends a single payload at once', async () => {
+  it('sends a single payload at once', () => {
     const { send, calls } = deferredSend();
     const queue = createPositionQueue(send, vi.fn());
 

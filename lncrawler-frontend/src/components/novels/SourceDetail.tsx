@@ -69,7 +69,7 @@ const SourceDetail = () => {
   // The redirect costs one refetch: the new route loads the source again under the canonical slug.
   useEffect(() => {
     if (!novelSlug || !sourceSlug || !source || sourceRoute !== `${novelSlug}/${sourceSlug}` || source.novel_slug === novelSlug) return;
-    navigate(`/novels/${source.novel_slug}/${sourceSlug}${location.search}${location.hash}`, { replace: true, state: location.state });
+    void navigate(`/novels/${source.novel_slug}/${sourceSlug}${location.search}${location.hash}`, { replace: true, state: location.state });
   }, [novelSlug, sourceSlug, source, sourceRoute, location.search, location.hash, location.state, navigate]);
   // The full source (detail fetch, or a card's state); a library card's preview has none of its
   // authors, tags, counters or chapter stats, so the sections that need them wait for the fetch.
@@ -246,7 +246,7 @@ const SourceDetail = () => {
                   isAuthenticated={isAuthenticated}
                   isBookmarked={isBookmarked}
                   bookmarking={bookmarking}
-                  onToggleBookmark={handleToggleBookmark}
+                  onToggleBookmark={() => void handleToggleBookmark()}
                   onAddToList={() => setAddToListOpen(true)}
                   setSource={setSource}
                 />

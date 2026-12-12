@@ -123,7 +123,7 @@ const PublicProfilePage: React.FC = () => {
                                     const handle = String(value).trim();
                                     const href = /^https?:\/\//i.test(handle)
                                         ? handle
-                                        : SOCIAL_URLS[key as keyof typeof SOCIAL_URLS]?.(handle);
+                                        : SOCIAL_URLS[key]?.(handle);
                                     return (
                                         <Chip
                                             key={key}
@@ -140,7 +140,7 @@ const PublicProfilePage: React.FC = () => {
                     </Box>
                     <Box>
                         {isOwner ? (
-                            <Button variant="outlined" onClick={() => navigate('/settings')}>
+                            <Button variant="outlined" onClick={() => void navigate('/settings')}>
                                 {t('header.settings')}
                             </Button>
                         ) : (

@@ -36,7 +36,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.mocked(readerSettingsService.getSlot).mockReset();
   vi.mocked(readerSettingsService.putSlot).mockReset();
-  vi.mocked(readerSettingsService.putSlot).mockImplementation(async (slot, data) => ({
+  vi.mocked(readerSettingsService.putSlot).mockImplementation((slot, data) => Promise.resolve({
     slot,
     data,
     schema_version: 1,

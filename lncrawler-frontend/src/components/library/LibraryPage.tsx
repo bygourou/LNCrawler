@@ -184,7 +184,7 @@ const LibraryPage: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      fetchLibrary(1);
+      void fetchLibrary(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchLibrary already depends on all inputs
   }, [isAuthenticated, debouncedSearch, folder, sort, contentLanguages, languageFilterEnabled]);
@@ -217,7 +217,7 @@ const LibraryPage: React.FC = () => {
 
   const handlePageChange = (value: number) => {
     setPage(value);
-    fetchLibrary(value);
+    void fetchLibrary(value);
     window.scrollTo(0, 0);
   };
 
@@ -384,7 +384,7 @@ const LibraryPage: React.FC = () => {
       );
     } catch (err) {
       console.error('Error reordering library:', err);
-      fetchLibrary(1);
+      void fetchLibrary(1);
     }
   };
 
@@ -465,10 +465,10 @@ const LibraryPage: React.FC = () => {
               if (!selectedIds.has(bookmarkId(n))) toggleSelect(n, { shiftKey: false });
               setSelectMode(true);
             }}
-            onMarkedAsRead={() => fetchLibrary(page)}
-            onRate={handleRate}
+            onMarkedAsRead={() => void fetchLibrary(page)}
+            onRate={(novel, value) => void handleRate(novel, value)}
             onEditNote={(n) => setNoteDialog({ open: true, novel: n, value: n.note || '' })}
-            onMove={(n, f) => moveItems([bookmarkId(n)], f)}
+            onMove={(n, f) => void moveItems([bookmarkId(n)], f)}
             onRemove={(n) => setRemoveConfirm([bookmarkId(n)])}
             folders={folders}
           />
@@ -551,7 +551,7 @@ const LibraryPage: React.FC = () => {
         sensors={sensors}
         collisionDetection={collisionDetection}
         onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
+        onDragEnd={(event) => void handleDragEnd(event)}
         onDragCancel={() => {
           activeDragIdsRef.current = [];
           setActiveDragIds([]);
@@ -712,7 +712,7 @@ const LibraryPage: React.FC = () => {
             onClick={() => {
               const ids = [...selectedIds];
               setBulkMenuAnchor(null);
-              moveItems(ids, f.id);
+              void moveItems(ids, f.id);
             }}
           >
             <FolderIcon fontSize="small" sx={{ mr: 1 }} />
@@ -724,7 +724,7 @@ const LibraryPage: React.FC = () => {
           onClick={() => {
             const ids = [...selectedIds];
             setBulkMenuAnchor(null);
-            moveItems(ids, null);
+            void moveItems(ids, null);
           }}
         >
           <FolderOffIcon fontSize="small" sx={{ mr: 1 }} />
@@ -764,7 +764,7 @@ const LibraryPage: React.FC = () => {
           <Button onClick={() => setNoteDialog({ open: false, novel: null, value: '' })}>
             {t('common.cancel')}
           </Button>
-          <Button variant="contained" onClick={handleNoteSave}>{t('common.save')}</Button>
+          <Button variant="contained" onClick={() => void handleNoteSave()}>{t('common.save')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -783,7 +783,7 @@ const LibraryPage: React.FC = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setFolderDialog({ open: false, folder: null, value: '' })}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={handleSaveFolder} disabled={!folderDialog.value.trim()}>
+          <Button variant="contained" onClick={() => void handleSaveFolder()} disabled={!folderDialog.value.trim()}>
             {t('common.save')}
           </Button>
         </DialogActions>
@@ -796,7 +796,7 @@ const LibraryPage: React.FC = () => {
         message={t('library.deleteFolderBody', { name: deleteFolder?.name })}
         confirmLabel={t('common.delete')}
         confirmColor="error"
-        onConfirm={handleDeleteFolder}
+        onConfirm={() => void handleDeleteFolder()}
         onClose={() => setDeleteFolder(null)}
       />
 
@@ -810,7 +810,7 @@ const LibraryPage: React.FC = () => {
         onConfirm={() => {
           const ids = removeConfirm ?? [];
           setRemoveConfirm(null);
-          removeItems(ids);
+          void removeItems(ids);
         }}
         onClose={() => setRemoveConfirm(null)}
       />

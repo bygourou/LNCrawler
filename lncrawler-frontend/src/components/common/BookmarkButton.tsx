@@ -50,7 +50,7 @@ const BookmarkButton: React.FC<BookmarkButtonProps> = ({
     <Box sx={customSx}>
       <IconButton
         size="small"
-        onClick={handleBookmarkClick}
+        onClick={(e) => void handleBookmarkClick(e)}
         sx={{
           bgcolor: 'rgba(0, 0, 0, 0.6)',
           color: 'white',
