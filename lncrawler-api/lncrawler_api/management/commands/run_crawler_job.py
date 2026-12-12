@@ -1,8 +1,9 @@
 import logging
 import os
 import sys
+from typing import Any, cast
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 logger = logging.getLogger(__name__)
 
@@ -36,12 +37,14 @@ def _close_shared_browser() -> None:
     """
     try:
         from lncrawl.templates.browser.shared import close_shared_browser
-    except Exception:
-        return  # lncrawl was never loaded (or is not installed): nothing to close
+    except Exception:  # noqa: BLE001 -- lncrawl was never loaded (or is not installed): nothing to close
+        return
     close_shared_browser()
 
 
-def run_job(job_id, job_type, payload, attempt=None) -> None:
+def run_job(
+    job_id: str, job_type: str, payload: str, attempt: int | None = None
+) -> None:
     """Run one claimed job in this process, and do everything a job owes on its way out.
 
     Used both by the warm worker (several jobs per process) and by the single-job
@@ -97,9 +100,9 @@ class Command(BaseCommand):
         "payload: run that one already-claimed job and exit. Both reuse "
         "DownloaderService.run_job unchanged."
     )
-    requires_system_checks = []
+    requires_system_checks = ()
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         # Both are optional so that `--worker` alone can start the loop; a job id without its
         # type, or `--worker` with a job, is refused in handle().
         parser.add_argument("job_id", nargs="?")
@@ -114,7 +117,7 @@ class Command(BaseCommand):
             ),
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: str, **options: Any) -> None:
         _apply_memory_limit()
         job_id = options.get("job_id")
         if options.get("worker"):
@@ -136,11 +139,11 @@ class Command(BaseCommand):
         attempt = self._renew_this_job(job_id)
         return run_job(job_id, job_type, options.get("payload") or "", attempt)
 
-    def _renew_this_job(self, job_id):
+    def _renew_this_job(self, job_id: str) -> int | None:
         """Take the lease of the one job this process runs, and return its attempt."""
         from ...services import job_lease
 
-        attempt = job_lease.current_attempt(job_id)
+        attempt = cast("int | None", job_lease.current_attempt(job_id))
         if attempt is not None:
             job_lease.start_renewal(job_id, attempt)
         return attempt

@@ -1,8 +1,9 @@
 import shutil
 import time
 from pathlib import Path
+from typing import Any, cast
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 from django.db.models import Sum
 
 from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
@@ -12,20 +13,20 @@ from lncrawler_api.utils import chapter_utils
 CHUNK_SIZE = 200
 
 
-def _current_source_path(source_pk):
+def _current_source_path(source_pk: int) -> str | None:
     """Absolute folder of a source as the database holds it now, or None.
 
     The batch's prefetched rows can be stale: a move may have renamed the folder since
     the batch was read, so the folder is looked up again for each source.
     """
     row = NovelFromSource.objects.select_related("novel").filter(pk=source_pk).first()
-    return row.absolute_source_path if row is not None else None
+    return cast("str | None", row.absolute_source_path) if row is not None else None
 
 
 class Command(BaseCommand):
     help = "Compresses novels with less than 10 views in the last 7 days to save disk space"
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--min-views",
             type=int,
@@ -56,7 +57,7 @@ class Command(BaseCommand):
             help="Stop after compressing this many sources (0 = no limit)",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         min_views = options["min_views"]
         dry_run = options["dry_run"]
         nice_level = options["nice"]
@@ -124,7 +125,7 @@ class Command(BaseCommand):
 
                 self.stdout.write(f"Processing: {novel}")
 
-                for source in novel.sources.all():
+                for source in novel.sources.all():  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
                     if max_sources and compressed_count >= max_sources:
                         stop = True
                         break
@@ -168,7 +169,7 @@ class Command(BaseCommand):
                                         )
                                         else "failed"
                                     )
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001 -- per-source failure is recorded and the run continues
                         outcome = "error"
                         error = e
 

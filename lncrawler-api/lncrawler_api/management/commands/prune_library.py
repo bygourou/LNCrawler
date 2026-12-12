@@ -28,9 +28,11 @@ chapter read does.
 """
 
 import os
+from datetime import datetime
+from typing import Any
 
 from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.utils import timezone
 
 from lncrawler_api.services.prune.common import MIN_NOVEL_AGE
@@ -43,7 +45,7 @@ from lncrawler_api.services.prune.trash import TrashMixin
 from lncrawler_api.services.prune.unregistered import UnregisteredFoldersMixin
 
 
-def _parse_source_ids(text):
+def _parse_source_ids(text: str | None) -> list[int] | None:
     """The ids of ``--source-ids`` ("1,2,3"), or None when the option is not given."""
     if text is None:
         return None
@@ -67,7 +69,7 @@ class Command(
 ):
     help = "Progressively prune orphan novels and empty sources."
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--apply",
             action="store_true",
@@ -122,13 +124,13 @@ class Command(
             ),
         )
 
-    def handle(self, *args, **options) -> None:
-        self.apply = options["apply"]
-        self.limit = options["limit"]
-        self.sleep = options["sleep"]
-        self.force = options["force"]
-        self.percent = options["percent"]
-        self.sweep_unregistered = options["sweep_unregistered"]
+    def handle(self, *args: str, **options: Any) -> None:
+        self.apply: bool = options["apply"]
+        self.limit: int = options["limit"]
+        self.sleep: float = options["sleep"]
+        self.force: bool = options["force"]
+        self.percent: float = options["percent"]
+        self.sweep_unregistered: bool = options["sweep_unregistered"]
         self.source_ids = _parse_source_ids(options["source_ids"])
         if self.source_ids is not None:
             if not self.source_ids:
@@ -143,15 +145,17 @@ class Command(
             self.stdout.write(self.style.ERROR("--percent must be between 1 and 100"))
             return
 
-        self.root = settings.LNCRAWL_OUTPUT_PATH
-        self.trash_root = os.path.join(self.root, ".prune_trash")
-        self.age_cutoff = timezone.now() - MIN_NOVEL_AGE
-        self.deleted = 0
-        self.examined = 0
+        self.root: str = settings.LNCRAWL_OUTPUT_PATH
+        self.trash_root: str = os.path.join(self.root, ".prune_trash")
+        self.age_cutoff: datetime = timezone.now() - MIN_NOVEL_AGE
+        self.deleted: int = 0
+        self.examined: int = 0
         # Cursors are scoped by the filters that change the candidate set, so a
         # manual --percent run cannot resume the scheduler's position.
-        self.cursor_scope = f"-|{self.percent:g}"
-        self.cursor = {} if self.source_ids is not None else self._load_cursor()
+        self.cursor_scope: str = f"-|{self.percent:g}"
+        self.cursor: dict[str, Any] = (
+            {} if self.source_ids is not None else self._load_cursor()
+        )
 
         mode = "APPLY" if self.apply else "DRY-RUN"
         self.stdout.write(

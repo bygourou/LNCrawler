@@ -24,9 +24,10 @@ used. A source with a queued or running verify job is skipped and counted.
 """
 
 import json
-from datetime import datetime
+from datetime import date
+from typing import Any, TypedDict
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db.models import Q
 from django.utils import timezone
 
@@ -41,7 +42,12 @@ ACTIVE_STATUSES = (Job.STATUS_CREATED, Job.STATUS_SEARCHING, Job.STATUS_DOWNLOAD
 QUERY_MAX_LENGTH = 255
 
 
-def enabled_sources(registry=None):
+class SourceEntry(TypedDict):
+    source_key: str
+    source: ExternalSource | None
+
+
+def enabled_sources(registry: Any = None) -> list[SourceEntry]:
     """Every enabled source row, one entry per site, in row-pk order.
 
     Each entry is ``{"source_key": ..., "source": <ExternalSource>}`` where
@@ -53,7 +59,8 @@ def enabled_sources(registry=None):
     """
     if registry is None:
         registry = load_registry()
-    sources, seen = [], set()
+    sources: list[SourceEntry] = []
+    seen: set[str] = set()
     for row in ExternalSource.objects.order_by("pk").iterator():
         if row.status in ("disabled", "dead"):
             continue
@@ -74,12 +81,12 @@ def enabled_sources(registry=None):
     return sources
 
 
-def _identifier_variants(entry):
-    names = {entry["source_key"]}
+def _identifier_variants(entry: SourceEntry) -> set[str]:
+    names: set[str] = {entry["source_key"]}
     row = entry.get("source")
     if row is not None:
         names.update(name for name in (row.key, row.source_name) if name)
-    variants = set()
+    variants: set[str] = set()
     for name in names:
         bare = name.strip().lower()
         if not bare:
@@ -92,7 +99,7 @@ def _identifier_variants(entry):
     return variants
 
 
-def novel_url_for(entry):
+def novel_url_for(entry: SourceEntry) -> str | None:
     """The deterministic DB novel URL of one source, or None (see docstring)."""
     match = Q()
     for variant in _identifier_variants(entry):
@@ -107,7 +114,7 @@ def novel_url_for(entry):
     return (novel.source_url or "").strip() or None if novel else None
 
 
-def _payload_source_key(query):
+def _payload_source_key(query: str | None) -> Any:
     try:
         data = json.loads(query or "")
     except ValueError:
@@ -117,9 +124,9 @@ def _payload_source_key(query):
     return None
 
 
-def active_verify_source_keys():
+def active_verify_source_keys() -> set[str]:
     """Normalized source keys that already have a queued or running verify job."""
-    keys = set()
+    keys: set[str] = set()
     rows = Job.objects.filter(
         job_type=Job.JOB_TYPE_VERIFY, status__in=ACTIVE_STATUSES
     ).values_list("query", flat=True)
@@ -132,7 +139,9 @@ def active_verify_source_keys():
     return keys
 
 
-def filter_subset(sources, requested):
+def filter_subset(
+    sources: list[SourceEntry], requested: list[str]
+) -> list[SourceEntry]:
     """Keep only the entries `--source` names (key or row name, normalized)."""
     if not requested:
         return sources
@@ -140,8 +149,8 @@ def filter_subset(sources, requested):
         normalize_source_name(name) for name in requested if normalize_source_name(name)
     }
 
-    def matches(entry):
-        names = [entry["source_key"]]
+    def matches(entry: SourceEntry) -> bool:
+        names: list[str | None] = [entry["source_key"]]
         row = entry.get("source")
         if row is not None:
             names += [row.key, row.source_name]
@@ -150,7 +159,9 @@ def filter_subset(sources, requested):
     return [entry for entry in sources if matches(entry)]
 
 
-def build_payload(entry, sweep_date, url):
+def build_payload(
+    entry: SourceEntry, sweep_date: str, url: str | None
+) -> tuple[dict[str, Any], str]:
     """The job's JSON payload dict and the string stored in `query`."""
     payload = {"source_key": entry["source_key"], "sweep_date": sweep_date}
     if url:
@@ -170,9 +181,9 @@ def build_payload(entry, sweep_date, url):
 
 class Command(BaseCommand):
     help = "Enqueue one verify job per enabled source (the adapter sweep)."
-    requires_system_checks = []
+    requires_system_checks = ()
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--date", default=None, help="sweep date YYYY-MM-DD (default: today)"
         )
@@ -188,10 +199,10 @@ class Command(BaseCommand):
             help="print the would-enqueue list, create nothing",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         if options["date"]:
             try:
-                day = datetime.strptime(options["date"], "%Y-%m-%d").date()
+                day = date.fromisoformat(options["date"])
             except ValueError:
                 raise CommandError(
                     f"--date must be YYYY-MM-DD, not {options['date']!r}"
