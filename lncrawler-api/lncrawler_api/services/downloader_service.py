@@ -231,7 +231,7 @@ class DownloaderService:
             if novel_source.source_version == getattr(app.crawler, "version", 1):
                 app.crawler.existing_chapters = [
                     {"id": ch.chapter_id, "url": ch.url, "title": ch.title}
-                    for ch in novel_source.chapters.order_by("chapter_id")
+                    for ch in novel_source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
                 ]
             app.crawler.existing_meta = {
                 "title": novel_source.title,
@@ -581,14 +581,14 @@ class DownloaderService:
                 else:
                     source_host = (
                         getattr(app.crawler, "source_name", "")
-                        or job.selected_novel["url"].split("/")[2]
+                        or job.selected_novel["url"].split("/")[2]  # ty: ignore[not-subscriptable]  # selected_novel was assigned a dict just above
                     )
                     # The crawled title is known now (get_novel_info ran), and it
                     # decides whether an owned folder can be shared.
                     custom_output_path = DownloaderService._choose_registered_path(
                         job,
                         source_host=source_host,
-                        title=job.selected_novel["title"],
+                        title=job.selected_novel["title"],  # ty: ignore[not-subscriptable]  # selected_novel was assigned a dict just above
                         edition=getattr(app.crawler, "novel_edition", "") or "",
                         source_url=app.crawler.novel_url,
                     )

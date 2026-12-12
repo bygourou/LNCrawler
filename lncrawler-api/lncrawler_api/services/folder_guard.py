@@ -9,7 +9,7 @@ and refuses while a crawl of that novel is active. Only row locks are used: no l
 files, no advisory locks, no marker column.
 """
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -101,7 +101,7 @@ def _novel_pks(novels: Iterable[Novel | None]) -> list[UUID]:
 
 
 @contextmanager
-def locked(*novels: Novel | None) -> Iterator[None]:
+def locked(*novels: Novel | None) -> Generator[None]:
     """Hold the rows of ``novels`` (blocking wait) without checking for crawls.
 
     For work that only adds files inside a novel folder and never moves the folder
@@ -122,7 +122,7 @@ def locked(*novels: Novel | None) -> Iterator[None]:
 
 
 @contextmanager
-def locked_move(*novels: Novel | None) -> Iterator[None]:
+def locked_move(*novels: Novel | None) -> Generator[None]:
     """Hold the rows of ``novels`` for a folder move, and refuse while a crawl is active on them.
 
     Raises ``FolderBusy`` at once when a row is locked by another transaction, when a crawl

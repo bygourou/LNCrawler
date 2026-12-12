@@ -26,7 +26,7 @@ class AuthorMergeRefused(MergeError):
 
 def pick_target(a: Author, b: Author) -> Author:
     """The author with more novel sources survives; a tie keeps the lower pk."""
-    return min((a, b), key=lambda author: (-author.novels.count(), author.pk))
+    return min((a, b), key=lambda author: (-author.novels.count(), author.pk))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
 
 
 def merge_authors(
@@ -60,13 +60,13 @@ def merge_authors(
         # The alias for the old name must be new, so undo can delete it safely.
         if AuthorAlias.objects.filter(name=source_name).exclude(author=source).exists():
             raise AuthorMergeRefused("alias name already in use")
-        source_ids = list(source.novels.values_list("pk", flat=True))
-        target_ids = set(target.novels.values_list("pk", flat=True))
+        source_ids = list(source.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+        target_ids = set(target.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
         moved_alias_ids = list(
             AuthorAlias.objects.filter(author=source).values_list("pk", flat=True)
         )
         AuthorAlias.objects.filter(pk__in=moved_alias_ids).update(author=target)
-        target.novels.add(*source_ids)
+        target.novels.add(*source_ids)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
         # The pair's own candidate is kept by the drop below: a manual merge records it as applied.
         pair = (
             candidate

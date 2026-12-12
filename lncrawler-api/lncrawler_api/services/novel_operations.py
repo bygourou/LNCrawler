@@ -12,7 +12,7 @@ import logging
 import os
 import shutil
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
@@ -143,7 +143,7 @@ class FileJournal:
 
 
 @contextmanager
-def file_journal() -> Iterator[FileJournal]:
+def file_journal() -> Generator[FileJournal]:
     """Yield a ``FileJournal``; if the block raises, reverse its file changes."""
     journal = FileJournal()
     try:
@@ -266,9 +266,9 @@ def find_duplicate(
     when the titles name the same work: one site can list two distinct works,
     such as a web novel and a light novel, under different titles.
     """
-    duplicate = target_novel.sources.filter(source_url=source.source_url or "").first()
+    duplicate = target_novel.sources.filter(source_url=source.source_url or "").first()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     if duplicate is None:
-        for candidate in target_novel.sources.filter(
+        for candidate in target_novel.sources.filter(  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
             external_source=source.external_source
         ).order_by("pk"):
             if same_work(  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
@@ -281,8 +281,8 @@ def find_duplicate(
 def recount_source_votes(source: NovelFromSource) -> None:
     from ..models import NovelFromSource
 
-    up = source.votes.filter(vote_type="up").count()
-    down = source.votes.filter(vote_type="down").count()
+    up = source.votes.filter(vote_type="up").count()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    down = source.votes.filter(vote_type="down").count()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     NovelFromSource.objects.filter(pk=source.pk).update(upvotes=up, downvotes=down)
     source.upvotes, source.downvotes = up, down
 
@@ -303,14 +303,14 @@ def _repoint_chapter_data(
     """
     from ..models import Chapter, Comment
 
-    winner_chapters = list(winner.chapters.all())
+    winner_chapters = list(winner.chapters.all())  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     by_url = {ch.url: ch for ch in winner_chapters if ch.url}
     by_number = {ch.chapter_id: ch for ch in winner_chapters}
 
     # loser chapter pk -> winner chapter it is repointed to
     targets: dict[Any, Any] = {}
     unmatched: list[Any] = []
-    for old in loser.chapters.all():
+    for old in loser.chapters.all():  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
         new = (by_url.get(old.url) if old.url else None) or by_number.get(
             old.chapter_id
         )
@@ -384,7 +384,7 @@ def dedupe_source(
 
     # Votes and reading history cascade with the source: move them first, and
     # drop votes that would collide on (source, ip_address).
-    existing_voters: set[str] = set(winner.votes.values_list("ip_address", flat=True))
+    existing_voters: set[str] = set(winner.votes.values_list("ip_address", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     SourceVote.objects.filter(source=loser).exclude(
         ip_address__in=existing_voters
     ).update(source=winner)

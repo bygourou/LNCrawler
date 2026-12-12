@@ -14,8 +14,9 @@ counters it finds, so one crawl counts once.
 
 import logging
 import re
+from collections.abc import Mapping
 from datetime import datetime, timedelta
-from typing import Any, TypedDict, cast
+from typing import Any, cast
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -69,24 +70,12 @@ _NOT_A_SITE_FAILURE = (
 )
 
 
-class _JobHealthRow(TypedDict):
-    attempt: int
-    job_type: str
-    status: str
-    error_message: str | None
-    target_url: str | None
-    host: str | None
-    novel_id: UUID
-    output_slug: str | None
-    selected_novel: dict[str, Any] | None
-
-
 def pause_delay(failures: int) -> timedelta:
     """How long to pause a site after ``failures`` consecutive failures (0 before 3)."""
     if failures < PAUSE_FROM_FAILURES:
         return timedelta(0)
     exponent = min(failures - PAUSE_FROM_FAILURES, PAUSE_MAX_EXPONENT)
-    return cast(timedelta, min(PAUSE_BASE * (2**exponent), PAUSE_CAP))
+    return cast(timedelta, min(PAUSE_BASE * (2**exponent), PAUSE_CAP))  # ty: ignore[redundant-cast]  # mypy needs this cast (no-any-return); ty already sees timedelta
 
 
 def is_dead(
@@ -206,7 +195,7 @@ def _is_site_failure(message: str | None) -> bool:
     return not any(marker in message for marker in _NOT_A_SITE_FAILURE)
 
 
-def external_source_for(job: _JobHealthRow) -> ExternalSource | None:
+def external_source_for(job: Mapping[str, Any]) -> ExternalSource | None:
     """The ``ExternalSource`` of the job's ``NovelFromSource``, or None.
 
     The job knows the URL it was asked to crawl (``target_url``) and, once a crawl has

@@ -65,7 +65,7 @@ def _validate_selection(
     novel: Novel, sources: list[NovelFromSource]
 ) -> list[NovelFromSource]:
     """Ensure the selection is coherent and leaves the original usable."""
-    all_sources = list(novel.sources.all())
+    all_sources = list(novel.sources.all())  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     all_ids = {s.pk for s in all_sources}
     selected_ids = {s.pk for s in sources}
 

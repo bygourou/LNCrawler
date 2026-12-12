@@ -216,7 +216,7 @@ def _fingerprint_source(source: NovelFromSource) -> str:
     if _has_active_job(source):
         return SKIPPED_ACTIVE
 
-    chapters = list(source.chapters.filter(has_content=True).order_by("chapter_id"))
+    chapters = list(source.chapters.filter(has_content=True).order_by("chapter_id"))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     have_fingerprint = set(
         ChapterFingerprint.objects.filter(
             chapter__novel_from_source=source

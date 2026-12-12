@@ -10,7 +10,7 @@ def _dhash_hex(img: Image.Image) -> str:
     Robust to resizing/re-encoding and cheap to compare by Hamming distance.
     """
     small = img.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
-    pixels = list(small.getdata())
+    pixels = list(small.getdata())  # ty: ignore[invalid-argument-type]  # PIL getdata() element type varies by mode; mypy accepts it
     bits = 0
     for row in range(8):
         for col in range(8):

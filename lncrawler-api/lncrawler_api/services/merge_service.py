@@ -96,7 +96,7 @@ def build_merge_plan(source_novel: Novel, target_novel: Novel) -> MergePlan:
         if slug and slug != target_novel.slug:
             plan.alias_slugs.append(slug)
 
-    for source in source_novel.sources.all():
+    for source in source_novel.sources.all():  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
         duplicate = find_duplicate(target_novel, source)
         if duplicate is None:
             plan.sources.append(SourceMergePlan(source=source, action="move"))
@@ -144,7 +144,7 @@ def build_merge_plan(source_novel: Novel, target_novel: Novel) -> MergePlan:
 def _novel_completeness(novel: Novel) -> tuple[int, int]:
     """Best source completeness across a novel, as a comparable (content, total)."""
     best = (0, 0)
-    for source in novel.sources.all():
+    for source in novel.sources.all():  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
         complete = source_completeness(source)
         candidate = (complete[0], complete[1])
         best = max(best, candidate)
@@ -165,7 +165,7 @@ def pick_merge_survivor(a: Novel | None, b: Novel | None) -> Novel | None:
     comp_a, comp_b = _novel_completeness(a), _novel_completeness(b)
     if comp_a != comp_b:
         return a if comp_a > comp_b else b
-    count_a, count_b = a.sources.count(), b.sources.count()
+    count_a, count_b = a.sources.count(), b.sources.count()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     if count_a != count_b:
         return a if count_a > count_b else b
     return a if str(a.pk) <= str(b.pk) else b
@@ -363,7 +363,7 @@ def merge_novels(
             # Re-read under the lock: a rename or another move may have run since the call.
             source_novel.refresh_from_db(fields=["novel_path"])
             target_novel.refresh_from_db(fields=["novel_path"])
-            source_sources = list(source_novel.sources.all())
+            source_sources = list(source_novel.sources.all())  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
             with file_journal() as files, transaction.atomic():
                 # Alias first, so the redirect never points at a deleted novel.
                 _record_aliases(source_novel, target_novel)
@@ -469,16 +469,16 @@ def fold_tag(
     if len(lock_pks(Tag, [source_tag.pk, target_tag.pk])) != 2:  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
         raise MergeError("A tag was merged away concurrently; reload and try again.")
 
-    source_ids = list(source_tag.novels.values_list("pk", flat=True))
-    target_ids = set(target_tag.novels.values_list("pk", flat=True))
-    genre_source_ids = list(source_tag.genre_sources.values_list("pk", flat=True))
-    target_genre_ids = set(target_tag.genre_sources.values_list("pk", flat=True))
+    source_ids = list(source_tag.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    target_ids = set(target_tag.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    genre_source_ids = list(source_tag.genre_sources.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    target_genre_ids = set(target_tag.genre_sources.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     moved_alias_ids = list(
         TagAlias.objects.filter(tag=source_tag).values_list("pk", flat=True)
     )
     TagAlias.objects.filter(pk__in=moved_alias_ids).update(tag=target_tag)
-    target_tag.novels.add(*source_ids)
-    target_tag.genre_sources.add(*genre_source_ids)
+    target_tag.novels.add(*source_ids)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    target_tag.genre_sources.add(*genre_source_ids)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     source_was_adult, target_was_adult = source_tag.is_adult, target_tag.is_adult
     if source_tag.is_adult and not target_tag.is_adult:
         # The merged-into tag keeps the R18 flag so its novels stay adult.
@@ -549,7 +549,7 @@ def apply_rename(tag: Tag, new_name: str) -> dict[str, Any] | None:
     tag, or an alias of another tag, already has the new name's key, or when the save
     loses a race with such a tag. The caller should merge into that tag instead.
     """
-    new_name = new_name.strip()[: Tag._meta.get_field("name").max_length]
+    new_name = new_name.strip()[: Tag._meta.get_field("name").max_length]  # ty: ignore[missing-union-attribute]  # the "name" field is a CharField (max_length); ty sees the Field union
     old_name = tag.name
     if new_name == old_name:
         return None
@@ -640,16 +640,16 @@ def _undo_merge(
             "pk", flat=True
         )
     )
-    source.novels.add(*restored)
-    target.novels.remove(*added_source_ids)
+    source.novels.add(*restored)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    target.novels.remove(*added_source_ids)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
 
     restored_genre = list(
         NovelFromSource.objects.filter(pk__in=all_genre_source_ids).values_list(
             "pk", flat=True
         )
     )
-    source.genre_sources.add(*restored_genre)
-    target.genre_sources.remove(*added_genre_source_ids)
+    source.genre_sources.add(*restored_genre)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    target.genre_sources.remove(*added_genre_source_ids)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
 
     # Put the R18 flags back as they were before the merge, then re-derive the
     # adult flag of every source either tag touches (both directions).
