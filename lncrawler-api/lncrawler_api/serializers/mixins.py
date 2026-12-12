@@ -1,4 +1,13 @@
-class ProfileFieldsMixin:
+from collections.abc import Mapping
+from typing import Any, ClassVar, cast
+
+from rest_framework import serializers
+from rest_framework.fields import Field
+from rest_framework.serializers import BaseSerializer
+from rest_framework.utils.model_meta import FieldInfo
+
+
+class ProfileFieldsMixin(serializers.ModelSerializer[Any]):
     """One serializer per model, several payload shapes.
 
     Subclasses declare every field they can emit and set ``field_profiles`` to
@@ -12,20 +21,22 @@ class ProfileFieldsMixin:
     the detail-only ``sources``/``similar_novels``/``reading_lists`` queries.
     """
 
-    default_profile = None
-    field_profiles = {}
+    default_profile: ClassVar[str | None] = None
+    field_profiles: ClassVar[dict[str, list[str]]] = {}
 
-    def _child(self, serializer_class, **kwargs):
+    def _child[S: BaseSerializer[Any]](
+        self, serializer_class: type[S], **kwargs: Any
+    ) -> S:
         # Built once per parent instance and reused for every object of a list: building a
         # serializer costs DRF field setup, which a list would otherwise pay per row.
-        cache = self.__dict__.setdefault("_child_serializers", {})
+        cache: dict[Any, Any] = self.__dict__.setdefault("_child_serializers", {})
         key = (serializer_class, tuple(sorted(kwargs.items())))
         if key not in cache:
             cache[key] = serializer_class(context=self.context, **kwargs)
-        return cache[key]
+        return cast(S, cache[key])
 
-    def __init__(self, *args, profile=None, **kwargs) -> None:
-        self.profile = profile or self.default_profile
+    def __init__(self, *args: Any, profile: str | None = None, **kwargs: Any) -> None:
+        self.profile: str | None = profile or self.default_profile
         if self.profile not in self.field_profiles:
             raise ValueError(
                 f"{type(self).__name__}: unknown profile {self.profile!r}; "
@@ -33,19 +44,23 @@ class ProfileFieldsMixin:
             )
         super().__init__(*args, **kwargs)
 
-    def get_field_names(self, declared_fields, info):
+    def get_field_names(
+        self, declared_fields: Mapping[str, Field[Any, Any, Any, Any]], info: FieldInfo
+    ) -> list[str]:
         # Meta.fields is the ordered union of every profile (first mention wins),
         # so profiles only have to list their own fields once.
         if self.field_profiles:
-            union = {}
+            union: dict[str, None] = {}
             for names in self.field_profiles.values():
                 for name in names:
                     union.setdefault(name, None)
             return list(union)
         return super().get_field_names(declared_fields, info)
 
-    def get_fields(self):
+    def get_fields(self) -> dict[str, Field[Any, Any, Any, Any]]:
         fields = super().get_fields()
+        if self.profile is None:
+            raise ValueError(f"{type(self).__name__}: no profile selected")
         profile = self.field_profiles[self.profile]
         missing = [name for name in profile if name not in fields]
         if missing:

@@ -1,8 +1,11 @@
+from typing import Any, ClassVar, cast
+
 from django.core.cache import cache
 from django.db.models import Prefetch, Q
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnList
 
-from ..models import Novel, NovelBookmark, NovelFromSource
+from ..models import Novel, NovelBookmark, NovelFromSource, ReadingHistory
 from ..utils import get_client_ip
 from ..utils.query_helpers import (
     adult_allowed,
@@ -17,7 +20,7 @@ from .reading_history_serializers import ReadingHistorySerializer
 from .sources_serializers import NovelSourceSerializer
 
 
-class NovelAggregatesMixin:
+class NovelAggregatesMixin(ProfileFieldsMixin):
     """Computes the read-only counters shared by the novel profiles. They are
     read from the ``card_*`` annotations that ``novel_queryset`` puts on every
     queryset a novel payload is built from, so a novel rendered without them
@@ -37,7 +40,7 @@ class NovelAggregatesMixin:
             return "library"
         return "card"
 
-    def _context_sources(self, obj):
+    def _context_sources(self, obj: Novel) -> list[NovelFromSource]:
         # Restrict to the languages the request was filtered by (when any) so
         # language badges and the suggested source agree with the filter; fall
         # back to all sources if none match. Memoized because the list serializer
@@ -49,7 +52,7 @@ class NovelAggregatesMixin:
         if cache is None:
             cache = self._context_sources_cache = {}
         if obj.pk not in cache:
-            sources = list(obj.sources.all())
+            sources = list(obj.sources.all())  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             languages = self.context.get("languages") or []
             if languages:
                 localized = [s for s in sources if s.language in languages]
@@ -58,21 +61,21 @@ class NovelAggregatesMixin:
             cache[obj.pk] = sources
         return cache[obj.pk]
 
-    def _source_serializer(self, profile):
+    def _source_serializer(self, profile: str) -> NovelSourceSerializer:
         # Per-object state is keyed by obj.pk, so one serializer serves every novel.
         return self._child(NovelSourceSerializer, profile=profile)
 
-    def _history_serializer(self):
+    def _history_serializer(self) -> ReadingHistorySerializer:
         return self._child(
             ReadingHistorySerializer,
             profile="library" if self.profile == "library" else "detail",
         )
 
-    def get_suggested_source(self, obj):
+    def get_suggested_source(self, obj: Novel) -> dict[str, Any] | None:
         # The source a viewer opens: the best one in the languages the request was filtered by. When the
         # filter leaves no source of the novel, the canonical source (see services/novel_naming.py).
         # Sources come from the prefetch, so this costs no query per novel.
-        sources = list(obj.sources.all())
+        sources = list(obj.sources.all())  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         languages = self.context.get("languages") or []
         localized = (
             [s for s in sources if s.language in languages] if languages else sources
@@ -89,22 +92,22 @@ class NovelAggregatesMixin:
             return None
         return self._source_serializer(self.source_profile).to_representation(suggested)
 
-    def get_avg_rating(self, obj):
+    def get_avg_rating(self, obj: Novel) -> float | None:
         # The average arrives as a SQL numeric, whose round() is half-even on the
         # decimal (2.45 -> 2.4); the float round matches the Python average it replaced.
-        avg = obj.card_avg_rating
+        avg = getattr(obj, "card_avg_rating", None)
         return round(float(avg), 1) if avg is not None else None
 
-    def get_rating_count(self, obj):
-        return obj.card_rating_count or 0
+    def get_rating_count(self, obj: Novel) -> int:
+        return cast("int | None", getattr(obj, "card_rating_count", None)) or 0
 
-    def get_total_views(self, obj):
-        return obj.card_total_views or 0
+    def get_total_views(self, obj: Novel) -> int:
+        return cast("int | None", getattr(obj, "card_total_views", None)) or 0
 
-    def get_weekly_views(self, obj):
-        return obj.card_weekly_views or 0
+    def get_weekly_views(self, obj: Novel) -> int:
+        return cast("int | None", getattr(obj, "card_weekly_views", None)) or 0
 
-    def get_is_bookmarked(self, obj):
+    def get_is_bookmarked(self, obj: Novel) -> bool | None:
         if hasattr(obj, "user_bookmarks"):
             return bool(obj.user_bookmarks)
         request = self.context.get("request")
@@ -112,9 +115,10 @@ class NovelAggregatesMixin:
             return NovelBookmark.objects.filter(novel=obj, user=request.user).exists()
         return None
 
-    def _get_reading_history(self, obj):
+    def _get_reading_history(self, obj: Novel) -> ReadingHistory | None:
         if hasattr(obj, "user_histories"):
-            return obj.user_histories[0] if obj.user_histories else None
+            histories = cast(list[ReadingHistory], obj.user_histories)
+            return histories[0] if histories else None
         # Library items never query progress themselves: without the prefetch there is none to show.
         if self.profile == "library":
             return None
@@ -128,7 +132,7 @@ class NovelAggregatesMixin:
                 from ..utils.query_helpers import annotate_reading_history
 
                 history = annotate_reading_history(
-                    obj.reading_histories.select_related(
+                    obj.reading_histories.select_related(  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
                         "source__latest_available_chapter",
                         "source__external_source",
                         "current_chapter",
@@ -137,22 +141,22 @@ class NovelAggregatesMixin:
             cache[obj.pk] = history
         return cache[obj.pk]
 
-    def get_reading_history(self, obj):
+    def get_reading_history(self, obj: Novel) -> dict[str, Any] | None:
         history = self._get_reading_history(obj)
         if not history or not history.current_chapter:
             return None
         return self._history_serializer().to_representation(history)
 
-    def _source_by_pk(self, obj, pk):
+    def _source_by_pk(self, obj: Novel, pk: int) -> NovelFromSource | None:
         # The reader's source is already in the prefetched ``sources`` list
         # (with authors/tags warm), unlike ``history.source`` whose M2M would
         # fire two queries per novel.
-        for source in obj.sources.all():
+        for source in obj.sources.all():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             if source.pk == pk:
                 return source
         return None
 
-    def get_reading_source(self, obj):
+    def get_reading_source(self, obj: Novel) -> dict[str, Any] | None:
         history = self._get_reading_history(obj)
         if history and history.source:
             source = self._source_by_pk(obj, history.source_id) or history.source
@@ -163,7 +167,7 @@ class NovelAggregatesMixin:
 
 
 class NovelSerializer(
-    NovelAggregatesMixin, ProfileFieldsMixin, serializers.ModelSerializer
+    NovelAggregatesMixin, ProfileFieldsMixin, serializers.ModelSerializer[Novel]
 ):
     """Serializes a novel through one of three profiles.
 
@@ -194,7 +198,7 @@ class NovelSerializer(
     folder_name = serializers.SerializerMethodField()
 
     default_profile = "card"
-    field_profiles = {
+    field_profiles: ClassVar[dict[str, list[str]]] = {
         "card": [
             "id",
             "slug",
@@ -251,54 +255,61 @@ class NovelSerializer(
         "preview": ["id", "suggested_source", "is_adult"],
     }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = Novel
 
-    def get_languages(self, obj):
+    def get_languages(self, obj: Novel) -> list[str]:
         """Returns a list of languages for the sources of the novel."""
         languages = {
             source.language for source in self._context_sources(obj) if source.language
         }
         return list(languages)
 
-    def get_is_adult(self, obj):
+    def get_is_adult(self, obj: Novel) -> bool:
         return obj.is_adult
 
-    def get_sources(self, obj):
-        return NovelSourceSerializer(
-            obj.sources.all(), many=True, context=self.context, profile="summary"
+    def get_sources(self, obj: Novel) -> ReturnList:
+        return NovelSourceSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
+            obj.sources.all(),  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+            many=True,
+            context=self.context,
+            profile="summary",  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         ).data
 
-    def get_user_rating(self, obj):
+    def get_user_rating(self, obj: Novel) -> int | None:
         # Library = the bookmark owner's star rating (already attached by the
         # view; no query). Detail = the requesting viewer's own rating.
         if self.profile == "library":
             if not self.context.get("show_ratings", True):
                 return None
             bookmark = self._bookmark(obj)
-            return getattr(bookmark, "owner_rating", None) if bookmark else None
+            return (
+                cast("int | None", getattr(bookmark, "owner_rating", None))
+                if bookmark
+                else None
+            )
 
         request = self.context.get("request")
         if not request:
             return None
 
         if request.user.is_authenticated:
-            rating = obj.ratings.filter(user=request.user).first()
+            rating = obj.ratings.filter(user=request.user).first()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         else:
             client_ip = get_client_ip(request)
             if not client_ip:
                 return None
-            rating = obj.ratings.filter(user__isnull=True, ip_address=client_ip).first()
+            rating = obj.ratings.filter(user__isnull=True, ip_address=client_ip).first()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         return rating.rating if rating else None
 
-    def get_similar_novels(self, obj):
+    def get_similar_novels(self, obj: Novel) -> list[dict[str, Any]]:
         # Up to 12 similar novels. Evaluated as a list so len() is the row count: a sliced queryset's
         # count() is capped at the slice.
         # Pass the requesting user so bookmark/history lookups are prefetched
         # instead of firing a query per similar novel.
         user = getattr(self.context.get("request"), "user", None)
         languages = self.context.get("languages")
-        similar_qs = obj.similar_to.filter(
+        similar_qs = obj.similar_to.filter(  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             to_novel__is_dmca=False,
             similarity__gt=0,
         )
@@ -309,7 +320,7 @@ class NovelSerializer(
                 ).values("novel")
             )
         similar_qs = exclude_adult(similar_qs, user, "to_novel__")
-        similar_novels = list(
+        similar_novels: list[Any] = list(
             similar_qs.prefetch_related(
                 Prefetch(
                     "to_novel",
@@ -376,7 +387,7 @@ class NovelSerializer(
 
         return result
 
-    def get_reading_lists(self, obj):
+    def get_reading_lists(self, obj: Novel) -> ReturnList:
         from .reading_lists_serializers import ReadingListSerializer
 
         # Only expose public lists, plus private ones the caller owns or helps on.
@@ -386,7 +397,7 @@ class NovelSerializer(
         if user is not None and user.is_authenticated:
             visibility |= Q(user=user) | Q(collaborators__user=user)
 
-        reading_lists = obj.in_reading_lists.values_list("reading_list", flat=True)
+        reading_lists = obj.in_reading_lists.values_list("reading_list", flat=True)  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         # Reuse the reading-lists queryset so each list's items (and their
         # nested novels) are prefetched instead of firing per-list/per-item.
         # The card only renders the preview profile of each item, so full=False.
@@ -397,26 +408,29 @@ class NovelSerializer(
             .distinct()
         )
 
-        return ReadingListSerializer(lists, many=True, context=self.context).data
+        return ReadingListSerializer(lists, many=True, context=self.context).data  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
 
-    def _bookmark(self, obj):
+    def _bookmark(self, obj: Novel) -> NovelBookmark | None:
         # Set by the library view; absent everywhere else.
-        return getattr(obj, "library_bookmark", None)
+        return cast("NovelBookmark | None", getattr(obj, "library_bookmark", None))
 
-    def get_bookmark_id(self, obj):
+    def get_bookmark_id(self, obj: Novel) -> str | None:
         bookmark = self._bookmark(obj)
         return str(bookmark.id) if bookmark else None
 
-    def get_note(self, obj):
+    def get_note(self, obj: Novel) -> str | None:
         if not self.context.get("show_notes", True):
             return None
         bookmark = self._bookmark(obj)
         return bookmark.note if bookmark else None
 
-    def get_folder(self, obj):
+    def get_folder(self, obj: Novel) -> str | None:
         bookmark = self._bookmark(obj)
         return str(bookmark.folder_id) if bookmark and bookmark.folder_id else None
 
-    def get_folder_name(self, obj):
+    def get_folder_name(self, obj: Novel) -> str | None:
         bookmark = self._bookmark(obj)
-        return bookmark.folder.name if bookmark and bookmark.folder_id else None
+        if bookmark is None or not bookmark.folder_id:
+            return None
+        folder = bookmark.folder
+        return folder.name if folder is not None else None

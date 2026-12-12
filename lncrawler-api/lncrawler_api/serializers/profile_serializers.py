@@ -4,11 +4,11 @@ from ..models.users_models import Friendship
 from .users_serializers import UserSerializer
 
 
-class FriendshipSerializer(serializers.ModelSerializer):
+class FriendshipSerializer(serializers.ModelSerializer[Friendship]):
     requester = UserSerializer(read_only=True, profile="compact")
     addressee = UserSerializer(read_only=True, profile="compact")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = Friendship
-        fields = ["id", "requester", "addressee", "status", "created_at"]
+        fields = ("id", "requester", "addressee", "status", "created_at")
         read_only_fields = fields

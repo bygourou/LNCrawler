@@ -1,6 +1,10 @@
+from typing import Any, ClassVar, cast
+
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnDict
 
 from ..models import NovelFromSource
+from ..models.chapter_models import Chapter
 from ..utils import build_media_url, get_client_ip
 from ..utils.crawler_registry import has_crawler
 from ..utils.query_helpers import reading_history_queryset
@@ -9,7 +13,9 @@ from .mixins import ProfileFieldsMixin
 from .reading_history_serializers import ReadingHistorySerializer
 
 
-class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
+class NovelSourceSerializer(
+    ProfileFieldsMixin, serializers.ModelSerializer[NovelFromSource]
+):
     """Serializes a novel source through one of four profiles.
 
     ``card`` is the trimmed payload novel cards read (default), which lets
@@ -53,7 +59,7 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     adult_tags = serializers.SerializerMethodField()
 
     default_profile = "card"
-    field_profiles = {
+    field_profiles: ClassVar[dict[str, list[str]]] = {
         "card": [
             "id",
             "title",
@@ -149,68 +155,69 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         ],
     }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = NovelFromSource
 
-    def get_edition(self, obj: NovelFromSource):
+    def get_edition(self, obj: NovelFromSource) -> str | None:
         # Free-form edition label as stored; null when unknown.
         return obj.edition or None
 
-    def get_synopsis(self, obj: NovelFromSource):
+    def get_synopsis(self, obj: NovelFromSource) -> str | None:
         # Synopsis is a large text field; only load it for detail views so list
         # endpoints don't pull every source's synopsis.
         return obj.synopsis if self.profile == "detail" else None
 
-    def get_has_crawler(self, obj: NovelFromSource):
+    def get_has_crawler(self, obj: NovelFromSource) -> bool | None:
         # Only detail views show the update button; skip the registry import in
         # list contexts (which don't render it).
         return has_crawler(obj.source_url or "") if self.profile == "detail" else None
 
-    def get_is_disabled(self, obj: NovelFromSource):
+    def get_is_disabled(self, obj: NovelFromSource) -> bool:
         # A source whose website is flagged dead or switched off (ExternalSource.status:
         # `dead` = the site is gone, `disabled` = its crawler is turned off); the
         # other-sources list dims both.
         return obj.external_source.status in ("dead", "disabled")
 
-    def get_is_adult(self, obj: NovelFromSource):
+    def get_is_adult(self, obj: NovelFromSource) -> bool:
         # The source payload drives cover blurring, so it reports its novel's flag
         # (Novel.is_adult). The novel is select_related by sources_queryset.
         return obj.novel.is_adult
 
-    def get_cover_url(self, obj: NovelFromSource):
+    def get_cover_url(self, obj: NovelFromSource) -> str | None:
         return build_media_url(obj.cover_path)
 
-    def get_cover_min_url(self, obj: NovelFromSource):
+    def get_cover_min_url(self, obj: NovelFromSource) -> str | None:
         return build_media_url(obj.cover_min_path)
 
-    def get_overview_url(self, obj: NovelFromSource):
+    def get_overview_url(self, obj: NovelFromSource) -> str | None:
         return build_media_url(obj.overview_picture_path)
 
-    def get_genres(self, obj: NovelFromSource):
+    def get_genres(self, obj: NovelFromSource) -> list[str]:
         # Detail only: the source's tags the vote flagged as genres (is_genre), name-sorted
         # so the payload does not depend on prefetch order.
         return sorted(tag.name for tag in obj.tags.all() if tag.is_genre)
 
-    def get_tags(self, obj: NovelFromSource):
+    def get_tags(self, obj: NovelFromSource) -> list[str]:
         # Detail splits the genre tags out into `genres`; every other profile
         # (card above all) keeps the full tag list.
         if self.profile == "detail":
             return [tag.name for tag in obj.tags.all() if not tag.is_genre]
         return [tag.name for tag in obj.tags.all()]
 
-    def get_adult_tags(self, obj: NovelFromSource):
+    def get_adult_tags(self, obj: NovelFromSource) -> list[str]:
         # This source's R18 tags, so the source page can say why it is adult.
         # Filtered in Python to reuse the tags prefetch.
         return [tag.name for tag in obj.tags.all() if tag.is_adult]
 
-    def get_user_vote(self, obj: NovelFromSource):
+    def get_user_vote(self, obj: NovelFromSource) -> str | None:
         # Only detail and summary views show the current user's vote; skipping
         # the lookup in list contexts removes one query per source.
         if self.profile not in ("detail", "summary"):
             return None
         # Detailed querysets prefetch the viewer's votes for the whole page.
         if hasattr(obj, "user_votes"):
-            return obj.user_votes[0].vote_type if obj.user_votes else None
+            votes = cast(list[Any], obj.user_votes)
+            return votes[0].vote_type if votes else None
         request = self.context.get("request")
         if not request:
             return None
@@ -220,24 +227,26 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             return None
 
         try:
-            vote = obj.votes.filter(ip_address=client_ip).first()
+            vote = obj.votes.filter(ip_address=client_ip).first()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             return vote.vote_type if vote else None
-        except Exception:
+        except Exception:  # noqa: BLE001 -- a failed vote lookup must degrade to 'no vote', never break the payload
             return None
 
-    def get_novel_id(self, obj: NovelFromSource):
+    def get_novel_id(self, obj: NovelFromSource) -> str | None:
         return str(obj.novel.id) if obj.novel else None
 
-    def get_novel_slug(self, obj: NovelFromSource):
+    def get_novel_slug(self, obj: NovelFromSource) -> str | None:
         return obj.novel.slug if obj.novel else None
 
-    def get_novel_title(self, obj: NovelFromSource):
+    def get_novel_title(self, obj: NovelFromSource) -> str:
         return obj.title
 
-    def get_vote_score(self, obj: NovelFromSource):
+    def get_vote_score(self, obj: NovelFromSource) -> int:
         return obj.upvotes - obj.downvotes
 
-    def _chapter_card(self, chapter, source):
+    def _chapter_card(
+        self, chapter: Chapter | None, source: NovelFromSource
+    ) -> dict[str, Any] | None:
         if chapter is None:
             return None
         chapter.novel_from_source = (
@@ -245,27 +254,28 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         )
         return self._child(ChapterSerializer).to_representation(chapter)
 
-    def get_latest_available_chapter(self, obj: NovelFromSource):
+    def get_latest_available_chapter(
+        self, obj: NovelFromSource
+    ) -> dict[str, Any] | None:
         # The stored FK; sources_queryset selects it, so this costs no query.
         return self._chapter_card(obj.latest_available_chapter, obj)
 
-    def get_first_available_chapter(self, obj: NovelFromSource):
+    def get_first_available_chapter(
+        self, obj: NovelFromSource
+    ) -> dict[str, Any] | None:
         # Only detail views render this; sources_queryset selects it there only.
         if self.profile != "detail":
             return None
         return self._chapter_card(obj.first_available_chapter, obj)
 
-    def get_reading_history(self, obj: NovelFromSource):
+    def get_reading_history(self, obj: NovelFromSource) -> ReturnDict | None:
         """Return the current user's reading position in this novel, whichever of its sources it was read from"""
         # Card views use the novel-level reading_source instead.
         if self.profile != "detail":
             return None
         if hasattr(obj.novel, "user_novel_history"):
-            history = (
-                obj.novel.user_novel_history[0]
-                if obj.novel.user_novel_history
-                else None
-            )
+            histories = cast(list[Any], obj.novel.user_novel_history)
+            history = histories[0] if histories else None
         else:
             request = self.context.get("request")
             history = None
@@ -281,7 +291,7 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             ).data
         return None
 
-    def get_volumes(self, obj: NovelFromSource):
+    def get_volumes(self, obj: NovelFromSource) -> list[dict[str, Any]] | None:
         # Volume listing (id/title) is only needed for the download menu on the
         # detail page; lists skip the extra query.
         if self.profile != "detail":
@@ -296,7 +306,7 @@ class NovelSourceSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             }
             # sorted() keeps the prefetched cache (no query); .order_by() would
             # clone the manager and discard the prefetch.
-            for v in sorted(obj.volumes.all(), key=lambda v: v.volume_id)
+            for v in sorted(obj.volumes.all(), key=lambda v: v.volume_id)  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         ]
 
 

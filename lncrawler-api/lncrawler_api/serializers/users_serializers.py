@@ -1,4 +1,6 @@
 import json
+from collections.abc import Iterable
+from typing import Any, ClassVar, cast
 
 from django.contrib.auth import get_user_model
 from django.db.models import (
@@ -8,22 +10,25 @@ from django.db.models import (
     OuterRef,
     Prefetch,
     Q,
+    QuerySet,
     Subquery,
     Sum,
 )
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnDict, ReturnList
 
-from auth_app.models import PRIVACY_CHOICES, PRIVACY_SECTIONS
+from auth_app.models import PRIVACY_CHOICES, PRIVACY_SECTIONS, CustomUser
 from auth_app.serializers import SOCIAL_LINK_KEYS, absolute_media_url
 
 from ..languages import is_supported_language, normalize_language, parse_languages
 from ..models.chapter_models import Chapter
-from ..models.novels_models import Tag
+from ..models.novels_models import Novel, Tag
 from ..models.sources_models import NovelFromSource
 from ..models.users_models import (
     Friendship,
     NovelBookmark,
     ProfilePinnedNovel,
+    ReaderSettingsSlot,
     ReadingHistory,
 )
 from ..privacy import are_friends, can_view
@@ -35,17 +40,15 @@ User = get_user_model()
 RECENT_READS_LIMIT = 6
 
 
-def _available_chapters_of(novel_ids):
+def _available_chapters_of(novel_ids: QuerySet[Any, Any] | Iterable[Any]) -> int:
     """Chapters with content over every source of ``novel_ids``: the sum of the stored per-source counts."""
-    return (
-        NovelFromSource.objects.filter(novel__in=novel_ids).aggregate(
-            total=Sum("available_chapters_count")
-        )["total"]
-        or 0
-    )
+    total = NovelFromSource.objects.filter(novel__in=novel_ids).aggregate(
+        total=Sum("available_chapters_count")
+    )["total"]
+    return int(total or 0)
 
 
-class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
+class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]):
     """
     Serializes a user through one of three profiles.
 
@@ -54,6 +57,8 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     whose section payloads (stats, genres, recent reads) are only included when
     the owner's privacy settings allow the requesting viewer.
     """
+
+    _chapters_read_count: int
 
     profile_pic = serializers.ImageField(required=False, allow_null=True)
     banner = serializers.ImageField(required=False, allow_null=True)
@@ -71,7 +76,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     recent_reads = serializers.SerializerMethodField()
 
     default_profile = "me"
-    field_profiles = {
+    field_profiles: ClassVar[dict[str, list[str]]] = {
         "me": [
             "id",
             "username",
@@ -112,7 +117,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         ],
     }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = User
         read_only_fields = (
             "id",
@@ -122,12 +127,12 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             "chapters_not_read_yet_count",
         )
 
-    def validate_social_links(self, value):
+    def validate_social_links(self, value: Any) -> dict[str, str]:
         if value in (None, ""):
             return {}
         if not isinstance(value, dict):
             raise serializers.ValidationError("Provide an object of social links.")
-        cleaned = {}
+        cleaned: dict[str, str] = {}
         for key, handle in value.items():
             if key not in SOCIAL_LINK_KEYS:
                 raise serializers.ValidationError(f"Unknown social link '{key}'.")
@@ -138,12 +143,12 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             cleaned[key] = handle
         return cleaned
 
-    def validate_privacy_settings(self, value):
+    def validate_privacy_settings(self, value: Any) -> dict[str, str]:
         if value in (None, ""):
             return {}
         if not isinstance(value, dict):
             raise serializers.ValidationError("Provide an object of privacy settings.")
-        cleaned = {}
+        cleaned: dict[str, str] = {}
         for section, visibility in value.items():
             if section not in PRIVACY_SECTIONS:
                 raise serializers.ValidationError(
@@ -156,12 +161,12 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             cleaned[section] = visibility
         return cleaned
 
-    def validate_show_r18(self, value):
+    def validate_show_r18(self, value: str) -> str:
         if value not in ("yes", "no", "blur"):
             raise serializers.ValidationError("Must be one of 'yes', 'no', 'blur'.")
         return value
 
-    def validate_preferred_ui_language(self, value):
+    def validate_preferred_ui_language(self, value: str | None) -> str:
         if value in (None, ""):
             return ""
         code = normalize_language(value)
@@ -169,7 +174,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             raise serializers.ValidationError("Unsupported language code.")
         return code
 
-    def validate_preferred_languages(self, value):
+    def validate_preferred_languages(self, value: Any) -> list[str]:
         if value in (None, ""):
             return []
         if not isinstance(value, (list, tuple, str)):
@@ -185,7 +190,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             )
         return codes
 
-    def get_pinned_novels(self, obj):
+    def get_pinned_novels(self, obj: CustomUser) -> ReturnList:
         from ..utils.query_helpers import exclude_adult
         from .novels_serializers import NovelSerializer
 
@@ -197,11 +202,11 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
                 queryset=novel_queryset(user=self._viewer()),
             )
         ).order_by("position", "created_at")
-        return NovelSerializer(
+        return NovelSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
             [pin.novel for pin in pinned], many=True, context=self.context
         ).data
 
-    def get_chapters_read_count(self, obj):
+    def get_chapters_read_count(self, obj: CustomUser) -> int:
         # Check if we've already calculated this
         if hasattr(self, "_chapters_read_count"):
             return self._chapters_read_count
@@ -214,16 +219,19 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
 
         total = 0
         for history in histories:
+            current = history.current_chapter
+            if current is None:  # excluded by the query filter above; defensive
+                continue
             total += Chapter.objects.filter(
                 novel_from_source=history.source,
                 has_content=True,
-                chapter_id__lte=history.current_chapter.chapter_id,
+                chapter_id__lte=current.chapter_id,
             ).count()
 
         self._chapters_read_count = total
         return self._chapters_read_count
 
-    def get_chapters_not_read_yet_count(self, obj):
+    def get_chapters_not_read_yet_count(self, obj: CustomUser) -> int:
         bookmarked_novels = NovelBookmark.objects.filter(user=obj).values("novel")
         total_chapters = _available_chapters_of(bookmarked_novels)
 
@@ -231,10 +239,10 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         chapters_read = self.get_chapters_read_count(obj)
         return max(0, total_chapters - chapters_read)
 
-    def _viewer(self):
+    def _viewer(self) -> Any:
         return getattr(self.context.get("request"), "user", None)
 
-    def get_friendship_status(self, obj) -> str:
+    def get_friendship_status(self, obj: CustomUser) -> str:
         viewer = self._viewer()
         if (
             viewer is not None
@@ -256,7 +264,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             return "request_received"
         return "none"
 
-    def get_friend_count(self, obj):
+    def get_friend_count(self, obj: CustomUser) -> int | None:
         if not can_view(self._viewer(), obj, "friends"):
             return None
         return (
@@ -265,14 +273,14 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             .count()
         )
 
-    def get_visibility(self, obj):
+    def get_visibility(self, obj: CustomUser) -> dict[str, str]:
         viewer = self._viewer()
         return {
             section: "public" if can_view(viewer, obj, section) else "private"
             for section in PRIVACY_SECTIONS
         }
 
-    def get_stats(self, obj):
+    def get_stats(self, obj: CustomUser) -> dict[str, int] | None:
         if not can_view(self._viewer(), obj, "stats"):
             return None
         bookmarked = NovelBookmark.objects.filter(user=obj).values("novel")
@@ -307,7 +315,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             "novels_count": NovelBookmark.objects.filter(user=obj).count(),
         }
 
-    def _recent_history(self, obj):
+    def _recent_history(self, obj: CustomUser) -> list[ReadingHistory]:
         cache_attr = f"_recent_history_cache_{obj.pk}"
         cache = getattr(self, cache_attr, None)
         if cache is None:
@@ -326,9 +334,9 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
                 .order_by("-last_read_at")[:RECENT_READS_LIMIT]
             )
             setattr(self, cache_attr, cache)
-        return cache
+        return cast(list[ReadingHistory], cache)
 
-    def get_currently_reading(self, obj):
+    def get_currently_reading(self, obj: CustomUser) -> dict[str, Any] | None:
         if not can_view(self._viewer(), obj, "reading_history"):
             return None
         histories = self._recent_history(obj)
@@ -345,7 +353,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             "source_slug": history.source.source_slug if history.source else None,
         }
 
-    def get_top_genres(self, obj):
+    def get_top_genres(self, obj: CustomUser) -> list[dict[str, Any]] | None:
         if not can_view(self._viewer(), obj, "stats"):
             return None
         rows = (
@@ -356,7 +364,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         )
         return [{"name": row["name"], "count": row["count"]} for row in rows]
 
-    def get_recent_reads(self, obj):
+    def get_recent_reads(self, obj: CustomUser) -> list[dict[str, Any]] | None:
         if not can_view(self._viewer(), obj, "reading_history"):
             return None
         histories = self._recent_history(obj)
@@ -372,12 +380,12 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             for history in histories
         ]
 
-    def _recent_novel(self, novel):
+    def _recent_novel(self, novel: Novel) -> ReturnDict:
         from .novels_serializers import NovelSerializer
 
         return NovelSerializer(novel, context=self.context).data
 
-    def to_representation(self, instance):
+    def to_representation(self, instance: CustomUser) -> dict[str, Any]:
         representation = super().to_representation(instance)
         for field in ("profile_pic", "banner"):
             if field in representation:
@@ -391,7 +399,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
 READER_SETTINGS_MAX_BYTES = 32 * 1024
 
 
-def reader_settings_slot_data(slot):
+def reader_settings_slot_data(slot: ReaderSettingsSlot) -> dict[str, Any]:
     return {
         "slot": slot.slot,
         "data": slot.data,
@@ -412,7 +420,7 @@ class ReaderSettingsWriteSerializer(serializers.Serializer):
     schema_version = serializers.IntegerField(min_value=1)
     base_revision = serializers.IntegerField(min_value=1, allow_null=True)
 
-    def validate_data(self, value):
+    def validate_data(self, value: Any) -> dict[str, Any]:
         if not isinstance(value, dict):
             raise serializers.ValidationError("Expected an object.")
         if len(json.dumps(value).encode("utf-8")) > READER_SETTINGS_MAX_BYTES:

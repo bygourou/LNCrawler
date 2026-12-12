@@ -1,4 +1,8 @@
+from typing import ClassVar, cast
+
+from django.contrib.auth.models import AbstractUser, AnonymousUser
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnDict, ReturnList
 
 from ..models.users_models import ReadingList, ReadingListCollaborator, ReadingListItem
 from .mixins import ProfileFieldsMixin
@@ -6,49 +10,55 @@ from .novels_serializers import NovelSerializer
 from .users_serializers import UserSerializer
 
 
-def get_reading_list_role(reading_list, user):
+def get_reading_list_role(
+    reading_list: ReadingList, user: AbstractUser | AnonymousUser | None
+) -> str | None:
     """Return owner/editor/reader for a user on a list, or None."""
     if not user or not user.is_authenticated:
         return None
-    if reading_list.user_id == user.id:
+    if reading_list.user_id == user.pk:
         return "owner"
-    for collaborator in reading_list.collaborators.all():
-        if collaborator.user_id == user.id:
+    for collaborator in reading_list.collaborators.all():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+        if collaborator.user_id == user.pk:
             return collaborator.role
     return None
 
 
-class ReadingListItemSerializer(serializers.ModelSerializer):
+class ReadingListItemSerializer(serializers.ModelSerializer[ReadingListItem]):
     novel = NovelSerializer(read_only=True, profile="card")
     novel_id = serializers.UUIDField(write_only=True)
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReadingListItem
-        fields = ["id", "novel", "novel_id", "note", "position", "added_at"]
-        read_only_fields = ["id", "added_at"]
+        fields = ("id", "novel", "novel_id", "note", "position", "added_at")
+        read_only_fields = ("id", "added_at")
 
 
-class ReadingListPreviewItemSerializer(serializers.ModelSerializer):
+class ReadingListPreviewItemSerializer(serializers.ModelSerializer[ReadingListItem]):
     """First item of a list card: a cover thumbnail, not a full novel card."""
 
     novel = NovelSerializer(read_only=True, profile="preview")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReadingListItem
-        fields = ["id", "novel", "note", "position", "added_at"]
+        fields = ("id", "novel", "note", "position", "added_at")
         read_only_fields = fields
 
 
-class ReadingListCollaboratorSerializer(serializers.ModelSerializer):
+class ReadingListCollaboratorSerializer(
+    serializers.ModelSerializer[ReadingListCollaborator]
+):
     user = UserSerializer(read_only=True, profile="compact")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReadingListCollaborator
-        fields = ["id", "user", "role", "created_at"]
-        read_only_fields = ["id", "user", "created_at"]
+        fields = ("id", "user", "role", "created_at")
+        read_only_fields = ("id", "user", "created_at")
 
 
-class ReadingListSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
+class ReadingListSerializer(
+    ProfileFieldsMixin, serializers.ModelSerializer[ReadingList]
+):
     """
     Serializes a ReadingList through one of two profiles.
 
@@ -66,7 +76,7 @@ class ReadingListSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     items = serializers.SerializerMethodField()
 
     default_profile = "card"
-    field_profiles = {
+    field_profiles: ClassVar[dict[str, list[str]]] = {
         "card": [
             "id",
             "title",
@@ -95,44 +105,44 @@ class ReadingListSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         ],
     }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReadingList
-        read_only_fields = [
+        read_only_fields = (
             "id",
             "user",
             "user_role",
             "collaborators",
             "created_at",
             "updated_at",
-        ]
+        )
 
-    def get_user_role(self, obj):
+    def get_user_role(self, obj: ReadingList) -> str | None:
         request = self.context.get("request")
         return get_reading_list_role(obj, getattr(request, "user", None))
 
-    def _visible_items(self, obj):
+    def _visible_items(self, obj: ReadingList) -> list[ReadingListItem]:
         # ``visible_items`` is prefetched (adult-filtered) by the list views.
         # Fall back to the manager for freshly created/updated instances.
         items = getattr(obj, "visible_items", None)
         if items is None:
-            items = list(obj.items.all())
-        return items
+            items = list(obj.items.all())  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+        return cast(list[ReadingListItem], items)
 
-    def get_items_count(self, obj):
+    def get_items_count(self, obj: ReadingList) -> int:
         return len(self._visible_items(obj))
 
-    def get_first_item(self, obj):
+    def get_first_item(self, obj: ReadingList) -> ReturnDict | None:
         items = self._visible_items(obj)
         if not items:
             return None
         return ReadingListPreviewItemSerializer(items[0], context=self.context).data
 
-    def get_items_ids(self, obj):
+    def get_items_ids(self, obj: ReadingList) -> list[str]:
         return [
             str(item.novel_id) for item in self._visible_items(obj) if item.novel_id
         ]
 
-    def get_items(self, obj):
-        return ReadingListItemSerializer(
+    def get_items(self, obj: ReadingList) -> ReturnList:
+        return ReadingListItemSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
             self._visible_items(obj), many=True, context=self.context
         ).data

@@ -6,15 +6,15 @@ from .users_serializers import UserSerializer
 PARENT_PREVIEW_LENGTH = 200
 
 
-class ChatMessageSerializer(serializers.ModelSerializer):
+class ChatMessageSerializer(serializers.ModelSerializer[ChatMessage]):
     """Serializes a chat message, with a short preview of the message it replies to."""
 
     user = UserSerializer(read_only=True, profile="compact")
-    parent = serializers.SerializerMethodField()
+    parent = serializers.SerializerMethodField()  # ty: ignore[invalid-assignment] -- DRF declared SerializerMethodField; ty reads the inherited Field.parent attribute instead
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ChatMessage
-        fields = [
+        fields = (
             "id",
             "author_name",
             "message",
@@ -23,10 +23,10 @@ class ChatMessageSerializer(serializers.ModelSerializer):
             "edited",
             "user",
             "parent",
-        ]
-        read_only_fields = ["id", "created_at", "edited"]
+        )
+        read_only_fields = ("id", "created_at", "edited")
 
-    def get_parent(self, obj):
+    def get_parent(self, obj: ChatMessage) -> dict[str, str] | None:
         parent = obj.parent
         if not parent:
             return None

@@ -1,4 +1,7 @@
-from django.db.models import Subquery
+from decimal import Decimal
+from typing import Any, ClassVar, TypedDict, cast
+
+from django.db.models import QuerySet, Subquery
 from rest_framework import serializers
 
 from ..models import Chapter
@@ -8,7 +11,15 @@ from ..utils.chapter_access import display_number
 from .mixins import ProfileFieldsMixin
 
 
-class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
+class _NeighbourRow(TypedDict):
+    prev_chapter: int | None
+    next_chapter: int | None
+    next_chapter_number: Decimal | None
+    prev_chapter_id: int | None
+    next_chapter_id: int | None
+
+
+class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]):
     """
     Serializes chapter information.
 
@@ -37,7 +48,7 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     top_comment = serializers.SerializerMethodField()
 
     default_profile = "card"
-    field_profiles = {
+    field_profiles: ClassVar[dict[str, list[str]]] = {
         "card": [
             "id",
             "chapter_id",
@@ -85,29 +96,29 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         ],
     }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = Chapter
 
-    def get_display_title(self, obj):
+    def get_display_title(self, obj: Chapter) -> str:
         return obj.display_title
 
-    def get_number(self, obj):
+    def get_number(self, obj: Chapter) -> int | float:
         """The number readers see: the parsed/site number, else the position."""
         return display_number(obj)
 
-    def get_body(self, obj):
+    def get_body(self, obj: Chapter) -> Any:
         return obj.body
 
-    def _neighbours(self, obj):
+    def _neighbours(self, obj: Chapter) -> _NeighbourRow:
         # Every neighbour value comes from one SELECT, memoized on the chapter
         # so the prev/next fields of a single response cost one query.
         cached = getattr(obj, "_neighbours", None)
         if cached is not None:
-            return cached
+            return cast(_NeighbourRow, cached)
 
         siblings = Chapter.objects.filter(novel_from_source_id=obj.novel_from_source_id)
 
-        def first_id(qs):
+        def first_id(qs: QuerySet[Chapter]) -> Subquery:
             return Subquery(qs.values("chapter_id")[:1])
 
         # The chapter the next link opens: the first one with content after this one.
@@ -149,16 +160,16 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
                 "prev_chapter_id": None,
                 "next_chapter_id": None,
             }
-        obj._neighbours = row
-        return row
+        obj._neighbours = row  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+        return cast(_NeighbourRow, row)
 
-    def get_prev_chapter(self, obj):
+    def get_prev_chapter(self, obj: Chapter) -> int | None:
         return self._neighbours(obj)["prev_chapter"]
 
-    def get_next_chapter(self, obj):
+    def get_next_chapter(self, obj: Chapter) -> int | None:
         return self._neighbours(obj)["next_chapter"]
 
-    def get_next_chapter_number(self, obj):
+    def get_next_chapter_number(self, obj: Chapter) -> int | float | None:
         """The number readers see for the next available chapter (``display_number``), else None.
 
         The reader's end-of-chapter block labels the link with the number the chapter list
@@ -173,51 +184,51 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
             Chapter(chapter_id=row["next_chapter"], number=row["next_chapter_number"])
         )
 
-    def get_prev_chapter_id(self, obj):
+    def get_prev_chapter_id(self, obj: Chapter) -> int | None:
         return self._neighbours(obj)["prev_chapter_id"]
 
-    def get_next_chapter_id(self, obj):
+    def get_next_chapter_id(self, obj: Chapter) -> int | None:
         return self._neighbours(obj)["next_chapter_id"]
 
-    def get_novel_title(self, obj):
+    def get_novel_title(self, obj: Chapter) -> str:
         return obj.novel_from_source.title
 
-    def get_novel_id(self, obj):
+    def get_novel_id(self, obj: Chapter) -> str:
         return str(obj.novel_from_source.novel.id)
 
-    def get_novel_slug(self, obj):
+    def get_novel_slug(self, obj: Chapter) -> str:
         return obj.novel_from_source.novel.slug
 
-    def get_source_id(self, obj):
+    def get_source_id(self, obj: Chapter) -> str:
         return str(obj.novel_from_source.id)
 
-    def get_source_name(self, obj):
+    def get_source_name(self, obj: Chapter) -> str:
         return obj.novel_from_source.external_source.source_name
 
-    def get_source_slug(self, obj):
+    def get_source_slug(self, obj: Chapter) -> str:
         return obj.novel_from_source.source_slug
 
-    def get_language(self, obj):
+    def get_language(self, obj: Chapter) -> str:
         return obj.novel_from_source.language
 
-    def get_images_path(self, obj: Chapter):
+    def get_images_path(self, obj: Chapter) -> str | None:
         if obj.images:  # no need if no images
             return build_media_url(f"{obj.novel_from_source.source_path}/images")
         return None
 
-    def get_source_overview_image_url(self, obj: Chapter):
+    def get_source_overview_image_url(self, obj: Chapter) -> str | None:
         return build_media_url(obj.novel_from_source.overview_picture_path)
 
-    def get_comment_count(self, obj: Chapter):
+    def get_comment_count(self, obj: Chapter) -> int:
         # Every comment on this chapter number, across all sources, replies included.
         return Comment.objects.for_chapter_number(
             obj.novel_from_source.novel_id, obj.chapter_id
         ).count()
 
-    def get_top_comment(self, obj: Chapter):
+    def get_top_comment(self, obj: Chapter) -> dict[str, Any] | None:
         # Highest vote score among the root comments, newest first on ties.
         top = (
-            Comment.objects.for_chapter_number(
+            Comment.objects.for_chapter_number(  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
                 obj.novel_from_source.novel_id, obj.chapter_id
             )
             .roots()

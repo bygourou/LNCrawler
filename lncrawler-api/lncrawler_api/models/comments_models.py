@@ -45,6 +45,10 @@ class CommentQuerySet(QuerySet["Comment"]):
         ).order_by("-score", "-created_at", "-id")
 
 
+class CommentManager(CommentQuerySet, models.Manager["Comment"]):
+    """Manager exposing the CommentQuerySet lookups (django-stubs picks this up)."""
+
+
 class Comment(models.Model):
     """
     Represents a comment on a novel or chapter
@@ -90,7 +94,7 @@ class Comment(models.Model):
     upvotes = models.IntegerField(default=0)
     downvotes = models.IntegerField(default=0)
 
-    objects = CommentQuerySet.as_manager()
+    objects = CommentManager()
 
     class Meta:
         ordering = ("-created_at",)

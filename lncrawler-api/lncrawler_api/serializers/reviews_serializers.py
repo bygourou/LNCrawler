@@ -1,4 +1,7 @@
+from typing import ClassVar
+
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnDict
 
 from ..models.reviews_models import Review, ReviewReaction
 from ..utils.ip_utils import get_client_ip
@@ -6,16 +9,16 @@ from .mixins import ProfileFieldsMixin
 from .users_serializers import UserSerializer
 
 
-class ReactionSerializer(serializers.ModelSerializer):
+class ReactionSerializer(serializers.ModelSerializer[ReviewReaction]):
     """Simplified serializer for reactions shown in review listings"""
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReviewReaction
-        fields = ["id", "reaction"]
-        read_only_fields = ["id"]
+        fields = ("id", "reaction")
+        read_only_fields = ("id",)
 
 
-class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
+class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Review]):
     """
     Serializes a review through one of two profiles.
 
@@ -33,7 +36,7 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     current_user_reaction = serializers.SerializerMethodField()
 
     default_profile = "detail"
-    field_profiles = {
+    field_profiles: ClassVar[dict[str, list[str]]] = {
         "card": [
             "id",
             "novel_title",
@@ -60,16 +63,17 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         ],
     }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = Review
-        read_only_fields = ["id", "created_at", "updated_at", "reaction_count"]
+        read_only_fields = ("id", "created_at", "updated_at", "reaction_count")
 
-    def get_novel_title(self, obj):
-        return (
-            obj.novel.canonical_source.title if obj.novel.canonical_source_id else None
-        )
+    def get_novel_title(self, obj: Review) -> str | None:
+        canonical = obj.novel.canonical_source
+        if obj.novel.canonical_source_id and canonical is not None:
+            return canonical.title
+        return None
 
-    def get_current_user_reaction(self, obj):
+    def get_current_user_reaction(self, obj: Review) -> ReturnDict | None:
         """Get the current user's reaction to this review, if any"""
         request = self.context.get("request")
         if not request:
@@ -77,41 +81,41 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
 
         # Use the prefetched reactions to avoid a query per review
         if request.user.is_authenticated:
-            for reaction in obj.reactions.all():
+            for reaction in obj.reactions.all():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
                 if reaction.user_id == request.user.id:
                     return ReactionSerializer(reaction).data
             return None
 
         # For anonymous users, check by IP address
         ip_address = get_client_ip(request)
-        for reaction in obj.reactions.all():
+        for reaction in obj.reactions.all():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             if reaction.user_id is None and reaction.ip_address == ip_address:
                 return ReactionSerializer(reaction).data
 
         return None
 
 
-class ReviewCreateSerializer(serializers.ModelSerializer):
+class ReviewCreateSerializer(serializers.ModelSerializer[Review]):
     """Serializer for creating and updating reviews"""
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = Review
-        fields = ["title", "content", "rating"]
+        fields = ("title", "content", "rating")
 
-    def validate_rating(self, value):
+    def validate_rating(self, value: int) -> int:
         if value < 1 or value > 5:
             raise serializers.ValidationError("Rating must be between 1 and 5.")
         return value
 
 
-class ReactionCreateSerializer(serializers.ModelSerializer):
+class ReactionCreateSerializer(serializers.ModelSerializer[ReviewReaction]):
     """Serializer for adding reactions to reviews"""
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReviewReaction
-        fields = ["reaction"]
+        fields = ("reaction",)
 
-    def validate_reaction(self, value):
+    def validate_reaction(self, value: str) -> str:
         valid_reactions = [choice[0] for choice in ReviewReaction.REACTION_CHOICES]
         if value not in valid_reactions:
             raise serializers.ValidationError(

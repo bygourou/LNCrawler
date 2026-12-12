@@ -1,12 +1,17 @@
+from typing import Any, ClassVar, cast
+
+from django.http import HttpRequest
 from rest_framework import serializers
 
+from ..models.chapter_models import Chapter
 from ..models.comments_models import Comment, CommentVote
+from ..models.novels_models import Novel
 from ..utils.ip_utils import get_client_ip
 from .mixins import ProfileFieldsMixin
 from .users_serializers import UserSerializer
 
 
-def chapter_comment_context(request, chapter):
+def chapter_comment_context(request: HttpRequest, chapter: Chapter) -> dict[str, Any]:
     """Serializer context for the chapter comment profile, derived from a chapter."""
     source = chapter.novel_from_source
     return {
@@ -18,7 +23,7 @@ def chapter_comment_context(request, chapter):
     }
 
 
-class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
+class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]):
     """Serializes a comment through one of several profiles.
 
     ``novel`` is the default comment thread; ``chapter`` adds the target
@@ -46,7 +51,7 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     target_chapter_number = serializers.SerializerMethodField()
 
     default_profile = "novel"
-    _base_fields = [
+    _base_fields: ClassVar[list[str]] = [
         "id",
         "author_name",
         "message",
@@ -59,7 +64,7 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         "replies",
         "user_vote",
     ]
-    field_profiles = {
+    field_profiles: ClassVar[dict[str, list[str]]] = {
         "novel": _base_fields + ["type", "edited"],
         "chapter": _base_fields
         + [
@@ -81,11 +86,11 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         ],
     }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = Comment
-        read_only_fields = ["id", "created_at", "upvotes", "downvotes", "vote_score"]
+        read_only_fields = ("id", "created_at", "upvotes", "downvotes", "vote_score")
 
-    def get_replies(self, obj):
+    def get_replies(self, obj: Comment) -> list[Any]:
         # The thread views pass the whole reply tree as a prebuilt
         # ``comment_children`` map so the recursion never queries. Elsewhere
         # (single comment, profile tab) fall back to the related manager, which
@@ -94,17 +99,17 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         if children is not None:
             replies = children.get(obj.id, [])
         else:
-            replies = obj.replies.all()
+            replies = obj.replies.all()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         return [
             CommentSerializer(reply, context=self.context, profile=self.profile).data
             for reply in replies
         ]
 
-    def get_user_vote(self, obj):
+    def get_user_vote(self, obj: Comment) -> str | None:
         # Batch path: the thread views precompute {comment_id: vote_type} for
         # the viewer in one query and drop it in the context.
         if "comment_user_votes" in self.context:
-            return self.context["comment_user_votes"].get(obj.id)
+            return cast("str | None", self.context["comment_user_votes"].get(obj.id))
         request = self.context.get("request")
         if request:
             ip_address = get_client_ip(request)
@@ -115,68 +120,70 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
                 return vote.vote_type
         return None
 
-    def get_type(self, obj):
+    def get_type(self, obj: Comment) -> str | None:
         return self.profile
 
-    def get_chapter_display_title(self, obj):
-        return self.context.get("chapter_display_title")
+    def get_chapter_display_title(self, obj: Comment) -> str | None:
+        return cast("str | None", self.context.get("chapter_display_title"))
 
-    def get_chapter_id(self, obj):
-        return self.context.get("chapter_id")
+    def get_chapter_id(self, obj: Comment) -> int | None:
+        return cast("int | None", self.context.get("chapter_id"))
 
-    def get_source_name(self, obj):
-        return self.context.get("source_name")
+    def get_source_name(self, obj: Comment) -> str | None:
+        return cast("str | None", self.context.get("source_name"))
 
-    def get_source_slug(self, obj):
-        return self.context.get("source_slug")
+    def get_source_slug(self, obj: Comment) -> str | None:
+        return cast("str | None", self.context.get("source_slug"))
 
-    def _target(self, obj):
-        if obj.novel_id:
-            return "novel", obj.novel
-        if obj.chapter_id:
-            return "chapter", obj.chapter
+    def _target(self, obj: Comment) -> tuple[str | None, Novel | Chapter | None]:
+        novel = obj.novel
+        if obj.novel_id and novel is not None:
+            return "novel", novel
+        chapter = obj.chapter
+        if obj.chapter_id and chapter is not None:
+            return "chapter", chapter
         return None, None
 
-    def get_target_type(self, obj):
+    def get_target_type(self, obj: Comment) -> str | None:
         return self._target(obj)[0]
 
-    def get_target_title(self, obj):
-        kind, target = self._target(obj)
+    def get_target_title(self, obj: Comment) -> str | None:
+        _, target = self._target(obj)
         if target is None:
             return None
-        if kind == "chapter":
+        if isinstance(target, Chapter):
             return target.display_title
         # Novels: like the novel cards, the source the viewer reads, else the novel's canonical
         # source (its canonical_source is prefetched by the profile comments view).
-        histories = getattr(target, "viewer_histories", None)
+        histories = getattr(
+            target, "viewer_histories", None
+        )  # Novel branch: prefetched by the profile view
         if histories and histories[0].source.title:
             return histories[0].source.title
         return str(target)
 
-    def get_target_slug(self, obj):
-        kind, target = self._target(obj)
-        if target is None:
-            return None
-        if kind == "novel":
+    def get_target_slug(self, obj: Comment) -> str | None:
+        _, target = self._target(obj)
+        if isinstance(target, Novel):
             return target.slug
         return None
 
-    def get_target_novel_slug(self, obj):
-        kind, target = self._target(obj)
-        if kind == "novel":
+    def get_target_novel_slug(self, obj: Comment) -> str | None:
+        _, target = self._target(obj)
+        if isinstance(target, Novel):
             return target.slug
-        if kind == "chapter":
+        if isinstance(target, Chapter):
             return target.novel_from_source.novel.slug
         return None
 
-    def get_target_source_slug(self, obj):
-        kind, target = self._target(obj)
-        if kind == "chapter":
+    def get_target_source_slug(self, obj: Comment) -> str | None:
+        _, target = self._target(obj)
+        if isinstance(target, Chapter):
             return target.novel_from_source.source_slug
         return None
 
-    def get_target_chapter_number(self, obj):
-        kind, target = self._target(obj)
-        if kind == "chapter":
+    def get_target_chapter_number(self, obj: Comment) -> int | None:
+        _, target = self._target(obj)
+        if isinstance(target, Chapter):
             return target.chapter_id
         return None
