@@ -7,12 +7,37 @@ import tempfile
 import uuid
 
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
 
 from ..models import Chapter, ExternalSource, Novel, NovelFromSource
 from ..models.sources_models import refresh_novel_adult
 from ..services.chapter_stats import refresh_chapter_stats
 from ..services.novel_naming import refresh_naming
+
+
+def drop_leaked_prewindow_index() -> None:
+    """Undo the one thing a migration round trip past 0130 cannot: its leaked index.
+
+    The window migration (0137) attaches ``chapter_pos_idx`` as the deferrable
+    ``chapter_pos_uniq`` constraint, and Postgres renames an index when a constraint
+    takes it over, so reversing 0130 finds no ``chapter_pos_idx`` to drop (and
+    reversing 0137 is a noop). Re-applying 0130 then builds a second,
+    *non*-deferrable unique index on the same columns, which would refuse the
+    plain renumbering the deferrable constraint exists to allow — and on a reused
+    ``--keepdb`` database that duplicate breaks later tests. Prod never takes
+    this path — the rollback keeps the pre-window migration applied and reverses
+    only the window — so callers remove the duplicate to leave the schema a
+    plain forward pass would leave.
+    """
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid "
+            "WHERE c.relname = 'chapter_pos_idx' "
+            "AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = c.oid)"
+        )
+        if cur.fetchone():
+            cur.execute("DROP INDEX chapter_pos_idx")
 
 
 def write_chapter(source_dir, number, body_size=3000):

@@ -440,9 +440,9 @@ class CanonicalSourceMigrationTests(TransactionTestCase):
             # `chapter_pos_idx` (the window migration renamed it to `chapter_pos_uniq`) and
             # re-applying it rebuilds a second, **non**-deferrable unique index on the same
             # columns, which then refuses the plain renumbering. Same cleanup as
-            # `test_migration_rules`'s own round trip.
-            from .test_migration_rules import _drop_the_leaked_prewindow_index
+            # the other migration round trips.
+            from .helpers import drop_leaked_prewindow_index
 
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
-            _drop_the_leaked_prewindow_index()
+            drop_leaked_prewindow_index()

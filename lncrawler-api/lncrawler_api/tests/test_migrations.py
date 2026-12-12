@@ -8,6 +8,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from django.utils import timezone
 
+from .helpers import drop_leaked_prewindow_index
+
 
 class BoardToChatMigrationTests(TransactionTestCase):
     """Exercise the 0056 data migration, which is skipped when the board tables are empty."""
@@ -75,6 +77,7 @@ class BoardToChatMigrationTests(TransactionTestCase):
             # Restore the schema to the latest migration for subsequent tests.
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+            drop_leaked_prewindow_index()
 
 
 class TagNormalizeMigrationTests(TransactionTestCase):
@@ -131,6 +134,7 @@ class TagNormalizeMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+            drop_leaked_prewindow_index()
 
 
 class ReadingPositionMigrationTests(TransactionTestCase):
@@ -187,3 +191,4 @@ class ReadingPositionMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+            drop_leaked_prewindow_index()

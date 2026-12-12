@@ -10,6 +10,7 @@ from django.test import TransactionTestCase
 from django.utils import timezone
 
 from ..models import Candidate, LLMCall
+from .helpers import drop_leaked_prewindow_index
 
 migration = importlib.import_module("lncrawler_api.migrations.0097_candidate_data")
 
@@ -32,6 +33,8 @@ class CandidateDataMigrationTests(TransactionTestCase):
     def _migrate_to_leaf() -> None:
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
+        # The round trip back past 0130 leaks a duplicate index; see helpers.
+        drop_leaked_prewindow_index()
 
     def _set_created_at(self, model_name, pk, when) -> None:
         # auto_now_add fields cannot be set on create, so the test sets them afterwards.

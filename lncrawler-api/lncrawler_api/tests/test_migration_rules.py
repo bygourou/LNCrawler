@@ -17,6 +17,8 @@ from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase, TransactionTestCase
 
+from .helpers import drop_leaked_prewindow_index
+
 APP = "lncrawler_api"
 
 # The last migration before the v3 work started; everything after it is checked.
@@ -497,27 +499,6 @@ class MigrationRulesTests(SimpleTestCase):
         self.assertIn("No changes detected", out.getvalue())
 
 
-def _drop_the_leaked_prewindow_index() -> None:
-    """Undo the one thing the round trip cannot: reversing the pre-window index build.
-
-    The window migration attaches ``chapter_pos_idx`` as the deferrable ``chapter_pos_uniq``,
-    and Postgres renames an index when a constraint takes it over, so reversing 0130 finds no
-    ``chapter_pos_idx`` to drop. Re-applying 0130 then builds a second, *non*-deferrable
-    unique index on the same columns, which would refuse the plain renumbering the deferrable
-    constraint exists to allow. Prod never takes this path — the rollback keeps
-    the pre-window migration applied and reverses only the window — so the test removes the
-    duplicate to leave the schema a plain forward pass would leave.
-    """
-    with connection.cursor() as cur:
-        cur.execute(
-            "SELECT 1 FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid "
-            "WHERE c.relname = 'chapter_pos_idx' "
-            "AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = c.oid)"
-        )
-        if cur.fetchone():
-            cur.execute("DROP INDEX chapter_pos_idx")
-
-
 class NewMigrationsAreReversibleTests(TransactionTestCase):
     """Forward, backward, forward again on the test database: a rollback must work."""
 
@@ -541,4 +522,4 @@ class NewMigrationsAreReversibleTests(TransactionTestCase):
         finally:
             # Leave the database at the newest state for the other tests.
             MigrationExecutor(connection).migrate([after])
-            _drop_the_leaked_prewindow_index()
+            drop_leaked_prewindow_index()

@@ -14,6 +14,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase, override_settings
 
+from .helpers import drop_leaked_prewindow_index
+
 BEFORE = [("lncrawler_api", "0119_path_storage_fields")]
 AFTER = [("lncrawler_api", "0121_remove_stored_paths")]
 SPLIT = ("lncrawler_api", "0120_split_stored_paths")
@@ -31,9 +33,13 @@ class PathSplitMigrationTests(TransactionTestCase):
 
     def _migrate(self, targets):
         executor = MigrationExecutor(connection)
-        if targets is None:
+        restoring = targets is None
+        if restoring:
             targets = executor.loader.graph.leaf_nodes()
         executor.migrate(targets)
+        if restoring:
+            # The round trip back past 0130 leaks a duplicate index; see helpers.
+            drop_leaked_prewindow_index()
         return MigrationExecutor(connection).loader.project_state(targets).apps
 
     def _models(self, apps):
