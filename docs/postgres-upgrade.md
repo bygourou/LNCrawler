@@ -274,6 +274,12 @@ with the usual warning that local data is dev data. The dev stack is shared
 - Only then run the window procedure against the dev compose project, in a
   quiet moment, and expect `test_lncrawler*` databases to be recreated by
   the next test run (they are not part of the app DB and are not dumped).
+- On this box `backups/` is root-owned (earlier dumps were written as
+  root), so the counts/dump redirects above fail with permission denied.
+  Write them to `/tmp` first, then copy them into `backups/` with a
+  throwaway root container, e.g. `docker run --rm
+  -v "$PWD/backups:/out" -v /tmp/counts-17.txt:/counts.txt:ro postgres:18
+  cp /counts.txt /out/counts-pre-pg18.txt`.
 - Rollback is the same reply of old image + old volume.
 
 ## Compose settings carried over unchanged
