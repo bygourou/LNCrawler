@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 from django import forms
 from django.contrib import admin, messages
@@ -36,11 +36,18 @@ from ..services.merge_service import MergeError, merge_tags, rename_tag
 from ..services.novel_deletion import after_source_deleted
 from ..services.novel_operations import FileOperationError, file_journal
 from ..utils.tag_utils import normalize_tag
+from ._typed import TypedModelAdmin, TypedModelForm, TypedTabularInline
 from .perf import CappedCountPaginator
 
 # ``Tag`` has no FK to itself, so borrow the FK-to-Tag field from ``TagAlias``
 # to power an autocomplete widget for picking tags.
 TAG_AUTOCOMPLETE_FIELD = TagAlias._meta.get_field("tag")
+
+
+class _WithSourceCount(Protocol):
+    """A ``Tag`` carrying the ``source_count`` annotation from get_queryset."""
+
+    source_count: int
 
 
 class DeletedAuthorFilter(admin.SimpleListFilter):
@@ -62,7 +69,7 @@ class DeletedAuthorFilter(admin.SimpleListFilter):
 
 # Register all novel-related models
 @admin.register(Author)
-class AuthorAdmin(admin.ModelAdmin[Author]):
+class AuthorAdmin(TypedModelAdmin[Author]):
     list_display = ("name", "deleted")
     list_filter = (DeletedAuthorFilter,)
     search_fields = ("name",)
@@ -113,18 +120,18 @@ class AuthorAdmin(admin.ModelAdmin[Author]):
 
 
 @admin.register(Editor)
-class EditorAdmin(admin.ModelAdmin[Editor]):
+class EditorAdmin(TypedModelAdmin[Editor]):
     list_display = ("name",)
     search_fields = ("name",)
 
 
 @admin.register(Translator)
-class TranslatorAdmin(admin.ModelAdmin[Translator]):
+class TranslatorAdmin(TypedModelAdmin[Translator]):
     list_display = ("name",)
     search_fields = ("name",)
 
 
-class TagAdminForm(forms.ModelForm[Tag]):
+class TagAdminForm(TypedModelForm[Tag]):
     class Meta:
         model = Tag
         fields = ("name", "is_adult")
@@ -151,7 +158,7 @@ class TagAdminForm(forms.ModelForm[Tag]):
 
 
 @admin.register(Tag)
-class TagAdmin(admin.ModelAdmin[Tag]):
+class TagAdmin(TypedModelAdmin[Tag]):
     form = TagAdminForm
     list_display = (
         "name",
@@ -240,14 +247,18 @@ class TagAdmin(admin.ModelAdmin[Tag]):
         self._set_r18(request, queryset, is_adult=False)
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[Tag]:
-        return super().get_queryset(request).annotate(source_count=Count("novels"))
+        qs: QuerySet[Tag] = (
+            super().get_queryset(request).annotate(source_count=Count("novels"))
+        )
+        return qs
 
     @admin.display(
         description="Novel From Source Count",
         ordering="source_count",
     )
     def source_count(self, obj: Tag) -> int:
-        return obj.source_count  # ty: ignore[missing-attribute]  # annotation added by get_queryset above
+        # Annotated by get_queryset above.
+        return cast(_WithSourceCount, obj).source_count
 
     def changelist_view(
         self, request: HttpRequest, extra_context: dict[str, Any] | None = None
@@ -334,14 +345,14 @@ class MergeTagForm(forms.Form):
 
 
 @admin.register(TagAlias)
-class TagAliasAdmin(admin.ModelAdmin[TagAlias]):
+class TagAliasAdmin(TypedModelAdmin[TagAlias]):
     list_display = ("name", "tag", "created_at")
     search_fields = ("name", "tag__name")
     raw_id_fields = ("tag",)
 
 
 # Add inline for showing votes in NovelFromSource admin
-class SourceVoteInline(admin.TabularInline[SourceVote, NovelFromSource]):
+class SourceVoteInline(TypedTabularInline[SourceVote, NovelFromSource]):
     model = SourceVote
     extra = 0
     fields = ("ip_address", "vote_type", "created_at")
@@ -351,7 +362,7 @@ class SourceVoteInline(admin.TabularInline[SourceVote, NovelFromSource]):
 
 
 @admin.register(NovelFromSource)
-class NovelFromSourceAdmin(admin.ModelAdmin[NovelFromSource]):
+class NovelFromSourceAdmin(TypedModelAdmin[NovelFromSource]):
     list_display = (
         "title",
         "external_source__source_name",
@@ -423,7 +434,7 @@ class NovelFromSourceAdmin(admin.ModelAdmin[NovelFromSource]):
 
     @admin.display(description="Vote Score")
     def vote_score_display(self, obj: NovelFromSource) -> int:
-        return obj.vote_score
+        return int(obj.vote_score)
 
     def delete_model(self, request: HttpRequest, obj: NovelFromSource) -> None:
         self._delete_source(obj)
@@ -488,7 +499,7 @@ class NovelFromSourceAdmin(admin.ModelAdmin[NovelFromSource]):
 
 
 @admin.register(Volume)
-class VolumeAdmin(admin.ModelAdmin[Volume]):
+class VolumeAdmin(TypedModelAdmin[Volume]):
     list_display = ("title", "novel_from_source", "volume_id", "chapter_count")
     list_filter = ("novel_from_source__external_source__source_name",)
     search_fields = ("title", "novel_from_source__title")
@@ -500,7 +511,7 @@ class VolumeAdmin(admin.ModelAdmin[Volume]):
 
 # Register new models
 @admin.register(SourceVote)
-class SourceVoteAdmin(admin.ModelAdmin[SourceVote]):
+class SourceVoteAdmin(TypedModelAdmin[SourceVote]):
     list_display = ("source", "ip_address", "vote_type", "created_at")
     list_filter = ("vote_type", "created_at")
     search_fields = ("source__title", "ip_address")
@@ -509,7 +520,7 @@ class SourceVoteAdmin(admin.ModelAdmin[SourceVote]):
 
 
 @admin.register(ExternalSource)
-class ExternalSourceAdmin(admin.ModelAdmin[ExternalSource]):
+class ExternalSourceAdmin(TypedModelAdmin[ExternalSource]):
     list_display = ("source_name", "status")
     search_fields = ("source_name",)
     list_filter = ("status",)

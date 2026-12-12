@@ -34,6 +34,7 @@ from ..services.split_service import (
 )
 from ..services.split_service import move_sources as move_sources_into_novel
 from ..utils.slug import slugify
+from ._typed import TypedModelAdmin, TypedTabularInline
 from .actions import update_action
 from .display import truncate
 
@@ -44,7 +45,7 @@ NOVEL_AUTOCOMPLETE_FIELD = NovelSimilarity._meta.get_field("from_novel")
 
 
 # Inline for showing sources in Novel admin
-class NovelFromSourceInline(admin.TabularInline[NovelFromSource, Novel]):
+class NovelFromSourceInline(TypedTabularInline[NovelFromSource, Novel]):
     model = NovelFromSource
     extra = 0
     fields = (
@@ -74,7 +75,7 @@ class NovelFromSourceInline(admin.TabularInline[NovelFromSource, Novel]):
 
 
 # Inline for showing comments in Novel admin
-class NovelCommentInline(admin.TabularInline[Comment, Novel]):
+class NovelCommentInline(TypedTabularInline[Comment, Novel]):
     model = Comment
     extra = 0
     fields = (
@@ -95,11 +96,11 @@ class NovelCommentInline(admin.TabularInline[Comment, Novel]):
 
     @admin.display(description="Vote Score")
     def vote_score(self, obj: Comment) -> int:
-        return obj.vote_score
+        return int(obj.vote_score)
 
 
 # Inline for showing reviews in Novel admin
-class NovelReviewInline(admin.TabularInline[Review, Novel]):
+class NovelReviewInline(TypedTabularInline[Review, Novel]):
     model = Review
     extra = 0
     fields = ("user", "content_preview", "created_at", "get_reaction_count")
@@ -183,7 +184,7 @@ class SplitNovelForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.novel = novel
         if novel is not None:
-            sources_field = cast(ModelMultipleChoiceField, self.fields["sources"])
+            sources_field = cast(ModelMultipleChoiceField[Any], self.fields["sources"])
             sources_field.queryset = novel.sources.all()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
 
     def clean(self) -> dict[str, Any]:
@@ -231,7 +232,7 @@ class SplitNovelForm(forms.Form):
 
 
 @admin.register(Novel)
-class NovelAdmin(admin.ModelAdmin[Novel]):
+class NovelAdmin(TypedModelAdmin[Novel]):
     list_display = (
         "canonical_title",
         "slug",
@@ -302,7 +303,8 @@ class NovelAdmin(admin.ModelAdmin[Novel]):
 
     @admin.display(description="Title", ordering="canonical_source__title")
     def canonical_title(self, obj: Novel) -> str | None:
-        return obj.canonical_source.title if obj.canonical_source_id else None
+        source = obj.canonical_source
+        return source.title if source is not None else None
 
     def save_related(
         self, request: HttpRequest, form: Any, formsets: Any, change: bool
@@ -506,7 +508,7 @@ class NovelAdmin(admin.ModelAdmin[Novel]):
 
 
 @admin.register(NovelRating)
-class NovelRatingAdmin(admin.ModelAdmin[NovelRating]):
+class NovelRatingAdmin(TypedModelAdmin[NovelRating]):
     list_display = ("novel", "ip_address", "rating", "created_at")
     list_select_related = ("novel__canonical_source",)
     list_filter = ("rating", "created_at")
@@ -516,7 +518,7 @@ class NovelRatingAdmin(admin.ModelAdmin[NovelRating]):
 
 
 @admin.register(WeeklySourceView)
-class WeeklySourceViewAdmin(admin.ModelAdmin[WeeklySourceView]):
+class WeeklySourceViewAdmin(TypedModelAdmin[WeeklySourceView]):
     list_display = ("source", "granularity", "is_bot", "day", "views")
     list_filter = ("granularity", "is_bot", "day")
     search_fields = ("source__title", "source__novel__canonical_source__title", "day")
@@ -524,7 +526,7 @@ class WeeklySourceViewAdmin(admin.ModelAdmin[WeeklySourceView]):
 
 
 @admin.register(NovelSimilarity)
-class NovelSimilarityAdmin(admin.ModelAdmin[NovelSimilarity]):
+class NovelSimilarityAdmin(TypedModelAdmin[NovelSimilarity]):
     list_display = ("from_novel", "to_novel", "similarity")
     list_select_related = ("from_novel__canonical_source", "to_novel__canonical_source")
     search_fields = (
@@ -542,7 +544,7 @@ class NovelSimilarityAdmin(admin.ModelAdmin[NovelSimilarity]):
 
 
 @admin.register(NovelAlias)
-class NovelAliasAdmin(admin.ModelAdmin[NovelAlias]):
+class NovelAliasAdmin(TypedModelAdmin[NovelAlias]):
     list_display = ("slug", "novel", "created_at")
     list_select_related = ("novel__canonical_source",)
     search_fields = ("slug", "novel__canonical_source__title", "novel__slug")

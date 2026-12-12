@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -105,7 +106,7 @@ class Command(BaseCommand):
         )
 
     def gather_novel_metadata(
-        self, novel_ids: list[UUID], title_by_id: dict[UUID, str | None]
+        self, novel_ids: list[UUID], title_by_id: Mapping[UUID, str | None]
     ) -> tuple[list[str], list[list[str]]]:
         """
         Build one text blob and one token list per novel in a constant number of queries.

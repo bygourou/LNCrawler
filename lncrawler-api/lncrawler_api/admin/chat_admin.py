@@ -3,10 +3,11 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from ..models.chat_models import ChatMessage
+from ._typed import TypedModelAdmin, TypedTabularInline
 from .display import parent_link, truncate
 
 
-class ChatReplyInline(admin.TabularInline[ChatMessage, ChatMessage]):
+class ChatReplyInline(TypedTabularInline[ChatMessage, ChatMessage]):
     model = ChatMessage
     extra = 0
     fields = ("reply_link", "message_preview", "contains_spoiler", "created_at")
@@ -25,7 +26,7 @@ class ChatReplyInline(admin.TabularInline[ChatMessage, ChatMessage]):
 
 
 @admin.register(ChatMessage)
-class ChatMessageAdmin(admin.ModelAdmin[ChatMessage]):
+class ChatMessageAdmin(TypedModelAdmin[ChatMessage]):
     list_display = (
         "author_name",
         "message_preview",

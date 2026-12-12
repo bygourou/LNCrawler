@@ -14,6 +14,7 @@ from ..models import NovelFromSource, PlaceholderCover
 from ..services.covers.duplicates import duplicate_cover_groups
 from ..services.covers.placeholders import mark_placeholder
 from ..utils.media_utils import build_media_url
+from ._typed import TypedModelAdmin
 
 DUPLICATES_LIMIT = 100
 SAMPLES_PER_GROUP = 5
@@ -29,7 +30,7 @@ def _min_novels(request: HttpRequest) -> int:
 
 
 @admin.register(PlaceholderCover)
-class PlaceholderCoverAdmin(admin.ModelAdmin[PlaceholderCover]):
+class PlaceholderCoverAdmin(TypedModelAdmin[PlaceholderCover]):
     list_display = ("preview", "cover_phash", "removed_count", "created_at")
     readonly_fields = (
         "preview",

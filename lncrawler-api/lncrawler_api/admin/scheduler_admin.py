@@ -16,6 +16,7 @@ from django.utils import timezone
 from lncrawler_api.models import HarvestCandidate, HarvestConfig, ScheduledTask
 
 from ..services import harvest_service
+from ._typed import TypedModelAdmin
 
 logger = logging.getLogger("lncrawler_api.harvest")
 
@@ -67,7 +68,7 @@ def _scan_in_thread() -> None:
 
 
 @admin.register(ScheduledTask)
-class ScheduledTaskAdmin(admin.ModelAdmin[ScheduledTask]):
+class ScheduledTaskAdmin(TypedModelAdmin[ScheduledTask]):
     list_display = ("name", "last_run_at", "next_run_at", "updated_at")
     list_filter = ("status", "created_at")
     readonly_fields = (

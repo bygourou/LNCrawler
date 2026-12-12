@@ -3,10 +3,11 @@ from django.db.models import QuerySet
 from django.http import HttpRequest
 
 from ..models import HarvestCandidate, HarvestConfig
+from ._typed import TypedModelAdmin
 
 
 @admin.register(HarvestConfig)
-class HarvestConfigAdmin(admin.ModelAdmin[HarvestConfig]):
+class HarvestConfigAdmin(TypedModelAdmin[HarvestConfig]):
     """Singleton controlling the background harvest feeder.
 
     Start/stop and concurrency live here so no container restart is needed.
@@ -42,7 +43,7 @@ class HarvestConfigAdmin(admin.ModelAdmin[HarvestConfig]):
 
 
 @admin.register(HarvestCandidate)
-class HarvestCandidateAdmin(admin.ModelAdmin[HarvestCandidate]):
+class HarvestCandidateAdmin(TypedModelAdmin[HarvestCandidate]):
     list_display = ("source_name", "title", "status", "job_id", "created_at")
     list_filter = ("status", "source_name")
     search_fields = ("title", "novel_url", "source_name")

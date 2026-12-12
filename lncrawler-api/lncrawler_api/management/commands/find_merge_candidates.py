@@ -290,10 +290,10 @@ class Command(BaseCommand):
         # remembering every compared pair.
         near: defaultdict[int, dict[int, int]] = defaultdict(dict)
         for members in buckets.values():
-            members = list(members)
-            for i in range(len(members)):
-                for j in range(i + 1, len(members)):
-                    a, b = members[i], members[j]
+            member_list = list(members)
+            for i in range(len(member_list)):
+                for j in range(i + 1, len(member_list)):
+                    a, b = member_list[i], member_list[j]
                     distance = (a ^ b).bit_count()
                     if distance <= self.phash_max_distance:
                         near[a][b] = distance

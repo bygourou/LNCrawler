@@ -1,11 +1,12 @@
 from typing import Any
 
-from django.core.paginator import Paginator
 from django.db.models import QuerySet
 from django.utils.functional import cached_property
 
+from ._typed import TypedPaginator
 
-class CappedCountPaginator(Paginator[Any]):
+
+class CappedCountPaginator(TypedPaginator[Any]):
     """Paginator that bounds the COUNT(*) so huge tables stay responsive.
 
     Exact count while the queryset has fewer than ``count_cap`` rows, clamped

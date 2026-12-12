@@ -256,7 +256,7 @@ class Command(BaseCommand):
             if authed_client.login(
                 username=options["username"], password=options["password"]
             ):
-                auth_user = cast(
+                auth_user = cast(  # type: ignore[redundant-cast]  # ty types get_user_model() as AbstractBaseUser, mypy as CustomUser
                     CustomUser,
                     get_user_model().objects.get(username=options["username"]),
                 )
@@ -266,7 +266,7 @@ class Command(BaseCommand):
                     "authenticated pass."
                 )
         elif options["as_user"]:
-            auth_user = cast(
+            auth_user = cast(  # type: ignore[redundant-cast]  # ty types get_user_model() as AbstractBaseUser, mypy as CustomUser
                 "CustomUser | None",
                 get_user_model().objects.filter(username=options["as_user"]).first(),
             )
@@ -285,7 +285,7 @@ class Command(BaseCommand):
                     "No user has bookmarks; skipping the authenticated pass."
                 )
             else:
-                heaviest_user = cast(
+                heaviest_user = cast(  # type: ignore[redundant-cast]  # ty types get_user_model() as AbstractBaseUser, mypy as CustomUser
                     CustomUser, get_user_model().objects.get(pk=heaviest["user_id"])
                 )
                 auth_user = heaviest_user
@@ -461,7 +461,7 @@ class Command(BaseCommand):
         Review.objects.create(
             user=user, novel=novel, title="Perf review", content="perf", rating=5
         )
-        return cast(CustomUser, user)
+        return cast(CustomUser, user)  # type: ignore[redundant-cast]  # ty types get_user_model() as AbstractBaseUser, mypy as CustomUser
 
     def _run(
         self,

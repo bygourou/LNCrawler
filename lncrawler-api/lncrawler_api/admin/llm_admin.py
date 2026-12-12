@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any
 
 from django.contrib import admin
@@ -7,6 +8,7 @@ from django.utils import timezone
 
 from ..models import LLMCall, LLMProviderCooldown
 from ..services import llm_service, llm_tasks
+from ._typed import TypedModelAdmin
 
 
 def _providers_today() -> list[dict[str, Any]]:
@@ -44,7 +46,7 @@ def _providers_today() -> list[dict[str, Any]]:
 def _usage_today() -> dict[str, Any]:
     """Today's LLMCall rows per task, and all LLMCall rows of the last minute."""
     today = timezone.localdate()
-    by_kind: dict[str, dict[str, Any]] = {
+    by_kind: dict[str, Mapping[str, Any]] = {
         row["kind"]: row
         # The copied request log is history only: the budget does not count it either.
         for row in LLMCall.objects.filter(created_at__date=today)
@@ -75,7 +77,7 @@ def _usage_today() -> dict[str, Any]:
 
 
 @admin.register(LLMCall)
-class LLMCallAdmin(admin.ModelAdmin[LLMCall]):
+class LLMCallAdmin(TypedModelAdmin[LLMCall]):
     list_display = (
         "id",
         "kind",

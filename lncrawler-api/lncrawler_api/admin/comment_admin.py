@@ -1,3 +1,5 @@
+from typing import Protocol, cast
+
 from django.contrib import admin
 from django.db.models import Count, QuerySet
 from django.http import HttpRequest
@@ -8,11 +10,20 @@ from ..models import (
     Comment,
     CommentVote,
 )
+from ._typed import TypedModelAdmin, TypedTabularInline
+
+
+class _WithReplyTotal(Protocol):
+    """A ``Comment`` carrying the ``reply_total`` annotation from get_queryset."""
+
+    reply_total: int
+
+
 from .display import comment_target, parent_link, truncate
 
 
 # Inline for showing comment votes in Comment admin
-class CommentVoteInline(admin.TabularInline[CommentVote, Comment]):
+class CommentVoteInline(TypedTabularInline[CommentVote, Comment]):
     model = CommentVote
     extra = 0
     fields = ("ip_address", "vote_type", "created_at")
@@ -22,7 +33,7 @@ class CommentVoteInline(admin.TabularInline[CommentVote, Comment]):
 
 
 # Inline for showing replies in Comment admin
-class CommentReplyInline(admin.TabularInline[Comment, Comment]):
+class CommentReplyInline(TypedTabularInline[Comment, Comment]):
     model = Comment
     extra = 0
     fields = (
@@ -40,7 +51,7 @@ class CommentReplyInline(admin.TabularInline[Comment, Comment]):
 
     @admin.display(description="Vote Score")
     def vote_score(self, obj: Comment) -> int:
-        return obj.vote_score
+        return int(obj.vote_score)
 
     @admin.display(description="Author")
     def reply_link(self, obj: Comment) -> str:
@@ -55,7 +66,7 @@ class CommentReplyInline(admin.TabularInline[Comment, Comment]):
 
 
 @admin.register(Comment)
-class CommentAdmin(admin.ModelAdmin[Comment]):
+class CommentAdmin(TypedModelAdmin[Comment]):
     list_display = (
         "author_name",
         "target_display",
@@ -111,18 +122,22 @@ class CommentAdmin(admin.ModelAdmin[Comment]):
 
     @admin.display(description="Vote Score")
     def vote_score_display(self, obj: Comment) -> int:
-        return obj.vote_score
+        return int(obj.vote_score)
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[Comment]:
         # Count replies in the list query instead of one query per row.
-        return super().get_queryset(request).annotate(reply_total=Count("replies"))
+        qs: QuerySet[Comment] = (
+            super().get_queryset(request).annotate(reply_total=Count("replies"))
+        )
+        return qs
 
     @admin.display(
         description="Replies",
         ordering="reply_total",
     )
     def reply_count(self, obj: Comment) -> int:
-        return obj.reply_total  # ty: ignore[missing-attribute]  # annotation added by get_queryset above
+        # Annotated by get_queryset above.
+        return cast(_WithReplyTotal, obj).reply_total
 
     @admin.display(description="Target")
     def target_display(self, obj: Comment) -> str:
@@ -146,7 +161,7 @@ class CommentAdmin(admin.ModelAdmin[Comment]):
 
 
 @admin.register(CommentVote)
-class CommentVoteAdmin(admin.ModelAdmin[CommentVote]):
+class CommentVoteAdmin(TypedModelAdmin[CommentVote]):
     list_display = ("comment_preview", "ip_address", "vote_type", "created_at")
     list_filter = ("vote_type", "created_at")
     search_fields = ("comment__message", "comment__author_name", "ip_address")
@@ -154,7 +169,7 @@ class CommentVoteAdmin(admin.ModelAdmin[CommentVote]):
     raw_id_fields = ("comment",)
 
     @admin.display(description="Comment")
-    def comment_preview(self, obj) -> str:
+    def comment_preview(self, obj: CommentVote) -> str:
         preview = truncate(obj.comment.message, 30)
         return f"{obj.comment.author_name}: {preview}"
 

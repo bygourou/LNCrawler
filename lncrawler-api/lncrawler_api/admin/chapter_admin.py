@@ -9,12 +9,13 @@ from django.utils.html import format_html
 
 from ..models import Chapter, Comment
 from ..services.chapter_stats import refresh_chapter_stats
+from ._typed import TypedModelAdmin, TypedTabularInline
 from .display import truncate
 from .perf import CappedCountPaginator
 
 
 # Inline for showing comments in Chapter admin
-class ChapterCommentInline(admin.TabularInline[Comment, Chapter]):
+class ChapterCommentInline(TypedTabularInline[Comment, Chapter]):
     model = Comment
     extra = 0
     fields = (
@@ -35,11 +36,11 @@ class ChapterCommentInline(admin.TabularInline[Comment, Chapter]):
 
     @admin.display(description="Vote Score")
     def vote_score(self, obj: Comment) -> int:
-        return obj.vote_score
+        return int(obj.vote_score)
 
 
 @admin.register(Chapter)
-class ChapterAdmin(admin.ModelAdmin[Chapter]):
+class ChapterAdmin(TypedModelAdmin[Chapter]):
     list_display = (
         "title",
         "link_to_novel_source",
@@ -69,7 +70,7 @@ class ChapterAdmin(admin.ModelAdmin[Chapter]):
 
     @admin.display(description="Comments")
     def comment_count(self, obj: Chapter) -> int:
-        return obj.comments.count()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+        return int(obj.comments.count())  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
 
     # The chapter stats live on the source row: refresh every source a chapter
     # leaves or joins (ModelAdmin has no hook for this, so these wrap the save/delete).

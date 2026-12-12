@@ -24,6 +24,7 @@ from ..services import candidate_service, llm_tasks
 from ..services.merge_service import MergeError
 from ..services.tag_merge_service import tag_usage
 from ..utils.media_utils import build_media_url
+from ._typed import TypedModelAdmin
 from .merge_common import _pretty_json, undo_and_report
 
 KIND_LABELS = dict(Candidate.KIND_CHOICES)
@@ -40,7 +41,7 @@ NOVEL_UNDO_LOSSES = [
 
 
 @admin.register(Candidate)
-class CandidateAdmin(admin.ModelAdmin[Candidate]):
+class CandidateAdmin(TypedModelAdmin[Candidate]):
     list_display = (
         "id",
         "kind",

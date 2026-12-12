@@ -1,15 +1,15 @@
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
 from django.utils.html import format_html
 
 from auth_app.models import CustomUser
 
 from ..models import Comment, Friendship, ProfilePinnedNovel, Review
+from ._typed import TypedModelAdmin, TypedTabularInline, TypedUserAdmin
 from .display import comment_target, truncate
 
 
 # Inline for showing user comments
-class UserCommentInline(admin.TabularInline[Comment, CustomUser]):
+class UserCommentInline(TypedTabularInline[Comment, CustomUser]):
     model = Comment
     extra = 0
     fields = (
@@ -48,11 +48,11 @@ class UserCommentInline(admin.TabularInline[Comment, CustomUser]):
 
     @admin.display(description="Vote Score")
     def vote_score(self, obj: Comment) -> int:
-        return obj.vote_score
+        return int(obj.vote_score)
 
 
 # Inline for showing user reviews
-class UserReviewInline(admin.TabularInline[Review, CustomUser]):
+class UserReviewInline(TypedTabularInline[Review, CustomUser]):
     model = Review
     extra = 0
     fields = (
@@ -86,12 +86,12 @@ class UserReviewInline(admin.TabularInline[Review, CustomUser]):
 
 # Extend the default User admin
 @admin.register(CustomUser)
-class CustomUserAdmin(UserAdmin[CustomUser]):
-    inlines = (*UserAdmin.inlines, UserCommentInline, UserReviewInline)
+class CustomUserAdmin(TypedUserAdmin[CustomUser]):
+    inlines = (*TypedUserAdmin.inlines, UserCommentInline, UserReviewInline)
 
 
 @admin.register(Friendship)
-class FriendshipAdmin(admin.ModelAdmin[Friendship]):
+class FriendshipAdmin(TypedModelAdmin[Friendship]):
     list_display = ("requester", "addressee", "status", "created_at")
     list_filter = ("status",)
     search_fields = ("requester__username", "addressee__username")
@@ -99,7 +99,7 @@ class FriendshipAdmin(admin.ModelAdmin[Friendship]):
 
 
 @admin.register(ProfilePinnedNovel)
-class ProfilePinnedNovelAdmin(admin.ModelAdmin[ProfilePinnedNovel]):
+class ProfilePinnedNovelAdmin(TypedModelAdmin[ProfilePinnedNovel]):
     list_display = ("user", "novel", "position", "created_at")
     search_fields = ("user__username", "novel__canonical_source__title")
     raw_id_fields = ("user", "novel")

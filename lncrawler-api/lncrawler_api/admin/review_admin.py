@@ -1,10 +1,11 @@
 from django.contrib import admin
 
 from ..models import Review, ReviewReaction
+from ._typed import TypedModelAdmin
 
 
 @admin.register(Review)
-class ReviewAdmin(admin.ModelAdmin[Review]):
+class ReviewAdmin(TypedModelAdmin[Review]):
     list_display = (
         "title",
         "novel",
@@ -30,7 +31,7 @@ class ReviewAdmin(admin.ModelAdmin[Review]):
 
     @admin.display(description="Reactions")
     def reaction_count_display(self, obj: Review) -> int:
-        return obj.get_reaction_count
+        return int(obj.get_reaction_count)
 
     fieldsets = (
         (
@@ -45,7 +46,7 @@ class ReviewAdmin(admin.ModelAdmin[Review]):
 
 
 @admin.register(ReviewReaction)
-class ReviewReactionAdmin(admin.ModelAdmin[ReviewReaction]):
+class ReviewReactionAdmin(TypedModelAdmin[ReviewReaction]):
     list_display = ("review", "user_or_ip", "reaction_display", "created_at")
     list_filter = ("reaction", "created_at")
     search_fields = (
