@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
@@ -65,7 +65,7 @@ class Novel(models.Model):
     )
 
     class Meta:
-        indexes = (
+        indexes: ClassVar[list[Any]] = [
             models.Index(fields=["-created_at"], name="novel_created_at_idx"),
             models.Index(fields=["added_by", "-created_at"], name="novel_added_by_idx"),
             models.Index(
@@ -77,7 +77,7 @@ class Novel(models.Model):
             models.Index(
                 fields=["-rank_avg_rating", "slug"], name="novel_rank_rating_idx"
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         canonical = self.canonical_source
@@ -117,7 +117,9 @@ class NovelAlias(models.Model):
     class Meta:
         verbose_name = "Novel alias"
         verbose_name_plural = "Novel aliases"
-        ordering = ("slug",)
+        ordering: ClassVar[list[str]] = [
+            "slug",
+        ]
 
     def __str__(self) -> str:
         return f"{self.slug} -> {self.novel.slug}"
@@ -159,11 +161,11 @@ class Author(Person):
     all_objects: models.Manager[Author] = models.Manager()
 
     class Meta:
-        indexes = (
+        indexes: ClassVar[list[Any]] = [
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"), name="author_name_trgm_idx"
             ),
-        )
+        ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalized = normalize_author(self.name)
@@ -255,7 +257,7 @@ class Tag(models.Model):
     is_genre = models.BooleanField(default=False, editable=False)
 
     class Meta:
-        indexes = (
+        indexes: ClassVar[list[Any]] = [
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"), name="tag_name_trgm_idx"
             ),
@@ -263,7 +265,7 @@ class Tag(models.Model):
                 OpClass("normalized", name="gin_trgm_ops"),
                 name="tag_normalized_trgm_idx",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -322,13 +324,15 @@ class TagAlias(models.Model):
     class Meta:
         verbose_name = "tag alias"
         verbose_name_plural = "tag aliases"
-        ordering = ("name",)
-        indexes = (
+        ordering: ClassVar[list[str]] = [
+            "name",
+        ]
+        indexes: ClassVar[list[Any]] = [
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"),
                 name="tagalias_name_trgm_idx",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         return f"{self.name} -> {self.tag.name}"
@@ -352,13 +356,15 @@ class AuthorAlias(models.Model):
     class Meta:
         verbose_name = "author alias"
         verbose_name_plural = "author aliases"
-        ordering = ("name",)
-        indexes = (
+        ordering: ClassVar[list[str]] = [
+            "name",
+        ]
+        indexes: ClassVar[list[Any]] = [
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"),
                 name="authoralias_name_trgm_idx",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         return f"{self.name} -> {self.author.name}"
@@ -381,8 +387,10 @@ class AlternativeTitle(models.Model):
     )
 
     class Meta:
-        ordering = ("name",)
-        indexes = (
+        ordering: ClassVar[list[str]] = [
+            "name",
+        ]
+        indexes: ClassVar[list[Any]] = [
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"),
                 name="alttitle_name_trgm_idx",
@@ -392,7 +400,7 @@ class AlternativeTitle(models.Model):
                 opclasses=["gin_trgm_ops"],
                 name="alttitle_search_name_trgm_idx",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -403,13 +411,13 @@ class NovelRating(models.Model):
     Tracks user ratings for novels (1-5 stars)
     """
 
-    RATING_CHOICES = (
+    RATING_CHOICES: ClassVar[list[tuple[int, str]]] = [
         (1, "1 Star"),
         (2, "2 Stars"),
         (3, "3 Stars"),
         (4, "4 Stars"),
         (5, "5 Stars"),
-    )
+    ]
 
     novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="ratings")
     # Logged-in users are keyed by user; anonymous visitors fall back to IP.
@@ -426,7 +434,7 @@ class NovelRating(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = (
+        constraints: ClassVar[list[Any]] = [
             models.UniqueConstraint(
                 fields=["novel", "user"],
                 condition=models.Q(user__isnull=False),
@@ -437,7 +445,7 @@ class NovelRating(models.Model):
                 condition=models.Q(user__isnull=True),
                 name="unique_rating_per_anon_ip",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         who = (
@@ -471,7 +479,10 @@ class WeeklySourceView(models.Model):
 
     DAY = "day"
     WEEK = "week"
-    GRANULARITY_CHOICES = ((DAY, "day"), (WEEK, "week"))
+    GRANULARITY_CHOICES: ClassVar[list[tuple[Any, str]]] = [
+        (DAY, "day"),
+        (WEEK, "week"),
+    ]
 
     source = models.ForeignKey(
         "NovelFromSource", on_delete=models.CASCADE, related_name="weekly_views"
@@ -487,10 +498,10 @@ class WeeklySourceView(models.Model):
 
     class Meta:
         unique_together = ("source", "granularity", "day", "is_bot")
-        indexes = (
+        indexes: ClassVar[list[Any]] = [
             models.Index(fields=["granularity", "day"]),
             models.Index(fields=["source", "granularity", "day"]),
-        )
+        ]
 
     def __str__(self) -> str:
         period = self.day if self.granularity == self.DAY else f"week of {self.day}"

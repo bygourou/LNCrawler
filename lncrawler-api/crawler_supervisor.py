@@ -81,7 +81,7 @@ LEASE_SECONDS = job_lease.LEASE_SECONDS
 # and fences its writes on the attempt, so the zombie of a lease-reclaimed job (a machine
 # freeze that resumes later) cannot clobber the live attempt's row.
 CLAIM_SQL = (
-    """.replace("__TABLE__", TABLE).replace("__LEASE_SECONDS__", str(LEASE_SECONDS)).replace("__MAX_RETRIES__", str(MAX_RETRIES))
+    """
 WITH next AS (
     SELECT job.id FROM __TABLE__ AS job
     WHERE job.status = 'created'
@@ -128,7 +128,7 @@ RETURNING job.id, job.job_type,
 # `attempt` is bumped here too, so the reaped process's writes are fenced from this moment,
 # not only from the next claim (a still-alive zombie would otherwise match the row).
 REQUEUE_SQL = (
-    """.replace("__TABLE__", TABLE).replace("__LEASE_SECONDS__", str(LEASE_SECONDS)).replace("__MAX_RETRIES__", str(MAX_RETRIES))
+    """
 UPDATE __TABLE__
 SET status = 'created',
     novel_id = NULL,
@@ -151,7 +151,7 @@ WHERE status IN ('searching', 'downloading')
 # alone. Same as REQUEUE_SQL when the job goes back to the queue; a job that fails for good
 # keeps its novel.
 FAIL_JOB_SQL = (
-    """.replace("__TABLE__", TABLE).replace("__LEASE_SECONDS__", str(LEASE_SECONDS)).replace("__MAX_RETRIES__", str(MAX_RETRIES))
+    """
 UPDATE __TABLE__
 SET status = CASE WHEN retry_count < __MAX_RETRIES__ THEN 'created' ELSE 'failed' END,
     retry_count = retry_count + 1,

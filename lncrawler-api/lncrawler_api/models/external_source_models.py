@@ -1,3 +1,5 @@
+from typing import Any, ClassVar
+
 from django.db import models
 
 
@@ -6,22 +8,22 @@ class ExternalSource(models.Model):
     Represents an external source (website) where novels are crawled from
     """
 
-    STATUS_CHOICES = (
+    STATUS_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("alive", "Alive"),
         ("dead", "Dead"),
         # Only the registry sets this (sync_source_registry); health never does.
         ("disabled", "Disabled"),
-    )
+    ]
     # The kinds of failure the health counter records: name resolution, a 4xx/5xx
     # on the novel page, a table of contents that came back empty, the anomaly guard, and
     # anything else.
-    FAILURE_CHOICES = (
+    FAILURE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("dns", "DNS"),
         ("http", "HTTP"),
         ("zero_chapters", "No chapters"),
         ("anomaly", "Anomaly"),
         ("other", "Other"),
-    )
+    ]
 
     source_name = models.CharField(max_length=100, unique=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="alive")
@@ -44,11 +46,13 @@ class ExternalSource(models.Model):
     paused_until = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ("source_name",)
-        constraints = (
+        ordering: ClassVar[list[str]] = [
+            "source_name",
+        ]
+        constraints: ClassVar[list[Any]] = [
             # Built concurrently before the window. A NULL key is an un-filled row.
             models.UniqueConstraint(fields=["key"], name="ext_source_key_uniq"),
-        )
+        ]
 
     def __str__(self) -> str:
         return f"{self.source_name} ({self.get_status_display()})"

@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.db import models
 
 
@@ -17,7 +19,9 @@ class PlaceholderCover(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ("-created_at",)
+        ordering: ClassVar[list[str]] = [
+            "-created_at",
+        ]
         verbose_name = "placeholder cover"
 
     def __str__(self) -> str:

@@ -97,17 +97,17 @@ class NovelAggregatesMixin(ProfileFieldsMixin):
     def get_avg_rating(self, obj: Novel) -> float | None:
         # The average arrives as a SQL numeric, whose round() is half-even on the
         # decimal (2.45 -> 2.4); the float round matches the Python average it replaced.
-        avg = getattr(obj, "card_avg_rating", None)
+        avg = cast(Any, obj).card_avg_rating
         return round(float(avg), 1) if avg is not None else None
 
     def get_rating_count(self, obj: Novel) -> int:
-        return cast("int | None", getattr(obj, "card_rating_count", None)) or 0
+        return cast("int | None", cast(Any, obj).card_rating_count) or 0
 
     def get_total_views(self, obj: Novel) -> int:
-        return cast("int | None", getattr(obj, "card_total_views", None)) or 0
+        return cast("int | None", cast(Any, obj).card_total_views) or 0
 
     def get_weekly_views(self, obj: Novel) -> int:
-        return cast("int | None", getattr(obj, "card_weekly_views", None)) or 0
+        return cast("int | None", cast(Any, obj).card_weekly_views) or 0
 
     def get_is_bookmarked(self, obj: Novel) -> bool | None:
         if hasattr(obj, "user_bookmarks"):

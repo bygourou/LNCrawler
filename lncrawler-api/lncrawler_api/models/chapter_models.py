@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, ClassVar
 
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
@@ -79,20 +79,20 @@ class Chapter(models.Model):
     NUMBER_SOURCE_NONE = 0
     NUMBER_SOURCE_PARSED = 1
     NUMBER_SOURCE_SITE = 2
-    NUMBER_SOURCE_CHOICES = (
+    NUMBER_SOURCE_CHOICES: ClassVar[list[tuple[Any, str]]] = [
         (NUMBER_SOURCE_NONE, "None"),
         (NUMBER_SOURCE_PARSED, "Parsed from the title"),
         (NUMBER_SOURCE_SITE, "Given by the site"),
-    )
+    ]
     KIND_MAIN = 0
-    KIND_CHOICES = (
+    KIND_CHOICES: ClassVar[list[tuple[Any, Any]]] = [
         (KIND_MAIN, "Main"),
         (1, "Side story"),
         (2, "Prologue"),
         (3, "Epilogue"),
         (4, "Illustration"),
         (5, "Notice"),
-    )
+    ]
 
     # The number readers see, when there is one; NULL falls back to the position.
     number = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
@@ -108,14 +108,16 @@ class Chapter(models.Model):
     locked = models.BooleanField(default=False)
 
     class Meta:
-        ordering = ("chapter_id",)
+        ordering: ClassVar[list[str]] = [
+            "chapter_id",
+        ]
         # One covering unique index serves both the uniqueness check and the
         # has_content neighbour/count lookups (index-only), replacing a separate
         # partial index that duplicated it. The window migration hands that role
         # to the deferrable ``chapter_pos_uniq`` and drops this constraint, which is why it
         # is no longer declared here: Django cannot express a deferrable constraint, nor a
         # unique index with INCLUDE (django/db/models/constraints.py).
-        constraints = (
+        constraints: ClassVar[list[Any]] = [
             # Built concurrently before the window, so the v3 importer can match
             # chapters on it. A NULL key never collides: the rows are not upgraded yet.
             models.UniqueConstraint(
@@ -123,7 +125,7 @@ class Chapter(models.Model):
                 condition=models.Q(key__isnull=False),
                 name="chapter_key_uniq",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         return f"{self.title} - {self.novel_from_source.title}"

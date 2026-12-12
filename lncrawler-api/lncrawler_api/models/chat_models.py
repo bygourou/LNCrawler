@@ -1,5 +1,5 @@
 import uuid
-from typing import Any
+from typing import Any, ClassVar
 
 from django.conf import settings
 from django.db import models
@@ -30,10 +30,12 @@ class ChatMessage(models.Model):
     )
 
     class Meta:
-        ordering = ("-created_at",)
-        indexes = (
+        ordering: ClassVar[list[str]] = [
+            "-created_at",
+        ]
+        indexes: ClassVar[list[Any]] = [
             models.Index(fields=["-created_at"], name="chatmessage_created_at_idx"),
-        )
+        ]
 
     def __str__(self) -> str:
         author_display = self.user.username if self.user else self.author_name

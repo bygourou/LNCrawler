@@ -1,5 +1,5 @@
 import uuid
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 from uuid import UUID
 
 from django.conf import settings
@@ -114,7 +114,9 @@ class Comment(models.Model):
     objects = CommentManager()
 
     class Meta:
-        ordering = ("-created_at",)
+        ordering: ClassVar[list[str]] = [
+            "-created_at",
+        ]
 
     def __str__(self) -> str:
         if self.novel:
@@ -160,10 +162,10 @@ class CommentVote(models.Model):
     Tracks upvotes and downvotes for comments.
     """
 
-    VOTE_CHOICES = (
+    VOTE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("up", "Upvote"),
         ("down", "Downvote"),
-    )
+    ]
 
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, related_name="votes")
     ip_address = models.GenericIPAddressField()

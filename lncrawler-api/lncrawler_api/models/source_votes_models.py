@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, ClassVar
 
 from django.db import models
 
@@ -10,10 +10,10 @@ class SourceVote(models.Model):
     Tracks upvotes and downvotes for novel sources
     """
 
-    VOTE_CHOICES = (
+    VOTE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("up", "Upvote"),
         ("down", "Downvote"),
-    )
+    ]
 
     source = models.ForeignKey(
         "NovelFromSource", on_delete=models.CASCADE, related_name="votes"

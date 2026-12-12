@@ -1,3 +1,4 @@
+from typing import Any, ClassVar
 from uuid import UUID
 
 from django.db import models
@@ -17,12 +18,12 @@ class HarvestCandidate(models.Model):
     STATUS_DONE = "done"
     STATUS_FAILED = "failed"
 
-    STATUS_CHOICES = (
+    STATUS_CHOICES: ClassVar[list[tuple[Any, str]]] = [
         (STATUS_PENDING, "Pending"),
         (STATUS_QUEUED, "Queued"),
         (STATUS_DONE, "Done"),
         (STATUS_FAILED, "Failed"),
-    )
+    ]
 
     source_name = models.CharField(max_length=255, db_index=True)
     novel_url = models.CharField(max_length=2048, unique=True)
@@ -38,8 +39,12 @@ class HarvestCandidate(models.Model):
 
     class Meta:
         db_table = "lncrawler_api_harvestcandidate"
-        ordering = ("created_at",)
-        indexes = (models.Index(fields=["status", "source_name"]),)
+        ordering: ClassVar[list[str]] = [
+            "created_at",
+        ]
+        indexes: ClassVar[list[Any]] = [
+            models.Index(fields=["status", "source_name"]),
+        ]
 
     def __str__(self) -> str:
         return f"{self.source_name}: {self.title or self.novel_url}"

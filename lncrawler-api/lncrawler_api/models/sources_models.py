@@ -3,7 +3,7 @@ import os
 from collections.abc import Collection, Iterable, Sequence
 from contextlib import nullcontext
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 from uuid import UUID
 
 from django.conf import settings
@@ -218,13 +218,13 @@ class NovelFromSource(models.Model):
     Maps directly to the structure found in meta.json files
     """
 
-    STATUS_CHOICES = (
+    STATUS_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("Ongoing", "Ongoing"),
         ("Completed", "Completed"),
         ("Unknown", "Unknown"),
         ("On Hiatus", "On Hiatus"),
         ("Cancelled", "Cancelled"),
-    )
+    ]
 
     id = models.BigAutoField(primary_key=True)
     novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="sources")
@@ -307,25 +307,25 @@ class NovelFromSource(models.Model):
     # importer writes them, and `3.4` is only what rewrites the pre-window ones.
     model_version = models.SmallIntegerField(default=3)
 
-    WORK_TYPE_CHOICES = (
+    WORK_TYPE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("web_novel", "Web novel"),
         ("light_novel", "Light novel"),
         ("published_novel", "Published novel"),
         ("fanfic", "Fanfic"),
         ("unknown", "Unknown"),
-    )
-    TRANSLATION_TYPE_CHOICES = (
+    ]
+    TRANSLATION_TYPE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("original", "Original"),
         ("fan_tl", "Fan translation"),
         ("official_tl", "Official translation"),
         ("mtl", "Machine translation"),
         ("unknown", "Unknown"),
-    )
-    AGE_RATING_CHOICES = (
+    ]
+    AGE_RATING_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("all", "All"),
         ("r15", "15+"),
         ("r18", "18+"),
-    )
+    ]
 
     work_type = models.CharField(
         max_length=20, choices=WORK_TYPE_CHOICES, default="unknown"
@@ -391,7 +391,7 @@ class NovelFromSource(models.Model):
 
     class Meta:
         unique_together = ("novel", "source_url")
-        constraints = (
+        constraints: ClassVar[list[Any]] = [
             # Views look sources up by (novel, source_slug); two rows sharing a
             # slug would make that lookup raise MultipleObjectsReturned.
             models.UniqueConstraint(
@@ -399,8 +399,8 @@ class NovelFromSource(models.Model):
                 condition=~models.Q(source_slug=""),
                 name="unique_source_slug_per_novel",
             ),
-        )
-        indexes = (
+        ]
+        indexes: ClassVar[list[Any]] = [
             models.Index(
                 fields=["-last_chapter_update"], name="nfs_last_chapter_upd_idx"
             ),
@@ -415,7 +415,7 @@ class NovelFromSource(models.Model):
                 opclasses=["gin_trgm_ops"],
                 name="nfs_search_title_trgm_idx",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         return f"{self.title} ({self.external_source.source_name})"

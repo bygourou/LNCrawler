@@ -1,4 +1,5 @@
 import uuid
+from typing import Any, ClassVar
 
 from django.db import models
 
@@ -27,8 +28,12 @@ class Review(models.Model):
 
     class Meta:
         unique_together = ("novel", "user")
-        ordering = ("-created_at",)
-        indexes = (models.Index(fields=["-created_at"], name="review_created_at_idx"),)
+        ordering: ClassVar[list[str]] = [
+            "-created_at",
+        ]
+        indexes: ClassVar[list[Any]] = [
+            models.Index(fields=["-created_at"], name="review_created_at_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"Review by {self.user.username} for {self.novel}"
@@ -46,7 +51,7 @@ class ReviewReaction(models.Model):
     Emoji reactions to reviews, supports both authenticated and anonymous users
     """
 
-    REACTION_CHOICES = (
+    REACTION_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("sparkle", "✨ Nice"),
         ("heart", "❤️ Love it"),
         ("laugh", "😂 Funny"),
@@ -55,7 +60,7 @@ class ReviewReaction(models.Model):
         ("write", "📝 Well written"),
         ("paint", "🎨 Creative"),
         ("sick", "🤢 Disgusting"),
-    )
+    ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     review = models.ForeignKey(
@@ -74,7 +79,7 @@ class ReviewReaction(models.Model):
 
     class Meta:
         # Ensure one reaction per user per review, or one per IP if anonymous
-        constraints = (
+        constraints: ClassVar[list[Any]] = [
             models.UniqueConstraint(
                 fields=["review", "user"],
                 condition=models.Q(user__isnull=False),
@@ -85,8 +90,10 @@ class ReviewReaction(models.Model):
                 condition=models.Q(user__isnull=True),
                 name="unique_ip_reaction_per_review",
             ),
-        )
-        ordering = ("-created_at",)
+        ]
+        ordering: ClassVar[list[str]] = [
+            "-created_at",
+        ]
 
     def __str__(self) -> str:
         reactor = self.user.username if self.user else f"Anonymous ({self.ip_address})"

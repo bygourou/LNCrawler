@@ -1,6 +1,6 @@
 import logging
 import uuid
-from typing import Any
+from typing import Any, ClassVar
 
 from django.conf import settings
 from django.db import models
@@ -27,14 +27,14 @@ class Job(models.Model):
         STATUS_SEARCH_COMPLETED,
     )
 
-    STATUS_CHOICES = (
+    STATUS_CHOICES: ClassVar[list[tuple[Any, str]]] = [
         (STATUS_CREATED, "Created"),
         (STATUS_SEARCHING, "Searching"),
         (STATUS_SEARCH_COMPLETED, "Search Completed"),
         (STATUS_DOWNLOADING, "Downloading"),
         (STATUS_DOWNLOAD_COMPLETED, "Download Completed"),
         (STATUS_FAILED, "Failed"),
-    )
+    ]
 
     # Job type choices
     JOB_TYPE_SEARCH = "search"
@@ -42,12 +42,12 @@ class Job(models.Model):
     JOB_TYPE_EPUB = "epub"
     JOB_TYPE_VERIFY = "verify"
 
-    JOB_TYPE_CHOICES = (
+    JOB_TYPE_CHOICES: ClassVar[list[tuple[Any, str]]] = [
         (JOB_TYPE_SEARCH, "Search"),
         (JOB_TYPE_DOWNLOAD, "Download"),
         (JOB_TYPE_EPUB, "EPUB"),
         (JOB_TYPE_VERIFY, "Verify"),
-    )
+    ]
 
     # Primary fields
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -130,7 +130,7 @@ class Job(models.Model):
     class Meta:
         # The crawler supervisor claims the oldest queued job on every poll;
         # a partial index keeps that scan cheap as the job table grows.
-        indexes = (
+        indexes: ClassVar[list[Any]] = [
             models.Index(
                 fields=["status", "created_at"],
                 name="job_claim_idx",
@@ -139,9 +139,9 @@ class Job(models.Model):
             # Built concurrently before the window: the claim looks up the running
             # download jobs of a host, and a folder guard asks which host a job is on.
             models.Index(fields=["host"], name="job_host_idx"),
-        )
+        ]
         # At most one active EPUB build per key (stored in `query`).
-        constraints = (
+        constraints: ClassVar[list[Any]] = [
             models.UniqueConstraint(
                 fields=["query"],
                 condition=models.Q(
@@ -149,7 +149,7 @@ class Job(models.Model):
                 ),
                 name="job_unique_active_build",
             ),
-        )
+        ]
 
     def __str__(self) -> str:
         return f"Job {self.id} - {self.get_status_display()}"

@@ -1,6 +1,6 @@
 import logging
 from datetime import timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from django.db import models, transaction
 from django.utils import timezone
@@ -14,12 +14,12 @@ class ScheduledTask(models.Model):
     multiple workers from executing the same task simultaneously.
     """
 
-    TASK_STATUS_CHOICES = (
+    TASK_STATUS_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("pending", "Pending"),
         ("running", "Running"),
         ("completed", "Completed"),
         ("failed", "Failed"),
-    )
+    ]
 
     name = models.CharField(
         max_length=100, unique=True, help_text="Unique name for the task"
@@ -49,7 +49,9 @@ class ScheduledTask(models.Model):
 
     class Meta:
         db_table = "scheduler_scheduled_task"
-        ordering = ("next_run_at",)
+        ordering: ClassVar[list[str]] = [
+            "next_run_at",
+        ]
 
     def __str__(self) -> str:
         return f"{self.name} (next: {self.next_run_at}, status: {self.status})"
