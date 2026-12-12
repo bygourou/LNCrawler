@@ -89,7 +89,7 @@ def _set_source_tags(
                             tag = Tag.resolve(name)
                             genre_tags[tag.pk] = tag
                 pks = sorted(tags)
-                if lock_pks(Tag, sorted(set(tags) | set(genre_tags))) != set(
+                if lock_pks(Tag, sorted(set(tags) | set(genre_tags))) != set(  # ty: ignore[invalid-argument-type] -- concrete model class satisfies the _LockableModel protocol under django-stubs (mypy); ty does not
                     tags
                 ) | set(genre_tags):
                     raise TagImportRetry()

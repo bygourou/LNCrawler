@@ -43,177 +43,177 @@ urlpatterns = [
     # API base routes
     path("", include(router.urls)),
     # Chat endpoints
-    path("chat/", chat_views.list_chat, name="list_chat"),
-    path("chat/add/", chat_views.add_chat_message, name="add_chat_message"),
-    path(
+    path("chat/", chat_views.list_chat, name="list_chat"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path("chat/add/", chat_views.add_chat_message, name="add_chat_message"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "chat/<uuid:message_id>/edit/",
         chat_views.edit_chat_message,
         name="edit_chat_message",
     ),
     # Novel comments
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/comments/",
         comments_views.novel_comments,
         name="novel_comments",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/comments/add/",
         comments_views.add_comment,
         name="add_novel_comment",
     ),
     # Chapter comments
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/comments/",
         comments_views.chapter_comments,
         name="chapter_comments",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/comments/add/",
         comments_views.add_comment,
         name="add_chapter_comment",
     ),
     # Comment voting
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "comments/<uuid:comment_id>/vote/",
         comments_views.vote_comment,
         name="vote_comment",
     ),
     # Comment editing
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "comments/<uuid:comment_id>/edit/",
         comments_views.edit_comment,
         name="edit_comment",
     ),
     # Novel-related endpoints with new URL structure
-    path("novels/", novels_views.list_novels, name="list_novels"),
-    path(
+    path("novels/", novels_views.list_novels, name="list_novels"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/home/", novels_views.home_page, name="home_page"
     ),  # Add this new endpoint
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/search/", novels_views.search_novels, name="search_novels"
     ),  # Add this new endpoint
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/autocomplete/",
         novels_views.autocomplete_suggestion,
         name="autocomplete_suggestion",
     ),  # Add this new endpoint
     # User-specific Novel Bookmarking
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/bookmarks/novels/",
         users_views.list_bookmarked_novels,
         name="list_bookmarked_novels",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/bookmarks/novels/<slug:novel_slug>/add/",
         users_views.add_novel_bookmark,
         name="add_novel_bookmark",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/bookmarks/novels/<slug:novel_slug>/remove/",
         users_views.remove_novel_bookmark,
         name="remove_novel_bookmark",
     ),
     # Library folders / items / custom order
-    path("users/library/folders/", users_views.library_folders, name="library_folders"),
-    path(
+    path("users/library/folders/", users_views.library_folders, name="library_folders"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/library/folders/<uuid:folder_id>/",
         users_views.library_folder_detail,
         name="library_folder_detail",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/library/items/<uuid:bookmark_id>/",
         users_views.update_library_item,
         name="update_library_item",
     ),
-    path("users/library/reorder/", users_views.reorder_library, name="reorder_library"),
+    path("users/library/reorder/", users_views.reorder_library, name="reorder_library"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     # User Reading History
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/reader-settings/",
         users_views.list_reader_settings,
         name="list_reader_settings",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/reader-settings/<str:slot>/",
         users_views.reader_settings_slot,
         name="reader_settings_slot",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/reading-history/",
         users_views.list_reading_history,
         name="list_reading_history",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/reading-history/<uuid:history_id>/delete/",
         users_views.delete_reading_history,
         name="delete_reading_history",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/reading-history/position/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/",
         users_views.save_reading_position,
         name="save_reading_position",
     ),
     # Review endpoints
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/reviews/",
         reviews_views.novel_reviews,
         name="novel_reviews",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/reviews/add/",
         reviews_views.add_review,
         name="add_review",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reviews/<uuid:review_id>/", reviews_views.review_detail, name="review_detail"
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reviews/<uuid:review_id>/reactions/add/",
         reviews_views.add_reaction,
         name="add_reaction",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reviews/<uuid:review_id>/reactions/remove/",
         reviews_views.remove_reaction,
         name="remove_reaction",
     ),
     # Novel detail and source endpoints
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/",
         novels_views.novel_detail_by_slug,
         name="novel_detail_by_slug",
     ),
-    path("novels/<slug:novel_slug>/rate/", novels_views.rate_novel, name="rate_novel"),
-    path(
+    path("novels/<slug:novel_slug>/rate/", novels_views.rate_novel, name="rate_novel"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/",
         sources_views.source_detail,
         name="source_detail",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/vote/",
         sources_views.vote_source,
         name="vote_source",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/chapters/",
         sources_views.novel_chapters_by_source,
         name="novel_chapters_by_source",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/",
         sources_views.chapter_content_by_number,
         name="chapter_content_by_number",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/gallery/",
         sources_views.source_image_gallery,
         name="source_image_gallery",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/download/",
         sources_views.download_source_epub,
         name="download_source_epub",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/download/prepare/",
         sources_views.prepare_source_epub,
         name="prepare_source_epub",
@@ -293,132 +293,132 @@ urlpatterns = [
         name="seo_chapter",
     ),
     # Reading List endpoints
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/",
         reading_lists_views.list_all_reading_lists,
         name="list_all_reading_lists",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/create/",
         reading_lists_views.create_reading_list,
         name="create_reading_list",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/",
         reading_lists_views.reading_list_detail,
         name="reading_list_detail",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/update/",
         reading_lists_views.update_reading_list,
         name="update_reading_list",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/delete/",
         reading_lists_views.delete_reading_list,
         name="delete_reading_list",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/add-novel/",
         reading_lists_views.add_novel_to_list,
         name="add_novel_to_list",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/reorder/",
         reading_lists_views.reorder_list_items,
         name="reorder_list_items",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/items/<uuid:item_id>/update/",
         reading_lists_views.update_list_item,
         name="update_list_item",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/items/<uuid:item_id>/remove/",
         reading_lists_views.remove_novel_from_list,
         name="remove_novel_from_list",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/collaborators/",
         reading_lists_views.manage_collaborators,
         name="manage_collaborators",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "reading-lists/<uuid:list_id>/collaborators/<uuid:collaborator_id>/",
         reading_lists_views.collaborator_detail,
         name="collaborator_detail",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/reading-lists/",
         reading_lists_views.get_user_reading_lists,
         name="get_user_reading_lists",
     ),
-    path("users/search/", users_views.search_users, name="search_users"),
+    path("users/search/", users_views.search_users, name="search_users"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     # NovelUpdates reading-list import (read-only, user-initiated)
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "imports/novelupdates/parse/",
         import_views.parse_novelupdates_import,
         name="parse_novelupdates_import",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "imports/novelupdates/apply/",
         import_views.apply_novelupdates_import,
         name="apply_novelupdates_import",
     ),
     # Public profiles
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/pinned/<uuid:novel_id>/",
         profile_views.pinned_novel,
         name="pinned_novel",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/<str:username>/",
         profile_views.user_public_profile,
         name="user_public_profile",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/<str:username>/library/",
         profile_views.user_library,
         name="user_library",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/<str:username>/reviews/",
         profile_views.user_reviews,
         name="profile_user_reviews",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/<str:username>/comments/",
         profile_views.user_comments,
         name="profile_user_comments",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/<str:username>/reading-lists/",
         profile_views.user_reading_lists,
         name="profile_user_reading_lists",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/<str:username>/friends/",
         profile_views.user_friends,
         name="user_friends",
     ),
     # Friends
-    path("friends/", friends_views.list_friends, name="list_friends"),
-    path(
+    path("friends/", friends_views.list_friends, name="list_friends"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "friends/requests/",
         friends_views.list_friend_requests,
         name="list_friend_requests",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "friends/requests/<str:username>/send/",
         friends_views.send_friend_request,
         name="send_friend_request",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "friends/requests/<uuid:friendship_id>/respond/",
         friends_views.respond_friend_request,
         name="respond_friend_request",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "friends/<str:username>/remove/",
         friends_views.remove_friend,
         name="remove_friend",

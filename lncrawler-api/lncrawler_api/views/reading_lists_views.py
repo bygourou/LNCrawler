@@ -406,7 +406,7 @@ def manage_collaborators(request: Request, list_id: UUID) -> Response:
         if not allowed:
             return _forbidden("You do not have access to this reading list.")
         serializer = ReadingListCollaboratorSerializer(
-            reading_list.collaborators.all(),
+            reading_list.collaborators.all(),  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             many=True,
             context={"request": request},  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         )

@@ -56,7 +56,7 @@ def _set_source_authors(
                     if author is not None:
                         authors[author.pk] = author
                 pks = sorted(authors)
-                if lock_pks(Author, pks) != set(pks):
+                if lock_pks(Author, pks) != set(pks):  # ty: ignore[invalid-argument-type] -- concrete model class satisfies the _LockableModel protocol under django-stubs (mypy); ty does not
                     raise AuthorImportRetry()
                 novel_from_source.authors.set([authors[pk] for pk in pks])
                 return
