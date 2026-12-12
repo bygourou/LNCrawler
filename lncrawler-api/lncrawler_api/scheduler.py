@@ -6,6 +6,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from typing import Any, ClassVar, Self, cast
 
 import watchdog
 from django.conf import settings
@@ -30,19 +31,19 @@ DEFAULT_TASK_MAX_RUNTIME = 2 * HOUR
 WEEKLY_TASK_MAX_RUNTIME = 6 * HOUR
 
 
-def call_command_isolated(*args) -> None:
+def call_command_isolated(*args: str) -> None:
     """Run a management command in a child process.
 
     Heavy batch jobs (dense similarity matrices, embedding scans) peak at
     hundreds of MB; run in-process, that memory stays with this long-lived
     scheduler after the job ends. A child process gives it back to the OS.
     """
-    subprocess.run(
+    subprocess.run(  # noqa: S603 -- argv is sys.executable + manage.py + internal command names, no shell
         [sys.executable, "manage.py", *args], cwd=settings.BASE_DIR, check=True
     )
 
 
-def scheduler_enabled():
+def scheduler_enabled() -> bool:
     """Master switch for automatic maintenance tasks.
 
     Set SCHEDULER_ENABLED=False to keep the scheduler process running (so it
@@ -59,28 +60,29 @@ class DatabaseScheduler:
     the same task simultaneously using database-level locking.
     """
 
-    _instance = None
-    _lock = threading.Lock()
+    _instance: ClassVar[DatabaseScheduler | None] = None
+    _lock: ClassVar[threading.Lock] = threading.Lock()
+    _initialized: bool
 
-    def __new__(cls):
+    def __new__(cls) -> Self:
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
                     cls._instance = super().__new__(cls)
                     cls._instance._initialized = False
-        return cls._instance
+        return cast(Self, cls._instance)
 
     def __init__(self) -> None:
         if not self._initialized:
-            self.registered_tasks: dict[str, Callable] = {}
+            self.registered_tasks: dict[str, Callable[[], None]] = {}
             # Hang guard per task: the task's own runtime budget, set by
             # register_task from the interval.
             self.task_max_runtime: dict[str, int] = {}
             self.running = False
-            self.thread = None
+            self.thread: threading.Thread | None = None
             self.worker_id = f"worker-{os.getpid()}-{uuid.uuid4().hex[:8]}"
             # The task whose lock the watchdog must release before it exits.
-            self.current_task = None
+            self.current_task: ScheduledTask | None = None
             self.watchdog = watchdog.Watchdog(
                 "scheduler", on_fire=self._release_hung_task_lock
             )
@@ -91,7 +93,7 @@ class DatabaseScheduler:
         interval: int,
         name: str | None = None,
         max_runtime: int | None = None,
-    ):
+    ) -> Callable[[Callable[[], None]], Callable[[], None]]:
         """Register a task to run at a specific interval (in seconds).
 
         ``max_runtime`` is the task's own budget; the watchdog kills the process when a
@@ -99,8 +101,8 @@ class DatabaseScheduler:
         two hours, six for a task that runs weekly.
         """
 
-        def decorator(func):
-            task_name = name or func.__name__
+        def decorator(func: Callable[[], None]) -> Callable[[], None]:
+            task_name = name or func.__name__  # ty: ignore[missing-attribute] -- registered callables are plain functions
             self.registered_tasks[task_name] = func
             self.task_max_runtime[task_name] = (
                 max_runtime
@@ -118,14 +120,14 @@ class DatabaseScheduler:
                 logger.info(
                     f"Registered scheduled task: {task_name} (interval: {interval}s)"
                 )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- registration runs at import time; a DB failure must not abort the import
                 logger.error(f"Failed to register task {task_name}: {e!s}")
 
             return func
 
         return decorator
 
-    def _release_hung_task_lock(self, late) -> None:
+    def _release_hung_task_lock(self, late: list[tuple[str, str]]) -> None:
         """Clear the running task's lock before the watchdog exits.
 
         A killed task's lock would otherwise stay taken for the 30 minutes
@@ -204,8 +206,8 @@ class DatabaseScheduler:
                         # We got the lock, execute the task
                         self._execute_task(task)
 
-            except Exception as e:
-                logger.error(f"Error in scheduler main loop: {e!s}", exc_info=True)
+            except Exception:
+                logger.exception("Error in scheduler main loop")
 
             # Sleep for a short while before checking again
             time.sleep(5)  # Check every 5 seconds
@@ -262,9 +264,7 @@ class DatabaseScheduler:
 
         except Exception as e:
             error_msg = f"Task execution failed: {e!s}"
-            logger.error(
-                f"Error executing task '{task.name}': {error_msg}", exc_info=True
-            )
+            logger.exception(f"Error executing task '{task.name}': {error_msg}")
             task.release_lock(success=False, error_message=error_msg)
         finally:
             heartbeat_stop.set()
@@ -307,7 +307,7 @@ class DatabaseScheduler:
 scheduler = DatabaseScheduler()
 
 
-def _run_job(start, done, failed, run) -> None:
+def _run_job(start: str, done: str, failed: str, run: Callable[[], Any]) -> None:
     """Log ``start``, call ``run``, then log ``done``.
 
     An exception is logged as ``failed`` (formatted with ``error``) with its
@@ -317,8 +317,8 @@ def _run_job(start, done, failed, run) -> None:
     try:
         run()
         logger.info(done)
-    except Exception as e:
-        logger.error(failed.format(error=str(e)), exc_info=True)
+    except Exception:
+        logger.exception(failed.replace(": {error}", "").replace("{error}", ""))
         raise
 
 
@@ -540,8 +540,8 @@ def refresh_novel_rankings_task() -> None:
             updated,
             name_counts,
         )
-    except Exception as e:
-        logger.error(f"Error refreshing novel rankings: {e!s}", exc_info=True)
+    except Exception:
+        logger.exception("Error refreshing novel rankings")
         raise  # Re-raise to mark task as failed
 
 
@@ -570,8 +570,8 @@ def refresh_chapter_stats_task() -> None:
     try:
         updated = refresh_chapter_stats(skip_locked=True)
         logger.info("Chapter stats refresh completed: %s row(s) updated", updated)
-    except Exception as e:
-        logger.error(f"Error refreshing chapter stats: {e!s}", exc_info=True)
+    except Exception:
+        logger.exception("Error refreshing chapter stats")
         raise  # Re-raise to mark task as failed
 
 
@@ -599,8 +599,8 @@ def reconcile_novel_adult_task() -> None:
             )
         else:
             logger.info("Adult flags reconciled: nothing to correct")
-    except Exception as e:
-        logger.error(f"Error reconciling novel adult flags: {e!s}", exc_info=True)
+    except Exception:
+        logger.exception("Error reconciling novel adult flags")
         raise  # Re-raise to mark task as failed
 
 

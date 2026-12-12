@@ -1,4 +1,6 @@
 # Gunicorn configuration for production
+from typing import Any
+
 bind = "0.0.0.0:8000"
 workers = 3
 worker_class = "gthread"
@@ -20,10 +22,10 @@ access_log_format = '%(h)s %(t)s "%(r)s" %(s)s %(b)s %(L)s'
 preload_app = True
 
 # Keep worker heartbeat files off disk to avoid I/O stalls under load.
-worker_tmp_dir = "/dev/shm"
+worker_tmp_dir = "/dev/shm"  # noqa: S108 -- tmpfs heartbeat dir by design (see comment above)
 
 
-def when_ready(server) -> None:
+def when_ready(server: Any) -> None:
     # Build the crawler host index (an ast scan of every source file) once in
     # the master, so forked workers inherit it instead of each paying ~0.5 s
     # (seconds on a slow disk) on their first source page after every restart.
@@ -32,7 +34,7 @@ def when_ready(server) -> None:
     has_crawler("http://warmup.invalid/")
 
 
-def post_fork(server, worker) -> None:
+def post_fork(server: Any, worker: Any) -> None:
     # A forked child must never reuse the master's DB connections.
     from django.db import connections
 

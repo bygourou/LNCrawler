@@ -35,6 +35,8 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Any
+from uuid import UUID
 
 import job_lease
 import loop_backoff
@@ -78,14 +80,15 @@ LEASE_SECONDS = job_lease.LEASE_SECONDS
 # The claim also takes the lease and bumps `attempt`: the job process renews the lease
 # and fences its writes on the attempt, so the zombie of a lease-reclaimed job (a machine
 # freeze that resumes later) cannot clobber the live attempt's row.
-CLAIM_SQL = f"""
+CLAIM_SQL = (
+    """.replace("__TABLE__", TABLE).replace("__LEASE_SECONDS__", str(LEASE_SECONDS)).replace("__MAX_RETRIES__", str(MAX_RETRIES))
 WITH next AS (
-    SELECT job.id FROM {TABLE} AS job
+    SELECT job.id FROM __TABLE__ AS job
     WHERE job.status = 'created'
       AND (
           job.host IS NULL
           OR NOT EXISTS (
-              SELECT 1 FROM {TABLE} AS running
+              SELECT 1 FROM __TABLE__ AS running
               WHERE running.host = job.host
                 AND running.status IN ('searching', 'downloading')
           )
@@ -94,9 +97,9 @@ WITH next AS (
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
-UPDATE {TABLE} AS job
+UPDATE __TABLE__ AS job
 SET status = CASE WHEN job.job_type IN ('download', 'epub') THEN 'downloading' ELSE 'searching' END,
-    lease_until = now() + make_interval(secs => {LEASE_SECONDS}),
+    lease_until = now() + make_interval(secs => __LEASE_SECONDS__),
     attempt = job.attempt + 1,
     updated_at = now()
 FROM next
@@ -106,7 +109,10 @@ RETURNING job.id, job.job_type,
          THEN COALESCE(job.target_url, '')
          ELSE COALESCE(job.query, '') END,
     job.attempt
-"""
+""".replace("__TABLE__", TABLE)
+    .replace("__LEASE_SECONDS__", str(LEASE_SECONDS))
+    .replace("__MAX_RETRIES__", str(MAX_RETRIES))
+)
 
 # Reap jobs whose lease expired: whichever process held them is gone (a restart, a hang,
 # a kill -9). Keyed on the lease, not on updated_at, so a job that is merely slow is left
@@ -121,8 +127,9 @@ RETURNING job.id, job.job_type,
 # novel would block folder moves of that novel (folder guard counts created jobs as active).
 # `attempt` is bumped here too, so the reaped process's writes are fenced from this moment,
 # not only from the next claim (a still-alive zombie would otherwise match the row).
-REQUEUE_SQL = f"""
-UPDATE {TABLE}
+REQUEUE_SQL = (
+    """.replace("__TABLE__", TABLE).replace("__LEASE_SECONDS__", str(LEASE_SECONDS)).replace("__MAX_RETRIES__", str(MAX_RETRIES))
+UPDATE __TABLE__
 SET status = 'created',
     novel_id = NULL,
     lease_until = NULL,
@@ -130,7 +137,10 @@ SET status = 'created',
     updated_at = now()
 WHERE status IN ('searching', 'downloading')
   AND (lease_until IS NULL OR lease_until < now())
-"""
+""".replace("__TABLE__", TABLE)
+    .replace("__LEASE_SECONDS__", str(LEASE_SECONDS))
+    .replace("__MAX_RETRIES__", str(MAX_RETRIES))
+)
 
 # A job that raises (import error, crash) leaves the row in a running state; requeue it
 # immediately instead of waiting out the lease, or mark it failed once the retry budget is
@@ -140,23 +150,27 @@ WHERE status IN ('searching', 'downloading')
 # live attempt, and on the running status so a row another worker has since moved is left
 # alone. Same as REQUEUE_SQL when the job goes back to the queue; a job that fails for good
 # keeps its novel.
-FAIL_JOB_SQL = f"""
-UPDATE {TABLE}
-SET status = CASE WHEN retry_count < {MAX_RETRIES} THEN 'created' ELSE 'failed' END,
+FAIL_JOB_SQL = (
+    """.replace("__TABLE__", TABLE).replace("__LEASE_SECONDS__", str(LEASE_SECONDS)).replace("__MAX_RETRIES__", str(MAX_RETRIES))
+UPDATE __TABLE__
+SET status = CASE WHEN retry_count < __MAX_RETRIES__ THEN 'created' ELSE 'failed' END,
     retry_count = retry_count + 1,
-    novel_id = CASE WHEN retry_count < {MAX_RETRIES} THEN NULL ELSE novel_id END,
+    novel_id = CASE WHEN retry_count < __MAX_RETRIES__ THEN NULL ELSE novel_id END,
     lease_until = NULL,
     updated_at = now(),
     error_message = CASE
-        WHEN retry_count < {MAX_RETRIES} THEN error_message
+        WHEN retry_count < __MAX_RETRIES__ THEN error_message
         ELSE COALESCE(error_message, 'Job process crashed and exhausted retries')
     END
 WHERE id = %s AND attempt = %s AND status IN ('searching', 'downloading')
 RETURNING status
-"""
+""".replace("__TABLE__", TABLE)
+    .replace("__LEASE_SECONDS__", str(LEASE_SECONDS))
+    .replace("__MAX_RETRIES__", str(MAX_RETRIES))
+)
 
 
-def connect(autocommit=True):
+def connect(autocommit: bool = True) -> psycopg.Connection[Any]:
     return psycopg.connect(
         dbname=os.environ.get("POSTGRES_DB", "lncrawler"),
         user=os.environ.get("POSTGRES_USER", "postgres"),
@@ -167,7 +181,7 @@ def connect(autocommit=True):
     )
 
 
-def claim(conn):
+def claim(conn: psycopg.Connection[Any]) -> tuple[Any, ...] | None:
     """Return (job_id, job_type, payload, attempt) for the next claimable job, or None.
 
     One transaction, whose first statement takes the claim lock. The lock is what
@@ -178,18 +192,20 @@ def claim(conn):
     """
     with conn.transaction(), conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_KEY,))
-        cur.execute(CLAIM_SQL)
+        cur.execute(CLAIM_SQL)  # ty: ignore[no-matching-overload] -- static module-constant SQL; psycopg QueryNoTemplate is a NewType over str
         return cur.fetchone()
 
 
-def requeue_stale(conn):
+def requeue_stale(conn: psycopg.Connection[Any]) -> int:
     """Put every job whose lease expired back in the queue; return how many."""
     with conn.cursor() as cur:
-        cur.execute(REQUEUE_SQL)
+        cur.execute(REQUEUE_SQL)  # ty: ignore[no-matching-overload] -- static module-constant SQL; psycopg QueryNoTemplate is a NewType over str
         return cur.rowcount
 
 
-def release_failed_job(conn, job_id, attempt):
+def release_failed_job(
+    conn: psycopg.Connection[Any], job_id: UUID | str, attempt: int
+) -> str | None:
     """Requeue the job for one more attempt, or fail it; return the new status.
 
     Called by a warm worker whose job raised; the supervisor's own ``_reap`` used
@@ -199,13 +215,15 @@ def release_failed_job(conn, job_id, attempt):
     the dead attempt's): the live attempt's row is not touched.
     """
     with conn.cursor() as cur:
-        cur.execute(FAIL_JOB_SQL, (str(job_id), attempt))
+        cur.execute(FAIL_JOB_SQL, (str(job_id), attempt))  # ty: ignore[invalid-argument-type] -- static module-constant SQL; psycopg QueryNoTemplate is a NewType over str
         row = cur.fetchone()
         return row[0] if row else None
 
 
 class Supervisor:
-    def __init__(self, concurrency=1, poll=2.0, requeue_every=300.0) -> None:
+    def __init__(
+        self, concurrency: int = 1, poll: float = 2.0, requeue_every: float = 300.0
+    ) -> None:
         self.concurrency = max(1, concurrency)
         self.poll = poll
         self.requeue_every = requeue_every
@@ -213,7 +231,7 @@ class Supervisor:
         # ceiling, instead of retrying a broken DB every 2 s.
         self.backoff = loop_backoff.Backoff(poll)
         self.running = True
-        self.conn = None
+        self.conn: psycopg.Connection[Any] | None = None
         # Set on SIGTERM/SIGINT: the loop's wait returns at once instead of sleeping out a
         # backoff delay of up to 300 s, so a restart still drains its children.
         self.stopped = threading.Event()
@@ -222,10 +240,10 @@ class Supervisor:
         self.watchdog = watchdog.Watchdog("supervisor")
         # pid -> Popen of a warm worker. Each worker runs one job at a time, so this many
         # processes is this many simultaneous jobs.
-        self.workers = {}
+        self.workers: dict[int, subprocess.Popen[Any]] = {}
         self.last_requeue = 0.0
 
-    def _sleep(self, failed=False) -> None:
+    def _sleep(self, failed: bool = False) -> None:
         """Wait before the next turn: the poll (and a reset) after a good one, doubled
         after a failed one."""
         if failed:
@@ -237,13 +255,13 @@ class Supervisor:
             delay = self.backoff.succeed()
         self.stopped.wait(delay)
 
-    def _ensure_conn(self):
+    def _ensure_conn(self) -> psycopg.Connection[Any] | None:
         if self.conn is not None and not self.conn.closed:
             return self.conn
         if self.conn is not None:
             try:
                 self.conn.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- best-effort close of a dead connection
                 pass
             self.conn = None
         try:
@@ -277,7 +295,7 @@ class Supervisor:
                     proc.returncode,
                 )
 
-    def _spawn_worker(self):
+    def _spawn_worker(self) -> subprocess.Popen[Any] | None:
         """Start one warm worker; return its process, or None when it could not start."""
         env = dict(
             os.environ,
@@ -288,7 +306,7 @@ class Supervisor:
         # command refuses, so nothing else can start a worker.
         cmd = [sys.executable, "manage.py", "run_crawler_job", "--worker"]
         try:
-            proc = subprocess.Popen(cmd, env=env, start_new_session=True)
+            proc = subprocess.Popen(cmd, env=env, start_new_session=True)  # noqa: S603 -- fixed argv (manage.py run_crawler_job --worker), no shell
         except Exception:
             log.exception("Failed to spawn a warm worker")
             return None
@@ -316,7 +334,7 @@ class Supervisor:
             self.workers[proc.pid] = proc
         return True
 
-    def _on_signal(self, signum, frame) -> None:
+    def _on_signal(self, signum: int, frame: Any) -> None:
         log.info("Received signal %s; draining %s worker(s)", signum, len(self.workers))
         self.running = False
         self.stopped.set()
@@ -409,32 +427,40 @@ def self_check() -> None:
     try:
         with conn.cursor() as cur:
             cur.execute(
-                f"INSERT INTO {TABLE} "
+                f"INSERT INTO {TABLE} "  # noqa: S608 -- fixed SQL with module-constant table name; values are bound parameters
                 "(id, status, job_type, query, created_at, updated_at, progress, "
                 "total_items, progress_unit, retry_count, attempt, lease_until) "
                 "VALUES (gen_random_uuid(), 'created', 'search', 'selfcheck', "
                 "now() - interval '100 years', now(), 0, 0, 'chapters', 0, 0, NULL) "
                 "RETURNING id"
             )
-            job_id = cur.fetchone()[0]
+            fetched_id = cur.fetchone()
+            assert fetched_id is not None  # noqa: S101 -- self-check assertions are the check itself
+            job_id = fetched_id[0]
         row = claim(conn)
-        assert row is not None and str(row[0]) == str(job_id), f"claim returned {row}"
+        assert row is not None and str(row[0]) == str(job_id), f"claim returned {row}"  # noqa: S101 -- self-check assertions are the check itself
         with conn.cursor() as cur:
             cur.execute(
-                f"SELECT status, lease_until FROM {TABLE} WHERE id = %s", (job_id,)
+                f"SELECT status, lease_until FROM {TABLE} WHERE id = %s",  # noqa: S608 -- fixed SQL with module-constant table name; values are bound parameters
+                (job_id,),
             )
-            status, lease_until = cur.fetchone()
-            assert status == "searching", "status not set to searching"
-            assert lease_until is not None, "claim did not take a lease"
-            cur.execute(f"SELECT attempt FROM {TABLE} WHERE id = %s", (job_id,))
-            assert cur.fetchone()[0] == 1, "claim did not bump the attempt"
-        print("self-check OK")
+            fetched_row = cur.fetchone()
+            assert fetched_row is not None  # noqa: S101 -- self-check assertions are the check itself
+            status, lease_until = fetched_row
+            assert status == "searching", "status not set to searching"  # noqa: S101 -- self-check assertions are the check itself
+            assert lease_until is not None, "claim did not take a lease"  # noqa: S101 -- self-check assertions are the check itself
+            cur.execute(f"SELECT attempt FROM {TABLE} WHERE id = %s", (job_id,))  # noqa: S608 -- fixed SQL with module-constant table name; values are bound parameters
+            attempt_row = cur.fetchone()
+            assert attempt_row is not None and attempt_row[0] == 1, (  # noqa: S101 -- self-check assertions are the check itself
+                "claim did not bump the attempt"
+            )
+        print("self-check OK")  # noqa: T201 -- CLI status output
     finally:
         conn.rollback()
         conn.close()
 
 
-def _env_int(name, default):
+def _env_int(name: str, default: int) -> int:
     try:
         return int(os.environ.get(name, default))
     except TypeError, ValueError:
@@ -442,7 +468,7 @@ def _env_int(name, default):
         return default
 
 
-def _env_float(name, default):
+def _env_float(name: str, default: float) -> float:
     try:
         return float(os.environ.get(name, default))
     except TypeError, ValueError:

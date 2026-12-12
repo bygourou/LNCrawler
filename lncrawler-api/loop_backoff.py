@@ -17,20 +17,20 @@ CEILING_SECONDS = 300.0
 class Backoff:
     """The delay a loop should wait after a success or after its n-th consecutive error."""
 
-    def __init__(self, base, ceiling=CEILING_SECONDS) -> None:
+    def __init__(self, base: float, ceiling: float = CEILING_SECONDS) -> None:
         self.base = float(base)
         self.ceiling = float(ceiling)
         self.errors = 0
 
-    def succeed(self):
+    def succeed(self) -> float:
         """Record a success; return the base delay (the loop is healthy again)."""
         self.errors = 0
         return self.base
 
-    def fail(self):
+    def fail(self) -> float:
         """Record an error; return the doubled delay, capped at the ceiling."""
         self.errors += 1
         # The exponent is capped before the shift: 2 ** 1025 would overflow the float
         # conversion in an operator that has been failing for days, i.e. exactly when the
         # ceiling matters.
-        return min(self.base * 2 ** min(self.errors - 1, 32), self.ceiling)
+        return float(min(self.base * 2 ** min(self.errors - 1, 32), self.ceiling))

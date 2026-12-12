@@ -22,6 +22,8 @@ stdlib.
 import os
 import threading
 import time
+from collections.abc import Callable
+from typing import Self
 
 # A loop that has not ticked for this long is hung (§12.3: 10 minutes).
 MAX_SILENCE_SECONDS = 600
@@ -34,11 +36,11 @@ CHECK_EVERY_SECONDS = 5
 HOOK_TIMEOUT_SECONDS = 10
 
 
-def die(message) -> None:
+def die(message: str) -> None:
     """Write one line to stderr and leave without unwinding; a test seam."""
     try:
         os.write(2, message.encode("utf-8", "replace"))
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- the exit path must never raise
         pass
     os._exit(1)
 
@@ -48,10 +50,10 @@ class Watchdog:
 
     def __init__(
         self,
-        name,
-        on_fire=None,
-        clock=time.monotonic,
-        hook_timeout=HOOK_TIMEOUT_SECONDS,
+        name: str,
+        on_fire: Callable[[list[tuple[str, str]]], object] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        hook_timeout: float = HOOK_TIMEOUT_SECONDS,
     ) -> None:
         self.name = name
         # Called in a thread of its own before the exit, with the expired (key, description)
@@ -61,20 +63,22 @@ class Watchdog:
         self.hook_timeout = hook_timeout
         self.stopped = threading.Event()
         self._lock = threading.Lock()
-        self._deadlines = {}  # key -> (deadline, description)
-        self._thread = None
+        self._deadlines: dict[
+            str, tuple[float, str]
+        ] = {}  # key -> (deadline, description)
+        self._thread: threading.Thread | None = None
 
-    def watch(self, key, seconds, description="") -> None:
+    def watch(self, key: str, seconds: float, description: str = "") -> None:
         """Require ``key`` to be refreshed within ``seconds`` (re-arms it from now)."""
         with self._lock:
             self._deadlines[key] = (self.clock() + seconds, description or key)
 
-    def release(self, key) -> None:
+    def release(self, key: str) -> None:
         """Stop watching ``key`` (a task that finished is not hung)."""
         with self._lock:
             self._deadlines.pop(key, None)
 
-    def expired(self):
+    def expired(self) -> list[tuple[str, str]]:
         """The (key, description) pairs whose deadline has passed, without firing."""
         with self._lock:
             now = self.clock()
@@ -84,14 +88,14 @@ class Watchdog:
                 if now >= deadline
             ]
 
-    def check(self):
+    def check(self) -> list[tuple[str, str]]:
         """Fire if anything expired; return what fired (empty when all is well)."""
         late = self.expired()
         if late:
             self._fire(late)
         return late
 
-    def _fire(self, late) -> None:
+    def _fire(self, late: list[tuple[str, str]]) -> None:
         # The snapshot is up to CHECK_EVERY_SECONDS old: a task that finished (or a loop
         # that ticked again) in that window must not cost a restart.
         late = self.expired()
@@ -109,7 +113,7 @@ class Watchdog:
             # leave the process unwatched: this is the last statement that runs.
             die(message)
 
-    def _call_hook(self, late) -> None:
+    def _call_hook(self, late: list[tuple[str, str]]) -> None:
         """Run the hook in its own thread, bounded in time.
 
         A hook stuck on a dead database must not keep the process alive: the point of the
@@ -124,18 +128,18 @@ class Watchdog:
         worker.start()
         worker.join(self.hook_timeout)
 
-    def _hook(self, late) -> None:
+    def _hook(self, late: list[tuple[str, str]]) -> None:
         try:
-            self.on_fire(late)
-        except Exception:
-            # The exit must happen even when the cleanup fails.
+            if self.on_fire is not None:
+                self.on_fire(late)
+        except Exception:  # noqa: BLE001, S110 -- the exit must happen even when the cleanup fails
             pass
 
-    def _run(self, every) -> None:
+    def _run(self, every: float) -> None:
         while not self.stopped.wait(every):
             self.check()
 
-    def start(self, every=CHECK_EVERY_SECONDS):
+    def start(self, every: float = CHECK_EVERY_SECONDS) -> Self:
         """Start the checking thread; a second call is a no-op."""
         if self._thread is not None and self._thread.is_alive():
             return self
@@ -146,7 +150,7 @@ class Watchdog:
         self._thread.start()
         return self
 
-    def stop(self, timeout=5) -> None:
+    def stop(self, timeout: float = 5) -> None:
         """Stop checking (a restart of the process starts a fresh watchdog)."""
         self.stopped.set()
         thread, self._thread = self._thread, None
