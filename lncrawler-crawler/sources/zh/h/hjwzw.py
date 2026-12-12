@@ -209,8 +209,8 @@ class HjwzwCrawler(Crawler):
         soup = self.get_soup(self.absolute_url(f"/Book/{book_id}"))
 
         def meta(name: str) -> str:
-            tag = str(soup.select_one(f'meta[property="{name}"]'))
-            return (tag.get("content") or "").strip() if tag else ""
+            tag = soup.select_one(f'meta[property="{name}"]')
+            return str(tag.get("content") or "").strip() if tag else ""
 
         self.novel_title = meta("og:novel:book_name") or meta("og:title")
         self.novel_author = meta("og:novel:author")

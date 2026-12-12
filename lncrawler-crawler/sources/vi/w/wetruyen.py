@@ -12,7 +12,8 @@ import unicodedata
 from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
-from bs4 import Comment, NavigableString, Tag
+from bs4 import Comment, Tag
+from bs4.element import NavigableString
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler

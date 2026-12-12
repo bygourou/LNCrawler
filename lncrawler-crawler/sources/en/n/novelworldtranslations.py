@@ -15,7 +15,8 @@ from datetime import timedelta
 from typing import Any, ClassVar
 from urllib.parse import quote
 
-from bs4 import BeautifulSoup, NavigableString
+from bs4 import BeautifulSoup
+from bs4.element import NavigableString
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.exeptions import LNException

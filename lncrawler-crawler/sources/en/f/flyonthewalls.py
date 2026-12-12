@@ -13,7 +13,8 @@ import re
 from collections.abc import Sequence
 from typing import Any, ClassVar, cast
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.fictioneer import FictioneerTemplate

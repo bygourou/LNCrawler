@@ -25,7 +25,8 @@ from html import unescape
 from typing import Any, ClassVar
 from urllib.parse import urljoin, urlparse
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler

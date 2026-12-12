@@ -17,7 +17,7 @@ import re
 from collections import Counter
 from typing import Any, ClassVar
 
-from bs4 import NavigableString
+from bs4.element import NavigableString
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus

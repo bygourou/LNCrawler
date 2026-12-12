@@ -22,7 +22,8 @@ from html import unescape
 from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlparse
 
-from bs4 import BeautifulSoup, NavigableString
+from bs4 import BeautifulSoup
+from bs4.element import NavigableString
 from slugify import slugify
 
 from lncrawl.models import Chapter

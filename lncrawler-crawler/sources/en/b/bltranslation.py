@@ -20,7 +20,7 @@ import re
 from typing import Any, ClassVar
 from urllib.parse import quote
 
-from bs4 import NavigableString
+from bs4.element import NavigableString
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus

@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from typing import Any, ClassVar
 from urllib.parse import urlparse
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
 
 from lncrawl.core import body_migrations
 from lncrawl.models import Chapter, NovelStatus, SearchResult
