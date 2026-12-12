@@ -52,6 +52,7 @@ import logging
 import re
 from collections.abc import Callable, Sequence
 from datetime import timedelta
+from typing import ClassVar
 from urllib.parse import parse_qsl, unquote, urlencode, urlparse, urlunparse
 
 from bs4 import BeautifulSoup, Tag
@@ -181,7 +182,7 @@ class WPComHTMLTemplate(Crawler):
     is_template = True
 
     # Set by subclasses.
-    novel_index: list[str] | Callable[[], list[str]] = []  # noqa: RUF012 -- shared empty default, replaced (never mutated) by subclasses
+    novel_index: ClassVar[list[str] | Callable[[], list[str]]] = []
     novel_link_selector: str = "div.entry-content a[href]"
     chapter_link_re: str = r"/\d{4}/\d{2}/\d{2}/[^/]+/?$"
     body_selector: str = "div.entry-content"
@@ -202,7 +203,7 @@ class WPComHTMLTemplate(Crawler):
         return urlparse(self.home_url).netloc
 
     def _index_urls(self) -> list[str]:
-        idx = self.novel_index
+        idx: list[str] | Callable[[], list[str]] = type(self).novel_index
         if isinstance(idx, list):
             return list(idx)
         return list(idx())

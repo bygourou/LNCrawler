@@ -71,7 +71,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         if self.tl_mode:
             self.init_executor(ratelimit=1)
 
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str) -> Iterable[Tag]:
         params = {
             "s": query,
             "post_type": "wp-manga",
@@ -135,11 +135,11 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
                 return self.absolute_url(tag["src"])
         return ""
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select('.author-content a[href*="manga-author"]'):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select('.genres-content a[rel="tag"]'):
             yield a.text.strip()
 

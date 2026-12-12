@@ -125,7 +125,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
     def _cards(soup: BeautifulSoup) -> ResultSet[Tag]:
         return soup.select(".listupd article")
 
-    def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
+    def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
         if self.tl_mode:
             # Cards sit under .listupd, sometimes one wrapper deeper than the
             # plain default (.listupd > article).
@@ -215,7 +215,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             return self.absolute_url(tag["content"])
         return None
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         if self.tl_mode:
             links = soup.select(".spe a[href*='/writer/']")
             if not links:
@@ -230,7 +230,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         for a in soup.select(".spe a[href*='/writer/']"):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         if self.tl_mode:
             yield from self._info_terms(soup)
             return
