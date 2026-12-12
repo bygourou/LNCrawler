@@ -1,17 +1,19 @@
 # syntax=docker/dockerfile:1
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # Install uv from the pinned official image (https://docs.astral.sh/uv/guides/integration/docker/).
-COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 /uv /uvx /bin/
 
 # The source directory is bind-mounted at runtime (see docker-compose.yml), so the venv
 # must live outside /app/lncrawler-api — otherwise the mount would hide it and the
 # host's own .venv would show through. UV_PYTHON_DOWNLOADS=0 makes uv use the image's
-# system Python 3.14 instead of downloading a managed interpreter.
+# system Python instead of downloading a managed interpreter; UV_PYTHON pins which one
+# (3.15, matching requires-python/.python-version), so uv cannot drift to the python3-dev
+# interpreter from Debian's /usr/bin/python3.
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    UV_NO_DEV=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON=3.15 \
     UV_PYTHON_DOWNLOADS=0 \
     VIRTUAL_ENV=/opt/venv \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
@@ -40,7 +42,7 @@ WORKDIR /app/lncrawler-api
 # the browser matched the installed Playwright version).
 ARG PLAYWRIGHT_VERSION=1.63.0
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv venv /opt/venv \
+    uv venv --python 3.15 /opt/venv \
     && uv pip install "playwright==${PLAYWRIGHT_VERSION}" \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
@@ -48,11 +50,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Install the Python dependencies from the lockfile (uv's download cache is kept
 # between builds). --locked asserts uv.lock is up to date with pyproject.toml.
 # --no-install-project: this is an application run from the bind-mounted source tree,
-# not a package to install into the venv.
+# not a package to install into the venv. These copies exist only for this install
+# layer; at runtime the bind-mounted source tree hides them.
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project \
-    && test "$(python -c 'import importlib.metadata; print(importlib.metadata.version("playwright"))')" = "${PLAYWRIGHT_VERSION}"
+    && { test "$(python -c 'import importlib.metadata; print(importlib.metadata.version("playwright"))')" = "${PLAYWRIGHT_VERSION}" \
+        || { echo "playwright in uv.lock != PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION}; update the ARG"; exit 1; }; }
 
 # Copy the startup scripts
 COPY start.sh start_crawler.sh start_scheduler.sh /app/lncrawler-api/
