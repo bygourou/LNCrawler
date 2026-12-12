@@ -306,7 +306,7 @@ class SharedBrowserTests(SimpleTestCase):
 
 
 class RunCrawlerJobExitTests(TestCase):
-    """The search/m4b exit path closes the browser before `os._exit(0)`, which skips finally."""
+    """The search exit path closes the browser before `os._exit(0)`, which skips finally."""
 
     def setUp(self):
         ensure_crawler_on_path()

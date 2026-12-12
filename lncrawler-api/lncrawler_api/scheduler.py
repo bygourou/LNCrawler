@@ -556,18 +556,6 @@ def reconcile_novel_adult_task():
         logger.error(f"Error reconciling novel adult flags: {str(e)}", exc_info=True)
         raise  # Re-raise to mark task as failed
 
-# Daily audiobook housekeeping: audiobooks follow their moved sources, flag stale parts.
-@scheduler.register_task(interval=DAY, name="audiobook_housekeeping")  # daily
-def audiobook_housekeeping_task():
-    from .services.audiobook_scheduler import audiobook_housekeeping
-
-    try:
-        summary = audiobook_housekeeping()
-        logger.info("Audiobook housekeeping completed: %s", summary)
-    except Exception as e:
-        logger.error(f"Error in audiobook housekeeping: {str(e)}", exc_info=True)
-        raise  # Re-raise to mark task as failed
-
 # The one background runner: the fingerprint backfill, one
 # source at a time with a pause between them. It self-limits to ~10 minutes per run
 # and returns; the 2 h max_runtime is only the watchdog's hang guard (the default,

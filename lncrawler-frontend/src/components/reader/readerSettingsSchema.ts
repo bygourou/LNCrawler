@@ -222,16 +222,10 @@ const withLegacyControlsTrigger = (raw: Record<string, unknown>): Record<string,
   return migrated;
 };
 
-// 'narrated' used to be an engine. It is now the audiobook preference, and the engine goes back to its default.
-const withLegacyNarrated = (raw: Record<string, unknown>): Record<string, unknown> => {
-  if (raw.ttsEngine !== 'narrated') return raw;
-  return { ...raw, ttsEngine: defaultSettings.ttsEngine, ttsPreferAudiobook: true };
-};
-
 // The one validator: stored values, cookie migration and file import all go through it.
 export const sanitizeSettings = (raw: unknown): Partial<ReaderSettings> => {
   if (!isRecord(raw)) return {};
-  const input = withLegacyNarrated(withLegacyControlsTrigger(raw));
+  const input = withLegacyControlsTrigger(raw);
   const result: Record<string, unknown> = {};
   (Object.keys(defaultSettings) as (keyof ReaderSettings)[]).forEach((key) => {
     if (!(key in input)) return;

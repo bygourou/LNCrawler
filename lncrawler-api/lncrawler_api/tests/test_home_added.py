@@ -245,8 +245,8 @@ class HomeAddedSectionsTests(TestCase):
     def test_anonymous_home_query_count(self):
         # Cold cache, so the rankings are recomputed and every query of the page runs: 5 rankings, the shared
         # card fetch of the four novel sections (novel, sources, authors, tags: 4 instead of 4 per section),
-        # 3 for recently_updated, 1 for reviews and 2 for the audiobook ids.
-        with self.assertNumQueries(15):
+        # 3 for recently_updated and 1 for reviews.
+        with self.assertNumQueries(13):
             self.client.get(reverse("home_page"))
 
     def test_warm_rankings_still_drop_dmca_and_adult_novels(self):

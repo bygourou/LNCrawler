@@ -9,8 +9,6 @@ export type { HighlightMode as TtsHighlightMode, KokoroDevice as TtsKokoroDevice
 export interface TtsPrefs {
   /** Device voices (Web Speech) or downloadable HD voices. */
   ttsEngine: TtsEngineChoice;
-  /** Read a chapter's audiobook recording when it has one, instead of a voice. */
-  ttsPreferAudiobook: boolean;
   /** Chosen device voice per language: { lang: voiceURI }. */
   ttsBrowserVoices: Record<string, string>;
   /** Chosen HD voice per language: { lang: 'piper:…' | 'kokoro:…' }. */
@@ -42,7 +40,6 @@ export interface TtsPrefs {
 
 export const defaultTtsPrefs: TtsPrefs = {
   ttsEngine: 'browser',
-  ttsPreferAudiobook: false,
   ttsBrowserVoices: {},
   ttsNeuralVoices: {},
   ttsLanguage: '',

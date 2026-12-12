@@ -105,7 +105,6 @@ const CompactNovelCard: React.FC<CompactNovelCardProps> = ({
           alt={getNovelDisplayTitle(novel)}
           novelId={novel.id}
           isAdult={novel.is_adult}
-          hasAudiobook={novel.has_audiobook}
           sx={{ width: '100%', height: '100%' }}
         />
       </Card>

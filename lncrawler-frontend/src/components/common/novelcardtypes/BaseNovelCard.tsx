@@ -178,7 +178,6 @@ export const BaseNovelCard: React.FC<BaseNovelCardProps> = ({
             novelId={novel.id}
             isAdult={novel.is_adult}
             isDmca={novel.is_dmca}
-            hasAudiobook={novel.has_audiobook}
             priority={priority}
             sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
           >

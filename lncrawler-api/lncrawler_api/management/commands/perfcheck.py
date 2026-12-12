@@ -13,7 +13,6 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
 from lncrawler_api.models import (
-    Audiobook,
     Chapter,
     LibraryFolder,
     Novel,
@@ -143,13 +142,6 @@ class Command(BaseCommand):
         )
         chapters_url = f'/novels/{novel.slug}/{source.source_slug}/chapters/'
         tag = source.tags.order_by('name').values_list('name', flat=True).first()
-        # Retired or unlistenable audiobooks 404 and would time nothing.
-        audiobook = (
-            Audiobook.objects.select_related('novel')
-            .filter(language='en')
-            .exclude(status='retired')
-            .first()
-        )
 
         # The full read surface: home/rankings, list+search variants, the novel
         # and source pages, and the social reads. The more endpoints, the more
@@ -196,7 +188,6 @@ class Command(BaseCommand):
             ('reading lists', '/reading-lists/'),
             ('reading lists search', '/reading-lists/?search=a'),
             ('chat', '/chat/'),
-            ('audiobooks', '/audiobooks/'),
             ('seo home', '/seo/'),
             ('seo novel', f'/seo/novels/{novel.slug}/'),
             ('seo source', f'/seo/novels/{novel.slug}/{source.source_slug}/'),
@@ -211,8 +202,6 @@ class Command(BaseCommand):
         ]
         if tag is not None:
             endpoints.append(('search tag filter', f'/novels/search/?tag={quote(tag)}'))
-        if audiobook is not None:
-            endpoints.append(('audiobook detail', f'/audiobooks/{audiobook.novel.slug}/'))
 
         # Pass 1 runs the public surface anonymously. Pass 2 logs in the seeded
         # throwaway user (or the chosen one) and re-runs the same pages prefixed

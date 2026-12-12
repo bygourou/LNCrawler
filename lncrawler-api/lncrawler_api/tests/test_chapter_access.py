@@ -93,7 +93,7 @@ class ChapterBodyReadTests(MergeTestCase):
         chapter = self.chapter(chapter_id=3, body_ref="json/00007.json")
 
         self.assertEqual(chapter.body, "the renumbered chapter")
-        # The position-based read, still used by the v2 importer and audiobooks, is unchanged.
+        # The position-based read, still used by the v2 importer, is unchanged.
         self.assertEqual(get_chapter(self.source.absolute_source_path, 3)["body"], "the chapter now at position 3")
 
     def test_a_row_without_body_ref_reads_the_position_file(self):

@@ -72,8 +72,8 @@ MAX_DECODE_PIXELS = 64_000_000
 # and several in parallel could exhaust the crawler container.
 _LARGE_DECODE_GATE = threading.Semaphore(1)
 
-# Tag of the volume cover inserted at the start of a volume's first chapter.
-# audiobook_service._VOLUME_COVER_RE on the API side must match it.
+# Tag of the volume cover inserted at the start of a volume's first chapter;
+# matched to recognise that inserted cover when cleaning chapter HTML.
 VOLUME_COVER_RE = re.compile(r'<img\b[^>]*\bclass="volume-cover"[^>]*>')
 LEADING_H1_RE = re.compile(r"<h1>.*?</h1>", re.DOTALL)
 # First block of a chapter body, for spotting a title line the <h1> would repeat.

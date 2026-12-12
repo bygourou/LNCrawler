@@ -2,7 +2,6 @@ from rest_framework import serializers
 from django.db.models import Subquery
 from ..models import Chapter
 from ..models.comments_models import Comment
-from ..services.audiobook_public import chapter_audio_hidden, chapter_audio_url, public_audio_chapters
 from ..utils import build_media_url
 from ..utils.chapter_access import display_number
 from .mixins import ProfileFieldsMixin
@@ -31,23 +30,20 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     source_slug = serializers.SerializerMethodField()
     images_path = serializers.SerializerMethodField()
     source_overview_image_url = serializers.SerializerMethodField()
-    audio_url = serializers.SerializerMethodField()
-    audio_duration_s = serializers.SerializerMethodField()
     language = serializers.SerializerMethodField()
-    has_audio = serializers.SerializerMethodField()
     comment_count = serializers.SerializerMethodField()
     top_comment = serializers.SerializerMethodField()
 
     default_profile = 'card'
     field_profiles = {
         'card': [
-            'id', 'chapter_id', 'number', 'title', 'display_title', 'url', 'volume', 'volume_title', 'has_content', 'has_audio',
+            'id', 'chapter_id', 'number', 'title', 'display_title', 'url', 'volume', 'volume_title', 'has_content',
         ],
         'content': [
             'id', 'chapter_id', 'number', 'title', 'display_title', 'url', 'novel_title', 'novel_id', 'novel_slug',
             'source_id', 'source_name', 'source_slug', 'language', 'body', 'prev_chapter', 'next_chapter',
             'next_chapter_number', 'prev_chapter_id', 'next_chapter_id',
-            'images_path', 'source_overview_image_url', 'audio_url', 'audio_duration_s',
+            'images_path', 'source_overview_image_url',
             'comment_count', 'top_comment',
         ],
         'unavailable': [
@@ -167,31 +163,6 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
 
     def get_source_overview_image_url(self, obj: Chapter):
         return build_media_url(obj.novel_from_source.overview_picture_path)
-
-    def _public_audio(self, obj: Chapter):
-        """The AudiobookChapter of the chapter when its audio is public, else None. One query, kept for both
-        audio fields of the same chapter."""
-        cache = self.__dict__.setdefault('_public_audio_cache', {})
-        viewer = getattr(self.context.get('request'), 'user', None)
-        if obj.pk not in cache:
-            cache[obj.pk] = (
-                None if chapter_audio_hidden(viewer, obj.novel_from_source)
-                else public_audio_chapters().select_related('part').filter(chapter=obj).first()
-            )
-        return cache[obj.pk]
-
-    def get_audio_url(self, obj: Chapter):
-        audio = self._public_audio(obj)
-        return chapter_audio_url(audio) if audio else None
-
-    def get_audio_duration_s(self, obj: Chapter):
-        audio = self._public_audio(obj)
-        return audio.duration_s if audio else None
-
-    def get_has_audio(self, obj: Chapter):
-        # The chapter list view passes the ids of the chapters of its page that have public audio, in one query
-        # (context ``audio_chapter_ids``); a serializer without it reports False.
-        return obj.pk in self.context.get('audio_chapter_ids', ())
 
     def get_comment_count(self, obj: Chapter):
         # Every comment on this chapter number, across all sources, replies included.

@@ -33,6 +33,9 @@ ALLOWED = {
     ("0136_v3_window_fields", "one DDL per migration"): "squashed 0136-0171 before first prod apply",
     ("0137_v3_window_chapter_pos_swap", "one DDL per migration"): "squashed 0172-0173 (constraint attach + old index drop)",
     ("0138_v3_window_removals_genres", "one DDL per migration"): "squashed 0174-0184 before first prod apply",
+    # Feature removal: the six audiobook tables are dropped together in 0140,
+    # after the risky concurrent job-constraint rebuild in 0139.
+    ("0140_remove_audiobooks", "one DDL per migration"): "feature removal: six table drops, all metadata-fast",
 }
 
 # A constant default is a number, a quoted string, or a boolean/NULL literal. Django emits

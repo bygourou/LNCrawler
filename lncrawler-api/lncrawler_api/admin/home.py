@@ -11,7 +11,6 @@ from django.utils import timezone
 
 from .scheduler_admin import operations_context
 from ..models import (
-    AudiobookWorker,
     Candidate,
     HarvestCandidate,
     LLMProviderCooldown,
@@ -30,7 +29,6 @@ TOOLS = [
     ("Novel split", "admin:lncrawler_api_novel_split", Novel, "change"),
     ("Tag merge", "admin:lncrawler_api_tag_merge", Tag, "change"),
     ("Duplicate covers", "admin:lncrawler_api_placeholdercover_duplicates", PlaceholderCover, "change"),
-    ("Audiobook workers: new token", "admin:lncrawler_api_audiobookworker_token", AudiobookWorker, "add"),
 ]
 
 

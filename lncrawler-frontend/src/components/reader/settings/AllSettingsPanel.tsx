@@ -23,9 +23,6 @@ interface AllSettingsPanelProps {
   // The search field has a query, which is a layer of its own
   searching: boolean;
   novelLanguage: string;
-  hasNarration: boolean;
-  // The chapter being read, for the listening status
-  chapterNumber?: number;
   onBeforePreview?: () => void;
   // One level up: the back arrow, Escape, and clearing the search
   onBack: () => void;
@@ -43,8 +40,6 @@ const AllSettingsPanel = ({
   pages,
   searching,
   novelLanguage,
-  hasNarration,
-  chapterNumber,
   onBeforePreview,
   onBack,
   onPushPage,
@@ -120,7 +115,7 @@ const AllSettingsPanel = ({
 
   return (
     <SettingsContext.Provider
-      value={{ mode, novelLanguage, hasNarration, chapterNumber, onOpenPage: onPushPage, onBeforePreview, isAuthenticated }}
+      value={{ mode, novelLanguage, onOpenPage: onPushPage, onBeforePreview, isAuthenticated }}
     >
       <ReaderPanelFrame
         title={title}

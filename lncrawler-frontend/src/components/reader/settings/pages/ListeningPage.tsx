@@ -1,77 +1,22 @@
-import { Box, ButtonBase, FormControlLabel, Radio, RadioGroup, Typography } from '@mui/material';
+import { Box, ButtonBase, Typography } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useTranslation } from 'react-i18next';
 import { SettingGroupHeading, SettingStepper, SettingSwitch } from '../SettingRows';
 import DirectionalIcon from '../../DirectionalIcon';
 import { useReaderSettings } from '../../hooks/useReaderSettings';
-import { updateReaderSetting } from '../../readerSettingsStore';
 import { useSettingsContext } from '../settingsContext';
 
-// The audiobook or the device voice reads the chapter, the voice settings, and the playback settings
+// The voice settings and the playback settings for reading aloud
 const ListeningPage = () => {
   const { t } = useTranslation();
-  const { ttsPreferAudiobook, ttsEngine, ttsHighlight } = useReaderSettings();
-  const { hasNarration, chapterNumber, onOpenPage } = useSettingsContext();
+  const { ttsEngine, ttsHighlight } = useReaderSettings();
+  const { onOpenPage } = useSettingsContext();
   const voiceSub = `${t(ttsEngine === 'neural' ? 'ttsSettings.qualityHd' : 'ttsSettings.qualityStandard')} · ${t(
     ttsHighlight === 'none' ? 'ttsSettings.highlightOff' : 'ttsSettings.highlightOn',
   )}`;
 
   return (
     <Box>
-      {chapterNumber !== undefined && (
-        <Box sx={{ p: 2, mt: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
-          <Typography sx={{ fontWeight: 600 }}>
-            {hasNarration
-              ? t('ttsSettings.chapterAudiobook', { number: chapterNumber })
-              : t('ttsSettings.chapterNoAudiobook', { number: chapterNumber })}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {hasNarration ? t('ttsSettings.audiobookSub') : t('ttsSettings.deviceVoiceSub')}
-          </Typography>
-        </Box>
-      )}
-
-      <SettingGroupHeading>{t('ttsSettings.whatReads')}</SettingGroupHeading>
-      <RadioGroup
-        aria-label={t('ttsSettings.whatReads')}
-        data-setting-id="ttsPreferAudiobook"
-        value={ttsPreferAudiobook ? 'audiobook' : 'device'}
-        onChange={(_, value) => updateReaderSetting('ttsPreferAudiobook', value === 'audiobook')}
-      >
-        <FormControlLabel
-          value="audiobook"
-          control={<Radio />}
-          sx={{ alignItems: 'flex-start', py: 0.5 }}
-          label={
-            <Box component="span" sx={{ display: 'block' }}>
-              <Typography component="span" sx={{ display: 'block', fontWeight: 600 }}>{t('ttsSettings.audiobookWhenThere')}</Typography>
-              <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
-                {t('ttsSettings.audiobookWhenThereHint')}
-              </Typography>
-            </Box>
-          }
-        />
-        <FormControlLabel
-          value="device"
-          control={<Radio />}
-          sx={{ alignItems: 'flex-start', py: 0.5 }}
-          label={
-            <Box component="span" sx={{ display: 'block' }}>
-              <Typography component="span" sx={{ display: 'block', fontWeight: 600 }}>{t('ttsSettings.alwaysDevice')}</Typography>
-              <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
-                {t('ttsSettings.alwaysDeviceHint')}
-              </Typography>
-            </Box>
-          }
-        />
-      </RadioGroup>
-      {ttsPreferAudiobook && (
-        <Typography variant="body2" color="text.secondary">{t('ttsSettings.deviceFallback')}</Typography>
-      )}
-
-      <SettingGroupHeading>{t('ttsSettings.audiobookSection')}</SettingGroupHeading>
-      <Typography variant="body2" color="text.secondary">{t('ttsSettings.audiobookPlayerNote')}</Typography>
-
       <SettingGroupHeading>{t('ttsSettings.deviceVoice')}</SettingGroupHeading>
       <ButtonBase
         onClick={() => onOpenPage('voice')}

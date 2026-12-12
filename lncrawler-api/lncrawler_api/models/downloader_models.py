@@ -35,14 +35,12 @@ class Job(models.Model):
     JOB_TYPE_SEARCH = 'search'
     JOB_TYPE_DOWNLOAD = 'download'
     JOB_TYPE_EPUB = 'epub'
-    JOB_TYPE_M4B = 'm4b'
     JOB_TYPE_VERIFY = 'verify'
 
     JOB_TYPE_CHOICES = [
         (JOB_TYPE_SEARCH, 'Search'),
         (JOB_TYPE_DOWNLOAD, 'Download'),
         (JOB_TYPE_EPUB, 'EPUB'),
-        (JOB_TYPE_M4B, 'M4B'),
         (JOB_TYPE_VERIFY, 'Verify'),
     ]
     
@@ -101,8 +99,8 @@ class Job(models.Model):
 
     # The site a download job fetches from: normalize_source_name(netloc of
     # target_url). It is set at job creation and backfilled for the queued and running
-    # rows; the claim rule keeps one running download job per host. NULL for search,
-    # epub and m4b jobs, which do not fetch from a site.
+    # rows; the claim rule keeps one running download job per host. NULL for search
+    # and epub jobs, which do not fetch from a site.
     host = models.CharField(max_length=255, blank=True, null=True)
 
     # The novel this crawl writes into, set as soon as the crawl knows it. The folder
@@ -135,12 +133,12 @@ class Job(models.Model):
             # download jobs of a host, and a folder guard asks which host a job is on.
             models.Index(fields=["host"], name="job_host_idx"),
         ]
-        # At most one active EPUB or M4B build per key (stored in `query`).
+        # At most one active EPUB build per key (stored in `query`).
         constraints = [
             models.UniqueConstraint(
                 fields=["query"],
                 condition=models.Q(
-                    job_type__in=["epub", "m4b"], status__in=["created", "downloading"]
+                    job_type__in=["epub"], status__in=["created", "downloading"]
                 ),
                 name="job_unique_active_build",
             ),

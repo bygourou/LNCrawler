@@ -25,7 +25,7 @@ def position_body_path(position) -> str:
     """The legacy name of a chapter's body: ``json/<position:05>.json``, folder-relative.
 
     Permanent, not transitional: a position-named file outlives the v2 rows, and a
-    caller that only knows a position (an audiobook) has no row to read ``body_ref``
+    caller that only knows a position (the v2 importer) has no row to read ``body_ref``
     from. One loose ``json/`` file is also one
     ``json.7z`` member, so the same name serves both.
     """

@@ -195,30 +195,26 @@ describe('settings saved before a key existed', () => {
   });
 });
 
-describe('narrated engine saved before the audiobook preference', () => {
-  it('reads it as the audiobook preference with the default engine', () => {
+describe('removed narrated engine saved settings', () => {
+  it('falls back to the default engine', () => {
     localStorage.setItem(READER_SETTINGS_KEY, JSON.stringify({ version: 1, settings: { ttsEngine: 'narrated' } }));
 
-    expect(store.getReaderSettings().ttsPreferAudiobook).toBe(true);
     expect(store.getReaderSettings().ttsEngine).toBe('browser');
-  });
-
-  it('defaults the audiobook preference to off', () => {
-    expect(store.getReaderSettings().ttsPreferAudiobook).toBe(false);
   });
 });
 
 describe('settings removed since they were saved', () => {
-  it('drops the mark-as-read and save-position values and keeps the rest', () => {
+  it('drops the mark-as-read, save-position and audiobook-preference values and keeps the rest', () => {
     localStorage.setItem(READER_SETTINGS_KEY, JSON.stringify({
       version: 1,
-      settings: { markReadBehavior: 'button', savePosition: false, fontSize: 20 },
+      settings: { markReadBehavior: 'button', savePosition: false, ttsPreferAudiobook: true, fontSize: 20 },
     }));
 
     const settings = store.getReaderSettings();
     expect(settings.fontSize).toBe(20);
     expect(settings).not.toHaveProperty('markReadBehavior');
     expect(settings).not.toHaveProperty('savePosition');
+    expect(settings).not.toHaveProperty('ttsPreferAudiobook');
   });
 });
 

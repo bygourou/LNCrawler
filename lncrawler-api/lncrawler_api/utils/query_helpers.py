@@ -1,10 +1,8 @@
-from django.db.models import Avg, Count, Exists, OuterRef, Prefetch, Q, Subquery, Sum
+from django.db.models import Avg, Count, OuterRef, Prefetch, Q, Subquery, Sum
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import JSONObject
 
 from ..models import (
-    Audiobook,
-    AudiobookPart,
     Author,
     AuthorAlias,
     Chapter,
@@ -17,7 +15,6 @@ from ..models import (
     Tag,
     WeeklySourceView,
 )
-from ..models.audiobook_models import LISTENABLE_PART_Q
 from ..models.sources_models import NovelFromSource
 from ..models.source_votes_models import SourceVote
 from ..utils.author_names import normalize_author
@@ -117,7 +114,7 @@ def unread_chapters_subquery():
     )
 
 
-# The DB columns behind ChapterSerializer's card fields (``has_audio`` is not one).
+# The DB columns behind ChapterSerializer's card fields.
 CHAPTER_CARD_COLUMNS = ('id', 'chapter_id', 'title', 'url', 'volume', 'volume_title', 'has_content')
 
 
@@ -198,16 +195,6 @@ def rating_count_subquery():
     )
 
 
-def has_audiobook_subquery():
-    """Whether the novel has a public audiobook: not retired, with a listenable part. Correlated, so
-    the novel card reads it from its own row."""
-    return Exists(
-        Audiobook.objects.filter(novel=OuterRef('pk'))
-        .exclude(status='retired')
-        .filter(parts__in=AudiobookPart.objects.filter(LISTENABLE_PART_Q))
-    )
-
-
 # The NovelSourceSerializer profiles a source query can be shaped for.
 SOURCE_PROFILES = ('card', 'library', 'preview', 'summary', 'detail')
 
@@ -283,19 +270,18 @@ def sources_queryset(profile='card', ip=None, user=None):
 # The prefetch set of each novel payload, keyed by the NovelSerializer profile that reads it.
 #   sources:   the NovelSourceSerializer profile of the nested sources (see sources_queryset)
 #   counters:  the card aggregates (rating average and count, total and weekly views), annotated in SQL
-#   audiobook: the has_audiobook flag, annotated in SQL, for the profiles whose fields include it
 #   bookmarks: the viewer's own bookmark rows, when a user is given
 #   history:   the ReadingHistorySerializer profile of the viewer's progress rows, when a user is given
 NOVEL_PREFETCH_PROFILES = {
     # Cards on home, search and lists: authors/tags, counters, the viewer's bookmark and progress.
-    'card': {'sources': 'card', 'counters': True, 'audiobook': True, 'bookmarks': True, 'history': 'detail'},
+    'card': {'sources': 'card', 'counters': True, 'bookmarks': True, 'history': 'detail'},
     # Library items: no authors/tags or counters. The view sets the bookmark state; progress is
     # passed only for the owner's private list.
-    'library': {'sources': 'library', 'counters': False, 'audiobook': False, 'bookmarks': False, 'history': 'library'},
-    # Reading-list thumbnails: the sources and the audiobook flag only.
-    'preview': {'sources': 'preview', 'counters': False, 'audiobook': True, 'bookmarks': False, 'history': None},
+    'library': {'sources': 'library', 'counters': False, 'bookmarks': False, 'history': 'library'},
+    # Reading-list thumbnails: only the cover thumbnail fields.
+    'preview': {'sources': 'preview', 'counters': False, 'bookmarks': False, 'history': None},
     # Novel and source detail pages: nested source summaries, counters, bookmark and progress.
-    'detail': {'sources': 'summary', 'counters': True, 'audiobook': False, 'bookmarks': True, 'history': 'detail'},
+    'detail': {'sources': 'summary', 'counters': True, 'bookmarks': True, 'history': 'detail'}
 }
 
 
@@ -312,7 +298,7 @@ def reading_history_queryset(user, history_profile):
 
 def novel_queryset(queryset=None, user=None, profile='card', ip=None, languages=None):
     """The novels ``NovelSerializer(profile=...)`` renders, with everything the profile reads resolved up front:
-    the card counters and ``annotated_has_audiobook`` as SQL annotations, and the relations of
+    the card counters as SQL annotations, and the relations of
     ``NOVEL_PREFETCH_PROFILES[profile]`` prefetched. Pass the request user so bookmark and progress lookups are
     one query each, and ``languages`` (the same ones the serializer context carries) to scope the view counters.
 
@@ -330,8 +316,6 @@ def novel_queryset(queryset=None, user=None, profile='card', ip=None, languages=
             card_total_views=sources_total_views_subquery(languages),
             card_weekly_views=weekly_views_subquery(languages),
         )
-    if flags['audiobook']:
-        queryset = queryset.annotate(annotated_has_audiobook=has_audiobook_subquery())
     prefetches = [Prefetch('sources', queryset=sources_queryset(flags['sources'], ip=ip, user=user))]
     if user is not None and user.is_authenticated:
         if flags['bookmarks']:
@@ -357,7 +341,7 @@ def reading_lists_queryset(user=None, full=True):
     ``full`` gives each item's novel the 'card' novel profile (sources, the card
     counters and, for a logged-in ``user``, their own bookmark and progress).
     List cards only render a title and a cover thumbnail, so they pass
-    ``full=False`` to get the 'preview' profile (sources and the audiobook flag).
+    ``full=False`` to get the 'preview' profile (sources only).
 
     Items are prefetched into ``visible_items`` with adult novels dropped when
     the viewer may not see them, so the serializer renders only visible items

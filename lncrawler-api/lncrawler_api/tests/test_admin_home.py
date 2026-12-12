@@ -61,7 +61,7 @@ class AdminHomeTests(TestCase):
         self.assertContains(response, reverse("admin:lncrawler_api_tag_merge"))
         self.assertContains(response, reverse("admin:lncrawler_api_placeholdercover_duplicates"))
         self.assertContains(response, reverse("admin:lncrawler_api_scheduledtask_management"))
-        for group in ["Operations", "Review", "Library", "People &amp; Tags", "Community", "Audiobooks", "Stats"]:
+        for group in ["Operations", "Review", "Library", "People &amp; Tags", "Community", "Stats"]:
             self.assertContains(response, f">{group}<")
         self.assertContains(response, "<h2>Harvest</h2>", html=False)
         self.assertContains(response, "<h2>Scheduled tasks</h2>", html=False)

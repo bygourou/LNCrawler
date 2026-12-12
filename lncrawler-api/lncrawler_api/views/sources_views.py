@@ -10,9 +10,6 @@ from ..models import Novel, SourceVote, WeeklySourceView
 from ..models.source_helpers import resolve_output_path
 from ..serializers import NovelSerializer, NovelSourceSerializer, ChapterSerializer
 from ..serializers.sources_serializers import GalleryImageSerializer
-from ..services.audiobook_public import (
-    annotate_public_totals, chapter_audio_hidden, public_audio_chapters, visible_audiobooks,
-)
 from django.db.models import Count, Max, Min, Q, Sum, Func, IntegerField
 from django.http import FileResponse
 from ..utils import build_media_url, get_client_ip, resolve_novel_slug
@@ -79,20 +76,6 @@ def source_detail(request, novel_slug, source_slug):
             "novel_title": source.title,
         }
     )
-    # The visible audiobook of the novel in this source's language, for the banner of the source page.
-    audiobook = annotate_public_totals(
-        visible_audiobooks(request.user, source.language).filter(novel=novel).prefetch_related(None)
-    ).first()
-    data["audiobook"] = (
-        {
-            "language": audiobook.language,
-            "duration_s": audiobook.public_duration_s,
-            "slug": novel.slug,
-            "is_adult": audiobook.is_adult,
-        }
-        if audiobook else None
-    )
-
     # Embed the novel detail so the source page renders the novel sections
     # (rating, bookmark, similar novels, reading lists, other sources) from
     # this one response instead of a second request. Nested sources use the
@@ -185,16 +168,7 @@ def novel_chapters_by_source(request, novel_slug, source_slug):
         page_number = max(1, -(-upto // page_size))
     page_obj = paginator.get_page(page_number)
 
-    # The chapters of this page that have public audio, in one query. Hidden audio reports none.
-    audio_chapter_ids = set()
-    if not chapter_audio_hidden(request.user, source):
-        audio_chapter_ids = set(
-            public_audio_chapters()
-            .filter(chapter_id__in=[chapter.pk for chapter in page_obj])
-            .values_list("chapter_id", flat=True)
-        )
-
-    serializer = ChapterSerializer(page_obj, many=True, context={"audio_chapter_ids": audio_chapter_ids})
+    serializer = ChapterSerializer(page_obj, many=True)
 
     return Response(
         {

@@ -15,8 +15,6 @@ interface ReaderPanelsProps {
   pages: SettingsPageId[];
   searching: boolean;
   novelLanguage: string;
-  hasNarration: boolean;
-  chapterNumber: number;
   chapterList: Omit<ChapterListPanelProps, 'mode' | 'onClose'>;
   comments: Omit<CommentsPanelProps, 'mode' | 'onClose'>;
   onTtsBeforePreview?: () => void;
@@ -37,8 +35,6 @@ const ReaderPanels = ({
   pages,
   searching,
   novelLanguage,
-  hasNarration,
-  chapterNumber,
   chapterList,
   comments,
   onTtsBeforePreview,
@@ -105,8 +101,6 @@ const ReaderPanels = ({
           pages={pages}
           searching={searching}
           novelLanguage={novelLanguage}
-          hasNarration={hasNarration}
-          chapterNumber={chapterNumber}
           onBeforePreview={onTtsBeforePreview}
           onBack={onBack}
           onPushPage={onPushPage}

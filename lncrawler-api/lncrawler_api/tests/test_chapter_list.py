@@ -1,11 +1,11 @@
-"""The source chapter list: the page holding a given chapter (``around``), the count and pages, the ``has_volumes``
-flag and the ``has_audio`` flag of its chapters."""
+"""The source chapter list: the page holding a given chapter (``around``), the count and pages, and the
+``has_volumes`` flag."""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from ..models import Audiobook, AudiobookChapter, AudiobookPart, Chapter
+from ..models import Chapter
 from ..services.chapter_stats import refresh_chapter_stats
 from .helpers import make_novel, make_source
 
@@ -26,20 +26,6 @@ class ChapterListTests(TestCase):
             )
         # The list reads the stored chapter count of the source
         refresh_chapter_stats([self.source.pk])
-
-    def add_audio(self, audiobook, number, status="done"):
-        """The audio of chapter ``number`` in its own part of ``audiobook``, the part having ``status``."""
-        part = AudiobookPart.objects.create(
-            audiobook=audiobook, index=audiobook.parts.count() + 1, status=status,
-            chapter_start=number, chapter_end=number,
-        )
-        AudiobookChapter.objects.create(
-            part=part, chapter=Chapter.objects.get(novel_from_source=self.source, chapter_id=number),
-            file_in_source=f"audio/{number}.opus", duration_s=60, size_bytes=1, sha256="0" * 64,
-        )
-
-    def has_audio(self):
-        return [chapter["has_audio"] for chapter in self.get_chapters().data["chapters"]]
 
     def get_chapters(self, **params):
         url = reverse("novel_chapters_by_source", kwargs={"novel_slug": "rising", "source_slug": "site"})
@@ -141,40 +127,6 @@ class ChapterListTests(TestCase):
         self.add_chapters([1, 2])
         Chapter.objects.filter(chapter_id=2).update(volume_title="Prologue")
         self.assertTrue(self.get_chapters().data["has_volumes"])
-
-    def test_has_audio_only_for_chapters_in_a_listenable_part(self):
-        self.add_chapters([1, 2, 3, 4])
-        audiobook = Audiobook.objects.create(novel=self.novel, source=self.source, language="en")
-        self.add_audio(audiobook, 1, status="done")
-        self.add_audio(audiobook, 2, status="stale")
-        self.add_audio(audiobook, 3, status="failed")
-
-        self.assertEqual(self.has_audio(), [True, True, False, False])
-
-    def test_has_audio_false_for_a_retired_audiobook(self):
-        self.add_chapters([1, 2])
-        audiobook = Audiobook.objects.create(novel=self.novel, source=self.source, status="retired")
-        self.add_audio(audiobook, 1)
-
-        self.assertEqual(self.has_audio(), [False, False])
-
-    def test_adult_audio_hidden_only_from_viewers_who_chose_no(self):
-        self.add_chapters([1, 2])
-        self.source.is_adult = True
-        self.source.save(update_fields=["is_adult"])
-        self.add_audio(Audiobook.objects.create(novel=self.novel, source=self.source), 1)
-        self.assertEqual(self.has_audio(), [True, False])
-
-        self.user.show_r18 = "no"
-        self.user.save(update_fields=["show_r18"])
-        self.client.force_login(self.user)
-        self.assertEqual(self.has_audio(), [False, False])
-
-    def test_has_audio_maps_the_chapters_of_a_later_page(self):
-        self.add_chapters([1, 2, 3, 4])
-        self.add_audio(Audiobook.objects.create(novel=self.novel, source=self.source), 3)
-        chapters = self.get_chapters(page=2, page_size=2).data["chapters"]
-        self.assertEqual([(c["chapter_id"], c["has_audio"]) for c in chapters], [(3, True), (4, False)])
 
     def test_empty_source_has_one_empty_page(self):
         data = self.get_chapters().data

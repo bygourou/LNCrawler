@@ -17,11 +17,10 @@ describe('parseReaderSettingsFile', () => {
     expect(parseReaderSettingsFile(text)).toEqual(defaultSettings);
   });
 
-  it('reads a backup with the old narrated engine as the audiobook preference', () => {
+  it('reads a backup with the old narrated engine as the default engine', () => {
     const text = JSON.stringify({ version: '2.0', ttsEngine: 'narrated', fontSize: 20 });
 
     const settings = parseReaderSettingsFile(text);
-    expect(settings.ttsPreferAudiobook).toBe(true);
     expect(settings.ttsEngine).toBe('browser');
     expect(settings.fontSize).toBe(20);
   });

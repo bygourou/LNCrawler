@@ -4,7 +4,6 @@ import type { SxProps, Theme } from '@mui/material';
 import { useAdultContent } from '@context/AdultContentContext';
 import { AdultBadge } from '@components/common/AdultBadge';
 import { DmcaBadge } from '@components/common/DmcaBadge';
-import { AudiobookBadge } from '@components/audiobooks/AudiobookBadge';
 
 interface NovelCoverProps {
   src?: string | null;
@@ -13,7 +12,6 @@ interface NovelCoverProps {
   isAdult?: boolean;
   isDmca?: boolean;
   dmcaBadgeProps?: React.ComponentProps<typeof DmcaBadge>;
-  hasAudiobook?: boolean;
   // Cover above the fold: loaded eagerly with high fetch priority.
   priority?: boolean;
   // Shown in place of the image when there is no cover.
@@ -25,8 +23,8 @@ interface NovelCoverProps {
 }
 
 /**
- * Cover image of a novel with its adult blur and reveal, plus the adult, DMCA and
- * audiobook badges. The card keeps the wrapper that positions it.
+ * Cover image of a novel with its adult blur and reveal, plus the adult and DMCA
+ * badges. The card keeps the wrapper that positions it.
  */
 export const NovelCover: React.FC<NovelCoverProps> = ({
   src,
@@ -35,7 +33,6 @@ export const NovelCover: React.FC<NovelCoverProps> = ({
   isAdult,
   isDmca = false,
   dmcaBadgeProps = { bottom: 8 },
-  hasAudiobook = false,
   priority = false,
   fallback,
   sx,
@@ -71,7 +68,6 @@ export const NovelCover: React.FC<NovelCoverProps> = ({
       ) : fallback}
       <AdultBadge isAdult={isAdult} novelId={novelId} />
       {isDmca && <DmcaBadge {...dmcaBadgeProps} />}
-      {hasAudiobook && <AudiobookBadge />}
       {children}
     </>
   );

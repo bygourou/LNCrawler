@@ -47,7 +47,7 @@ def run_job(job_id, job_type, payload, attempt=None):
     Used both by the warm worker (several jobs per process) and by the single-job
     invocation, so the per-job cleanup cannot drift between them: the site's health counters
     are written after the job row is final, the shared browser is closed, and a
-    search or m4b job leaves through ``os._exit(0)``, which skips the ``finally`` blocks of
+    search job leaves through ``os._exit(0)``, which skips the ``finally`` blocks of
     the sources it left running in executor threads.
     """
     from ...models import Job

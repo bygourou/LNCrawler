@@ -66,13 +66,13 @@ LEASE_SECONDS = job_lease.LEASE_SECONDS
 # loop. User/foreground jobs are preferred over background harvest jobs (query 'harvest:%')
 # and verify sweep jobs (job_type 'verify', whose payload rides in `query` as JSON);
 # the COALESCE keeps NULL-query rows (manual/test jobs) in the foreground bucket.
-# Download, epub and m4b jobs are all long-running builds, so they claim as
-# 'downloading' (epub and m4b jobs carry their key in `query`, which the payload
+# Download and epub jobs are all long-running builds, so they claim as
+# 'downloading' (epub jobs carry their key in `query`, which the payload
 # CASE below returns through the ELSE branch).
 #
 # One running download job per host: a queued job whose host already has a `searching`
 # or `downloading` job is skipped, but one further down the queue may be claimed instead.
-# Search, epub and m4b jobs have host NULL and are exempt (search fans out, the others do
+# Search and epub jobs have host NULL and are exempt (search fans out, the others do
 # not fetch). This rule must run under CLAIM_LOCK_KEY (see `claim`) to see a concurrent
 # claim; the statement itself stays usable on its own because it is the same predicate.
 #
@@ -96,7 +96,7 @@ WITH next AS (
     LIMIT 1
 )
 UPDATE {TABLE} AS job
-SET status = CASE WHEN job.job_type IN ('download', 'epub', 'm4b') THEN 'downloading' ELSE 'searching' END,
+SET status = CASE WHEN job.job_type IN ('download', 'epub') THEN 'downloading' ELSE 'searching' END,
     lease_until = now() + make_interval(secs => {LEASE_SECONDS}),
     attempt = job.attempt + 1,
     updated_at = now()
@@ -259,8 +259,8 @@ class Supervisor:
     def _reap_workers(self):
         """Notice the workers that exited, and say why they are replaced.
 
-        A worker exits by itself on its own rules (50 jobs, its RSS share) or when a search or
-        m4b job took the ``os._exit(0)`` path; both are clean, and the next tick starts a
+        A worker exits by itself on its own rules (50 jobs, its RSS share) or when a
+        search job took the ``os._exit(0)`` path; both are clean, and the next tick starts a
         replacement. A non-zero exit is a crash (OOM kill, segfault, ``kill -9``): the job it
         was running is left to its lease, which requeues it without spending a retry -- the
         worker cannot release a job it no longer has.

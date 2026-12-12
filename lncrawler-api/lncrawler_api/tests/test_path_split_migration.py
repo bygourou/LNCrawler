@@ -38,7 +38,7 @@ class PathSplitMigrationTests(TransactionTestCase):
 
     def _models(self, apps):
         return {name: apps.get_model("lncrawler_api", name) for name in (
-            "Novel", "NovelFromSource", "ExternalSource", "Audiobook", "AudiobookPart", "AudiobookChapter", "Chapter",
+            "Novel", "NovelFromSource", "ExternalSource", "Chapter",
         )}
 
     def _source(self, m, novel, folder_name, **paths):
@@ -80,20 +80,6 @@ class PathSplitMigrationTests(TransactionTestCase):
         # An empty novel path and no source path: the slug names the folder.
         m["Novel"].objects.create(slug="slug-only", novel_path=None)
 
-        audiobook = m["Audiobook"].objects.create(novel=lotm, source=site, cover_path="lotm/site/audio/cover.jpg")
-        chapter = m["Chapter"].objects.create(novel_from_source=site, chapter_id=7, url="http://x/7", title="C7")
-        part = m["AudiobookPart"].objects.create(
-            audiobook=audiobook, index=1, chapter_start=7, chapter_end=7, status="done",
-            uploads={"7": {
-                "file_path": "lotm/site/audio/part-001/g1/00007.ogg",
-                "sha256": "a" * 64, "duration_s": 1.0, "size_bytes": 10,
-            }},
-        )
-        m["AudiobookChapter"].objects.create(
-            part=part, chapter=chapter, file_path="lotm/site/audio/part-001/g1/00007.ogg",
-            duration_s=1.0, size_bytes=10, sha256="a" * 64,
-        )
-
     def test_clean_data_migrates_and_reverses(self):
         old_apps = self._migrate(BEFORE)
         self._create_clean_rows(old_apps)
@@ -116,24 +102,11 @@ class PathSplitMigrationTests(TransactionTestCase):
         self.assertEqual(m["NovelFromSource"].objects.get(novel__slug="bs-novel").source_folder, "site3")
         self.assertEqual(m["NovelFromSource"].objects.get(novel__slug="bs-novel").cover_file, "cover.jpg")
 
-        self.assertEqual(m["Audiobook"].objects.get().cover_file, "audio/cover.jpg")
-        self.assertEqual(m["AudiobookChapter"].objects.get().file_in_source, "audio/part-001/g1/00007.ogg")
-        self.assertEqual(
-            m["AudiobookPart"].objects.get().uploads,
-            {"7": {"file_in_source": "audio/part-001/g1/00007.ogg", "sha256": "a" * 64,
-                   "duration_s": 1.0, "size_bytes": 10}},
-        )
-
         # Reversing rebuilds the full paths from the new fields.
         back = self._models(self._migrate(BEFORE))
         site = back["NovelFromSource"].objects.get(novel__slug="lotm", source_path="lotm/site")
         self.assertEqual(site.cover_path, "lotm/site/cover.jpg")
         self.assertEqual(site.overview_picture_path, "lotm/site/overview.jpg")
-        self.assertEqual(back["AudiobookChapter"].objects.get().file_path, "lotm/site/audio/part-001/g1/00007.ogg")
-        self.assertEqual(
-            back["AudiobookPart"].objects.get().uploads["7"]["file_path"],
-            "lotm/site/audio/part-001/g1/00007.ogg",
-        )
 
     def test_case_only_difference_is_compared_not_moved(self):
         old_apps = self._migrate(BEFORE)

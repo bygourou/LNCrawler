@@ -65,7 +65,7 @@ class ReadingHistorySerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     def _next_chapter(self, obj):
         """The content chapter after the current one, or None."""
         # Prefetched histories carry the next chapter's card columns (see annotate_reading_history);
-        # an unsaved Chapter built from them serializes exactly like a fetched one (has_audio is False).
+        # an unsaved Chapter built from them serializes exactly like a fetched one.
         if 'annotated_next_chapter' in obj.__dict__:
             annotated = obj.annotated_next_chapter
             if annotated is None:

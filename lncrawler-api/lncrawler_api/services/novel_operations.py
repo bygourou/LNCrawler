@@ -175,7 +175,6 @@ def move_source_to_novel(source, target_novel, files):
     ``files`` is the FileJournal of the surrounding operation.
     """
     from ..models import NovelFromSource
-    from .audiobook_service import follow_source
 
     # The caller holds the folder lock of both novels: the folder names are read now, not
     # from objects loaded before it was taken.
@@ -199,7 +198,7 @@ def move_source_to_novel(source, target_novel, files):
         files.mkdir(os.path.join(settings.LNCRAWL_OUTPUT_PATH, target_dir))
 
     if old_folder and old_novel_path and target_dir and old_novel_path != target_dir:
-        # Only the novel and the folder name change: the cover, overview and audio
+        # Only the novel and the folder name change: the cover and overview
         # paths are relative to the source folder and follow on their own.
         folder = _destination_folder(source, target_novel, target_dir, old_folder)
         target_abs = os.path.join(settings.LNCRAWL_OUTPUT_PATH, target_dir, folder)
@@ -217,7 +216,6 @@ def move_source_to_novel(source, target_novel, files):
     refresh_novel_adult([old_novel_id, target_novel.pk])
     refresh_naming_by_id(old_novel_id)
     refresh_naming(target_novel)
-    follow_source(source)
 
 
 def source_completeness(source):
@@ -327,8 +325,7 @@ def dedupe_source(loser, winner, files, *, dest_novel):
     It must be passed explicitly: the winner's own ``novel`` can still be the
     original novel at this point, and comments would land on the wrong one.
     """
-    from ..models import Audiobook, ReadingHistory, SourceVote, WeeklySourceView, NovelFromSource
-    from .audiobook_service import delete_audio_files
+    from ..models import ReadingHistory, SourceVote, WeeklySourceView, NovelFromSource
 
     loser_novel_id = loser.novel_id
 
@@ -370,14 +367,6 @@ def dedupe_source(loser, winner, files, *, dest_novel):
     if not shared_folder and loser.source_path:
         loser_dir = os.path.join(settings.LNCRAWL_OUTPUT_PATH, loser.source_path)
 
-    # A kept folder stays on disk with its audio, which would be orphaned. The
-    # audiobooks go with the loser through CASCADE, since the chapter ids of two
-    # sources differ, so their audio is deleted here first. A folder shared with
-    # the winner holds the winner's audio too, so it is left alone.
-    if loser_dir is None and not shared_folder:
-        for audiobook in Audiobook.objects.filter(source=loser):
-            delete_audio_files(audiobook)
-
     # Forget the paths before deleting the row. NovelFromSource.delete() removes
     # the folder synchronously, which must never happen inside the transaction.
     loser.source_folder = None
@@ -389,7 +378,6 @@ def dedupe_source(loser, winner, files, *, dest_novel):
             "source_folder", "cover_file", "cover_min_file", "overview_picture_file",
         ]
     )
-    # The audiobook of the loser goes with it (CASCADE): its audio was deleted above.
     loser.delete()
     refresh_novel_adult([loser_novel_id])
     # Not after_source_deleted: a merge or split is still moving sources, so the loser's novel may be

@@ -15,7 +15,6 @@ from django.utils import timezone
 from lncrawl.core.keys import chapter_key
 
 from ..models import (
-    Audiobook,
     Chapter,
     Comment,
     ExternalSource,
@@ -547,20 +546,6 @@ class SplitNovelTests(MergeTestCase):
         self.assertEqual(
             updated.source_path, os.path.join("rezero-webnovel", "webnovel")
         )
-
-    def test_split_moves_the_audiobook_with_its_source(self):
-        audiobook = Audiobook.objects.create(novel=self.novel, source=self.web_source)
-
-        with self.captureOnCommitCallbacks(execute=True):
-            new = split_novel(
-                self.novel,
-                [self.web_source],
-                new_slug="rezero-webnovel",
-            )
-
-        audiobook.refresh_from_db()
-        self.assertEqual(audiobook.novel, new)
-        self.assertEqual(audiobook.source, self.web_source)
 
     def test_move_sources_into_existing_novel_dedupes(self):
         target = bare_novel("rezero-wn", "rezero-wn")

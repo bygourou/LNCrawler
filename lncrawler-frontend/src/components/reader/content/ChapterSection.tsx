@@ -4,7 +4,6 @@ import {
   Typography,
   Box,
   IconButton,
-  Button,
 } from '@mui/material';
 import SettingsIcon from '@mui/icons-material/Settings';
 import HeadphonesIcon from '@mui/icons-material/Headphones';
@@ -27,7 +26,6 @@ interface ChapterSectionProps {
   tapProps: ReaderTapProps;
   onListen: () => void;
   onOpenSettings: () => void;
-  onNarrate: () => void;
   // Infinite mode draws the header once above the list, so the chapters read as one text
   header?: boolean;
 }
@@ -95,9 +93,7 @@ const ChapterSection = ({
   tapProps,
   onListen,
   onOpenSettings,
-  onNarrate,
 }: ChapterSectionProps) => {
-  const { t } = useTranslation();
   const settings = useReaderSettings();
   const chapterLabel = chapter.display_title;
 
@@ -114,25 +110,6 @@ const ChapterSection = ({
       data-chapter-key={sectionKeyOf(chapter)}
     >
       {header && <ChapterSectionHeader chapter={chapter} onListen={onListen} onOpenSettings={onOpenSettings} />}
-
-      {/* Narration hint: the chapter has a recording but the listen button uses client TTS */}
-      {chapter.audio_url && !settings.ttsPreferAudiobook && (
-        <Box sx={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 1, mb: 2,
-          px: 1.5, py: 0.5, borderRadius: 1, bgcolor: 'action.hover',
-        }}>
-          {/* Wraps onto its own line on phones rather than squeezing next to the button */}
-          <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 12em' }}>{t('audioPlayer.narratedHint')}</Typography>
-          <Button
-            size="small"
-            startIcon={<HeadphonesIcon />}
-            onClick={onNarrate}
-            sx={{ flexShrink: 0 }}
-          >
-            {t('audioPlayer.listenToNarration')}
-          </Button>
-        </Box>
-      )}
 
       {/* Chapter content */}
       <Box sx={{ mb: 4 }}>

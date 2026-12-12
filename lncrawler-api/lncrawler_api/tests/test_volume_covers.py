@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from ..services import audiobook_service as svc
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
@@ -296,17 +295,3 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertEqual(again["volume_cover"], VOL1_FILE)
 
 
-class ContentHashVolumeCoverTests(SimpleTestCase):
-    def test_cover_pattern_matches_the_downloader(self):
-        self.assertEqual(svc._VOLUME_COVER_RE.pattern, downloader.VOLUME_COVER_RE.pattern)
-
-    def test_inserted_cover_does_not_change_the_hash(self):
-        chapters = [SimpleNamespace(chapter_id=1)]
-        with patch.object(svc, "_chapter_body", return_value=h1("Chapter 1") + "<p>Text 1</p>"):
-            before = svc.content_hash(chapters)
-
-        with patch.object(svc, "_chapter_body", return_value=h1("Chapter 1") + cover_tag(VOL1_FILE) + "<p>Text 1</p>"):
-            self.assertEqual(svc.content_hash(chapters), before)
-
-        with patch.object(svc, "_chapter_body", return_value=h1("Chapter 1") + "<p>Text 1 edited</p>"):
-            self.assertNotEqual(svc.content_hash(chapters), before)

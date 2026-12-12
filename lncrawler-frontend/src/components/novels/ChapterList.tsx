@@ -32,7 +32,6 @@ import PageNav from '@components/common/PageNav';
 import BookIcon from '@mui/icons-material/Book';
 import LanguageIcon from '@mui/icons-material/Language';
 import ListAltIcon from '@mui/icons-material/ListAlt';
-import HeadphonesIcon from '@mui/icons-material/Headphones';
 import { getVolumeHeading } from '@utils/Misc';
 import SeoMeta, { DEFAULT_OG_IMAGE } from '../common/SeoMeta';
 import type { AsyncData, ChapterListLoaderData } from '../../router/loaders';
@@ -253,9 +252,6 @@ const ChapterList = () => {
                           primary={chapter.display_title}
                           secondary={!chapter.has_content ? t('chapterList.contentUnavailable') : null}
                         />
-                        {chapter.has_audio && (
-                          <HeadphonesIcon fontSize="small" color="primary" titleAccess={t('audiobooks.chapterHasAudio')} sx={{ ml: 1, flexShrink: 0 }} />
-                        )}
                       </ListItemButton>
                     </ListItem>
                   ))}

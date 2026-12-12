@@ -19,7 +19,6 @@ export interface Novel {
   similar_novels?: SimilarNovel[];
   is_dmca?: boolean;
   is_adult?: boolean;
-  has_audiobook?: boolean;
 }
 
 export interface LibraryFolder {
@@ -70,7 +69,6 @@ export interface LibraryListResponse extends Omit<NovelListResponse, 'results'> 
 export type SourceView = NovelFromSource | LibrarySource;
 
 export interface NovelFromSource {
-  audiobook?: { slug: string; language: string; duration_s: number; is_adult?: boolean } | null;
   id: string;
   title: string;
   source_url: string;
@@ -147,12 +145,10 @@ export interface NovelDetail {
   reading_lists?: ReadingList[];
   is_dmca?: boolean;
   is_adult?: boolean;
-  audiobooks?: { language: string; duration_s: number }[];
 }
 
 export interface SourceDetailResponse extends NovelFromSource {
   novel: NovelDetail;
-  audiobook?: { language: string; duration_s: number; slug: string; is_adult?: boolean } | null;
 }
 
 export interface SimilarNovel extends Novel {
@@ -187,8 +183,6 @@ export interface ChapterContent {
   images_path?: string;
   source_overview_image_url?: string | null;
   language?: string | null;
-  audio_url?: string | null;
-  audio_duration_s?: number | null;
   // Comments of the chapter, replies included, shared by every source with this chapter number
   comment_count?: number;
   top_comment?: CommentPreview | null;
@@ -216,7 +210,6 @@ export interface Chapter {
   volume: number;
   volume_title: string | null;
   has_content: boolean;
-  has_audio?: boolean;
 }
 
 // One page of a source's chapter list, as the chapters endpoint returns it

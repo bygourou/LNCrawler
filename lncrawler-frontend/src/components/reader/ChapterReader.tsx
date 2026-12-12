@@ -193,7 +193,7 @@ const ChapterReader = () => {
   };
   useActiveChapter(infinite && !loading && !!chapter, stream.chapters.length, onActiveChange);
 
-  const { tts, ttsChapter, novelLanguage, barHeight, handleListen, startNarration } = useReaderAudio({
+  const { tts, ttsChapter, novelLanguage, handleListen } = useReaderAudio({
     settings: readerSettings,
     chapter,
     loading,
@@ -391,9 +391,6 @@ const ChapterReader = () => {
           pages={pages}
           searching={searching}
           novelLanguage={novelLanguage}
-          hasNarration={!!chapter.audio_url}
-          // Display only (the TTS page names the chapter): the position stays the URL's and the list's key
-          chapterNumber={chapter.number}
           chapterList={{
             novelSlug: novelSlug ?? '',
             sourceSlug: sourceSlug ?? '',
@@ -442,7 +439,6 @@ const ChapterReader = () => {
         onListen={handleListen}
         onOpenSettings={() => openSettings()}
         onOpenChapterList={goToChapterList}
-        onNarrate={() => { void startNarration(chapter); }}
         onPrevious={goPrev}
         onNext={goNext}
         commentCount={commentCount}
@@ -450,7 +446,6 @@ const ChapterReader = () => {
         onOpenComments={openComments}
         onOpenCommentsFor={onOpenCommentsFor}
         ttsOpen={tts.open}
-        barHeight={barHeight}
         reservedStart={reservedStart}
         reservedEnd={reservedEnd}
       />

@@ -214,16 +214,6 @@ GENRE_MIN_SITES = 3
 # hasn't changed. Also invalidated immediately when the source is updated.
 EPUB_CACHE_HOURS = int(os.environ.get("EPUB_CACHE_HOURS", 24))
 
-# Audiobooks: parts are cut by word count (see services/audiobook_service.py).
-# AUDIOBOOK_ENABLED=False stops worker claims. Published audiobooks stay live and keep their upkeep.
-AUDIOBOOK_ENABLED = os.environ.get("AUDIOBOOK_ENABLED", "False") == "True"
-# Target words per part; a chapter is never split, so a part can run over
-AUDIOBOOK_PART_WORDS = int(os.environ.get("AUDIOBOOK_PART_WORDS", 75000))
-# Disk budget for the audio files, in GB
-AUDIOBOOK_DISK_BUDGET_GB = float(os.environ.get("AUDIOBOOK_DISK_BUDGET_GB", 50))
-# Size cap of the .m4b download cache, in GB
-AUDIOBOOK_M4B_CACHE_GB = float(os.environ.get("AUDIOBOOK_M4B_CACHE_GB", 5))
-
 # Background runner: pause between sources while the fingerprint
 # backfill reads the library. A yield point, not a throughput throttle — 1 s matches
 # compress_low_traffic_novels' between-source pause for a similarly heavy pass, and
@@ -346,8 +336,6 @@ REST_FRAMEWORK = {
         'register': os.environ.get('THROTTLE_REGISTER', '10/hour'),
         'password_reset': os.environ.get('THROTTLE_PASSWORD_RESET', '5/hour'),
         'user_exists': os.environ.get('THROTTLE_USER_EXISTS', '30/min'),
-        # Audiobooks, see views/audiobook_views.py
-        'audiobook_progress': '120/min',
     },
 }
 

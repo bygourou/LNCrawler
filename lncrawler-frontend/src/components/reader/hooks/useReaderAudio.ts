@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { ChapterContent as IChapterContent } from '@models/novels_types';
-import { useAudioPlayer } from '@context/AudioPlayerContext';
 import { ReaderSettings as IReaderSettings } from '../readerSettingsSchema';
 import { updateReaderSetting } from '../readerSettingsStore';
 import { useTtsPlayer } from '../tts/useTtsPlayer';
@@ -43,7 +42,7 @@ interface PendingNext {
   chapter: number;
 }
 
-// Text-to-speech, the audiobook player hand-off and the listen action
+// Text-to-speech and the listen action
 export function useReaderAudio({
   settings,
   chapter,
@@ -149,23 +148,9 @@ export function useReaderAudio({
     }
   }, [awaited, engaged, streamChapters, streamEnded, loadId, onOpenChapter]);
 
-  // The audiobook mini bar hides while the TTS bar is open, so the two never stack at the bottom.
-  const { setSuppressed, barHeight, playAudiobook } = useAudioPlayer();
-  useEffect(() => {
-    setSuppressed(tts.open);
-    return () => setSuppressed(false);
-  }, [tts.open, setSuppressed]);
-
-  /** Narrate the chapter with its audiobook recording, through the global player. */
-  const startNarration = (c: IChapterContent) =>
-    playAudiobook(c.novel_slug, c.language ?? 'en', { chapterId: Number(c.id) });
-
-  // The listen button narrates when the audiobook is preferred and the chapter has a recording.
-  // If the player fails it has already shown a toast, so client TTS takes over.
-  const handleListen = async () => {
-    if (chapter?.audio_url && settings.ttsPreferAudiobook && await startNarration(chapter)) return;
+  const handleListen = () => {
     tts.play();
   };
 
-  return { tts, novelLanguage, barHeight, startNarration, handleListen, ttsChapter };
+  return { tts, novelLanguage, handleListen, ttsChapter };
 }

@@ -91,16 +91,9 @@ describe('sanitizeSettings', () => {
     expect(sanitizeSettings({ exportDate: '2026-01-01', version: '1.0', fontSize: 20 })).toEqual({ fontSize: 20 });
   });
 
-  it('keeps the audiobook preference as a boolean', () => {
-    expect(sanitizeSettings({ ttsPreferAudiobook: true })).toEqual({ ttsPreferAudiobook: true });
-    expect(sanitizeSettings({ ttsPreferAudiobook: 'yes' })).toEqual({});
-  });
-
-  it('turns the old narrated engine into the audiobook preference', () => {
-    expect(sanitizeSettings({ ttsEngine: 'narrated' })).toEqual({
-      ttsEngine: defaultSettings.ttsEngine,
-      ttsPreferAudiobook: true,
-    });
+  it('drops the removed audiobook preference and the old narrated engine', () => {
+    expect(sanitizeSettings({ ttsPreferAudiobook: true })).toEqual({});
+    expect(sanitizeSettings({ ttsEngine: 'narrated' })).toEqual({});
   });
 
   it('keeps the reading mode only when it is a known one', () => {

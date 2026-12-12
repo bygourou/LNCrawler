@@ -2,7 +2,7 @@
 
 The claim rule runs at most one download job per host, and reads this column; the v3
 backfill fills the rows that predate it, so everything created from now on must
-carry it. Search, epub and m4b jobs fetch from no site and stay NULL.
+carry it. Search and epub jobs fetch from no site and stay NULL.
 """
 
 from django.test import TestCase

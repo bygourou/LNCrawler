@@ -39,10 +39,6 @@ from ..serializers import (
     NovelSourceSerializer,
 )
 from ..serializers.reviews_serializers import ReviewSerializer
-from ..serializers.audiobook_serializers import audiobook_card
-from ..services.audiobook_public import (
-    annotate_public_totals, hides_adult_audiobooks, progress_by_audiobook, visible_audiobooks,
-)
 
 @api_view(["GET"])
 def list_novels(request):
@@ -380,59 +376,6 @@ def _in_order(queryset, ids):
     return [by_pk[pk] for pk in ids if pk in by_pk]
 
 
-HOME_AUDIOBOOK_LIMIT = 12
-
-
-def _home_audiobooks(user):
-    """The audiobook block of the home page: the featured audiobook, the visible one with the latest last part, the
-    popular ones (without the featured one) and, for authenticated viewers, the unfinished ones they listened to
-    most recently. The featured and popular ids are cached per adult setting like the rankings; the cards are
-    re-checked and re-fetched per request so takedowns and the viewer's progress stay current."""
-    visible = visible_audiobooks(user)
-    cache_key = f"home:audiobooks:v2:{int(hides_adult_audiobooks(user))}"
-    ids = cache.get(cache_key)
-    if ids is None:
-        ids = {
-            'featured': list(
-                visible.order_by(F('last_part_at').desc(nulls_last=True), 'pk').values_list('pk', flat=True)[:1]
-            ),
-            'popular': list(
-                annotate_public_totals(visible)
-                .order_by('-popularity', '-novel__rank_total_views', 'novel__slug', 'pk')
-                .values_list('pk', flat=True)[:HOME_AUDIOBOOK_LIMIT + 1]
-            ),
-        }
-        cache.set(cache_key, ids, HOME_RANKING_CACHE_SECONDS)
-
-    featured_ids = ids['featured'][:1]
-    popular_ids = [pk for pk in ids['popular'] if pk not in featured_ids][:HOME_AUDIOBOOK_LIMIT]
-    listening = []
-    if user.is_authenticated:
-        listening = list(
-            annotate_public_totals(visible.filter(progress__user=user, progress__finished=False))
-            .order_by('-progress__updated_at', 'pk')[:HOME_AUDIOBOOK_LIMIT]
-        )
-    fetched = {
-        audiobook.pk: audiobook
-        for audiobook in annotate_public_totals(visible.filter(pk__in=featured_ids + popular_ids))
-    }
-    audiobooks = [fetched[pk] for pk in featured_ids + popular_ids if pk in fetched]
-    progress = progress_by_audiobook(user, audiobooks + listening)
-
-    featured = audiobooks[0] if featured_ids and featured_ids[0] in fetched else None
-    return {
-        'featured': audiobook_card(featured, progress.get(featured.pk)) if featured else None,
-        'popular': [
-            audiobook_card(audiobook, progress.get(audiobook.pk))
-            for audiobook in audiobooks
-            if audiobook is not featured
-        ],
-        'continue_listening': [
-            audiobook_card(audiobook, progress.get(audiobook.pk)) for audiobook in listening
-        ],
-    }
-
-
 @api_view(["GET"])
 def home_page(request):
     """
@@ -604,7 +547,6 @@ def home_page(request):
         'recently_updated': NovelSourceSerializer(recently_updated, many=True, context=serializer_context, profile='card').data,
         'recent_reviews': ReviewSerializer(recent_reviews, many=True, context=serializer_context, profile='card').data,
         'recommended_novels': NovelSerializer(recommended_novels, many=True, context=serializer_context).data,
-        'audiobooks': _home_audiobooks(request.user),
     }
     
     return Response(response_data)

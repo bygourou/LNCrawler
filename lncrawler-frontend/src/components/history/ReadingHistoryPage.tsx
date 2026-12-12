@@ -7,20 +7,15 @@ import {
   CircularProgress,
   useMediaQuery,
   Paper,
-  ToggleButton,
-  ToggleButtonGroup,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { userService } from '@services/user.service';
 import { Novel } from '@models/novels_types';
-import type { HistoryKind, ListeningHistoryEntry } from '@models/audiobook_types';
 import { useAuth } from '@context/AuthContext';
-import { useUrlListState } from '@utils/useUrlListState';
 import BreadcrumbNav from '../common/BreadcrumbNav';
 import PageNav from '@components/common/PageNav';
 import HistoryIcon from '@mui/icons-material/History';
 import ReadingHistoryCard from '../common/novelcardtypes/ReadingHistoryCard';
-import ListeningHistoryCard from './ListeningHistoryCard';
 import LoginRequiredPanel from '@components/common/LoginRequiredPanel';
 import ConfirmDialog from '@components/common/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
@@ -31,41 +26,31 @@ interface ReadHistoryEntry extends Novel {
   at: string;
 }
 
-type HistoryItem = ReadHistoryEntry | ListeningHistoryEntry;
-
 interface ReadingHistoryResponse {
   count: number;
   total_pages: number;
   current_page: number;
-  results: HistoryItem[];
+  results: ReadHistoryEntry[];
 }
-
-const HISTORY_KINDS: HistoryKind[] = ['all', 'read', 'listen'];
-
-const isHistoryKind = (value: string | null): value is HistoryKind =>
-  HISTORY_KINDS.includes(value as HistoryKind);
 
 const ReadingHistoryPage: React.FC = () => {
   const { t } = useTranslation();
-  const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
+  const [historyItems, setHistoryItems] = useState<ReadHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [itemToDelete, setItemToDelete] = useState<HistoryItem | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<ReadHistoryEntry | null>(null);
   const theme = useTheme();
   const { isAuthenticated } = useAuth();
-  const { searchParams, setParams } = useUrlListState();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const kindParam = searchParams.get('kind');
-  const kind: HistoryKind = isHistoryKind(kindParam) ? kindParam : 'all';
 
   const fetchReadingHistory = async (pageNum = 1) => {
     try {
       setLoading(true);
       setError(null);
-      const response: ReadingHistoryResponse = await userService.listReadingHistory(pageNum, 24, kind);
+      const response: ReadingHistoryResponse = await userService.listReadingHistory(pageNum, 24);
       setHistoryItems(response.results);
       setTotalPages(response.total_pages);
       setPage(response.current_page);
@@ -81,21 +66,15 @@ const ReadingHistoryPage: React.FC = () => {
     if (isAuthenticated) {
       fetchReadingHistory(page);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t intentionally omitted; page/auth/kind are the inputs
-  }, [isAuthenticated, page, kind]);
-
-  const handleKindChange = (_: React.MouseEvent<HTMLElement>, value: HistoryKind | null) => {
-    if (!value || value === kind) return;
-    setPage(1);
-    setParams({ kind: value === 'all' ? null : value }, { replace: true });
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t intentionally omitted; page/auth are the inputs
+  }, [isAuthenticated, page]);
 
   const handlePageChange = (value: number) => {
     setPage(value);
     window.scrollTo(0, 0);
   };
 
-  const openDeleteDialog = (item: HistoryItem) => {
+  const openDeleteDialog = (item: ReadHistoryEntry) => {
     setItemToDelete(item);
     setDeleteDialogOpen(true);
   };
@@ -109,15 +88,8 @@ const ReadingHistoryPage: React.FC = () => {
     const target = itemToDelete;
     if (target) {
       try {
-        let deleted = false;
-        if (target.kind === 'listen') {
-          await userService.deleteListeningHistory(target.id);
-          deleted = true;
-        } else if (target.reading_history) {
+        if (target.reading_history) {
           await userService.deleteReadingHistory(target.reading_history.id);
-          deleted = true;
-        }
-        if (deleted) {
           setHistoryItems(prevItems => prevItems.filter(item => item !== target));
         }
         closeDeleteDialog();
@@ -139,11 +111,7 @@ const ReadingHistoryPage: React.FC = () => {
     );
   }
 
-  const emptyText = kind === 'read'
-    ? { title: t('history.emptyRead'), hint: t('history.emptyHint') }
-    : kind === 'listen'
-      ? { title: t('history.emptyListen'), hint: t('history.emptyListenHint') }
-      : { title: t('history.empty'), hint: t('history.emptyHint') };
+  const emptyText = { title: t('history.empty'), hint: t('history.emptyHint') };
 
   return (
     <Box sx={{ px: { xs: 2, sm: 3 } }}>
@@ -159,19 +127,6 @@ const ReadingHistoryPage: React.FC = () => {
       <Typography variant="h4" component="h1" gutterBottom>
         {t('history.heading')}
       </Typography>
-
-      <ToggleButtonGroup
-        exclusive
-        size="small"
-        value={kind}
-        onChange={handleKindChange}
-        aria-label={t('history.filterLabel')}
-        sx={{ mt: 1 }}
-      >
-        <ToggleButton value="all">{t('history.filterAll')}</ToggleButton>
-        <ToggleButton value="read">{t('history.filterRead')}</ToggleButton>
-        <ToggleButton value="listen">{t('history.filterListen')}</ToggleButton>
-      </ToggleButtonGroup>
 
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}>
@@ -209,21 +164,12 @@ const ReadingHistoryPage: React.FC = () => {
           <Box sx={{ mt: 2, mb: 4 }}>
             <Grid container spacing={2}>
               {historyItems.map((item) => (
-                item.kind === 'listen' ? (
-                  <Grid key={`listen-${item.id}`} size={12}>
-                    <ListeningHistoryCard
-                      entry={item}
-                      onDelete={() => openDeleteDialog(item)}
-                    />
-                  </Grid>
-                ) : (
-                  <Grid key={`read-${item.id}`} size={12}>
-                    <ReadingHistoryCard
-                      novel={item}
-                      onDelete={() => openDeleteDialog(item)}
-                    />
-                  </Grid>
-                )
+                <Grid key={`read-${item.id}`} size={12}>
+                  <ReadingHistoryCard
+                    novel={item}
+                    onDelete={() => openDeleteDialog(item)}
+                  />
+                </Grid>
               ))}
             </Grid>
           </Box>
@@ -242,7 +188,7 @@ const ReadingHistoryPage: React.FC = () => {
       <ConfirmDialog
         open={deleteDialogOpen}
         title={t('history.removeTitle')}
-        message={itemToDelete?.kind === 'listen' ? t('history.removeListenBody') : t('history.removeBody')}
+        message={t('history.removeBody')}
         confirmLabel={t('common.delete')}
         confirmColor="error"
         onConfirm={confirmDelete}

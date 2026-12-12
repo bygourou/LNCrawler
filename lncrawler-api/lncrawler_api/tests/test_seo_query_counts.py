@@ -23,8 +23,8 @@ class SeoQueryCountTests(LanguageAwareSourceTestCase):
 
     def test_seo_novel_query_count(self):
         # The JSON-LD `genre` reads the tags prefetch (`is_genre` flags), so there is
-        # no separate genres prefetch any more: 7 base queries.
-        self.assertEqual(self._count("seo_novel", self.novel.slug), 7)
+        # no separate genres prefetch any more: 6 base queries.
+        self.assertEqual(self._count("seo_novel", self.novel.slug), 6)
 
     def test_seo_source_query_count(self):
         self.assertEqual(self._count("seo_source", self.novel.slug, "src-en"), 6)

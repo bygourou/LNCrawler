@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from django.test import TestCase, override_settings
 
-from ..models import Audiobook, AudiobookChapter, AudiobookPart, Chapter, NovelFromSource
+from ..models import NovelFromSource
 from ..services.novel_operations import file_journal, move_source_to_novel
 from ..utils.media_utils import build_media_url
 from .helpers import bare_novel, make_source
@@ -42,35 +42,6 @@ class SourcePathPropertyTests(PathTestCase):
         self.assertIsNone(source.overview_picture_path)
         self.assertIsNone(source.absolute_source_path)
 
-    def test_audiobook_paths_are_relative_to_the_source_folder(self):
-        novel = bare_novel("lotm", "lotm")
-        source = make_source(novel, source_folder="site")
-        audiobook = Audiobook.objects.create(novel=novel, source=source, cover_file="audio/cover.jpg")
-        chapter = Chapter.objects.create(novel_from_source=source, chapter_id=7, url="http://x/7", title="C7")
-        part = AudiobookPart.objects.create(
-            audiobook=audiobook, index=1, chapter_start=7, chapter_end=7, status="done",
-        )
-        row = AudiobookChapter.objects.create(
-            part=part, chapter=chapter, file_in_source="audio/part-001/g1/00007.ogg",
-            duration_s=1, size_bytes=1, sha256="0" * 64,
-        )
-        audiobook = Audiobook.objects.get(pk=audiobook.pk)
-        row = AudiobookChapter.objects.get(pk=row.pk)
-
-        self.assertEqual(audiobook.cover_path, os.path.join("lotm", "site", "audio", "cover.jpg"))
-        self.assertEqual(row.file_path, os.path.join("lotm", "site", "audio", "part-001", "g1", "00007.ogg"))
-        self.assertEqual(
-            part.upload_path({"file_in_source": "audio/part-001/g1/00007.ogg"}),
-            os.path.join("lotm", "site", "audio", "part-001", "g1", "00007.ogg"),
-        )
-
-    def test_audiobook_without_cover_has_an_empty_path(self):
-        novel = bare_novel("lotm", "lotm")
-        source = make_source(novel, source_folder="site")
-        audiobook = Audiobook.objects.create(novel=novel, source=source)
-
-        self.assertEqual(audiobook.cover_path, "")
-
 
 class RenameAndMoveTests(PathTestCase):
     def test_renaming_the_novel_folder_moves_every_computed_path(self):
@@ -78,13 +49,6 @@ class RenameAndMoveTests(PathTestCase):
         source = make_source(
             novel, source_folder="site", cover_file="cover.jpg",
             cover_min_file="cover.min.webp", overview_picture_file="overview.jpg",
-        )
-        audiobook = Audiobook.objects.create(novel=novel, source=source, cover_file="audio/cover.jpg")
-        chapter = Chapter.objects.create(novel_from_source=source, chapter_id=1, url="http://x/1", title="C1")
-        part = AudiobookPart.objects.create(audiobook=audiobook, index=1, chapter_start=1, chapter_end=1)
-        AudiobookChapter.objects.create(
-            part=part, chapter=chapter, file_in_source="audio/part-001/g1/00001.ogg",
-            duration_s=1, size_bytes=1, sha256="0" * 64,
         )
         stored_before = NovelFromSource.objects.values().get(pk=source.pk)
 
@@ -97,13 +61,6 @@ class RenameAndMoveTests(PathTestCase):
         self.assertEqual(renamed.cover_path, os.path.join(folder, "cover.jpg"))
         self.assertEqual(renamed.cover_min_path, os.path.join(folder, "cover.min.webp"))
         self.assertEqual(renamed.overview_picture_path, os.path.join(folder, "overview.jpg"))
-        self.assertEqual(
-            Audiobook.objects.get(pk=audiobook.pk).cover_path, os.path.join(folder, "audio", "cover.jpg"),
-        )
-        self.assertEqual(
-            AudiobookChapter.objects.get(chapter=chapter).file_path,
-            os.path.join(folder, "audio", "part-001", "g1", "00001.ogg"),
-        )
         # Only the novel folder changed: the source row itself is untouched.
         self.assertEqual(NovelFromSource.objects.values().get(pk=source.pk), stored_before)
 

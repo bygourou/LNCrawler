@@ -32,14 +32,14 @@ class SerializerProfileTests(TestCase):
             "id", "slug", "avg_rating", "rating_count", "total_views",
             "weekly_views", "suggested_source", "languages", "is_adult",
             "is_bookmarked", "comment_count", "reading_history", "reading_source",
-            "is_dmca", "created_at", "has_audiobook",
+            "is_dmca", "created_at",
         ],
         "detail": [
             "id", "slug", "sources",
             "avg_rating", "rating_count", "user_rating", "total_views",
             "weekly_views", "suggested_source", "is_adult", "is_bookmarked",
             "comment_count", "reading_history", "reading_source", "similar_novels",
-            "reading_lists", "is_dmca", "audiobooks",
+            "reading_lists", "is_dmca",
         ],
         "library": [
             "id", "slug", "is_adult", "is_dmca", "is_bookmarked",
@@ -120,14 +120,14 @@ class SerializerProfileTests(TestCase):
             ChapterSerializer: {
                 "card": [
                     "id", "chapter_id", "number", "title", "display_title", "url", "volume",
-                    "volume_title", "has_content", "has_audio",
+                    "volume_title", "has_content",
                 ],
                 "content": [
                     "id", "chapter_id", "number", "title", "display_title", "url", "novel_title",
                     "novel_id", "novel_slug", "source_id", "source_name", "source_slug", "language",
                     "body", "prev_chapter", "next_chapter", "next_chapter_number",
                     "prev_chapter_id", "next_chapter_id", "images_path",
-                    "source_overview_image_url", "audio_url", "audio_duration_s",
+                    "source_overview_image_url",
                     "comment_count", "top_comment",
                 ],
                 "unavailable": [

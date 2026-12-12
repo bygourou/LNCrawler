@@ -642,7 +642,7 @@ class DownloaderService:
 
         The supervisor's claim returns ``query`` as the payload of every job
         that is not a download, so a verify job carries its JSON payload in
-        ``query`` (the field epub/m4b keys ride in, too).
+        ``query`` (the field epub keys ride in, too).
         """
         if isinstance(payload, dict):
             return dict(payload)
@@ -776,14 +776,19 @@ class DownloaderService:
             from .epub_service import run_epub_job
 
             run_epub_job(job_id, payload)
-        elif job_type == Job.JOB_TYPE_M4B:
-            from .audiobook_m4b import run_m4b_job
-
-            run_m4b_job(job_id, payload)
         elif job_type == Job.JOB_TYPE_VERIFY:
             cls._run_verify_process(job_id, payload)
-        else:
+        elif job_type == Job.JOB_TYPE_SEARCH:
             cls._run_search_process(job_id, payload)
+        else:
+            # A stale row of a removed job type is still claimed and dispatched here;
+            # fail it instead of running a search it never asked for.
+            logger.error("Unknown job type %r for job %s; marking it failed", job_type, job_id)
+            try:
+                job = job_lease.load(job_id)
+                job.update_status(Job.STATUS_FAILED, f"Unknown job type: {job_type!r}")
+            except Exception:
+                logger.exception("Could not mark job %s as failed", job_id)
 
     @classmethod
     def get_search_status(cls, job_id):

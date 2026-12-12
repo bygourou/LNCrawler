@@ -31,7 +31,6 @@ import ForumIcon from "@mui/icons-material/Forum"; // Import Forum icon for Chat
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted'; // Import icon for reading lists
 import HomeIcon from '@mui/icons-material/Home';
 import AddIcon from '@mui/icons-material/Add';
-import HeadphonesIcon from '@mui/icons-material/Headphones';
 import { useTheme as useMuiTheme } from "@mui/material/styles";
 import { useTheme } from "@theme/ThemeContext";
 import { useNavigate, useLocation, useMatches, Link as RouterLink } from "react-router-dom";
@@ -112,7 +111,6 @@ const Header = () => {
         }
         if (location.pathname.startsWith("/reading-lists")) return "/reading-lists";
         if (location.pathname.startsWith("/chat")) return "/chat";
-        if (location.pathname.startsWith("/audiobooks")) return "/audiobooks";
         if (location.pathname.startsWith("/novels/search")) return "/novels/search";
         if (location.pathname.startsWith("/novels")) return "/";
         if (location.pathname === "/") return "/";
@@ -121,7 +119,6 @@ const Header = () => {
 
     const navItems = [
         { to: "/", label: t('header.home'), icon: <HomeIcon /> },
-        { to: "/audiobooks", label: t('audiobooks.title'), icon: <HeadphonesIcon /> },
         ...(isAuthenticated
             ? [
                   { to: "/library", label: t('header.library'), icon: <LibraryBooksIcon /> },
@@ -485,12 +482,6 @@ const Header = () => {
                                         <ForumIcon fontSize="small" />
                                     </ListItemIcon>
                                     <ListItemText primary={t('header.chat')} />
-                                </MenuItem>
-                                <MenuItem component={RouterLink} to="/audiobooks" onClick={handleMenuClose}>
-                                    <ListItemIcon>
-                                        <HeadphonesIcon fontSize="small" />
-                                    </ListItemIcon>
-                                    <ListItemText primary={t('audiobooks.title')} />
                                 </MenuItem>
                                 <MenuItem component={RouterLink} to="/novels/search" onClick={handleMenuClose}>
                                     <ListItemIcon>

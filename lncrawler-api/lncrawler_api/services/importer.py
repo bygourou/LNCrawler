@@ -1122,9 +1122,6 @@ def _repoint_stale(stale, incoming, written):
     chapter this import wrote — updated **and** new ones: under key matching, a new
     chapter really can take a stale row's position.
 
-    The audiobook relations are **not** repointed: ``AudiobookChapter.chapter`` is
-    one-to-one, so pointing it at another chapter would collide with a row that already holds
-    it, and audiobooks are frozen and being removed, so their loss here is accepted.
     """
     # Every stale row's position is claimed by an incoming chapter (that is how
     # ``_match_rows`` defines stale), and ``written`` holds a row for every incoming

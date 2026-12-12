@@ -33,8 +33,6 @@ What moves and what is lost, for one deleted source x onto its sibling y:
   the second vote cannot exist on y), and y's counters are recounted;
 * the novel's denormalized ``comment_count`` is recounted once the lost comments are gone;
 * ``refresh_chapter_stats`` recomputes y's stats after the move;
-* **audiobooks** of x are deleted with it (``Audiobook.source``'s CASCADE; their files live in
-  the source folder, which goes to the trash with the source);
 * x's **views** (``WeeklySourceView``, ``total_views``) are its own and cascade with it: what a
   reader attached to the source is user data, and a view count is not that. (``dedupe_source``, which
   folds a duplicate *into* a copy, does carry them, because there the same chapters stay up.);

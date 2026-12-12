@@ -22,7 +22,6 @@ import OverviewReviewsSection from '@components/common/reviews/OverviewReviewsSe
 import NovelRecommendation from '@components/common/NovelRecommendation';
 import { getNovelSourceLink, getSourceLink } from '@utils/Misc';
 import { introBannerSx } from './introBanner';
-import HomeAudiobooksSection from '@components/audiobooks/HomeAudiobooksSection';
 import { useLanguage } from '@context/LanguageContext';
 import { useAuth } from '@context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -210,8 +209,6 @@ const HomePage: React.FC = () => {
           </Grid>
         )}
       </Box>
-
-      {!loading && <HomeAudiobooksSection audiobooks={homeData?.audiobooks} />}
 
       {/* Ranking Section with Tabs */}
       <Box sx={{ mb: 6 }}>

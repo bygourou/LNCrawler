@@ -5,22 +5,18 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction
-from django.db.models import Case, CharField, Count, F, IntegerField, Max, OuterRef, Q, Subquery, Value, When
-from django.db.models.functions import Cast
+from django.db.models import Case, Count, F, IntegerField, Max, OuterRef, Q, Subquery, When
 
 import math
 import uuid
 
 from ..languages import parse_languages
-from ..models.audiobook_models import ListeningProgress
 from ..models.users_models import LibraryFolder, NovelBookmark, ReaderSettingsSlot, ReadingHistory
 from ..models.novels_models import Novel, NovelRating, NovelSimilarity
 from ..models.sources_models import NovelFromSource
-from ..serializers.audiobook_serializers import audiobook_card
 from ..serializers.novels_serializers import NovelSerializer
 from ..serializers.reading_history_serializers import ReadingHistorySerializer
 from ..serializers.users_serializers import ReaderSettingsWriteSerializer, UserSerializer, reader_settings_slot_data
-from ..services.audiobook_public import annotate_public_totals, visible_audiobooks
 from ..services.reading_history import set_reading_position
 from ..utils import resolve_novel_slug
 from ..utils.crawler_path import ensure_crawler_on_path
@@ -434,79 +430,30 @@ def get_novel_recommendations(
     
     return recommendations
 
-HISTORY_KINDS = ('all', 'read', 'listen')
-
-
-def _history_rows(user, kind):
-    """The viewer's reading and listening entries as ``kind``, ``key`` (the row's id), ``ref`` (its novel or
-    audiobook id) and ``at``, newest first. ``all`` is the union of both kinds, one row per entry."""
-    read = (
-        exclude_adult(ReadingHistory.objects.filter(user=user), user, 'novel__')
-        .annotate(
-            kind=Value('read', output_field=CharField()), key=Cast('pk', CharField()),
-            ref=Cast('novel_id', CharField()), at=F('last_read_at'),
-        )
-        .values('kind', 'key', 'ref', 'at')
-    )
-    listen = (
-        ListeningProgress.objects.filter(
-            user=user, audiobook__in=visible_audiobooks(user).prefetch_related(None).values('pk'),
-        )
-        .annotate(
-            kind=Value('listen', output_field=CharField()), key=Cast('pk', CharField()),
-            ref=Cast('audiobook_id', CharField()), at=F('updated_at'),
-        )
-        .values('kind', 'key', 'ref', 'at')
-    )
-    if kind == 'read':
-        return read.order_by('-at', 'kind', 'key')
-    if kind == 'listen':
-        return listen.order_by('-at', 'kind', 'key')
-    return read.union(listen).order_by('-at', 'kind', 'key')
+def _history_rows(user):
+    """The viewer's reading entries, newest first."""
+    return exclude_adult(
+        ReadingHistory.objects.filter(user=user), user, 'novel__'
+    ).order_by('-last_read_at', 'pk')
 
 
 def _history_items(request, rows):
-    """The page's entries in their kind's shape, loaded with one query per kind (plus the audiobooks' totals).
-    A read item is the novel card with ``kind`` and ``at``; a listen item is ``{kind, id, at, audiobook}``."""
+    """The page's entries as novel cards with ``kind`` and ``at``, loaded in one query."""
     user = request.user
-    read_rows = [row for row in rows if row['kind'] == 'read']
-    listen_rows = [row for row in rows if row['kind'] == 'listen']
     novels = {
         str(novel.pk): novel
         for novel in novel_queryset(
-            Novel.objects.filter(pk__in=[row['ref'] for row in read_rows]),
+            Novel.objects.filter(pk__in=[row.novel_id for row in rows]),
             user,
-        )
-    }
-    progress = {
-        str(item.pk): item
-        for item in ListeningProgress.objects.filter(pk__in=[row['key'] for row in listen_rows])
-        .select_related('chapter')
-    }
-    audiobooks = {
-        str(audiobook.pk): audiobook
-        for audiobook in annotate_public_totals(
-            visible_audiobooks(user).filter(pk__in=[row['ref'] for row in listen_rows]),
         )
     }
     items = []
     for row in rows:
-        at = row['at'].isoformat()
-        if row['kind'] == 'read':
-            novel = novels.get(row['ref'])
-            if novel is not None:
-                items.append({
-                    **NovelSerializer(novel, context={'request': request}).data, 'kind': 'read', 'at': at,
-                })
-            continue
-        entry = progress.get(row['key'])
-        audiobook = audiobooks.get(row['ref'])
-        if entry is not None and audiobook is not None:
+        novel = novels.get(str(row.novel_id))
+        if novel is not None:
             items.append({
-                'kind': 'listen',
-                'id': entry.pk,
-                'at': at,
-                'audiobook': audiobook_card(audiobook, entry),
+                **NovelSerializer(novel, context={'request': request}).data,
+                'kind': 'read', 'at': row.last_read_at.isoformat(),
             })
     return items
 
@@ -515,14 +462,10 @@ def _history_items(request, rows):
 @permission_classes([IsAuthenticated])
 def list_reading_history(request):
     """
-    The authenticated user's history, newest first. ``?kind=`` is all (default), read or listen. A read item is a
-    novel card with ``kind`` and ``at`` (last read). A listen item is ``{kind, id, at, audiobook}``, the listening
-    position of a visible audiobook (``at`` is its last update). ``all`` merges both by date.
+    The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+    An item is a novel card with ``kind`` and ``at`` (last read).
     """
-    kind = request.GET.get('kind', 'all')
-    if kind not in HISTORY_KINDS:
-        kind = 'all'
-    paginator, page = paginate(request, _history_rows(request.user, kind), 20, 50)
+    paginator, page = paginate(request, _history_rows(request.user), 20, 50)
     return Response({
         'count': paginator.count,
         'total_pages': paginator.num_pages,
@@ -541,18 +484,6 @@ def delete_reading_history(request, history_id):
         id=history_id, user=request.user,
     )
 
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_listening_history(request, progress_id):
-    """
-    Delete a listening entry (the listening position of an audiobook) of the authenticated user.
-    """
-    return _delete_owned(
-        ListeningProgress, "listening entry removed", "Listening history entry not found",
-        id=progress_id, user=request.user,
-    )
-
-
 def _finite_number(value):
     """``value`` as a finite float, or None when it is not a number. Booleans are not numbers here."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -569,7 +500,7 @@ def _finite_number(value):
 def save_reading_position(request, novel_slug, source_slug, chapter_number):
     """
     Save where the authenticated user is in a chapter: ``{"progress": 0 to 1}``, 0 the top and 1 the end.
-    Unlike the listening progress, this can move back, so a reader may return to an earlier chapter.
+    This can move back, so a reader may return to an earlier chapter.
     A chapter without content is 409.
     """
     data = request.data if isinstance(request.data, dict) else {}

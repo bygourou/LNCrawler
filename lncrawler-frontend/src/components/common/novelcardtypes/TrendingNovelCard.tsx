@@ -153,7 +153,6 @@ const TrendingNovelCard: React.FC<TrendingNovelCardProps> = ({
             alt={getNovelDisplayTitle(novel)}
             novelId={novel.id}
             isAdult={novel.is_adult}
-            hasAudiobook={novel.has_audiobook}
             priority={priority}
             sx={{ width: '100%', aspectRatio: '2/3', display: 'block' }}
           />

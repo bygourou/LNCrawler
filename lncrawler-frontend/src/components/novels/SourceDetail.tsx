@@ -44,7 +44,6 @@ import DetailRow from './sourceDetail/DetailRow';
 import GenreList from './sourceDetail/GenreList';
 import ReadingListsPanel from './sourceDetail/ReadingListsPanel';
 import SourceDetailSkeleton from './sourceDetail/SourceDetailSkeleton';
-import SourceAudiobookBanner from '@components/audiobooks/SourceAudiobookBanner';
 import SourceCover from './sourceDetail/SourceCover';
 import SourceTitleBar from './sourceDetail/SourceTitleBar';
 import SourceHeroDetails from './sourceDetail/SourceHeroDetails';
@@ -271,7 +270,6 @@ const SourceDetail = () => {
                   preparingKey={preparingKey}
                   startDownload={startDownload}
                 />
-                {full?.audiobook && <SourceAudiobookBanner audiobook={full.audiobook} isAdult={full.audiobook.is_adult} />}
               </Grid>
             </Grid>
           </Box>

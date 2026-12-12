@@ -307,7 +307,7 @@ def get_chapter(source_absolute_path: str, chapter_number: int = None, body_path
     library. A loose file that does not parse falls back to the member, as the
     whole-source read does. None when the chapter is absent or unreadable.
 
-    A caller that only has a position (an audiobook, the v2 import's ``has_content``
+    A caller that only has a position (the v2 import's ``has_content``
     resolution) passes ``chapter_number`` and gets the legacy position-named file.
     """
     if body_path is None:

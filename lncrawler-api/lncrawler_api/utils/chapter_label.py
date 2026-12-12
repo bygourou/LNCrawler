@@ -1,6 +1,6 @@
 """
 How a chapter is named for readers: `Chapter.display_title` and every payload that
-shows a chapter (API, epub, audiobooks, SEO, admin) go through this module.
+shows a chapter (API, epub, SEO, admin) go through this module.
 
 - the source's own title when it already carries a chapter number, whether or
   not it is ours ("Chapter 12 - The Fool", "CH 5.5 - The Fool", "第十二章 愚者"),

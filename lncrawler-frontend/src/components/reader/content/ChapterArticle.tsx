@@ -37,7 +37,6 @@ interface ChapterArticleProps {
   onListen: () => void;
   onOpenSettings: () => void;
   onOpenChapterList: () => void;
-  onNarrate: () => void;
   onPrevious: () => void;
   onNext: () => void;
   // All comments on the chapter, the posted ones included
@@ -47,8 +46,6 @@ interface ChapterArticleProps {
   // Infinite mode: opens the comments of a section on the page, which may not be the route's chapter
   onOpenCommentsFor: (chapter: IChapterContent, opts?: { compose?: boolean }) => void;
   ttsOpen: boolean;
-  // Height of the audiobook mini bar, kept clear of the end of the chapter
-  barHeight: number;
   // Width in px kept clear at the start edge, so the text is not covered by the chapter list
   reservedStart: number;
   // Width in px kept clear at the end edge, so the text is not covered by the display panel
@@ -67,7 +64,6 @@ const ChapterArticle = ({
   onListen,
   onOpenSettings,
   onOpenChapterList,
-  onNarrate,
   onPrevious,
   onNext,
   commentCount,
@@ -75,7 +71,6 @@ const ChapterArticle = ({
   onOpenComments,
   onOpenCommentsFor,
   ttsOpen,
-  barHeight,
   reservedStart,
   reservedEnd,
 }: ChapterArticleProps) => {
@@ -193,7 +188,6 @@ const ChapterArticle = ({
                       tapProps={tapProps}
                       onListen={onListen}
                       onOpenSettings={onOpenSettings}
-                      onNarrate={onNarrate}
                     />
 
                     {/* Comments summary of this section: opens its comments. Hidden by the setting, the comments stay in the reader controls */}
@@ -224,7 +218,6 @@ const ChapterArticle = ({
                 tapProps={tapProps}
                 onListen={onListen}
                 onOpenSettings={onOpenSettings}
-                onNarrate={onNarrate}
               />
 
               {/* Comments summary: opens the comments panel */}
@@ -244,8 +237,6 @@ const ChapterArticle = ({
         </Container>
       </Box>
       {ttsOpen && <Box sx={{ height: { xs: TTS_BAR_HEIGHT.mobile, sm: TTS_BAR_HEIGHT.desktop + 16 } }} />}
-      {/* Keeps the end of the chapter clear of the audiobook mini bar */}
-      <Box sx={{ height: barHeight }} />
     </>
   );
 };

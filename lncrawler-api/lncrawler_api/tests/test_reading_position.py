@@ -254,7 +254,7 @@ class ResumeRuleTests(TestCase):
 
 
 class SetReadingPositionTests(TestCase):
-    """The helper behind the reader and the audiobook progress: ``forward_only`` never moves a row back."""
+    """The reading-position helper: ``forward_only`` never moves a row back."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(

@@ -1,4 +1,4 @@
-"""Reading history: where each user is in each novel, shared by the reader and the audiobook progress."""
+"""Reading history: where each user is in each novel."""
 from django.db import transaction
 
 from ..models.users_models import ReadingHistory

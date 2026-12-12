@@ -84,7 +84,6 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   entry('overlayEdgeOffset', 'readerSettingsPages.overlay.edgeOffset', 'overlay', ['overlayEdgeOffset']),
   entry('overlayItems', 'readerSettingsPages.overlay.content', 'overlay', ['overlayItems']),
 
-  entry('ttsPreferAudiobook', 'ttsSettings.whatReads', 'listen', ['ttsPreferAudiobook']),
   entry('ttsRate', 'ttsSettings.speed', 'listen', ['ttsRate']),
   entry('ttsAutoNextChapter', 'ttsSettings.autoNextChapter', 'listen', ['ttsAutoNextChapter']),
   entry('ttsKeepScreenOn', 'ttsSettings.keepScreenOn', 'listen', ['ttsKeepScreenOn']),

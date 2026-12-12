@@ -27,13 +27,6 @@ APP_GROUPS = [
             "ChatMessage", "SourceVote", "Friendship", "ProfilePinnedNovel",
         ],
     ),
-    (
-        "Audiobooks",
-        [
-            "Audiobook", "AudiobookPart", "AudiobookWorker", "ListeningProgress",
-            "AudiobookDailyStat",
-        ],
-    ),
     ("Stats", ["NovelRating", "WeeklySourceView", "NovelSimilarity"]),
 ]
 

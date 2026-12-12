@@ -184,8 +184,6 @@ class NovelSerializer(NovelAggregatesMixin, ProfileFieldsMixin, serializers.Mode
     note = serializers.SerializerMethodField()
     folder = serializers.SerializerMethodField()
     folder_name = serializers.SerializerMethodField()
-    audiobooks = serializers.SerializerMethodField()
-    has_audiobook = serializers.SerializerMethodField()
 
     default_profile = 'card'
     field_profiles = {
@@ -193,13 +191,13 @@ class NovelSerializer(NovelAggregatesMixin, ProfileFieldsMixin, serializers.Mode
             'id', 'slug',
             'avg_rating', 'rating_count', 'total_views', 'weekly_views',
             'suggested_source', 'languages', 'is_adult', 'is_bookmarked', 'comment_count',
-            'reading_history', 'reading_source', 'is_dmca', 'created_at', 'has_audiobook',
+            'reading_history', 'reading_source', 'is_dmca', 'created_at',
         ],
         'detail': [
             'id', 'slug', 'sources',
             'avg_rating', 'rating_count', 'user_rating', 'total_views', 'weekly_views',
             'suggested_source', 'is_adult', 'is_bookmarked', 'comment_count', 'reading_history',
-            'reading_source', 'similar_novels', 'reading_lists', 'is_dmca', 'audiobooks',
+            'reading_source', 'similar_novels', 'reading_lists', 'is_dmca',
         ],
         'library': [
             'id', 'slug', 'is_adult', 'is_dmca', 'is_bookmarked',
@@ -208,7 +206,7 @@ class NovelSerializer(NovelAggregatesMixin, ProfileFieldsMixin, serializers.Mode
         ],
         # Cover thumbnail for reading-list cards (first_item): only what the
         # card renders, so a list page doesn't serialize a full card per list.
-        'preview': ['id', 'suggested_source', 'is_adult', 'has_audiobook'],
+        'preview': ['id', 'suggested_source', 'is_adult'],
     }
 
     class Meta:
@@ -225,21 +223,6 @@ class NovelSerializer(NovelAggregatesMixin, ProfileFieldsMixin, serializers.Mode
 
     def get_is_adult(self, obj):
         return obj.is_adult
-
-    def get_audiobooks(self, obj):
-        """The public audiobooks of the novel: language and total duration, for the detail page."""
-        from ..services.audiobook_public import annotate_public_totals, visible_audiobooks
-
-        user = getattr(self.context.get('request'), 'user', None)
-        audiobooks = annotate_public_totals(visible_audiobooks(user).filter(novel=obj)).order_by('language')
-        return [
-            {'language': audiobook.language, 'duration_s': audiobook.public_duration_s}
-            for audiobook in audiobooks
-        ]
-
-    def get_has_audiobook(self, obj):
-        # Set by novel_queryset for the profiles that render it.
-        return bool(obj.annotated_has_audiobook)
 
     def get_sources(self, obj):
         return NovelSourceSerializer(

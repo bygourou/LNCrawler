@@ -238,7 +238,7 @@ class WritersWithOutdatedPathTests(MergeTestCase):
         self.assertFalse(overview.generate_overview(self.source))
         self.assertFalse(os.path.exists(folder))
 
-    def test_audiobook_upload_folder_is_not_recreated_under_a_missing_source(self):
+    def test_upload_folder_is_not_recreated_under_a_missing_source(self):
         missing = os.path.join(self.tmp, "gone", "site")
         with self.assertRaises(FileNotFoundError):
             make_subfolders(missing, "audio", "part-001", "g1")

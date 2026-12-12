@@ -25,7 +25,7 @@ from ...utils.lncrawler_paths import job_host
 def backfill_job_hosts():
     """Fill ``Job.host`` on queued and running download jobs; returns how many rows changed.
 
-    Only a download job fetches from a site: a search, epub or m4b job stays NULL even
+    Only a download job fetches from a site: a search or epub job stays NULL even
     if an old row carries a ``target_url``. Terminal jobs are history and are left alone, and
     an unparseable target URL gives no host — ``job_host`` returns None rather than an empty
     string, which the claim rule would read as a site of its own.
