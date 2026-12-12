@@ -1,3 +1,5 @@
+from typing import Any
+
 """Fill the chapter stat columns of NovelFromSource from its chapters.
 
 Not atomic, and batched: each batch of sources is its own statement, committed
@@ -53,7 +55,7 @@ FILL_SQL = """
 """
 
 
-def fill_chapter_stats(apps, schema_editor):
+def fill_chapter_stats(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     last_id = 0
     with schema_editor.connection.cursor() as cursor:
         while True:

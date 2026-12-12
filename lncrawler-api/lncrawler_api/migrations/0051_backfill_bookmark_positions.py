@@ -1,7 +1,9 @@
+from typing import Any
+
 from django.db import migrations
 
 
-def backfill_positions(apps, schema_editor):
+def backfill_positions(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     NovelBookmark = apps.get_model('lncrawler_api', 'NovelBookmark')
     user_ids = (
         NovelBookmark.objects.order_by()
@@ -14,7 +16,7 @@ def backfill_positions(apps, schema_editor):
             NovelBookmark.objects.filter(pk=bookmark.pk).update(position=index)
 
 
-def reverse(apps, schema_editor):
+def reverse(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     NovelBookmark = apps.get_model('lncrawler_api', 'NovelBookmark')
     NovelBookmark.objects.update(position=0)
 

@@ -1,3 +1,5 @@
+from typing import Any
+
 """Data step for the per-novel unique source slug.
 
 Renames duplicate ``(novel, source_slug)`` pairs so the unique constraint can be
@@ -13,7 +15,7 @@ constraint. The renamed slugs are harmless to keep.
 from django.db import migrations
 
 
-def rename_duplicate_slugs(apps, schema_editor):
+def rename_duplicate_slugs(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     """Give every duplicate (novel, source_slug) a suffix; the oldest keeps its slug.
 
     The unique constraint below cannot be added while duplicates exist. Models
@@ -21,11 +23,11 @@ def rename_duplicate_slugs(apps, schema_editor):
     """
     NovelFromSource = apps.get_model('lncrawler_api', 'NovelFromSource')
 
-    taken = {}
+    taken: dict[Any, set[str]] = {}
     for novel_id, slug in NovelFromSource.objects.values_list('novel_id', 'source_slug'):
         taken.setdefault(novel_id, set()).add(slug)
 
-    groups = {}
+    groups: dict[tuple[Any, str], list[Any]] = {}
     rows = (
         NovelFromSource.objects.exclude(source_slug='')
         .order_by('created_at', 'pk')

@@ -1,3 +1,5 @@
+from typing import Any
+
 """Copy the old merge, LLM and undo tables into Candidate and LLMCall (plan section 7).
 
 Runs after the 0096 schema. Idempotent: a candidate whose (kind, signature) already
@@ -10,6 +12,7 @@ app code, so the copy keeps working when the app code changes.
 
 import hashlib
 from collections import Counter
+from collections.abc import Callable, Iterable
 
 from django.db import migrations, transaction
 
@@ -26,13 +29,13 @@ TAG_STATUSES = ("pending", "applied", "review", "rejected", "undone", "error")
 SMALL_INT_MAX = 32767
 
 
-def _pk_signature(pks):
+def _pk_signature(pks: Iterable[Any]) -> str:
     # Same value as services/merge_common.sorted_pk_signature.
     return hashlib.sha1(",".join(str(pk) for pk in sorted(pks)).encode()).hexdigest()
 
 
-def _spec(kind, signature, **fields):
-    spec = {
+def _spec(kind: str, signature: str, **fields: Any) -> dict[str, Any]:
+    spec: dict[str, Any] = {
         "kind": kind,
         "signature": signature,
         "target_ids": [],
@@ -51,19 +54,20 @@ def _spec(kind, signature, **fields):
     return spec
 
 
-def _confidence(verdict):
+def _confidence(verdict: Any) -> float | None:
     """None when there is no verdict; 0.0 when the verdict has no usable confidence."""
     if verdict is None:
         return None
     if isinstance(verdict, dict):
         try:
-            return float(verdict.get("confidence"))
+            confidence: Any = verdict.get("confidence")
+            return float(confidence)
         except (TypeError, ValueError):
             pass
     return 0.0
 
 
-def _usable(verdict, *keys):
+def _usable(verdict: Any, *keys: str) -> bool:
     """A verdict that has every key the decision needs. A partial one is kept, not decided on."""
     return isinstance(verdict, dict) and all(key in verdict for key in keys)
 
@@ -74,7 +78,7 @@ AUTHOR_MERGE_RELATIONS = {"bracketed_original", "romanization", "translation", "
 AUTHOR_NO_RELATIONS = {"different", "other_party"}
 
 
-def _with_answer(verdict, answer):
+def _with_answer(verdict: Any, answer: Any) -> Any:
     """The old verdict plus the ``answer`` key the runner and re-decide read.
 
     A verdict that is not a dict (broken JSON) is kept as is: it cannot be decided
@@ -85,13 +89,13 @@ def _with_answer(verdict, answer):
     return {**verdict, "answer": answer}
 
 
-def _novel_answer(verdict):
+def _novel_answer(verdict: Any) -> str | None:
     if not isinstance(verdict, dict) or "same" not in verdict:
         return None
     return "yes" if verdict.get("same") is True else "no"
 
 
-def _author_answer(verdict):
+def _author_answer(verdict: Any) -> str | None:
     relation = verdict.get("relation") if isinstance(verdict, dict) else None
     if relation in AUTHOR_MERGE_RELATIONS:
         return "yes"
@@ -100,14 +104,14 @@ def _author_answer(verdict):
     return "unsure" if relation else None
 
 
-def _tag_answer(verdict):
+def _tag_answer(verdict: Any) -> str | None:
     sets = verdict.get("sets") if isinstance(verdict, dict) else None
     if not isinstance(sets, list):
         return None
     return "yes" if sets else "no"
 
 
-def _set_confidence(response):
+def _set_confidence(response: Any) -> float | None:
     """Lowest confidence of the proposed sets. No set: None (the implicit "no merge")."""
     if response is None:
         return None
@@ -119,14 +123,14 @@ def _set_confidence(response):
     return min((_confidence(item) or 0.0) for item in sets)
 
 
-def _same_status(old, allowed, kind, stats):
+def _same_status(old: Any, allowed: Iterable[str], kind: str, stats: Counter[str]) -> str:
     if old in allowed:
-        return old
+        return str(old)
     stats[f"{kind}: unknown status {old!r} -> pending"] += 1
     return "pending"
 
 
-def _drop_if_gone(spec, gone, stats):
+def _drop_if_gone(spec: dict[str, Any], gone: bool, stats: Counter[str]) -> dict[str, Any]:
     """Flag an open row whose target is gone as dropped: it is not copied."""
     if gone and spec["status"] in OPEN_STATUSES:
         stats[f"{spec['kind']}: dropped: target gone"] += 1
@@ -134,7 +138,7 @@ def _drop_if_gone(spec, gone, stats):
     return spec
 
 
-def _novel_status(row, verdict, stats):
+def _novel_status(row: Any, verdict: Any, stats: Counter[str]) -> tuple[str, str, Any]:
     """(status, decided_by, decided_at) of an old MergeCandidate."""
     if row.status == "pending":
         if row.llm_checked_at is None:
@@ -155,7 +159,7 @@ def _novel_status(row, verdict, stats):
     return "pending", "", None
 
 
-def _convert_novel(row, stats):
+def _convert_novel(row: Any, stats: Counter[str]) -> dict[str, Any]:
     a = row.novel_a_id if row.novel_a_id is not None else row.novel_a_id_snapshot
     b = row.novel_b_id if row.novel_b_id is not None else row.novel_b_id_snapshot
     if a is None or b is None:
@@ -182,7 +186,7 @@ def _convert_novel(row, stats):
     return _drop_if_gone(spec, row.novel_a_id is None or row.novel_b_id is None, stats)
 
 
-def _convert_author(row, known, stats):
+def _convert_author(row: Any, known: dict[str, Any], stats: Counter[str]) -> dict[str, Any]:
     status = _same_status(row.status, AUTHOR_STATUSES, KIND_AUTHOR, stats)
     response = row.llm_response
     if status in ("applied", "rejected") and response:
@@ -212,7 +216,7 @@ def _convert_author(row, known, stats):
     return _drop_if_gone(spec, any(pk not in known["authors"] for pk in ids), stats)
 
 
-def _convert_tag(row, known, stats):
+def _convert_tag(row: Any, known: dict[str, Any], stats: Counter[str]) -> dict[str, Any]:
     response = row.llm_response
     if row.status == "no_merge":
         status, decided_by = "rejected", ("llm" if response else "system")
@@ -251,7 +255,7 @@ FALLBACK_NOVEL_STATUSES = {
 }
 
 
-def _fallback(kind, row, stats):
+def _fallback(kind: str, row: Any, stats: Counter[str]) -> dict[str, Any]:
     """The row raised while converting: pending again, or closed when a novel is gone.
 
     An open row whose novel is gone is dropped, not copied (§12); a decided one is kept as history.
@@ -278,11 +282,14 @@ def _fallback(kind, row, stats):
     return _spec(kind, row.signature)
 
 
-def _iso(value):
-    return value.isoformat() if value is not None else None
+def _iso(value: Any) -> str | None:
+    if value is None:
+        return None
+    result: str = value.isoformat()
+    return result
 
 
-def _author_entry(merge):
+def _author_entry(merge: Any) -> dict[str, Any]:
     entry = {
         "type": "author_merge",
         "legacy_id": merge.pk,
@@ -302,7 +309,7 @@ def _author_entry(merge):
     return entry
 
 
-def _tag_entry(merge):
+def _tag_entry(merge: Any) -> dict[str, Any]:
     entry = {
         "type": "tag_rename" if merge.kind == "rename" else "tag_merge",
         "legacy_id": merge.pk,
@@ -327,7 +334,7 @@ def _tag_entry(merge):
     return entry
 
 
-def _write(stats, label, make):
+def _write(stats: Counter[str], label: str, make: Callable[..., Any]) -> Any:
     """Run ``make()`` in a savepoint: a row that fails is counted and skipped, the migration goes on."""
     try:
         with transaction.atomic():
@@ -337,7 +344,7 @@ def _write(stats, label, make):
         return None
 
 
-def _note_undone(state, pk, undone_at):
+def _note_undone(state: dict[Any, tuple[bool, Any]], pk: Any, undone_at: Any) -> None:
     """Track, per candidate, whether every journal row is undone and the latest undo time."""
     all_done, latest = state.get(pk, (True, None))
     if undone_at is None:
@@ -347,8 +354,19 @@ def _note_undone(state, pk, undone_at):
     state[pk] = (all_done, latest)
 
 
-def _fold_journal(Candidate, kind, mapped_sig, manual_sig, manual, legacy_id, entry, undone_at,
-                  pk_by_key, undone, stats):
+def _fold_journal(
+    Candidate: Any,
+    kind: str,
+    mapped_sig: Any,
+    manual_sig: str,
+    manual: dict[str, Any],
+    legacy_id: Any,
+    entry: dict[str, Any],
+    undone_at: Any,
+    pk_by_key: dict[Any, Any],
+    undone: dict[Any, Any],
+    stats: Counter[str],
+) -> Any:
     pk = pk_by_key.get((kind, mapped_sig))
     if pk is not None:
         cand = Candidate.objects.get(pk=pk)
@@ -369,19 +387,20 @@ def _fold_journal(Candidate, kind, mapped_sig, manual_sig, manual, legacy_id, en
     return cand.pk
 
 
-def _journal_entry(build, merge, entry_type, stats):
+def _journal_entry(build: Callable[[Any], Any], merge: Any, entry_type: str, stats: Counter[str]) -> dict[str, Any]:
     try:
-        return build(merge)
+        entry_result: dict[str, Any] = build(merge)
+        return entry_result
     except Exception:
         stats[f"{entry_type} journal: unexpected error -> undoable false"] += 1
         return {"type": entry_type, "legacy_id": merge.pk, "undoable": False}
 
 
-def _copy_journals(apps, pk_by_key, sig_by_old, stats):
+def _copy_journals(apps: Any, pk_by_key: dict[Any, Any], sig_by_old: dict[Any, Any], stats: Counter[str]) -> None:
     AuthorMerge = apps.get_model("lncrawler_api", "AuthorMerge")
     TagMerge = apps.get_model("lncrawler_api", "TagMerge")
     Candidate = apps.get_model("lncrawler_api", "Candidate")
-    undone = {}
+    undone: dict[Any, Any] = {}
 
     for merge in AuthorMerge.objects.order_by("created_at", "pk"):
         entry = _journal_entry(_author_entry, merge, "author_merge", stats)
@@ -416,7 +435,7 @@ def _copy_journals(apps, pk_by_key, sig_by_old, stats):
             Candidate.objects.filter(pk=pk, undone_at__isnull=True).update(undone_at=latest)
 
 
-def _copy_no_merges(apps, stats):
+def _copy_no_merges(apps: Any, stats: Counter[str]) -> None:
     TagNoMerge = apps.get_model("lncrawler_api", "TagNoMerge")
     Candidate = apps.get_model("lncrawler_api", "Candidate")
     Tag = apps.get_model("lncrawler_api", "Tag")
@@ -444,7 +463,7 @@ def _copy_no_merges(apps, stats):
         ))
 
 
-def _mapped_ids(task, target_ids, pk_by_key, sig_by_old):
+def _mapped_ids(task: str, target_ids: Any, pk_by_key: dict[Any, Any], sig_by_old: dict[Any, Any]) -> list[Any]:
     """New candidate pks for the old targets of one LLM request (unmapped targets are dropped)."""
     ids = []
     for old in target_ids or []:
@@ -454,7 +473,7 @@ def _mapped_ids(task, target_ids, pk_by_key, sig_by_old):
     return ids
 
 
-def _copy_llm(apps, pk_by_key, sig_by_old, stats):
+def _copy_llm(apps: Any, pk_by_key: dict[Any, Any], sig_by_old: dict[Any, Any], stats: Counter[str]) -> None:
     LLMCall = apps.get_model("lncrawler_api", "LLMCall")
     LLMRequest = apps.get_model("lncrawler_api", "LLMRequest")
     LLMUsage = apps.get_model("lncrawler_api", "LLMUsage")
@@ -466,7 +485,7 @@ def _copy_llm(apps, pk_by_key, sig_by_old, stats):
             "pk", "created_at", "kind", "provider", "tokens"
         )
     }
-    calls_of = {}  # candidate pk -> the LLM call pks that covered it
+    calls_of: dict[Any, set[Any]] = {}  # candidate pk -> the LLM call pks that covered it
 
     # Budget: LLMUsage is the one row per provider reply that carries the tokens.
     for usage in LLMUsage.objects.order_by("created_at", "pk"):
@@ -521,8 +540,8 @@ def _copy_llm(apps, pk_by_key, sig_by_old, stats):
             stats["candidate: answered by several LLM calls, llm_call left empty"] += 1
 
 
-def copy_candidates(apps, schema_editor):
-    stats = Counter()
+def copy_candidates(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
+    stats: Counter[str] = Counter()
     Candidate = apps.get_model("lncrawler_api", "Candidate")
     MergeCandidate = apps.get_model("lncrawler_api", "MergeCandidate")
     AuthorMergeCandidate = apps.get_model("lncrawler_api", "AuthorMergeCandidate")
@@ -534,7 +553,7 @@ def copy_candidates(apps, schema_editor):
         "authors": set(Author.objects.values_list("pk", flat=True)),
         "tags": set(Tag.objects.values_list("pk", flat=True)),
     }
-    sources = [
+    sources: list[tuple[str, Any, Callable[[Any], dict[str, Any]]]] = [
         (KIND_NOVEL, MergeCandidate.objects.order_by("created_at", "pk"),
          lambda row: _convert_novel(row, stats)),
         (KIND_AUTHOR, AuthorMergeCandidate.objects.order_by("created_at", "pk"),
@@ -545,8 +564,8 @@ def copy_candidates(apps, schema_editor):
 
     # One spec per (kind, signature), the most decided one. sig_by_old maps every old row
     # (dropped ones too) to its signature, for the journals and the LLM history.
-    best = {}
-    sig_by_old = {}
+    best: dict[tuple[str, str], dict[str, Any]] = {}
+    sig_by_old: dict[tuple[str, str], str] = {}
     for kind, queryset, convert in sources:
         for row in queryset:
             try:

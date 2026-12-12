@@ -1,3 +1,5 @@
+from typing import Any
+
 """Backfill ``Author.normalized`` for authors created before the field existed.
 
 The key logic is copied here on purpose: a migration must not import app code
@@ -11,12 +13,12 @@ BATCH_SIZE = 1000
 _EDGE_CHARS = " !\"#$%&'*+,-./:;=?@\\^_`|~·・。，、；：！？…“”‘’—–"
 
 
-def _normalize(name):
+def _normalize(name: str | None) -> str:
     text = " ".join(unicodedata.normalize("NFKC", name or "").casefold().split())
     return text.strip(_EDGE_CHARS)[:255]
 
 
-def backfill_normalized(apps, schema_editor):
+def backfill_normalized(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     Author = apps.get_model("lncrawler_api", "Author")
 
     last_pk = 0

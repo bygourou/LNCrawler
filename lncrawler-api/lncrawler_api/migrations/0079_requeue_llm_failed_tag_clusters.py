@@ -1,3 +1,5 @@
+from typing import Any
+
 """Send tag clusters that errored on a bad LLM reply back to pending.
 
 Before the tag judge requeued failed batches, a truncated or unusable reply
@@ -14,7 +16,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 
-def requeue_llm_failed_clusters(apps, schema_editor):
+def requeue_llm_failed_clusters(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     TagCluster = apps.get_model("lncrawler_api", "TagCluster")
     TagCluster.objects.filter(
         Q(error__contains="LLM content") | Q(error__contains="no 'groups' list"),

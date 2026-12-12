@@ -1,7 +1,9 @@
+from typing import Any
+
 from django.db import migrations
 
 
-def delete_task_row(apps, schema_editor):
+def delete_task_row(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     ScheduledTask = apps.get_model('lncrawler_api', 'ScheduledTask')
     ScheduledTask.objects.filter(name='update_popular_sources').delete()
 

@@ -1,10 +1,12 @@
+from typing import Any
+
 import uuid
 from django.conf import settings
 from django.db import migrations, models
 import django.db.models.deletion
 
 
-def migrate_board_comments_to_chat(apps, schema_editor):
+def migrate_board_comments_to_chat(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     Comment = apps.get_model('lncrawler_api', 'Comment')
     ChatMessage = apps.get_model('lncrawler_api', 'ChatMessage')
 

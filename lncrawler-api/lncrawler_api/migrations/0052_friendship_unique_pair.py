@@ -1,10 +1,12 @@
+from typing import Any
+
 from django.db import migrations, models
 from django.db.models.functions import Least, Greatest
 
 
-def dedupe_friendships(apps, schema_editor):
+def dedupe_friendships(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     Friendship = apps.get_model('lncrawler_api', 'Friendship')
-    seen = {}
+    seen: dict[Any, Any] = {}
     # Prefer keeping an accepted row; otherwise the oldest, so the survivor is
     # deterministic. created_at is auto_now_add, so ordering by it is stable.
     rows = Friendship.objects.order_by('created_at')

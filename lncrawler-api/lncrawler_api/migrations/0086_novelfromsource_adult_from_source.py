@@ -1,3 +1,5 @@
+from typing import Any
+
 import json
 import os
 
@@ -5,7 +7,7 @@ from django.conf import settings
 from django.db import migrations, models
 
 
-def restore_own_flag(apps, schema_editor):
+def restore_own_flag(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     """Fill adult_from_source from each source's meta.json (the crawler's value)
     and re-derive is_adult = own flag OR an R18 tag.
 

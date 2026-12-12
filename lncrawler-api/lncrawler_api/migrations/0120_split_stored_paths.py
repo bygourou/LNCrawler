@@ -1,3 +1,5 @@
+from typing import Any
+
 """Split the stored paths into names relative to their parent. No folder on disk is touched.
 
 - Novel.novel_path: an empty value is filled from the parent folder of the first source that has a
@@ -26,6 +28,7 @@ import logging
 import os
 import re
 from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator
 
 from django.conf import settings
 from django.db import migrations
@@ -41,12 +44,12 @@ class PathSplitError(Exception):
     """A novel_path that is not a single folder name; nothing was written."""
 
 
-def _key(name):
+def _key(name: str) -> str:
     """Comparison key for a folder name: NTFS ignores case."""
     return name.casefold()
 
 
-def _relative(path, root):
+def _relative(path: str | None, root: str) -> str | None:
     """``path`` as a '/'-separated path relative to ``root``. '' when empty, None when unusable."""
     if not path:
         return ''
@@ -62,7 +65,7 @@ def _relative(path, root):
     return '/'.join(parts)
 
 
-def _inside(path, folder):
+def _inside(path: str | None, folder: str | None) -> str | None:
     """``path`` relative to ``folder`` (both relative, names compared case-insensitively), or None."""
     if not path or not folder:
         return None
@@ -74,7 +77,7 @@ def _inside(path, folder):
     return '/'.join(parts[count:])
 
 
-def _file_in_source(value, root, source_rel, label, pk, novel_path, done):
+def _file_in_source(value: Any, root: str, source_rel: str | None, label: str, pk: Any, novel_path: Any, done: Counter[str]) -> str | None:
     """``value`` relative to the source folder ``source_rel``. None (logged, counted) when it is not inside it."""
     if not value:
         return None
@@ -86,7 +89,7 @@ def _file_in_source(value, root, source_rel, label, pk, novel_path, done):
     return inside
 
 
-def _rank(row):
+def _rank(row: tuple[Any, ...]) -> tuple[Any, ...]:
     """Ranking key of a (source_id, novel_id, language, upvotes, downvotes, chapters, title) row.
 
     Copied from 0117 (set_canonical_sources): English first, then net votes, upvotes, chapters, title.
@@ -96,9 +99,9 @@ def _rank(row):
     return (tier, -(upvotes - downvotes), -upvotes, -chapters, title)
 
 
-def _update(model, objects, fields):
+def _update(model: Any, objects: Iterable[Any], fields: list[str]) -> None:
     """bulk_update the objects of an iterable, BATCH_SIZE at a time."""
-    batch = []
+    batch: list[Any] = []
     for obj in objects:
         batch.append(obj)
         if len(batch) >= BATCH_SIZE:
@@ -108,7 +111,7 @@ def _update(model, objects, fields):
         model.objects.bulk_update(batch, fields, batch_size=BATCH_SIZE)
 
 
-def _delete(model, pks):
+def _delete(model: Any, pks: Iterable[Any]) -> None:
     """Delete the rows with these pks (cascading), BATCH_SIZE at a time."""
     pks = sorted(pks)
     for start in range(0, len(pks), BATCH_SIZE):
@@ -118,18 +121,18 @@ def _delete(model, pks):
 class _Plan:
     """Everything the migration writes, computed before anything is written."""
 
-    def __init__(self):
-        self.novels = {}           # novel pk -> new novel_path (only the changed ones)
-        self.delete_novels = set()
-        self.delete_sources = set()
-        self.canonical = {}        # novel pk -> new canonical_source pk
-        self.sources = {}          # source pk -> {field: value}
-        self.audiobooks = {}       # audiobook pk -> cover_file
-        self.chapters = {}         # chapter pk -> file_in_source
-        self.parts = {}            # part pk -> uploads
+    def __init__(self) -> None:
+        self.novels: dict[Any, str] = {}  # novel pk -> new novel_path (only the changed ones)
+        self.delete_novels: set[Any] = set()
+        self.delete_sources: set[Any] = set()
+        self.canonical: dict[Any, Any] = {}  # novel pk -> new canonical_source pk
+        self.sources: dict[Any, dict[str, Any]] = {}  # source pk -> {field: value}
+        self.audiobooks: dict[Any, str] = {}  # audiobook pk -> cover_file
+        self.chapters: dict[Any, str] = {}  # chapter pk -> file_in_source
+        self.parts: dict[Any, Any] = {}  # part pk -> uploads
 
 
-def _novel_folder(novel_id, slug, raw, rels, root, done, problems):
+def _novel_folder(novel_id: Any, slug: str, raw: Any, rels: Iterable[Any], root: str, done: Counter[str], problems: list[Any]) -> str | None:
     """The novel folder as a single relative name, or None when it is not one (a problem is recorded)."""
     if raw:
         folder = _relative(raw, root)
@@ -146,13 +149,13 @@ def _novel_folder(novel_id, slug, raw, rels, root, done, problems):
     return folder
 
 
-def _plan(models, root, done, problems):
+def _plan(models: dict[str, Any], root: str, done: Counter[str], problems: list[Any]) -> _Plan:
     Novel = models['Novel']
     NovelFromSource = models['NovelFromSource']
     plan = _Plan()
 
     canonical_of = dict(Novel.objects.values_list('pk', 'canonical_source_id'))
-    rows = defaultdict(list)
+    rows: dict[Any, list[Any]] = defaultdict(list)
     for pk, novel_id, source_path, cover, cover_min, overview, language, upvotes, downvotes, chapters, title in (
         NovelFromSource.objects.order_by('pk')
         .values_list('pk', 'novel_id', 'source_path', 'cover_path', 'cover_min_path', 'overview_picture_path',
@@ -163,7 +166,7 @@ def _plan(models, root, done, problems):
         rows[novel_id].append((pk, source_path, _relative(source_path, root), cover, cover_min, overview, rank_row))
 
     # Per source pk: (source folder the source's files are relative to, or None, stored novel_path).
-    audio_base = {}
+    audio_base: dict[Any, tuple[Any, Any]] = {}
 
     for novel_id, slug, raw in Novel.objects.order_by('pk').values_list('pk', 'slug', 'novel_path'):
         entries = rows.get(novel_id, [])
@@ -238,7 +241,7 @@ def _plan(models, root, done, problems):
     return plan
 
 
-def _split_audio(models, root, audio_base, plan, done):
+def _split_audio(models: dict[str, Any], root: str, audio_base: dict[Any, Any], plan: _Plan, done: Counter[str]) -> None:
     Audiobook = models['Audiobook']
     AudiobookChapter = models['AudiobookChapter']
     AudiobookPart = models['AudiobookPart']
@@ -267,7 +270,7 @@ def _split_audio(models, root, audio_base, plan, done):
         if not uploads or source_id in plan.delete_sources:
             continue
         source_rel, novel_path = audio_base.get(source_id, (None, None))
-        new_uploads = {}
+        new_uploads: dict[Any, Any] = {}
         for key, upload in uploads.items():
             if not isinstance(upload, dict):
                 logger.warning("Migration 0120 dropped audiobook part pk=%s upload %s: not an object", pk, key)
@@ -284,7 +287,7 @@ def _split_audio(models, root, audio_base, plan, done):
         plan.parts[pk] = new_uploads
 
 
-def _write(models, plan):
+def _write(models: dict[str, Any], plan: _Plan) -> None:
     Novel = models['Novel']
     NovelFromSource = models['NovelFromSource']
     _update(Novel, (Novel(pk=pk, novel_path=value) for pk, value in plan.novels.items()), ['novel_path'])
@@ -302,15 +305,15 @@ def _write(models, plan):
             ['canonical_source'])
 
 
-def split_paths(apps, schema_editor):
+def split_paths(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     root = settings.LNCRAWL_OUTPUT_PATH
     models = {
         name: apps.get_model('lncrawler_api', name)
         for name in ('Novel', 'NovelFromSource', 'Audiobook', 'AudiobookChapter', 'AudiobookPart')
     }
 
-    done = Counter()
-    problems = []
+    done: Counter[str] = Counter()
+    problems: list[Any] = []
     plan = _plan(models, root, done, problems)
 
     if problems:
@@ -329,18 +332,18 @@ def split_paths(apps, schema_editor):
     logger.info("Migration 0120 path split: %s", dict(done))
 
 
-def _join(*parts):
+def _join(*parts: Any) -> str | None:
     return os.path.join(*parts) if all(parts) else None
 
 
-def join_paths(apps, schema_editor):
+def join_paths(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     """Rebuild the full stored paths from the new fields, for a reverse migration. Deleted rows are not restored."""
     NovelFromSource = apps.get_model('lncrawler_api', 'NovelFromSource')
     Audiobook = apps.get_model('lncrawler_api', 'Audiobook')
     AudiobookChapter = apps.get_model('lncrawler_api', 'AudiobookChapter')
     AudiobookPart = apps.get_model('lncrawler_api', 'AudiobookPart')
 
-    def sources():
+    def sources() -> Iterator[Any]:
         rows = NovelFromSource.objects.values_list(
             'pk', 'novel__novel_path', 'source_folder', 'cover_file', 'cover_min_file', 'overview_picture_file',
         ).iterator(chunk_size=5000)
@@ -354,12 +357,12 @@ def join_paths(apps, schema_editor):
                 overview_picture_path=_join(source_path, overview),
             )
 
-    def audiobooks():
+    def audiobooks() -> Iterator[Any]:
         rows = Audiobook.objects.values_list('pk', 'cover_file', 'source__source_folder', 'source__novel__novel_path').iterator(chunk_size=2000)
         for pk, cover, folder, novel_path in rows:
             yield Audiobook(pk=pk, cover_path=_join(_join(novel_path, folder), cover) or '')
 
-    def chapters():
+    def chapters() -> Iterator[Any]:
         rows = (
             AudiobookChapter.objects.values_list(
                 'pk', 'file_in_source', 'part__audiobook__source__source_folder', 'part__audiobook__source__novel__novel_path',
@@ -368,7 +371,7 @@ def join_paths(apps, schema_editor):
         for pk, file_in_source, folder, novel_path in rows:
             yield AudiobookChapter(pk=pk, file_path=_join(_join(novel_path, folder), file_in_source) or '')
 
-    def parts():
+    def parts() -> Iterator[Any]:
         rows = AudiobookPart.objects.order_by('pk').values_list(
             'pk', 'uploads', 'audiobook__source__source_folder', 'audiobook__source__novel__novel_path',
         ).iterator(chunk_size=2000)
@@ -376,7 +379,7 @@ def join_paths(apps, schema_editor):
             if not uploads:
                 continue
             source_rel = _join(novel_path, folder)
-            new_uploads = {}
+            new_uploads: dict[Any, Any] = {}
             for key, upload in uploads.items():
                 entry = {name: value for name, value in upload.items() if name != 'file_in_source'}
                 entry['file_path'] = _join(source_rel, upload.get('file_in_source')) or ''

@@ -7,6 +7,7 @@ import now does. Novels without a source go first, with their user data (the
 cascade); reversing is a no-op, so the deleted rows are not restored.
 """
 import logging
+from typing import Any
 from itertools import groupby
 from operator import itemgetter
 
@@ -18,14 +19,14 @@ BATCH_SIZE = 1000
 SHOWN_PKS = 50
 
 
-def _rank(row):
+def _rank(row: tuple[Any, ...]) -> tuple[Any, ...]:
     """Ranking key of a (source_id, novel_id, language, upvotes, downvotes, chapters, title) row."""
     _, _, language, upvotes, downvotes, chapters, title = row
     tier = 0 if language == 'en' else 1
     return (tier, -(upvotes - downvotes), -upvotes, -chapters, title)
 
 
-def set_canonical_sources(apps, schema_editor):
+def set_canonical_sources(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     Novel = apps.get_model('lncrawler_api', 'Novel')
     NovelFromSource = apps.get_model('lncrawler_api', 'NovelFromSource')
 

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any, cast
 
 from django.conf import settings
@@ -15,7 +16,7 @@ SOCIAL_LINK_KEYS = ("mal", "anilist", "novelupdates", "discord", "x", "website")
 
 
 def absolute_media_url(
-    url: str | None, context: dict[str, Any] | None = None
+    url: str | None, context: Mapping[str, Any] | None = None
 ) -> str | None:
     """Turn a stored MEDIA path into an absolute URL for API responses."""
     if not url or url.startswith("http"):

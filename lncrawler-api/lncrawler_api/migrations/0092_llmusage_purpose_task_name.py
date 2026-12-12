@@ -1,16 +1,18 @@
+from typing import Any
+
 """LLMUsage.purpose now stores the LLMTask name; map the old purpose values onto it."""
 from django.db import migrations, models
 
 RENAMES = {"novel": "novel_merge", "tag": "tag_merge"}
 
 
-def forwards(apps, schema_editor):
+def forwards(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     LLMUsage = apps.get_model("lncrawler_api", "LLMUsage")
     for old, new in RENAMES.items():
         LLMUsage.objects.filter(purpose=old).update(purpose=new)
 
 
-def backwards(apps, schema_editor):
+def backwards(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     LLMUsage = apps.get_model("lncrawler_api", "LLMUsage")
     for old, new in RENAMES.items():
         LLMUsage.objects.filter(purpose=new).update(purpose=old)

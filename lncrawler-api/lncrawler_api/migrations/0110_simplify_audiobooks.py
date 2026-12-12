@@ -1,10 +1,12 @@
+from typing import Any
+
 """Drop the audiobook publish, feature, cast and approval flags. A book is public when it is not retired and has a
 listenable part, and first_published_at is set from the first completed part where it is missing."""
 from django.db import migrations
 from django.db.models import Min, OuterRef, Subquery
 
 
-def fill_first_published_at(apps, schema_editor):
+def fill_first_published_at(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     Audiobook = apps.get_model('lncrawler_api', 'Audiobook')
     AudiobookPart = apps.get_model('lncrawler_api', 'AudiobookPart')
     first_done = (

@@ -1,8 +1,10 @@
 import django.db.models.deletion
+from typing import Any
+
 from django.db import migrations, models
 
 
-def _preferred_source_id(NovelFromSource, novel_id):
+def _preferred_source_id(NovelFromSource: Any, novel_id: Any) -> Any:
     """
     Mirror of the serializer's get_prefered_source: highest (upvotes - downvotes),
     then upvotes, then title. Returns the source id to attach the novel's
@@ -16,7 +18,7 @@ def _preferred_source_id(NovelFromSource, novel_id):
     return max(sources, key=lambda s: (s.upvotes - s.downvotes, s.upvotes)).id
 
 
-def migrate_views_to_sources(apps, schema_editor):
+def migrate_views_to_sources(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     NovelViewCount = apps.get_model("lncrawler_api", "NovelViewCount")
     WeeklyNovelView = apps.get_model("lncrawler_api", "WeeklyNovelView")
     NovelFromSource = apps.get_model("lncrawler_api", "NovelFromSource")
@@ -34,7 +36,7 @@ def migrate_views_to_sources(apps, schema_editor):
     # Weekly/day buckets are re-pointed from the novel to the same preferred
     # source. Buckets for one novel collapse onto a single source, so identical
     # (source, granularity, day) rows are summed.
-    buckets = {}
+    buckets: dict[tuple[Any, str, Any], int] = {}
     for bucket in WeeklyNovelView.objects.all():
         source_id = _preferred_source_id(NovelFromSource, bucket.novel_id)
         if source_id is None:
@@ -56,7 +58,7 @@ def migrate_views_to_sources(apps, schema_editor):
     )
 
 
-def noop(apps, schema_editor):
+def noop(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     pass
 
 

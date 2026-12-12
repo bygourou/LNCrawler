@@ -1,3 +1,5 @@
+from typing import Any
+
 """Remove the "Disclaimer" paragraphs that wuxiaworld.site synopses carry, from the synopses already stored."""
 import re
 
@@ -8,12 +10,12 @@ DISCLAIMER_PARAGRAPH = re.compile(
 )
 
 
-def strip_disclaimers(synopsis):
+def strip_disclaimers(synopsis: str) -> str:
     """The synopsis without its disclaimer paragraphs."""
     return DISCLAIMER_PARAGRAPH.sub('', synopsis).strip()
 
 
-def forwards(apps, schema_editor):
+def forwards(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     NovelFromSource = apps.get_model('lncrawler_api', 'NovelFromSource')
     rows = NovelFromSource.objects.filter(synopsis__icontains='Disclaimer')
     for source in rows.iterator():

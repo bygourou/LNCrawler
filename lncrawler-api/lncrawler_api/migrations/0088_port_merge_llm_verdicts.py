@@ -1,9 +1,11 @@
+from typing import Any
+
 from django.db import migrations
 
 BATCH_SIZE = 500
 
 
-def port_verdicts(apps, schema_editor):
+def port_verdicts(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     """Turn judged merge candidates into done LLMRequest rows of the novel_merge task.
 
     The usage ledger (LLMUsage) already has these calls, so no rows are added there.
@@ -36,7 +38,7 @@ def port_verdicts(apps, schema_editor):
         _flush(LLMRequest, batch)
 
 
-def _flush(LLMRequest, batch):
+def _flush(LLMRequest: Any, batch: list[Any]) -> None:
     created = LLMRequest.objects.bulk_create(batch, batch_size=BATCH_SIZE)
     # created_at is auto_now_add, so set it after the insert to the time of the verdict.
     for req in created:
@@ -44,7 +46,7 @@ def _flush(LLMRequest, batch):
     LLMRequest.objects.bulk_update(created, ["created_at"], batch_size=BATCH_SIZE)
 
 
-def unport_verdicts(apps, schema_editor):
+def unport_verdicts(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     LLMRequest = apps.get_model("lncrawler_api", "LLMRequest")
     LLMRequest.objects.filter(task="novel_merge").delete()
 

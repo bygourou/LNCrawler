@@ -1,7 +1,9 @@
+from typing import Any
+
 from django.db import migrations, models
 
 
-def clear_weekly_views(apps, schema_editor):
+def clear_weekly_views(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     # Per-week buckets cannot be mapped cleanly onto per-day buckets, so the
     # old rolling-window counts are dropped. Total all-time views are unaffected.
     WeeklyNovelView = apps.get_model("lncrawler_api", "WeeklyNovelView")

@@ -1,3 +1,5 @@
+from typing import Any
+
 """Backfill ``Tag.normalized``/``TagAlias.normalized`` and collapse duplicate tags.
 
 Tags that share a comparison key (case, accent, plural or punctuation variants
@@ -19,7 +21,7 @@ from django.db.models import Count
 _NON_ALNUM_RE = re.compile(r"[\W_]+")
 
 
-def _singular(word):
+def _singular(word: str) -> str:
     if len(word) <= 3 or not word.isalpha():
         return word
     if word.endswith("ies") and len(word) > 4:
@@ -31,7 +33,7 @@ def _singular(word):
     return word
 
 
-def _normalize(name):
+def _normalize(name: str | None) -> str:
     name = name or ""
     decomposed = unicodedata.normalize("NFKD", name)
     stripped = "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
@@ -41,7 +43,7 @@ def _normalize(name):
     return key[:100]
 
 
-def backfill_and_collapse(apps, schema_editor):
+def backfill_and_collapse(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     Tag = apps.get_model("lncrawler_api", "Tag")
     TagAlias = apps.get_model("lncrawler_api", "TagAlias")
     Through = apps.get_model("lncrawler_api", "NovelFromSource").tags.through

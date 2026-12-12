@@ -9,6 +9,7 @@ Rows are grouped by label and updated in bulk, in chunks.
 """
 import re
 import unicodedata
+from typing import Any
 
 from django.db import migrations
 
@@ -25,16 +26,16 @@ _SPELLINGS = {
 _LABELS = {"wn": "Web Novel", "ln": "Light Novel", "raw": "Raw"}
 
 
-def _fold(value):
+def _fold(value: str | None) -> str:
     decomposed = unicodedata.normalize("NFKD", value or "")
     return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
-def _words(value):
+def _words(value: str) -> str:
     return " ".join(_NON_WORD_RE.sub(" ", value).split())
 
 
-def _markers(title):
+def _markers(title: str) -> set[str]:
     folded = _fold(title)
     candidates = [_words(part) for part in _BRACKET_CONTENT_RE.findall(folded)]
     tail = _words(_PAREN_RE.sub(" ", folded))
@@ -46,18 +47,18 @@ def _markers(title):
     return found
 
 
-def _label(title):
+def _label(title: str) -> str:
     markers = _markers(title)
     if len(markers) == 1:
         return _LABELS[next(iter(markers))]
     return ""
 
 
-def backfill_edition_from_title(apps, schema_editor):
+def backfill_edition_from_title(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     NovelFromSource = apps.get_model('lncrawler_api', 'NovelFromSource')
 
     rows = list(NovelFromSource.objects.values_list('pk', 'title'))
-    pks_by_label = {}
+    pks_by_label: dict[str, list[Any]] = {}
     for pk, title in rows:
         label = _label(title or '')
         if label:
