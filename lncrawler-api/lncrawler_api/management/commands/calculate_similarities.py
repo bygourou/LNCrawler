@@ -1,10 +1,12 @@
 from collections import defaultdict
+from typing import Any
+from uuid import UUID
 
 import numpy as np
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from scipy import sparse
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import TfidfVectorizer  # type: ignore[import-untyped]  # sklearn ships no stubs or py.typed marker
 
 from ...models import (
     Author,
@@ -32,7 +34,7 @@ CHUNK_SIZE = 64
 BATCH_SIZE = 2000
 
 
-def _identity(tokens):
+def _identity(tokens: list[str]) -> list[str]:
     """Analyzer for pre-tokenized documents: the token list is used as is."""
     return tokens
 
@@ -40,7 +42,7 @@ def _identity(tokens):
 class Command(BaseCommand):
     help = "Calculate similarity scores between novels"
 
-    def handle(self, *args, **kwargs) -> None:
+    def handle(self, *args: str, **kwargs: Any) -> None:
         self.stdout.write("Starting similarity calculation...")
         self.calculate_similarities(
             TEXT_WEIGHT, TAG_WEIGHT, BOOKMARK_WEIGHT, CHUNK_SIZE, BATCH_SIZE
@@ -48,7 +50,12 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Successfully calculated similarities"))
 
     def calculate_similarities(
-        self, text_weight, tag_weight, bookmark_weight, chunk_size, batch_size
+        self,
+        text_weight: float,
+        tag_weight: float,
+        bookmark_weight: float,
+        chunk_size: int,
+        batch_size: int,
     ) -> None:
         novel_rows = list(
             Novel.objects.order_by("id").values_list("id", "canonical_source__title")
@@ -97,7 +104,9 @@ class Command(BaseCommand):
             batch_size,
         )
 
-    def gather_novel_metadata(self, novel_ids, title_by_id):
+    def gather_novel_metadata(
+        self, novel_ids: list[UUID], title_by_id: dict[UUID, str | None]
+    ) -> tuple[list[str], list[list[str]]]:
         """
         Build one text blob and one token list per novel in a constant number of queries.
 
@@ -105,7 +114,7 @@ class Command(BaseCommand):
         one query per novel (the old N+1).  Tags are keyed on their normalized
         form so that spelling variants share a token.
         """
-        tags_by_novel = defaultdict(list)
+        tags_by_novel: defaultdict[UUID, list[str]] = defaultdict(list)
         for novel_id, normalized in (
             Tag.objects.filter(novels__isnull=False)
             .values_list("novels__novel_id", "normalized")
@@ -114,7 +123,7 @@ class Command(BaseCommand):
         ):
             tags_by_novel[novel_id].append(normalized)
 
-        authors_by_novel = defaultdict(list)
+        authors_by_novel: defaultdict[UUID, list[str]] = defaultdict(list)
         for novel_id, name in (
             Author.objects.filter(novels__isnull=False)
             .values_list("novels__novel_id", "name")
@@ -123,15 +132,15 @@ class Command(BaseCommand):
         ):
             authors_by_novel[novel_id].append(name)
 
-        synopses_by_novel = defaultdict(list)
+        synopses_by_novel: defaultdict[UUID, list[str]] = defaultdict(list)
         for novel_id, synopsis in NovelFromSource.objects.values_list(
             "novel_id", "synopsis"
         ).iterator():
             if synopsis:
                 synopses_by_novel[novel_id].append(synopsis)
 
-        texts = []
-        meta_tokens = []
+        texts: list[str] = []
+        meta_tokens: list[list[str]] = []
         for novel_id in novel_ids:
             title = title_by_id[novel_id] or ""
             synopses = " ".join(synopses_by_novel.get(novel_id, ()))
@@ -145,7 +154,7 @@ class Command(BaseCommand):
             )
         return texts, meta_tokens
 
-    def build_bookmark_matrix(self, novel_ids):
+    def build_bookmark_matrix(self, novel_ids: list[UUID]) -> tuple[Any, Any]:
         """
         Sparse binary novels x users matrix.  Jaccard between novels is derived
         from A @ A.T plus per-row user counts.
@@ -156,7 +165,7 @@ class Command(BaseCommand):
         bookmarks.  Only the user-index map is kept whole (O(users)).
         """
         index_of = {novel_id: i for i, novel_id in enumerate(novel_ids)}
-        user_index = {}
+        user_index: dict[int, int] = {}
 
         # First pass: assign a dense column to every user that has a bookmark on
         # a known novel.  Fixed width is what lets the blocks be vstacked.
@@ -170,9 +179,9 @@ class Command(BaseCommand):
             return None, None
 
         user_count = len(user_index)
-        blocks = []
-        rows = []
-        cols = []
+        blocks: list[Any] = []
+        rows: list[int] = []
+        cols: list[int] = []
 
         def flush() -> None:
             if not rows:
@@ -210,16 +219,16 @@ class Command(BaseCommand):
 
     def combined_block(
         self,
-        tfidf_matrix,
-        meta_matrix,
-        bookmark_matrix,
-        bookmark_counts,
-        start,
-        end,
-        text_weight,
-        tag_weight,
-        bookmark_weight,
-    ):
+        tfidf_matrix: Any,
+        meta_matrix: Any,
+        bookmark_matrix: Any,
+        bookmark_counts: Any,
+        start: int,
+        end: int,
+        text_weight: float,
+        tag_weight: float,
+        bookmark_weight: float,
+    ) -> Any:
         """
         Dense (chunk x N) weighted similarity block for [start, end).
 
@@ -255,23 +264,23 @@ class Command(BaseCommand):
     @transaction.atomic
     def save_similarities(
         self,
-        novel_ids,
-        tfidf_matrix,
-        meta_matrix,
-        bookmark_matrix,
-        bookmark_counts,
-        text_weight,
-        tag_weight,
-        bookmark_weight,
-        chunk_size,
-        batch_size,
+        novel_ids: list[UUID],
+        tfidf_matrix: Any,
+        meta_matrix: Any,
+        bookmark_matrix: Any,
+        bookmark_counts: Any,
+        text_weight: float,
+        tag_weight: float,
+        bookmark_weight: float,
+        chunk_size: int,
+        batch_size: int,
     ) -> None:
         NovelSimilarity.objects.all().delete()
 
         novel_count = len(novel_ids)
         top_k = min(TOP_K, max(0, novel_count - 1))
 
-        buffer = []
+        buffer: list[NovelSimilarity] = []
         processed = 0
         for start in range(0, novel_count, chunk_size):
             end = min(start + chunk_size, novel_count)

@@ -19,9 +19,11 @@ by a rejected or undone candidate (``candidate_blocks``) are never proposed agai
 """
 
 from collections import defaultdict
+from typing import Any
+from uuid import UUID
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 from django.db import connection, transaction
 from django.utils import timezone
 
@@ -66,11 +68,11 @@ CHAPTER_MATCH_RATIO = 0.9
 PHASH_MIN_BITS = 12
 
 
-def normalize_url(value):
+def normalize_url(value: str | None) -> str:
     return (value or "").strip().rstrip("/").casefold()
 
 
-def combo_certainty(signals):
+def combo_certainty(signals: dict[str, float]) -> float:
     """Noisy-OR over the matched signals, then penalties -> 0..1 certainty.
 
     Penalties are skipped when the pair shares a definitive identity signal
@@ -93,7 +95,7 @@ def combo_certainty(signals):
 class Command(BaseCommand):
     help = "Find probable duplicate novels and queue novel_merge candidates."
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--review-low",
             type=float,
@@ -116,17 +118,19 @@ class Command(BaseCommand):
             "--limit", type=int, default=0, help="Only consider N novels (0 = all)."
         )
 
-    def handle(self, *args, **options) -> None:
-        self.review_low = options["review_low"]
+    def handle(self, *args: str, **options: Any) -> None:
+        self.review_low: float = options["review_low"]
         if self.review_low is None:
             self.review_low = settings.MERGE_REVIEW_LOW
-        self.max_block_size = options["max_block_size"] or settings.MERGE_MAX_BLOCK_SIZE
-        self.placeholder_min = settings.MERGE_PLACEHOLDER_MIN_NOVELS
-        self.phash_max_distance = settings.MERGE_PHASH_MAX_DISTANCE
+        self.max_block_size: int = (
+            options["max_block_size"] or settings.MERGE_MAX_BLOCK_SIZE
+        )
+        self.placeholder_min: int = settings.MERGE_PLACEHOLDER_MIN_NOVELS
+        self.phash_max_distance: int = settings.MERGE_PHASH_MAX_DISTANCE
         trigram_min = options["trigram_min"]
         if trigram_min is None:
             trigram_min = settings.MERGE_TRIGRAM_MIN
-        self.trigram_min = trigram_min
+        self.trigram_min: float = trigram_min
         limit = options["limit"]
 
         data = self._load(limit)
@@ -149,22 +153,22 @@ class Command(BaseCommand):
         )
 
     # ------------------------------------------------------------------ load
-    def _load(self, limit):
+    def _load(self, limit: int) -> dict[str, Any]:
         novel_ids = list(Novel.objects.values_list("id", flat=True))
         if limit:
             novel_ids = novel_ids[:limit]
         allowed = set(novel_ids)
 
-        titles = defaultdict(set)
+        titles: defaultdict[UUID, set[str]] = defaultdict(set)
         # Raw (unfolded) titles keep the sequel numbers that the folded ones
         # drop; they feed the sequel penalty only.
-        raw_titles = defaultdict(set)
-        alts = defaultdict(set)
-        authors = defaultdict(set)
-        nus = defaultdict(set)
-        urls = defaultdict(set)
-        phashes = defaultdict(set)
-        paths = {}
+        raw_titles: defaultdict[UUID, set[str]] = defaultdict(set)
+        alts: defaultdict[UUID, set[str]] = defaultdict(set)
+        authors: defaultdict[UUID, set[str]] = defaultdict(set)
+        nus: defaultdict[UUID, set[str]] = defaultdict(set)
+        urls: defaultdict[UUID, set[str]] = defaultdict(set)
+        phashes: defaultdict[UUID, set[str]] = defaultdict(set)
+        paths: dict[UUID, str] = {}
 
         # Novel names come from their sources' titles, collected below.
         for novel_id, novel_path in Novel.objects.filter(pk__in=allowed).values_list(
@@ -194,7 +198,7 @@ class Command(BaseCommand):
 
         # One aggregate for every novel instead of a COUNT per novel. A novel's
         # length is its longest source: the others are often partial copies.
-        chapters = defaultdict(int)
+        chapters: defaultdict[UUID, int] = defaultdict(int)
         totals = NovelFromSource.objects.filter(novel_id__in=allowed).values_list(
             "novel_id", "chapters_count"
         )
@@ -216,10 +220,12 @@ class Command(BaseCommand):
         }
 
     # ---------------------------------------------------------------- block
-    def _block_pairs(self, data):
+    def _block_pairs(
+        self, data: dict[str, Any]
+    ) -> defaultdict[tuple[UUID, UUID], dict[str, float]]:
         blocks = data["blocks"]
 
-        def add(kind, key, novel_id) -> None:
+        def add(kind: str, key: str, novel_id: UUID) -> None:
             if key:
                 blocks[(kind, key)].add(novel_id)
 
@@ -241,7 +247,9 @@ class Command(BaseCommand):
         for nid, path in data["paths"].items():
             add("path", path, nid)
 
-        pair_signals = defaultdict(dict)
+        pair_signals: defaultdict[tuple[UUID, UUID], dict[str, float]] = defaultdict(
+            dict
+        )
         for (kind, _key), ids in blocks.items():
             ids = list(ids)
             if kind in ("title", "alt", "author") and len(ids) > self.max_block_size:
@@ -253,10 +261,14 @@ class Command(BaseCommand):
         self._phash_pairs(data, pair_signals)
         return pair_signals
 
-    def _phash_pairs(self, data, pair_signals) -> None:
+    def _phash_pairs(
+        self,
+        data: dict[str, Any],
+        pair_signals: defaultdict[tuple[UUID, UUID], dict[str, float]],
+    ) -> None:
         # Cover dHashes are compared by Hamming distance, so a re-encoded or
         # resized copy of the same cover still matches.
-        hash_novels = defaultdict(set)
+        hash_novels: defaultdict[int, set[UUID]] = defaultdict(set)
         for nid, values in data["phashes"].items():
             for key in values:
                 try:
@@ -267,7 +279,7 @@ class Command(BaseCommand):
         # 8 bands of 8 bits: two hashes up to 7 bits apart leave at least one
         # band untouched (pigeonhole), so they share a bucket and every pair
         # within the max distance (capped at 7) is found.
-        buckets = defaultdict(set)
+        buckets: defaultdict[tuple[int, int], set[int]] = defaultdict(set)
         for value in hash_novels:
             if not PHASH_MIN_BITS <= value.bit_count() <= 64 - PHASH_MIN_BITS:
                 continue
@@ -276,7 +288,7 @@ class Command(BaseCommand):
 
         # A pair sharing several bands is compared once per band: cheaper than
         # remembering every compared pair.
-        near = defaultdict(dict)
+        near: defaultdict[int, dict[int, int]] = defaultdict(dict)
         for members in buckets.values():
             members = list(members)
             for i in range(len(members)):
@@ -289,7 +301,7 @@ class Command(BaseCommand):
 
         # A site's default cover re-encoded slightly is still a placeholder, so
         # the count covers the exact hash and every hash within the max distance.
-        self.placeholder_hashes = set()
+        self.placeholder_hashes: set[int] = set()
         for value, ids in hash_novels.items():
             around = set(ids)
             for other in near.get(value, {}):
@@ -300,7 +312,7 @@ class Command(BaseCommand):
             if not PHASH_MIN_BITS <= value.bit_count() <= 64 - PHASH_MIN_BITS:
                 self.placeholder_hashes.add(value)
 
-        def add_phash(a_id, b_id, score) -> None:
+        def add_phash(a_id: UUID, b_id: UUID, score: float) -> None:
             if a_id == b_id:
                 return
             pair = ordered_pair(a_id, b_id)
@@ -311,12 +323,12 @@ class Command(BaseCommand):
         for value, ids in hash_novels.items():
             if value in self.placeholder_hashes:
                 continue
-            ids = list(ids)
-            for i in range(len(ids)):
-                for j in range(i + 1, len(ids)):
-                    add_phash(ids[i], ids[j], 1.0)
+            id_list = list(ids)
+            for i in range(len(id_list)):
+                for j in range(i + 1, len(id_list)):
+                    add_phash(id_list[i], id_list[j], 1.0)
             # Blocks are kept for the stdout count only; pairs come from above.
-            for nid in ids:
+            for nid in id_list:
                 data["blocks"][("phash", format(value, "016x"))].add(nid)
 
         # A near cover is weighted by its distance, then by the phash weight. Even
@@ -335,7 +347,12 @@ class Command(BaseCommand):
                     for b_id in hash_novels[other]:
                         add_phash(a_id, b_id, score)
 
-    def _trigram_pairs(self, data, pair_signals, allowed) -> None:
+    def _trigram_pairs(
+        self,
+        data: dict[str, Any],
+        pair_signals: defaultdict[tuple[UUID, UUID], dict[str, float]],
+        allowed: set[UUID],
+    ) -> None:
         # Titles are already normalized in Python (brackets, punctuation and case
         # dropped), so they go into a temp table with its own trigram index rather
         # than the raw title column they replaced. Every source and alternative title is
@@ -406,7 +423,11 @@ class Command(BaseCommand):
                 pair_signals[pair].get(signal, 0.0), float(sim)
             )
 
-    def _add_novel_similarity(self, pair_signals, allowed) -> None:
+    def _add_novel_similarity(
+        self,
+        pair_signals: defaultdict[tuple[UUID, UUID], dict[str, float]],
+        allowed: set[UUID],
+    ) -> None:
         qs = NovelSimilarity.objects.filter(
             from_novel_id__in=allowed, to_novel_id__in=allowed
         ).values_list("from_novel_id", "to_novel_id", "similarity")
@@ -418,7 +439,11 @@ class Command(BaseCommand):
                 pair_signals[pair].get("text", 0.0), float(similarity)
             )
 
-    def _add_discriminants(self, pair_signals, data) -> None:
+    def _add_discriminants(
+        self,
+        pair_signals: defaultdict[tuple[UUID, UUID], dict[str, float]],
+        data: dict[str, Any],
+    ) -> None:
         """Add the chapter-length match and the penalty signals to every pair.
 
         Penalties are written into ``signals`` rather than only applied, so the
@@ -445,7 +470,11 @@ class Command(BaseCommand):
                 signals["sequel_mismatch"] = 1.0
 
     # ---------------------------------------------------------------- store
-    def _store(self, pair_signals, allowed):
+    def _store(
+        self,
+        pair_signals: defaultdict[tuple[UUID, UUID], dict[str, float]],
+        allowed: set[UUID],
+    ) -> dict[str, Any]:
         stats = {"candidates": 0, "stale": 0, "blocked": 0, "gone": 0}
         blocked = blocked_pairs(Candidate.KIND_NOVEL_MERGE)
 
@@ -476,9 +505,9 @@ class Command(BaseCommand):
             )
         }
 
-        to_create = []
-        to_update = []
-        kept = set()
+        to_create: list[Candidate] = []
+        to_update: list[Candidate] = []
+        kept: set[Any] = set()
         now = timezone.now()
         for (a_id, b_id), signals in pair_signals.items():
             certainty = combo_certainty(signals)
