@@ -14,8 +14,10 @@ counters it finds, so one crawl counts once.
 
 import logging
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any, TypedDict, cast
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from django.db import transaction
 from django.utils import timezone
@@ -67,15 +69,34 @@ _NOT_A_SITE_FAILURE = (
 )
 
 
-def pause_delay(failures):
+class _JobHealthRow(TypedDict):
+    attempt: int
+    job_type: str
+    status: str
+    error_message: str | None
+    target_url: str | None
+    host: str | None
+    novel_id: UUID | None
+    output_slug: str | None
+    selected_novel: dict[str, Any] | None
+
+
+def pause_delay(failures: int) -> timedelta:
     """How long to pause a site after ``failures`` consecutive failures (0 before 3)."""
     if failures < PAUSE_FROM_FAILURES:
         return timedelta(0)
     exponent = min(failures - PAUSE_FROM_FAILURES, PAUSE_MAX_EXPONENT)
-    return min(PAUSE_BASE * (2**exponent), PAUSE_CAP)
+    return cast(timedelta, min(PAUSE_BASE * (2**exponent), PAUSE_CAP))
 
 
-def is_dead(now, *, kind, failures, failing_since, last_success_at) -> bool:
+def is_dead(
+    now: datetime,
+    *,
+    kind: str,
+    failures: int,
+    failing_since: datetime | None,
+    last_success_at: datetime | None,
+) -> bool:
     """The dead rule: a name that stopped resolving for a week, or 30 days of nothing."""
     if (
         kind == "dns"
@@ -90,12 +111,12 @@ def is_dead(now, *, kind, failures, failing_since, last_success_at) -> bool:
     return False
 
 
-def record_success(source):
+def record_success(source: ExternalSource) -> ExternalSource:
     """A finished import: reset the failure state and revive a dead site."""
     now = timezone.now()
     with transaction.atomic():
         row = ExternalSource.objects.select_for_update().get(pk=source.pk)
-        fields = {
+        fields: dict[str, Any] = {
             "last_success_at": now,
             "consecutive_failures": 0,
             "failing_since": None,
@@ -109,7 +130,9 @@ def record_success(source):
         return row
 
 
-def record_failure(source, kind, *, already_counted=False):
+def record_failure(
+    source: ExternalSource, kind: str, *, already_counted: bool = False
+) -> ExternalSource:
     """One failed crawl: the counter, the kind, the pause and possibly death.
 
     ``already_counted`` is for the anomaly guard, whose own writer has already
@@ -138,7 +161,7 @@ def record_failure(source, kind, *, already_counted=False):
             failing_since = row.failing_since or now
             last_kind = kind
 
-        fields = {
+        fields: dict[str, Any] = {
             "consecutive_failures": failures,
             "failing_since": failing_since,
             "last_failure_kind": last_kind,
@@ -160,7 +183,9 @@ def record_failure(source, kind, *, already_counted=False):
         return row
 
 
-def classify_failure(message, selected_novel=None):
+def classify_failure(
+    message: str | None, selected_novel: dict[str, Any] | None = None
+) -> tuple[str, bool]:
     """``(kind, already_counted)`` for a failed job's error message."""
     message = message or ""
     if ANOMALY_MARKER in message:
@@ -176,12 +201,12 @@ def classify_failure(message, selected_novel=None):
     return "other", False
 
 
-def _is_site_failure(message) -> bool:
+def _is_site_failure(message: str | None) -> bool:
     message = message or ""
     return not any(marker in message for marker in _NOT_A_SITE_FAILURE)
 
 
-def external_source_for(job):
+def external_source_for(job: _JobHealthRow) -> ExternalSource | None:
     """The ``ExternalSource`` of the job's ``NovelFromSource``, or None.
 
     The job knows the URL it was asked to crawl (``target_url``) and, once a crawl has
@@ -227,15 +252,19 @@ def external_source_for(job):
 
     host = job["host"] or ""
     if host:
-        row = ExternalSource.objects.filter(source_name=host).first()
-        if row is None:
-            row = ExternalSource.objects.filter(key=normalize_source_name(host)).first()
-        if row is not None:
-            return row
+        ext_row = ExternalSource.objects.filter(source_name=host).first()
+        if ext_row is None:
+            ext_row = ExternalSource.objects.filter(
+                key=normalize_source_name(host)
+            ).first()
+        if ext_row is not None:
+            return ext_row
     return None
 
 
-def finish_download_job(job_id, attempt=None):
+def finish_download_job(
+    job_id: UUID | str, attempt: int | None = None
+) -> ExternalSource | None:
     """Write the site's health for a download job that has just ended.
 
     Called by ``run_crawler_job`` in the job process, after the job row holds its final

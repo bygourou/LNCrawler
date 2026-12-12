@@ -20,7 +20,9 @@ written, so a broken registry can never mark every source of the site disabled.
 """
 
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urlsplit
 
 from lncrawler_api.models import ExternalSource
@@ -42,11 +44,11 @@ class RegistryEntry:
 
     key: str
     enabled: bool
-    disable_kind: str = None
-    disable_reason: str = None
+    disable_kind: str | None = None
+    disable_reason: str | None = None
 
 
-def crawler_enabled(cls) -> bool:
+def crawler_enabled(cls: type[Any]) -> bool:
     """The liveness test, the same one ``crawler_registry.has_crawler`` uses.
     (A `disabled.yaml` row is not a crawler and never reaches this test.)"""
     return not (
@@ -54,14 +56,14 @@ def crawler_enabled(cls) -> bool:
     )
 
 
-def _handles(cls):
+def _handles(cls: type[Any]) -> Iterator[str]:
     """Every normalized name this crawler answers to.
 
     A crawler with several domains is one ``key`` but several hosts, and today's
     ``source_name`` is the host the novel page was crawled from, so a row may name any
     of them.
     """
-    names = [getattr(cls, "key", ""), getattr(cls, "source_name", "")]
+    names: list[Any] = [getattr(cls, "key", ""), getattr(cls, "source_name", "")]
     base_urls = getattr(cls, "base_url", []) or []
     if isinstance(base_urls, str):
         base_urls = [base_urls]
@@ -73,7 +75,7 @@ def _handles(cls):
             yield normalized
 
 
-def load_registry():
+def load_registry() -> dict[str, RegistryEntry] | None:
     """Every handle -> its crawler, or None when the registry cannot be read.
 
     ``crawler_list`` keeps the last class registered for a handle, and a host a disabled
@@ -85,11 +87,11 @@ def load_registry():
         from lncrawl.core.sources import crawler_list, load_sources
 
         load_sources()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- fail-open: a broken registry must not disable sources
         logger.warning("source registry failed to load: %s", exc)
         return None
 
-    registry = {}
+    registry: dict[str, RegistryEntry] = {}
     for cls in crawler_list:
         enabled = crawler_enabled(cls)
         entry = RegistryEntry(
@@ -116,7 +118,7 @@ def load_registry():
         from lncrawl.core.sources import load_disabled
 
         disabled_rows = load_disabled()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- unreadable disabled.yaml leaves rows unresolved, never clears
         logger.warning(
             "sources/disabled.yaml failed to load, its sites stay unresolved: %s", exc
         )
@@ -142,7 +144,9 @@ def load_registry():
     return registry
 
 
-def entry_for(registry, source_name, key=None):
+def entry_for(
+    registry: dict[str, RegistryEntry], source_name: str | None, key: str | None = None
+) -> RegistryEntry | None:
     """The crawler serving one row: its ``key`` once it has one, its name while it has none.
 
     Once filled, the key **is** the identity and is never recomputed, so a keyed row
@@ -157,7 +161,9 @@ def entry_for(registry, source_name, key=None):
     return None
 
 
-def sync_disabled_statuses(registry=None):
+def sync_disabled_statuses(
+    registry: dict[str, RegistryEntry] | None = None,
+) -> tuple[int, int]:
     """Set and clear ``disabled`` from the registry; returns ``(set, cleared)``.
 
     A row whose site no crawler serves any more is left alone: prune calls that one *dead*,
@@ -175,7 +181,8 @@ def sync_disabled_statuses(registry=None):
     if registry is None:
         return 0, 0
 
-    to_disable, to_clear = [], []
+    to_disable: list[int] = []
+    to_clear: list[int] = []
     rows = ExternalSource.objects.values_list("pk", "source_name", "key", "status")
     for pk, source_name, key, status in rows.iterator():
         entry = entry_for(registry, source_name, key)
@@ -207,7 +214,9 @@ def sync_disabled_statuses(registry=None):
     return disabled, cleared
 
 
-def backfill_keys(registry=None):
+def backfill_keys(
+    registry: dict[str, RegistryEntry] | None = None,
+) -> tuple[int, list[str]]:
     """Fill ``ExternalSource.key`` where it is NULL; returns ``(filled, conflicts)``.
 
     Filled once and never recomputed: a row that already has a key is not looked at,
@@ -226,7 +235,7 @@ def backfill_keys(registry=None):
     if registry is None:
         return 0, []
 
-    resolved = []
+    resolved: list[tuple[int, str, str]] = []
     rows = (
         ExternalSource.objects.filter(key__isnull=True)
         # `Meta.ordering` is by source_name; the stable sort below must not see that order.
@@ -242,10 +251,15 @@ def backfill_keys(registry=None):
     # above, so "named first, then oldest" holds.
     resolved.sort(key=lambda row: normalize_source_name(row[1]) != row[2])
 
-    taken = set(
-        ExternalSource.objects.exclude(key__isnull=True).values_list("key", flat=True)
-    )
-    filled, conflicts = 0, []
+    taken: set[str] = {
+        existing_key
+        for existing_key in ExternalSource.objects.exclude(key__isnull=True)
+        .values_list("key", flat=True)
+        .iterator()
+        if existing_key is not None
+    }
+    filled = 0
+    conflicts: list[str] = []
     for pk, source_name, key in resolved:
         if key in taken:
             conflicts.append(f"{source_name} -> {key}")

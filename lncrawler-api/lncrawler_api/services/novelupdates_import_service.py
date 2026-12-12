@@ -17,6 +17,7 @@ local library.
 """
 
 import re
+from typing import Any
 
 from django.db.models import Q
 from lxml import etree
@@ -30,7 +31,7 @@ _NUM_RE = re.compile(r"^(\d+)$")
 _TOKEN_RE = re.compile(r"[A-Za-z0-9]{4,}")
 
 
-def _parser():
+def _parser() -> etree.XMLParser:
     # Never resolve external entities and forbid network access: the upload is
     # untrusted. ``huge_tree`` off caps entity expansion (billion laughs).
     return etree.XMLParser(
@@ -38,13 +39,13 @@ def _parser():
     )
 
 
-def _safe_int(digits):
+def _safe_int(digits: str) -> int:
     # Progress ids are small; a huge digit string is bogus and int() would raise
     # on Python's digit limit, so treat it as unknown.
     return int(digits) if len(digits) <= 9 else 0
 
 
-def parse_chp(raw):
+def parse_chp(raw: str | None) -> tuple[int, int]:
     """(volume, chapter) from an NU ``<chp>`` value; ``(0, 0)`` when unknown."""
     if not raw:
         return 0, 0
@@ -58,13 +59,13 @@ def parse_chp(raw):
     return 0, 0
 
 
-def folder_name_for(list_name):
+def folder_name_for(list_name: str | None) -> str:
     """NU's list label as a library folder name ("Reading (Manual)" -> "Reading")."""
     name = (list_name or "").strip()
     return re.sub(r"\s*\((?:manual|auto)\)$", "", name, flags=re.IGNORECASE).strip()
 
 
-def parse_nu_export(data):
+def parse_nu_export(data: bytes) -> list[dict[str, Any]]:
     """Parse export bytes into ``[{list_name, title, volume, chapter}, ...]``.
 
     Raises ``ValueError`` with a user-facing message when the payload is too
@@ -82,7 +83,7 @@ def parse_nu_export(data):
     if root is None or root.tag != "nu_readinglist":
         raise ValueError("This does not look like a NovelUpdates reading-list export.")
 
-    entries = []
+    entries: list[dict[str, Any]] = []
     for list_el in root.findall("list"):
         list_name = (list_el.text or "").strip()
         for series in list_el.findall("series"):
@@ -104,13 +105,13 @@ def parse_nu_export(data):
     return entries
 
 
-def _title_query(value):
+def _title_query(value: str) -> Q:
     return Q(sources__title__icontains=value) | Q(
         sources__alternative_titles__name__icontains=value
     )
 
 
-def _find_match(title):
+def _find_match(title: str) -> tuple[Novel | None, list[Novel]]:
     """Return ``(novel, candidates)`` for a title.
 
     ``novel`` is set on an exact (case-insensitive) title hit. Otherwise
@@ -145,7 +146,7 @@ def _find_match(title):
     return None, candidates
 
 
-def match_entries(entries):
+def match_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Annotate parsed entries with ``status``, ``novel`` and ``candidates``."""
     for index, entry in enumerate(entries):
         entry["index"] = index
