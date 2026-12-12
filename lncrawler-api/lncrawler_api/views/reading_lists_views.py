@@ -487,7 +487,7 @@ def collaborator_detail(
             return Response(
                 {"detail": "Invalid role."}, status=status.HTTP_400_BAD_REQUEST
             )
-        collaborator.role = target_role
+        collaborator.role = cast(str, target_role)
         collaborator.save(update_fields=["role"])
         serializer = ReadingListCollaboratorSerializer(
             collaborator, context={"request": request}
