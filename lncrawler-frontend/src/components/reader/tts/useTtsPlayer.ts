@@ -336,7 +336,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
             pausedRef.current = true;
             setStatus('paused');
           } else if ((err as DOMException).name !== 'AbortError') {
-            reject(err);
+            reject(err instanceof Error ? err : new Error(String(err)));
           }
         });
       }
@@ -381,7 +381,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     setErrorKind(null);
     setStatus('playing');
     startKeepAlive();
-    acquireWakeLock();
+    void acquireWakeLock();
 
     for (let i = start; i < doc.chunks.length; i++) {
       if (!alive()) return;
@@ -451,7 +451,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
         fail(hasNeuralVoices(argsRef.current.lang) && isNeuralSupported() ? 'noVoice' : 'unsupported');
         return;
       }
-      runFrom(start);
+      void runFrom(start);
       return;
     }
 
@@ -480,7 +480,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     }
     setDownload(null);
     if (run !== runRef.current) return;
-    runFrom(indexRef.current);
+    void runFrom(indexRef.current);
   };
 
   // ------------------------------------------------------------------------
@@ -494,11 +494,11 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
       // Resume mid-sentence.
       pausedRef.current = false;
       setStatus('playing');
-      acquireWakeLock();
+      void acquireWakeLock();
       audioRef.current.play().catch(() => undefined);
       return;
     }
-    begin();
+    void begin();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- uses refs only
   }, []);
 
@@ -536,7 +536,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     setChunkIndex(target);
     updateBuffered();
     if (wasPlaying) {
-      runFrom(target);
+      void runFrom(target);
     } else {
       showChunk(target);
       if (statusRef.current !== 'needsDownload') setStatus(statusRef.current === 'idle' ? 'idle' : 'paused');
@@ -574,7 +574,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     const chunk = doc.blockFirstChunk[block];
     if (chunk === -1) return false;
     if (statusRef.current === 'playing') seekToChunk(chunk);
-    else begin(chunk);
+    else void begin(chunk);
     return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- uses refs only
   }, [seekToChunk]);
@@ -601,7 +601,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     const voice = neuralVoiceRef.current;
     if (!voice) return;
     confirmedDownloadsRef.current.add(voice.id);
-    begin(indexRef.current >= 0 ? indexRef.current : undefined);
+    void begin(indexRef.current >= 0 ? indexRef.current : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- uses refs only
   }, []);
 
@@ -646,7 +646,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     if (autoplayPendingRef.current || wasReading) {
       autoplayPendingRef.current = false;
       // Let the reader render and restore its scroll position first.
-      const id = requestAnimationFrame(() => begin(0));
+      const id = requestAnimationFrame(() => void begin(0));
       return () => cancelAnimationFrame(id);
     }
     if (statusRef.current !== 'needsDownload' && statusRef.current !== 'error') setStatus('idle');
@@ -666,7 +666,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     const idx = block === undefined ? -1 : Math.max(0, fresh.chunks.findIndex(c => c.block === block));
     indexRef.current = idx;
     setChunkIndex(idx);
-    if (wasPlaying) runFrom(Math.max(0, idx));
+    if (wasPlaying) void runFrom(Math.max(0, idx));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild only on these inputs
   }, [prefs.ttsSkipNotes, prefs.ttsReadTitle, lang]);
 
@@ -681,7 +681,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     if (s !== 'idle') haltOutput();
     clearPrefetch();
     if (s === 'playing' || s === 'preparing' || s === 'needsDownload' || s === 'error') {
-      if (s === 'playing' || s === 'preparing') begin(indexRef.current >= 0 ? indexRef.current : undefined);
+      if (s === 'playing' || s === 'preparing') void begin(indexRef.current >= 0 ? indexRef.current : undefined);
       else setStatus(open ? 'idle' : s);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only when the voice changes
@@ -708,7 +708,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
     } else {
       clearHighlight();
     }
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showChunk uses refs only and is recreated each render; re-highlight only when the highlight pref changes
   }, [prefs.ttsHighlight]);
 
   // Pause auto-scroll while the user scrolls by hand.
@@ -731,7 +731,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
   // Re-acquire the wake lock when coming back to the tab.
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && statusRef.current === 'playing') acquireWakeLock();
+      if (document.visibilityState === 'visible' && statusRef.current === 'playing') void acquireWakeLock();
     };
     // Backgrounded: the neural chain keeps running from the audio element's
     // ended event, so just make sure the element is still playing.
@@ -752,7 +752,7 @@ export function useTtsPlayer(args: UseTtsPlayerArgs) {
   }, []);
   useEffect(() => {
     if (!prefs.ttsKeepScreenOn) releaseWakeLock();
-    else if (statusRef.current === 'playing') acquireWakeLock();
+    else if (statusRef.current === 'playing') void acquireWakeLock();
      
     // eslint-disable-next-line react-hooks/exhaustive-deps -- wake lock helpers use refs only
   }, [prefs.ttsKeepScreenOn]);

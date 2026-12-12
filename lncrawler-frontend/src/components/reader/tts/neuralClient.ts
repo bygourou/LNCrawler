@@ -65,7 +65,7 @@ function request(
   const promise = new Promise<WorkerResponse>((resolve, reject) => {
     pending.set(id, { resolve, reject, onProgress });
   });
-  getWorker().postMessage({ ...req, id } as WorkerRequest);
+  getWorker().postMessage({ ...req, id });
   return { id, promise };
 }
 

@@ -144,7 +144,7 @@ const ComposerForm = ({ target, chapterLabel, replyTo, onCancelReply, onClose, o
         </ToggleButton>
         <Button
           variant="contained"
-          onClick={submit}
+          onClick={() => void submit()}
           disabled={!canPost}
           startIcon={sending ? <CircularProgress size={18} color="inherit" /> : undefined}
           sx={{ minHeight: TOUCH_MIN_HEIGHT }}

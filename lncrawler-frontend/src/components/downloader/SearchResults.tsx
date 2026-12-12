@@ -85,7 +85,7 @@ const SearchResults = () => {
 
         const finished = statusResponse.search_completed || statusResponse.status === 'failed' || !!statusResponse.error;
         if (!finished) {
-          timeoutId = setTimeout(poll, POLLING_INTERVAL);
+          timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
         }
       } catch (err) {
         if (!active) return;
@@ -96,7 +96,7 @@ const SearchResults = () => {
           setLoading(false);
           return;
         }
-        timeoutId = setTimeout(poll, POLLING_INTERVAL);
+        timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
       }
     };
 
@@ -104,7 +104,7 @@ const SearchResults = () => {
     setStatus(null);  // Reset status
     setResults(null); // Reset results
     setError(null);   // Reset error
-    poll();
+    void poll();
 
     return () => {
       active = false;
@@ -121,7 +121,7 @@ const SearchResults = () => {
     } catch {
       // Leaving the page is enough when the cancel request fails
     }
-    navigate('/download/');
+    void navigate('/download/');
   };
 
   if (loading) { // Simplified loading condition
@@ -191,7 +191,7 @@ const SearchResults = () => {
           <Button
             variant="outlined"
             sx={{ mt: 3 }}
-            onClick={handleCancel}
+            onClick={() => void handleCancel()}
           >
             {t('downloader.cancelSearch')}
           </Button>
@@ -241,7 +241,7 @@ const SearchResults = () => {
               aria-label={t('downloader.searching')}
             />
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1.5 }}>
-              <Button variant="outlined" size="small" onClick={handleCancel}>
+              <Button variant="outlined" size="small" onClick={() => void handleCancel()}>
                 {t('downloader.cancelSearch')}
               </Button>
               {status?.progress !== undefined && status?.total_items !== undefined && (

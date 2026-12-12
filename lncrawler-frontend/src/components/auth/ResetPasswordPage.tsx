@@ -58,7 +58,7 @@ const ResetPasswordPage: React.FC = () => {
       });
       setSuccess(true);
       setTimeout(() => {
-        navigate('/login');
+        void navigate('/login');
       }, 3000);
     } catch (err) {
       const apiErr = err as ApiError;
@@ -112,7 +112,7 @@ const ResetPasswordPage: React.FC = () => {
         
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         
-        <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Box component="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
           <TextField
             margin="normal"
             required
@@ -151,7 +151,7 @@ const ResetPasswordPage: React.FC = () => {
           <Box sx={{ textAlign: 'center' }}>
             <Button
               variant="text"
-              onClick={() => navigate('/login')}
+              onClick={() => void navigate('/login')}
               disabled={loading}
             >
               {t('auth.backToLogin')}

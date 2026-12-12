@@ -70,7 +70,7 @@ export function useChapterNavigation({
     if (gapChapter == null && targetChapter) onNavigate({ novelSlug, sourceSlug, chapterNumber: targetChapter });
 
     // Navigate to the target (or to the unavailable chapter that sits in between)
-    navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${gapChapter ?? targetChapter}`);
+    void navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${gapChapter ?? targetChapter}`);
   };
 
   const goNext = () => {
@@ -89,7 +89,7 @@ export function useChapterNavigation({
     closeThen(() => {
       saveScrollIfReady(true);
       onLeave();
-      navigate(`/novels/${novelSlug}/${sourceSlug}`);
+      void navigate(`/novels/${novelSlug}/${sourceSlug}`);
     });
   };
 
@@ -97,7 +97,7 @@ export function useChapterNavigation({
     closeThen(() => {
       saveScrollIfReady(true);
       onLeave();
-      navigate(`/novels/${novelSlug}/${sourceSlug}/chapterlist`);
+      void navigate(`/novels/${novelSlug}/${sourceSlug}/chapterlist`);
     });
   };
 
@@ -106,7 +106,7 @@ export function useChapterNavigation({
     closeThen(() => {
       saveScrollIfReady(true);
       onNavigate({ novelSlug, sourceSlug, chapterNumber });
-      navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}`);
+      void navigate(`/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}`);
     });
   };
 

@@ -138,10 +138,10 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
             });
           } else {
             if (job) showJob(job);
-            timerRef.current = setTimeout(poll, POLL_INTERVAL_MS);
+            timerRef.current = setTimeout(() => void poll(), POLL_INTERVAL_MS);
           }
         };
-        timerRef.current = setTimeout(poll, POLL_INTERVAL_MS);
+        timerRef.current = setTimeout(() => void poll(), POLL_INTERVAL_MS);
       } catch (err) {
         finish();
         notify({

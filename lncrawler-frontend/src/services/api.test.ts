@@ -4,14 +4,14 @@ import { API_BASE_URL } from './config';
 
 // api.ts sends a CSRF fetch on import, so the stub is installed before the module loads
 const { fetchMock } = vi.hoisted(() => {
-  const fetchMock = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }));
-  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })));
+  globalThis.fetch = fetchMock;
   return { fetchMock };
 });
 
 const lastUrl = () => {
   const calls = fetchMock.mock.calls;
-  return String(calls[calls.length - 1][0]);
+  return calls[calls.length - 1][0] as string;
 };
 
 describe('api params', () => {

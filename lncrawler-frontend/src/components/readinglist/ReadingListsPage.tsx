@@ -21,7 +21,7 @@ import ReadingListCard from './ReadingListCard';
 import type { AsyncData, ReadingListsLoaderData } from '../../router/loaders';
 
 const ReadingListsPage = () => {
-  const { data: readingListsPromise } = useLoaderData() as AsyncData<ReadingListsLoaderData>;
+  const { data: readingListsPromise } = useLoaderData<AsyncData<ReadingListsLoaderData>>();
   const loaderData = use(readingListsPromise);
   const revalidator = useRevalidator();
   const { searchParams, setParams } = useUrlListState();
@@ -49,7 +49,7 @@ const ReadingListsPage = () => {
       setNewListTitle('');
       setNewListDescription('');
       setNewListIsPublic(true);
-      revalidator.revalidate();
+      void revalidator.revalidate();
     } catch (error) {
       console.error('Error creating reading list:', error);
     }
@@ -167,7 +167,7 @@ const ReadingListsPage = () => {
         onTitleChange={setNewListTitle}
         onDescriptionChange={setNewListDescription}
         onIsPublicChange={setNewListIsPublic}
-        onSubmit={handleCreateList}
+        onSubmit={() => void handleCreateList()}
         onClose={() => setCreateDialogOpen(false)}
       />
     </Box>

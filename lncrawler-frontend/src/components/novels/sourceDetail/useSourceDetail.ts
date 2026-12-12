@@ -33,7 +33,7 @@ export function useSourceDetail(novelSlug: string | undefined, sourceSlug: strin
   const linkNovel = linkState?.novel && linkState.novel.slug === novelSlug ? linkState.novel : null;
   const cacheKey = novelSlug && sourceSlug ? `${novelSlug}/${sourceSlug}` : null;
   const [cached] = useState<CachedSourceDetail | undefined>(() =>
-    navigationType === 'POP' && cacheKey ? lastSourceDetails.get(cacheKey) : undefined
+    String(navigationType) === 'POP' && cacheKey ? lastSourceDetails.get(cacheKey) : undefined
   );
 
   // Metadata already fetched by the list card that navigated here. Only trust
@@ -118,7 +118,7 @@ export function useSourceDetail(novelSlug: string | undefined, sourceSlug: strin
       setLoading(false);
     };
 
-    fetchSourceDetail();
+    void fetchSourceDetail();
   }, [novelSlug, sourceSlug, languagesKey, getPrefetchedSource, cached, t]);
 
   const handleToggleBookmark = async () => {

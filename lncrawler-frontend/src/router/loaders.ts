@@ -2,7 +2,7 @@ import type { LoaderFunctionArgs } from 'react-router-dom';
 import { novelService } from '@services/api';
 import { chatService } from '@services/chat.service';
 import { readingListService } from '@services/readinglist.service';
-import { getInitialContentLanguages, getInitialLanguageFilterEnabled } from '@context/LanguageContext';
+import { getInitialContentLanguages, getInitialLanguageFilterEnabled } from '@context/languageInitial';
 import { getNovelSourcePath } from '@utils/Misc';
 import { parseSearchFilters } from '@utils/searchFilters';
 import type { Novel, NovelFromSource, NovelChaptersResponse } from '@models/novels_types';
@@ -60,7 +60,7 @@ const reuseOnHistory = <T extends { ok: boolean }>(
   poppedUrl = null;
   if (fromHistory && historyCache.has(key)) return fulfilled(historyCache.get(key) as T);
   const promise = load();
-  promise.then((result) => {
+  void promise.then((result) => {
     if (!result.ok) return;
     historyCache.delete(key);
     historyCache.set(key, result);

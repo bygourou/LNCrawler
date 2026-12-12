@@ -107,7 +107,7 @@ const SettingsPage: React.FC = () => {
       }
     };
 
-    fetchProfileData();
+    void fetchProfileData();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally runs once on mount
   }, []);
 
@@ -150,7 +150,7 @@ const SettingsPage: React.FC = () => {
       // Fetch updated profile data
       const updatedProfile = await authService.getProfile();
       setProfileData(updatedProfile);
-      refreshUser();
+      void refreshUser();
     } catch (err) {
       const apiErr = err as ApiError;
       setError(formatApiError(apiErr.response?.data) || t('profile.updateFailed'));
@@ -219,7 +219,7 @@ const SettingsPage: React.FC = () => {
         {error && <Alert severity="error" sx={{ mb: 2, whiteSpace: 'pre-line' }}>{error}</Alert>}
         {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={(e) => void handleSubmit(e)}>
           <Grid container spacing={3}>
             <Grid
               sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
@@ -465,7 +465,7 @@ const SettingsPage: React.FC = () => {
               {t('common.cancel')}
             </Button>
             <Button 
-              onClick={handlePasswordChange}
+              onClick={() => void handlePasswordChange()}
               variant="contained"
               disabled={passwordLoading || !passwordData.old_password || !passwordData.new_password || !passwordData.new_password2}
             >

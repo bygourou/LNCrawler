@@ -143,7 +143,7 @@ const SortableNovelItem = ({ item, canEdit, onEditNote, onRemoveItem }: {
 
 const ReadingListDetail = () => {
   const { listId } = useParams<{ listId: string }>();
-  const { data: readingListPromise } = useLoaderData() as AsyncData<ReadingListDetailLoaderData>;
+  const { data: readingListPromise } = useLoaderData<AsyncData<ReadingListDetailLoaderData>>();
   const loaderData = use(readingListPromise);
   const revalidator = useRevalidator();
   const detail = loaderData.ok ? loaderData.data : null;
@@ -219,7 +219,7 @@ const ReadingListDetail = () => {
         ...(isOwner() ? { is_public: editIsPublic } : {}),
       });
       setEditDialogOpen(false);
-      revalidator.revalidate();
+      void revalidator.revalidate();
     } catch (error) {
       console.error('Error updating reading list:', error);
     }
@@ -249,7 +249,7 @@ const ReadingListDetail = () => {
       });
       setUserSearchInput('');
       setUserOptions([]);
-      revalidator.revalidate();
+      void revalidator.revalidate();
     } catch (error) {
       console.error('Error adding collaborator:', error);
     }
@@ -259,7 +259,7 @@ const ReadingListDetail = () => {
     if (!listId) return;
     try {
       await readingListService.updateCollaborator(listId, collaboratorId, role);
-      revalidator.revalidate();
+      void revalidator.revalidate();
     } catch (error) {
       console.error('Error updating collaborator:', error);
     }
@@ -269,7 +269,7 @@ const ReadingListDetail = () => {
     if (!listId) return;
     try {
       await readingListService.removeCollaborator(listId, collaboratorId);
-      revalidator.revalidate();
+      void revalidator.revalidate();
     } catch (error) {
       console.error('Error removing collaborator:', error);
     }
@@ -281,7 +281,7 @@ const ReadingListDetail = () => {
     try {
       await readingListService.deleteReadingList(listId);
       setDeleteDialogOpen(false);
-      navigate('/reading-lists');
+      void navigate('/reading-lists');
     } catch (error) {
       console.error('Error deleting reading list:', error);
     }
@@ -299,7 +299,7 @@ const ReadingListDetail = () => {
     try {
       await readingListService.updateListItem(listId, currentItemId, { note: editingNote });
       setEditNoteDialogOpen(false);
-      revalidator.revalidate();
+      void revalidator.revalidate();
     } catch (error) {
       console.error('Error updating note:', error);
     }
@@ -310,7 +310,7 @@ const ReadingListDetail = () => {
 
     try {
       await readingListService.removeNovelFromList(listId, itemId);
-      revalidator.revalidate();
+      void revalidator.revalidate();
     } catch (error) {
       console.error('Error removing novel:', error);
     }
@@ -369,7 +369,7 @@ const ReadingListDetail = () => {
     } catch (error) {
       console.error('Error reordering items:', error);
       // If there's an error, refresh the list to get the correct order
-      revalidator.revalidate();
+      void revalidator.revalidate();
     }
   };
 
@@ -551,7 +551,7 @@ const ReadingListDetail = () => {
         <DndContext 
           sensors={sensors}
           collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
+          onDragEnd={(event) => void handleDragEnd(event)}
         >
           <SortableContext 
             items={readingList?.items?.map(item => item.id) || []} 
@@ -564,7 +564,7 @@ const ReadingListDetail = () => {
                 index={index}
                 canEdit={canEdit()}
                 onEditNote={handleOpenNoteDialog}
-                onRemoveItem={handleRemoveNovel}
+                onRemoveItem={(itemId) => void handleRemoveNovel(itemId)}
               />
             ))}
           </SortableContext>
@@ -584,7 +584,7 @@ const ReadingListDetail = () => {
         onTitleChange={setEditTitle}
         onDescriptionChange={setEditDescription}
         onIsPublicChange={setEditIsPublic}
-        onSubmit={handleUpdateList}
+        onSubmit={() => void handleUpdateList()}
         onClose={() => setEditDialogOpen(false)}
       />
 
@@ -595,7 +595,7 @@ const ReadingListDetail = () => {
         message={t('readingLists.deleteBody', { title: readingList.title })}
         confirmLabel={t('common.delete')}
         confirmColor="error"
-        onConfirm={handleDeleteList}
+        onConfirm={() => void handleDeleteList()}
         onClose={() => setDeleteDialogOpen(false)}
       />
 
@@ -625,7 +625,7 @@ const ReadingListDetail = () => {
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setEditNoteDialogOpen(false)}>{t('common.cancel')}</Button>
           <Button 
-            onClick={handleSaveNote} 
+            onClick={() => void handleSaveNote()} 
             variant="contained"
           >
             {t('readingLists.saveNote')}
@@ -652,7 +652,7 @@ const ReadingListDetail = () => {
               value={null}
               inputValue={userSearchInput}
               onInputChange={(_, value) => setUserSearchInput(value)}
-              onChange={(_, value) => handleAddCollaborator(value)}
+              onChange={(_, value) => void handleAddCollaborator(value)}
               renderInput={(params) => (
                 <TextField {...params} label={t('readingLists.searchUsers')} />
               )}
@@ -662,7 +662,7 @@ const ReadingListDetail = () => {
               <Select
                 value={newCollaboratorRole}
                 label={t('readingLists.role')}
-                onChange={(e) => setNewCollaboratorRole(e.target.value as 'editor' | 'reader')}
+                onChange={(e) => setNewCollaboratorRole(e.target.value)}
               >
                 <MenuItem value="editor">{t('readingLists.roleEditor')}</MenuItem>
                 <MenuItem value="reader">{t('readingLists.roleReader')}</MenuItem>
@@ -682,8 +682,8 @@ const ReadingListDetail = () => {
                       <Select
                         size="small"
                         value={collaborator.role}
-                        onChange={(e) => handleUpdateCollaboratorRole(
-                          collaborator.id, e.target.value as 'editor' | 'reader')}
+                        onChange={(e) => void handleUpdateCollaboratorRole(
+                          collaborator.id, e.target.value)}
                       >
                         <MenuItem value="editor">{t('readingLists.roleEditor')}</MenuItem>
                         <MenuItem value="reader">{t('readingLists.roleReader')}</MenuItem>
@@ -691,7 +691,7 @@ const ReadingListDetail = () => {
                       <IconButton
                         edge="end"
                         color="error"
-                        onClick={() => handleRemoveCollaborator(collaborator.id)}
+                        onClick={() => void handleRemoveCollaborator(collaborator.id)}
                         title={t('readingLists.removeCollaborator')}
                       >
                         <DeleteIcon />

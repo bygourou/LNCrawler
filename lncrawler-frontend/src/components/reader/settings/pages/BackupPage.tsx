@@ -38,7 +38,7 @@ const BackupPage = () => {
       <Typography color="text.secondary" sx={{ mb: 2 }}>{t('readerSettingsPages.backupNote')}</Typography>
       <Stack spacing={1}>
         <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<UploadIcon />} onClick={importSettings} sx={{ flex: 1 }} data-setting-id="importSettings">
+          <Button variant="outlined" startIcon={<UploadIcon />} onClick={() => void importSettings()} sx={{ flex: 1 }} data-setting-id="importSettings">
             {t('readerSettings.import')}
           </Button>
           <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => exportReaderSettings(settings)} sx={{ flex: 1 }} data-setting-id="exportSettings">

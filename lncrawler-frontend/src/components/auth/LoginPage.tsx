@@ -50,7 +50,7 @@ const LoginPage: React.FC = () => {
 
     try {
       await login(username, password);
-      navigate('/'); // Redirect to home page after successful login
+      void navigate('/'); // Redirect to home page after successful login
     } catch (error) {
       const err = error as ApiError;
       setError(apiErrorMessage(err) || err.response?.data?.detail || t('auth.loginFailed'));
@@ -104,7 +104,7 @@ const LoginPage: React.FC = () => {
         
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         
-        <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Box component="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
           <TextField
             margin="normal"
             required
@@ -239,7 +239,7 @@ const LoginPage: React.FC = () => {
             </Button>
             {!forgotSuccess && (
               <Button 
-                onClick={handleForgotPassword}
+                onClick={() => void handleForgotPassword()}
                 variant="contained"
                 disabled={forgotLoading || !forgotEmail}
               >

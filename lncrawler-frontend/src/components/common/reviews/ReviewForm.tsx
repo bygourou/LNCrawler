@@ -114,7 +114,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
         </Alert>
       )}
 
-      <Box component="form" onSubmit={handleSubmit}>
+      <Box component="form" onSubmit={(e) => void handleSubmit(e)}>
         <TextField
           fullWidth
           label={t('reviewForm.title')}

@@ -41,16 +41,16 @@ export function useReaderPanels({ isDesktop }: ReaderPanelsOptions) {
 
   // Stores the layers on a new entry (push) or on the current one (replace)
   const write = (next: ReaderLayers, replace = false) => {
-    navigate(location, { state: writeLayers(location.state, next), replace });
+    void navigate(location, { state: writeLayers(location.state, next), replace });
   };
 
   // Up one level, the same as Back
   const popPage = () => {
-    if (depth > 0) navigate(-1);
+    if (depth > 0) void navigate(-1);
   };
   // Closes every layer at once, from any depth
   const closePanel = () => {
-    if (depth > 0) navigate(-depth);
+    if (depth > 0) void navigate(-depth);
   };
 
   // Work waiting on the history: a callback to run once the layers are closed, and a layer to push
@@ -68,7 +68,7 @@ export function useReaderPanels({ isDesktop }: ReaderPanelsOptions) {
     }
     const closing = pendingRun.current !== null;
     pendingRun.current = run;
-    if (!closing) navigate(-depth);
+    if (!closing) void navigate(-depth);
   };
 
   useEffect(() => {
@@ -76,13 +76,13 @@ export function useReaderPanels({ isDesktop }: ReaderPanelsOptions) {
     const next = pendingPush.current;
     if (next && depth === next.depth - 1) {
       pendingPush.current = null;
-      navigate(location, { state: writeLayers(location.state, next) });
+      void navigate(location, { state: writeLayers(location.state, next) });
     }
     // The replace waits the same way, for the entry below a search to be shown
     const replaced = pendingReplace.current;
     if (replaced && depth === replaced.depth) {
       pendingReplace.current = null;
-      navigate(location, { state: writeLayers(location.state, replaced), replace: true });
+      void navigate(location, { state: writeLayers(location.state, replaced), replace: true });
     }
     if (depth === 0 && pendingRun.current) {
       const run = pendingRun.current;
@@ -127,7 +127,7 @@ export function useReaderPanels({ isDesktop }: ReaderPanelsOptions) {
     const current = latest.current;
     if (current.composing) {
       pendingPush.current = threadInPlaceOfComposer(current, id);
-      navigate(-1);
+      void navigate(-1);
     } else {
       write(addThread(current, id));
     }
@@ -144,7 +144,7 @@ export function useReaderPanels({ isDesktop }: ReaderPanelsOptions) {
     const current = latest.current;
     if (!current.composing) return;
     if (thenThread) pendingPush.current = threadInPlaceOfComposer(current, thenThread);
-    navigate(-1);
+    void navigate(-1);
   };
 
   // The TTS tune button opens a page: on stack layouts it sits above the home, on desktop it is the nav's page
@@ -172,7 +172,7 @@ export function useReaderPanels({ isDesktop }: ReaderPanelsOptions) {
   const setDeskPage = (page: SettingsPageId | null) => {
     if (searching && isDesktop) {
       pendingReplace.current = replaceBelowSearch(layers, page);
-      navigate(-1);
+      void navigate(-1);
       return;
     }
     write(replacePages(layers, page), true);

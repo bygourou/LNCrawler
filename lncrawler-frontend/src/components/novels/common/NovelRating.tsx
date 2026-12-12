@@ -60,7 +60,7 @@ const NovelRating: React.FC<NovelRatingProps> = ({
       <Rating
         name={`novel-rating-${novelSlug}`}
         value={userRating || 0}
-        onChange={handleRatingChange}
+        onChange={(_event, value) => void handleRatingChange(_event, value)}
         precision={1}
         icon={<StarIcon fontSize={size} sx={{ color: '#f39c12' }} />}
         emptyIcon={<StarBorderIcon fontSize={size} sx={{ color: alpha('#f39c12', 0.6) }} />}

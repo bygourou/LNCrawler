@@ -142,7 +142,7 @@ const ReviewReactions: React.FC<ReviewReactionsProps> = ({
               <Box sx={{ display: 'flex', alignItems: 'center' }}>
                 <IconButton
                   size="small"
-                  onClick={() => handleReactionClick(key)}
+                  onClick={() => void handleReactionClick(key)}
                   disabled={loading === key}
                   sx={{
                     fontSize: '1.2rem',

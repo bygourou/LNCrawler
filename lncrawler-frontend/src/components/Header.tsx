@@ -163,7 +163,7 @@ const Header = () => {
         try {
             await logout();
             handleAccountMenuClose();
-            navigate("/");
+            void navigate("/");
         } catch (error) {
             console.error("Logout failed:", error);
         }
@@ -407,7 +407,7 @@ const Header = () => {
                                     </ListItemIcon>
                                     <ListItemText primary={t('header.settings')} />
                                 </MenuItem>
-                                <MenuItem onClick={handleLogout}>
+                                <MenuItem onClick={() => void handleLogout()}>
                                     <ListItemIcon>
                                         <LogoutIcon fontSize="small" />
                                     </ListItemIcon>

@@ -37,7 +37,7 @@ const PrivacySettings: React.FC = () => {
 
     const settings = user?.privacy_settings || {};
     const current = (section: PrivacySection): PrivacyValue =>
-        (settings[section] as PrivacyValue) || 'private';
+        (settings[section]) || 'private';
 
     const handleDiscoverableChange = async (checked: boolean) => {
         setSaving('discoverable');
@@ -82,7 +82,7 @@ const PrivacySettings: React.FC = () => {
                         <Select
                             label={t('privacy.visibility')}
                             value={current(section)}
-                            onChange={(e) => handleChange(section, e.target.value as PrivacyValue)}
+                            onChange={(e) => void handleChange(section, e.target.value)}
                             disabled={saving === section}
                             endAdornment={saving === section ? <CircularProgress size={16} /> : undefined}
                         >
@@ -106,7 +106,7 @@ const PrivacySettings: React.FC = () => {
                     control={
                         <Switch
                             checked={user?.discoverable !== false}
-                            onChange={(e) => handleDiscoverableChange(e.target.checked)}
+                            onChange={(e) => void handleDiscoverableChange(e.target.checked)}
                             disabled={saving === 'discoverable'}
                         />
                     }

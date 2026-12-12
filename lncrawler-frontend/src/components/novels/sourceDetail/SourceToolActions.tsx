@@ -74,7 +74,7 @@ const SourceToolActions = ({
           disabled={preparingKey !== null}
           onClick={() => {
             setDownloadAnchor(null);
-            startDownload();
+            void startDownload();
           }}
         >
           {preparingKey === 'full' && <CircularProgress size={16} sx={{ mr: 1 }} />}
@@ -86,7 +86,7 @@ const SourceToolActions = ({
             disabled={preparingKey !== null}
             onClick={() => {
               setDownloadAnchor(null);
-              startDownload(v.volume_id);
+              void startDownload(v.volume_id);
             }}
           >
             {preparingKey === String(v.volume_id) && <CircularProgress size={16} sx={{ mr: 1 }} />}

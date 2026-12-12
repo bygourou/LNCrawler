@@ -51,8 +51,8 @@ const settle = () => act(async () => {
 
 beforeEach(() => {
   getChapters.mockReset();
-  getChapters.mockImplementation(async (_novel, _source, page = 1, _size, search = '', around) =>
-    response(around === undefined ? page : 3, search));
+  getChapters.mockImplementation((_novel, _source, page = 1, _size, search = '', around) => Promise.resolve(
+    response(around === undefined ? page : 3, search)));
 });
 
 afterEach(() => {

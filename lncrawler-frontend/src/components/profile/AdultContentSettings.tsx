@@ -52,7 +52,7 @@ const AdultContentSettings: React.FC = () => {
                     <Select
                         label={t('adultSettings.label')}
                         value={current}
-                        onChange={(e) => handleChange(e.target.value as ShowR18)}
+                        onChange={(e) => void handleChange(e.target.value)}
                         disabled={saving}
                         endAdornment={saving ? <CircularProgress size={16} /> : undefined}
                     >

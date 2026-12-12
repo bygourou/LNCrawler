@@ -64,7 +64,7 @@ const ReadingHistoryPage: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      fetchReadingHistory(page);
+      void fetchReadingHistory(page);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- t intentionally omitted; page/auth are the inputs
   }, [isAuthenticated, page]);
@@ -191,7 +191,7 @@ const ReadingHistoryPage: React.FC = () => {
         message={t('history.removeBody')}
         confirmLabel={t('common.delete')}
         confirmColor="error"
-        onConfirm={confirmDelete}
+        onConfirm={() => void confirmDelete()}
         onClose={closeDeleteDialog}
       />
     </Box>

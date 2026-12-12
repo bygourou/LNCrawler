@@ -81,7 +81,7 @@ describe('useFullscreen', () => {
 
     act(() => hook().toggle());
     expect(request).toHaveBeenCalledTimes(1);
-    act(() => document.dispatchEvent(new Event('fullscreenchange')));
+    void act(() => document.dispatchEvent(new Event('fullscreenchange')));
     expect(hook().active).toBe(true);
   });
 
@@ -98,7 +98,7 @@ describe('useFullscreen', () => {
 
     act(() => hook().toggle());
     expect(exit).toHaveBeenCalledTimes(1);
-    act(() => document.dispatchEvent(new Event('fullscreenchange')));
+    void act(() => document.dispatchEvent(new Event('fullscreenchange')));
     expect(hook().active).toBe(false);
   });
 
@@ -112,7 +112,7 @@ describe('useFullscreen', () => {
 
     act(() => hook().toggle());
     expect(request).toHaveBeenCalledTimes(1);
-    act(() => document.dispatchEvent(new Event('webkitfullscreenchange')));
+    void act(() => document.dispatchEvent(new Event('webkitfullscreenchange')));
     expect(hook().active).toBe(true);
   });
 
@@ -122,6 +122,8 @@ describe('useFullscreen', () => {
 
     await act(async () => {
       hook().toggle();
+      // The refused request settles on a microtask; flush it so its rejection is handled here.
+      await Promise.resolve();
     });
     expect(hook().active).toBe(false);
   });

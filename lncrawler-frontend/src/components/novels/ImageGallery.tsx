@@ -38,7 +38,7 @@ const ImageGallery = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-  const { data: galleryPromise } = useLoaderData() as AsyncData<GalleryLoaderData>;
+  const { data: galleryPromise } = useLoaderData<AsyncData<GalleryLoaderData>>();
   const loaderData = use(galleryPromise);
   const { searchParams, setParams } = useUrlListState();
   const gallery = loaderData.ok ? loaderData.data : null;

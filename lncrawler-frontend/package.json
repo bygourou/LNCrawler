@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build --mode production",
-    "lint": "node scripts/constants.mjs check && node scripts/i18n.mjs check && npm run typecheck && eslint .",
+    "lint": "node scripts/constants.mjs check && node scripts/i18n.mjs check && oxlint .",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
     "test": "NODE_ENV=test vitest run",
@@ -45,18 +45,15 @@
     "react-swipeable": "^7.0.2"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "eslint": "^10.17.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.15.0",
     "jsdom": "^31.2.0",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }

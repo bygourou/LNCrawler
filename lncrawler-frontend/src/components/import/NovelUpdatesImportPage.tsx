@@ -70,7 +70,7 @@ const NovelSelect: React.FC<NovelSelectProps> = ({ value, initialOptions, onChan
       isOptionEqualToValue={(a, b) => a.id === b.id}
       loading={searching}
       onChange={(_, novel) => onChange(novel)}
-      onInputChange={(_, query) => search(query)}
+      onInputChange={(_, query) => void search(query)}
       renderOption={(props, option) => (
         <Box component="li" {...props} key={option.id} sx={{ gap: 1 }}>
           <Avatar
@@ -232,7 +232,7 @@ const NovelUpdatesImportPage: React.FC = () => {
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) handleFile(file);
+          if (file) void handleFile(file);
           event.target.value = '';
         }}
       />
@@ -262,7 +262,7 @@ const NovelUpdatesImportPage: React.FC = () => {
             </Button>
             <Button
               variant="contained"
-              onClick={handleApply}
+              onClick={() => void handleApply()}
               disabled={applying || parsing || selectedCount === 0}
             >
               {applying ? t('importNu.applying') : t('importNu.apply', { count: selectedCount })}

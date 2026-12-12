@@ -52,7 +52,7 @@ const DownloadForm = () => {
       const response = await downloadService.startDownload(jobId, downloadParams);
       
       if (response.status === 'success') {
-        navigate(`/download/status/${response.job_id ?? jobId}`);
+        void navigate(`/download/status/${response.job_id ?? jobId}`);
       } else {
         setError(response.message || t('downloader.downloadStartFailed'));
       }
@@ -74,7 +74,7 @@ const DownloadForm = () => {
         
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         
-        <Box component="form" onSubmit={handleSubmit}>
+        <Box component="form" onSubmit={(e) => void handleSubmit(e)}>
           {selected.novelUrl && (
             <Box sx={{ mb: 2 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
@@ -94,7 +94,7 @@ const DownloadForm = () => {
           <Box sx={{ display: 'flex', gap: 2 }}>
             <Button
               variant="outlined"
-              onClick={() => navigate(-1)}
+              onClick={() => void navigate(-1)}
               disabled={loading}
             >
               {t('downloader.back')}

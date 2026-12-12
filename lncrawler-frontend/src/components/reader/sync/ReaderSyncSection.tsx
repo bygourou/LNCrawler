@@ -50,7 +50,7 @@ const ReaderSyncSection = () => {
             size="small"
             value={preference}
             disabled={!isAuthenticated}
-            onChange={(event) => changePreference(event.target.value as DeviceSlotPreference)}
+            onChange={(event) => changePreference(event.target.value)}
             SelectDisplayProps={{ 'aria-label': t('readerSettings.syncDevice') }}
             sx={{ minWidth: 160 }}
           >

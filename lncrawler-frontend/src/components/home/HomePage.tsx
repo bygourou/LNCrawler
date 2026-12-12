@@ -39,7 +39,7 @@ const HomePage: React.FC = () => {
   const { contentLanguages, languageFilterEnabled } = useLanguage();
   const { isAuthenticated } = useAuth();
   
-  const { data: homeDataPromise } = useLoaderData() as AsyncData<HomeLoaderData>;
+  const { data: homeDataPromise } = useLoaderData<AsyncData<HomeLoaderData>>();
   const loaderData = use(homeDataPromise);
   const navigation = useNavigation();
   const revalidator = useRevalidator();
@@ -66,7 +66,7 @@ const HomePage: React.FC = () => {
   useEffect(() => {
     if (lastPrefsKey.current === prefsKey) return;
     lastPrefsKey.current = prefsKey;
-    revalidator.revalidate();
+    void revalidator.revalidate();
   }, [prefsKey, revalidator]);
 
   // Helper function for error display

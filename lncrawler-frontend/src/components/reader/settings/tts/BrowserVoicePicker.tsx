@@ -21,7 +21,7 @@ const BrowserVoicePicker = ({ lang }: BrowserVoicePickerProps) => {
   const [previewing, setPreviewing] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    getBrowserVoices().then(v => { if (!cancelled) setBrowserVoices(v); });
+    void getBrowserVoices().then(v => { if (!cancelled) setBrowserVoices(v); });
     return () => { cancelled = true; };
   }, []);
   const langBrowserVoices = useMemo(() => voicesForLang(browserVoices, lang), [browserVoices, lang]);
@@ -78,7 +78,7 @@ const BrowserVoicePicker = ({ lang }: BrowserVoicePickerProps) => {
         </FormControl>
         <Tooltip title={t('ttsSettings.preview')}>
           <span>
-            <IconButton aria-label={t('ttsSettings.preview')} onClick={preview} disabled={previewing}>
+            <IconButton aria-label={t('ttsSettings.preview')} onClick={() => void preview()} disabled={previewing}>
               {previewing ? <CircularProgress size={20} /> : <PlayCircleOutlineIcon />}
             </IconButton>
           </span>

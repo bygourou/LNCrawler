@@ -40,7 +40,7 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
   };
 
   useEffect(() => {
-    if (open) fetchUserLists();
+    if (open) void fetchUserLists();
   }, [open]);
 
   const handleClose = () => {
@@ -100,14 +100,14 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
         if (item) {
           await readingListService.removeNovelFromList(listId, item.id);
           // Update the lists to reflect removal
-          fetchUserLists();
+          void fetchUserLists();
         }
       } else {
         const item = list.items.find(item => item.novel.id === novelId);
         if (item) {
           await readingListService.removeNovelFromList(listId, item.id);
           // Update the lists to reflect removal
-          fetchUserLists();
+          void fetchUserLists();
         }
       }
     } catch (error) {
@@ -150,7 +150,7 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
               </Button>
               <Button
                 variant="contained"
-                onClick={handleCreateList}
+                onClick={() => void handleCreateList()}
                 disabled={!newListTitle.trim()}
               >
                 {t('addToList.createAndAdd')}
@@ -185,7 +185,7 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
                         <Tooltip title={t('addToList.removeTooltip')}>
                           <IconButton
                             edge="end"
-                            onClick={(e) => handleRemoveFromList(e, list.id)}
+                            onClick={(e) => void handleRemoveFromList(e, list.id)}
                             size="small"
                             color="success"
                           >
@@ -196,7 +196,7 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
                     }
                   >
                     <ListItemButton
-                      onClick={() => handleAddToList(list.id)}
+                      onClick={() => void handleAddToList(list.id)}
                       disabled={alreadyInList}
                     >
                       <ListItemAvatar>

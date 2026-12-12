@@ -39,7 +39,7 @@ import type { AsyncData, ChapterListLoaderData } from '../../router/loaders';
 const ChapterList = () => {
   const { t } = useTranslation();
   const { novelSlug, sourceSlug } = useParams<{ novelSlug: string; sourceSlug: string }>();
-  const { data: chapterListPromise } = useLoaderData() as AsyncData<ChapterListLoaderData>;
+  const { data: chapterListPromise } = useLoaderData<AsyncData<ChapterListLoaderData>>();
   const loaderData = use(chapterListPromise);
   const { searchParams, setParams } = useUrlListState();
 

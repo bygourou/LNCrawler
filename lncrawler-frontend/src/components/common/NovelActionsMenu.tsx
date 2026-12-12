@@ -99,7 +99,7 @@ const NovelActionsMenu: React.FC<NovelActionsMenuProps> = ({
         open={Boolean(anchorEl)}
         onClose={closeMenu}
       >
-        <MenuItem onClick={handleToggleBookmark} disabled={bookmarkLoading}>
+        <MenuItem onClick={() => void handleToggleBookmark()} disabled={bookmarkLoading}>
           <ListItemIcon>
             {bookmarked ? <BookmarkIcon fontSize="small" /> : <BookmarkBorderIcon fontSize="small" />}
           </ListItemIcon>

@@ -45,7 +45,7 @@ export function useNeuralModels({
   }, [neuralVoices, options, neuralSupported]);
 
   useEffect(() => {
-    if (ttsEngine === 'neural') refreshDownloaded();
+    if (ttsEngine === 'neural') void refreshDownloaded();
   }, [ttsEngine, refreshDownloaded]);
 
   // Load the selected HD voice into memory in the background once it is
@@ -72,18 +72,18 @@ export function useNeuralModels({
         delete next[key];
         return next;
       });
-      refreshDownloaded();
+      void refreshDownloaded();
     }
   };
 
   const removeVoice = async (voice: NeuralVoice) => {
     await deleteVoice(voice.id);
-    refreshDownloaded();
+    void refreshDownloaded();
   };
 
   const removeAll = async () => {
     await deleteAllVoices();
-    refreshDownloaded();
+    void refreshDownloaded();
   };
 
   return {

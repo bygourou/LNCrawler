@@ -6,7 +6,7 @@ import type { AsyncData, NovelRedirectLoaderData } from '../../router/loaders';
 
 const NovelRedirect = () => {
   const { t } = useTranslation();
-  const { data: redirectPromise } = useLoaderData() as AsyncData<NovelRedirectLoaderData>;
+  const { data: redirectPromise } = useLoaderData<AsyncData<NovelRedirectLoaderData>>();
   const result = use(redirectPromise);
 
   if (!result.ok) {

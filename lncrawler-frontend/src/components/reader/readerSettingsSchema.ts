@@ -232,5 +232,5 @@ export const sanitizeSettings = (raw: unknown): Partial<ReaderSettings> => {
     const value = sanitizeValue(key, input[key]);
     if (value !== undefined) result[key] = value;
   });
-  return result as Partial<ReaderSettings>;
+  return result;
 };

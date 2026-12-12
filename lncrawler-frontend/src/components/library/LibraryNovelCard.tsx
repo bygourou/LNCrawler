@@ -38,7 +38,7 @@ import {
   getMarkAsReadTarget,
   getUnreadChapterCount,
   hasUnreadChapters,
-} from '@components/common/MarkAsReadButton';
+} from '@components/common/markAsRead';
 import { userService } from '@services/user.service';
 import { useAuth } from '@context/AuthContext';
 
@@ -555,7 +555,7 @@ const CardShell: React.FC<LibraryNovelCardProps & { dnd?: DndHandle; isSortable?
         open={markReadOpen}
         novel={novel}
         loading={markReadBusy}
-        onConfirm={handleConfirmMarkRead}
+        onConfirm={() => void handleConfirmMarkRead()}
         onClose={() => setMarkReadOpen(false)}
       />
     </Box>

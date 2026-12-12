@@ -19,7 +19,7 @@ const CommentVotes = ({ votes }: CommentVotesProps) => {
       <Tooltip title={t('novelSources.upvote')}>
         <IconButton
           size="small"
-          onClick={() => votes.vote('up')}
+          onClick={() => void votes.vote('up')}
           disabled={votes.isVoting}
           color={votes.currentVote === 'up' ? "primary" : "default"}
         >
@@ -31,7 +31,7 @@ const CommentVotes = ({ votes }: CommentVotesProps) => {
       <Tooltip title={t('novelSources.downvote')}>
         <IconButton
           size="small"
-          onClick={() => votes.vote('down')}
+          onClick={() => void votes.vote('down')}
           disabled={votes.isVoting}
           color={votes.currentVote === 'down' ? "secondary" : "default"}
         >
