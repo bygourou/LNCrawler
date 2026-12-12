@@ -21,7 +21,7 @@ from ..models import (
 )
 
 
-def refresh_novel_rankings():
+def refresh_novel_rankings() -> int:
     """Recompute Novel.rank_* in one set-based pass and return rows updated.
 
     Only rows whose values changed are written (keeps WAL/vacuum churn low).
@@ -65,13 +65,13 @@ def refresh_novel_rankings():
         WHERE n.id = x.id
           AND (n.rank_total_views, n.rank_week_views, n.rank_avg_rating, n.rank_last_update)
               IS DISTINCT FROM (x.tv, x.wv, x.ar, x.lu)
-    """
+    """  # noqa: S608 -- table names from _meta.db_table; values parameterized
     with connection.cursor() as cursor:
         cursor.execute(sql, [WeeklySourceView.DAY, WeeklySourceView.window_start()])
-        return cursor.rowcount
+        return int(cursor.rowcount)
 
 
-def refresh_name_counts():
+def refresh_name_counts() -> int:
     """Recompute Tag.novel_count and Author.novel_count, return rows updated.
 
     A count is the number of distinct novels with a source carrying the tag or
@@ -100,7 +100,7 @@ def refresh_name_counts():
     return tag_updated + author_updated + genre_updated
 
 
-def _refresh_genre_vote():
+def _refresh_genre_vote() -> int:
     """Recompute Tag.genre_sites/tag_sites/is_genre in one UPDATE, return rows updated.
 
     Only voting sites count: an ExternalSource with at least one genre link
@@ -172,13 +172,13 @@ def _refresh_genre_vote():
         ) x
         WHERE t.id = x.id
           AND (t.genre_sites, t.tag_sites, t.is_genre) IS DISTINCT FROM (x.gs, x.ts, x.ig)
-    """
+    """  # noqa: S608 -- table names from _meta.db_table; values parameterized
     with connection.cursor() as cursor:
         cursor.execute(sql, [min_sites])
-        return cursor.rowcount
+        return int(cursor.rowcount)
 
 
-def _refresh_name_count(table, link, column, source):
+def _refresh_name_count(table: str, link: str, column: str, source: str) -> int:
     sql = f"""
         UPDATE {table} t
         SET novel_count = x.cnt
@@ -194,7 +194,7 @@ def _refresh_name_count(table, link, column, source):
         ) x
         WHERE t.id = x.id
           AND t.novel_count IS DISTINCT FROM x.cnt
-    """
+    """  # noqa: S608 -- table/column names from _meta.db_table and internal callers; no values interpolated
     with connection.cursor() as cursor:
         cursor.execute(sql)
-        return cursor.rowcount
+        return int(cursor.rowcount)

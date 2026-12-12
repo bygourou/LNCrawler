@@ -9,8 +9,10 @@ and refuses while a crawl of that novel is active. Only row locks are used: no l
 files, no advisory locks, no marker column.
 """
 
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from django.db import OperationalError, transaction
 from django.db.models.functions import Now
@@ -32,11 +34,11 @@ ACTIVE_CRAWL_STATUSES = (
 class FolderBusy(Exception):
     """The novel folder cannot be moved now: a crawl writes into it, or another move holds it."""
 
-    def __init__(self, message=BUSY_MESSAGE) -> None:
+    def __init__(self, message: str = BUSY_MESSAGE) -> None:
         super().__init__(message)
 
 
-def register_crawl(job, novel) -> bool:
+def register_crawl(job: Job, novel: Novel) -> bool:
     """Record ``novel`` as the target of ``job`` so that movers see the crawl.
 
     Waits for a move that holds the novel row, then sets ``Job.novel``. Returns
@@ -55,7 +57,7 @@ def register_crawl(job, novel) -> bool:
     return True
 
 
-def _novel_url_key(url):
+def _novel_url_key(url: str) -> tuple[str, str, str]:
     """``(host, path, query)`` of a source URL: the same page across http/www/trailing slash.
 
     The query is kept: sources of one host that differ only by it (`?id=1`, `?id=2`) are
@@ -67,7 +69,7 @@ def _novel_url_key(url):
     return host, parts.path.rstrip("/"), parts.query
 
 
-def _leased_crawl_targets(novel_pks) -> bool:
+def _leased_crawl_targets(novel_pks: Iterable[UUID]) -> bool:
     """Whether a crawl holding a live lease writes into one of ``novel_pks``.
 
     The registration in ``Job.novel`` is not enough on its own: a job that was requeued has
@@ -76,7 +78,7 @@ def _leased_crawl_targets(novel_pks) -> bool:
     The lease says which jobs are running right now; the target URL says where they write.
     Read at most one row per running job, so normalizing the URLs here is cheap.
     """
-    wanted = set()
+    wanted: set[tuple[str, str, str]] = set()
     for url in NovelFromSource.objects.filter(novel_id__in=novel_pks).values_list(
         "source_url", flat=True
     ):
@@ -92,14 +94,14 @@ def _leased_crawl_targets(novel_pks) -> bool:
     return False
 
 
-def _novel_pks(novels):
+def _novel_pks(novels: Iterable[Novel | None]) -> list[UUID]:
     return sorted(
         {novel.pk for novel in novels if novel is not None and novel.pk is not None}
     )
 
 
 @contextmanager
-def locked(*novels):
+def locked(*novels: Novel | None) -> Iterator[None]:
     """Hold the rows of ``novels`` (blocking wait) without checking for crawls.
 
     For work that only adds files inside a novel folder and never moves the folder
@@ -120,7 +122,7 @@ def locked(*novels):
 
 
 @contextmanager
-def locked_move(*novels):
+def locked_move(*novels: Novel | None) -> Iterator[None]:
     """Hold the rows of ``novels`` for a folder move, and refuse while a crawl is active on them.
 
     Raises ``FolderBusy`` at once when a row is locked by another transaction, when a crawl

@@ -7,6 +7,7 @@ The undo entry of a merge is kept on its ``Candidate``.
 """
 
 import logging
+from typing import Any
 
 from django.db import transaction
 
@@ -23,12 +24,14 @@ class AuthorMergeRefused(MergeError):
     """A merge that stays refused until the data changes: same author, alias name in use."""
 
 
-def pick_target(a, b):
+def pick_target(a: Author, b: Author) -> Author:
     """The author with more novel sources survives; a tie keeps the lower pk."""
     return min((a, b), key=lambda author: (-author.novels.count(), author.pk))
 
 
-def merge_authors(source, target, candidate=None):
+def merge_authors(
+    source: Author, target: Author, candidate: Candidate | None = None
+) -> dict[str, Any]:
     """Fold ``source`` into ``target`` and remember the old name. Returns the undo entry.
 
     Every novel source credited to the duplicate is credited to the target, and an
@@ -83,7 +86,7 @@ def merge_authors(source, target, candidate=None):
             _, alias_created = AuthorAlias.objects.update_or_create(
                 name=source_name, defaults={"author": target}
             )
-        entry = {
+        entry: dict[str, Any] = {
             "type": "author_merge",
             "source_id": source_pk,
             "source_name": source_name,
@@ -107,7 +110,7 @@ def merge_authors(source, target, candidate=None):
     return entry
 
 
-def undo_author_entry(entry):
+def undo_author_entry(entry: dict[str, Any]) -> dict[str, Any]:
     """Reverse one undo entry of ``merge_authors``. Returns the ids the undo restored.
 
     The restored author keeps its old pk when it is free (it always is, as pks are

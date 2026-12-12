@@ -14,8 +14,10 @@ import logging
 import os
 import time
 from collections import namedtuple
+from collections.abc import Callable
 from contextlib import nullcontext
 from functools import partial
+from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
@@ -26,7 +28,7 @@ from ..utils.chapter_utils import SOURCE_LOCK_FILE
 from .epub_service import CACHE_DIRNAME
 from .folder_guard import locked_move
 from .novel_naming import refresh_naming_by_id
-from .novel_operations import file_journal
+from .novel_operations import FileJournal, file_journal
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -39,7 +41,9 @@ NovelDeletion = namedtuple("NovelDeletion", "trash_path")
 STALE_QUARANTINE_SECONDS = 24 * 3600
 
 
-def _removable_novel_folder(folder, own_source_folders, novel_pk):
+def _removable_novel_folder(
+    folder: str | None, own_source_folders: set[str], novel_pk: UUID
+) -> str | None:
     """Absolute path of the novel folder ``folder`` when it may be removed, else None.
 
     It must lie strictly inside the library root, exist, be claimed by no other novel row
@@ -85,7 +89,11 @@ def _removable_novel_folder(folder, own_source_folders, novel_pk):
     return target
 
 
-def delete_novel(novel, trash=None, files=None):
+def delete_novel(
+    novel: Novel,
+    trash: Callable[[str], str | None] | None = None,
+    files: FileJournal | None = None,
+) -> str | None:
     """Delete ``novel`` with its sources, and remove its folder once the deletion commits.
 
     Holds the folder guard of the novel: ``FolderBusy`` propagates when a crawl or another move
@@ -122,7 +130,11 @@ def delete_novel(novel, trash=None, files=None):
         return None
 
 
-def after_source_deleted(novel_id, trash=None, files=None):
+def after_source_deleted(
+    novel_id: UUID,
+    trash: Callable[[str], str | None] | None = None,
+    files: FileJournal | None = None,
+) -> NovelDeletion | None:
     """Call after a source of ``novel_id`` was deleted.
 
     A novel with a source left gets its naming refreshed and None is returned. A novel left without
@@ -138,7 +150,7 @@ def after_source_deleted(novel_id, trash=None, files=None):
     return NovelDeletion(delete_novel(novel, trash=trash, files=files))
 
 
-def sweep_stale_quarantine(now=None):
+def sweep_stale_quarantine(now: float | None = None) -> int:
     """Remove the ``.deleting-*`` folders that a crash left behind, older than a day.
 
     They all sit at the library root. Only the entries named with the prefix are looked at. A folder counts as old when its last change (the later of
@@ -159,7 +171,7 @@ def sweep_stale_quarantine(now=None):
     return removed
 
 
-def _remove_if_stale(path, cutoff) -> int:
+def _remove_if_stale(path: str, cutoff: float) -> int:
     try:
         stat = os.stat(path, follow_symlinks=False)
     except OSError:

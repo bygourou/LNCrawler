@@ -9,8 +9,11 @@ every source as a safety net for a write path that does not.
 """
 
 import logging
+from collections.abc import Iterable, Iterator
+from typing import Any
 
 from django.db import DatabaseError, connection, transaction
+from django.db.backends.utils import CursorWrapper
 
 from ..models import Chapter, NovelFromSource
 
@@ -30,7 +33,9 @@ STAT_FIELDS = (
 )
 
 
-def refresh_chapter_stats_sql(cursor, source_ids=None):
+def refresh_chapter_stats_sql(
+    cursor: CursorWrapper, source_ids: Iterable[int] | None = None
+) -> int:
     """Recompute the stat columns of ``source_ids`` (every source when None) in one statement.
 
     Takes a cursor so a migration can run it on its own connection. The source
@@ -41,7 +46,7 @@ def refresh_chapter_stats_sql(cursor, source_ids=None):
     source = NovelFromSource._meta.db_table
     chapter = Chapter._meta.db_table
     where = ""
-    params = []
+    params: list[Any] = []
     if source_ids is not None:
         where = "WHERE s2.id = ANY(%s::bigint[])"
         params.append(list(source_ids))
@@ -85,12 +90,12 @@ def refresh_chapter_stats_sql(cursor, source_ids=None):
           AND (s.chapters_count, s.available_chapters_count,
                s.first_available_chapter_id, s.latest_available_chapter_id)
               IS DISTINCT FROM (x.total, x.available, x.first_id, x.latest_id)
-    """
+    """  # noqa: S608 -- table names from _meta.db_table; values parameterized
     cursor.execute(sql, params)
-    return cursor.rowcount
+    return int(cursor.rowcount)
 
 
-def _batches(source_ids, batch_size):
+def _batches(source_ids: Iterable[int] | None, batch_size: int) -> Iterator[list[int]]:
     """Yield source ids in id order, ``batch_size`` at a time.
 
     Given ids are sorted and sliced. With None the table is walked by id, so
@@ -106,7 +111,7 @@ def _batches(source_ids, batch_size):
     while True:
         with connection.cursor() as cursor:
             cursor.execute(
-                f"SELECT id FROM {table} WHERE id > %s ORDER BY id LIMIT %s",
+                f"SELECT id FROM {table} WHERE id > %s ORDER BY id LIMIT %s",  # noqa: S608 -- table name from _meta.db_table; values parameterized
                 [last, batch_size],
             )
             ids = [row[0] for row in cursor.fetchall()]
@@ -116,7 +121,12 @@ def _batches(source_ids, batch_size):
         yield ids
 
 
-def refresh_chapter_stats(source_ids=None, *, batch_size=None, skip_locked=False):
+def refresh_chapter_stats(
+    source_ids: Iterable[int] | None = None,
+    *,
+    batch_size: int | None = None,
+    skip_locked: bool = False,
+) -> int:
     """Refresh the stored chapter stats of ``source_ids`` (every source when None).
 
     Works in batches of ``batch_size`` sources, id order, each batch its own
@@ -141,7 +151,7 @@ def refresh_chapter_stats(source_ids=None, *, batch_size=None, skip_locked=False
                 if skip_locked:
                     cursor.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
                     cursor.execute(
-                        f"SELECT id FROM {table} WHERE id = ANY(%s::bigint[]) "
+                        f"SELECT id FROM {table} WHERE id = ANY(%s::bigint[]) "  # noqa: S608 -- table name from _meta.db_table; ids parameterized
                         "ORDER BY id FOR UPDATE SKIP LOCKED",
                         [ids],
                     )

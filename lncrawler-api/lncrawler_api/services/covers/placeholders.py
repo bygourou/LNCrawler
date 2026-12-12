@@ -11,14 +11,14 @@ from ...utils.folders import make_subfolders
 logger = logging.getLogger("lncrawler_api")
 
 
-def is_placeholder_hash(phash) -> bool:
+def is_placeholder_hash(phash: str | None) -> bool:
     """Whether ``phash`` was marked as a placeholder cover."""
     if not phash:
         return False
     return PlaceholderCover.objects.filter(cover_phash=phash).exists()
 
 
-def mark_placeholder(phash) -> PlaceholderCover:
+def mark_placeholder(phash: str) -> PlaceholderCover:
     """Block ``phash`` and remove the cover from every source carrying it."""
     # Imported here: resize imports this module at its top level.
     from .resize import remove_cover

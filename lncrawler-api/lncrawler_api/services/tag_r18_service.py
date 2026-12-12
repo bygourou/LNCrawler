@@ -8,17 +8,17 @@ from ..models import Candidate, Tag
 from .merge_common import sorted_pk_signature
 
 
-def queue_r18_candidates(limit):
+def queue_r18_candidates(limit: int) -> int:
     """Create a pending ``tag_r18`` candidate for up to ``limit`` non-adult tags that have none.
 
     Tags are taken in pk order. Returns the number of candidates created.
     """
-    covered = set(
+    covered: set[str] = set(
         Candidate.objects.filter(kind=Candidate.KIND_TAG_R18).values_list(
             "signature", flat=True
         )
     )
-    rows = []
+    rows: list[Candidate] = []
     for tag in (
         Tag.objects.filter(is_adult=False)
         .order_by("pk")

@@ -1,9 +1,9 @@
-from django.db.models import Count
+from django.db.models import Count, QuerySet
 
 from ...models import NovelFromSource
 
 
-def duplicate_cover_groups(min_novels=2):
+def duplicate_cover_groups(min_novels: int = 2) -> QuerySet[dict[str, object]]:
     """Cover hashes shared by at least ``min_novels`` distinct novels, most common first."""
     return (
         NovelFromSource.objects.exclude(cover_phash__isnull=True)

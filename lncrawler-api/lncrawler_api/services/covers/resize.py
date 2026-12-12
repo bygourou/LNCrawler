@@ -4,6 +4,7 @@ from pathlib import Path
 from django.conf import settings
 from PIL import Image
 
+from ...models import NovelFromSource
 from .hashing import dhash_file
 from .overview import generate_overview
 from .placeholders import is_placeholder_hash
@@ -11,7 +12,9 @@ from .placeholders import is_placeholder_hash
 logger = logging.getLogger("lncrawler_api")
 
 
-def generate_cover_min(source, width=200, height=300, quality=80) -> bool:
+def generate_cover_min(
+    source: NovelFromSource, width: int = 200, height: int = 300, quality: int = 80
+) -> bool:
     """Generate the miniature WebP cover for ``source``."""
     try:
         if not source.cover_path:
@@ -30,9 +33,10 @@ def generate_cover_min(source, width=200, height=300, quality=80) -> bool:
         cover_min_filename = "cover.min.webp"
         cover_min_path = output_dir / cover_min_filename
 
-        with Image.open(cover_full_path) as img:
-            if img.mode not in ("RGB", "RGBA"):
-                img = img.convert("RGB")
+        with Image.open(cover_full_path) as opened:
+            img: Image.Image = (
+                opened if opened.mode in ("RGB", "RGBA") else opened.convert("RGB")
+            )
 
             img_width, img_height = img.size
             aspect_ratio = img_width / img_height
@@ -68,12 +72,12 @@ def generate_cover_min(source, width=200, height=300, quality=80) -> bool:
 
         logger.info("Generated miniature cover for: %s", source.title)
         return True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- cover generation is best-effort, never fail the import
         logger.error("Failed to generate miniature cover for %s: %s", source.title, e)
         return False
 
 
-def remove_cover(source) -> None:
+def remove_cover(source: NovelFromSource) -> None:
     """Delete ``source``'s cover files and clear every cover field, then redraw the OG image."""
     # The old overview still shows the cover, so it goes too, and its path is cleared
     # before the re-render: a failed re-render then never leaves the placeholder visible.

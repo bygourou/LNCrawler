@@ -9,6 +9,8 @@ Imports only models and ``merge_common``, so the merge services can use it.
 """
 
 import uuid
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 from django.utils import timezone
 
@@ -16,19 +18,19 @@ from ..models import Candidate
 from .merge_common import sorted_pk_signature
 
 
-def _json_id(pk):
+def _json_id(pk: Any) -> Any:
     """Novel ids are UUIDs, stored as strings; the other ids are ints."""
     return str(pk) if isinstance(pk, uuid.UUID) else pk
 
 
-def pair_candidate(kind, pks):
+def pair_candidate(kind: str, pks: Iterable[Any]) -> Candidate | None:
     """The candidate of ``kind`` that names this pair, in any status, or None."""
     return Candidate.objects.filter(
         kind=kind, signature=sorted_pk_signature(pks)
     ).first()
 
 
-def record_manual_rename(tag_pk, entry):
+def record_manual_rename(tag_pk: int, entry: dict[str, Any]) -> Candidate:
     """Record a tag rename made by hand as an applied candidate, so it can be undone.
 
     A rename names one tag, not a pair: each one gets its own candidate.
@@ -45,7 +47,13 @@ def record_manual_rename(tag_pk, entry):
     )
 
 
-def record_manual_merge(kind, pks, names, entry, row=None):
+def record_manual_merge(
+    kind: str,
+    pks: Iterable[Any],
+    names: Sequence[str],
+    entry: dict[str, Any],
+    row: Candidate | None = None,
+) -> Candidate:
     """Make the pair's candidate applied by a human, with ``entry`` appended to its undo list.
 
     ``row`` is the candidate from ``pair_candidate``; without one a new candidate is created.
