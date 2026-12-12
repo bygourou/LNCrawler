@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -63,7 +63,7 @@ def _acquire_flock(fd: int, mode: int, lock_path: Path, timeout: float) -> None:
 @contextmanager
 def source_lock(
     source_absolute_path: str | Path, shared: bool = False, timeout: float | None = None
-) -> Iterator[None]:
+) -> Generator[None]:
     """Per-source lock: exclusive for compress/extract/write, shared for archive reads.
 
     Writers keep the default ``LOCK_EX``; readers pass ``shared=True`` so several

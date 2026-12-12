@@ -43,7 +43,7 @@ def get_source_or_404(novel: Novel, source_slug: str) -> NovelFromSource:
     """The source of ``novel`` with this slug, or ``Http404``. Its external source is loaded with it."""
     return get_object_or_404(
         novel.sources.select_related("external_source"),  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
-        source_slug=source_slug,  # ty: ignore[missing-attribute] -- reverse-FK manager from NovelFromSource.novel related_name
+        source_slug=source_slug,
     )
 
 

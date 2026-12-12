@@ -202,7 +202,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
                 queryset=novel_queryset(user=self._viewer()),
             )
         ).order_by("position", "created_at")
-        return NovelSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
+        return NovelSerializer(
             [pin.novel for pin in pinned], many=True, context=self.context
         ).data
 

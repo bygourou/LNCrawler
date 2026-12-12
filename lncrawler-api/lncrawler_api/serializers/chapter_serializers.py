@@ -230,7 +230,7 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]
     def get_top_comment(self, obj: Chapter) -> dict[str, Any] | None:
         # Highest vote score among the root comments, newest first on ties.
         top = (
-            Comment.objects.for_chapter_number(  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+            Comment.objects.for_chapter_number(
                 obj.novel_from_source.novel_id, obj.chapter_id
             )
             .roots()

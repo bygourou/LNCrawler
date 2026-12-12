@@ -144,6 +144,6 @@ class ReadingListSerializer(
         ]
 
     def get_items(self, obj: ReadingList) -> Any:
-        return ReadingListItemSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
+        return ReadingListItemSerializer(
             self._visible_items(obj), many=True, context=self.context
         ).data

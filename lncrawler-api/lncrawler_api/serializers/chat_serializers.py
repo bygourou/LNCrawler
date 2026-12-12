@@ -12,7 +12,7 @@ class ChatMessageSerializer(serializers.ModelSerializer[ChatMessage]):
     """Serializes a chat message, with a short preview of the message it replies to."""
 
     user = UserSerializer(read_only=True, profile="compact")
-    parent: Any = serializers.SerializerMethodField()  # ty: ignore[invalid-assignment] -- DRF declared SerializerMethodField; ty reads the inherited Field.parent attribute instead
+    parent: Any = serializers.SerializerMethodField()
 
     class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ChatMessage

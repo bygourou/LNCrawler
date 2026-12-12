@@ -271,11 +271,11 @@ class NovelSerializer(
         return obj.is_adult
 
     def get_sources(self, obj: Novel) -> Any:
-        return NovelSourceSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
+        return NovelSourceSerializer(
             obj.sources.all(),  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             many=True,
             context=self.context,
-            profile="summary",  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+            profile="summary",
         ).data
 
     def get_user_rating(self, obj: Novel) -> int | None:
@@ -410,7 +410,7 @@ class NovelSerializer(
             .distinct()
         )
 
-        return ReadingListSerializer(lists, many=True, context=self.context).data  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
+        return ReadingListSerializer(lists, many=True, context=self.context).data
 
     def _bookmark(self, obj: Novel) -> NovelBookmark | None:
         # Set by the library view; absent everywhere else.

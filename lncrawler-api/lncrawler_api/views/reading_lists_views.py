@@ -408,7 +408,7 @@ def manage_collaborators(request: Request, list_id: UUID) -> Response:
         serializer = ReadingListCollaboratorSerializer(
             reading_list.collaborators.all(),  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             many=True,
-            context={"request": request},  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+            context={"request": request},
         )
         return Response(serializer.data)
 
