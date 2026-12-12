@@ -184,7 +184,9 @@ class SplitNovelForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.novel = novel
         if novel is not None:
-            sources_field = cast(ModelMultipleChoiceField[Any], self.fields["sources"])
+            sources_field = cast(
+                "ModelMultipleChoiceField[Any]", self.fields["sources"]
+            )
             sources_field.queryset = novel.sources.all()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
 
     def clean(self) -> dict[str, Any]:
