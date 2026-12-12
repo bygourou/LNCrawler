@@ -2,6 +2,6 @@
 #
 # Enable with:  git config blame.ignoreRevsFile .git-blame-ignore-revs
 #
-# Currently empty. The upcoming repo-wide `ruff format` commit will be
-# added here (by its SHA) so blame keeps pointing at the pre-format
-# authorship instead of the formatter.
+# Repo-wide `ruff format` commit: blame should keep pointing at the
+# pre-format authorship instead of the formatter.
+61fefe3e1b223a9e8dfad5a6f0433789ad3931f8
