@@ -5,7 +5,7 @@ crawl path and never in a background pass: one detector over the 20 languages of
 `shared_constants.json` (built from those only, so a body cannot be read as a language the
 catalogue does not carry), one call per sampled body.
 
-Imported lazily: the package is pinned in `requirements.txt` and installed in the
+Imported lazily: the package is pinned in `pyproject.toml`/`uv.lock` and installed in the
 API image, but a checkout without it must still run every other check — the `language` check
 is then `n/a` with the reason, not an ImportError.
 """

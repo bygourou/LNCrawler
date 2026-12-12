@@ -27,8 +27,8 @@ whole group list (about 8,300 groups), so step 1 is not needed for completeness.
 Python 3.10 or newer with `curl_cffi`, in a dedicated environment:
 
 ```bash
-python3 -m venv ~/.cache/nu-groups-venv
-~/.cache/nu-groups-venv/bin/pip install curl_cffi
+uv venv ~/.cache/nu-groups-venv
+uv pip install --python ~/.cache/nu-groups-venv/bin/python curl_cffi
 export NU_GROUPS_PYTHON=~/.cache/nu-groups-venv/bin/python
 ```
 

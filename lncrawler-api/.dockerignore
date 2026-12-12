@@ -5,3 +5,4 @@ media
 issue-reports
 **/__pycache__
 **/*.py[cod]
+.venv
