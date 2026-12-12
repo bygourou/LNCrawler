@@ -195,7 +195,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
         return soup.select_one(".entry-content")
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(
             body, r"^Views:\s*[\d,.]+[KkMm]?$", max_length=40
         )

@@ -42,7 +42,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
         match = re.search(r"([0-9a-f]{24})", url or "")
         return match.group(1) if match else ""
 
-    def _chapter_list(self, story_id: str):
+    def _chapter_list(self, story_id: str) -> Any:
         data = self.get_json(
             f"{self.home_url}story/{story_id}/chapterList",
             headers={
@@ -85,7 +85,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
 
         tag = soup.select_one('meta[property="og:title"]')
         if isinstance(tag, Tag) and tag.get("content"):
-            self.novel_title = unescape(tag["content"]).strip()
+            self.novel_title = unescape(str(tag["content"])).strip()
 
         # og:image is a branded "share" card (joylada.com logo + author line)
         # when the story has no cover of its own; the real cover is then the
@@ -100,7 +100,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
 
         tag = soup.select_one('meta[property="og:description"]')
         if isinstance(tag, Tag) and tag.get("content"):
-            self.novel_synopsis = unescape(tag["content"]).strip()
+            self.novel_synopsis = unescape(str(tag["content"])).strip()
 
         author_name = ""
         author = soup.select_one(
@@ -113,7 +113,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
         # The article:tag keywords also carry the author's name: not a tag.
         tags: list[Any] = []
         for meta in soup.select('meta[property="article:tag"]'):
-            for name in (meta.get("content") or "").split(","):
+            for name in (str(meta.get("content") or "")).split(","):
                 name = unescape(name).strip()
                 if name and name != author_name and name not in tags:
                     tags.append(name)

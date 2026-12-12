@@ -102,7 +102,7 @@ class UukanshuCrawler(Crawler):
         if isinstance(title_tag, Tag):
             book_id = None
             for a in soup.select("a[href]"):
-                m = BOOK_ID_RE.search(a["href"])
+                m = BOOK_ID_RE.search(str(a["href"]))
                 if m:
                     book_id = m.group(1)
                     break

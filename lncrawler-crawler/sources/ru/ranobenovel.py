@@ -45,12 +45,12 @@ class RanobeNovel(Crawler):
                 f"/ranobe/{novel['cat_link'].split('/')[-2]}/"
             )
             results.append(
-                {
-                    "title": novel["cat_title"],
-                    "url": novel_url,
-                    "info": f"Chapters: {novel['chapters']} | Author: {novel.get('author', 'Unknown')}",
-                    "cover": self.absolute_url(novel.get("cat_img")),
-                }
+                SearchResult(
+                    title=novel["cat_title"],
+                    url=novel_url,
+                    info=f"Chapters: {novel['chapters']} | Author: {novel.get('author', 'Unknown')}",
+                    cover=self.absolute_url(novel.get("cat_img")),
+                )
             )
 
         return results
@@ -151,11 +151,7 @@ class RanobeNovel(Crawler):
             seen.add(url)
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": item["post_title"].strip(),
-                    "url": url,
-                }
+                Chapter(id=chap_id, title=item["post_title"].strip(), url=url)
             )
         logger.info("Found %d chapters", len(self.chapters))
 

@@ -281,7 +281,9 @@ class Kolnovel(MangaStreamTemplate):
         # No name in the title slot ("—", "631"): a special chapter can carry its
         # name in the number slot instead ("الرحمة والموت").
         number = li.select_one(".kol-series-chapter__number")
-        label = _clean(number.get("data-kol-chapter-number")) if number else ""
+        label = (
+            _clean(str(number.get("data-kol-chapter-number") or "")) if number else ""
+        )
         return label if _is_name(label) else ""
 
     def download_chapter_body_in_soup(self, chapter: Chapter) -> str:

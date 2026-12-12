@@ -14,8 +14,10 @@ Rows carrying a lock marker are skipped and counted in the log.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -142,7 +144,7 @@ class LuminaretranslationsCrawler(Crawler):
         else:
             desc = soup.select_one('meta[name="description"]')
             if desc and desc.get("content"):
-                self.novel_synopsis = unescape(desc["content"]).strip()
+                self.novel_synopsis = unescape(str(desc["content"])).strip()
 
         volumes: list[Volume] = []
         seen = set()
@@ -163,7 +165,7 @@ class LuminaretranslationsCrawler(Crawler):
                     locked += 1
                     continue
                 title_el = link.select_one(".ttl")
-                title = (title_el or link).get_text(" ", strip=True)
+                title = cast(Tag, (title_el or link).get_text(" ", strip=True))
                 if _ILLUSTRATION_RE.search(title):
                     continue
                 url = self.absolute_url(link["href"])
@@ -181,11 +183,14 @@ class LuminaretranslationsCrawler(Crawler):
                     )
                     volume_used = True
                 self.chapters.append(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        url=url,
-                        title=title,
-                        volume=volume_id,
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            url=url,
+                            title=title,
+                            volume=volume_id,
+                        )
+                        or ""
                     )
                 )
 

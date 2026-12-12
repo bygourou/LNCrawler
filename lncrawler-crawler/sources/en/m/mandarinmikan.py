@@ -78,7 +78,7 @@ _STATUS = (
 )
 
 
-def _text(el) -> str:
+def _text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
@@ -231,7 +231,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     and _PROJECT.search(_text(a))
                     and "#" not in a["href"]
                 ):
-                    project = a["href"]
+                    project = str(a["href"] or "")
             for el in soup.find_all("p"):
                 t = _text(el)
                 if not _CREDIT.match(t):

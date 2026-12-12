@@ -82,7 +82,7 @@ class GoldenNovelCrawler(Crawler):
             soup = self.get_soup(self.home_url)
             slugs: list[Any] = []
             for a in soup.select(".np-catbar__link[href]"):
-                m = re.search(r"/category/([^/]+)/?$", urlparse(a["href"]).path)
+                m = re.search(r"/category/([^/]+)/?$", str(urlparse(a["href"]).path))
                 if m and m.group(1) not in slugs:
                     slugs.append(m.group(1))
             GoldenNovelCrawler._genres = slugs

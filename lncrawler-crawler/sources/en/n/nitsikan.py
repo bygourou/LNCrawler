@@ -146,7 +146,7 @@ class NitsikanCrawler(SupabaseSPATemplate):
         if not self.volumes:
             self.volumes = [Volume(id=1)]
 
-    def _volume_for(self, number) -> int | None:
+    def _volume_for(self, number: Any) -> int | None:
         try:
             num = float(number)
         except TypeError, ValueError:

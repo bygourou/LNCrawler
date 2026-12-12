@@ -34,11 +34,11 @@ class MangaBuddyCrawler(Crawler):
         results: list[SearchResult] = []
         for book in page.get("ssrItems") or []:
             results.append(
-                {
-                    "title": book["name"].strip(),
-                    "url": self.absolute_url(book["url"]),
-                    "cover": self.absolute_url(book.get("cover")),
-                }
+                SearchResult(
+                    title=book["name"].strip(),
+                    url=self.absolute_url(book["url"]),
+                    cover=self.absolute_url(book.get("cover")),
+                )
             )
 
         return results
@@ -112,11 +112,11 @@ class MangaBuddyCrawler(Crawler):
 
         for chapter in reversed(chapters):
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": chapter["name"].strip(),
-                    "url": self.absolute_url(chapter["url"]),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=chapter["name"].strip(),
+                    url=self.absolute_url(chapter["url"]),
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

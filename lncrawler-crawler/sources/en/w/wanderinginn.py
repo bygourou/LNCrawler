@@ -59,10 +59,10 @@ class WanderingInnCrawler(Crawler):
         # The home page image is a "buy the paperback books" banner, not the cover.
         cover = soup.select_one('meta[property="og:image"]')
         if cover and "printWebBanner" not in (cover.get("content") or ""):
-            self.novel_cover = cover.get("content")
+            self.novel_cover = str(cover.get("content") or "")
         desc = soup.select_one('meta[property="og:description"]')
         if desc:
-            self.novel_synopsis = desc.get("content", "")
+            self.novel_synopsis = str(desc.get("content", "") or "")
 
         # The site tags its story posts; drop one-off noise tags.
         try:
@@ -88,12 +88,12 @@ class WanderingInnCrawler(Crawler):
             )
             for post in response.json():
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "wp_id": post["id"],
-                        "title": self._title(post["title"]["rendered"]),
-                        "url": post["link"],
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        wp_id=post["id"],
+                        title=self._title(post["title"]["rendered"]),
+                        url=post["link"],
+                    )
                 )
             total_pages = int(response.headers.get("X-WP-TotalPages", "1") or 1)
             if page >= total_pages:

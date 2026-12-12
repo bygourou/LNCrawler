@@ -79,8 +79,11 @@ class Webfic(Crawler):
 
         logger.info("book metadata %s", metadata)
 
-        lang, book_id = re.match(
-            "https://www.webfic.com(/?.*)/book_info/(\\d+)/.*", self.novel_url
+        lang, book_id = cast(
+            "re.Match[str]",
+            re.match(
+                "https://www.webfic.com(/?.*)/book_info/(\\d+)/.*", self.novel_url
+            ),
         ).groups()
         self.language = "en"
         if lang:
@@ -204,7 +207,7 @@ class Webfic(Crawler):
         return results
 
     @staticmethod
-    def premium_idx_to_text(idx) -> str:
+    def premium_idx_to_text(idx: Any) -> str:
         if idx == 2:
             return "Partial Paywall"
         else:

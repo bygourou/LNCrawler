@@ -72,7 +72,7 @@ class NovelbunCrawler(Crawler):
         out: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
-            parts = [s for s in urlparse(a["href"]).path.split("/") if s]
+            parts = [s for s in urlparse(str(a["href"])).path.split("/") if s]
             if len(parts) != 2 or parts[0] != "novels" or parts[1] in seen:
                 continue
             text = _text(a)
@@ -132,7 +132,11 @@ class NovelbunCrawler(Crawler):
         self.novel_synopsis = (meta.get("content") or "").strip() if meta else ""
 
         img = next(
-            (i for i in main.select("img") if "cover" in (i.get("alt") or "").lower()),
+            (
+                i
+                for i in main.select("img")
+                if "cover" in (str(i.get("alt") or "")).lower()
+            ),
             None,
         )
         self.novel_cover = self.image_url(img) if img is not None else None
@@ -152,7 +156,7 @@ class NovelbunCrawler(Crawler):
         entries: list[Any] = []  # (volume, number, url, title)
         seen = set()
         for a in listing.select("a[href]"):
-            path = urlparse(a["href"]).path.rstrip("/")
+            path = urlparse(str(a["href"])).path.rstrip("/")
             if not path.startswith(base_path + "/") or path in seen:
                 continue
             seen.add(path)

@@ -116,7 +116,7 @@ class WeTruyenCrawler(Crawler):
     def __page_count(soup: Tag) -> int:
         pages = [1]
         for a in soup.select("ul.pagination a[href]"):
-            match = _TRANG_RE.search(a["href"])
+            match = _TRANG_RE.search(str(a["href"]))
             if match:
                 pages.append(int(match.group(1)))
         return max(pages)
@@ -223,5 +223,5 @@ class WeTruyenCrawler(Crawler):
                 text.extract()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.sub_text(body, _WATERMARK_RE, "")

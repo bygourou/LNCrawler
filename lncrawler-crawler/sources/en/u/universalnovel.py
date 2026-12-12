@@ -33,7 +33,7 @@ class UniversalNovelCrawler(WPCategoryTemplate):
             for a in soup.select("div.listupd a.tip[href*='/series/']"):
                 slug = str(a["href"]).rstrip("/").split("/")[-1]
                 if slug and slug not in _NOT_NOVELS and slug not in out:
-                    out[slug] = a.get("title", "").strip() or slug
+                    out[slug] = str(a.get("title", "") or "").strip() or slug
                     new += 1
             if not new:
                 break

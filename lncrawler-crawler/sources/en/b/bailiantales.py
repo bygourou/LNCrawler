@@ -64,7 +64,7 @@ class BailiantalesCrawler(WPWebnovelTemplate):
     def _title_of(rec: dict[str, Any]) -> str:
         return unescape(rec.get("title", {}).get("rendered", "")).strip()
 
-    def _page_meta(self):
+    def _page_meta(self) -> tuple[Any, ...]:
         """Author and cover from the novel page, read in a browser.
 
         The novel page is behind a Cloudflare managed challenge that the scraper

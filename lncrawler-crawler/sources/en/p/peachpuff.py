@@ -21,6 +21,8 @@ from collections.abc import Sequence
 from html import escape
 from typing import Any, ClassVar
 
+from bs4 import BeautifulSoup
+
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
@@ -53,13 +55,15 @@ class PeachPuffCrawler(PassiveChallengeMixin, FictioneerTemplate):
         super().initialize()
         self.cleaner.bad_css.update([".adsbygoogle", "[class*='code-block']"])
 
-    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
+    def get_soup(
+        self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any
+    ) -> BeautifulSoup:
         soup = super().get_soup(url, *args, **kwargs)
         if url == getattr(self, "novel_url", None):
             self._has_thumbnail = soup.select_one(".story__thumbnail") is not None
         return soup
 
-    def _split_summary(self):
+    def _split_summary(self) -> tuple[Any, ...]:
         """Return ({lowercase label: value}, [blurb paragraphs])."""
         html = getattr(self, "summary_html", "")
         if not html:

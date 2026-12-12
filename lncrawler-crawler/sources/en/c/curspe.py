@@ -53,10 +53,12 @@ class CurspeCrawler(Crawler):
         out, seen = [], set()
         for a in soup.select("article h3 a[href]"):
             url = a["href"]
-            if not _NOVEL_RE.fullmatch(url) or url in seen:
+            if not _NOVEL_RE.fullmatch(str(url)) or url in seen:
                 continue
             seen.add(url)
-            out.append(SearchResult(title=unescape(a.get_text(strip=True)), url=url))
+            out.append(
+                str(SearchResult(title=unescape(a.get_text(strip=True)), url=url))
+            )
         return out[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[Any]:
@@ -119,7 +121,7 @@ class CurspeCrawler(Crawler):
                 h.get_text(strip=True) if h else item.get("data-title", "")
             ) or f"Chapter {len(seen)}"
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1)
+                str(Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1))
             )
         if not self.chapters and not locked:
             raise LNException(f"No chapter list on {self.novel_url}")

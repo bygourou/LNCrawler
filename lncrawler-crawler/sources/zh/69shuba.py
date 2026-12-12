@@ -135,11 +135,9 @@ class sixnineshu(Crawler):
             assert isinstance(a, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             ch_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": ch_id,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=ch_id, title=a.text.strip(), url=self.absolute_url(a["href"])
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -147,8 +145,8 @@ class sixnineshu(Crawler):
 
         contents = cast(Tag, soup.select_one("div.txtnav"))
         assert contents is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        contents.select_one("h1").decompose()
-        contents.select_one("div.txtinfo").decompose()
-        contents.select_one("div#txtright").decompose()
+        cast(Tag, contents.select_one("h1")).decompose()
+        cast(Tag, contents.select_one("div.txtinfo")).decompose()
+        cast(Tag, contents.select_one("div#txtright")).decompose()
 
         return self.cleaner.extract_contents(contents)

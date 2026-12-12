@@ -98,7 +98,7 @@ def _is_name_line(text: str) -> bool:
     return bool(re.search(r"[^\W\d_]", text)) or len(text) <= 40
 
 
-def _segments(p) -> list[str]:
+def _segments(p: Any) -> list[str]:
     """Text of each line of a paragraph; a <br> starts a new line."""
     parts = re.split(r"<br\s*/?>", p.decode_contents(), flags=re.IGNORECASE)
     texts = [
@@ -108,7 +108,7 @@ def _segments(p) -> list[str]:
     return [t for t in texts if t]
 
 
-def _is_name_block(p) -> bool:
+def _is_name_block(p: Any) -> bool:
     """A paragraph whose every <br>-separated line is a name (a patron list)."""
     lines = _segments(p)
     return bool(lines) and all(_is_name_line(t) for t in lines)

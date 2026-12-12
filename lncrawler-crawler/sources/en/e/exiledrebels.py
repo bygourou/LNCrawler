@@ -67,12 +67,12 @@ class ExiledRebelsCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover:
-            self.novel_cover = cover.get("content")
+            self.novel_cover = str(cover.get("content") or "")
         desc = soup.select_one('meta[property="og:description"]') or soup.select_one(
             'meta[name="description"]'
         )
         if desc:
-            self.novel_synopsis = desc.get("content", "")
+            self.novel_synopsis = str(desc.get("content", "") or "")
 
         contents = cast(Tag, soup.select_one(".entry-content"))
         seen = set()
@@ -113,11 +113,7 @@ class ExiledRebelsCrawler(Crawler):
                 continue
             seen.add(url)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": text,
-                    "url": url,
-                }
+                Chapter(id=len(self.chapters) + 1, title=text, url=url)
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

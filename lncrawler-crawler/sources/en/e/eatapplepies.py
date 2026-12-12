@@ -85,7 +85,7 @@ class EatApplePiesCrawler(Crawler):
             match = re.search(rf"{label}:\s*(.+)$", text, re.IGNORECASE)
         return match.group(1).strip() if match else ""
 
-    def _page(self, slug: str):
+    def _page(self, slug: str) -> Any:
         data = self.get_json(f"{self._api}/pages?slug={quote(slug)}")
         return data[0] if isinstance(data, list) and data else None
 
@@ -166,7 +166,7 @@ class EatApplePiesCrawler(Crawler):
         if len(links) < 2:
             toc = info_soup.select_one('a[href*="table-of-contents"]')
             if isinstance(toc, Tag):
-                toc_page = self._page(self._slug(toc["href"]))
+                toc_page = self._page(str(self._slug(toc["href"])))
                 if toc_page:
                     toc_soup = BeautifulSoup(
                         toc_page.get("content", {}).get("rendered", ""), "html.parser"
@@ -198,5 +198,5 @@ class EatApplePiesCrawler(Crawler):
                 el.decompose()
         return _strip_site_lines(self.cleaner.extract_contents(body))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_site_lines(body)

@@ -83,7 +83,7 @@ def _norm(title: str) -> str:
     return slugify(re.sub(r"\(.*", "", title))
 
 
-def _segment(m) -> tuple[int, float, str]:
+def _segment(m: Any) -> tuple[int, float, str]:
     """(order rank, number, label) of a breadcrumb's last segment."""
     if m.group("side"):
         n = float(m.group("sn"))

@@ -10,7 +10,7 @@ the novel page's order. A chapter with neither inherits the previous one's volum
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.models import Volume
 from lncrawl.templates.blogger import BloggerLabelTemplate, _clean
@@ -165,7 +165,7 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
                 chapter.volume = volumes[-1].id
             self.volumes = volumes
 
-    def _novel_page(self, label: str):
+    def _novel_page(self, label: str) -> Any:
         if self._page is None:
             slug = self.label_page_slug(label)
             if slug:
@@ -219,9 +219,13 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
         )
         other_at = next((i for i, p in enumerate(paras) if _FIELD_ALT.match(p)), None)
         if author_at is not None:
-            self.novel_author = _clean(_FIELD_AUTHOR.match(paras[author_at]).group(1))
+            self.novel_author = _clean(
+                cast("re.Match[str]", _FIELD_AUTHOR.match(paras[author_at])).group(1)
+            )
         if other_at is not None:
-            alt = _clean(_FIELD_ALT.match(paras[other_at]).group(1))
+            alt = _clean(
+                cast("re.Match[str]", _FIELD_ALT.match(paras[other_at])).group(1)
+            )
             if alt:
                 self.alternative_titles = [alt]
 

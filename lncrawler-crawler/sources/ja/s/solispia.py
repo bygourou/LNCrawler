@@ -41,11 +41,13 @@ class SolispiaCrawler(Crawler):
         if not isinstance(form, Tag):
             return None
         token = form.select_one('input[name="_token"]')
-        token = token.get("value") if isinstance(token, Tag) else None
+        token = str(token.get("value") if isinstance(token, Tag) else None or "")
         if not token:
             return None
         intended = form.select_one('input[name="intended"]')
-        intended = intended.get("value") if isinstance(intended, Tag) else None
+        intended = str(
+            intended.get("value") if isinstance(intended, Tag) else None or ""
+        )
         action = self.absolute_url(form.get("action"), page_url=self.novel_url)
         self.submit_form(
             action, data={"_token": token, "intended": intended or self.novel_url}
@@ -145,7 +147,7 @@ class SolispiaCrawler(Crawler):
         else:
             meta = soup.select_one('meta[property="og:image"]')
             if isinstance(meta, Tag) and meta.get("content"):
-                self.novel_cover = meta["content"]
+                self.novel_cover = str(meta["content"] or "")
 
         author = soup.select_one('.author a[href*="/user/"]') or soup.select_one(
             "a.main-user-underline"

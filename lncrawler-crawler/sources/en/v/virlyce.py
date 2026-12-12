@@ -48,7 +48,9 @@ class Virlyce(Crawler):
         soup = cast(Tag, self.get_soup(self.novel_url))
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
-        self.novel_title = soup.find("h1", {"class": "entry-title"}).text.strip()
+        self.novel_title = cast(
+            Tag, soup.find("h1", {"class": "entry-title"})
+        ).text.strip()
         logger.info("Novel title: %s", self.novel_title)
 
         possible_image = soup.select_one("div.entry-content p img")
@@ -100,7 +102,7 @@ class Virlyce(Crawler):
                     }
                     if volume is not None:
                         chapter["volume"] = volume.id
-                    self.chapters.append(chapter)
+                    self.chapters.append(str(Chapter(**chapter)))
         self.volumes = volumes
 
     def download_chapter_body(self, chapter: Chapter) -> str:

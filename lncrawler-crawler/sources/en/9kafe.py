@@ -11,6 +11,7 @@ one :class:`~lncrawl.models.Volume`.
 import hashlib
 import logging
 import re
+from typing import cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -42,8 +43,10 @@ class NineKafeCrawler(EpubCrawler):
         if cards:
             links = [card.select_one('a[href*="/book/"]') for card in cards]
         else:
-            links = soup.select('.list-novel a[href*="/book/"]') or soup.select(
-                'a[href*="/book/"]'
+            links = cast(
+                Tag,
+                soup.select('.list-novel a[href*="/book/"]')
+                or soup.select('a[href*="/book/"]'),
             )
         results: list[SearchResult] = []
         seen = set()

@@ -236,7 +236,7 @@ class DingdiannCrawler(Crawler):
         return "".join(f"<p>{p}</p>" for p in paragraphs)
 
     def _migrate_v2(self, body: str, chapter: Chapter) -> str:
-        def fix(m) -> str:
+        def fix(m: Any) -> str:
             text = _INLINE_WATERMARK.sub("", m.group(1)).strip()
             if not text or _LINE_WATERMARK.match(text):
                 return ""

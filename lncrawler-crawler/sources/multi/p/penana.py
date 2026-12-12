@@ -1,5 +1,6 @@
 import logging
 import re
+from typing import Any
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -14,7 +15,7 @@ class PenanaCrawler(Crawler):
     base_url = "https://www.penana.com/"
     language = "multi"
 
-    def _cover(self, a):
+    def _cover(self, a: Any) -> Any:
         card = a.find_parent(class_="storydata")
         box = card.select_one(".newBookCover") if card else None
         match = _COVER_RE.search((box or {}).get("style") or "")
@@ -73,7 +74,7 @@ class PenanaCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         synopsis = soup.select_one(".storyintro")
         if synopsis:

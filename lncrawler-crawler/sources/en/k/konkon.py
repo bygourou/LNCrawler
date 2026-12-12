@@ -52,7 +52,9 @@ def _nuxt_payload(html: str) -> Any:
     return devalue_loads(json.loads(match.group(1)))
 
 
-def _find_dicts(node: Any, pred, acc: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _find_dicts(
+    node: Any, pred: Any, acc: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     if isinstance(node, dict):
         if pred(node):
             acc.append(node)
@@ -158,7 +160,9 @@ class KonkonCrawler(Crawler):
         )
         self.novel_tags = _names(novel.get("genres")) + _names(novel.get("tags"))
         self.is_adult = any(t.lower() in _ADULT_TAGS for t in self.novel_tags)
-        self.status = _STATUS.get(novel.get("novel_status"), NovelStatus.unknown)
+        self.status = _STATUS.get(
+            str(novel.get("novel_status") or ""), NovelStatus.unknown
+        )
 
         volumes = _find_dicts(
             novel.get("volumes") or [],

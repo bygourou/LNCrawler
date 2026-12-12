@@ -135,7 +135,7 @@ class OpowiadaniaCrawler(Crawler):
             if isinstance(part, Tag)
         )
         return SearchResult(
-            title=link.get("title") or link.get_text(" ", strip=True),
+            title=str(link.get("title") or link.get_text(" ", strip=True)),
             url=self.absolute_url(link["href"]),
             info=info or None,
         )

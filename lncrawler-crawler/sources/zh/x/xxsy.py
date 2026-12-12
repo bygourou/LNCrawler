@@ -1,7 +1,10 @@
 import json
 import logging
 import re
+from typing import cast
 from urllib.parse import quote
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -21,7 +24,7 @@ class XxsyCrawler(Crawler):
         for a in soup.select("div.result-list a[href^='/book/']"):
             href = a["href"]
             title_a = (
-                a.find_parent("li").select_one(".info h4 a")
+                cast(Tag, a.find_parent("li")).select_one(".info h4 a")
                 if a.find_parent("li")
                 else None
             )
@@ -31,7 +34,7 @@ class XxsyCrawler(Crawler):
             seen.add(href)
             cover = self.image_url(a.select_one("img"))
             results.append(
-                {"title": title, "url": self.absolute_url(href), "cover": cover}
+                SearchResult(title=title, url=self.absolute_url(href), cover=cover)
             )
         return results
 
@@ -120,7 +123,7 @@ class XxsyCrawler(Crawler):
                 volume = None
                 continue
             href = a.get("href", "")
-            if not re.search(r"/chapter/\d+/\d+$", href) or href in seen:
+            if not re.search(r"/chapter/\d+/\d+$", str(href or "")) or href in seen:
                 continue
             seen.add(href)
             if volume is None:

@@ -7,10 +7,10 @@ and metadata: labelled lines (Synopsis, Author, Publisher, Raws, Status) under t
 
 import re
 from collections import Counter
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urljoin, urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -70,10 +70,10 @@ _PAIR = re.compile(
 _BLURB_LABEL_MAX = 80
 
 
-def _parse(soup: BeautifulSoup):
+def _parse(soup: BeautifulSoup) -> tuple[Any, ...]:
     """Labelled lines, and the blurb: the paragraphs after 'Synopsis' up to the next label."""
     info, blurb, in_blurb = {}, [], False
-    for el in soup.select_one("div.entry-content").find_all(recursive=False):
+    for el in cast(Tag, soup.select_one("div.entry-content")).find_all(recursive=False):
         text = " ".join(el.get_text(" ", strip=True).split())
         pairs = _PAIR.findall(text)
         if len(pairs) > 1:
@@ -113,7 +113,7 @@ def _parse(soup: BeautifulSoup):
 _VOL = re.compile(r"^Volume (\d+)\s*(?:[–-]\s*)?")
 
 
-def _split_volumes(chapters) -> list[Any]:
+def _split_volumes(chapters: Any) -> list[Any]:
     """Titles start with 'Volume N': that N is the chapter's volume; drop it from the title."""
     for ch in chapters:
         m = _VOL.match(ch.title)
@@ -141,7 +141,9 @@ def _update_dropped(soup: BeautifulSoup) -> bool:
     """A series page marks a dropped novel in a paragraph that opens with 'Update: Dropped.'"""
     return any(
         re.match(r"^Update: Dropped\.", " ".join(el.get_text(" ", strip=True).split()))
-        for el in soup.select_one("div.entry-content").find_all(recursive=False)
+        for el in cast(Tag, soup.select_one("div.entry-content")).find_all(
+            recursive=False
+        )
     )
 
 
@@ -168,7 +170,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
             r"^\s*\(\s*(?i:read\s+(?:only\s+)?on\s+(?:www\.?\s*)?blackcattranslation(?:\.wordpress\.com)?)\s*\)\s*$"
         )
 
-    def _credits_of(self, posts) -> tuple[Any, ...]:
+    def _credits_of(self, posts: Any) -> tuple[Any, ...]:
         """Translator and editor names from the credit paragraphs of a category's chapters."""
         found = {"translator": [], "editor": []}
         for p in posts:
@@ -191,7 +193,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 return c["slug"]
         return None
 
-    def _novels(self):
+    def _novels(self) -> Any:
         """(category slug, title, series page URL) of each novel category, from the site's own pages."""
         if self._cache is None:
             pages: dict[
@@ -215,7 +217,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 chapters = {
                     _path(urljoin(url, x["href"]))
                     for x in body.select("a[href]")
-                    if _DATED.search(x["href"])
+                    if _DATED.search(str(x["href"]))
                 }
                 if chapters:
                     pages[url] = (_page_title(soup), _path(url), chapters)
@@ -298,7 +300,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
         self.novel_edition = info.get("type")
         self.volumes = _split_volumes(self.chapters)
         og = soup.select_one("meta[property='og:image']")
-        self.novel_cover = og["content"] if og else None
+        self.novel_cover = str(og["content"] if og else None or "")
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)

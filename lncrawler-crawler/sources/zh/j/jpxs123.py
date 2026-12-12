@@ -168,7 +168,7 @@ class JpXs123Crawler(Crawler):
         seen_urls = set()
         for a in soup.select(".book_list a[href]"):
             href = a["href"]
-            if not chapter_re.match(href):
+            if not chapter_re.match(str(href)):
                 continue
             url = self.absolute_url(href)
             if url in seen_urls:

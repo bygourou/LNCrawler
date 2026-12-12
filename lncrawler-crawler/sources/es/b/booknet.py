@@ -1,5 +1,5 @@
 import logging
-from typing import ClassVar
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -38,14 +38,14 @@ class BooknetCrawler(Crawler):
             title = item.select_one(".bn_book-row__vert-item-title")
             author = item.select_one(".bn_book-row__vert-item-author")
             results.append(
-                {
-                    "title": title.get_text(" ", strip=True) if title else "",
-                    "url": self.absolute_url(a["href"]),
-                    "info": author.get_text(" ", strip=True) if author else "",
-                    "cover": self.image_url(
+                SearchResult(
+                    title=title.get_text(" ", strip=True) if title else "",
+                    url=self.absolute_url(a["href"]),
+                    info=author.get_text(" ", strip=True) if author else "",
+                    cover=self.image_url(
                         item.select_one(".bn_book-row__vert-item-image img")
                     ),
-                }
+                )
             )
         return results
 
@@ -81,7 +81,7 @@ class BooknetCrawler(Crawler):
         self.csrf_token = ""
         token = soup.select_one('meta[name="csrf-token"]')
         if token:
-            self.csrf_token = token["content"]
+            self.csrf_token = str(token["content"])
 
         possible_title = soup.select_one(".bn_book__header-title")
         assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
@@ -129,17 +129,17 @@ class BooknetCrawler(Crawler):
                 continue
             title = item.select_one(".bn_book__chapters-item-title")
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "url": self.absolute_url(link["href"]),
-                    "title": title.get_text(" ", strip=True)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=self.absolute_url(link["href"]),
+                    title=title.get_text(" ", strip=True)
                     if title
                     else (f"Capítulo {len(self.chapters) + 1}"),
-                }
+                )
             )
         logger.info("Chapters: %s", len(self.chapters))
 
-    def _get_page(self, chapter_id: int, page: int):
+    def _get_page(self, chapter_id: int, page: int) -> Any:
         return self.post_json(
             GET_PAGE_URL,
             data={
@@ -159,7 +159,7 @@ class BooknetCrawler(Crawler):
         soup = self.get_soup(chapter["url"])
         token = soup.select_one('meta[name="csrf-token"]')
         if token:
-            self.csrf_token = token["content"]
+            self.csrf_token = str(token["content"])
 
         chapter_id = parse_qs(urlparse(chapter["url"]).query).get("c", [None])[0]
         if not chapter_id:

@@ -59,7 +59,7 @@ class BakaCrawler(Crawler):
                 return data
         return {}
 
-    def _cards(self, container) -> list[SearchResult]:
+    def _cards(self, container: Any) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for a in container.select('a[href^="/fictions/"]'):
@@ -263,7 +263,7 @@ class BakaCrawler(Crawler):
                 )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
 
-    def _parse_rows(self, container) -> list[tuple[Any, ...]]:
+    def _parse_rows(self, container: Any) -> list[tuple[Any, ...]]:
         rows: list[Any] = []
         for li in container.select("li"):
             link = li.select_one('a[href^="/chapters/"]')

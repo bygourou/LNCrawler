@@ -35,14 +35,16 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         for a in soup.select("a[href]"):
             href = a.get("href", "")
             match = re.match(
-                r"^https?://infinitenoveltranslations\.net/([^/]+)/$", href
+                r"^https?://infinitenoveltranslations\.net/([^/]+)/$", str(href or "")
             )
             if not match or match.group(1) in SKIP_SLUGS:
                 continue
             if href in seen:
                 continue
             seen.add(href)
-            results.append({"title": a.get_text(strip=True), "url": href})
+            results.append(
+                str(SearchResult(title=a.get_text(strip=True), url=href) or "")
+            )
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
@@ -99,7 +101,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         else:
             desc = soup.select_one('meta[property="og:description"]')
             if desc:
-                self.novel_synopsis = desc.get("content", "")
+                self.novel_synopsis = str(desc.get("content", "") or "")
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
         cover = soup.select_one(
@@ -138,11 +140,9 @@ class InfiniteNovelTranslationsCrawler(Crawler):
                 continue
             seen.add(href)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": a.get_text(strip=True),
-                    "url": href,
-                }
+                Chapter(
+                    id=len(self.chapters) + 1, title=a.get_text(strip=True), url=href
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

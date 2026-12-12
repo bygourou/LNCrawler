@@ -294,7 +294,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
         if slug not in cache:
             body = self.get_soup(f"{self.home_url}p/{slug}").select_one("div.post-body")
             links = body.select("a[href]") if body else []
-            keys = {self._post_key(a["href"]) for a in links}
+            keys = {self._post_key(str(a["href"])) for a in links}
             cache[slug] = {k for k in keys if re.fullmatch(r"\d{4}/\d{2}/.+", k)}
         return cache[slug]
 
@@ -329,12 +329,12 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
             logger.warning("No novel page text for %s", label)
             return
         if self.status == NovelStatus.unknown:
-            self.status = _body_status(body) or NovelStatus.unknown
+            self.status = _body_status(str(body)) or NovelStatus.unknown
         m = _AUTHOR_RE.search(body.get_text(" ", strip=True))
         name = m.group(1).strip(" :|") if m else ""
         if name and len(name) <= 120 and name.lower() not in _NO_VALUE:
             self.novel_author = name
-        synopsis = _page_synopsis(body)
+        synopsis = _page_synopsis(str(body))
         if synopsis:
             self.novel_synopsis = synopsis
         img = body.select_one("img")
@@ -361,7 +361,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 s.extract()
             elif _INLINE_RE.search(t):
                 s.replace_with(_INLINE_RE.sub(" ", t))
-        _strip_promo(body)
+        _strip_promo(str(body))
         for el in body.find_all(["p", "div", "span"]):
             if not el.get_text(strip=True) and not el.find("img"):
                 el.decompose()

@@ -1,5 +1,8 @@
 import logging
 import re
+from typing import cast
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult
@@ -29,10 +32,10 @@ class FanFanXiaoShuoCrawler(Crawler):
             title = a.get_text(strip=True)
             if not title or href in seen:
                 continue
-            if not re.match(r"^/[a-z0-9]+/\d+\.html$", href):
+            if not re.match(r"^/[a-z0-9]+/\d+\.html$", str(href or "")):
                 continue
             seen.add(href)
-            results.append({"title": title, "url": self.absolute_url(href)})
+            results.append(SearchResult(title=title, url=self.absolute_url(href)))
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
@@ -59,7 +62,7 @@ class FanFanXiaoShuoCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url, encoding="gb18030")
 
-        h1 = soup.select_one("h1")
+        h1 = cast(Tag, soup.select_one("h1"))
         self.novel_title = re.sub(
             r"[（(].*?[)）]\s*$", "", h1.get_text(strip=True)
         ).strip()
@@ -77,21 +80,21 @@ class FanFanXiaoShuoCrawler(Crawler):
         categories = [
             a.get_text(strip=True)
             for a in soup.select(".sNav a")
-            if re.match(r"^/[a-z0-9]+/$", a.get("href", ""))
+            if re.match(r"^/[a-z0-9]+/$", str(a.get("href", "") or ""))
         ]
         if categories:
             self.novel_tags = categories
 
         for a in soup.select(".catalog a[href]"):
             href = a["href"]
-            if not re.search(r"/\d+-\d+-\d+\.html$", href):
+            if not re.search(r"/\d+-\d+-\d+\.html$", str(href)):
                 continue
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": a.get_text(strip=True),
-                    "url": self.absolute_url(href),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=a.get_text(strip=True),
+                    url=self.absolute_url(href),
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

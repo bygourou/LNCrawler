@@ -99,7 +99,7 @@ class LiteroticaCrawler(Crawler):
                     continue
                 seen.add(url)
                 self.chapters.append(
-                    {"id": len(self.chapters) + 1, "title": title, "url": url}
+                    Chapter(id=len(self.chapters) + 1, title=title, url=url)
                 )
         else:
             headline = soup.select_one('div[class*="_headline_"]')
@@ -116,7 +116,7 @@ class LiteroticaCrawler(Crawler):
                 self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
             self.chapters.append(
-                {"id": 1, "title": self.novel_title, "url": self.novel_url}
+                Chapter(id=1, title=self.novel_title, url=self.novel_url)
             )
 
         # The category in the breadcrumb ("First Time", "Taboo/Incest") is the

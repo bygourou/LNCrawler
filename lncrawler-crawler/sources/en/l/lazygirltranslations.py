@@ -103,9 +103,11 @@ class LazyGirlTranslationsCrawler(Crawler):
         link = art.select_one("a[href*='/series/']")
         if link is None:
             return None
-        m = _SERIES_RE.search(link["href"])
+        m = _SERIES_RE.search(str(link["href"]))
         heading = art.select_one("h2")
-        title = _clean(heading.get_text(" ") if heading else link.get("title", ""))
+        title = _clean(
+            str(heading.get_text(" ") if heading else link.get("title", "") or "")
+        )
         if m is None or not title:
             return None
         counts = _CH_COUNT_RE.findall(art.get_text(" ", strip=True))
@@ -240,7 +242,7 @@ class LazyGirlTranslationsCrawler(Crawler):
             link = item.select_one("a[href]")
             if link is None:
                 continue
-            url = _clean(link["href"])
+            url = _clean(str(link["href"]))
             if url in seen:
                 continue
             seen.add(url)

@@ -57,12 +57,12 @@ class WonderNovels(MadaraTemplate):
             latest = tab.select_one(".latest-chap .chapter a")
             votes = tab.select_one(".rating .total_votes")
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": " | ".join(x.text.strip() for x in (latest, votes) if x),
-                    "cover": self.image_url(tab.select_one(".tab-thumb img")),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=" | ".join(x.text.strip() for x in (latest, votes) if x),
+                    cover=self.image_url(tab.select_one(".tab-thumb img")),
+                )
             )
 
         return results
@@ -154,6 +154,6 @@ class WonderNovels(MadaraTemplate):
         ]
         return WATERMARK_RE.sub("", "".join(paragraphs))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         body = body_migrations.drop_blocks(body, lambda _, p: _is_junk(p))
         return WATERMARK_RE.sub("", body)

@@ -12,7 +12,9 @@ the summary and the status: the "Status:" genre label, else the menu group the n
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
+
+from bs4 import Tag
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -213,9 +215,9 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         assert group is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         label = status_text[0] if status_text else None
         if label is None and group is not None and group.find("a") is not None:
-            label = group.find("a").get_text(" ", strip=True).lower()
-        self.status = _STATUS.get(label, NovelStatus.unknown)
-        self._apply_volumes(body)
+            label = cast(Tag, group.find("a")).get_text(" ", strip=True).lower()
+        self.status = _STATUS.get(str(label or ""), NovelStatus.unknown)
+        self._apply_volumes(str(body))
 
     def _apply_volumes(self, body: str) -> None:
         """Volumes are the page's "VOLUME N: ..." headings; a chapter link belongs to the

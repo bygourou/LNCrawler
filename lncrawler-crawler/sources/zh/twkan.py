@@ -152,7 +152,7 @@ class TwkanCrawler(Crawler):
         contents = soup.select_one("#txtcontent0")
         return self.cleaner.extract_contents(contents)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         return re.sub(
             r"<p>(.*?)</p>",
             lambda m: "" if _BAD_TEXT_RE.search(m.group(1)) else m.group(0),

@@ -64,7 +64,7 @@ def _is_promo(text: str) -> bool:
     return len(text) < 200 and bool(_SHORT_PROMO_RE.search(text))
 
 
-def _is_other_novel_links(p, slug: str) -> bool:
+def _is_other_novel_links(p: Any, slug: str) -> bool:
     # A paragraph made only of links to other novels on the site: a "related novels" list.
     links = p.find_all("a", href=True)
     if not links:
@@ -207,7 +207,7 @@ class DummyNovelsCrawler(Crawler):
 
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         lines = [
             l.strip() for l in soup.get_text("\n", strip=True).split("\n") if l.strip()

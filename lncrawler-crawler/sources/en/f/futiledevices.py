@@ -42,7 +42,7 @@ def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 
-def _is_nav_p(p, site: str) -> bool:
+def _is_nav_p(p: Any, site: str) -> bool:
     """A paragraph made only of same-site links and separators ("Main Page · Next Chapter →")."""
     links = p.select("a[href]")
     if not links or any(not a["href"].startswith(site) for a in links):
@@ -160,7 +160,7 @@ class FutileDevicesCrawler(Crawler):
         self.novel_synopsis = syn.group(1).strip() if syn else ""
         og = soup.find("meta", attrs={"property": "og:image"})
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         seen = set()
         for a in ec.select("a[href]"):

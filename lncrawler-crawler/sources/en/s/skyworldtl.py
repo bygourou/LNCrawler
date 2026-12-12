@@ -119,7 +119,7 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
 
         og = soup.select_one('meta[property="og:image"]')
         if og and "googleusercontent.com" in (og.get("content") or ""):
-            self.novel_cover = re.sub(r"/s\d+/", "/s0/", og["content"], count=1)
+            self.novel_cover = re.sub(r"/s\d+/", "/s0/", str(og["content"]), count=1)
 
         badge = soup.select_one(".nsw-badge-status")
         if badge:

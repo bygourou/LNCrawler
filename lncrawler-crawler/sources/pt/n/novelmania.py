@@ -56,7 +56,7 @@ class NovelManiaCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _api(self, path: str, **params: Any):
+    def _api(self, path: str, **params: Any) -> Any:
         query = "&".join(f"{k}={quote(str(v), safe='')}" for k, v in params.items())
         url = f"{self.home_url.rstrip('/')}{path}"
         if query:
@@ -234,6 +234,6 @@ class NovelManiaCrawler(Crawler):
             promo.decompose()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # The link paragraph after the promo looks like story text once stored: refetch.
         return None if _PROMO_TEXT in body else body

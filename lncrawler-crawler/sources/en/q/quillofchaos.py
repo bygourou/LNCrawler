@@ -13,7 +13,7 @@ locked stays in browse: ``read_novel_info`` logs it and returns 0 chapters.
 
 import logging
 import re
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.templates.blogger import BloggerKofiTemplate
@@ -30,7 +30,7 @@ class QuillOfChaosCrawler(BloggerKofiTemplate):
     base_url: ClassVar[str | list[str]] = ["https://www.quillofchaos.com/"]
     language = "en"
 
-    def _scan_entry(self, content: str):
+    def _scan_entry(self, content: str) -> tuple[Any, ...]:
         """(is early access, chapter heading) for one full-content feed entry: the
         early-access line in the translator's aside, or the template's text check."""
         soup = self.make_soup(content)

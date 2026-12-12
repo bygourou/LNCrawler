@@ -176,7 +176,7 @@ class HjwzwCrawler(Crawler):
         """Return (book_id, title) pairs; the title link is often an empty image link."""
         found: dict[str, str] = {}
         for a in soup.select('a[href^="/Book/"]'):
-            m = BOOK_HREF_RE.match(a.get("href", ""))
+            m = BOOK_HREF_RE.match(str(a.get("href", "") or ""))
             if not m:
                 continue
             book_id = m.group(1)
@@ -184,7 +184,7 @@ class HjwzwCrawler(Crawler):
             if text:
                 found[book_id] = text
             elif book_id not in found:
-                title_attr = (a.get("title") or "").strip()
+                title_attr = (str(a.get("title") or "")).strip()
                 if title_attr:
                     found[book_id] = title_attr
         return list(found.items())
@@ -193,7 +193,7 @@ class HjwzwCrawler(Crawler):
         """Cover of each book whose listing card shows one; most cards are text only."""
         covers: dict[str, str] = {}
         for a in soup.select('a[href^="/Book/"]'):
-            m = BOOK_HREF_RE.match(a.get("href", ""))
+            m = BOOK_HREF_RE.match(str(a.get("href", "") or ""))
             cover = self.image_url(a.select_one("img"))
             if m and cover:
                 covers.setdefault(m.group(1), cover)
@@ -242,7 +242,7 @@ class HjwzwCrawler(Crawler):
         seen = set()
         for a in chapter_list.select('a[href^="/Book/Read/"]'):
             href = a.get("href", "")
-            if not re.match(r"^/Book/Read/\d+,\d+$", href) or href in seen:
+            if not re.match(r"^/Book/Read/\d+,\d+$", str(href or "")) or href in seen:
                 continue
             seen.add(href)
             self.chapters.append(

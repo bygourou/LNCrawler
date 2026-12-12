@@ -1,8 +1,8 @@
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
@@ -136,15 +136,11 @@ class NovelCool(Crawler):
         prefix = f"{self.novel_title} ".lower() if self.novel_title else ""
         for x in chapters:
             chap_id = len(self.chapters) + 1
-            title = x.select_one(".chapter-item-title").text.strip()
+            title = cast(Tag, x.select_one(".chapter-item-title")).text.strip()
             if prefix and title.lower().startswith(prefix):
                 title = title[len(prefix) :].strip()
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "url": self.absolute_url(x["href"]),
-                    "title": title,
-                }
+                Chapter(id=chap_id, url=self.absolute_url(x["href"]), title=title)
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -171,10 +167,10 @@ class NovelCool(Crawler):
 
         return _strip_site_notes(self.cleaner.extract_contents(body_parts))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_site_notes(body)
 
-    def download_manga_body(self, chapter: Chapter, soup: BeautifulSoup):
+    def download_manga_body(self, chapter: Chapter, soup: BeautifulSoup) -> str:
         page_urls = list(
             dict.fromkeys(
                 o["value"]
@@ -189,5 +185,5 @@ class NovelCool(Crawler):
             for img in page.select("img.mangaread-manga-pic"):
                 src = img.get("src") or img.get("data-src")
                 if src:
-                    body.append(page.new_tag("img", src=src))
+                    body.append(str(page.new_tag("img", src=src)))
         return self.cleaner.extract_contents(body)

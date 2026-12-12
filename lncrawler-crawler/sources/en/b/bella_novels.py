@@ -181,7 +181,7 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
             self.status = _STATUS[status]
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         # "Part N" headings group the chapters; "Chapter N:" + name lines give
         # the chapter names. A line naming the next chapter with a date is not a name.

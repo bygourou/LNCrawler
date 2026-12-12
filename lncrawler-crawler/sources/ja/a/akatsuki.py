@@ -73,7 +73,7 @@ class AkatsukiCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a.novel-title[href*="/stories/index/novel_id~"]'):
-            match = _NOVEL_ID_RE.search(a.get("href", ""))
+            match = _NOVEL_ID_RE.search(str(a.get("href", "") or ""))
             if not match or match.group(1) in seen:
                 continue
             title = a.get_text(" ", strip=True)
@@ -122,7 +122,7 @@ class AkatsukiCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/stories/index/novel_id~"]'):
-            match = _NOVEL_ID_RE.search(a.get("href", ""))
+            match = _NOVEL_ID_RE.search(str(a.get("href", "") or ""))
             if not match or match.group(1) in seen:
                 continue
             title = a.get_text(" ", strip=True)
@@ -244,7 +244,7 @@ class AkatsukiCrawler(Crawler):
             soup = self.get_soup(url)
             new_count = 0
             for a in soup.select('a[href^="/stories/view/"]'):
-                match = _STORY_RE.search(a.get("href", ""))
+                match = _STORY_RE.search(str(a.get("href", "") or ""))
                 if not match or match.group(2) != novel_id or match.group(1) in seen:
                     continue
                 seen.add(match.group(1))

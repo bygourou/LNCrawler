@@ -70,7 +70,7 @@ def _clean(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
-def _image_url(src) -> str | None:
+def _image_url(src: Any) -> str | None:
     """Absolute cover URL; unwraps ``/_next/image?url=`` and skips avatars."""
     src = _clean(src)
     if not src:

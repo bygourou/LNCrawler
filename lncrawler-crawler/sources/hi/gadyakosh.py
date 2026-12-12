@@ -18,7 +18,9 @@ _BASE_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "multi", "wikisource.py"
 )
 _spec = importlib.util.spec_from_file_location("lncrawl_wikisource_base", _BASE_PATH)
+assert _spec is not None  # noqa: S101 -- import-time invariant: the sibling wikisource.py exists in this repo
 _base = importlib.util.module_from_spec(_spec)
+assert _spec.loader is not None  # noqa: S101 -- import-time invariant: spec_from_file_location on an existing file
 _spec.loader.exec_module(_base)
 
 

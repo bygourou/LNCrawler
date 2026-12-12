@@ -35,7 +35,7 @@ class TheLadyLovesReadingCrawler(WPCategoryTemplate):
     language = "en"
     has_mtl = False
 
-    def _categories(self, query: str, pages: int):
+    def _categories(self, query: str, pages: int) -> Any:
         out: list[Any] = []
         for page in range(1, pages + 1):
             data = self.get_json(

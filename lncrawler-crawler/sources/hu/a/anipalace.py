@@ -78,7 +78,7 @@ class AniPalaceCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover is not None and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
         else:
             cover = soup.select_one(".card-image img.cover, .carousel img.cover")
             if cover is not None and cover.get("src"):
@@ -105,8 +105,8 @@ class AniPalaceCrawler(Crawler):
         toc = self.get_soup(NOVEL_HOME + "toc/")
         for anchor in toc.select("ol li a[href]"):
             href = anchor.get("href") or ""
-            match = _NUMBER_RE.search(href)
-            group_match = _CHAPTER_RE.search(urlparse(href).path)
+            match = _NUMBER_RE.search(str(href))
+            group_match = _CHAPTER_RE.search(str(urlparse(href).path))
             if not match or not group_match:
                 continue
             number = int(match.group(1))

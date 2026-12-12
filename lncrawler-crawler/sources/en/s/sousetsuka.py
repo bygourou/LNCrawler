@@ -11,7 +11,7 @@ The apex host fails TLS, so the www host is used.
 
 import logging
 import re
-from typing import ClassVar
+from typing import ClassVar, cast
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter
@@ -74,7 +74,9 @@ class SousetsukaCrawler(BloggerLabelTemplate):
             (i for i, p in enumerate(paras) if _FIELD_AUTHOR.match(p)), None
         )
         if author_at is not None:
-            inline = _clean(_FIELD_AUTHOR.match(paras[author_at]).group(1))
+            inline = _clean(
+                cast("re.Match[str]", _FIELD_AUTHOR.match(paras[author_at])).group(1)
+            )
             self.novel_author = inline or (
                 paras[author_at + 1] if author_at + 1 < len(paras) else ""
             )
@@ -86,7 +88,9 @@ class SousetsukaCrawler(BloggerLabelTemplate):
             )
             rest, body_from = [], start
             if syn_at is not None:
-                inline_syn = _clean(_FIELD_SYN.match(paras[syn_at]).group(1))
+                inline_syn = _clean(
+                    cast("re.Match[str]", _FIELD_SYN.match(paras[syn_at])).group(1)
+                )
                 rest = [inline_syn] if inline_syn else []
                 body_from = syn_at + 1
             stop = next(

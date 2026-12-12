@@ -33,7 +33,7 @@ class Zw256Crawler(Crawler):
         return match.group(1)
 
     @staticmethod
-    def _split_title_author(text: str):
+    def _split_title_author(text: str) -> tuple[Any, ...]:
         if "作者：" in text:
             title, _, author = text.partition("作者：")
             return title.strip(), author.strip()
@@ -128,7 +128,7 @@ class Zw256Crawler(Crawler):
 
         tags: list[Any] = []
         for a in soup.select("#nr_history p.ztread a[title]"):
-            tag_text = a.get("title", "").strip()
+            tag_text = str(a.get("title", "") or "").strip()
             if tag_text and tag_text not in tags:
                 tags.append(tag_text)
         if tags:

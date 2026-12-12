@@ -20,7 +20,7 @@ class DMTranslations(Crawler):
         results, seen = [], set()
         for a in soup.select("a[href]"):
             title = a.text.strip()
-            path = urlparse(a["href"]).path
+            path = urlparse(str(a["href"])).path
             if not title or path.count("/") != 2 or path == "/novels/":
                 continue
             if query not in title.lower():
@@ -39,7 +39,7 @@ class DMTranslations(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             title = a.get_text(strip=True)
-            path = urlparse(a["href"]).path
+            path = urlparse(str(a["href"])).path
             if not title or path.count("/") != 2 or path == "/novels/":
                 continue
             url = self.absolute_url(a["href"])
@@ -97,11 +97,9 @@ class DMTranslations(Crawler):
             seen_urls.add(url)
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "url": url,
-                    "title": a.text.strip() or (f"Chapter {chap_id}"),
-                }
+                Chapter(
+                    id=chap_id, url=url, title=a.text.strip() or (f"Chapter {chap_id}")
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

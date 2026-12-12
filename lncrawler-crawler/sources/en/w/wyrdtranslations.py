@@ -211,7 +211,10 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
                 else NovelStatus.completed
             )
             soup = self.get_soup(f"{self.home_url}p/{page}")
-            hrefs = (a.get("href", "").split("?")[0] for a in soup.select("a[href]"))
+            hrefs = (
+                str(a.get("href", "") or "").split("?")[0]
+                for a in soup.select("a[href]")
+            )
             if any(h.endswith(f"/p/{slug}") for h in hrefs):
                 found.append(status)
         return found[0] if len(found) == 1 else NovelStatus.unknown

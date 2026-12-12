@@ -137,10 +137,12 @@ class TigerTranslations(Crawler):
                 continue
 
             results.append(
-                SearchResult(
-                    title=a.text,
-                    url=url,
-                    cover=self.image_url(content.select_one("img")),
+                str(
+                    SearchResult(
+                        title=a.text,
+                        url=url,
+                        cover=self.image_url(content.select_one("img")),
+                    )
                 )
             )
 

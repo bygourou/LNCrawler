@@ -134,15 +134,17 @@ class SOAFPCrawler(Crawler):
                 href = a["href"]
                 name = a.select_one("span:not(.release-date)")
                 self.chapters.append(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        volume=volume_no,
-                        title=(
-                            name.get_text(" ", strip=True)
-                            if name
-                            else a.get_text(" ", strip=True)
-                        ),
-                        url=href,
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            volume=volume_no,
+                            title=(
+                                name.get_text(" ", strip=True)
+                                if name
+                                else a.get_text(" ", strip=True)
+                            ),
+                            url=href,
+                        )
                     )
                 )
         if not self.volumes:

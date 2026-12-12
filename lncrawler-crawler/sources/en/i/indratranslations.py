@@ -95,7 +95,9 @@ class IndraTranslationsCrawler(Crawler):
         self.novel_title = h1.get_text(" ", strip=True)
 
         og = soup.find("meta", property="og:image")
-        self.novel_cover = og["content"] if og and og.get("content") else None
+        self.novel_cover = str(
+            og["content"] if og and og.get("content") else None or ""
+        )
         og = soup.find("meta", property="og:description")
         if og and og.get("content"):
             self.novel_synopsis = str(og["content"]).strip()

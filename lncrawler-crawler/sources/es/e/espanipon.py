@@ -70,13 +70,13 @@ class EspaniponCrawler(Crawler):
         return (tag.get("content") or "").strip() if tag else ""
 
     @staticmethod
-    def _body(soup: BeautifulSoup):
+    def _body(soup: BeautifulSoup) -> Any:
         return soup.select_one("div.post-body.entry-content") or soup.select_one(
             "div.post-body"
         )
 
     @staticmethod
-    def _synopsis_label(body: Tag):
+    def _synopsis_label(body: Tag) -> Any:
         return body.find(string=SYNOPSIS_LABEL_RE)
 
     def _chapter_anchors(
@@ -136,7 +136,7 @@ class EspaniponCrawler(Crawler):
                 chapters.append((entry_title, alt))
         return chapters
 
-    def _synopsis(self, body: Tag, chapter_urls, label: str | None = None) -> str:
+    def _synopsis(self, body: Tag, chapter_urls: Any, label: str | None = None) -> str:
         parts: list[Any] = []
         nodes = body.find_all(string=True)
         if label is not None:

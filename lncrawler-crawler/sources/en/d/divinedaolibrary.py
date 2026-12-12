@@ -1,7 +1,9 @@
 import logging
 import re
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
@@ -20,7 +22,7 @@ class DivineDaoLibraryCrawler(Crawler):
         for a in soup.select("a[href]"):
             href = a.get("href", "")
             if not re.match(
-                r"^https?://www\.divinedaolibrary\.com/story/[^/]+/$", href
+                r"^https?://www\.divinedaolibrary\.com/story/[^/]+/$", str(href or "")
             ):
                 continue
             if href in seen:
@@ -29,7 +31,10 @@ class DivineDaoLibraryCrawler(Crawler):
             card = a.find_parent("li", class_="card")
             cover = self.image_url(card.select_one("img") if card else None)
             results.append(
-                {"title": a.get_text(strip=True), "url": href, "cover": cover}
+                str(
+                    SearchResult(title=a.get_text(strip=True), url=href, cover=cover)
+                    or ""
+                )
             )
         return results
 
@@ -48,7 +53,7 @@ class DivineDaoLibraryCrawler(Crawler):
             results.append(SearchResult(title=title, url=url))
         return results[offset : offset + limit]
 
-    def _parse_summary(self, summary) -> None:
+    def _parse_summary(self, summary: Any) -> None:
         # The summary holds "Author:", "Raws:", "Other Names" and "Description"
         # blocks in that order. The "by" link under the title is the uploader
         # account (the translator team), not the author.
@@ -116,7 +121,7 @@ class DivineDaoLibraryCrawler(Crawler):
         if not self.novel_synopsis:
             desc = soup.select_one('meta[property="og:description"]')
             if desc:
-                self.novel_synopsis = desc.get("content", "")
+                self.novel_synopsis = str(desc.get("content", "") or "")
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
         # Chapters are listed in volume groups; the last group, "unassigned",
@@ -131,7 +136,7 @@ class DivineDaoLibraryCrawler(Crawler):
                 volume_id += 1
                 vol = volume_id
                 name = group.select_one("button.chapter-group__name span")
-                title = name.get_text(" ", strip=True) if name else ""
+                title = cast(Tag, name.get_text(" ", strip=True) if name else "")
                 title = re.sub(
                     r"\s*\((?:complete|completed|ongoing|hiatus)\)$",
                     "",
@@ -147,16 +152,18 @@ class DivineDaoLibraryCrawler(Crawler):
                 }
                 if vol is not None:
                     chapter["volume"] = vol
-                self.chapters.append(chapter)
+                self.chapters.append(str(Chapter(**chapter)))
 
         if not self.chapters:
             for a in soup.select("section.story__chapters a[href]"):
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": a.get_text(strip=True),
-                        "url": a["href"],
-                    }
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            title=a.get_text(strip=True),
+                            url=a["href"],
+                        )
+                    )
                 )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

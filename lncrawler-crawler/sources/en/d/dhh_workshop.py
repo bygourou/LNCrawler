@@ -164,7 +164,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 return f"{self.home_url}p/{slug}"
         return f"{self.home_url}p/{_ABOUT_FALLBACK}"
 
-    def _team(self):
+    def _team(self) -> Any:
         """(translator, editor) from the About page, or None when it is missing or does not parse.
         Read once per instance."""
         if not hasattr(self, "_team_cache"):
@@ -189,7 +189,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         )
         return (translator, editor) if editor else None
 
-    def _signoff_re(self):
+    def _signoff_re(self) -> Any:
         """The blog's team sign-off line, from its title: "X Translations" -> "X Translation Team"."""
         if not hasattr(self, "_signoff_cache"):
             title = ((self._summary().get("feed") or {}).get("title") or {}).get(
@@ -290,7 +290,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 node.extract()
             if block is not None and not block.get_text(strip=True):
                 block.decompose()
-        self._strip_signoff(body)
+        self._strip_signoff(str(body))
         # the post repeats the novel title as its first line; the downloader adds its own heading
         title_key = _key(getattr(self, "novel_title", None) or "")
         if title_key:

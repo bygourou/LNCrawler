@@ -214,7 +214,7 @@ class CyrisiaCrawler(EpubCrawler):
     def _parse_series_meta(self, soup: BeautifulSoup) -> None:
         meta = soup.select_one('meta[property="og:title"]')
         if isinstance(meta, Tag) and meta.get("content"):
-            self.novel_title = meta["content"].strip()
+            self.novel_title = str(meta["content"]).strip()
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
@@ -232,7 +232,7 @@ class CyrisiaCrawler(EpubCrawler):
         if not self.novel_synopsis:
             meta = soup.select_one('meta[property="og:description"]')
             if isinstance(meta, Tag) and meta.get("content"):
-                self.novel_synopsis = meta["content"].strip()
+                self.novel_synopsis = str(meta["content"]).strip()
 
     def _parse_series_catalog(self, series_name: str) -> None:
         """Enrich tags/alternate titles from the site's metadata catalog."""
@@ -279,7 +279,7 @@ class CyrisiaCrawler(EpubCrawler):
                 continue
             seen.add(epub_url)
             name = (
-                node.get("data-volume-name") or node.get_text(" ", strip=True)
+                str(node.get("data-volume-name") or node.get_text(" ", strip=True))
             ).strip()
             volumes.append((node.get("data-idx"), name, epub_url))
         # preserve the page's own ordering; data-idx is a stable hint
@@ -290,7 +290,7 @@ class CyrisiaCrawler(EpubCrawler):
         return [(name, url) for _idx, name, url in volumes]
 
     @staticmethod
-    def _volume_match(name: str):
+    def _volume_match(name: str) -> Any:
         matches = list(_VOLUME_RE.finditer(name or ""))
         return matches[-1] if matches else None
 

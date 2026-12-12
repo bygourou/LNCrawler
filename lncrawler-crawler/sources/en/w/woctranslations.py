@@ -25,7 +25,7 @@ Catalog: the novels listed on ``/projects/`` that have an on-site chapter (built
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -144,7 +144,9 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
         nums = [_CHAPTER_NUM_RE.match(c.title or "") for c in self.chapters]
         if all(nums) and len({int(n.group(1)) for n in nums}) == len(nums):
             self.chapters.sort(
-                key=lambda c: int(_CHAPTER_NUM_RE.match(c.title).group(1))
+                key=lambda c: int(
+                    cast("re.Match[str]", _CHAPTER_NUM_RE.match(c.title)).group(1)
+                )
             )
             for i, c in enumerate(self.chapters, 1):
                 c.id = i

@@ -91,7 +91,7 @@ class NirvanaTalesCrawler(WPCategoryTemplate):
         soup = self.get_soup(self.novel_url)
         name = (self.novel_title or "").strip().lower()
         for img in soup.find_all("img"):
-            alt = unescape(img.get("alt") or "").strip().lower()
+            alt = unescape(str(img.get("alt") or "")).strip().lower()
             if alt and alt == name and img.get("src"):
                 self.novel_cover = urljoin(self.novel_url, img["src"])
                 break

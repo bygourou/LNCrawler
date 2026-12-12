@@ -100,7 +100,7 @@ class MothmantlCrawler(WordPressComBlogTemplate):
                 continue
             if el.find_parent(_HEADINGS):
                 continue
-            href = el.get("href", "").split("?")[0]
+            href = str(el.get("href", "") or "").split("?")[0]
             path = [s for s in urlparse(href).path.split("/") if s]
             if _SITE not in href or len(path) != 1:
                 continue
@@ -137,13 +137,13 @@ class MothmantlCrawler(WordPressComBlogTemplate):
             self.novel_synopsis = rest.split("Chapter List:")[0].strip()
         og = soup.select_one("meta[property='og:image']")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         # The chapter posts this page links; their prefixes name the novel's posts.
         linked = {
-            _norm(a["href"])
+            _norm(str(a["href"]))
             for a in main.select("a[href]")
-            if _DATED.search(a.get("href", ""))
+            if _DATED.search(str(a.get("href", "") or ""))
         }
         parsed: list[Any] = []
         for post in self._posts():

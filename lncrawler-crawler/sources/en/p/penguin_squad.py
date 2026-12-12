@@ -79,7 +79,7 @@ class PenguinSquadCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for link in soup.select('a[href^="/novels/"]'):
-            href = (link.get("href") or "").split("?")[0]
+            href = (str(link.get("href") or "")).split("?")[0]
             slug = href[len("/novels/") :]
             title_tag = link.select_one("h3")
             if (
@@ -169,7 +169,7 @@ class PenguinSquadCrawler(Crawler):
 
         meta = str(soup.select_one('meta[name="description"]'))
         self.novel_synopsis = (
-            (meta.get("content") or "").strip() if isinstance(meta, Tag) else ""
+            (str(meta.get("content") or "")).strip() if isinstance(meta, Tag) else ""
         )
 
         self.status = NovelStatus.unknown

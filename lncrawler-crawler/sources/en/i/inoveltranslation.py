@@ -197,7 +197,9 @@ class InoveTranslationCrawler(Crawler):
         ]
         if doc.get("originalTitle"):
             self.alternative_titles = [doc["originalTitle"].strip()]
-        self.status = _STATUS.get(doc.get("publication"), NovelStatus.unknown)
+        self.status = _STATUS.get(
+            str(doc.get("publication") or ""), NovelStatus.unknown
+        )
         self.translators = self._staff(nid)
 
         vol_ids: dict[Any, int] = {}

@@ -195,7 +195,7 @@ class AzureChroniclesCrawler(Crawler):
                 break
             page += 1
 
-        def order(c):
+        def order(c: Any) -> tuple[Any, ...]:
             try:
                 return (0, float(c.get("chapter_number")), 0)
             except TypeError, ValueError:

@@ -241,7 +241,7 @@ class LinovelibCrawler(Crawler):
 
             for a in vol_block.select("ul.chapter-list li a[href]"):
                 href = a["href"]
-                if not re.search(r"/novel/\d+/\d+\.html$", href):
+                if not re.search(r"/novel/\d+/\d+\.html$", str(href)):
                     continue
                 url = self.absolute_url(href)
                 if url in seen:

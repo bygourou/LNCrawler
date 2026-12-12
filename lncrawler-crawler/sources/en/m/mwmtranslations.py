@@ -60,8 +60,10 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
             return True
         soup = self.make_soup(post.get("content") or "")
         offsite = any(
-            urlparse(a.get("href", "")).netloc
-            and not urlparse(a.get("href", "")).netloc.lower().endswith("wordpress.com")
+            urlparse(str(a.get("href") or "")).netloc
+            and not urlparse(str(a.get("href") or ""))
+            .netloc.lower()
+            .endswith("wordpress.com")
             for a in soup.select("a[href]")
         )
         for a in soup.select("a"):
@@ -81,7 +83,7 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
         )
         return body_migrations.drop_matching(body, _CREDIT_RE, max_length=_CREDIT_MAX)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return self._clean(body)
 
     def _categories(self) -> list[Any]:

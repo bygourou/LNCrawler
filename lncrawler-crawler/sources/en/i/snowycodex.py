@@ -46,13 +46,15 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
         results: list[SearchResult] = []
         for a in soup.select("a[href]"):
             title = a.text.strip()
-            path = urlparse(a["href"]).path
+            path = urlparse(str(a["href"])).path
             if not title or path.count("/") != 3 or not path.startswith("/novels/"):
                 continue
             if path == "/novels/oneshots/":
                 continue
             if query in title.lower():
-                results.append({"title": title, "url": self.absolute_url(a["href"])})
+                results.append(
+                    SearchResult(title=title, url=self.absolute_url(a["href"]))
+                )
         return results[:10]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
@@ -61,7 +63,7 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
         seen = set()
         for a in soup.select("a[href]"):
             title = a.text.strip()
-            path = urlparse(a["href"]).path
+            path = urlparse(str(a["href"])).path
             if not title or path.count("/") != 3 or not path.startswith("/novels/"):
                 continue
             if path == "/novels/oneshots/":
@@ -77,7 +79,7 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
     def parse_chapter_body(self, tag: Tag) -> str:
         return _strip_nav(super().parse_chapter_body(tag))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_nav(body)
 
     def get_novel_soup(self) -> BeautifulSoup:

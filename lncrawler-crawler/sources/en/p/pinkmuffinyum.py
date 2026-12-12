@@ -64,12 +64,12 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
     _novel_cache = None
     _term = None
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
     def _novel_term(self):
-        # Query part set by _posts() for the query it is running.
+        # Query part set by _posts() -> Any -> Any for the query it is running.
         return self._term
 
     def _all_slug(self) -> str | None:
@@ -78,7 +78,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
                 return unquote(c["slug"])
         return None
 
-    def _posts(self):
+    def _posts(self) -> Any:
         """Posts of the novel's category and of "All", oldest first (one term query each).
 
         Posts filed only under "All" are attached by title in novel_key, so "All" is read too.

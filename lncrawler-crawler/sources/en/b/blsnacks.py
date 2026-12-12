@@ -9,10 +9,10 @@ lines: Synopsis, Author, Raw, Tags, ...).
 import difflib
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urljoin
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.wpcom_api import (
@@ -54,10 +54,10 @@ _GROUP_STATUS = {
 }
 
 
-def _parse(soup: BeautifulSoup):
+def _parse(soup: BeautifulSoup) -> tuple[Any, ...]:
     """Labelled lines, and the blurb: the paragraphs after 'Synopsis' up to the next label."""
     info, blurb, in_blurb = {}, [], False
-    for el in soup.select_one("div.entry-content").find_all(recursive=False):
+    for el in cast(Tag, soup.select_one("div.entry-content")).find_all(recursive=False):
         text = " ".join(el.get_text(" ", strip=True).split())
         pairs = _PAIR.findall(text)
         if len(pairs) > 1:
@@ -88,7 +88,7 @@ _VOL = re.compile(r"^Volume (\d+)\s*(?:[–-]\s*)?")
 _SIDE = re.compile(r"^Side stor(?:y|ies)\s*(\d+)\s*(?:[–-]\s*)?", re.IGNORECASE)
 
 
-def _split_volumes(chapters) -> list[Any]:
+def _split_volumes(chapters: Any) -> list[Any]:
     """Volume of each chapter, read from its title prefix, which is then dropped.
 
     'Volume N' is volume N. 'Side story N' is its own volume after the last main
@@ -138,7 +138,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return c["name"]
         return None
 
-    def _catalog(self):
+    def _catalog(self) -> Any:
         """Categories with a menu page. The URL is the category's (chapters are read by it), the title is the page's name."""
         if getattr(self, "_catalog_cache", None) is None:
             pages = self._menu_pages()
@@ -153,7 +153,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             ]
         return self._catalog_cache
 
-    def _page_for(self, cat: dict[str, Any], pages) -> None:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> None:
         """Menu page of a category: the same slug without 'en-', else the most similar page slug
         (the site spells 'kemonotachi' and 'kemenotachi', and 'hyperventilation-2' for hyperventilation)."""
         key = _LANG_SLUG.sub("", cat.get("slug", ""))
@@ -223,7 +223,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             self._status_cache = out
         return self._status_cache
 
-    def _credits(self):
+    def _credits(self) -> tuple[Any, ...]:
         """Translators and editors named on the credit line of the chapter bodies, first appearance first."""
         translators, editors = [], []
         for body in self._bodies.values():

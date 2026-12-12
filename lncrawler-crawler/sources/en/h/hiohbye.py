@@ -37,7 +37,7 @@ class HioHbyeCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             c for c in super()._categories() if c.get("post_count", 0) >= _MIN_POSTS
         ]
 
-    def _page_for(self, cat: dict[str, Any], pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         """Every novel category is listed at its category URL, which is what chapters are read by."""
         return f"{self.home_url}category/{cat['slug']}/"
 

@@ -152,7 +152,7 @@ class BarnnnCrawler(BloggerLabelTemplate):
             self.novel_synopsis = _blurb(lines)
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)

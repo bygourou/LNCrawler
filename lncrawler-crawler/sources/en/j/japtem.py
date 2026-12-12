@@ -18,10 +18,10 @@ takedown notice is not listed or searched, and its chapters are not read.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus, urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -160,7 +160,7 @@ class JapTemCrawler(WPCategoryTemplate):
         tag = soup.select_one('meta[property="og:description"]')
         lines = [
             x.strip()
-            for x in ((tag.get("content") if tag else "") or "").splitlines()
+            for x in (str((tag.get("content") if tag else "") or "")).splitlines()
             if x.strip()
         ]
         if lines and _norm_title(lines[0]) == _norm_title(self.novel_title):
@@ -266,7 +266,7 @@ class JapTemCrawler(WPCategoryTemplate):
         text = self.cleaner.extract_contents(root)
         # The extractor leaves empty paragraphs behind; drop them. Re-running
         # the extractor would recreate some, so the cleaned fragment is returned.
-        soup = self.make_soup(text).body
+        soup = cast(Tag, self.make_soup(text).body)
         for p in soup.find_all("p"):
             if not p.get_text(strip=True) and p.find("img") is None:
                 p.decompose()

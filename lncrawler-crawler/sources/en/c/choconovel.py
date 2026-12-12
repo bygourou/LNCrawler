@@ -82,7 +82,7 @@ def _landing_info(soup: BeautifulSoup, title: str) -> Any:
     )
     img = art.select_one("img[src*='/img/b/']")
     cover = (
-        re.sub(r"/[sw]\d+(-h\d+)?/", "/s0/", img["src"], count=1)
+        re.sub(r"/[sw]\d+(-h\d+)?/", "/s0/", str(img["src"]), count=1)
         if img and img.get("src")
         else ""
     )

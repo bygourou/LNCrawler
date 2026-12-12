@@ -54,16 +54,16 @@ _LABEL = re.compile(r"^[A-Za-z][\w .'()-]{0,40}:")
 _MENU_HREFS: dict[Any, Any] = {}
 
 
-def _text(el) -> str:
+def _text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
-def _flat(text: str):
+def _flat(text: str) -> str:
     """A title reduced to its letters and digits, compared like the core's title line."""
     return re.sub(r"[\W_]+", "", unescape(re.sub(r"<[^>]+>", " ", text)).lower())
 
 
-def _drop_heading(body: str, title: str):
+def _drop_heading(body: str, title: str) -> Any:
     """Drop a leading block that opens with the chapter title, subtitle included.
 
     The post opens with its title as a heading ('Mt. Dragonends Chapter 8: <em>Dragon
@@ -80,7 +80,7 @@ def _drop_heading(body: str, title: str):
     return rest if re.search(r"\w", re.sub(r"<[^>]+>", "", rest)) else body
 
 
-def _label(texts, name: str, block=False) -> str:
+def _label(texts: Any, name: str, block: Any = False) -> str:
     """Value of a 'Name: value' or 'Name' line in a series page.
 
     Without ``block`` the value is on the line or the next one. With it, the value is every
@@ -116,10 +116,10 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         super().initialize()
         self.cleaner.bad_text_regex.add(_NAV)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(body, _NAV)
 
-    def _migrate_v3(self, body: str, chapter: Chapter):
+    def _migrate_v3(self, body: str, chapter: Chapter) -> Any:
         body = body_migrations.drop_matching(body, _NAV)
         return _drop_heading(body, chapter.get("title") or "")
 
@@ -134,11 +134,11 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                 return unescape(c["name"]).strip()
         return None
 
-    def _page_for(self, cat: dict[str, Any], pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         """Every novel category is listed at its category URL, which is what chapters are read by."""
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def _series_by_slug(self, slug: str, pages) -> None:
+    def _series_by_slug(self, slug: str, pages: Any) -> None:
         """Menu page with the same slug, else the most similar menu slug."""
         if slug in pages:
             return pages[slug]
@@ -151,7 +151,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             return pages[best]
         return None
 
-    def _page_hrefs(self, page: int):
+    def _page_hrefs(self, page: int) -> Any:
         if page not in _MENU_HREFS:
             soup = self.get_soup(page)
             _MENU_HREFS[page] = frozenset(
@@ -160,7 +160,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             )
         return _MENU_HREFS[page]
 
-    def _series_by_links(self, post_urls, pages):
+    def _series_by_links(self, post_urls: Any, pages: Any) -> Any:
         """Menu page that links to the most of the novel's chapters (a name that slug matching misses)."""
         urls = {u.rstrip("/") for u in post_urls}
         best, best_hits = None, 0

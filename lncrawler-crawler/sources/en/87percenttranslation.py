@@ -9,7 +9,7 @@ Pages under ``/dropped/`` are dropped series, so their status is cancelled.
 
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlsplit
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -135,7 +135,7 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         self.chapters = []
         super().read_novel_info()
 
-    def _category_of(self, url: str):
+    def _category_of(self, url: str) -> Any:
         pages = self._menu_pages()
         return next(
             (c for c in self._categories() if self._page_for(c, pages) == url), None
@@ -174,7 +174,9 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
     def _order_chapters(self) -> None:
         """Oldest first by the date in each chapter URL, when every URL carries one."""
         if self.chapters and all(_CHAPTER_RE.search(c.url) for c in self.chapters):
-            self.chapters.sort(key=lambda c: _CHAPTER_RE.search(c.url).group(0))
+            self.chapters.sort(
+                key=lambda c: cast("re.Match[str]", _CHAPTER_RE.search(c.url)).group(0)
+            )
         for i, c in enumerate(self.chapters, 1):
             c.id = i
         self.volumes = [Volume(id=1)]
@@ -216,7 +218,7 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                     len(links) == 1 and links[0].get_text(" ", strip=True) == value
                 )
                 on_site = not links or _href_on_site(
-                    links[0].get("href"), self.home_url
+                    str(links[0].get("href") or ""), self.home_url
                 )
                 if (
                     (not links or linked_name)
@@ -267,6 +269,6 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             text = p.get_text(" ", strip=True)
             if len(text) <= 60 and _NAV_RE.match(text):
                 p.extract()
-        _strip_title_line(body)
+        _strip_title_line(str(body))
 
         return self.cleaner.extract_contents(body)

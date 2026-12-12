@@ -89,7 +89,7 @@ def _title_of(posts: list[dict[str, Any]], fallback: str) -> str:
     counts: Counter[Any] = Counter()
     shown: dict[str, str] = {}
     for post in posts:
-        base = _base(post.get("title"))
+        base = _base(str(post.get("title") or ""))
         if not base or _CODE.fullmatch(base):
             continue
         key = base.lower()
@@ -153,7 +153,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             href = urljoin(self.home_url, a["href"])
             if href in seen:
                 continue
-            seen.add(href)
+            seen.add(str(href))
             out.append((" ".join(a.get_text(" ").split()), href))
         return out
 
@@ -280,13 +280,13 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             )
         story: dict[str, dict[str, Any]] = {}
         for post in self._posts_cache:
-            key = _bracket_key(post.get("title"))
+            key = _bracket_key(str(post.get("title") or ""))
             if key and key not in story and not self._is_notice(post):
                 story[key] = post
         kept: list[dict[str, Any]] = []
         done: set[str] = set()
         for post in self._posts_cache:
-            key = _bracket_key(post.get("title"))
+            key = _bracket_key(str(post.get("title") or ""))
             if key is None:
                 if not self._is_notice(post):
                     kept.append(post)
@@ -315,7 +315,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
         self.is_adult = row["adult"]
         self.novel_synopsis = self._synopsis(row["page"])
 
-    def _entry(self, url: str):
+    def _entry(self, url: str) -> Any:
         return self.get_soup(url).select_one("div.entry-content")
 
     def _synopsis(self, page: str) -> str:

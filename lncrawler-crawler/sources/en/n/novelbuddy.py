@@ -67,7 +67,7 @@ class NovelBuddyCrawler(Crawler):
     def __status_from(value: Any) -> NovelStatus:
         return _STATUS_MAP.get(str(value or "").strip().lower(), NovelStatus.unknown)
 
-    def __api_get(self, path: str):
+    def __api_get(self, path: str) -> Any:
         data = self.get_json(f"{self._api_base}{path}", headers=API_HEADERS)
         if not isinstance(data, dict) or not data.get("success", True):
             raise ValueError(f"API returned an error for {path}")

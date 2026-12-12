@@ -211,7 +211,7 @@ def _is_noise(text: str) -> bool:
     return len(text) < 400 and bool(words & _NAV_ANCHOR) and words <= _NAV_WORDS
 
 
-def _line_groups(el) -> list[Any]:
+def _line_groups(el: Any) -> list[Any]:
     """Nodes of a leaf block, split into lines at <br> (a line keeps its <br>).
 
     Inline wrappers that hold a <br> (a <span> around the whole chapter head, as on
@@ -233,7 +233,7 @@ def _line_groups(el) -> list[Any]:
     return [g for g in groups if g]
 
 
-def _group_text(group) -> str:
+def _group_text(group: Any) -> str:
     parts = [
         n.get_text(" ", strip=True) if hasattr(n, "get_text") else str(n) for n in group
     ]
@@ -246,7 +246,7 @@ def _is_leading_heading(text: str) -> bool:
     return len(text) < 100 and bool(re.match(r"(?i)^(chapter|prologue|volume)\b", core))
 
 
-def _names(raw):
+def _names(raw: Any) -> Any:
     """Names from a credit value: drops "(notes)", the TLC/editor tail and non-names."""
     raw = re.sub(r"\([^)]*\)?", "", raw)
     raw = re.split(
@@ -268,7 +268,7 @@ def _names(raw):
     return names
 
 
-def _blurb(lines) -> str:
+def _blurb(lines: Any) -> str:
     """Lead lines of a page before its first volume or chapter heading: the synopsis of a
     page that has no "Synopsis:" label. Bylines, notes and widgets are left out."""
     out: list[Any] = []
@@ -285,7 +285,7 @@ def _blurb(lines) -> str:
     return "\n".join(out)
 
 
-def _page_info(lines):
+def _page_info(lines: Any) -> tuple[Any, ...]:
     """Author, alternative titles and synopsis from a page's text lines."""
     author, alt_titles, synopsis = "", [], []
     syn_started = syn_done = False
@@ -308,7 +308,7 @@ def _page_info(lines):
     return author, alt_titles, "\n".join(s for s in synopsis if s)
 
 
-def _clean_segment(seg):
+def _clean_segment(seg: Any) -> str:
     """A URL path segment with %20 and whitespace removed (for matching only)."""
     return re.sub(r"%20|\s", "", unquote(seg))
 
@@ -337,7 +337,7 @@ class DarkTranslationsCrawler(Crawler):
         self.init_executor(ratelimit=1)
         self._top_cache = None
 
-    def _top_pages(self):
+    def _top_pages(self) -> Any:
         """Top-level pages linked from the home page: (url, link text, soup). Read once."""
         if self._top_cache is None:
             soup = self.get_soup(self.base_url[0])
@@ -387,7 +387,7 @@ class DarkTranslationsCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._home_novels()[offset : offset + limit]
 
-    def _hub_info(self):
+    def _hub_info(self) -> tuple[Any, ...]:
         """Author and synopsis from a top-level page that links to this novel's page (a hub
         or series index). Empty strings when no such page carries them."""
         target = self.novel_url.rstrip("/")
@@ -407,7 +407,7 @@ class DarkTranslationsCrawler(Crawler):
                 return author, synopsis
         return "", ""
 
-    def _page_chapter_urls(self, soup: BeautifulSoup, slug: str):
+    def _page_chapter_urls(self, soup: BeautifulSoup, slug: str) -> Any:
         entry = soup.select_one("div.entry-content") or soup
         urls: list[Any] = []
         for a in entry.select("a[href]"):
@@ -436,7 +436,7 @@ class DarkTranslationsCrawler(Crawler):
         prefix = f"{_SITE}/{slug}/"
         return [u.rstrip("/") + "/" for u in locs if u.startswith(prefix)]
 
-    def _volume_names(self, lines):
+    def _volume_names(self, lines: Any) -> Any:
         """Map volume number -> name. Accepts "Volume N <<Name>>" on one line, or
         "Volume N" followed by a name line; anything else keeps "Volume N"."""
         names: dict[str, Any] = {}
@@ -537,7 +537,7 @@ class DarkTranslationsCrawler(Crawler):
             # copy that page's meta description (the chapter-1 opening) as the synopsis.
             self.last_soup = None
 
-    def _credits(self, chapters):
+    def _credits(self, chapters: Any) -> tuple[Any, ...]:
         """Translators and editors, from the first chapters that print them.
 
         A chapter that names a teaser project gives no translators: its "Translated By"

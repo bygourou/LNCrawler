@@ -55,7 +55,7 @@ class RanobeMirCrawler(Crawler):
         seen = set()
         for anchor in soup.select('a[data-card-link-type="poster"][href]'):
             href = anchor.get("href") or ""
-            title = (anchor.get("title") or "").strip()
+            title = (str(anchor.get("title") or "")).strip()
             url = self.absolute_url(href, page_url=page_url)
             if not url or not title or url in seen:
                 continue
@@ -106,7 +106,7 @@ class RanobeMirCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         # Alternative titles. Long lists are cut with an "ещё" toggle: drop the
         # controls and keep the full text.

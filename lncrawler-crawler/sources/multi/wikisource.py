@@ -226,7 +226,7 @@ class WikisourceCrawler(Crawler):
         for anchor in body.select("a[title]"):
             if "index.php" in (anchor.get("href") or ""):
                 continue  # red link / edit link
-            title = (anchor.get("title") or "").strip().replace("_", " ")
+            title = (str(anchor.get("title") or "")).strip().replace("_", " ")
             if not title or ":" in title or title == page:
                 continue
             if self._is_chapter(title, page) and title not in found:

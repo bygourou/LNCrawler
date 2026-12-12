@@ -46,7 +46,7 @@ def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 
-def _chapter_key(slug: str):
+def _chapter_key(slug: str) -> Any:
     """(chapter, part) of a chapter slug, None when the slug has no chapter number."""
     m = _CH_RE.match(slug)
     return (int(m.group(2)), int(m.group(3) or 0)) if m else None
@@ -163,7 +163,7 @@ class AwanderingPotatoCrawler(Crawler):
             (
                 i
                 for i in ec.select("img")
-                if not re.search(r"kofi|button", i.get("src", ""))
+                if not re.search(r"kofi|button", str(i.get("src") or ""))
             ),
             None,
         )

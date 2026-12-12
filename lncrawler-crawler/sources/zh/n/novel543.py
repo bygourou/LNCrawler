@@ -73,7 +73,7 @@ class Novel543Crawler(Crawler):
             a = li.select_one("h3 a[href]")
             if not isinstance(a, Tag):
                 continue
-            m = _NOVEL_ID.search(a["href"])
+            m = _NOVEL_ID.search(str(a["href"]))
             if not m:
                 continue
             author = li.select_one("span.author")
@@ -333,7 +333,7 @@ class Novel543Crawler(Crawler):
                 banner.decompose()
         return self.cleaner.extract_contents(container)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         return re.sub(
             r"<p>(.*?)</p>",
             lambda m: (

@@ -68,7 +68,7 @@ class NomadTranslationsCrawler(Crawler):
             )
             before = len(out)
             for a in container.select("a[href]"):
-                p = urlparse(a["href"])
+                p = urlparse(str(a["href"]))
                 if p.netloc and p.netloc != host:
                     continue
                 segs = [s for s in p.path.split("/") if s]
@@ -128,7 +128,7 @@ class NomadTranslationsCrawler(Crawler):
 
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
         self.novel_synopsis = self._synopsis(content)
 
         self._chapters_from(content, url)

@@ -158,7 +158,9 @@ class ExperimentalTranslationsCrawler(Crawler):
                 if url and not self._is_index(url):
                     yield ("chapter", url, _clean_space(node.get_text(" ")))
 
-    def _landing_info(self, root: Tag, soup: BeautifulSoup, page_url: str):
+    def _landing_info(
+        self, root: Tag, soup: BeautifulSoup, page_url: str
+    ) -> tuple[Any, ...]:
         """Title, author, alternative titles, synopsis, cover of a landing page."""
         title = ""
         # The page title sits in <main>, above the post content.
@@ -215,7 +217,7 @@ class ExperimentalTranslationsCrawler(Crawler):
                 alt_titles.append(text)
         return title, author, alt_titles, "\n\n".join(synopsis), cover
 
-    def _chapters_from(self, root: Tag, page_url: str):
+    def _chapters_from(self, root: Tag, page_url: str) -> tuple[Any, ...]:
         """Return (chapters, volume_titles); chapter.volume is a 1-based index into volume_titles, or 0.
 
         Chapters before the first heading get volume 0 (no volume). Headings

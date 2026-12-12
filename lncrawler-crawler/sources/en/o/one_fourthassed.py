@@ -155,7 +155,7 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
         soup = self.get_soup(link)
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
         lines = _lines(soup)
         self.novel_author = _author(lines)
         self.status = _STATUS.get(_value(lines, "Status:").lower(), NovelStatus.unknown)
@@ -259,5 +259,5 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return _clean_body(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _clean_body(body)

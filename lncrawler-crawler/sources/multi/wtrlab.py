@@ -32,7 +32,7 @@ class WtrLab(Crawler):
 
     def search_novel(self, query: str):
         # Swap: requests.post -> crawler HTTP helper. Search and reader live on
-        # the apex host (the www host now returns an empty result set) -> list[SearchResult] -> list[SearchResult].
+        # the apex host (the www host now returns an empty result set) -> Generator[Any, None, None] -> Generator[Any, None, None] -> list[SearchResult] -> list[SearchResult].
         base = self.base_url[0].rstrip("/")
         novels = self.post_response(
             f"{base}/api/search",

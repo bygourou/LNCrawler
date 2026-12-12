@@ -129,7 +129,7 @@ class AmaryTranslationsCrawler(BloggerLabelTemplate):
         soup = self.get_soup(link)
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
         lines = _lines(soup)
         genre = _value(lines, "Genre:")
         if genre:
@@ -182,5 +182,5 @@ class AmaryTranslationsCrawler(BloggerLabelTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return _drop_heading(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _drop_heading(body)

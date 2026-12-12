@@ -116,7 +116,7 @@ class HangulPlanetCrawler(Crawler):
             results.append(
                 SearchResult(
                     title=title,
-                    url=self.absolute_url(a["href"].split("?")[0]),
+                    url=self.absolute_url(str(a["href"]).split("?")[0]),
                     info=" ".join(rating.get_text().split()) if rating else None,
                     cover=self.image_url(a.select_one("img")),
                 )

@@ -74,7 +74,7 @@ class HoneyfeedCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         synopsis = soup.select_one('meta[property="og:description"]')
         if synopsis and synopsis.get("content"):

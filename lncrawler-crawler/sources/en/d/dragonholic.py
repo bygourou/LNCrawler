@@ -155,7 +155,9 @@ class DragonholicCrawler(Crawler):
                 break
 
         for img in soup.select("img[alt]"):
-            if img.get("alt", "").strip() == self.novel_title and img.get("src"):
+            if str(img.get("alt", "") or "").strip() == self.novel_title and img.get(
+                "src"
+            ):
                 self.novel_cover = self.image_url(img)
                 break
 

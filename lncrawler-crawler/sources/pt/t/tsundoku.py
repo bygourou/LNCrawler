@@ -58,7 +58,7 @@ class TsundokuCrawler(Crawler):
         return _TITLE_PREFIX_RE.sub("", text or "").strip()
 
     def _to_search_result(self, a: Tag) -> SearchResult:
-        title = (a.get("title") or "").strip()
+        title = (str(a.get("title") or "")).strip()
         if not title:
             node = a.select_one(".tt")
             title = (
@@ -228,7 +228,7 @@ class TsundokuCrawler(Crawler):
                 block.decompose()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # Same cut as download_chapter_body, anchored on the text only: the
         # supporter list class is gone from stored bodies.
         soup = body_migrations.parse(body)

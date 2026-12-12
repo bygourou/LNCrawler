@@ -128,7 +128,7 @@ class Shuku52Crawler(Crawler):
         logger.info("Getting chapters...")
         page_nums: list[Any] = []
         for a in soup.select("ul.list li.mulu a[href]"):
-            m = PAGE_RE.search(a["href"])
+            m = PAGE_RE.search(str(a["href"]))
             if m:
                 page_nums.append(int(m.group(1)))
         assert page_nums, "No reader pages found in table of contents"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
@@ -197,7 +197,7 @@ class Shuku52Crawler(Crawler):
             parts.append(s)
         return "".join(f"<p>{escape(p)}</p>" for p in parts)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # The footer is split into one <p> per link in the stored body and runs to the end.
         soup = body_migrations.parse(body)
         blocks = soup.find_all(recursive=False)

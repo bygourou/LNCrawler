@@ -1,8 +1,8 @@
 import json
 import logging
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -53,15 +53,17 @@ class LnoriCrawler(Crawler):
         soup = self.get_soup(self.home_url + "library")
         results: list[SearchResult] = []
         for a in soup.select("article.card a.stretched-link"):
-            title = (a.get("aria-label") or a.get_text(strip=True) or "").strip()
+            title = (str(a.get("aria-label") or a.get_text(strip=True) or "")).strip()
             if not title or query not in title.lower():
                 continue
             results.append(
-                {
-                    "title": title,
-                    "url": self.absolute_url(a["href"]),
-                    "cover": self.image_url(a.find_parent("article").select_one("img")),
-                }
+                SearchResult(
+                    title=title,
+                    url=self.absolute_url(a["href"]),
+                    cover=self.image_url(
+                        cast(Tag, a.find_parent("article")).select_one("img")
+                    ),
+                )
             )
         return results[:20]
 
@@ -69,14 +71,14 @@ class LnoriCrawler(Crawler):
         soup = self.get_soup(f"{self.home_url}library")
         results: list[SearchResult] = []
         for a in soup.select("article.card a.stretched-link"):
-            title = (a.get("aria-label") or a.get_text(strip=True) or "").strip()
+            title = (str(a.get("aria-label") or a.get_text(strip=True) or "")).strip()
             if not title:
                 continue
             results.append(SearchResult(title=title, url=self.absolute_url(a["href"])))
         return results[offset : offset + limit]
 
     def _add_chapters(
-        self, book_url, data: Any, soup: BeautifulSoup, volume=None
+        self, book_url: Any, data: Any, soup: BeautifulSoup, volume: Any = None
     ) -> None:
         for part in data.get("hasPart") or []:
             fragment = (part.get("url") or "").lstrip("#")
@@ -92,7 +94,7 @@ class LnoriCrawler(Crawler):
             }
             if volume is not None:
                 chapter["volume"] = volume
-            self.chapters.append(chapter)
+            self.chapters.append(str(Chapter(**chapter)))
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
@@ -100,7 +102,7 @@ class LnoriCrawler(Crawler):
 
         self.novel_title = (data.get("name") or "").strip()
         logger.info("Novel title: %s", self.novel_title)
-        self.novel_author = self._author_name(data.get("author"))
+        self.novel_author = self._author_name(str(data.get("author") or ""))
         self.novel_synopsis = data.get("description") or ""
         # JSON-LD "image" is a 1200x630 social card with the title and tags
         # printed over it; the page shows the plain book cover.

@@ -181,7 +181,7 @@ class WoopReadCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         siblings = soup.select("h1 + p")
         alt_titles = [

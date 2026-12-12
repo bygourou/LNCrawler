@@ -70,7 +70,7 @@ def _canonical(url: str) -> str:
     return urlunparse((p.scheme, p.netloc, path, "", "", ""))
 
 
-def _rank(ch) -> int:
+def _rank(ch: Any) -> int:
     text = f"{ch.url} {ch.title}"
     if _AFTER.search(text):
         return 2
@@ -104,7 +104,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             return None
         return _canonical(url).rstrip("/")
 
-    def _chapter_href(self, href: str | Sequence[str] | None, page_url: str):
+    def _chapter_href(self, href: str | Sequence[str] | None, page_url: str) -> Any:
         url = super()._chapter_href(href, page_url)
         return _canonical(url) if url else None
 
@@ -114,7 +114,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             and title.strip().lower() != "full text"
         )
 
-    def _novel_links(self, soup: BeautifulSoup, page_url: str):
+    def _novel_links(self, soup: BeautifulSoup, page_url: str) -> Any:
         """Index links with titles from their link text. Image-only anchors have none, so the
         text is taken from all anchors of a novel; a novel with no text takes its own heading."""
         texts, order = {}, []
@@ -140,7 +140,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             found.append((url, title))
         return found
 
-    def _live_novels(self):
+    def _live_novels(self) -> Any:
         """The index is one page, read live (no catalog cache). Read once per instance."""
         if self._novels is None:
             self._novels = [

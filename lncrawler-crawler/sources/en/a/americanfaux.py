@@ -23,7 +23,7 @@ _GROUP_ROOTS = {"translation", "zcompleted translations"}
 _NAV_LINE_RE = re.compile(r"^(<[^<>]{1,80}>?|[^<>]{1,80}>)$")
 
 
-def _chapter_no(title: str):
+def _chapter_no(title: str) -> int:
     m = re.search(r"\[(\d+)\]\s*$|Chapter\s*(\d+)\b", title)
     if not m:
         return None

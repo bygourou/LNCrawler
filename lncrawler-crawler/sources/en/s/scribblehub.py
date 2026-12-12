@@ -1,6 +1,7 @@
 import logging
 import re
 from collections.abc import Generator
+from typing import cast
 from urllib.parse import quote_plus, urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -52,7 +53,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
 
     def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
         soup = self.get_soup(
-            f"{self.home_url}series-finder/?sf=1&sh={quote_plus(query)}"
+            str(f"{self.home_url}series-finder/?sf=1&sh={quote_plus(query)}")
         )
         yield from soup.select(".search_main_box .search_title a[href]")
 
@@ -123,11 +124,13 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
         self,
     ) -> Generator[Chapter | Volume]:
         _pages = max(
-            [
-                int(digit_regex.search(a["href"]).group(1))
-                for a in self.browser.soup.select(".simple-pagination a")
-                if digit_regex.search(a["href"]) is not None
-            ]
+            str(
+                [
+                    int(cast("re.Match[str]", digit_regex.search(a["href"])).group(1))
+                    for a in self.browser.soup.select(".simple-pagination a")
+                    if digit_regex.search(a["href"]) is not None
+                ]
+            )
         )
         if not _pages:
             _pages = 1

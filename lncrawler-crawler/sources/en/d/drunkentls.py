@@ -170,7 +170,7 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         if html:
             soup = self.make_soup(html)
             for a in soup.select("a[href]"):
-                host = urlparse(a["href"]).netloc
+                host = urlparse(str(a["href"])).netloc
                 if _NAV_LINK_RE.match(
                     a.get_text(" ", strip=True)
                 ) or _SUPPORT_HOST_RE.search(host):

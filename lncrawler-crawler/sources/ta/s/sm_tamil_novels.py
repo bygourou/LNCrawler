@@ -68,7 +68,7 @@ class SmTamilNovelsCrawler(Crawler):
 
     # -- REST helpers -------------------------------------------------- #
 
-    def _api(self, path: str, **params: Any):
+    def _api(self, path: str, **params: Any) -> Any:
         return self.get_json(f"{API}{path}", params=params)
 
     @staticmethod

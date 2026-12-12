@@ -2,7 +2,7 @@ import json
 import logging
 import re
 from collections.abc import Generator, Iterable
-from typing import Any
+from typing import Any, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -28,7 +28,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
         seen = set()
         for a in soup.select('a[href^="/works/"]'):
             href = a["href"]
-            if not re.fullmatch(r"/works/\d+", href):
+            if not re.fullmatch(r"/works/\d+", str(href)):
                 continue
             if href in seen:
                 continue
@@ -53,7 +53,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
             added = 0
             for a in soup.select("h3 a[href*=works]"):
                 href = a.get("href", "")
-                if not re.fullmatch(r"/works/\d+", href):
+                if not re.fullmatch(r"/works/\d+", str(href or "")):
                     continue
                 url = self.absolute_url(href)
                 if url in seen:
@@ -141,7 +141,9 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
 
     def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Volume | Chapter]:
         state, work = self._work_state(soup)
-        work_id = re.search(r"/works/(\d+)", self.novel_url).group(1)
+        work_id = cast(
+            "re.Match[str]", re.search(r"/works/(\d+)", self.novel_url)
+        ).group(1)
         # tableOfContentsV2 is in reading order: each group is one heading
         # (a volume), except a leading group without heading (no volume).
         chap_id = 0

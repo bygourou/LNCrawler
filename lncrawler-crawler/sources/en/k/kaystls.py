@@ -74,11 +74,13 @@ class KaysTLCrawler(Crawler):
                 continue
             img = card.select_one("img")
             out.append(
-                SearchResult(
-                    title=a.get_text(" ", strip=True),
-                    url=a["href"],
-                    info=None,
-                    cover=self.image_url(img) if img is not None else None,
+                str(
+                    SearchResult(
+                        title=a.get_text(" ", strip=True),
+                        url=a["href"],
+                        info=None,
+                        cover=self.image_url(img) if img is not None else None,
+                    )
                 )
             )
         return out
@@ -122,7 +124,7 @@ class KaysTLCrawler(Crawler):
         if not toc.get("chapters"):
             raise LNException(f"No chapter list on {self.novel_url}")
 
-        self.novel_title = soup.select_one(".wp-block-columns h1").get_text(
+        self.novel_title = cast(Tag, soup.select_one(".wp-block-columns h1")).get_text(
             " ", strip=True
         )
         cover = soup.select_one(".wp-block-cover__image-background")

@@ -38,7 +38,7 @@ class ItsLoveTranslationCrawler(BloggerLabelTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return self._strip_header(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # Without a known title the chapter is refetched.
         return self._strip_header(body) if self.novel_title else None
 

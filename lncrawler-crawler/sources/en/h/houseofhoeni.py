@@ -14,7 +14,7 @@ import logging
 import re
 from collections import Counter
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import Tag
 from slugify import slugify
@@ -150,7 +150,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 return slug, body
         return None
 
-    def _novel_page(self, cat: dict[str, Any]):
+    def _novel_page(self, cat: dict[str, Any]) -> Any:
         """The ``/novel/<slug>/`` page of a category, or None. The category name's slug is
         tried first, then the novel slugs nearest to it by name. Each candidate must link this
         category's chapters, so no title is hard-coded."""
@@ -240,7 +240,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
         for i in range(start, len(lines)):
             line = lines[i]
             if _CHAPTER_NUM_RE.match(line):
-                num = _CHAPTER_NUM_RE.match(line).group(1)
+                num = cast("re.Match[str]", _CHAPTER_NUM_RE.match(line)).group(1)
                 if current is not None:
                     vol_of_num.setdefault(num, current)
             elif (

@@ -109,11 +109,13 @@ class HoxioniaCrawler(Crawler):
             for extra in title.select(".cn-row-lock, .cn-unlock-date-pill"):
                 extra.extract()
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1,
-                    volume=1,
-                    url=url,
-                    title=title.get_text(" ", strip=True),
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        volume=1,
+                        url=url,
+                        title=title.get_text(" ", strip=True),
+                    )
                 )
             )
         if locked:

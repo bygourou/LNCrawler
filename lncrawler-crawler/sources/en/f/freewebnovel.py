@@ -1,7 +1,7 @@
 import re
 import unicodedata
 from collections.abc import Iterable
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -69,7 +69,9 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         return SearchResult(
             title=tag.text.strip(),
             url=self.absolute_url(tag["href"]),
-            cover=self.image_url(tag.find_parent(class_="con").select_one(".pic img")),
+            cover=self.image_url(
+                cast(Tag, tag.find_parent(class_="con")).select_one(".pic img")
+            ),
         )
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:

@@ -71,7 +71,7 @@ def _cover_img(soup: BeautifulSoup) -> Any:
             if VOLUME_RE.search(el.get_text(" ", strip=True)):
                 break
             continue
-        m = DIMENSIONS_RE.match(el.get("data-image-dimensions") or "")
+        m = DIMENSIONS_RE.match(str(el.get("data-image-dimensions") or ""))
         if m and max(int(m.group(1)), int(m.group(2))) >= MIN_COVER_SIDE:
             return el
     return None

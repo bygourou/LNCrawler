@@ -9,7 +9,7 @@ translators of the group.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -69,7 +69,7 @@ class NoodleBrainSquadCrawler(Crawler):
             if _is_promo(p.get_text(" ", strip=True)):
                 p.decompose()
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_promo(body)
 
     @staticmethod
@@ -84,12 +84,16 @@ class NoodleBrainSquadCrawler(Crawler):
         results: list[SearchResult] = []
         for item in soup.select("article.maindet a.tip[href]"):
             results.append(
-                SearchResult(
-                    title=item.get("title") or item.get_text(" ", strip=True),
-                    url=self.absolute_url(item["href"]),
-                    cover=self.image_url(
-                        item.find_parent("article").select_one(".mdthumb img")
-                    ),
+                str(
+                    SearchResult(
+                        title=item.get("title") or item.get_text(" ", strip=True),
+                        url=self.absolute_url(item["href"]),
+                        cover=self.image_url(
+                            cast(Tag, item.find_parent("article")).select_one(
+                                ".mdthumb img"
+                            )
+                        ),
+                    )
                 )
             )
         return results
@@ -120,13 +124,13 @@ class NoodleBrainSquadCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         summary = soup.select_one(".mindesc .entry-content")
         if isinstance(summary, Tag):
             updates = summary.select_one('a[href*="novelupdates.com"]')
             if isinstance(updates, Tag) and updates.get("href"):
-                self.novelupdates_url = updates["href"]
+                self.novelupdates_url = str(updates["href"] or "")
             self._drop_promo_paragraphs(summary)
             self.novel_synopsis = self.cleaner.extract_contents(summary)
 

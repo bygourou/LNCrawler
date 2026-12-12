@@ -44,7 +44,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
         """No category or tag filter: every post is read and matched by series name."""
         return
 
-    def _catalog(self):
+    def _catalog(self) -> Any:
         if getattr(self, "_cat", None) is None:
             # Titles differ only by case across posts ('Reincarnated after…' / 'Reincarnated After…'): one series.
             names: dict[str, Any] = {}
@@ -70,7 +70,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
-    def _toc_pages(self):
+    def _toc_pages(self) -> Any:
         """Table-of-contents pages from the home menu, keyed by their URL slug."""
         if getattr(self, "_tocs", None) is None:
             base = self.home_url.rstrip("/")
@@ -110,4 +110,6 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
         self.novel_synopsis = fields.get("description", "")
         og = soup.select_one("meta[property='og:image']")
         cover = og["content"] if og else None
-        self.novel_cover = None if not cover or _PLACEHOLDER.search(cover) else cover
+        self.novel_cover = (
+            None if not cover or _PLACEHOLDER.search(str(cover)) else cover
+        )

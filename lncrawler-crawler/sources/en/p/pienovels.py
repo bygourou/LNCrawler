@@ -155,12 +155,12 @@ class PieNovelsCrawler(Crawler):
                 p = a.select_one("p")
                 free.append((a["href"], p.get_text(" ", strip=True) if p else ""))
         seen = set()
-        for url, title in sorted(free, key=lambda x: _chapter_no(x[0])):
+        for url, title in sorted(free, key=str(lambda x: _chapter_no(x[0]))):
             if url in seen:
                 continue
             seen.add(url)
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1)
+                str(Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1))
             )
         if locked:
             logger.info("Skipped %d paid chapter(s) of %s", locked, self.novel_url)

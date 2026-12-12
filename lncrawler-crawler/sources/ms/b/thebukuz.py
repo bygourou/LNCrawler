@@ -51,7 +51,7 @@ class TheBukuzCrawler(Crawler):
             url = self.absolute_url(href)
             if url in seen:
                 continue
-            title = (a.get("title") or a.get_text(" ", strip=True) or "").strip()
+            title = (str(a.get("title") or a.get_text(" ", strip=True) or "")).strip()
             if not title:
                 continue
             seen.add(url)
@@ -117,7 +117,7 @@ class TheBukuzCrawler(Crawler):
 
         og_image = soup.select_one('meta[property="og:image"]')
         if og_image and og_image.get("content"):
-            self.novel_cover = og_image["content"]
+            self.novel_cover = str(og_image["content"] or "")
 
         synopsis = soup.select_one(".sersys.entry-content") or soup.select_one(
             '[itemprop="description"]'
@@ -136,7 +136,7 @@ class TheBukuzCrawler(Crawler):
         seen = set()
         for a in soup.select(".eplister li a[href], .eplister a[href]"):
             href = a.get("href") or ""
-            match = _CHAPTER_RE.search(href)
+            match = _CHAPTER_RE.search(str(href))
             if not match:
                 continue
             url = self.absolute_url(href)

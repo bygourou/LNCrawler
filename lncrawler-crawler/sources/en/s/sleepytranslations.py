@@ -101,12 +101,12 @@ class SleepyTranslationsCrawler(MadaraTemplate):
     ) -> Generator[SearchResult]:
         for a in scope.select(selector):
             href = a.get("href") or ""
-            if not _SERIES_LINK.search(href):
+            if not _SERIES_LINK.search(str(href)):
                 continue
             title = a.get_text(" ", strip=True)
             if not title:
                 img = a.find("img")
-                title = (img.get("alt") if isinstance(img, Tag) else "") or ""
+                title = str((img.get("alt") if isinstance(img, Tag) else "") or "")
             if title:
                 card = a.find_parent(class_="c-tabs-item__content")
                 yield SearchResult(
@@ -235,7 +235,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
                 p.decompose()
         return body
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(
             body, r"^Want to read more chapters and support us\?"
         )

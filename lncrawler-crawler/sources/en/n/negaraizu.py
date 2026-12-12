@@ -219,14 +219,16 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         self.status = _status(info.get("status", ""))
         if page:
             og = self.get_soup(page).select_one("meta[property='og:image']")
-            self.novel_cover = og["content"] if og and og.get("content") else None
+            self.novel_cover = str(
+                og["content"] if og and og.get("content") else None or ""
+            )
         self.translators = list(self._translators)
         self.editors = list(self._editors)
         # The core falls back to the og:description of the last page when the synopsis is empty;
         # that page can be a chapter with a translator note, so the fallback is switched off here.
         self.last_soup = None
 
-    def _body_number(self, i: int):
+    def _body_number(self, i: int) -> Any:
         """The chapter number named in the body of chapter i, or None."""
         html = self._bodies.get(self.chapters[i].url, "")
         text = " ".join(self.make_soup(html).get_text(" ", strip=True).split())
@@ -309,7 +311,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             )
         return self._labels[url]
 
-    def _series_page(self):
+    def _series_page(self) -> Any:
         """The series page (menu link) of this novel: its slug, then its title or Full Title label
         matching the category name or the series name in the chapter titles."""
         slug = self.novel_url.rstrip("/").split("/")[-1]
@@ -334,7 +336,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return url
         return None
 
-    def _parse_page(self, url: str):
+    def _parse_page(self, url: str) -> tuple[Any, ...]:
         """Labelled values and the blurb (the text after 'Synopsis' or 'Description')."""
         soup = self.get_soup(url)
         body = soup.select_one("div.entry-content")

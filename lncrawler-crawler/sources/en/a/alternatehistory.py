@@ -11,7 +11,7 @@ from lncrawl.models import Chapter, SearchResult
 logger = logging.getLogger(__name__)
 
 
-class XenForoMixinAH:
+class XenForoMixinAH(Crawler):
     """Shared XenForo reader/threadmark logic for forum-based web serials."""
 
     base_path = ""
@@ -72,11 +72,11 @@ class XenForoMixinAH:
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover:
-            self.novel_cover = cover.get("content")
+            self.novel_cover = str(cover.get("content") or "")
 
         first = soup.select_one("article.message")
         if first:
-            self.novel_author = first.get("data-author", "")
+            self.novel_author = str(first.get("data-author", "") or "")
 
         self._parse_threadmarks(base)
         if not self.chapters:
@@ -92,7 +92,7 @@ class XenForoMixinAH:
         if body and not opens_story:
             self.novel_synopsis = self.cleaner.extract_contents(body)[:4000]
 
-    def _parse_threadmarks(self, base) -> None:
+    def _parse_threadmarks(self, base: Any) -> None:
         page = 1
         seen = set()
         while True:
@@ -106,7 +106,7 @@ class XenForoMixinAH:
             found = False
             for a in soup.select("a[href*='#post-']"):
                 href = a["href"]
-                post = self._post_re.search(href)
+                post = self._post_re.search(str(href))
                 if not post:
                     continue
                 found = True
@@ -115,17 +115,17 @@ class XenForoMixinAH:
                     continue
                 seen.add(post_id)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": a.get_text(strip=True) or ("Post " + post_id),
-                        "url": f"{self._forum_base()}/posts/{post_id}/",
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=a.get_text(strip=True) or ("Post " + post_id),
+                        url=f"{self._forum_base()}/posts/{post_id}/",
+                    )
                 )
             if not found or page >= self._max_page(soup):
                 break
             page += 1
 
-    def _parse_reader(self, base) -> None:
+    def _parse_reader(self, base: Any) -> None:
         page = 1
         seen = set()
         while True:
@@ -141,24 +141,24 @@ class XenForoMixinAH:
             if not arts:
                 break
             for art in arts:
-                post_id = art["data-content"].split("-", 1)[1]
+                post_id = str(art["data-content"]).split("-", 1)[1]
                 if post_id in seen:
                     continue
                 seen.add(post_id)
                 label = art.select_one(".threadmarkLabel")
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": (label.get_text(strip=True) if label else "")
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=(label.get_text(strip=True) if label else "")
                         or ("Post " + post_id),
-                        "url": f"{self._forum_base()}/posts/{post_id}/",
-                    }
+                        url=f"{self._forum_base()}/posts/{post_id}/",
+                    )
                 )
             if page >= self._max_page(soup):
                 break
             page += 1
 
-    def _parse_posts(self, base) -> None:
+    def _parse_posts(self, base: Any) -> None:
         """Fall back to every post on the thread when no threadmark page exists."""
         page = 1
         seen = set()
@@ -174,16 +174,16 @@ class XenForoMixinAH:
             if not arts:
                 break
             for art in arts:
-                post_id = art["data-content"].split("-", 1)[1]
+                post_id = str(art["data-content"]).split("-", 1)[1]
                 if post_id in seen:
                     continue
                 seen.add(post_id)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": "Post " + post_id,
-                        "url": f"{self._forum_base()}/posts/{post_id}/",
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title="Post " + post_id,
+                        url=f"{self._forum_base()}/posts/{post_id}/",
+                    )
                 )
             if page >= self._max_page(soup):
                 break

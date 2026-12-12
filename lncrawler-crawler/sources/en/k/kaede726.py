@@ -7,7 +7,7 @@ shared page) is dropped. Labels are not used: a novel is spread over several lab
 """
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -62,7 +62,9 @@ class KaedeCrawler(Crawler):
         vol, headed = 1, False
         for el in root.find_all(True):
             if el.name == "img" and headed and el.get("src"):
-                covers.setdefault(vol, re.sub(r"/s\d+(?:-c)?/", "/s1600/", el["src"]))
+                covers.setdefault(
+                    vol, str(re.sub(r"/s\d+(?:-c)?/", "/s1600/", el["src"]))
+                )
             elif el.name == "a":
                 url = urljoin(self.home_url, el.get("href", "")).split("#")[0]
                 text = el.get_text(" ", strip=True)
@@ -70,7 +72,14 @@ class KaedeCrawler(Crawler):
                     seen.add(url)
                     out.append((vol, text, url))
             elif el.string and _VOLUME_RE.match(el.string.strip()):
-                vol, headed = int(_VOLUME_RE.match(el.string.strip()).group(1)), True
+                vol, headed = (
+                    int(
+                        cast(
+                            "re.Match[str]", _VOLUME_RE.match(el.string.strip())
+                        ).group(1)
+                    ),
+                    True,
+                )
         return out, covers
 
     def _novels(self) -> list[dict[str, Any]]:

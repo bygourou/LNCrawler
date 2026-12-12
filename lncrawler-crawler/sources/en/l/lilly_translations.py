@@ -164,14 +164,14 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         seen = set()
         out: list[SearchResult] = []
         for a in header.select("a[href]"):
-            slug = self._slug_of(a["href"])
+            slug = self._slug_of(str(a["href"]))
             if not slug or slug in seen:
                 continue
             seen.add(slug)
             page = self._fetch_novel_page(f"{self.home_url}{slug}/")
             if page:
                 page["slug"] = slug
-                out.append(page)
+                out.append(SearchResult(**page))
         self._menu = out
         return out
 

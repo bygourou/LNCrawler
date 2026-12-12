@@ -83,8 +83,8 @@ class NaverNovelCrawler(Crawler):
         titles: dict[tuple[str, str], str] = {}
         for a in soup.select('a[href*="/list?novelId="]'):
             href = a.get("href", "")
-            prefix = cls._section(href)
-            novel_id = cls._novel_id(href)
+            prefix = cls._section(str(href or ""))
+            novel_id = cls._novel_id(str(href or ""))
             if prefix not in SECTIONS or not novel_id:
                 continue
             key = (prefix, novel_id)
@@ -118,8 +118,8 @@ class NaverNovelCrawler(Crawler):
                 if link is None:
                     continue
                 href = link.get("href", "")
-                novel_id = self._novel_id(href)
-                if not novel_id or self._section(href) != prefix:
+                novel_id = self._novel_id(str(href or ""))
+                if not novel_id or self._section(str(href or "")) != prefix:
                     continue
                 url = f"{SITE}{prefix}/list?novelId={novel_id}"
                 if url in seen:
@@ -245,7 +245,7 @@ class NaverNovelCrawler(Crawler):
                 link = li.select_one('a[href*="/detail?novelId="]')
                 if link is None:
                     continue
-                match = _VOLUME_RE.search(link.get("href", ""))
+                match = _VOLUME_RE.search(str(link.get("href", "") or ""))
                 if not match:
                     continue
                 number = int(match.group(1))

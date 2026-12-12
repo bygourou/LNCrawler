@@ -19,7 +19,7 @@ PROMO_LINK_RE = re.compile(
 SEPARATOR_RE = re.compile(r"^\*{3,}$")
 
 
-def _promo_tail(paragraphs):
+def _promo_tail(paragraphs: Any) -> Any:
     """Paragraphs of the creator promo closing a chapter, or [].
 
     The promo follows the last "*****" break: a short tail naming a platform.
@@ -50,7 +50,7 @@ class FenrirScans(Crawler):
     has_manga = False
     has_mtl = False
 
-    def _starlab_ajax(self, soup: BeautifulSoup):
+    def _starlab_ajax(self, soup: BeautifulSoup) -> tuple[Any, ...]:
         # The StarLab theme exposes its AJAX url + nonce in a starlab_ajax object.
         match = re.search(r"starlab_ajax\s*=\s*(\{.*?\});", str(soup), re.DOTALL)
         if not match:
@@ -182,12 +182,12 @@ class FenrirScans(Crawler):
                 break
             for item in data.get("chapters", []):
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "volume": 1,
-                        "url": self.absolute_url(item["value"]),
-                        "title": item["text"],
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        volume=1,
+                        url=self.absolute_url(item["value"]),
+                        title=item["text"],
+                    )
                 )
             if not data.get("has_more") or page >= data.get("total_pages", page):
                 break

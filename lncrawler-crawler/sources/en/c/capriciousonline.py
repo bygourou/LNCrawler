@@ -46,7 +46,7 @@ class CapriciousOnlineCrawler(WPComHTMLTemplate):
     def _crawl_novels(self):
         # Keep a series only when its page has chapter posts: a series whose chapters
         # are hosted elsewhere has none. The cover gives the full title (the menu gives
-        # an abbreviation).
+        # an abbreviation) -> Any -> Any.
         rows: list[Any] = []
         for row in super()._crawl_novels():
             soup = self.get_soup(row["url"])

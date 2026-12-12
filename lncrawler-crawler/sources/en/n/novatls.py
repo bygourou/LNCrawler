@@ -120,11 +120,15 @@ class NovaTlsCrawler(Crawler):
             if not title:
                 img = link.select_one("img[alt]")
                 if isinstance(img, Tag):
-                    title = str(re.sub(r"^Cover of\s+", "", img.get("alt", "")))
+                    title = str(
+                        str(re.sub(r"^Cover of\s+", "", img.get("alt", "")) or "")
+                    )
             if not title:
                 continue
             results.append(
-                SearchResult(title=title.strip(), url=f"{self.home_url}series/{slug}")
+                SearchResult(
+                    title=str(title).strip(), url=f"{self.home_url}series/{slug}"
+                )
             )
         return results[offset : offset + limit]
 
@@ -168,11 +172,11 @@ class NovaTlsCrawler(Crawler):
         cover = soup.select_one('img[alt^="Cover of"]')
         if isinstance(cover, Tag):
             src = cover.get("src") or cover.get("srcSet") or ""
-            self.novel_cover = self._decode_next_image(src) or None
+            self.novel_cover = self._decode_next_image(str(src)) or None
         if not self.novel_cover:
             og = soup.select_one('meta[property="og:image"]')
             if isinstance(og, Tag):
-                self.novel_cover = og.get("content")
+                self.novel_cover = str(og.get("content") or "")
 
         self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
@@ -210,5 +214,5 @@ class NovaTlsCrawler(Crawler):
             return ""
         return _strip_footer(self.cleaner.extract_contents(body))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_footer(body)

@@ -8,7 +8,7 @@ from typing import Any
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import Chapter, NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +71,7 @@ class AozoraCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def _load_index(self):
+    def _load_index(self) -> list[Any]:
         """Parsed official CSV index, downloaded once per process."""
         global _WORK_INDEX
         if _WORK_INDEX is not None:
@@ -147,7 +147,7 @@ class AozoraCrawler(Crawler):
                     translators.append(name)
         self.translators = translators
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
         for anchor in soup.select('table.download a[href$=".html"]'):
             href = str(anchor.get("href") or "")
@@ -158,19 +158,19 @@ class AozoraCrawler(Crawler):
                 continue
             seen.add(href)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "volume": 1,
-                    "title": self.novel_title,
-                    "url": self.absolute_url(href),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    volume=1,
+                    title=self.novel_title,
+                    url=self.absolute_url(href),
+                )
             )
         if len(self.chapters) > 1:
             for index, chapter in enumerate(self.chapters, 1):
                 chapter["title"] = f"{self.novel_title} ({index})"
 
     @staticmethod
-    def _cell(table, label: str) -> str:
+    def _cell(table: Any, label: str) -> str:
         if not isinstance(table, Tag):
             return ""
         for td in table.select("td.header"):

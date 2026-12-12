@@ -3,7 +3,7 @@ import logging
 import re
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import Chapter, SearchResult
+from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -20,13 +20,13 @@ class NovelismCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            if not re.match(r"^/novel/[A-Za-z0-9_-]{10,}/?$", href):
+            if not re.match(r"^/novel/[A-Za-z0-9_-]{10,}/?$", str(href or "")):
                 continue
             title = a.get_text(" ", strip=True)
             if not title or href in seen:
                 continue
             seen.add(href)
-            results.append({"title": title, "url": self.absolute_url(href)})
+            results.append(SearchResult(title=title, url=self.absolute_url(href)))
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
@@ -70,7 +70,7 @@ class NovelismCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"], meta[name="og:image"]')
         if cover and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         genres = [
             a.get_text(strip=True) for a in soup.select("a[href*='/novel/genre/']")
@@ -81,7 +81,7 @@ class NovelismCrawler(Crawler):
         ]
         self.novel_tags = list(dict.fromkeys(genres + tags))
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
         for a in soup.select("a[href*='/article/']"):
             url = self.absolute_url(a["href"])
@@ -89,12 +89,12 @@ class NovelismCrawler(Crawler):
                 continue
             seen.add(url)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "volume": 1,
-                    "title": a.get_text(" ", strip=True),
-                    "url": url,
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    volume=1,
+                    title=a.get_text(" ", strip=True),
+                    url=url,
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

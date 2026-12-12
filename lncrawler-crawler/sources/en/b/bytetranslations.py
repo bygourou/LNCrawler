@@ -111,7 +111,9 @@ class ByteTranslationsCrawler(Crawler):
         if info is None:
             raise LNException(f"Novel page layout not recognised: {self.novel_url}")
 
-        self.novel_title = info.select_one(".novel-title").get_text(" ", strip=True)
+        self.novel_title = cast(Tag, info.select_one(".novel-title")).get_text(
+            " ", strip=True
+        )
 
         author_el = info.select_one(".novel-author")
         if author_el:
@@ -154,7 +156,7 @@ class ByteTranslationsCrawler(Crawler):
         slug = self._novel_slug()
         out: dict[str, Any] = {}
         for a in soup.select("a.bt-ch[href], a.chapter-row[href]"):
-            path = [s for s in urlparse(a["href"]).path.split("/") if s]
+            path = [s for s in urlparse(str(a["href"])).path.split("/") if s]
             if (
                 len(path) == 2
                 and path[0] == slug
@@ -163,7 +165,7 @@ class ByteTranslationsCrawler(Crawler):
                 name = a.select_one(".bt-ch-title")
                 out[path[1]] = name.get_text(" ", strip=True) if name else ""
         for a in soup.select("a[href]"):
-            path = [s for s in urlparse(a["href"]).path.split("/") if s]
+            path = [s for s in urlparse(str(a["href"])).path.split("/") if s]
             if (
                 len(path) == 2
                 and path[0] == slug

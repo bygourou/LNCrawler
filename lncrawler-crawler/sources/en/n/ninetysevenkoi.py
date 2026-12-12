@@ -173,7 +173,9 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 # A menu link the site does not serve is not a series page.
                 continue
             og = soup.select_one("meta[property='og:title']")
-            title = unescape(og["content"]).strip() if og and og.get("content") else ""
+            title = (
+                unescape(str(og["content"])).strip() if og and og.get("content") else ""
+            )
             links = {_path(urljoin(url, a["href"])) for a in soup.select("a[href]")}
             pages[url] = (title, links, _blurb(soup))
         out: dict[str, Any] = {}
@@ -191,7 +193,7 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return _strip_lines(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_lines(body)
 
     def _categories(self) -> list[Any]:

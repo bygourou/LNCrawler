@@ -100,7 +100,7 @@ class BedboundedPotatoCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover is not None and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         self.novel_synopsis = self._section_text(soup, "Synopsis")
         self.novel_tags = self._section_list(soup, "Genre", ".bn-series-genres")
@@ -160,11 +160,13 @@ class BedboundedPotatoCrawler(Crawler):
             if vol_key not in volumes:
                 volumes[vol_key] = len(volumes) + 1
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1,
-                    url=a["href"],
-                    title=a.get_text(" ", strip=True),
-                    volume=volumes[vol_key],
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        url=a["href"],
+                        title=a.get_text(" ", strip=True),
+                        volume=volumes[vol_key],
+                    )
                 )
             )
         self.volumes = [Volume(id=i) for i in volumes.values()] or [Volume(id=1)]

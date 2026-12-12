@@ -79,7 +79,7 @@ class WuxiaworldCrawler(Crawler):
         soup = cast(Tag, self.get_soup(self._lite(self.novel_url)))
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
-        self.novel_title = soup.select_one("h1").get_text(strip=True)
+        self.novel_title = cast(Tag, soup.select_one("h1")).get_text(strip=True)
 
         head = soup.select_one(".novel-head")
         if head:
@@ -132,11 +132,9 @@ class WuxiaworldCrawler(Crawler):
                     continue
                 seen.add(url)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": a.get_text(strip=True),
-                        "url": url,
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1, title=a.get_text(strip=True), url=url
+                    )
                 )
             if not toc.select_one(".pager a.next"):
                 break

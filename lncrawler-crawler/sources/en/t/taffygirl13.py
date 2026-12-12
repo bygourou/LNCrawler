@@ -250,7 +250,11 @@ class TaffyTranslationsCrawler(Crawler):
             self.status = NovelStatus.cancelled
 
         og = soup.select_one('meta[property="og:image"]')
-        if og and og.get("content") and not _PLACEHOLDER_COVER_RE.search(og["content"]):
+        if (
+            og
+            and og.get("content")
+            and not _PLACEHOLDER_COVER_RE.search(str(og["content"]))
+        ):
             self.novel_cover = self.absolute_url(og["content"])
 
         # Walk the page in order. Every "Volume N" / "VN:" label opens a new block: Season 2 restarts
@@ -264,7 +268,7 @@ class TaffyTranslationsCrawler(Crawler):
         for el in content.find_all(["h2", "h3", "h4", "p", "a"]):
             text = el.get_text(" ", strip=True)
             if el.name == "a":
-                href = (el.get("href") or "").split("?")[0].split("#")[0]
+                href = str((el.get("href") or "").split("?")[0]).split("#")[0]
                 if (
                     not _CHAPTER_RE.search(href)
                     or href == self.novel_url

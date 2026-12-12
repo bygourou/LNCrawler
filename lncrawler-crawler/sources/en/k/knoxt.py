@@ -49,11 +49,11 @@ class KnoxT(MangaStreamTemplate):
                 wrapper.append(copy.copy(p))
         return self.cleaner.extract_contents(wrapper)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # Stored images are renamed images/<md5>.jpg: the URL is in the chapter's map.
         images = chapter.get("images") or {}
 
-        def is_ad(src) -> bool:
+        def is_ad(src: Any) -> bool:
             return _AD_IMAGE in images.get(src.removeprefix("images/"), src)
 
         soup = body_migrations.parse(body)

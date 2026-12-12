@@ -333,7 +333,7 @@ class CottonCandyCrawler(BloggerLabelTemplate):
                 parts = [
                     (
                         self._chapter_title(
-                            post_title, novel.cores.get(link, post_title)
+                            post_title, str(novel.cores.get(link, post_title) or "")
                         ),
                         content,
                     )
@@ -342,7 +342,12 @@ class CottonCandyCrawler(BloggerLabelTemplate):
                 url = link if len(parts) == 1 else f"{link}#ch{k}"
                 self._bodies[url] = html
                 self.chapters.append(
-                    Chapter(id=len(self.chapters) + 1, title=heading, url=url, volume=1)
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1, title=heading, url=url, volume=1
+                        )
+                        or ""
+                    )
                 )
         if not self.chapters:
             raise LNException(f"No posts for {novel.title}")

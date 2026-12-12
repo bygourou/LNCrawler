@@ -3,7 +3,7 @@ import re
 from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import Chapter, SearchResult
+from lncrawl.models import Chapter, SearchResult, Volume
 from bs4 import Tag
 
 logger = logging.getLogger(__name__)
@@ -84,7 +84,8 @@ class Chireads(Crawler):
         # The title cell holds the French title followed by alternative titles,
         # separated by " | " (novel 0) or " / " (novel 1).
         title_parts = re.split(
-            r"\s+[|/]\s+", metadata.select_one(".refresh-detail-title").text.strip()
+            r"\s+[|/]\s+",
+            cast(Tag, metadata.select_one(".refresh-detail-title")).text.strip(),
         )
         self.novel_title = title_parts[0].strip()
         self.alternative_titles = [x.strip() for x in title_parts[1:] if x.strip()]
@@ -131,12 +132,12 @@ class Chireads(Crawler):
                     span = button.select_one("span") if button else None
                     if span:
                         title = span.get_text(" ", strip=True)
-                self.volumes.append({"id": vol_id, "title": title})
+                self.volumes.append(Volume(id=vol_id, title=title))
                 groups.append(
                     (vol_id, segment.select(".refresh-detail-chapter-list a"))
                 )
         else:
-            self.volumes.append({"id": 1, "title": ""})
+            self.volumes.append(Volume(id=1, title=""))
             groups = [(1, content.select(".refresh-detail-chapter-list a"))]
 
         for vol_id, anchors in groups:
@@ -146,14 +147,14 @@ class Chireads(Crawler):
                     continue
                 seen.add(url)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "volume": vol_id,
-                        "url": url,
-                        "title": (chapter.get("title") or chapter.text)
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        volume=vol_id,
+                        url=url,
+                        title=(chapter.get("title") or chapter.text)
                         .replace("\xa0", " ")
                         .strip(),
-                    }
+                    )
                 )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

@@ -91,7 +91,9 @@ class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
                 node.replace_with(_SHORTCODE_RE.sub("", str(node)))
         return body
 
-    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
+    def get_soup(
+        self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any
+    ) -> BeautifulSoup:
         soup = super().get_soup(url, *args, **kwargs)
         if url == getattr(self, "novel_url", None):
             self._novel_soup = soup

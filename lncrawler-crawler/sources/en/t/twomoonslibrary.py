@@ -20,7 +20,7 @@ profiles and the blurb stay.
 
 import logging
 import re
-from typing import ClassVar
+from typing import ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -116,7 +116,7 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a.cover-card[href]"):
-            if not _STORY_HREF.search(a["href"]):
+            if not _STORY_HREF.search(str(a["href"])):
                 continue
             url = self.absolute_url(a["href"])
             if url in seen:
@@ -154,14 +154,17 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
             if _SCHEDULE.match(text) or _BLOCK_LABEL.match(text):
                 el.decompose()
                 continue
-            label = next(
-                (
-                    s
-                    for s in el.select("strong, b")
-                    if s.get_text(" ", strip=True).endswith(":")
-                    and _META_LABEL.search(s.get_text(" ", strip=True))
+            label = cast(
+                Tag,
+                next(
+                    (
+                        s
+                        for s in el.select("strong, b")
+                        if s.get_text(" ", strip=True).endswith(":")
+                        and _META_LABEL.search(s.get_text(" ", strip=True))
+                    ),
+                    None,
                 ),
-                None,
             )
             if label is None:
                 continue

@@ -15,7 +15,7 @@ from bs4 import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import Chapter, NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ class ProjectMaduraiCrawler(Crawler):
             links = [
                 self.absolute_url(a["href"])
                 for a in cells[5].select("a[href]")
-                if a.get("href", "").startswith("/pm_etexts/utf8/")
+                if str(a.get("href", "") or "").startswith("/pm_etexts/utf8/")
             ]
             if not links:
                 continue
@@ -162,7 +162,7 @@ class ProjectMaduraiCrawler(Crawler):
 
         self.status = NovelStatus.completed
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         for index, link in enumerate(links, start=1):
             # One file is the whole work; a split work has no title per part.
             title = self.novel_title if len(links) == 1 else ""
@@ -196,7 +196,7 @@ class ProjectMaduraiCrawler(Crawler):
         end = body.find(string=re.compile(r"freely distribute this file"))
         if start is not None and end is not None:
             # Collect the run only if the end line follows the start line.
-            run: list[Any] = []
+            run: list[Any] | None = []
             for node in start.next_elements:
                 if node is end:
                     break
@@ -225,7 +225,7 @@ class ProjectMaduraiCrawler(Crawler):
 
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         blocks = soup.find_all(recursive=False)
         texts = [body_migrations.block_text(b) for b in blocks]

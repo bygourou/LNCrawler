@@ -230,7 +230,7 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
             return
         self._parse_header(ec)
 
-    def _parse_header(self, ec) -> None:
+    def _parse_header(self, ec: Any) -> None:
         lines = [
             x.strip() for x in ec.get_text("\n", strip=True).split("\n") if x.strip()
         ]

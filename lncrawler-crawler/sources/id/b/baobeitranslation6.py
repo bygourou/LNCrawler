@@ -93,4 +93,4 @@ class BaobeiTranslationCrawler(BloggerLabelTemplate):
         )
         img = soup.find("img")
         if img and img.get("src"):
-            self.novel_cover = img["src"]
+            self.novel_cover = str(img["src"] or "")

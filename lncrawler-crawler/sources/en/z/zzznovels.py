@@ -67,7 +67,7 @@ _NAV_WORDS = {"previous", "next", "toc", "|", "/"}
 _VOLUME_PREFIX_RE = re.compile(r"^[^()]*(?:\([^)]*\))?\s*")
 
 
-def _strip_text(el) -> str:
+def _strip_text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
@@ -235,10 +235,14 @@ class ZzzNovelsCrawler(Crawler):
             soup = self.get_soup(page)
             # The novel's cover is the first captioned image of its page; the og:image is the site banner.
             img = next(
-                (i for i in soup.select("img[src]") if (i.get("alt") or "").strip()),
+                (
+                    i
+                    for i in soup.select("img[src]")
+                    if (str(i.get("alt") or "")).strip()
+                ),
                 None,
             )
-            self.novel_cover = img["src"] if img else None
+            self.novel_cover = str(img["src"] if img else None or "")
             fields: dict[str, Any] = {}
             for lab, rx in _FIELD_RE.items():
                 m = rx.search(text)

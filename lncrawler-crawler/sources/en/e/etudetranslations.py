@@ -145,7 +145,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
     # -- discovery ----------------------------------------------------- #
 
     def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
-        for tag in super().select_search_items(query):
+        for tag in super().select_search_items(str(query)):
             a = tag.select_one(".post-title h3 a, .post-title a")
             if a is None or not _TIER_RE.match(a.get_text(" ", strip=True)):
                 yield tag
@@ -221,7 +221,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             a = li.select_one("a[href]")
             if a is None or _NOTICE_RE.search(a.get_text(" ", strip=True)):
                 continue
-            out.add(_chapter_num(a["href"]))
+            out.add(str(_chapter_num(a["href"])))
         return out
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:

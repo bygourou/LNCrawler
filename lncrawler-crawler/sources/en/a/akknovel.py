@@ -43,18 +43,20 @@ class AkkNovelCrawler(Crawler):
         out: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/series/"]'):
-            m = _SLUG.search(a.get("href", "").split("?")[0])
+            m = _SLUG.search(str(a.get("href", "") or "").split("?")[0])
             if not m or m.group(1) in seen:
                 continue
             seen.add(m.group(1))
             title = a.get_text(" ", strip=True) or (a.get("title") or "")
             img = a.find("img")
             out.append(
-                SearchResult(
-                    title=title or m.group(1).replace("-", " ").title(),
-                    url=f"{_SITE}/series/{m.group(1)}",
-                    info="",
-                    cover=self.image_url(img) if img else None,
+                str(
+                    SearchResult(
+                        title=title or m.group(1).replace("-", " ").title(),
+                        url=f"{_SITE}/series/{m.group(1)}",
+                        info="",
+                        cover=self.image_url(img) if img else None,
+                    )
                 )
             )
         return out

@@ -49,7 +49,7 @@ def _novel_links(soup: BeautifulSoup, base: str) -> list[SearchResult]:
     results: list[SearchResult] = []
     seen = set()
     novel_anchors = [
-        a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(a["href"])
+        a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(str(a["href"]))
     ]
     covers: dict[str, Any] = {}
     for a in novel_anchors:
@@ -146,7 +146,7 @@ def _novel_meta(soup: BeautifulSoup, page_url: str) -> dict[str, Any]:
         paragraphs = [p.get_text("\n", strip=True) for p in block.find_all("p")]
         synopsis = "\n\n".join(p for p in paragraphs if p)
     if not synopsis and isinstance(og_desc, Tag):
-        synopsis = _html_to_text(og_desc.get("content") or "")
+        synopsis = _html_to_text(str(og_desc.get("content") or ""))
     meta["synopsis"] = synopsis
 
     # Authors: the labelled row; fall back to any author link in the info panel.
@@ -183,7 +183,7 @@ def _chapter_rows(soup: BeautifulSoup, base: str) -> list[tuple[int | None, str,
         a = tr.find("a", href=True)
         if not isinstance(a, Tag):
             continue
-        m = re.search(r"c_(\d+)", tr.get("id") or "")
+        m = re.search(r"c_(\d+)", str(tr.get("id") or ""))
         num = int(m.group(1)) if m else None
         title = a.get_text(" ", strip=True)
         rows.append((num, title, urljoin(base, a["href"]).split("?")[0]))
@@ -193,7 +193,7 @@ def _chapter_rows(soup: BeautifulSoup, base: str) -> list[tuple[int | None, str,
 def _max_page(soup: BeautifulSoup) -> int:
     nums: list[Any] = []
     for a in soup.find_all("a", href=True):
-        m = re.search(r"[?&]p=(\d+)", a["href"])
+        m = re.search(r"[?&]p=(\d+)", str(a["href"]))
         if m:
             nums.append(int(m.group(1)))
     return max(nums, default=1)
@@ -288,7 +288,7 @@ class NovelsPlCrawler(BasicBrowserTemplate):
             soup, lambda url: self._browser_soup(url, ready=_has_chapter_rows)
         )
 
-    def _fill_novel(self, soup: BeautifulSoup, fetch) -> None:
+    def _fill_novel(self, soup: BeautifulSoup, fetch: Any) -> None:
         base = self.novel_url.split("?")[0]
         meta = _novel_meta(soup, base)
         if not meta["title"]:

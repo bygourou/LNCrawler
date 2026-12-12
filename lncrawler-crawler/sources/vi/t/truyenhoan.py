@@ -6,7 +6,7 @@ from bs4 import Comment, NavigableString, Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import Chapter, NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,9 @@ class TruyenHoanCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            if not re.match(r"^https://truyenhoan\.com/[a-z0-9-]+\.\d+/$", href):
+            if not re.match(
+                r"^https://truyenhoan\.com/[a-z0-9-]+\.\d+/$", str(href or "")
+            ):
                 continue
             title = a.get_text(" ", strip=True)
             if not title or href in seen:
@@ -38,11 +40,14 @@ class TruyenHoanCrawler(Crawler):
             row = a.find_parent(class_="row")
             cover = row.select_one("[data-desk-image]") if row else None
             results.append(
-                {
-                    "title": title,
-                    "url": href,
-                    "cover": self.absolute_url(cover and cover["data-desk-image"]),
-                }
+                str(
+                    SearchResult(
+                        title=title,
+                        url=href,
+                        cover=self.absolute_url(cover and cover["data-desk-image"]),
+                    )
+                    or ""
+                )
             )
         return results
 
@@ -121,7 +126,7 @@ class TruyenHoanCrawler(Crawler):
         pages = [int(x) for x in re.findall(r"/trang-(\d+)/", str(soup))]
         last_page = max(pages) if pages else 1
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
         for page in range(1, last_page + 1):
             page_soup = soup if page == 1 else self.get_soup(f"{base}trang-{page}/")
@@ -129,19 +134,23 @@ class TruyenHoanCrawler(Crawler):
             for a in page_soup.select("ul.list-chapter a[href*='/chuong-']"):
                 href = a.get("href", "")
                 if not re.match(
-                    r"^https://truyenhoan\.com/[a-z0-9-]+/chuong-\d+\.html$", href
+                    r"^https://truyenhoan\.com/[a-z0-9-]+/chuong-\d+\.html$",
+                    str(href or ""),
                 ):
                     continue
                 if href in seen:
                     continue
                 seen.add(href)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "volume": 1,
-                        "title": a.get_text(" ", strip=True),
-                        "url": href,
-                    }
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            volume=1,
+                            title=a.get_text(" ", strip=True),
+                            url=href,
+                        )
+                        or ""
+                    )
                 )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -161,11 +170,11 @@ class TruyenHoanCrawler(Crawler):
             return self.cleaner.extract_contents(body)
         return ""
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.sub_text(body, WATERMARK_RE, "")
 
     @staticmethod
-    def _parse_status(label: str):
+    def _parse_status(label: str) -> Any:
         low = (label or "").lower()
         if "full" in low or "hoàn" in low:
             return NovelStatus.completed

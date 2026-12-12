@@ -121,7 +121,11 @@ class NovelScrollCrawler(WPCategoryTemplate):
 
     def _parse_novel_page(self, soup: BeautifulSoup) -> None:
         cover = soup.select_one(".ns-cv")
-        m = re.search(r"url\(([^)]+)\)", cover.get("style", "")) if cover else None
+        m = (
+            re.search(r"url\(([^)]+)\)", str(cover.get("style", "") or ""))
+            if cover
+            else None
+        )
         if m:
             self.novel_cover = self.absolute_url(m.group(1).strip("'\" "))
 

@@ -48,7 +48,7 @@ class NovelciCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _rest(self, table: str, params: dict[str, str]):
+    def _rest(self, table: str, params: dict[str, str]) -> Any:
         url = f"{_SUPABASE_URL}/{table}?{urlencode(params)}"
         return self.get_json(
             url,
@@ -58,7 +58,9 @@ class NovelciCrawler(Crawler):
             },
         )
 
-    def _select_all(self, table: str, params: dict[str, str], page_size: int = 1000):
+    def _select_all(
+        self, table: str, params: dict[str, str], page_size: int = 1000
+    ) -> Any:
         rows: list[dict[str, Any]] = []
         while True:
             page = dict(params, limit=str(page_size), offset=str(len(rows)))
@@ -192,7 +194,7 @@ class NovelciCrawler(Crawler):
         if ids.get("editor"):
             self.editors = [names[ids["editor"]]] if names.get(ids["editor"]) else []
 
-    def _read_chapter_list(self, slug: str, novel_id) -> None:
+    def _read_chapter_list(self, slug: str, novel_id: Any) -> None:
         rows = self._select_all(
             "bolumler",
             {

@@ -31,7 +31,7 @@ class Kanshu101Crawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def _parse_list(self, soup: BeautifulSoup, seen):
+    def _parse_list(self, soup: BeautifulSoup, seen: Any) -> Any:
         """Parse a list page (search / hot ranking) into new SearchResults."""
         results: list[SearchResult] = []
         for li in soup.select("#article_list_content > li"):
@@ -50,11 +50,14 @@ class Kanshu101Crawler(Crawler):
                 info.append("最近章節: " + latest.get_text(strip=True))
             cover = a.select_one("img[data-src]")
             results.append(
-                SearchResult(
-                    title=title,
-                    url=url,
-                    info=" | ".join(info),
-                    cover=self.image_url(cover),
+                str(
+                    SearchResult(
+                        title=title,
+                        url=url,
+                        info=" | ".join(info),
+                        cover=self.image_url(cover),
+                    )
+                    or ""
                 )
             )
         return results

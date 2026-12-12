@@ -102,7 +102,9 @@ class NobadNovelCrawler(Crawler):
         locked = 0
         for vol_index, block in enumerate(soup.select("#chapter-list #table > div"), 1):
             vol_title = (
-                block.find("h4").get_text(" ", strip=True) if block.find("h4") else ""
+                cast(Tag, block.find("h4")).get_text(" ", strip=True)
+                if block.find("h4")
+                else ""
             )
             for li in block.select("li"):
                 if li.select_one("svg, [class~=lock], [class*=locked]"):

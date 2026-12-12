@@ -25,11 +25,11 @@ class IsotlsCrawler(Crawler):
             title = a.text.strip()
             if title and query in title.lower():
                 results.append(
-                    {
-                        "title": title,
-                        "url": self.absolute_url(href),
-                        "cover": self.image_url(a.select_one("img")),
-                    }
+                    SearchResult(
+                        title=title,
+                        url=self.absolute_url(href),
+                        cover=self.image_url(a.select_one("img")),
+                    )
                 )
         return results[:10]
 
@@ -59,11 +59,11 @@ class IsotlsCrawler(Crawler):
 
         possible_title = soup.select_one('meta[property="og:title"]')
         assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        self.novel_title = possible_title["content"]
+        self.novel_title = str(possible_title["content"])
 
         possible_novel_author = soup.select_one('meta[name="twitter:data1"]')
         if possible_novel_author:
-            self.novel_author = possible_novel_author["content"]
+            self.novel_author = str(possible_novel_author["content"])
 
         synopsis = soup.select_one("#synopsis .flow-md") or soup.select_one("#synopsis")
         if synopsis:
@@ -75,11 +75,7 @@ class IsotlsCrawler(Crawler):
             prefix = f"{self.novel_title} - "
             title = title.removeprefix(prefix)
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": title,
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(id=chap_id, title=title, url=self.absolute_url(a["href"]))
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

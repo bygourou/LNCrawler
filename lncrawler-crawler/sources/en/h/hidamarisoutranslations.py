@@ -55,7 +55,7 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return drop_blocks(super().download_chapter_body(chapter), _is_boilerplate)
 
-    def _load_menu(self):
+    def _load_menu(self) -> tuple[Any, ...]:
         soup = self.get_soup(self.home_url)
         groups: list[
             Any
@@ -74,7 +74,7 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
             )
             if status is None:
                 continue
-            keys = [_norm(a["href"]) for a in li.select("ul.sub-menu a[href]")]
+            keys = [_norm(str(a["href"])) for a in li.select("ul.sub-menu a[href]")]
             groups.append((status, keys))
         page_links: dict[str, Any] = {}
         for page in range(1, _MAX_PAGES + 1):
@@ -86,7 +86,9 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
             for p in data:
                 body = (p.get("content") or {}).get("rendered", "")
                 hrefs = self.make_soup(body).select("a[href]")
-                page_links[_norm(p.get("link", ""))] = {_norm(a["href"]) for a in hrefs}
+                page_links[_norm(p.get("link", ""))] = {
+                    _norm(str(a["href"])) for a in hrefs
+                }
             if len(data) < 100:
                 break
         return groups, page_links

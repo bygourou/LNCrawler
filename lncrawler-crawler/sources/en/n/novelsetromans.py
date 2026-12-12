@@ -91,7 +91,7 @@ class NovelSetRomansCrawler(Crawler):
         soup = self.make_soup(self.get_response(url).text)
         out: list[SearchResult] = []
         for h in soup.select("h2.Post-title a[href]"):
-            out.append((h["href"], h.get_text(" ", strip=True)))
+            out.append(SearchResult(**(h["href"], h.get_text(" ", strip=True))))
         return out
 
     def _catalog(self) -> dict[str, dict[str, Any]]:

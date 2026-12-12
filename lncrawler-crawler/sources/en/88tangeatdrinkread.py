@@ -169,14 +169,14 @@ class EatDrinkReadCrawler(Crawler):
         # The TOC page itself has no synopsis that the core fallback should use.
         self.last_soup = None
 
-    def _synopsis_link(self, soup: BeautifulSoup, content: Any, toc_url: str):
+    def _synopsis_link(self, soup: BeautifulSoup, content: Any, toc_url: str) -> Any:
         """The novel's synopsis post.
 
         In the TOC body it is the first link after a "Synopsis" heading paragraph. Otherwise it is a
         site-menu "Synopsis" link whose slug is this TOC's slug, with or without "-synopsis".
         """
 
-        def other_post(a) -> bool:
+        def other_post(a: Any) -> bool:
             return (
                 a is not None
                 and a["href"].split("?")[0].startswith(self.home_url)

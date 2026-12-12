@@ -56,7 +56,7 @@ class NHVNovelsCrawler(Crawler):
             if not title:
                 node = a
                 for _ in range(3):
-                    node = node.parent
+                    node = cast(Tag, node.parent)
                     if (
                         node is None
                         or len(
@@ -69,7 +69,7 @@ class NHVNovelsCrawler(Crawler):
                     if h and h.get_text(strip=True):
                         title = h.get_text(" ", strip=True)
                         break
-            out.append(SearchResult(title=title or url, url=url))
+            out.append(str(SearchResult(title=title or url, url=url)))
         return out
 
     def _catalog(self) -> list[SearchResult]:
@@ -133,7 +133,7 @@ class NHVNovelsCrawler(Crawler):
             self.translators = [translator.get_text(" ", strip=True)]
 
         self.status = _status(
-            soup.select_one(".novel-details .badges > span.badge").get_text()
+            cast(Tag, soup.select_one(".novel-details .badges > span.badge")).get_text()
             if soup.select_one(".novel-details .badges > span.badge")
             else ""
         )
@@ -163,11 +163,13 @@ class NHVNovelsCrawler(Crawler):
                 continue
             t = item.select_one(".chapter-title")
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1,
-                    title=t.get_text(" ", strip=True) if t else "",
-                    url=url,
-                    volume=1,
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=t.get_text(" ", strip=True) if t else "",
+                        url=url,
+                        volume=1,
+                    )
                 )
             )
         if locked:

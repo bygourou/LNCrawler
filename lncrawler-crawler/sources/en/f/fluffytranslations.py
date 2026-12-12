@@ -202,6 +202,6 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)
         _credit_lines(body)
-        _clean_body(body)
-        _strip_promos(body)
+        _clean_body(str(body))
+        _strip_promos(str(body))
         return self.cleaner.extract_contents(body)

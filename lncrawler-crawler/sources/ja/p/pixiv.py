@@ -91,7 +91,7 @@ def _strip_series_prefix(title: str, series: str) -> str:
     return title
 
 
-def _pixiv_tags(tags_obj) -> list[str]:
+def _pixiv_tags(tags_obj: Any) -> list[str]:
     items = tags_obj.get("tags") if isinstance(tags_obj, dict) else tags_obj
     out: list[str] = []
     for item in items or []:

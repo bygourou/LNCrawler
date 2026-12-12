@@ -20,7 +20,7 @@ from bs4 import Tag
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
-from lncrawl.models import Chapter
+from lncrawl.models import Chapter, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -60,16 +60,16 @@ class ApnaCrawler(Crawler):
             for btn in soup.select("button.apna-rb-btn[data-rb]")
         }
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         for index, poem in enumerate(poems, start=1):
             panel = poem.get("data-rb-panel")
             self.chapters.append(
-                {
-                    "id": index,
-                    "volume": 1,
-                    "title": menu.get(panel) or f"Poem {index}",
-                    "url": f"{page_url}#{panel}",
-                }
+                Chapter(
+                    id=index,
+                    volume=1,
+                    title=menu.get(panel) or f"Poem {index}",
+                    url=f"{page_url}#{panel}",
+                )
             )
         logger.info("Found %d poems", len(self.chapters))
 
@@ -88,6 +88,6 @@ class ApnaCrawler(Crawler):
             label.extract()
         return self.cleaner.extract_contents(content)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # The label can be merged into the last line of a poem: cut it out of the text.
         return body_migrations.sub_text(body, r"\s*" + re.escape(_HOME_LABEL), "")

@@ -1,7 +1,9 @@
 import html
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
+
+from bs4 import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
@@ -59,7 +61,7 @@ class AsianHobbyistCrawler(Crawler):
         seen = set()
         for a in soup.select('a[href*="/series/"]'):
             href = a.get("href", "")
-            if not re.match(r"^https?://[^/]+/series/[^/]+/?$", href):
+            if not re.match(r"^https?://[^/]+/series/[^/]+/?$", str(href or "")):
                 continue
             url = self.absolute_url(href)
             title = a.get_text(" ", strip=True)
@@ -68,7 +70,7 @@ class AsianHobbyistCrawler(Crawler):
             seen.add(url)
             card = a.find_parent(class_="vote-novel") or a.find_parent("li")
             cover = self.image_url(card.select_one("img") if card else None)
-            results.append({"title": title, "url": url, "cover": cover})
+            results.append(SearchResult(title=title, url=url, cover=cover))
         return results[:20]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
@@ -146,19 +148,21 @@ class AsianHobbyistCrawler(Crawler):
             slug = self.novel_url.rstrip("/").split("/")[-1]
             pattern = re.compile(rf"^https?://[^/]+/{re.escape(slug)}/[^/]+/?$")
             links = [
-                a for a in soup.select("a[href]") if pattern.match(a.get("href", ""))
+                a
+                for a in soup.select("a[href]")
+                if pattern.match(str(a.get("href", "") or ""))
             ]
 
         chapters: dict[str, Any] = {}
         for a in links:
             href = a.get("href", "")
-            title = a.get_text(" ", strip=True)
+            title = cast(Tag, a.get_text(" ", strip=True))
             if not title or title.lower().startswith("read "):
                 continue
             chapters[self.absolute_url(href)] = title
 
         for index, url in enumerate(chapters):
-            self.chapters.append({"id": index + 1, "title": chapters[url], "url": url})
+            self.chapters.append(Chapter(id=index + 1, title=chapters[url], url=url))
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
@@ -167,7 +171,7 @@ class AsianHobbyistCrawler(Crawler):
             _drop_scan_noise(contents)
         return self.cleaner.extract_contents(contents)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         # The cleaner drops empty paragraphs, so a stored end may not be the page's end.
         ends = soup.select("p")[:1] + soup.select("p")[-1:]

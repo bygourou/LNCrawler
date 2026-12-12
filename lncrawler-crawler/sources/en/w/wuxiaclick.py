@@ -163,7 +163,7 @@ class WuxiaClick(Crawler):
             novel["slug"], props.get("toc") or {}, data.get("buildId")
         )
 
-    def _read_chapter_list(self, slug: str, toc: dict[str, Any], build_id) -> None:
+    def _read_chapter_list(self, slug: str, toc: dict[str, Any], build_id: Any) -> None:
         # The first TOC page is in the novel page; the rest come from the
         # Next.js data route (100 chapters per page), HTML pages as fallback.
         chapters: dict[str, Any] = {}
@@ -188,15 +188,15 @@ class WuxiaClick(Crawler):
         # Chapter URLs use the site chapter number, ids follow reading order.
         for index, number in enumerate(sorted(chapters), start=1):
             self.chapters.append(
-                {
-                    "id": index,
-                    "title": chapters[number],
-                    "url": f"{home_url}chapter/{slug}-{number}",
-                }
+                Chapter(
+                    id=index,
+                    title=chapters[number],
+                    url=f"{home_url}chapter/{slug}-{number}",
+                )
             )
         logger.info("Found %d chapters", len(self.chapters))
 
-    def _toc_page(self, slug: str, page: int, build_id) -> dict[str, Any]:
+    def _toc_page(self, slug: str, page: int, build_id: Any) -> dict[str, Any]:
         if build_id:
             try:
                 data = self.get_json(

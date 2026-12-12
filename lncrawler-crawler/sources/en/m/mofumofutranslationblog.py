@@ -98,7 +98,7 @@ class MofuMofuTranslationCrawler(Crawler):
         seen = set()
         chapters: list[Any] = []
         for a in body.select("a[href]"):
-            cslug = self._chapter_slug_of(a["href"])
+            cslug = self._chapter_slug_of(str(a["href"]))
             if not cslug or cslug == slug or cslug in seen:
                 continue
             m = _CHAPTER_SLUG.search(cslug)
@@ -148,7 +148,7 @@ class MofuMofuTranslationCrawler(Crawler):
         seen = set()
         out: list[Any] = []
         for a in home.select("a[href]"):
-            slug = self._slug_of(a["href"])
+            slug = self._slug_of(str(a["href"]))
             if not slug or slug in seen or _CHAPTER_SLUG.search(slug):
                 continue
             seen.add(slug)

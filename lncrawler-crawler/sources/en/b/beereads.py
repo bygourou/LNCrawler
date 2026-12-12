@@ -112,7 +112,7 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
 
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         entry = soup.select_one(".entry-content")
         if entry is None:

@@ -115,7 +115,7 @@ class Mixer3007Crawler(WPCategoryTemplate):
             return
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
         for h in soup.select(
             ".entry-content h2, .entry-content h3, .entry-content h4, .entry-content h5"
         ):

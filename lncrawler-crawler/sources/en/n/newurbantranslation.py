@@ -84,7 +84,7 @@ def _plain(html: str) -> str:
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", html or "")).split())
 
 
-def _is_nav_link(a) -> bool:
+def _is_nav_link(a: Any) -> bool:
     text = " ".join(a.get_text(" ", strip=True).split()).lower()
     if not text or len(text) > _NAV_MAX_LEN:
         return False

@@ -66,7 +66,7 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return _strip_promo(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_promo(body)
 
     def novel_key(self, post: dict[str, Any]):
@@ -124,7 +124,7 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         }
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content") and str(og["content"]).split("?")[0] not in icons:
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         blurb: list[Any] = []
         in_synopsis = False

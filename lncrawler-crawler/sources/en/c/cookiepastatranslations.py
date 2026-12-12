@@ -26,7 +26,7 @@ def _initials(slug: str) -> str:
     return "".join(word[0] for word in slug.split("-") if word)
 
 
-def _chapter_number(url: str, slug: str, home: str, legacy_ok: bool):
+def _chapter_number(url: str, slug: str, home: str, legacy_ok: bool) -> int:
     """Chapter number if url belongs to novel `slug`, else None.
 
     A legacy URL has no slug, so it counts only when `legacy_ok` (the initials are unique in the catalog).

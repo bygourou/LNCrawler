@@ -201,5 +201,5 @@ class IllusiaCrawler(Crawler):
             backlink.decompose()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.sub_text(body, _BACKLINK_RE, "")

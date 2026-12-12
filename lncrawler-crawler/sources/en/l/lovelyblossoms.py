@@ -90,7 +90,7 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
 
     def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
         # A card without a title link is no novel: drop it before parse_search_item.
-        for tag in super().select_search_items(query):
+        for tag in super().select_search_items(str(query)):
             if _title_link(tag) is not None:
                 yield tag
 

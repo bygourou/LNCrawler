@@ -72,7 +72,7 @@ _ABBREV = re.compile(
 )
 
 
-def _text(el) -> str:
+def _text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
@@ -88,7 +88,7 @@ def _chapter_title(title: str, novel: str) -> str:
     return _ABBREV.sub("", t).strip() or title.strip()
 
 
-def _credits(posts) -> tuple[list[str], list[str]]:
+def _credits(posts: Any) -> tuple[list[str], list[str]]:
     """Translators (TL / Translator) and editors (TLC, PR, Editor, ...) named in credit lines."""
     found: dict[str, dict[str, None]] = {"translator": {}, "editor": {}}
     for p in posts:
@@ -162,7 +162,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
         if len(text) < _OFFSITE_MAX:
             host = self.home_url.split("/")[2]
             for a in soup.select("a[href]"):
-                h = urlparse(a["href"]).netloc.lower()
+                h = urlparse(str(a["href"])).netloc.lower()
                 if (
                     h
                     and host not in h
@@ -239,4 +239,4 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
         if page:
             og = self.get_soup(page).select_one("meta[property='og:image']")
             if og and "wp-content/uploads" in (og.get("content") or ""):
-                self.novel_cover = og["content"]
+                self.novel_cover = str(og["content"] or "")

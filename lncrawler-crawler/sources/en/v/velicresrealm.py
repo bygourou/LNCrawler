@@ -77,7 +77,7 @@ class VelicresRealmCrawler(Crawler):
             self._genres = {g["id"]: unescape(g["name"]).strip() for g in data}
         return self._genres
 
-    def _translator(self, tid) -> str:
+    def _translator(self, tid: Any) -> str:
         if not tid:
             return ""
         if tid not in self._translators:

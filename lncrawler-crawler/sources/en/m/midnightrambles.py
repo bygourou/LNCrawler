@@ -140,7 +140,7 @@ class MidnightRamblesCrawler(Crawler):
     def _chapters(self, soup: BeautifulSoup) -> None:
         seen = set()
         for a in soup.find_all("a", href=True):
-            u = urlparse(a["href"])
+            u = urlparse(str(a["href"]))
             if u.netloc not in (
                 "midnightrambles.in",
                 "www.midnightrambles.in",

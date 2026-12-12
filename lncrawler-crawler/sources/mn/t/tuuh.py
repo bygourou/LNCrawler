@@ -8,7 +8,7 @@ returns the same list) and /search?q=<keyword>.
 
 import logging
 import re
-from typing import ClassVar
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -27,22 +27,22 @@ class TuuhCrawler(Crawler):
     language = "mn"
     has_mtl = False
 
-    def _story_links(self, soup: BeautifulSoup):
+    def _story_links(self, soup: BeautifulSoup) -> Any:
         """Ordered, de-duplicated (url, title, cover) triples for /p/<id> story links."""
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/p/"]'):
             href = a.get("href", "")
-            path = re.sub(r"^https?://[^/]+", "", href).split("?")[0]
+            path = re.sub(r"^https?://[^/]+", "", str(href or "")).split("?")[0]
             if not STORY_RE.match(path):
                 continue
             url = f"{SITE}{path.rstrip('/')}"
             if url in seen:
                 continue
             seen.add(url)
-            title = a.get_text(" ", strip=True) or a.get("title", "").strip()
+            title = a.get_text(" ", strip=True) or str(a.get("title", "") or "").strip()
             cover = self.image_url(a.select_one("img"))
-            results.append((url, title, cover))
+            results.append(SearchResult(**(url, title, cover)))
         return results
 
     def search_novel(self, query: str) -> list[SearchResult]:
@@ -71,7 +71,7 @@ class TuuhCrawler(Crawler):
         """Story metadata from Open Graph tags; the story is one chapter."""
         soup = self.get_soup(self.novel_url)
 
-        def meta(prop):
+        def meta(prop: Any) -> str:
             tag = str(
                 soup.select_one(f'meta[property="{prop}"]')
                 or soup.select_one(f'meta[name="{prop}"]')

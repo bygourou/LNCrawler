@@ -177,10 +177,12 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
             out.append((href + "/", label))
         return out
 
-    def _series_info(self, url: str):
+    def _series_info(self, url: str) -> tuple[Any, ...]:
         soup = self.get_soup(url)
         meta = soup.select_one("meta[property='og:title']")
-        title = _clean_space(meta["content"]) if meta and meta.get("content") else ""
+        title = (
+            _clean_space(str(meta["content"])) if meta and meta.get("content") else ""
+        )
         title = _SITE_SUFFIX.sub("", title) or _clean_space(
             soup.title.get_text() if soup.title else ""
         )

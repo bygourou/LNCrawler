@@ -34,7 +34,9 @@ class TalesInTheValleyCrawler(FictioneerTemplate):
     # story-page summary HTML, copied before the template's cleaner edits it
     _summary_html = ""
 
-    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
+    def get_soup(
+        self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any
+    ) -> BeautifulSoup:
         soup = super().get_soup(url, *args, **kwargs)
         node = soup.select_one(".story__summary")
         if node is not None:
@@ -68,7 +70,7 @@ class TalesInTheValleyCrawler(FictioneerTemplate):
                 self._synopsis_only(summary)
             )
 
-    def _summary(self):
+    def _summary(self) -> Any:
         """A fresh copy of the story summary node, or None."""
         if self._summary_html:
             return BeautifulSoup(self._summary_html, "lxml").select_one(
@@ -77,7 +79,7 @@ class TalesInTheValleyCrawler(FictioneerTemplate):
         return self.last_soup.select_one(".story__summary")
 
     @staticmethod
-    def _synopsis_only(summary):
+    def _synopsis_only(summary: Any) -> Any:
         """Blurb only: drop the widget and the label, keep the text."""
         for el in summary.select(".related-stories-block, [class*=related-stories]"):
             el.decompose()

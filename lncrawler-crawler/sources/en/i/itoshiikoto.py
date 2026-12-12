@@ -120,7 +120,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
         counts: Counter[Any] = Counter()
         shown: dict[str, str] = {}
         for post in self._posts():
-            base = _novel_base(post.get("title"))
+            base = _novel_base(str(post.get("title") or ""))
             if not base:
                 continue
             counts[base.lower()] += 1
@@ -157,7 +157,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
     # ---- template hooks ------------------------------------------------
 
     def novel_key(self, post: dict[str, Any]) -> str | None:
-        return _novel_base(post.get("title"))
+        return _novel_base(str(post.get("title") or ""))
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
@@ -186,7 +186,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
     def _info_text(self, title: str) -> str:
         """Plain text of the first post of the novel that carries an "Author:" block."""
         for post in self._posts():
-            if _novel_base(post.get("title")) != title:
+            if _novel_base(str(post.get("title") or "")) != title:
                 continue
             text = " ".join(
                 re.sub(r"<[^>]+>", " ", unescape(post.get("content") or "")).split()
@@ -218,7 +218,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
                         if not m:
                             continue
                         for a in li.find_all("a", href=True):
-                            out[_slug_of(a["href"])] = int(m.group(1))
+                            out[_slug_of(str(a["href"]))] = int(m.group(1))
                     break
             self._toc_cache = out
         return self._toc_cache

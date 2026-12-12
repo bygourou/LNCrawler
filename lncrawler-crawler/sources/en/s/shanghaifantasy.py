@@ -96,9 +96,9 @@ class ShanghaiFantasyCrawler(Crawler):
         cat = chapter_list["data-cat"]
 
         self.novel_title = unescape(
-            soup.select_one('p[class*="text-lg"][class*="font-bold"]').get_text(
-                strip=True
-            )
+            cast(
+                Tag, soup.select_one('p[class*="text-lg"][class*="font-bold"]')
+            ).get_text(strip=True)
         )
         img = soup.select_one('img[class*="aspect-"]')
         self.novel_cover = (

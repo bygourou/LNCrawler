@@ -78,8 +78,8 @@ class AthenaTLSCrawler(Crawler):
         soup = cast(Tag, self.get_soup(self.novel_url))
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
-        self.novel_title = (book.get("t") or "").strip() or soup.select_one(
-            "h1"
+        self.novel_title = (book.get("t") or "").strip() or cast(
+            Tag, soup.select_one("h1")
         ).get_text(" ", strip=True)
         self.novel_author = (book.get("au") or "").strip()
         self.translators = [book["tr"].strip()] if book.get("tr") else []
@@ -92,7 +92,7 @@ class AthenaTLSCrawler(Crawler):
             'meta[property="og:image"]'
         )
         if img is not None:
-            self.novel_cover = img.get("src") or img.get("content")
+            self.novel_cover = str(img.get("src") or img.get("content") or "")
         lead = soup.select_one(".i2-under__lead")
         self.novel_synopsis = lead.get_text(" ", strip=True) if lead else ""
 
@@ -118,8 +118,13 @@ class AthenaTLSCrawler(Crawler):
                     continue
                 title = (a.select_one(".i2-ch__t") or a).get_text(" ", strip=True)
                 self.chapters.append(
-                    Chapter(
-                        id=len(self.chapters) + 1, volume=vol_id, title=title, url=url
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            volume=vol_id,
+                            title=title,
+                            url=url,
+                        )
                     )
                 )
         if locked:

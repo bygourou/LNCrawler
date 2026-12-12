@@ -10,7 +10,7 @@ removed. Search and browse read the homepage and its navigation pages (no WordPr
 import logging
 import re
 import time
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -106,7 +106,9 @@ class HannieTranslationCrawler(Crawler):
                     if href not in found:
                         found[href] = [title, None, "\n".join(blurb)]
                 elif _STATUS_RE.match(text):
-                    word = _STATUS_RE.match(text).group(1).lower()
+                    word = (
+                        cast("re.Match[str]", _STATUS_RE.match(text)).group(1).lower()
+                    )
                     if toc and found[toc][1] is None:
                         found[toc][1] = _STATUS_MAP.get(word, NovelStatus.unknown)
                     toc = None

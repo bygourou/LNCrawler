@@ -55,7 +55,7 @@ class XbookcnCrawler(Crawler):
             # Not cached: the next call retries the fetch.
             return names
         for a in soup.select("a[href]"):
-            path = urlparse(a["href"]).path
+            path = urlparse(str(a["href"])).path
             if not path.startswith(LABEL_PATH):
                 continue
             name = unquote(path[len(LABEL_PATH) :]).strip().strip("/")

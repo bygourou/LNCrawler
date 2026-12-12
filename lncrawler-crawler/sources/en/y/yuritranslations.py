@@ -103,13 +103,15 @@ def _slug_of_url(url: str) -> str:
     return slugify(unquote(urlparse(url or "").path.rstrip("/").rsplit("/", 1)[-1]))
 
 
-def _is_info_post(post: dict[str, Any], name: str, cat_slug: str, root_of) -> bool:
+def _is_info_post(post: dict[str, Any], name: str, cat_slug: str, root_of: Any) -> bool:
     """Info post: its title is the novel's name, or its URL slug is the category slug, or
     its text is a metadata block with Author and Synopsis labels. The last two rules catch
     titles that differ from the category name ("How Luck…", "…Protagonist Again")."""
     if slugify(unescape(post.get("title") or "")) == slugify(name):
         return True
-    if bool(cat_slug) and _slug_of_url(post.get("URL")) == slugify(unquote(cat_slug)):
+    if bool(cat_slug) and _slug_of_url(str(post.get("URL") or "")) == slugify(
+        unquote(cat_slug)
+    ):
         return True
     if not post.get("content"):
         return False
@@ -150,7 +152,7 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
     def _is_info_post(self, post: dict[str, Any], name: str, cat_slug: str) -> bool:
         return _is_info_post(post, name, cat_slug, self.make_soup)
 
-    def _page_for(self, cat: dict[str, Any], pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         # The novel's category page: menu links can point at a dated info post instead.
         return f"{self.home_url}category/{cat['slug']}/"
 
@@ -174,7 +176,9 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
                 )
             img = root.find("img")
             if img is not None:
-                self.novel_cover = img.get("data-orig-file") or self.image_url(img)
+                self.novel_cover = str(
+                    img.get("data-orig-file") or self.image_url(img) or ""
+                )
         # Chapter titles without the novel name in front ("Name Chapter 3" -> "Chapter 3").
         prefix = re.compile(
             rf"^\s*{re.escape(self.novel_title)}\s*[-–:|]?\s*", re.IGNORECASE

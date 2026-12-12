@@ -35,7 +35,7 @@ class RanobeMeCrawler(Crawler):
         for anchor in soup.select(".FicTable_Title a[href]"):
             href = anchor.get("href") or ""
             title = anchor.get_text(" ", strip=True)
-            if not _NOVEL_PATH_RE.match(href) or not title:
+            if not _NOVEL_PATH_RE.match(str(href)) or not title:
                 continue
             url = self.absolute_url(href, page_url=page_url)
             if url in seen:
@@ -68,7 +68,7 @@ class RanobeMeCrawler(Crawler):
         return (
             isinstance(node, Tag)
             and node.name == "a"
-            and (node.get("href") or "").startswith("/catalog/tag/")
+            and (str(node.get("href") or "")).startswith("/catalog/tag/")
         )
 
     @classmethod

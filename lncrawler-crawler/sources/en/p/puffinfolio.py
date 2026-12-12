@@ -172,7 +172,7 @@ class PuffinFolioCrawler(Crawler):
         # The full chapter list is on the novel page. Chapter 1 is the first link.
         numbered: dict[Any, Any] = {}
         for a in soup.select(f'a[href*="{self._novel_path()}/chapter/"]'):
-            m = _CHAPTER_HREF_RE.search(a.get("href", ""))
+            m = _CHAPTER_HREF_RE.search(str(a.get("href", "") or ""))
             if not m:
                 continue
             number = int(m.group(1))

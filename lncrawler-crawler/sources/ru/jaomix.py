@@ -45,7 +45,9 @@ class JaomixCrawler(Crawler):
                 break
             for a in items:
                 results.append(
-                    SearchResult(title=a["title"], url=self.absolute_url(a["href"]))
+                    str(
+                        SearchResult(title=a["title"], url=self.absolute_url(a["href"]))
+                    )
                 )
             page += 1
             if page > 500:
@@ -104,15 +106,9 @@ class JaomixCrawler(Crawler):
         for url, title in reversed(self._collect_chapters(soup)):
             chap_id = 1 + len(self.chapters)
 
-            self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": title,
-                    "url": url,
-                }
-            )
+            self.chapters.append(Chapter(id=chap_id, title=title, url=url))
 
-    def _collect_chapters(self, soup: BeautifulSoup):
+    def _collect_chapters(self, soup: BeautifulSoup) -> Any:
         """Return (url, title) pairs of the whole TOC, newest first.
 
         The novel page only shows the newest block of 50 chapters. The TOC

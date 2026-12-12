@@ -49,7 +49,7 @@ class DragonsHeavenCrawler(Crawler):
         results, seen = [], set()
         for a in soup.select('a[href^="/novel/"]'):
             href = a.get("href", "")
-            m = re.fullmatch(r"/novel/([^/?#]+)", href)
+            m = re.fullmatch(r"/novel/([^/?#]+)", str(href or ""))
             if not m or m.group(1) in seen:
                 continue
             seen.add(m.group(1))
@@ -150,7 +150,7 @@ class DragonsHeavenCrawler(Crawler):
             self.alternative_titles = list(dict.fromkeys(alt))
 
         for label in soup.find_all(string=re.compile(r"^\s*Translated by\s*$")):
-            sib = label.find_parent().find_next_sibling()
+            sib = cast(Tag, label.find_parent()).find_next_sibling()
             name = sib.get_text(" ", strip=True) if sib else ""
             if name:
                 self.translators = [name]
@@ -159,7 +159,7 @@ class DragonsHeavenCrawler(Crawler):
         status_label = cast(Tag, soup.find(string=re.compile(r"^\s*Status\s*$")))
         assert status_label is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if status_label is not None:
-            link = status_label.find_parent().find_next_sibling()
+            link = cast(Tag, status_label.find_parent()).find_next_sibling()
             text = link.get_text(" ", strip=True).lower() if link else ""
             self.status = _STATUS.get(text, NovelStatus.unknown)
 
@@ -189,7 +189,7 @@ class DragonsHeavenCrawler(Crawler):
     def _chapter_rows(self, soup: BeautifulSoup, slug_path: str) -> list[Tag]:
         rows: list[Any] = []
         for a in soup.select(f'a.group[href^="{slug_path}/"]'):
-            if re.search(r"/\d+$", a.get("href", "")):
+            if re.search(r"/\d+$", str(a.get("href", "") or "")):
                 rows.append(a)
         return rows
 

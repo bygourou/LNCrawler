@@ -177,7 +177,7 @@ class ReChaptersCrawler(Crawler):
             og = soup.select_one('meta[property="og:title"]')
             if isinstance(og, Tag) and og.get("content"):
                 self.novel_title = re.sub(
-                    r"\s*\(Full Novel[^)]*\)", "", og["content"]
+                    r"\s*\(Full Novel[^)]*\)", "", str(og["content"])
                 ).strip()
 
         authors = [
@@ -238,8 +238,8 @@ class ReChaptersCrawler(Crawler):
     def _status_from_page(self, soup: BeautifulSoup) -> NovelStatus:
         meta = soup.select_one('meta[name="description"]')
         text = meta.get("content", "") if isinstance(meta, Tag) else ""
-        match = str(_STATUS_TEXT_RE.search(text) or "")
-        status_text = (match.group(1) if match else text).lower()
+        match = str(str(_STATUS_TEXT_RE.search(text) or "" or ""))
+        status_text = (str(match.group(1) if match else text or "")).lower()
         if "complete" in status_text:
             return NovelStatus.completed
         if "ongoing" in status_text or "releasing" in status_text:

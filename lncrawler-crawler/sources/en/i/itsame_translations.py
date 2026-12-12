@@ -145,7 +145,7 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
     def _read_landing(self, soup: BeautifulSoup) -> None:
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
         body = soup.select_one(".entry-content") or soup.body
         lines = body.get_text("\n", strip=True).split("\n") if body else []
         start = next(
@@ -194,7 +194,9 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
 
     def _is_ongoing(self, landing: str) -> bool:
         soup = self.get_soup(f"{self.home_url}ongoing-projects/")
-        listed = {_norm_url(a["href"]) for a in soup.select("a[href]") if a.get("href")}
+        listed = {
+            _norm_url(str(a["href"])) for a in soup.select("a[href]") if a.get("href")
+        }
         return _norm_url(landing) in listed
 
     def _arrange_chapters(self, by_url: dict[str, int], by_num: dict[int, int]) -> None:

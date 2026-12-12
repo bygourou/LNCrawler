@@ -68,7 +68,7 @@ _TAGS_RE = re.compile(r"<[^>]+>")
 # --------------------------------------------------------------------------- #
 
 
-def _make_sbox():
+def _make_sbox() -> tuple[Any, ...]:
     sbox = [0] * 256
     p = q = 1
     while True:
@@ -126,10 +126,10 @@ def _expand_key(key: bytes) -> list[Any]:
     return [sum(words[4 * r : 4 * r + 4], []) for r in range(11)]  # noqa: RUF017 -- see code
 
 
-def _decrypt_block(block: bytes, round_keys) -> bytes:
+def _decrypt_block(block: bytes, round_keys: Any) -> bytes:
     state = [[block[c * 4 + r] for c in range(4)] for r in range(4)]
 
-    def add_round_key(rk) -> None:
+    def add_round_key(rk: Any) -> None:
         for c in range(4):
             for r in range(4):
                 state[r][c] ^= rk[c * 4 + r]
@@ -233,7 +233,7 @@ class QimaoCrawler(Crawler):
             raise LNException(f"Cannot find book id in {url!r}")
         return match.group(1)
 
-    def _api(self, url: str, params: dict[str, Any], seed: str):
+    def _api(self, url: str, params: dict[str, Any], seed: str) -> Any:
         query = urlencode(_sign(dict(params)))
         return self.get_json(f"{url}?{query}", headers=_signed_headers(seed))
 

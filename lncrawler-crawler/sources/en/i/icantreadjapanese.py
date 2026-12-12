@@ -59,7 +59,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
     base_url: ClassVar[str | list[str]] = ["https://icantreadjapanese.wordpress.com/"]
     language = "en"
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
@@ -118,11 +118,11 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         return False
 
     @staticmethod
-    def _is_end(el) -> bool:
+    def _is_end(el: Any) -> bool:
         text = el.get_text(" ", strip=True)
         return bool(_END.match(text)) or (len(text) <= 300 and bool(_TOC.search(text)))
 
-    def _menu(self):
+    def _menu(self) -> Any:
         """(link text, url) of the home-menu links to series pages."""
         if getattr(self, "_menu_links", None) is None:
             self._menu_links = []

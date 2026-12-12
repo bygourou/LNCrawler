@@ -94,7 +94,7 @@ _SKELETON_DROP = re.compile(r"[ംഃയാ-ൄെ-ൈൊ-്ൗ\s]")
 def _build_number_words() -> dict[str, int]:
     table: dict[str, int] = {}
 
-    def add(words, number: int) -> None:
+    def add(words: Any, number: int) -> None:
         for word in words:
             key = _skeleton(word)
             # A one-letter skeleton (e.g. "ഴ" from "ഏഴ്" without its vowel) matches too much.
@@ -343,7 +343,7 @@ class PuzhaCrawler(Crawler):
 
     # -- REST helpers -------------------------------------------------- #
 
-    def _api(self, path: str, **params: Any):
+    def _api(self, path: str, **params: Any) -> Any:
         return self.get_json(f"{API}{path}", params=params)
 
     @staticmethod
@@ -425,7 +425,7 @@ class PuzhaCrawler(Crawler):
         ):
             tag = soup.select_one(selector)
             if tag and tag.get("content"):
-                return _clean(tag["content"])
+                return _clean(str(tag["content"]))
         return ""
 
     # -- search / browse ----------------------------------------------- #

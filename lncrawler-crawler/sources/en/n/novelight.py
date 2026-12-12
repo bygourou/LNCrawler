@@ -1,7 +1,7 @@
 import logging
 import re
 import unicodedata
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus, urlencode
 
 from bs4 import Tag
@@ -176,13 +176,16 @@ class NoveLightCrawler(Crawler):
 
         page_scripts = soup.select("body > script:not([src])")
         scripts_joined = "\n".join(str(s) for s in page_scripts)
-        book_id = re.search(r'.*const BOOK_ID = "(\d+)".*', scripts_joined).group(1)
+        book_id = cast(
+            "re.Match[str]", re.search(r'.*const BOOK_ID = "(\d+)".*', scripts_joined)
+        ).group(1)
         if not book_id:
             raise LNException("Could not extract book_id from novel page")
         logger.debug("book_id: %s", book_id)
         # this is different token than the 'csrftoken' in cookies
-        csrfmiddlewaretoken = re.search(
-            r'.*window.CSRF_TOKEN = "(\w+)".*', scripts_joined
+        csrfmiddlewaretoken = cast(
+            "re.Match[str]",
+            re.search(r'.*window.CSRF_TOKEN = "(\w+)".*', scripts_joined),
         ).group(1)
         if not csrfmiddlewaretoken:
             raise LNException("Could not extract csrfmiddlewaretoken from novel page")
@@ -215,7 +218,7 @@ class NoveLightCrawler(Crawler):
                     self.chapters.append(
                         Chapter(
                             id=len(self.chapters) + 1,
-                            title=a.select_one(".title").text.strip(),
+                            title=cast(Tag, a.select_one(".title")).text.strip(),
                             url=self.absolute_url(a["href"]),
                         )
                     )
@@ -242,7 +245,7 @@ class NoveLightCrawler(Crawler):
 
         return str(contents)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         body = body_migrations.sub_text(
             body, WATERMARK_RE, _strip_watermark, drop_empty=False
         )

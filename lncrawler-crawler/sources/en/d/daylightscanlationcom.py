@@ -121,7 +121,7 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
             el.extract()
         super()._strip_chrome(body)
 
-    def _chapter_href(self, href: str | Sequence[str] | None, page_url: str):
+    def _chapter_href(self, href: str | Sequence[str] | None, page_url: str) -> Any:
         # Chapter 1 of some novels is linked as /?page_id=N; the template drops
         # query strings, so keep them for those links only.
         url = self.absolute_url(href or "", page_url)

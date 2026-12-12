@@ -41,14 +41,12 @@ class IxdzsCrawler(Crawler):
         results: list[SearchResult] = []
 
         for data in soup.select("main > div.panel > ul.u-list > li.burl"):
-            title = data.select_one("h3 a").get_text().strip()
+            title = cast(Tag, data.select_one("h3 a")).get_text().strip()
             url = self.absolute_url(cast(Tag, data.select_one("h3 a"))["href"])
             results.append(
-                {
-                    "title": title,
-                    "url": url,
-                    "cover": self.image_url(data.select_one("img")),
-                }
+                SearchResult(
+                    title=title, url=url, cover=self.image_url(data.select_one("img"))
+                )
             )
         return results
 
@@ -86,7 +84,7 @@ class IxdzsCrawler(Crawler):
         self.novel_title = possible_title.get_text()
         logger.info(f"Novel title: {self.novel_title}")
 
-        self.novel_author = metadata.select_one("a.bauthor").get_text()
+        self.novel_author = cast(Tag, metadata.select_one("a.bauthor")).get_text()
         logger.info(f"Novel Author: {self.novel_author}")
 
         possible_novel_cover = content.select_one("div.n-img > img")

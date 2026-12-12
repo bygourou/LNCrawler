@@ -13,7 +13,7 @@ search endpoint, so search filters the home-page catalog by title.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -45,7 +45,7 @@ class TranslationHarishCrawler(Crawler):
         seen = set()
         for link in soup.select('h4 a[href^="/webnovel/"]'):
             href = link.get("href") or ""
-            if not re.fullmatch(r"/webnovel/[^/]+", href):
+            if not re.fullmatch(r"/webnovel/[^/]+", str(href)):
                 continue
             url = self.absolute_url(href)
             if url in seen:
@@ -170,7 +170,7 @@ class TranslationHarishCrawler(Crawler):
             if url in seen_urls:
                 continue
             seen_urls.add(url)
-            label = row.select_one(".link-text")
+            label = cast(Tag, row.select_one(".link-text"))
             title = _clean((label or link).get_text(" "))
             chapters.append(
                 Chapter(id=len(chapters) + 1, url=url, title=title, volume=1)

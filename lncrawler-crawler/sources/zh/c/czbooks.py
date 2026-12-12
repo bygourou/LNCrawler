@@ -10,7 +10,7 @@ curl_cffi Chrome impersonation of Scraper; plain curl gets HTTP 403.
 
 import logging
 import re
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -167,7 +167,7 @@ class CzbooksCrawler(Crawler):
                 vol_title = li.get_text(strip=True)
                 vol_open = False
                 continue
-            a = li.find("a", href=True)
+            a = cast(Tag, li.find("a", href=True))
             if not isinstance(a, Tag):
                 continue
             url = self.absolute_url(str(a["href"]))

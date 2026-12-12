@@ -33,15 +33,15 @@ class LightNovelHeaven(Crawler):
         results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content"):
             a = cast(Tag, tab.select_one(".post-title a"))
-            latest = tab.select_one(".latest-chap a").text
-            votes = tab.select_one(".rating .total_votes").text
+            latest = cast(Tag, tab.select_one(".latest-chap a")).text
+            votes = cast(Tag, tab.select_one(".rating .total_votes")).text
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": f"{latest} | Rating: {votes}",
-                    "cover": self.image_url(tab.select_one("img")),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=f"{latest} | Rating: {votes}",
+                    cover=self.image_url(tab.select_one("img")),
+                )
             )
 
         return results
@@ -74,7 +74,11 @@ class LightNovelHeaven(Crawler):
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.novel_title = " ".join(
-            [str(x) for x in soup.select_one(".post-title h1").contents if not x.name]
+            [
+                str(x)
+                for x in cast(Tag, soup.select_one(".post-title h1")).contents
+                if not x.name
+            ]
         ).strip()
         logger.info("Novel title: %s", self.novel_title)
 
@@ -128,11 +132,9 @@ class LightNovelHeaven(Crawler):
         for a in reversed(soup.select(".wp-manga-chapter a")):
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=chap_id, title=a.text.strip(), url=self.absolute_url(a["href"])
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

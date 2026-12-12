@@ -50,7 +50,7 @@ class KonilaCrawler(Crawler):
     def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: dict[str, Any] = {}
         for a in soup.select('a[href^="/novels/"]'):
-            if not re.fullmatch(r"/novels/[^/?#]+", a.get("href", "")):
+            if not re.fullmatch(r"/novels/[^/?#]+", str(a.get("href", "") or "")):
                 continue
             h2 = a.find("h2")
             if h2 is None:

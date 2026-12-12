@@ -6,7 +6,7 @@ page), so the catalog is the default label list. Chapters are the label feed
 index page, so only the title is set; no author, cover, synopsis or tags exist.
 """
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from lncrawl.models import Chapter
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -25,7 +25,7 @@ class NightingaleCrawler(BloggerLabelTemplate):
         self.chapters = dedupe_titles(self.chapters)
 
 
-def dedupe_titles(chapters):
+def dedupe_titles(chapters: Any):
     seen = set()
     kept: list[Chapter] = []
     for ch in chapters:

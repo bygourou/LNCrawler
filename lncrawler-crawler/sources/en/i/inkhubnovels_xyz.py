@@ -67,7 +67,7 @@ class InkHubCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     @staticmethod
-    def _cover(img) -> str | None:
+    def _cover(img: Any) -> str | None:
         if img is None:
             return None
         for attr in ("data-src", "data-lazy-src", "data-cfsrc", "src"):
@@ -87,12 +87,12 @@ class InkHubCrawler(Crawler):
         """The novel page's 'Read First' link (the first chapter's real URL)."""
         prefix = f"https://inkhubnovels.xyz/manga/{slug}/"
         for a in soup.select(".free-chap a[href]"):
-            href = (a.get("href") or "").split("?")[0]
+            href = (str(a.get("href") or "")).split("?")[0]
             if href.startswith(prefix) and href != prefix:
                 return href
         return ""
 
-    def _toc_soup(self, soup: BeautifulSoup):
+    def _toc_soup(self, soup: BeautifulSoup) -> Any:
         """The full Madara chapter list, one request: ajax/chapters, else admin-ajax."""
         try:
             toc = self.submit_form_for_soup(
@@ -154,13 +154,15 @@ class InkHubCrawler(Crawler):
                 continue
             seen.add(m.group(1))
             out.append(
-                SearchResult(
-                    title=unescape(
-                        a.get("title") or a.get_text(" ", strip=True)
-                    ).strip(),
-                    url=a["href"],
-                    info="",
-                    cover=self._cover(item.select_one("img")),
+                str(
+                    SearchResult(
+                        title=unescape(
+                            a.get("title") or a.get_text(" ", strip=True)
+                        ).strip(),
+                        url=a["href"],
+                        info="",
+                        cover=self._cover(item.select_one("img")),
+                    )
                 )
             )
         return out
@@ -220,7 +222,11 @@ class InkHubCrawler(Crawler):
                 continue
             seen.add(m.group(1))
             out.append(
-                SearchResult(title=h.get_text(" ", strip=True), url=h["href"], info="")
+                str(
+                    SearchResult(
+                        title=h.get_text(" ", strip=True), url=h["href"], info=""
+                    )
+                )
             )
         return out[:50]
 

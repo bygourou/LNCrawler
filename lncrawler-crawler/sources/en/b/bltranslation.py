@@ -61,7 +61,7 @@ _NON_LATIN_RE = re.compile(r"\s*[⺀-鿿　-〿＀-￯].*$")
 _NOVEL_PREFIX = "Novel:"
 
 
-def _genres(lines) -> list[Any]:
+def _genres(lines: Any) -> list[Any]:
     """Genre tags from the info post's "Genre" line, without the CJK gloss."""
     for i, ln in enumerate(lines):
         m = _GENRE_RE.match(ln)
@@ -97,7 +97,7 @@ class BlTranslationCrawler(BloggerLabelTemplate):
     def label_title(self, label: str) -> str:
         return label[len(_NOVEL_PREFIX) :].strip()
 
-    def _info_entry(self, label: str):
+    def _info_entry(self, label: str) -> Any:
         """The label's info post (feed entry), or None. One feed walk per label."""
         if label in self._info:
             return self._info[label]
@@ -166,7 +166,7 @@ class BlTranslationCrawler(BloggerLabelTemplate):
         for img in body.select("img"):
             src = img.get("src", "")
             if src and "googleusercontent" in src and "88x31" not in src:
-                self.novel_cover = src
+                self.novel_cover = str(src or "")
                 break
         text = body.get_text("\n", strip=True)
         self.novel_tags = _genres(text.split("\n"))

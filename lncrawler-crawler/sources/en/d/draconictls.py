@@ -16,7 +16,7 @@
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -150,7 +150,9 @@ class DraconicTlsCrawler(Crawler):
                     break
                 a = node.find("a", href=True)
                 if a and _SERIES_HREF.match(a["href"].split("#")[0]):
-                    slug = _SERIES_HREF.match(a["href"].split("#")[0]).group(1)
+                    slug = cast(
+                        "re.Match[str]", _SERIES_HREF.match(a["href"].split("#")[0])
+                    ).group(1)
                     if slug in out and not out[slug]:
                         out[slug] = self.image_url(img) or ""
                     break

@@ -112,7 +112,7 @@ def _chapter_title(title: str, novel: str) -> str:
     return rest or t
 
 
-def _text(el) -> str:
+def _text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 

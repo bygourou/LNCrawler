@@ -50,7 +50,7 @@ _STOP_RE = re.compile(
 _CJK_JOIN_RE = re.compile(r"(?<=[A-Za-z])(?=[぀-ヿ㐀-鿿豈-﫿])")
 
 
-def _fields(lines):
+def _fields(lines: Any) -> Any:
     """Map 'Label : value' lines to {label: value}; the value may sit on the next line.
 
     A label alone on its line ('Author') takes the following ': value' line, and a
@@ -118,7 +118,7 @@ class CloudTLSCrawler(WPComHTMLTemplate):
             self._novel_page = (url, super().get_soup(url, **kwargs))
         return self._novel_page[1]
 
-    def _archive_links(self, soup: BeautifulSoup, page_url: str):
+    def _archive_links(self, soup: BeautifulSoup, page_url: str) -> Any:
         # A post appears as a title link and a comments link; keep the title link.
         out, seen = [], set()
         for a in soup.select("a[href]"):
@@ -138,7 +138,7 @@ class CloudTLSCrawler(WPComHTMLTemplate):
             out.append((url, title))
         return out
 
-    def _paged(self, first_url, extract, first_soup=None):
+    def _paged(self, first_url: Any, extract: Any, first_soup: Any = None) -> Any:
         if extract == self._chapter_links and first_url == self.novel_url:
             slug = first_url.rstrip("/").split("/")[-1]
             cat = f"{self.home_url}category/{slug.removesuffix('-0')}/"

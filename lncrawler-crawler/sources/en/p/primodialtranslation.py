@@ -39,7 +39,8 @@ def _is_promo(block: Tag) -> bool:
     if not text or len(text) > _PROMO_MAX_CHARS or _TRANSLATOR_NOTE_RE.match(text):
         return False
     linked = any(
-        _PROMO_LINK_RE.search(a.get("href", "")) for a in block.find_all("a", href=True)
+        _PROMO_LINK_RE.search(str(a.get("href") or ""))
+        for a in block.find_all("a", href=True)
     )
     return linked or bool(_PROMO_TEXT_RE.search(text))
 

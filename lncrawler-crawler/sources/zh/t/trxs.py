@@ -44,7 +44,7 @@ class TrxsCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href") or ""
-            if not _NOVEL_HREF.search(href) or href in seen:
+            if not _NOVEL_HREF.search(str(href)) or href in seen:
                 continue
             text = a.get_text(" ", strip=True)
             if not text:
@@ -145,7 +145,7 @@ class TrxsCrawler(Crawler):
 
         chapters: dict[Any, Any] = {}
         for a in soup.select("a[href]"):
-            m = _CHAPTER_HREF.search(a.get("href") or "")
+            m = _CHAPTER_HREF.search(str(a.get("href") or ""))
             if not m or (novel_id and m.group(1) != novel_id):
                 continue
             num = int(m.group(2))

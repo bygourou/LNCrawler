@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 _EXPAND_LABEL_RE = re.compile(r"\s*Click to (?:expand|shrink)\.\.\.")
 
 
-class XenForoMixinSB:
+class XenForoMixinSB(Crawler):
     """Shared XenForo reader/threadmark logic for forum-based web serials."""
 
     _thread_re = re.compile(r"/threads/([^/?#]+?)(?:\.(\d+))?(?:/|$)")
@@ -87,11 +87,11 @@ class XenForoMixinSB:
         # Threads without an image get the forum favicon as og:image.
         cover = soup.select_one('meta[property="og:image"]')
         if cover and "favicon" not in (cover.get("content") or ""):
-            self.novel_cover = cover.get("content")
+            self.novel_cover = str(cover.get("content") or "")
 
         first = soup.select_one("article.message")
         if first:
-            self.novel_author = first.get("data-author", "")
+            self.novel_author = str(first.get("data-author", "") or "")
         self.novel_synopsis = self._synopsis(soup, first)
 
         self.novel_tags = self._tags(soup)
@@ -101,7 +101,7 @@ class XenForoMixinSB:
         if not self.chapters:
             self._parse_reader(base)
 
-    def _synopsis(self, soup: BeautifulSoup, first) -> str:
+    def _synopsis(self, soup: BeautifulSoup, first: Any) -> str:
         # The first post is the blurb, cut at the first rule or centred chapter
         # heading. A first post with neither is the first chapter itself: the
         # threadmark index header then carries the blurb.
@@ -109,7 +109,7 @@ class XenForoMixinSB:
         body = first.select_one(".message-content .bbWrapper") if first else None
         if body is not None:
             boundary = next(
-                (
+                str(
                     node
                     for node in body.children
                     if isinstance(node, Tag)
@@ -147,7 +147,7 @@ class XenForoMixinSB:
         return re.sub(r"^(<p>)\s*Synopsis:\s*", r"\1", html, flags=re.IGNORECASE)
 
     @staticmethod
-    def _tags(soup: BeautifulSoup):
+    def _tags(soup: BeautifulSoup) -> Any:
         tags: list[Any] = []
         for a in soup.select("dl.tagList .tagItem"):
             for icon in a.select("i"):
@@ -158,7 +158,7 @@ class XenForoMixinSB:
         return tags
 
     @staticmethod
-    def _status(soup: BeautifulSoup):
+    def _status(soup: BeautifulSoup) -> Any:
         for dt in soup.select("dl.pairs dt"):
             if dt.get_text(strip=True).lower() != "status":
                 continue
@@ -172,7 +172,7 @@ class XenForoMixinSB:
                 return NovelStatus.hiatus
         return NovelStatus.unknown
 
-    def _parse_threadmarks(self, base) -> None:
+    def _parse_threadmarks(self, base: Any) -> None:
         page = 1
         seen = set()
         while True:
@@ -186,7 +186,7 @@ class XenForoMixinSB:
             found = False
             for a in soup.select("a[href*='#post-']"):
                 href = a["href"]
-                post = self._post_re.search(href)
+                post = self._post_re.search(str(href))
                 if not post:
                     continue
                 found = True
@@ -195,17 +195,17 @@ class XenForoMixinSB:
                     continue
                 seen.add(post_id)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": a.get_text(strip=True) or ("Post " + post_id),
-                        "url": f"{self._forum_base()}/posts/{post_id}/",
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=a.get_text(strip=True) or ("Post " + post_id),
+                        url=f"{self._forum_base()}/posts/{post_id}/",
+                    )
                 )
             if not found or page >= self._max_page(soup):
                 break
             page += 1
 
-    def _parse_reader(self, base) -> None:
+    def _parse_reader(self, base: Any) -> None:
         page = 1
         seen = set()
         while True:
@@ -221,24 +221,24 @@ class XenForoMixinSB:
             if not arts:
                 break
             for art in arts:
-                post_id = art["data-content"].split("-", 1)[1]
+                post_id = str(art["data-content"]).split("-", 1)[1]
                 if post_id in seen:
                     continue
                 seen.add(post_id)
                 label = art.select_one(".threadmarkLabel")
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": (label.get_text(strip=True) if label else "")
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=(label.get_text(strip=True) if label else "")
                         or ("Post " + post_id),
-                        "url": f"{self._forum_base()}/posts/{post_id}/",
-                    }
+                        url=f"{self._forum_base()}/posts/{post_id}/",
+                    )
                 )
             if page >= self._max_page(soup):
                 break
             page += 1
 
-    def _parse_posts(self, base) -> None:
+    def _parse_posts(self, base: Any) -> None:
         """Fall back to every post on the thread when no threadmark page exists."""
         page = 1
         seen = set()
@@ -254,16 +254,16 @@ class XenForoMixinSB:
             if not arts:
                 break
             for art in arts:
-                post_id = art["data-content"].split("-", 1)[1]
+                post_id = str(art["data-content"]).split("-", 1)[1]
                 if post_id in seen:
                     continue
                 seen.add(post_id)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": "Post " + post_id,
-                        "url": f"{self._forum_base()}/posts/{post_id}/",
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title="Post " + post_id,
+                        url=f"{self._forum_base()}/posts/{post_id}/",
+                    )
                 )
             if page >= self._max_page(soup):
                 break
@@ -289,7 +289,7 @@ class XenForoMixinSB:
         self.cleaner.clean_contents(contents)
         return str(contents)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.sub_text(body, _EXPAND_LABEL_RE, "")
 
 

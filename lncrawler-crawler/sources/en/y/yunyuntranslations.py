@@ -123,7 +123,7 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             return name
         return None
 
-    def _page_for(self, cat: dict[str, Any], pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         # The novel's category page: menu links can point at a dated info post instead.
         return f"{self.home_url}category/{cat['slug']}/"
 
@@ -137,7 +137,9 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             self.novel_synopsis = fields.get("synopsis", "")
             img = root.find("img")
             if img is not None:
-                self.novel_cover = img.get("data-orig-file") or self.image_url(img)
+                self.novel_cover = str(
+                    img.get("data-orig-file") or self.image_url(img) or ""
+                )
         # Chapter titles without the novel name in front ("Name Chapter 3" -> "Chapter 3").
         prefix = re.compile(
             rf"^\s*{re.escape(self.novel_title)}\s*[-–:|]?\s*", re.IGNORECASE

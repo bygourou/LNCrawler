@@ -62,7 +62,7 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
         self._titles: dict[str, str] = {}
 
     def get_json(self, url: str, *args: Any, **kwargs: Any):
-        # The chapter list (base read_novel_info) asks the summary feed; the
+        # The chapter list (base read_novel_info) -> Any -> Any asks the summary feed; the
         # full feed returns the same entries plus each post's body.
         data = super().get_json(
             url.replace("/posts/summary/", "/posts/default/", 1), *args, **kwargs

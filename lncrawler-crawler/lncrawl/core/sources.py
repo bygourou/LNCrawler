@@ -187,6 +187,10 @@ def _apply_module(path: str, module: ModuleType) -> list[type[Crawler]]:
             and issubclass(value, Crawler)
             and value is not Crawler
             and value.__module__ == module.__name__
+            # A mixin sharing a module with its crawler (e.g. XenForoMixinSB in
+            # spacebattles.py) is a Crawler subclass by inheritance but defines
+            # no base_url of its own: it is a helper for the real crawler below.
+            and hasattr(value, "base_url")
         ):
             if language and not value.language:
                 value.language = language

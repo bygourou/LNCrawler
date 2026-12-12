@@ -59,7 +59,7 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return unescape(c["name"]).strip()
         return None
 
-    def _page_for(self, cat: dict[str, Any], pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         """Every novel category is read by its category URL (the posts), not by its menu page."""
         return f"{self.home_url}category/{cat['slug']}/"
 
@@ -112,7 +112,7 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         # The menu pages carry a card per novel: an image whose alt text is the novel's title.
         key = _key(self.novel_title)
         for img in soup.select("img[alt][src]"):
-            if _key(img["alt"]) == key:
+            if _key(str(img["alt"])) == key:
                 self.novel_cover = self.absolute_url(
                     str(img["src"]).split("?")[0], page
                 )

@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 _EXPAND_LABEL_RE = re.compile(r"\s*Click to (?:expand|shrink)\.\.\.")
 
 
-class XenForoMixin:
+class XenForoMixin(Crawler):
     """Shared XenForo reader/threadmark logic for forum-based web serials."""
 
     _thread_re = re.compile(r"/threads/([^/?#]+?)(?:\.(\d+))?(?:/|$)")
@@ -71,7 +71,7 @@ class XenForoMixin:
         # Threads without an image get the forum logo as og:image.
         cover = soup.select_one('meta[property="og:image"]')
         if cover and "logo_icon" not in (cover.get("content") or ""):
-            self.novel_cover = cover.get("content")
+            self.novel_cover = str(cover.get("content") or "")
 
         self.novel_tags = [
             a.get_text(" ", strip=True)
@@ -82,14 +82,14 @@ class XenForoMixin:
 
         first = soup.select_one("article.message")
         if first:
-            self.novel_author = first.get("data-author", "")
+            self.novel_author = str(first.get("data-author", "") or "")
         self.novel_synopsis = self._synopsis(soup, first)
 
         self._parse_threadmarks(base)
         if not self.chapters:
             self._parse_reader(base)
 
-    def _synopsis(self, soup: BeautifulSoup, first) -> str:
+    def _synopsis(self, soup: BeautifulSoup, first: Any) -> str:
         # The first post is the blurb, cut at the first rule. A first post with
         # no rule is the first chapter itself: the threadmark index header then
         # carries the blurb.
@@ -119,7 +119,7 @@ class XenForoMixin:
         return re.sub(r"^(<p>)\s*Synopsis:\s*", r"\1", html, flags=re.IGNORECASE)
 
     @staticmethod
-    def _status(soup: BeautifulSoup):
+    def _status(soup: BeautifulSoup) -> Any:
         for dt in soup.select("dl.pairs dt"):
             if dt.get_text(strip=True).lower() != "status":
                 continue
@@ -133,7 +133,7 @@ class XenForoMixin:
                 return NovelStatus.hiatus
         return NovelStatus.unknown
 
-    def _parse_threadmarks(self, base) -> None:
+    def _parse_threadmarks(self, base: Any) -> None:
         page = 1
         seen = set()
         while True:
@@ -144,7 +144,7 @@ class XenForoMixin:
             found = False
             for a in soup.select("a[href*='#post-']"):
                 href = a["href"]
-                post = self._post_re.search(href)
+                post = self._post_re.search(str(href))
                 if not post:
                     continue
                 found = True
@@ -153,19 +153,17 @@ class XenForoMixin:
                     continue
                 seen.add(post_id)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": a.get_text(strip=True) or ("Post " + post_id),
-                        "url": "{}/posts/{}/".format(
-                            self.home_url.rstrip("/"), post_id
-                        ),
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=a.get_text(strip=True) or ("Post " + post_id),
+                        url="{}/posts/{}/".format(self.home_url.rstrip("/"), post_id),
+                    )
                 )
             if not found or page >= self._max_page(soup):
                 break
             page += 1
 
-    def _parse_reader(self, base) -> None:
+    def _parse_reader(self, base: Any) -> None:
         page = 1
         seen = set()
         while True:
@@ -177,20 +175,18 @@ class XenForoMixin:
             if not arts:
                 break
             for art in arts:
-                post_id = art["data-content"].split("-", 1)[1]
+                post_id = str(art["data-content"]).split("-", 1)[1]
                 if post_id in seen:
                     continue
                 seen.add(post_id)
                 label = art.select_one(".threadmarkLabel")
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": (label.get_text(strip=True) if label else "")
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=(label.get_text(strip=True) if label else "")
                         or ("Post " + post_id),
-                        "url": "{}/posts/{}/".format(
-                            self.home_url.rstrip("/"), post_id
-                        ),
-                    }
+                        url="{}/posts/{}/".format(self.home_url.rstrip("/"), post_id),
+                    )
                 )
             if page >= self._max_page(soup):
                 break
@@ -226,5 +222,5 @@ class SufficientVelocityCrawler(XenForoMixin, Crawler):
     def initialize(self) -> None:
         self.set_header("Accept-Language", "en-US,en;q=0.9")
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.sub_text(body, _EXPAND_LABEL_RE, "")

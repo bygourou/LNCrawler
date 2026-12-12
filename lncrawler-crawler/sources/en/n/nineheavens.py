@@ -89,7 +89,7 @@ class NineHeavensCrawler(Crawler):
         soup = cast(Tag, self.get_soup(base))
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
-        self.novel_title = soup.select_one("h1").get_text(strip=True)
+        self.novel_title = cast(Tag, soup.select_one("h1")).get_text(strip=True)
         kv = {
             dt.get_text(strip=True): dt.find_next_sibling("dd")
             for dt in soup.select(".key-values dt")
@@ -150,7 +150,10 @@ class NineHeavensCrawler(Crawler):
         self.volumes = [Volume(id=1)]
         for url, title in reversed(rows):
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1)
+                str(
+                    Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1)
+                    or ""
+                )
             )
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)

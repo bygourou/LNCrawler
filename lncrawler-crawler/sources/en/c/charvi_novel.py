@@ -180,7 +180,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
                     self.novel_author = author
         cover = soup.select_one("#chapters img[src*='googleusercontent']")
         if cover:
-            self.novel_cover = cover["src"]
+            self.novel_cover = str(cover["src"] or "")
         blurb = soup.select("#synopsis p")
         self.novel_synopsis = "\n".join(
             t for t in (p.get_text(" ", strip=True) for p in blurb) if t

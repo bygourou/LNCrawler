@@ -134,7 +134,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
         soup = BeautifulSoup(info["html"], "lxml")
         img = soup.select_one("img[src]")
         if img and "googleusercontent.com" in img["src"]:
-            self.novel_cover = re.sub(r"/s\d+/", "/s0/", img["src"], count=1)
+            self.novel_cover = re.sub(r"/s\d+/", "/s0/", str(img["src"]), count=1)
 
         lines = [
             x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()

@@ -109,7 +109,7 @@ class DecodedNovelsCrawler(Crawler):
         # Only links inside the novel's own content: the page chrome links to other novels.
         slugs: list[str] = []
         for a in content.select("a[href]"):
-            m = _POST_LINK_RE.search(a["href"])
+            m = _POST_LINK_RE.search(str(a["href"]))
             if m and m.group(1) not in slugs:
                 slugs.append(m.group(1))
                 if len(slugs) == _CATEGORY_LOOKUPS:

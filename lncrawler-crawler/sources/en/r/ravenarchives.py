@@ -145,7 +145,7 @@ class RavenArchivesCrawler(Crawler):
         assert info is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if info is None or info.select_one("h1") is None:
             raise LNException(f"Not a Ravenarchives book page: {self.novel_url}")
-        self.novel_title = info.select_one("h1").get_text(" ", strip=True)
+        self.novel_title = cast(Tag, info.select_one("h1")).get_text(" ", strip=True)
 
         translator = info.select_one("h2 .author-link")
         if translator:
@@ -186,7 +186,7 @@ class RavenArchivesCrawler(Crawler):
             except ValueError:
                 number = 0
             title = a.get("data-title") or ""
-            title = re.sub(r"^Chapter\s+\d+:\s*", "", title).strip()
+            title = re.sub(r"^Chapter\s+\d+:\s*", "", str(title)).strip()
             rows.append((number, self.absolute_url(a["href"]), title))
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)

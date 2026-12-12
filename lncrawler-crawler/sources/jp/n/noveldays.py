@@ -58,7 +58,7 @@ class NovelDaysCrawler(Crawler):
         if not isinstance(cover, Tag):
             cover = soup.select_one('meta[property="og:image"]')
             if isinstance(cover, Tag) and cover.get("content"):
-                self.novel_cover = cover["content"]
+                self.novel_cover = str(cover["content"] or "")
         elif cover.get("src"):
             self.novel_cover = self.absolute_url(cover["src"])
 

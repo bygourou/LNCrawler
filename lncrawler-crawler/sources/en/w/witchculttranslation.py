@@ -28,7 +28,7 @@ class WitchCultTranslationsCrawler(Crawler):
         seen = set()
         for a in soup.select(".entry-content a[href]"):
             url = a.get("href", "")
-            if not re.match(r"^https?://[^/]+/\d{4}/\d{2}/\d{2}/", url):
+            if not re.match(r"^https?://[^/]+/\d{4}/\d{2}/\d{2}/", str(url or "")):
                 continue
             title = " ".join(a.get_text(" ", strip=True).split())
             if not title or url in seen:
@@ -38,11 +38,9 @@ class WitchCultTranslationsCrawler(Crawler):
                 continue
             seen.add(url)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": title,
-                    "url": self.absolute_url(url),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1, title=title, url=self.absolute_url(url)
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

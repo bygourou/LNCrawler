@@ -69,7 +69,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
     base_url: ClassVar[str | list[str]] = ["https://tranzgeek.wordpress.com/"]
     language = "en"
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
@@ -124,7 +124,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
             return True
         return False
 
-    def _index_links(self):
+    def _index_links(self) -> Any:
         """(text, href) of the links on the site's index pages, fetched once."""
         if getattr(self, "_links", None) is None:
             self._links = []
@@ -167,7 +167,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
             self._apply_page(soup, author_line.find_parent("p"), text)
             return
 
-    def _apply_page(self, soup: BeautifulSoup, author_p, link_text) -> None:
+    def _apply_page(self, soup: BeautifulSoup, author_p: Any, link_text: Any) -> None:
         m = _AUTHOR.search(author_p.get_text(" ", strip=True))
         if m:
             self.novel_author = m.group(1)
@@ -182,7 +182,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
         self.novel_synopsis = "\n".join(paras)
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
         for tag in _STATUS_TAG.findall(link_text):
             if tag.upper() in _STATUS:
                 self.status = _STATUS[tag.upper()]

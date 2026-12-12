@@ -76,7 +76,7 @@ class TranslatinOtakuCrawler(MadaraTemplate):
         super().read_novel_info()
         self.novel_edition = "Web Novel"
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # The translator's author box is the last block: drop it and everything after.
         images = chapter.get("images") or {}
         dropping = False

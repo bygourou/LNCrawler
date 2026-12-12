@@ -52,12 +52,12 @@ class Wujizun(Crawler):
 
         possible_title = soup.select_one('meta[property="og:title"]')
         assert isinstance(possible_title, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        self.novel_title = possible_title["content"]
+        self.novel_title = str(possible_title["content"])
         logger.info("Novel title: %s", self.novel_title)
 
         possible_image = soup.select_one('meta[property="og:image"]')
         if isinstance(possible_image, Tag):
-            self.novel_cover = possible_image["content"]
+            self.novel_cover = str(possible_image["content"] or "")
         logger.info("Novel cover: %s", self.novel_cover)
 
         # Removes none TOC links from bottom of page.
@@ -91,7 +91,7 @@ class Wujizun(Crawler):
                         Volume(id=volume_ids[volume_title], title=volume_title)
                     )
                 chapter["volume"] = volume_ids[volume_title]
-            self.chapters.append(chapter)
+            self.chapters.append(str(Chapter(**chapter)))
 
     def _read_header(self, content: Tag) -> None:
         """Author, genre, tags and synopsis from the lines above the first heading."""

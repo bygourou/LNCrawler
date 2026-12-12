@@ -6,7 +6,7 @@ from urllib.parse import quote_plus
 from bs4 import element, Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import Chapter, NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -40,11 +40,11 @@ class SyosetuAdultCrawler(Crawler):
                 continue
             latest = tab.select_one(".left")
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": latest.get_text(" ", strip=True) if latest else "",
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=latest.get_text(" ", strip=True) if latest else "",
+                )
             )
         return results
 
@@ -65,7 +65,7 @@ class SyosetuAdultCrawler(Crawler):
         soup = cast(Tag, self.get_soup(self.novel_url))
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
-        self.novel_title = soup.select_one(".p-novel__title").text.strip()
+        self.novel_title = cast(Tag, soup.select_one(".p-novel__title")).text.strip()
         logger.debug("Novel title: %s", self.novel_title)
 
         author_tag = soup.select_one(".p-novel__author") or soup.select_one(
@@ -103,7 +103,7 @@ class SyosetuAdultCrawler(Crawler):
                     continue
                 if "p-eplist__chapter-title" in tag.attrs.get("class", ""):
                     volume_id += 1
-                    self.volumes.append({"id": volume_id, "title": tag.text.strip()})
+                    self.volumes.append(Volume(id=volume_id, title=tag.text.strip()))
                 else:
                     link = tag.select("a")
                     if not link:
@@ -111,26 +111,26 @@ class SyosetuAdultCrawler(Crawler):
                     link = link[0]
                     chapter_id += 1
                     self.chapters.append(
-                        {
-                            "id": chapter_id,
-                            "volume": volume_id,
-                            "title": link.text.strip(),
-                            "url": self.absolute_url(link["href"]),
-                        }
+                        Chapter(
+                            id=chapter_id,
+                            volume=volume_id,
+                            title=link.text.strip(),
+                            url=self.absolute_url(link["href"]),
+                        )
                     )
 
         if not self.chapters:
             if soup.select_one(".p-novel__body"):
                 # Short stories (短編) have no chapter list: the body is on the novel page.
                 if not self.volumes:
-                    self.volumes.append({"id": 1, "title": "Volume 1"})
+                    self.volumes.append(Volume(id=1, title="Volume 1"))
                 self.chapters.append(
-                    {
-                        "id": 1,
-                        "volume": self.volumes[0]["id"],
-                        "title": self.novel_title,
-                        "url": self.novel_url,
-                    }
+                    Chapter(
+                        id=1,
+                        volume=self.volumes[0]["id"],
+                        title=self.novel_title,
+                        url=self.novel_url,
+                    )
                 )
             else:
                 logger.warning(
@@ -138,7 +138,7 @@ class SyosetuAdultCrawler(Crawler):
                 )
 
         if not self.volumes:
-            self.volumes.append({"id": 1, "title": "Volume 1"})
+            self.volumes.append(Volume(id=1, title="Volume 1"))
             for chapter in self.chapters:
                 chapter["volume"] = 1
 

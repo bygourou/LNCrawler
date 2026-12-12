@@ -117,7 +117,9 @@ class BakaTsukiCrawler(Crawler):
         self.novel_edition = "Light Novel"
         soup = cast(Tag, self.get_soup(self.novel_url))
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        self.novel_title = soup.select_one("h1.firstHeading").get_text(strip=True)
+        self.novel_title = cast(Tag, soup.select_one("h1.firstHeading")).get_text(
+            strip=True
+        )
 
         content = cast(Tag, soup.select_one(".mw-parser-output"))
         text = content.get_text(" ", strip=True)
@@ -152,7 +154,7 @@ class BakaTsukiCrawler(Crawler):
 
         self._read_volumes(content)
 
-    def _link_target(self, a) -> None:
+    def _link_target(self, a: Any) -> None:
         """Page title behind a wiki link, or None for external, redlink and namespace links."""
         href = a.get("href") or ""
         if "title=" not in href or "action=" in href:
@@ -163,7 +165,7 @@ class BakaTsukiCrawler(Crawler):
             return None
         return target
 
-    def _project_links(self, links, project_ns):
+    def _project_links(self, links: Any, project_ns: Any) -> Any:
         """(label, url) of links to pages under the project's own prefix, minus galleries."""
         picked: list[Any] = []
         for a in links:
@@ -228,7 +230,7 @@ class BakaTsukiCrawler(Crawler):
                 if url not in seen:
                     seen.add(url)
                     self.chapters.append(
-                        {"id": len(self.chapters) + 1, "title": label, "url": url}
+                        Chapter(id=len(self.chapters) + 1, title=label, url=url)
                     )
             return
 
@@ -237,12 +239,9 @@ class BakaTsukiCrawler(Crawler):
             self.volumes.append(Volume(id=vol_id, title=title, cover_url=cover))
             for label, url in chapters:
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": label,
-                        "url": url,
-                        "volume": vol_id,
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1, title=label, url=url, volume=vol_id
+                    )
                 )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -268,7 +267,7 @@ class BakaTsukiCrawler(Crawler):
                     while node:
                         nxt = node.find_next_sibling()
                         node.decompose()
-                        node = nxt
+                        node = cast(Tag, nxt)
                     break
         self.cleaner.clean_contents(body)
         return str(body)

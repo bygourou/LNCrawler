@@ -219,7 +219,7 @@ class NovelonomiconCrawler(Crawler):
         listed: list[Any] = []
         for card in soup.select("a.ag-novel-chapter-card[href]"):
             href = str(card["href"]).split("#")[0]
-            if self._chapter_label(href, card.get("title") or "") is not None:
+            if self._chapter_label(href, str(card.get("title") or "")) is not None:
                 listed.append(href)
         return list(dict.fromkeys(listed))
 

@@ -185,7 +185,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
                     volumes.append((epub_url, ""))
         return volumes
 
-    def _apply_publisher(self, book) -> None:
+    def _apply_publisher(self, book: Any) -> None:
         """Lift ``dc:publisher`` out of the OPF (often the source publisher).
 
         The base EPUB template does not surface it. Classifying original vs
@@ -283,5 +283,5 @@ class ArmaellLibraryCrawler(EpubCrawler):
         body = super().download_chapter_body(chapter)
         return _NAV_PARAGRAPH_RE.sub("", body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         return _NAV_PARAGRAPH_RE.sub("", body)

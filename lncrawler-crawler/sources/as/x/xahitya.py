@@ -130,7 +130,7 @@ class XahityaCrawler(Crawler):
 
     # -- REST helpers -------------------------------------------------- #
 
-    def _api(self, path: str, **params: Any):
+    def _api(self, path: str, **params: Any) -> Any:
         return self.get_json(f"{API}{path}", params=params)
 
     @staticmethod
@@ -194,7 +194,7 @@ class XahityaCrawler(Crawler):
         ):
             tag = soup.select_one(selector)
             if tag and tag.get("content"):
-                return _clean(tag["content"])
+                return _clean(str(tag["content"]))
         return ""
 
     # -- search / browse ----------------------------------------------- #

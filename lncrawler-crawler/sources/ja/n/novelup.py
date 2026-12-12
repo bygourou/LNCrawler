@@ -65,7 +65,7 @@ class NovelUpCrawler(Crawler):
             info=" | ".join(x for x in info if x) or None,
         )
 
-    def _collect_cards(self, soup: BeautifulSoup, seen) -> int:
+    def _collect_cards(self, soup: BeautifulSoup, seen: Any) -> int:
         added = 0
         for card in soup.select(".story_card"):
             item = self._card(card)
@@ -137,7 +137,7 @@ class NovelUpCrawler(Crawler):
         logger.info("Harvested NovelUp AWS WAF token")
         return True
 
-    def _get_soup(self, url: str, params=None):
+    def _get_soup(self, url: str, params: Any = None) -> BeautifulSoup:
         soup = self.get_soup(url, params=params)
         if self._is_challenge(soup) and self._harvest_waf_token():
             soup = self.get_soup(url, params=params)
@@ -185,7 +185,7 @@ class NovelUpCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         author = soup.select_one(".storyAuthor") or soup.select_one(
             'a[href*="/user/"][href$="/profile"]'
@@ -259,7 +259,7 @@ class NovelUpCrawler(Crawler):
         # exact boundary (``?p=<last+1>`` returns 404, not an empty page).
         last_page = 1
         for anchor in soup.select('a[href*="?p="]'):
-            match = re.search(r"[?&]p=(\d+)", anchor.get("href") or "")
+            match = re.search(r"[?&]p=(\d+)", str(anchor.get("href") or ""))
             if match:
                 last_page = max(last_page, int(match.group(1)))
         last_page = min(last_page, 200)

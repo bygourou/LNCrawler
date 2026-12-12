@@ -117,11 +117,11 @@ class WattpadCrawler(Crawler):
 
         for a in story_info["parts"]:
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "url": self.absolute_url(a["url"]),
-                    "title": a["title"],
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=self.absolute_url(a["url"]),
+                    title=a["title"],
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

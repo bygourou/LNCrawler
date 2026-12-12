@@ -10,7 +10,7 @@ from bs4 import Tag
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import Chapter, NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ crypt = "rhbndjzvqkiexcwsfpogytumalVUQXWSAZKBJNTLEDGIRHCPFOMY"
 decrypt_table = dict(zip(clear, crypt))
 
 
-def decrypt_string(crypted_string) -> str:
+def decrypt_string(crypted_string: Any) -> str:
     return "".join(decrypt_table.get(c, c) for c in list(crypted_string))
 
 
@@ -121,18 +121,18 @@ class SecondLifeTransCrawler(Crawler):
 
         volumes = soup.select("button.accordion")
         for vol_id, volume in enumerate(volumes, 1):
-            self.volumes.append({"id": vol_id, "title": volume.text})
+            self.volumes.append(Volume(id=vol_id, title=volume.text))
 
             for a in volume.next_sibling.select("div > div > a"):
                 chap_id = 1 + len(self.chapters)
 
                 self.chapters.append(
-                    {
-                        "id": chap_id,
-                        "volume": vol_id,
-                        "title": a.text.strip(),
-                        "url": self.absolute_url(a["href"]),
-                    }
+                    Chapter(
+                        id=chap_id,
+                        volume=vol_id,
+                        title=a.text.strip(),
+                        url=self.absolute_url(a["href"]),
+                    )
                 )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -143,7 +143,7 @@ class SecondLifeTransCrawler(Crawler):
 
         return self.cleaner.extract_contents(contents)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(
             body, r"^Support .{1,40} on Ko-fi$", max_length=60
         )

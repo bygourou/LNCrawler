@@ -143,12 +143,12 @@ class RenovelsCrawler(Crawler):
                 # Bare "tome - chapter" label, no chapter name behind it.
                 chap_name = ""
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": chap_name,
-                    "url": f"https://renovels.org/novel/{slug}/{chapter['id']}",
-                    "chapter_id": chapter["id"],
-                }
+                Chapter(
+                    id=chap_id,
+                    title=chap_name,
+                    url=f"https://renovels.org/novel/{slug}/{chapter['id']}",
+                    chapter_id=chapter["id"],
+                )
             )
 
         # Swap: colorama print -> plain logger notice

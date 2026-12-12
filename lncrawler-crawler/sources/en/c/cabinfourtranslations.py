@@ -102,7 +102,7 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return _drop_blurbs(super().download_chapter_body(chapter))
 
-    def _novel_links(self, soup: BeautifulSoup, page_url: str):
+    def _novel_links(self, soup: BeautifulSoup, page_url: str) -> Any:
         out: list[Any] = []
         for a in soup.select(self.novel_link_selector):
             url = self.absolute_url(a.get("href", ""), page_url).rstrip("/")
@@ -123,7 +123,7 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
     def _post_key(self, href: str, page_url: str) -> str:
         return self.absolute_url(href, page_url).split("#")[0].split("?")[0].rstrip("/")
 
-    def _chapter_links(self, soup: BeautifulSoup, page_url: str):
+    def _chapter_links(self, soup: BeautifulSoup, page_url: str) -> Any:
         out: list[Any] = []
         for a in soup.select("article h2 a[href]"):
             # Titles read "<Novel> — <chapter title>": only the part after the last dash is searched,
@@ -138,7 +138,7 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
                 logger.warning("Skipped post, not a chapter: %r", full)
         return out
 
-    def _paged(self, first_url, extract, first_soup=None):
+    def _paged(self, first_url: Any, extract: Any, first_soup: Any = None) -> Any:
         if extract != self._chapter_links:
             return super()._paged(first_url, extract, first_soup)
         # Paging stops on raw posts, not chapters: a page of announcements is still a page.
@@ -159,7 +159,7 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
                     raise
                 break
             posts = {
-                self._post_key(a["href"], url)
+                self._post_key(str(a["href"]), url)
                 for a in soup.select("article h2 a[href]")
             }
             if not posts or posts <= posts_seen:

@@ -83,7 +83,7 @@ class HaodooCrawler(Crawler):
         # Listing pages are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _catalog_entries(self, cat: dict[str, Any], page: int):
+    def _catalog_entries(self, cat: dict[str, Any], page: int) -> Any:
         """Like _listing_entries, but fails fast on a bot challenge page."""
         resp = self.get_response(f"{SITE}/?M=hd&P={cat}-{page}")
         if any(marker in resp.text[:4096] for marker in _CHALLENGE_MARKERS):
@@ -123,7 +123,7 @@ class HaodooCrawler(Crawler):
         return records
 
     @staticmethod
-    def _add_records(entries: Any, records, seen) -> None:
+    def _add_records(entries: Any, records: Any, seen: Any) -> None:
         for sid, title in entries:
             if sid in seen:
                 continue
@@ -184,15 +184,15 @@ class HaodooCrawler(Crawler):
                 self._add_entries(entries=held, cat=cat, results=results, seen=seen)
         return results[offset : offset + limit]
 
-    def _listing_entries(self, cat: dict[str, Any], page: int):
+    def _listing_entries(self, cat: dict[str, Any], page: int) -> Any:
         """(series id, title) for each book link on one listing page; audio is skipped."""
         return self._parse_entries(self.get_soup(f"{SITE}/?M=hd&P={cat}-{page}"))
 
     @staticmethod
-    def _parse_entries(soup: BeautifulSoup):
+    def _parse_entries(soup: BeautifulSoup) -> Any:
         entries: list[Any] = []
         for a in soup.select("a[href]"):
-            m = BOOK_ID_RE.search(a["href"])
+            m = BOOK_ID_RE.search(str(a["href"]))
             if not m or m.group(1).startswith("audio"):
                 continue
             title = a.get_text(strip=True).strip("【】《》").strip()
@@ -201,7 +201,9 @@ class HaodooCrawler(Crawler):
         return entries
 
     @staticmethod
-    def _add_entries(entries: Any, cat: dict[str, Any], results: Any, seen) -> None:
+    def _add_entries(
+        entries: Any, cat: dict[str, Any], results: Any, seen: Any
+    ) -> None:
         for sid, title in entries:
             if sid in seen:
                 continue
@@ -261,7 +263,7 @@ class HaodooCrawler(Crawler):
         volumes: list[Any] = []
         seen = set()
         for btn in soup.select("input[onclick]"):
-            m = READ_ONLINE_RE.search(btn.get("onclick", ""))
+            m = READ_ONLINE_RE.search(str(btn.get("onclick", "") or ""))
             if not m or m.group(1) in seen:
                 continue
             seen.add(m.group(1))
@@ -352,7 +354,7 @@ class HaodooCrawler(Crawler):
                 parts.append(f"<p>{escape(line, quote=False)}</p>")
         return "".join(parts)
 
-    def _read_toc(self, volid, book_id):
+    def _read_toc(self, volid: Any, book_id: Any) -> tuple[Any, ...]:
         """Return (maxChapterID, non-empty TOC lines) from the volume's reader page N=0."""
         soup = self.get_soup(f"{SITE}/?M=u&P={volid}:0&L=book")
         m = MAX_ID_RE.search(str(soup))
@@ -393,7 +395,7 @@ class HaodooCrawler(Crawler):
         Red fonts also carry site UI (e.g. 搜尋好讀 - Google) and comment dates, which are rejected."""
         for font in soup.find_all("font"):
             text = font.get_text(strip=True)
-            if (font.get("color") or "").upper() != "CC0000" or not text:
+            if (str(font.get("color") or "")).upper() != "CC0000" or not text:
                 continue
             if len(text) > AUTHOR_MAX_LEN or AUTHOR_REJECT_RE.search(text):
                 continue
@@ -401,7 +403,7 @@ class HaodooCrawler(Crawler):
         return ""
 
     @staticmethod
-    def _volume_label(btn) -> str:
+    def _volume_label(btn: Any) -> str:
         """The volume name is the nearest text node before its ReadOnline button, e.g. 《射鵰英雄傳一》."""
         for sib in btn.previous_siblings:
             if isinstance(sib, NavigableString):
@@ -411,7 +413,7 @@ class HaodooCrawler(Crawler):
         return ""
 
     @staticmethod
-    def _synopsis_lines(lines):
+    def _synopsis_lines(lines: Any) -> Any:
         """Paragraphs after the 名列 (ranking) line, up to the errata (勘誤表) block."""
         start = next((i + 1 for i, l in enumerate(lines) if "名列" in l), None)
         if start is None:

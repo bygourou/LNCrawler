@@ -9,7 +9,7 @@ decoding every chunk in order and dropping the decoys.
 
 import base64
 import logging
-from typing import ClassVar
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -28,7 +28,7 @@ class SainoKanTLSCrawler(Crawler):
     ]
     language = "en"
 
-    def _parse_cards(self, soup: BeautifulSoup):
+    def _parse_cards(self, soup: BeautifulSoup) -> Any:
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("main .grid a[href*='/novel/']"):
@@ -118,11 +118,11 @@ class SainoKanTLSCrawler(Crawler):
             if "/login" in a["href"]:
                 continue
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": a.get_text(" ", strip=True),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=a.get_text(" ", strip=True),
+                    url=self.absolute_url(a["href"]),
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

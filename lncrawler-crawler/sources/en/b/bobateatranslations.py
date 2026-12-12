@@ -45,7 +45,7 @@ class BobaTeaCrawler(WPCategoryTemplate):
     language = "en"
     has_mtl = False
 
-    def _cat_result(self, c: dict[str, Any]):
+    def _cat_result(self, c: dict[str, Any]) -> Any:
         """Category name is the abbreviation; the site menu gives the full title."""
         res = super()._cat_result(c)
         title = self._menu_titles().get((c.get("slug") or "").lower())
@@ -58,7 +58,7 @@ class BobaTeaCrawler(WPCategoryTemplate):
         if getattr(self, "_menu_title_cache", None) is None:
             self._menu_title_cache = {}
             for a in self.get_soup(self.home_url).find_all("a", href=True):
-                path = urlparse(a["href"]).path.strip("/").split("/")
+                path = urlparse(str(a["href"])).path.strip("/").split("/")
                 text = " ".join(a.get_text(" ", strip=True).split())
                 m = re.search(r"\(([A-Z0-9]{2,8})\)\s*$", text)
                 if len(path) == 2 and path[0] == "projects" and m:
@@ -67,7 +67,7 @@ class BobaTeaCrawler(WPCategoryTemplate):
                     )
         return self._menu_title_cache
 
-    def _project_url(self, slug: str):
+    def _project_url(self, slug: str) -> tuple[Any, ...]:
         """Return (project url, status) from the site menu (one request)."""
         soup = self.get_soup(self.home_url)
         found, status = "", NovelStatus.unknown
@@ -81,10 +81,10 @@ class BobaTeaCrawler(WPCategoryTemplate):
             if group is None:
                 continue
             for a in li.find_all("a", href=True):
-                if self._is_project(a["href"], slug):
+                if self._is_project(str(a["href"]), slug):
                     return str(a["href"]).rstrip("/") + "/", group
         for a in soup.find_all("a", href=True):
-            if self._is_project(a["href"], slug):
+            if self._is_project(str(a["href"]), slug):
                 found = str(a["href"]).rstrip("/") + "/"
         return found, status
 

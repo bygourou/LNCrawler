@@ -141,7 +141,7 @@ class DarNanCrawler(Crawler):
         )[0]
         self.novel_synopsis = synopsis.strip()
         img = main.select_one("img[src]")
-        self.novel_cover = img["src"] if img else None
+        self.novel_cover = str(img["src"] if img else None or "")
 
         # Prefixes used by this novel's chapter slugs, taken from its own page links.
         prefixes = Counter()
@@ -171,7 +171,7 @@ class DarNanCrawler(Crawler):
                 len(self.chapters),
             )
 
-    def _sitemap_chapters(self, wanted) -> dict[str, Any]:
+    def _sitemap_chapters(self, wanted: Any) -> dict[str, Any]:
         """Map chapter number -> URL from sitemap.xml, one URL per number.
 
         A number can appear under two URLs. A URL nested under another novel's chapter is a mislink: it serves

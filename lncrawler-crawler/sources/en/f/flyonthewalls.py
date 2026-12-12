@@ -11,9 +11,9 @@ base. The rating span on the story page sets ``is_adult``.
 import logging
 import re
 from collections.abc import Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
-from bs4 import BeautifulSoup, NavigableString
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -63,7 +63,7 @@ def _cut_at_label(summary: BeautifulSoup) -> None:
         while node is not None and node is not summary:
             for sib in list(node.next_siblings):
                 sib.extract()
-            node = node.parent
+            node = cast(Tag, node.parent)
         return
 
 

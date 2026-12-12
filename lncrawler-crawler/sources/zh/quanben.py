@@ -61,7 +61,7 @@ class QuanbenCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        def meta(prop: str):
+        def meta(prop: str) -> str | None:
             tag = soup.select_one(f'meta[property="{prop}"]')
             return tag.get("content") if isinstance(tag, Tag) else None
 

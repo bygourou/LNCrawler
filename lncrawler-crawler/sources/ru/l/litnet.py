@@ -37,7 +37,7 @@ class LitnetCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _api(self, path: str, **params: Any):
+    def _api(self, path: str, **params: Any) -> Any:
         return self.get_json(f"{_API}{path}", params=params or None)
 
     @staticmethod

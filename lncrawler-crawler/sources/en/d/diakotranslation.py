@@ -145,7 +145,9 @@ class DiakoCrawler(BloggerLabelTemplate):
         soup = self.get_soup(_NSFW_PAGE)
         body = soup.select_one(".post-body") or soup
         return {
-            s for a in body.select("a[href]") for s in _PAGE_LINK.findall(a["href"])
+            s
+            for a in body.select("a[href]")
+            for s in _PAGE_LINK.findall(str(a["href"]))
         }
 
     def _groups(self) -> dict[str, dict[str, Any]]:

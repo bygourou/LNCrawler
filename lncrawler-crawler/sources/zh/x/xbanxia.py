@@ -157,12 +157,14 @@ class XbanxiaCrawler(Crawler):
             seen.add(url)
             index = len(self.chapters) + 1
             self.chapters.append(
-                Chapter(
-                    id=index,
-                    title=a.get("title")
-                    or a.get_text(strip=True)
-                    or f"Chapter {index}",
-                    url=url,
+                str(
+                    Chapter(
+                        id=index,
+                        title=a.get("title")
+                        or a.get_text(strip=True)
+                        or f"Chapter {index}",
+                        url=url,
+                    )
                 )
             )
         logger.info("Found %d chapters", len(self.chapters))
@@ -182,5 +184,5 @@ class XbanxiaCrawler(Crawler):
         # Some chapters have a stray "&" inside words ("沖&動", "壓&制").
         return _STRAY_AMP.sub("", self.cleaner.extract_contents(container))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         return _STRAY_AMP.sub("", body)

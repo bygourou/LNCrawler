@@ -207,7 +207,8 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         main = soup.select_one("main") or soup
 
         statuses = {
-            s.get("data-status", "").lower() for s in main.select("span[data-status]")
+            str(s.get("data-status", "") or "").lower()
+            for s in main.select("span[data-status]")
         }
         for word, status in _STATUS:
             if word in statuses:

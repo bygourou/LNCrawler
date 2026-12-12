@@ -16,7 +16,7 @@ previous/next and table-of-contents links, patron and feed footers) is dropped.
 
 import logging
 import re
-from typing import ClassVar
+from typing import ClassVar, cast
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -102,7 +102,7 @@ class ExploreAndTryCrawler(Crawler):
         seen = set()
         candidates: list[str] = []
         for a in body.select("a[href]"):
-            url = _norm(a["href"], self.home_url)
+            url = _norm(str(a["href"]), self.home_url)
             if not url or url in seen:
                 continue
             if not _NOVEL_PAGE_RE.match(urlparse(url).path):
@@ -129,7 +129,7 @@ class ExploreAndTryCrawler(Crawler):
             t = re.sub(r"\s+", " ", h.get_text(" ", strip=True)).strip()
             if t:
                 return t
-        slug = _NOVEL_PAGE_RE.match(urlparse(url).path).group(1)
+        slug = cast("re.Match[str]", _NOVEL_PAGE_RE.match(urlparse(url).path)).group(1)
         return slug.replace("-", " ").title()
 
     def _chapter_links(
@@ -141,15 +141,26 @@ class ExploreAndTryCrawler(Crawler):
         links: list[tuple[str, str]] = []
         seen = set()
         for a in body.select("a[href]"):
-            url = _norm(a["href"], page_url)
+            url = _norm(str(a["href"]), page_url)
             if not url or url in seen or _chapter_path(url) is None:
                 continue
             seen.add(url)
             title = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip()
             links.append((title, url))
-        nums = [_NUM_RE.search(_chapter_path(u)) for _, u in links]
+        nums = [_NUM_RE.search(str(_chapter_path(u) or "")) for _, u in links]
         if links and all(nums):
-            links.sort(key=lambda x: int(_NUM_RE.search(_chapter_path(x[1])).group(1)))
+            links.sort(
+                key=str(
+                    lambda x: (
+                        int(
+                            cast(
+                                "re.Match[str]", _NUM_RE.search(_chapter_path(x[1]))
+                            ).group(1)
+                        )
+                        or ""
+                    )
+                )
+            )
         return links[:_MAX_CHAPTERS]
 
     # -- search / browse ----------------------------------------------- #
@@ -212,7 +223,7 @@ class ExploreAndTryCrawler(Crawler):
                 if re.fullmatch(
                     r"\s*next\s*", a.get_text(" ", strip=True), re.IGNORECASE
                 ):
-                    cand = _norm(a["href"], url)
+                    cand = _norm(str(a["href"]), url)
                     if cand and _chapter_path(cand) is not None:
                         nxt = cand
                         break
@@ -270,7 +281,7 @@ class ExploreAndTryCrawler(Crawler):
         for img in body.select("img"):
             src = img.get("src", "")
             if src and "88x31" not in src:
-                self.novel_cover = src
+                self.novel_cover = str(src or "")
                 break
         fields: dict[str, str] = {}
         synopsis: list[str] = []

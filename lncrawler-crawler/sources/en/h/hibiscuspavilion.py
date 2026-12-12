@@ -121,7 +121,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         area = self.get_soup(url).select_one(self.body_selector)
         return bool(area and _MTL_DISCLOSURE_RE.search(area.get_text("\n", strip=True)))
 
-    def _novel_links(self, soup: BeautifulSoup, page_url: str):
+    def _novel_links(self, soup: BeautifulSoup, page_url: str) -> Any:
         out: list[Any] = []
         for url, title in super()._novel_links(soup, page_url):
             # "Ongoing" / "Completed" links are status labels, not titles: use the URL.
@@ -219,5 +219,5 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)
         _credit_lines(body)
-        _clean_body(body)
+        _clean_body(str(body))
         return self.cleaner.extract_contents(body)

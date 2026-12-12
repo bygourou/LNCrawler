@@ -53,7 +53,10 @@ class RanobesComCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            if not re.match(r"^https?://ranobes\.com/ranobe/\d+", href) or href in seen:
+            if (
+                not re.match(r"^https?://ranobes\.com/ranobe/\d+", str(href or ""))
+                or href in seen
+            ):
                 continue
             seen.add(href)
             card = a.find_parent("article") or a.find_parent(class_="story_line") or a
@@ -65,7 +68,10 @@ class RanobesComCrawler(Crawler):
             )
             cover = self.absolute_url(match.group(1).strip("'\"")) if match else None
             results.append(
-                {"title": a.get_text(strip=True), "url": href, "cover": cover}
+                str(
+                    SearchResult(title=a.get_text(strip=True), url=href, cover=cover)
+                    or ""
+                )
             )
         return results
 
@@ -99,12 +105,12 @@ class RanobesComCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover:
-            self.novel_cover = cover.get("content", "")
+            self.novel_cover = str(cover.get("content", "") or "")
         logger.info("Novel cover: %s", self.novel_cover)
 
         synopsis = soup.select_one('meta[property="og:description"]')
         if synopsis:
-            self.novel_synopsis = synopsis.get("content", "")
+            self.novel_synopsis = str(synopsis.get("content", "") or "")
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
         # Translation status ("Перевод: Активен"), else the original one.
@@ -168,11 +174,7 @@ class RanobesComCrawler(Crawler):
 
         for title, href in reversed(entries):
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": title,
-                    "url": href,
-                }
+                Chapter(id=len(self.chapters) + 1, title=title, url=href)
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

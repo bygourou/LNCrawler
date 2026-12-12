@@ -19,15 +19,15 @@ class WBNovelCrawler(Crawler):
         results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content")[:20]:
             a = cast(Tag, tab.select_one(".post-title h3 a"))
-            latest = tab.select_one(".latest-chap .chapter a").text
-            votes = tab.select_one(".rating .total_votes").text
+            latest = cast(Tag, tab.select_one(".latest-chap .chapter a")).text
+            votes = cast(Tag, tab.select_one(".rating .total_votes")).text
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": f"{latest} | Rating: {votes}",
-                    "cover": self.image_url(tab.select_one("img")),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=f"{latest} | Rating: {votes}",
+                    cover=self.image_url(tab.select_one("img")),
+                )
             )
 
         return results
@@ -66,7 +66,9 @@ class WBNovelCrawler(Crawler):
         self.novel_title = " ".join(
             [
                 str(x)
-                for x in soup.select_one(".post-title h1, .post-title h3").contents
+                for x in cast(
+                    Tag, soup.select_one(".post-title h1, .post-title h3")
+                ).contents
                 if not x.name
             ]
         ).strip()
@@ -77,7 +79,7 @@ class WBNovelCrawler(Crawler):
             self.novel_cover = self.absolute_url(possible_image["src"])
         logger.info("Novel cover: %s", self.novel_cover)
 
-        author = soup.find("div", {"class": "author-content"}).findAll("a")
+        author = cast(Tag, soup.find("div", {"class": "author-content"})).findAll("a")
         if len(author) == 2:
             self.novel_author = author[0].text + " (" + author[1].text + ")"
         else:
@@ -133,11 +135,11 @@ class WBNovelCrawler(Crawler):
         for a in chapters:
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "url": self.absolute_url(a["href"]),
-                    "title": a.text.strip() or (f"Chapter {chap_id}"),
-                }
+                Chapter(
+                    id=chap_id,
+                    url=self.absolute_url(a["href"]),
+                    title=a.text.strip() or (f"Chapter {chap_id}"),
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

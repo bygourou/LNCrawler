@@ -50,10 +50,10 @@ class FlenserTlCrawler(Crawler):
         self.init_executor(ratelimit=1)
         self._catalog: list[SearchResult] | None = None
 
-    def _nav_root(self, soup: BeautifulSoup):
+    def _nav_root(self, soup: BeautifulSoup) -> Any:
         return soup.select_one("nav#site-nav ul.nav-list")
 
-    def _top_items(self, nav) -> list[Tag]:
+    def _top_items(self, nav: Any) -> list[Tag]:
         items: list[Any] = []
         for li in nav.find_all("li", recursive=False):
             link = li.find("a", recursive=False, href=True)
@@ -116,7 +116,9 @@ class FlenserTlCrawler(Crawler):
                 break
         if top is None:
             raise ValueError(f"Novel not in site navigation: {self.novel_url!r}")
-        self.novel_title = _clean(top.find("a", recursive=False).get_text(" "))
+        self.novel_title = _clean(
+            cast(Tag, top.find("a", recursive=False)).get_text(" ")
+        )
 
         self._read_main(main)
         self._list_chapters(top)
@@ -137,7 +139,7 @@ class FlenserTlCrawler(Crawler):
         tag_block = cast(Tag, main.find("a", href=re.compile(r"tags\.html#")))
         assert tag_block is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if tag_block is not None:
-            for a in tag_block.find_parent().find_all(
+            for a in cast(Tag, tag_block.find_parent()).find_all(
                 "a", href=re.compile(r"tags\.html#")
             ):
                 label = _clean(a.get_text(" "))

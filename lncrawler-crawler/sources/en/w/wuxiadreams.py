@@ -33,7 +33,7 @@ class WuxiaDreamsCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            if not re.match(r"^/novel/[^/]+$", href):
+            if not re.match(r"^/novel/[^/]+$", str(href or "")):
                 continue
             url = self.absolute_url(href)
             title = a.get_text(" ", strip=True)
@@ -41,11 +41,9 @@ class WuxiaDreamsCrawler(Crawler):
                 continue
             seen.add(url)
             results.append(
-                {
-                    "title": title,
-                    "url": url,
-                    "cover": self.image_url(a.select_one("img")),
-                }
+                SearchResult(
+                    title=title, url=url, cover=self.image_url(a.select_one("img"))
+                )
             )
         return results[:20]
 
@@ -125,7 +123,7 @@ class WuxiaDreamsCrawler(Crawler):
 
         last_page = 1
         for a in soup.select('a[href*="page="]'):
-            match = re.search(r"page=(\d+)", a.get("href", ""))
+            match = re.search(r"page=(\d+)", str(a.get("href", "") or ""))
             if match:
                 last_page = max(last_page, int(match.group(1)))
 
@@ -136,15 +134,15 @@ class WuxiaDreamsCrawler(Crawler):
                 else self.get_soup(self.novel_url, params={"page": page, "sort": "asc"})
             )
             for a in page_soup.select('a[href*="/chapter-"]'):
-                match = re.search(r"/chapter-(\d+)", a.get("href", ""))
+                match = re.search(r"/chapter-(\d+)", str(a.get("href", "") or ""))
                 if not match:
                     continue
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": f"Chapter {match.group(1)}",
-                        "url": self.absolute_url(a["href"]),
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=f"Chapter {match.group(1)}",
+                        url=self.absolute_url(a["href"]),
+                    )
                 )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

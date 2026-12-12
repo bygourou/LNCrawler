@@ -145,11 +145,11 @@ class IndowebnovelCrawler(Crawler):
         for a in chapters:
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "url": self.absolute_url(a["href"]),
-                    "title": self._chapter_title(a),
-                }
+                Chapter(
+                    id=chap_id,
+                    url=self.absolute_url(a["href"]),
+                    title=self._chapter_title(a),
+                )
             )
 
     def _chapter_title(self, link: Tag) -> str:

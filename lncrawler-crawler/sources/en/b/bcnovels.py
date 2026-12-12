@@ -66,7 +66,7 @@ class BCNovelsCrawler(WPCategoryTemplate):
             self.novel_tags = [g.strip() for g in m.group(1).split(",") if g.strip()]
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
     def read_novel_info(self) -> None:
         super().read_novel_info()

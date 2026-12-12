@@ -111,7 +111,7 @@ class ZhiEnd(Crawler):
             }
             if current_volume is not None:
                 chapter["volume"] = current_volume
-            self.chapters.append(chapter)
+            self.chapters.append(str(Chapter(**chapter)))
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])

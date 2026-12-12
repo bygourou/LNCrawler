@@ -125,7 +125,7 @@ class ZiaReads(WPCategoryTemplate):
             href = a["href"]
             title = a.get_text(strip=True)
             if (
-                not re.search(r"ziareads\.com/\d{4}/\d{2}/\d{2}/", href)
+                not re.search(r"ziareads\.com/\d{4}/\d{2}/\d{2}/", str(href))
                 or not title
                 or title == "More…"
             ):
@@ -152,12 +152,12 @@ class ZiaReads(WPCategoryTemplate):
             (
                 i.get("src", "")
                 for i in el.select("img")
-                if "cover" in i.get("src", "").lower()
+                if "cover" in str(i.get("src", "") or "").lower()
             ),
             "",
         )
         if cover:
-            self.novel_cover = cover
+            self.novel_cover = str(cover or "")
 
         author = sec.get("author", "")
         if author:

@@ -73,7 +73,7 @@ def _path(url: str) -> str:
     return urlparse(url).path.rstrip("/")
 
 
-def _live_match(target, live) -> Any:
+def _live_match(target: Any, live: Any) -> Any:
     """The live path a stub's target resolves to: the target itself when live, else the one live path
     ending in the same trailing segments (up to two), which is where an old URL redirects. None if
     there is no such single path."""
@@ -118,7 +118,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
     ]
     language = "en"
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
@@ -137,13 +137,13 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 return c["name"]
         return unescape(title[: m.start()]).strip() or None
 
-    def _posts(self):
+    def _posts(self) -> Any:
         # The takedown check and the chapter read both need the posts: fetch them once.
         if getattr(self, "_post_cache", None) is None:
             self._post_cache = super()._posts()
         return self._post_cache
 
-    def _takedown_novels(self):
+    def _takedown_novels(self) -> Any:
         """Names of novels with a takedown or drop notice: a Notice post with that title under the novel's category."""
         names = set()
         for post in self._posts():
@@ -154,7 +154,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 names.update(c for c in cats if not _NON_NOVEL.search(c))
         return names
 
-    def _series_pages(self, slug: str, name: str):
+    def _series_pages(self, slug: str, name: str) -> Any:
         """Candidate series pages, best first: the home-menu page whose path slug or link text is the
         category's slug or name; else the only menu page extending the slug; else the only one the
         slug abbreviates. Then the blog's own page at the slug."""
@@ -194,16 +194,16 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 logger.info("No series page at %s: %s", page, e)
                 continue
             body = soup.select_one("div.entry-content") or soup
-            author = self._author(body)
-            synopsis = self._synopsis(body)
+            author = self._author(str(body))
+            synopsis = self._synopsis(str(body))
             if not (author or synopsis):
                 continue
             self.novel_author = author or self.novel_author
             self.novel_synopsis = synopsis or self.novel_synopsis
-            self.novel_cover = self._cover(body, page) or self.novel_cover
+            self.novel_cover = self._cover(str(body), page) or self.novel_cover
             return
 
-    def _author(self, body: str):
+    def _author(self, body: str) -> str:
         m = _AUTHOR.search(body.get_text(" ", strip=True))
         return m.group(1).strip() if m else ""
 
@@ -232,7 +232,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 return urljoin(page, src)
         return None
 
-    def _pages(self):
+    def _pages(self) -> Any:
         """Every page of the blog (type=page), 100 per request, following the API's page handles."""
         host = urlparse(self.home_url).netloc
         pages, handle, seen = [], None, set()
@@ -252,14 +252,14 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             seen.add(handle)
         return pages
 
-    def _live_paths(self):
+    def _live_paths(self) -> Any:
         """Paths of the blog's live posts and pages: the posts listing plus the pages listing, read once."""
         if getattr(self, "_live_cache", None) is None:
             urls = [p["URL"] for p in self._posts()] + [p["URL"] for p in self._pages()]
             self._live_cache = {_path(u) for u in urls if u}
         return self._live_cache
 
-    def _live_url(self, body: str, live) -> None:
+    def _live_url(self, body: str, live: Any) -> None:
         """The chapter URL of a stub body: its live page on the wordpress.com host, or None when there is none.
         The stub's #PartN fragment is kept: parts of one page are separate chapters."""
         target = self._stub_target(body)
@@ -268,7 +268,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             return None
         return urlunparse(urlparse(target)._replace(path=p + "/"))
 
-    def _dead_stub(self, body: str, live) -> bool:
+    def _dead_stub(self, body: str, live: Any) -> bool:
         """True when body is a 'Continue reading here' stub with no live page to read."""
         if not body or not _STUB.search(self.make_soup(body).get_text(" ", strip=True)):
             return False
@@ -332,7 +332,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         """The page a 'Continue reading here' stub links to, on the wordpress.com host."""
         for a in self.make_soup(html).select("a[href]"):
             if _STUB.search(a.get_text(" ", strip=True)):
-                p = urlparse(a["href"])
+                p = urlparse(str(a["href"]))
                 return urlunparse(p._replace(scheme="https", netloc=_HOST))
         return None
 

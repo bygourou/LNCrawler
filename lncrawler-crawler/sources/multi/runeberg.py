@@ -77,7 +77,7 @@ class ProjectRunebergCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
-            match = _WORK_HREF_RE.match(a.get("href") or "")
+            match = _WORK_HREF_RE.match(str(a.get("href") or ""))
             if not match or match.group(1) in _EXCLUDED_DIRS:
                 continue
             title = a.get_text(" ", strip=True).strip('"').strip()
@@ -95,7 +95,7 @@ class ProjectRunebergCrawler(Crawler):
         """Scanned-page file names (``0001.html``) linked from the index."""
         pages = set()
         for a in soup.select("a[href]"):
-            match = _PAGE_HREF_RE.match(a.get("href") or "")
+            match = _PAGE_HREF_RE.match(str(a.get("href") or ""))
             if match:
                 pages.add(match.group(1))
         return sorted(pages)

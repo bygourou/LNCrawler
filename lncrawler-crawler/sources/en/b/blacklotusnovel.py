@@ -66,7 +66,9 @@ class BlackLotusNovelCrawler(WPCategoryTemplate):
 
         img = body.select_one("figure img[data-orig-file], figure img[src]")
         if img is not None:
-            self.novel_cover = img.get("data-orig-file") or self.image_url(img)
+            self.novel_cover = str(
+                img.get("data-orig-file") or self.image_url(img) or ""
+            )
 
         heading = body.find(
             lambda t: t.name in ("h2", "h3") and t.get_text(strip=True) == "Synopsis"

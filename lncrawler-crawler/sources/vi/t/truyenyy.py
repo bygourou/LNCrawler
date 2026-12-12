@@ -7,7 +7,7 @@ from bs4 import Comment, NavigableString, Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import Chapter, NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -129,7 +129,7 @@ class TruyenYyCrawler(Crawler):
             else MAX_CHAPTER_PAGES,
         )
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
         for page in range(1, last_page + 1):
             page_soup = (
@@ -144,15 +144,17 @@ class TruyenYyCrawler(Crawler):
                     continue
                 seen.add(href)
                 new += 1
-                title = a.get("title") or a.get_text(" ", strip=True)
+                title = str(a.get("title") or a.get_text(" ", strip=True) or "")
                 assert title is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "volume": 1,
-                        "title": title.strip(),
-                        "url": href,
-                    }
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            volume=1,
+                            title=title.strip(),
+                            url=href,
+                        )
+                    )
                 )
             # Overshooting ?trang=N repeats the last page: stop when nothing new.
             if new == 0:
@@ -208,7 +210,7 @@ class TruyenYyCrawler(Crawler):
         return None
 
     @staticmethod
-    def _parse_status(label: str):
+    def _parse_status(label: str) -> Any:
         low = (label or "").lower()
         if "hoàn thành" in low or "full" in low:
             return NovelStatus.completed
@@ -219,7 +221,7 @@ class TruyenYyCrawler(Crawler):
         return NovelStatus.unknown
 
     @staticmethod
-    def _clean_title(raw) -> str:
+    def _clean_title(raw: Any) -> str:
         from html import unescape
 
         return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", raw or ""))).strip()

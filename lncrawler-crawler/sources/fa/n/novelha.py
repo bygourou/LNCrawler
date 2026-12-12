@@ -18,7 +18,7 @@ inside the real paragraphs. Both are stripped before extraction.
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -159,9 +159,9 @@ class NovelhaCrawler(Crawler):
             self.rating_count = rating.get("ratingCount")
 
         # Translation status: the stat panel carries an English ``data-state``.
-        state = soup.select_one("[data-state]")
+        state = cast(Tag, soup.select_one("[data-state]"))
         self.status = _STATUS_MAP.get(
-            (state.get("data-state") or "").strip().lower(), NovelStatus.unknown
+            (str(state.get("data-state") or "")).strip().lower(), NovelStatus.unknown
         )
 
         self.is_rtl = True

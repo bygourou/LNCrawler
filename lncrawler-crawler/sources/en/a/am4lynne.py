@@ -186,7 +186,7 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 meta = self.get_soup(post["URL"]).find("meta", property="og:image")
             except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 return None
-            src = meta.get("content") if meta else None
+            src = str(meta.get("content") if meta else None or "")
             if src and "/wp-content/uploads/" in src:
                 return src
         return None

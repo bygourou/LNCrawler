@@ -192,6 +192,6 @@ class NovelDekDCrawler(Crawler):
             p.decompose()
         return soup.body.decode_contents() if soup.body else str(soup)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # Stored bodies are the raw API HTML, the same input _strip_promos gets.
         return self._strip_promos(body)

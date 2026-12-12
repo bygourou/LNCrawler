@@ -56,12 +56,12 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return unescape(c["name"]).strip()
         return None
 
-    def _posts(self):
+    def _posts(self) -> Any:
         if getattr(self, "_post_cache", None) is None:
             self._post_cache = super()._posts()
         return self._post_cache
 
-    def _project_cats(self):
+    def _project_cats(self) -> Any:
         """Category slug -> project page URL, for the categories that have a series page."""
         if getattr(self, "_proj_cats", None) is None:
             cats = {c["slug"]: c for c in self._categories()}
@@ -87,7 +87,7 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     continue
                 linked = set()
                 for a in body.select("a[href]"):
-                    m = _DATE_PATH.search(urlparse(a["href"]).path)
+                    m = _DATE_PATH.search(str(urlparse(a["href"]).path))
                     if m and m.group(1) in by_path:
                         linked.add(m.group(1))
                 votes = Counter(
@@ -105,10 +105,10 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             self._proj_cats = out
         return self._proj_cats
 
-    def _page_for(self, cat: dict[str, Any], pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def _project_pages(self):
+    def _project_pages(self) -> Any:
         """Project pages from the home menu, keyed by slug."""
         if getattr(self, "_projects", None) is None:
             base = self.home_url.rstrip("/")

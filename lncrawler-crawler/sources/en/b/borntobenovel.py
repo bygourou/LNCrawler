@@ -71,9 +71,9 @@ class BornToBeNovelCrawler(Crawler):
         self.novel_title = re.split(r"\s+more\s+/", raw)[0].strip() or self.novel_url
         self.novel_author = ""  # the page names no author
         desc = soup.select_one('meta[name="description"]')
-        self.novel_synopsis = desc.get("content", "") if desc else ""
+        self.novel_synopsis = str(desc.get("content", "") if desc else "" or "")
         cover = soup.select_one('meta[property="og:image"]')
-        self.novel_cover = cover.get("content") if cover else None
+        self.novel_cover = str(cover.get("content") if cover else None or "")
         badge = soup.select_one(".status-tag")
         label = (
             " ".join(badge.get_text(" ", strip=True).split()).lower() if badge else ""

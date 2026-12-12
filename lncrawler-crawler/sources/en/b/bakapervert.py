@@ -121,7 +121,7 @@ class BakapervertCrawler(Crawler):
 
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         self.novel_synopsis = self._synopsis(content)
         self._chapters_from(content, url)

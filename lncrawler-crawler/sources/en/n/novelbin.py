@@ -77,7 +77,7 @@ class NovelBinCrawler(Crawler):
             if not items:
                 break
             for a in items:
-                title = (a.get("title") or "").strip()
+                title = (str(a.get("title") or "")).strip()
                 if not title:
                     continue
                 results.append(
@@ -92,9 +92,9 @@ class NovelBinCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
         book = self.__book_json(soup)
 
-        def meta(name: str):
+        def meta(name: str) -> str:
             tag = soup.select_one(f'meta[property="{name}"]')
-            return (tag.get("content") or "").strip() if tag else ""
+            return (str(tag.get("content") or "")).strip() if tag else ""
 
         heading = soup.select_one("h1")
         self.novel_title = (
@@ -165,5 +165,5 @@ class NovelBinCrawler(Crawler):
             return ""
         return _strip_watermark(self.cleaner.extract_contents(body))
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_watermark(body)

@@ -86,7 +86,7 @@ class LotusScribeCrawler(Crawler):
         match = _NOVEL_SLUG.search(url or self.novel_url)
         return match.group(1) if match else ""
 
-    def _fetch(self, url: str):
+    def _fetch(self, url: str) -> tuple[Any, ...]:
         """HTML text and the ``pageProps`` from ``__NEXT_DATA__``."""
         html = self.get_response(url).text
         match = _NEXT_DATA.search(html)
@@ -197,7 +197,7 @@ class LotusScribeCrawler(Crawler):
         links: dict[str, Any] = {}
         for anchor in soup.select(f'a[href*="/novel/{slug}/"]'):
             href = anchor.get("href") or ""
-            match = re.search(rf"/novel/{re.escape(slug)}/(\d+)-", href)
+            match = re.search(rf"/novel/{re.escape(slug)}/(\d+)-", str(href))
             if match:
                 links.setdefault(int(match.group(1)), self.absolute_url(href))
 

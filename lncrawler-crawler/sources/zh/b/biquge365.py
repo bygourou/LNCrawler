@@ -198,6 +198,6 @@ class Biquge365Crawler(Crawler):
         html = _PAGE_NOTE.sub("", html)
         return _PAGE_HEADING.sub("", html)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         body = _PAGE_NOTE.sub("", body)
         return _PAGE_HEADING.sub("", body)

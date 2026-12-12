@@ -147,7 +147,7 @@ class FuyunekoCrawler(Crawler):
     def _collections(self, work: BeautifulSoup) -> list[str]:
         slugs: list[str] = []
         for a in work.select("a[href]"):
-            slug = _slug(a["href"])
+            slug = _slug(str(a["href"]))
             if slug and slug not in slugs:
                 slugs.append(slug)
         if not slugs:
@@ -158,7 +158,7 @@ class FuyunekoCrawler(Crawler):
         """TOC pages named on /work: project cards and teaser pages."""
         tocs: dict[str, dict[str, Any]] = {}
         for card in work.select("div.project[data-url]"):
-            slug = _slug(card.get("data-url"))
+            slug = _slug(str(card.get("data-url") or ""))
             if not slug or slug in tocs:
                 continue
             desc = card.select_one(".project-description")
@@ -168,7 +168,7 @@ class FuyunekoCrawler(Crawler):
                 "card_cover": self.image_url(card.select_one("img")),
             }
         for li in work.select("li.page-collection a[href]"):
-            slug = _slug(li["href"])
+            slug = _slug(str(li["href"]))
             if slug and slug not in tocs:
                 tocs[slug] = {"slug": slug, "card_text": "", "card_cover": None}
         return list(tocs.values())

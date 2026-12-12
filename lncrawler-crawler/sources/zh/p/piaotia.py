@@ -93,7 +93,7 @@ class PiaotiaCrawler(Crawler):
         return 1
 
     @staticmethod
-    def _ids(url_or_path: str):
+    def _ids(url_or_path: str) -> tuple[Any, ...]:
         m = re.search(r"/(?:bookinfo|html)/(\d+)/(\d+)", url_or_path)
         if not m:
             raise LNException(f"Cannot find book id in {url_or_path}")
@@ -143,7 +143,7 @@ class PiaotiaCrawler(Crawler):
         seen = set()
         for a in toc.select("a[href]"):
             href = a.get("href", "")
-            if not re.fullmatch(r"\d+\.html", href) or href in seen:
+            if not re.fullmatch(r"\d+\.html", str(href or "")) or href in seen:
                 continue
             seen.add(href)
             self.chapters.append(

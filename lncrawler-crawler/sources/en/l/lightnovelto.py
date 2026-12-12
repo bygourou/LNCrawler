@@ -42,11 +42,11 @@ class LightNovelToCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return self.absolute_url(f"/novel/{slug}")
 
-    def _cards(self, soup: BeautifulSoup):
+    def _cards(self, soup: BeautifulSoup) -> Any:
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a.ln-ncard[href^="/novel/"]'):
-            match = _CARD_RE.match(a.get("href", "").split("?")[0])
+            match = _CARD_RE.match(str(a.get("href", "") or "").split("?")[0])
             if not match or match.group(1) in seen:
                 continue
             seen.add(match.group(1))

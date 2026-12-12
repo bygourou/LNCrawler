@@ -39,7 +39,7 @@ class NineEthTranslationsCrawler(WordPressComBlogTemplate):
     base_url: ClassVar[str | list[str]] = ["https://9ethtranslations.wordpress.com/"]
     language = "en"
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 

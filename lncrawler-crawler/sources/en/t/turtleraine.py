@@ -37,7 +37,7 @@ _TRANSLATED_BY = re.compile(r"Translations? by\s+([^.\n]+)", re.IGNORECASE)
 _SOURCE_HOSTS = {"jjwxc": "JJWXC"}
 
 
-def _labels(summary) -> dict[str, Any]:
+def _labels(summary: Any) -> dict[str, Any]:
     """Return {lowercase key: value} for label lines in a synopsis block."""
     lines = [x.strip() for x in summary.get_text("\n", strip=True).split("\n")]
     lines = [x for x in lines if x]
@@ -62,7 +62,9 @@ class TurtleRaineCrawler(FictioneerTemplate):
     # story-page summary HTML, copied before the template's cleaner edits it
     _summary_html = ""
 
-    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
+    def get_soup(
+        self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any
+    ) -> BeautifulSoup:
         soup = super().get_soup(url, *args, **kwargs)
         node = soup.select_one(".story__summary")
         if node is not None:
@@ -154,7 +156,7 @@ class TurtleRaineCrawler(FictioneerTemplate):
             ]
             self.translators = list(dict.fromkeys(a for a in accounts if a))
 
-    def _summary(self):
+    def _summary(self) -> Any:
         """A fresh copy of the story summary node, or None."""
         if self._summary_html:
             return BeautifulSoup(self._summary_html, "lxml").select_one(
@@ -163,7 +165,7 @@ class TurtleRaineCrawler(FictioneerTemplate):
         return self.last_soup.select_one(".story__summary")
 
     @staticmethod
-    def _synopsis_only(summary):
+    def _synopsis_only(summary: Any) -> Any:
         """Blurb only: no label block, heading, share widgets or translator notes."""
         for el in summary.select(
             ".sharedaddy, .sd-block, .jetpack-likes-widget-wrapper"

@@ -154,11 +154,13 @@ class Wenku8Crawler(BasicBrowserTemplate):
                 volume = Volume(id=1, title="")
                 self.volumes.append(volume)
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1,
-                    url=urljoin(catalog_url, link["href"]),
-                    title=link.get_text(" ", strip=True),
-                    volume=volume.id,
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        url=urljoin(catalog_url, link["href"]),
+                        title=link.get_text(" ", strip=True),
+                        volume=volume.id,
+                    )
                 )
             )
         logger.info(

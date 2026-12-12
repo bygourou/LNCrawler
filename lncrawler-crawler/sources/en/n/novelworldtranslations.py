@@ -218,7 +218,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
         body = soup.select_one(self.body_selector)
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
-        _split_paragraphs(body, soup)
+        _split_paragraphs(str(body), soup)
         text = self.cleaner.extract_contents(body)
         for pattern in _INLINE:
             text = re.sub(pattern, "", text, flags=re.IGNORECASE)

@@ -128,19 +128,23 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
             self._members[label] = links
         return self._members[label]
 
-    def _home_links(self):
+    def _home_links(self) -> Any:
         if not hasattr(self, "_home_link_list"):
             soup = self.get_soup(self.home_url)
             links: list[Any] = []
             for a in soup.select("a[href]"):
                 href, text = a["href"], a.get_text(" ", strip=True)
-                if not href.startswith(self.home_url) or "/search/" in href or not text:
+                if (
+                    not str(href).startswith(self.home_url)
+                    or "/search/" in href
+                    or not text
+                ):
                     continue
-                if href.rstrip("/").endswith(
+                if str(href).rstrip("/").endswith(
                     ("/homepage", "/index")
                 ) or _HOME_LINK_SKIP_RE.match(text):
                     continue
-                links.append((href.split("#")[0], text))
+                links.append((str(href).split("#")[0], text))
             self._home_link_list = links
         return self._home_link_list
 
@@ -184,7 +188,7 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         og = soup.select_one("meta[property='og:image']")
         cover = og.get("content", "") if og else ""
         if cover and _NU_HOST not in cover:
-            self.novel_cover = cover
+            self.novel_cover = str(cover or "")
         post = soup.select_one("div.post-body, div.post")
         lines = post.get_text("\n", strip=True).split("\n") if post else []
         blurb: list[Any] = []

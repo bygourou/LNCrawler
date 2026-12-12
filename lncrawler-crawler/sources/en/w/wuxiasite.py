@@ -43,15 +43,15 @@ class WuxiaSiteCrawler(MadaraTemplate):
         results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content"):
             a = cast(Tag, tab.select_one(".post-title h3 a"))
-            latest = tab.select_one(".latest-chap .chapter a").text
-            votes = tab.select_one(".rating .total_votes").text
+            latest = cast(Tag, tab.select_one(".latest-chap .chapter a")).text
+            votes = cast(Tag, tab.select_one(".rating .total_votes")).text
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": f"{latest} | Rating: {votes}",
-                    "cover": self.image_url(tab.select_one(".tab-thumb img")),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=f"{latest} | Rating: {votes}",
+                    cover=self.image_url(tab.select_one(".tab-thumb img")),
+                )
             )
         # end for
 
@@ -139,7 +139,7 @@ class WuxiaSiteCrawler(MadaraTemplate):
             content = soup.select_one(".reading-content")
         return content
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         site_line = re.compile(_SITE_LINE)
         return body_migrations.drop_blocks(
             body, lambda _, p: bool(site_line.search(p.decode_contents().strip()))

@@ -25,15 +25,15 @@ class MangaReadCrawler(Crawler):
         results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content"):
             a = cast(Tag, tab.select_one(".post-title h3 a"))
-            latest = tab.select_one(".latest-chap .chapter a").text
-            votes = tab.select_one(".rating .total_votes").text
+            latest = cast(Tag, tab.select_one(".latest-chap .chapter a")).text
+            votes = cast(Tag, tab.select_one(".rating .total_votes")).text
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": f"{latest} | Rating: {votes}",
-                    "cover": self.image_url(tab.select_one(".tab-thumb img")),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=f"{latest} | Rating: {votes}",
+                    cover=self.image_url(tab.select_one(".tab-thumb img")),
+                )
             )
 
         return results
@@ -126,11 +126,9 @@ class MangaReadCrawler(Crawler):
         for a in reversed(soup.select(".wp-manga-chapter a")):
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=chap_id, title=a.text.strip(), url=self.absolute_url(a["href"])
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
