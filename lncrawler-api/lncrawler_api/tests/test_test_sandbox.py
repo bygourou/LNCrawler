@@ -31,7 +31,7 @@ def _file_handlers(logger):
 
 
 class SandboxTests(SimpleTestCase):
-    def test_the_data_folders_point_into_a_temporary_folder(self):
+    def test_the_data_folders_point_into_a_temporary_folder(self) -> None:
         tempdir = Path(tempfile.gettempdir()).resolve()
         for name in _SANDBOXED:
             path = Path(getattr(settings, name)).resolve()
@@ -44,13 +44,13 @@ class SandboxTests(SimpleTestCase):
             len({Path(getattr(settings, name)).parent for name in _SANDBOXED}), 1
         )
 
-    def test_the_sandbox_is_in_the_environment_for_the_parallel_workers(self):
+    def test_the_sandbox_is_in_the_environment_for_the_parallel_workers(self) -> None:
         """A worker is a fresh interpreter that re-reads settings.py (forkserver on 3.14), so
         the sandbox has to be in os.environ, not only in this process's settings."""
         for name in _SANDBOXED:
             self.assertEqual(os.environ.get(name), getattr(settings, name), name)
 
-    def test_the_file_handlers_write_into_the_sandbox(self):
+    def test_the_file_handlers_write_into_the_sandbox(self) -> None:
         """LOGGING is applied by django.setup(), before the runner exists: this is what the
         runner's re-arm is for, and it is what rotates the dev's api.log when it is missing."""
         logs_dir = Path(settings.LOGS_DIR).resolve()
@@ -63,7 +63,7 @@ class SandboxTests(SimpleTestCase):
                 )
         self.assertGreaterEqual(found, 1)
 
-    def test_a_record_lands_in_the_sandbox_log_files(self):
+    def test_a_record_lands_in_the_sandbox_log_files(self) -> None:
         """The handlers are re-armed, not only the paths: a record emitted here must land in
         the sandbox files. Handler.handle() skips the configured levels on purpose — this is
         about the destination, and the suite must pass whatever LOG_LEVEL says."""
@@ -81,7 +81,7 @@ class SandboxTests(SimpleTestCase):
             self.assertTrue(path.resolve().is_relative_to(logs_dir), name)
             self.assertIn(marker, path.read_text(encoding="utf-8"), name)
 
-    def test_a_fresh_interpreter_reads_the_sandbox_from_the_environment(self):
+    def test_a_fresh_interpreter_reads_the_sandbox_from_the_environment(self) -> None:
         """What a parallel worker sees: the exact settings a worker process would load."""
         code = (
             "import django; django.setup();"
@@ -104,7 +104,7 @@ class SandboxTests(SimpleTestCase):
             [getattr(settings, name) for name in _SANDBOXED],
         )
 
-    def test_the_runner_cleans_its_folder_up_and_restores_what_it_changed(self):
+    def test_the_runner_cleans_its_folder_up_and_restores_what_it_changed(self) -> None:
         before = {
             name: (os.environ.get(name), getattr(settings, name))
             for name in (*_SANDBOXED, *_DERIVED)
@@ -152,7 +152,7 @@ class SandboxTests(SimpleTestCase):
 
 
 class IssueReportTargetTests(SimpleTestCase):
-    def test_an_unexpected_error_is_reported_into_the_sandbox(self):
+    def test_an_unexpected_error_is_reported_into_the_sandbox(self) -> None:
         from api_project import github_issues
 
         target = Path(settings.ISSUE_REPORTS_DIR) / "sandbox-test-fingerprint.md"

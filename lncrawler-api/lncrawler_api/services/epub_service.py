@@ -65,7 +65,7 @@ def _cache_dir(source):
     return os.path.join(source.absolute_source_path, CACHE_DIRNAME)
 
 
-def _book_filename(source, volume):
+def _book_filename(source, volume) -> str:
     parts = [source.novel.slug, source.source_slug or source.source_url]
     if volume is not None:
         parts.append(f"v{volume}")
@@ -167,27 +167,27 @@ class _XHTMLFragment(HTMLParser):
     text/attribute data is XML-escaped, so the result parses as XHTML.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts = []
         self.stack = []
 
     @staticmethod
-    def _tag(tag, attrs, self_closing):
+    def _tag(tag, attrs, self_closing) -> str:
         rendered = "".join(
             f' {name}="{html.escape(value or "", quote=True)}"' for name, value in attrs
         )
         return f"<{tag}{rendered}{' /' if self_closing else ''}>"
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, attrs) -> None:
         self.parts.append(self._tag(tag, attrs, tag in _VOID_TAGS))
         if tag not in _VOID_TAGS:
             self.stack.append(tag)
 
-    def handle_startendtag(self, tag, attrs):
+    def handle_startendtag(self, tag, attrs) -> None:
         self.parts.append(self._tag(tag, attrs, True))
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag) -> None:
         if tag in _VOID_TAGS or tag not in self.stack:
             return
         while self.stack:
@@ -196,14 +196,14 @@ class _XHTMLFragment(HTMLParser):
             if open_tag == tag:
                 break
 
-    def handle_data(self, data):
+    def handle_data(self, data) -> None:
         self.parts.append(html.escape(data, quote=False))
 
-    def handle_comment(self, data):
+    def handle_comment(self, data) -> None:
         safe = data.replace("--", "- -")
         self.parts.append(f"<!--{safe}-->")
 
-    def close(self):
+    def close(self) -> None:
         super().close()
         while self.stack:
             self.parts.append(f"</{self.stack.pop()}>")
@@ -222,7 +222,7 @@ def _is_rtl(source):
     return (source.language or "en").split("-")[0].lower() in RTL_LANGUAGES
 
 
-def _html_open(source, extra=""):
+def _html_open(source, extra="") -> str:
     lang = _escape(source.language or "en")
     direction = ' dir="rtl"' if _is_rtl(source) else ""
     return (
@@ -262,7 +262,7 @@ def _rewrite_images(body, image_dir):
     return _IMG_SRC_RE.sub(repl, body or ""), copied
 
 
-def _write_chapter(zf, chapter, source, image_dir, seen_images, data):
+def _write_chapter(zf, chapter, source, image_dir, seen_images, data) -> None:
     data = data or {}
     body = data.get("body") or ""
     body, copied = _rewrite_images(body, image_dir)
@@ -286,7 +286,7 @@ def _write_chapter(zf, chapter, source, image_dir, seen_images, data):
     zf.writestr(f"OEBPS/text/chapter_{chapter.chapter_id:05}.xhtml", doc)
 
 
-def _write_cover_page(zf, source, cover_name):
+def _write_cover_page(zf, source, cover_name) -> None:
     title = _escape(source.title)
     doc = (
         _html_open(source) + f'<head><title>{title}</title><meta charset="utf-8"/>'
@@ -300,7 +300,7 @@ def _authors(source):
     return [a.name for a in source.authors.all()]
 
 
-def _write_title_page(zf, source, title):
+def _write_title_page(zf, source, title) -> None:
     authors = ", ".join(_authors(source))
     synopsis = "".join(
         f"<p>{_escape(line.strip())}</p>"
@@ -320,7 +320,9 @@ def _write_title_page(zf, source, title):
     zf.writestr("OEBPS/titlepage.xhtml", doc)
 
 
-def _write_container_opf(zf, source, chapters, cover_name, image_names, series=None):
+def _write_container_opf(
+    zf, source, chapters, cover_name, image_names, series=None
+) -> None:
     series_title, series_index = series or (None, None)
     title = _escape(source.title)
     if series:
@@ -412,7 +414,7 @@ def _write_container_opf(zf, source, chapters, cover_name, image_names, series=N
 def _toc_items(chapters, language):
     """Chapter list items, grouped under volume headings when volumes differ."""
 
-    def link(c):
+    def link(c) -> str:
         return (
             f'<li><a href="text/chapter_{c.chapter_id:05}.xhtml">'
             f"{_escape(_chapter_title(c, language))}</a></li>"
@@ -424,7 +426,7 @@ def _toc_items(chapters, language):
 
     out, current, group = [], object(), []
 
-    def flush():
+    def flush() -> None:
         if group:
             first = group[0]
             label = first.volume_title or f"Volume {first.volume}"
@@ -442,7 +444,7 @@ def _toc_items(chapters, language):
     return "".join(out)
 
 
-def _write_nav(zf, source, chapters, has_cover):
+def _write_nav(zf, source, chapters, has_cover) -> None:
     landmarks = []
     if has_cover:
         landmarks.append('<li><a epub:type="cover" href="cover.xhtml">Cover</a></li>')
@@ -465,7 +467,7 @@ def _write_nav(zf, source, chapters, has_cover):
     zf.writestr("OEBPS/nav.xhtml", nav)
 
 
-def _build(source, chapters, volume, dest, progress=None, series=None):
+def _build(source, chapters, volume, dest, progress=None, series=None) -> None:
     image_dir = os.path.join(source.absolute_source_path, "images")
     cover_path = _absolute_cover(source)
     cover_name = None
@@ -596,7 +598,7 @@ def get_or_build_epub(source, volume=None, progress=None):
     return dest, os.path.basename(dest)
 
 
-def epub_job_key(source_id, volume=None):
+def epub_job_key(source_id, volume=None) -> str:
     """Job.query value identifying one epub build: epub:<source_id>:<volume|full>."""
     return f"epub:{source_id}:{'full' if volume is None else volume}"
 
@@ -663,7 +665,7 @@ def enqueue_epub_job(source, volume=None, user=None):
     return enqueue_job(Job.JOB_TYPE_EPUB, epub_job_key(source.id, volume), user=user)
 
 
-def run_epub_job(job_id, payload):
+def run_epub_job(job_id, payload) -> None:
     """Supervisor entry point: build the epub described by payload's job key."""
     from ..models import Job, NovelFromSource
 

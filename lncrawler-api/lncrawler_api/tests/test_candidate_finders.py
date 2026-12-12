@@ -56,23 +56,23 @@ def source_on(novel, url, site):
 
 
 class BlockedPairsTests(TestCase):
-    def test_rejected_pair_is_blocked(self):
+    def test_rejected_pair_is_blocked(self) -> None:
         row(Candidate.KIND_AUTHOR_MERGE, [1, 2], Candidate.STATUS_REJECTED)
         self.assertEqual(blocked_pairs(Candidate.KIND_AUTHOR_MERGE), {pair_key(1, 2)})
 
-    def test_undone_pair_is_blocked(self):
+    def test_undone_pair_is_blocked(self) -> None:
         row(Candidate.KIND_AUTHOR_MERGE, [1, 2], Candidate.STATUS_UNDONE)
         self.assertEqual(blocked_pairs(Candidate.KIND_AUTHOR_MERGE), {pair_key(1, 2)})
 
-    def test_pending_pair_is_not_blocked(self):
+    def test_pending_pair_is_not_blocked(self) -> None:
         row(Candidate.KIND_AUTHOR_MERGE, [1, 2], Candidate.STATUS_PENDING)
         self.assertEqual(blocked_pairs(Candidate.KIND_AUTHOR_MERGE), set())
 
-    def test_other_kinds_are_not_counted(self):
+    def test_other_kinds_are_not_counted(self) -> None:
         row(Candidate.KIND_TAG_MERGE, [1, 2], Candidate.STATUS_REJECTED)
         self.assertEqual(blocked_pairs(Candidate.KIND_AUTHOR_MERGE), set())
 
-    def test_merge_moves_the_blocked_member(self):
+    def test_merge_moves_the_blocked_member(self) -> None:
         # Author 1 was refused against 3. Then 1 was merged into 2: the block now stands on 2.
         row(Candidate.KIND_AUTHOR_MERGE, [1, 3], Candidate.STATUS_REJECTED)
         row(
@@ -83,7 +83,7 @@ class BlockedPairsTests(TestCase):
         )
         self.assertEqual(blocked_pairs(Candidate.KIND_AUTHOR_MERGE), {pair_key(2, 3)})
 
-    def test_chain_of_merges_is_followed(self):
+    def test_chain_of_merges_is_followed(self) -> None:
         # 1 -> 2 and then 2 -> 4: the block on 1 now stands on 4.
         row(Candidate.KIND_AUTHOR_MERGE, [1, 3], Candidate.STATUS_REJECTED)
         row(
@@ -100,7 +100,7 @@ class BlockedPairsTests(TestCase):
         )
         self.assertEqual(blocked_pairs(Candidate.KIND_AUTHOR_MERGE), {pair_key(3, 4)})
 
-    def test_rejected_tag_cluster_blocks_only_its_proposed_sets(self):
+    def test_rejected_tag_cluster_blocks_only_its_proposed_sets(self) -> None:
         # The reviewer saw {1, 2} proposed; 3 and 4 were in the cluster but never put together.
         row(
             Candidate.KIND_TAG_MERGE,
@@ -113,7 +113,7 @@ class BlockedPairsTests(TestCase):
         )
         self.assertEqual(blocked_pairs(Candidate.KIND_TAG_MERGE), {pair_key(1, 2)})
 
-    def test_tag_cluster_with_no_set_blocks_nothing(self):
+    def test_tag_cluster_with_no_set_blocks_nothing(self) -> None:
         row(
             Candidate.KIND_TAG_MERGE,
             [1, 2, 3],
@@ -124,7 +124,7 @@ class BlockedPairsTests(TestCase):
 
 
 class AuthorFinderTests(TestCase):
-    def test_normalized_twins_are_queued_and_not_merged(self):
+    def test_normalized_twins_are_queued_and_not_merged(self) -> None:
         first = Author.objects.create(name="Tomato Eater")
         second = Author.objects.create(name="tomato  eater")
 
@@ -136,7 +136,7 @@ class AuthorFinderTests(TestCase):
         self.assertEqual(queued.signals["rule"], "normalized")
         self.assertEqual(sorted(queued.target_ids), sorted([first.pk, second.pk]))
 
-    def test_rejected_pair_is_not_queued_again(self):
+    def test_rejected_pair_is_not_queued_again(self) -> None:
         first = Author.objects.create(name="Tomato Eater")
         second = Author.objects.create(name="tomato  eater")
         pair_row(
@@ -157,7 +157,7 @@ class AuthorFinderTests(TestCase):
 
 
 class NovelFinderTests(MergeTestCase):
-    def test_pair_sharing_a_source_url_is_queued(self):
+    def test_pair_sharing_a_source_url_is_queued(self) -> None:
         first = make_novel("First Work", "first-work")
         second = make_novel("Second Work", "second-work")
         source_on(first, "http://shared/1", "site-a")
@@ -171,7 +171,7 @@ class NovelFinderTests(MergeTestCase):
             queued.signature, sorted_pk_signature([str(first.pk), str(second.pk)])
         )
 
-    def test_pair_a_human_rejected_is_not_proposed_again(self):
+    def test_pair_a_human_rejected_is_not_proposed_again(self) -> None:
         first = make_novel("First Work", "first-work")
         second = make_novel("Second Work", "second-work")
         source_on(first, "http://shared/1", "site-a")
@@ -188,7 +188,7 @@ class NovelFinderTests(MergeTestCase):
             Candidate.objects.filter(kind=Candidate.KIND_NOVEL_MERGE).count(), 1
         )
 
-    def test_undecided_pending_row_below_the_line_is_removed(self):
+    def test_undecided_pending_row_below_the_line_is_removed(self) -> None:
         first = make_novel("Alpha Tale", "alpha-tale")
         second = make_novel("Zeta Story", "zeta-story")
         stale = pair_row(
@@ -202,7 +202,7 @@ class NovelFinderTests(MergeTestCase):
         self.assertFalse(Candidate.objects.filter(pk=stale.pk).exists())
         self.assertIn("1 stale removed", out.getvalue())
 
-    def test_claimed_row_is_left_to_the_runner(self):
+    def test_claimed_row_is_left_to_the_runner(self) -> None:
         from django.utils import timezone
 
         first = make_novel("Alpha Tale", "alpha-tale")
@@ -217,7 +217,7 @@ class NovelFinderTests(MergeTestCase):
 
         self.assertTrue(Candidate.objects.filter(pk=claimed.pk).exists())
 
-    def test_open_row_naming_a_missing_novel_is_removed(self):
+    def test_open_row_naming_a_missing_novel_is_removed(self) -> None:
         first = make_novel("Alpha Tale", "alpha-tale")
         gone = str(uuid.uuid4())
         orphan = row(Candidate.KIND_NOVEL_MERGE, [str(first.pk), gone])
@@ -230,7 +230,7 @@ class NovelFinderTests(MergeTestCase):
 
 
 class R18FinderTests(TestCase):
-    def test_queues_non_adult_tags_up_to_the_limit_once(self):
+    def test_queues_non_adult_tags_up_to_the_limit_once(self) -> None:
         for name in ("Alpha", "Beta", "Gamma"):
             Tag.objects.create(name=name)
         Tag.objects.create(name="Already Adult", is_adult=True)
@@ -247,7 +247,7 @@ class R18FinderTests(TestCase):
             sorted(c.target_names[0] for c in queued), ["Alpha", "Beta", "Gamma"]
         )
 
-    def test_a_tag_with_a_rejected_candidate_is_not_queued_again(self):
+    def test_a_tag_with_a_rejected_candidate_is_not_queued_again(self) -> None:
         tag = Tag.objects.create(name="Alpha")
         pair_row(Candidate.KIND_TAG_R18, [tag.pk], Candidate.STATUS_REJECTED)
 
@@ -259,7 +259,7 @@ class R18FinderTests(TestCase):
 
 
 class ManualMergeTests(MergeTestCase):
-    def test_manual_novel_merge_marks_the_pending_pair_applied(self):
+    def test_manual_novel_merge_marks_the_pending_pair_applied(self) -> None:
         source = make_novel("Old Name", "old-name")
         target = make_novel("New Name", "new-name")
         pending = pair_row(
@@ -285,7 +285,7 @@ class ManualMergeTests(MergeTestCase):
             Candidate.objects.filter(kind=Candidate.KIND_NOVEL_MERGE).count(), 1
         )
 
-    def test_manual_author_merge_reopens_a_rejected_pair_as_applied(self):
+    def test_manual_author_merge_reopens_a_rejected_pair_as_applied(self) -> None:
         source = Author.objects.create(name="Tomato Eater")
         target = Author.objects.create(name="Eater Tomato")
         rejected = pair_row(
@@ -304,7 +304,7 @@ class ManualMergeTests(MergeTestCase):
         self.assertEqual(rejected.undo[-1]["type"], "author_merge")
         self.assertEqual(rejected.undo[-1]["source_id"], source_pk)
 
-    def test_manual_author_merge_without_a_candidate_creates_one(self):
+    def test_manual_author_merge_without_a_candidate_creates_one(self) -> None:
         source = Author.objects.create(name="Tomato Eater")
         target = Author.objects.create(name="Eater Tomato")
 
@@ -315,7 +315,7 @@ class ManualMergeTests(MergeTestCase):
         self.assertEqual(created.decided_by, Candidate.DECIDED_HUMAN)
         self.assertEqual(len(created.undo), 1)
 
-    def test_manual_tag_merge_marks_the_pending_pair_applied(self):
+    def test_manual_tag_merge_marks_the_pending_pair_applied(self) -> None:
         source = Tag.objects.create(name="Old Tag")
         target = Tag.objects.create(name="New Tag")
         pending = pair_row(Candidate.KIND_TAG_MERGE, [source.pk, target.pk])
@@ -328,7 +328,7 @@ class ManualMergeTests(MergeTestCase):
 
 
 class AuthorBlockTests(TestCase):
-    def test_blocking_rejects_the_open_author_candidates(self):
+    def test_blocking_rejects_the_open_author_candidates(self) -> None:
         keep = Author.objects.create(name="Keep Me")
         blocked = Author.objects.create(name="Block Me")
         pending = row(Candidate.KIND_AUTHOR_MERGE, [keep.pk, blocked.pk])
@@ -346,7 +346,7 @@ class AuthorBlockTests(TestCase):
             self.assertEqual(candidate.decided_by, Candidate.DECIDED_HUMAN)
             self.assertEqual(candidate.reason, "author blocked")
 
-    def test_blocking_releases_a_claim_in_flight(self):
+    def test_blocking_releases_a_claim_in_flight(self) -> None:
         keep = Author.objects.create(name="Keep Me")
         blocked = Author.objects.create(name="Block Me")
         claimed = row(

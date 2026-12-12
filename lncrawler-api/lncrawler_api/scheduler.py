@@ -30,7 +30,7 @@ DEFAULT_TASK_MAX_RUNTIME = 2 * HOUR
 WEEKLY_TASK_MAX_RUNTIME = 6 * HOUR
 
 
-def call_command_isolated(*args):
+def call_command_isolated(*args) -> None:
     """Run a management command in a child process.
 
     Heavy batch jobs (dense similarity matrices, embedding scans) peak at
@@ -70,7 +70,7 @@ class DatabaseScheduler:
                     cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self):
+    def __init__(self) -> None:
         if not self._initialized:
             self.registered_tasks: dict[str, Callable] = {}
             # Hang guard per task: the task's own runtime budget, set by
@@ -125,7 +125,7 @@ class DatabaseScheduler:
 
         return decorator
 
-    def _release_hung_task_lock(self, late):
+    def _release_hung_task_lock(self, late) -> None:
         """Clear the running task's lock before the watchdog exits.
 
         A killed task's lock would otherwise stay taken for the 30 minutes
@@ -153,7 +153,7 @@ class DatabaseScheduler:
             updated_at=now,
         )
 
-    def _remove_orphan_tasks(self):
+    def _remove_orphan_tasks(self) -> None:
         """Delete scheduler rows whose task is no longer registered.
 
         Removing a command leaves its ScheduledTask row behind; the loop only
@@ -165,7 +165,7 @@ class DatabaseScheduler:
         if deleted:
             logger.info("Removed %s orphaned scheduled task row(s)", deleted)
 
-    def _run_task_loop(self):
+    def _run_task_loop(self) -> None:
         """Main loop that checks for and executes scheduled tasks."""
         logger.info(f"Scheduler worker {self.worker_id} started")
         self._remove_orphan_tasks()
@@ -212,7 +212,7 @@ class DatabaseScheduler:
 
         logger.info(f"Scheduler worker {self.worker_id} stopped")
 
-    def _execute_task(self, task: ScheduledTask):
+    def _execute_task(self, task: ScheduledTask) -> None:
         """Execute a specific task and handle the result."""
         task_function = self.registered_tasks.get(task.name)
 
@@ -238,7 +238,7 @@ class DatabaseScheduler:
         # reclaim it and run the same task twice concurrently.
         heartbeat_stop = threading.Event()
 
-        def _heartbeat_loop():
+        def _heartbeat_loop() -> None:
             while not heartbeat_stop.wait(300):
                 close_old_connections()
                 if not task.heartbeat():
@@ -274,7 +274,7 @@ class DatabaseScheduler:
                 "loop", watchdog.MAX_SILENCE_SECONDS, "the scheduler loop"
             )
 
-    def start(self):
+    def start(self) -> None:
         """Start the scheduler."""
         if not self.running:
             logger.info(f"Starting database scheduler (worker: {self.worker_id})...")
@@ -291,7 +291,7 @@ class DatabaseScheduler:
         else:
             logger.info("Database scheduler is already running")
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the scheduler."""
         if self.running:
             logger.info("Stopping database scheduler...")
@@ -307,7 +307,7 @@ class DatabaseScheduler:
 scheduler = DatabaseScheduler()
 
 
-def _run_job(start, done, failed, run):
+def _run_job(start, done, failed, run) -> None:
     """Log ``start``, call ``run``, then log ``done``.
 
     An exception is logged as ``failed`` (formatted with ``error``) with its
@@ -324,7 +324,7 @@ def _run_job(start, done, failed, run):
 
 # Rebuild novel recommendations weekly (heavy O(N^2)-ish sweep; weekly is plenty).
 @scheduler.register_task(interval=WEEK, name="calculate_similarities")  # 7 days
-def calculate_novel_similarities():
+def calculate_novel_similarities() -> None:
     """Run the calculate_similarities command to update novel recommendations weekly."""
     _run_job(
         "Starting weekly novel similarity calculation...",
@@ -337,7 +337,7 @@ def calculate_novel_similarities():
 # Rebuild the cross-source duplicate queue weekly, after similarities so the
 # text signal is fresh. It only queues; the LLM judge below may merge.
 @scheduler.register_task(interval=WEEK, name="find_merge_candidates")  # 7 days
-def find_merge_candidates_task():
+def find_merge_candidates_task() -> None:
     _run_job(
         "Scanning for duplicate novel candidates...",
         "Duplicate novel scan completed successfully",
@@ -350,7 +350,7 @@ def find_merge_candidates_task():
 # paced by the provider's per-minute and daily limits (llm_service.can_afford), so a
 # tick stays short. Only when an LLM is configured.
 @scheduler.register_task(interval=60, name="run_llm_queue")
-def run_llm_queue_task():
+def run_llm_queue_task() -> None:
     if not llm_service.is_configured():
         return  # zero-LLM fallback: review queues still work, nothing is sent.
     _run_job(
@@ -364,7 +364,7 @@ def run_llm_queue_task():
 # Rebuild tag merge clusters daily: embeds new tags and groups likely duplicates.
 # Unchanged groups are skipped by signature, so a re-run only adds new work.
 @scheduler.register_task(interval=DAY, name="find_tag_merge_candidates")  # daily
-def find_tag_merge_candidates_task():
+def find_tag_merge_candidates_task() -> None:
     _run_job(
         "Scanning for duplicate tag candidates...",
         "Duplicate tag scan completed successfully",
@@ -376,7 +376,7 @@ def find_tag_merge_candidates_task():
 # Find duplicate author names daily: merges normalized and mixed-script matches,
 # queues cross-source pairs for the LLM judge. Re-runs skip known pairs by signature.
 @scheduler.register_task(interval=DAY, name="find_author_candidates")  # daily
-def find_author_candidates_task():
+def find_author_candidates_task() -> None:
     _run_job(
         "Scanning for duplicate author candidates...",
         "Duplicate author scan completed successfully",
@@ -388,7 +388,7 @@ def find_author_candidates_task():
 # Queue non-adult tags for the R18 classifier daily. A tag is queued once, whatever
 # its verdict, so a run only picks up tags created since the last one.
 @scheduler.register_task(interval=DAY, name="find_r18_candidates")  # daily
-def find_r18_candidates_task():
+def find_r18_candidates_task() -> None:
     _run_job(
         "Queueing tags for the R18 classifier...",
         "R18 tag queueing completed successfully",
@@ -402,7 +402,7 @@ def find_r18_candidates_task():
 # priority (nice), a pause between sources, and an id-batched scan. It targets
 # cold novels only and is allowed to run for a long time.
 @scheduler.register_task(interval=WEEK, name="compress_low_traffic")  # 7 days
-def compress_low_traffic_novels():
+def compress_low_traffic_novels() -> None:
     """Run the compress_low_traffic_novels command to compress novels with low weekly views."""
     # Bound each run so a cold catalogue can never turn the first execution
     # into a multi-day job; leftovers are picked up on the next weekly run.
@@ -418,7 +418,7 @@ def compress_low_traffic_novels():
 # Daily granularity only matters for the rolling 7-day display; older history
 # is kept as one row per ISO week so the table doesn't grow forever.
 @scheduler.register_task(interval=WEEK, name="consolidate_source_views")  # 7 days
-def consolidate_source_views():
+def consolidate_source_views() -> None:
     """Run the consolidate_source_views command to roll old daily views into weekly buckets."""
     _run_job(
         "Starting consolidation of old daily view buckets...",
@@ -434,14 +434,14 @@ def consolidate_source_views():
 # One task, one name: this one. The destructive half is the `--apply` of `purge_library`; the
 # phases keep their own command, bounded by --limit so a 40k-novel pass spreads over many runs.
 @scheduler.register_task(interval=600, name="prune_library")
-def prune_library_task():
+def prune_library_task() -> None:
     # The permanent operator kill-switch. Off, nothing is deleted and no folder moves:
     # phases 0-2 are skipped outright and Purge v2 only writes its decision table, so the
     # owner's spot-check still has a report during a report week.
     apply = os.getenv("LNCRAWL_PRUNE_APPLY", "1").lower() not in ("0", "false", "no")
     from .services.novel_deletion import sweep_stale_quarantine
 
-    def run():
+    def run() -> None:
         if apply:
             sweep_stale_quarantine()
             call_command("prune_library", apply=True, limit=200)
@@ -458,7 +458,7 @@ def prune_library_task():
 # Trim terminal Job rows so a continuously running harvest feeder cannot grow
 # the job table without bound. Keeps jobs still referenced by queued candidates.
 @scheduler.register_task(interval=DAY, name="prune_jobs")  # daily
-def prune_jobs_task():
+def prune_jobs_task() -> None:
     _run_job(
         "Pruning old finished jobs...",
         "Old job prune completed",
@@ -468,7 +468,7 @@ def prune_jobs_task():
 
 
 @scheduler.register_task(interval=DAY, name="prune_epub_cache")  # daily
-def prune_epub_cache_task():
+def prune_epub_cache_task() -> None:
     _run_job(
         "Pruning expired EPUB cache files...",
         "EPUB cache prune completed",
@@ -487,7 +487,7 @@ def prune_epub_cache_task():
 # committed file; see the command's docstring). The 6 h budget covers a slow morning
 # over ~130 sources; a gate failure exits non-zero and fails the task.
 @scheduler.register_task(interval=HOUR, name="live_check", max_runtime=6 * HOUR)
-def live_check_task():
+def live_check_task() -> None:
     from .management.commands.live_check import (
         LIVE_CHECK_HOUR,
         default_reports_dir,
@@ -515,7 +515,7 @@ def live_check_task():
 @scheduler.register_task(
     interval=12 * HOUR, name="warm_catalogs", max_runtime=6 * HOUR
 )  # 12 hours
-def warm_catalogs_task():
+def warm_catalogs_task() -> None:
     _run_job(
         "Warming source catalog caches...",
         "Source catalog cache warm completed",
@@ -528,7 +528,7 @@ def warm_catalogs_task():
 # that autocomplete reads. Set-based UPDATEs; only rows whose values changed are written, so
 # frequent runs are cheap.
 @scheduler.register_task(interval=300, name="refresh_novel_rankings")  # 5 minutes
-def refresh_novel_rankings_task():
+def refresh_novel_rankings_task() -> None:
     from .services.novel_rankings import refresh_name_counts, refresh_novel_rankings
 
     logger.info("Refreshing novel ranking projections...")
@@ -548,7 +548,7 @@ def refresh_novel_rankings_task():
 # Make each novel's slug and folder follow its canonical source (services/novel_naming.py). At most 5
 # folder renames per run.
 @scheduler.register_task(interval=300, name="sync_novel_naming")  # 5 minutes
-def sync_novel_naming_task():
+def sync_novel_naming_task() -> None:
     from .services.novel_naming import DEFAULT_RENAME_LIMIT, sync_novel_naming
 
     _run_job(
@@ -563,7 +563,7 @@ def sync_novel_naming_task():
 # refresh the sources they change, this catches a write path that does not. Batched
 # and skip_locked, so it never waits on an import that is refreshing its own source.
 @scheduler.register_task(interval=HOUR, name="refresh_chapter_stats")  # hourly
-def refresh_chapter_stats_task():
+def refresh_chapter_stats_task() -> None:
     from .services.chapter_stats import refresh_chapter_stats
 
     logger.info("Refreshing chapter stats...")
@@ -580,7 +580,7 @@ def refresh_chapter_stats_task():
 # it changes, which it does not report), then every novel once more for convergence. A non-zero count means
 # a write path skipped its refresh.
 @scheduler.register_task(interval=HOUR, name="reconcile_novel_adult")  # hourly
-def reconcile_novel_adult_task():
+def reconcile_novel_adult_task() -> None:
     from .models.sources_models import refresh_adult, refresh_novel_adult
 
     logger.info("Reconciling adult flags...")
@@ -611,7 +611,7 @@ def reconcile_novel_adult_task():
 @scheduler.register_task(
     interval=60, name="background_runner", max_runtime=DEFAULT_TASK_MAX_RUNTIME
 )
-def background_runner_task():
+def background_runner_task() -> None:
     from .services.background_runner import run_background_runner
 
     _run_job(
@@ -622,7 +622,7 @@ def background_runner_task():
     )
 
 
-def start_scheduler():
+def start_scheduler() -> None:
     """Start the scheduler if it's not already running."""
     if not scheduler.running:
         scheduler.start()

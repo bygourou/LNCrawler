@@ -56,7 +56,7 @@ class WBNovelCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         logger.debug("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url)
 

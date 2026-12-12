@@ -134,7 +134,7 @@ class Candidate(models.Model):
             rows = rows.exclude(pk=exclude_pk)
         return rows.delete()[0]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.kind}: {' / '.join(self.target_names)} ({self.status})"
 
 
@@ -160,5 +160,5 @@ class LLMCall(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.kind} via {self.provider or '-'}: {self.tokens} tokens at {self.created_at}"

@@ -126,13 +126,13 @@ class Command(BaseCommand):
     help = "One browse scan: record newly discovered novels as harvest candidates."
     requires_system_checks = []
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument("--offset", type=int, default=0)
         parser.add_argument("--limit", type=int, default=50)
         parser.add_argument("--timeout", type=float, default=45.0)
         parser.add_argument("--workers", type=int, default=12)
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         crawlers, search_result_cls = _load_browse_crawlers()
         self.stdout.write(f"Browsing {len(crawlers)} source(s)")
 

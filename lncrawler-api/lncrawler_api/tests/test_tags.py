@@ -69,6 +69,7 @@ from ..utils.query_helpers import exclude_adult, public_novels, public_sources
 from ..utils.tag_utils import normalize_tag
 from .helpers import bare_novel, make_source
 from .llm_helpers import llm_chain
+from typing import Never
 
 
 def tag_rows():
@@ -145,7 +146,7 @@ def answer(*sets):
 class TagAutocompleteAliasTests(TestCase):
     """A merged-away tag name must still surface its canonical tag."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("it", "it")
         self.canonical = Tag.objects.create(name="Isekai")
         source = NovelFromSource.objects.create(
@@ -165,14 +166,14 @@ class TagAutocompleteAliasTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response.data
 
-    def test_alias_query_returns_canonical_tag(self):
+    def test_alias_query_returns_canonical_tag(self) -> None:
         suggestions = self._suggest("isekai")
         self.assertEqual(len(suggestions), 1)
         self.assertEqual(suggestions[0]["name"], "Isekai")
         self.assertEqual(suggestions[0]["alias"], "isekai")
         self.assertEqual(suggestions[0]["count"], 1)
 
-    def test_canonical_and_alias_merge_into_one_entry(self):
+    def test_canonical_and_alias_merge_into_one_entry(self) -> None:
         # "Isekai" (canonical) and "isekai" (alias) both match case-insensitively.
         self.assertEqual(len(self._suggest("sekai")), 1)
 
@@ -180,7 +181,7 @@ class TagAutocompleteAliasTests(TestCase):
 class TagAutocompleteCountTests(TestCase):
     """Autocomplete reads the stored Tag.novel_count: most used first, then by name."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         external = ExternalSource.objects.create(source_name="tag-count-site")
         self.isekai = Tag.objects.create(name="Isekai")
         self.harem = Tag.objects.create(name="Isekai Harem")
@@ -204,7 +205,7 @@ class TagAutocompleteCountTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response.data
 
-    def test_alias_ties_break_on_the_canonical_name(self):
+    def test_alias_ties_break_on_the_canonical_name(self) -> None:
         # Equal counts: the limit keeps the canonical name first in order, whatever the alias names.
         alpha = Tag.objects.create(name="Alpha")
         beta = Tag.objects.create(name="Beta")
@@ -212,31 +213,31 @@ class TagAutocompleteCountTests(TestCase):
         TagAlias.objects.create(name="xa", tag=beta)
         self.assertEqual([s["name"] for s in self._suggest("x", limit=1)], ["Alpha"])
 
-    def test_orders_by_stored_count_then_name(self):
+    def test_orders_by_stored_count_then_name(self) -> None:
         suggestions = self._suggest("isekai")
         self.assertEqual(
             [(s["name"], s["count"]) for s in suggestions],
             [("Isekai", 3), ("Isekai Harem", 1), ("Isekai Romance", 1)],
         )
 
-    def test_alias_only_match_reports_the_canonical_stored_count(self):
+    def test_alias_only_match_reports_the_canonical_stored_count(self) -> None:
         self.assertEqual(
             self._suggest("lite"),
             [{"name": "Isekai Harem", "count": 1, "alias": "isekai lite"}],
         )
 
-    def test_reads_the_stored_count_not_a_live_join(self):
+    def test_reads_the_stored_count_not_a_live_join(self) -> None:
         Tag.objects.filter(pk=self.isekai.pk).update(novel_count=42)
 
         self.assertEqual(self._suggest("isekai")[0]["count"], 42)
 
-    def test_limit_applies_to_the_stored_order(self):
+    def test_limit_applies_to_the_stored_order(self) -> None:
         suggestions = self._suggest("isekai", limit="2")
         self.assertEqual([s["name"] for s in suggestions], ["Isekai", "Isekai Harem"])
 
 
 class NormalizeTagTests(SimpleTestCase):
-    def test_case_accents_plurals_and_punctuation_fold_together(self):
+    def test_case_accents_plurals_and_punctuation_fold_together(self) -> None:
         self.assertEqual(normalize_tag("Isekai"), normalize_tag("isekai"))
         self.assertEqual(normalize_tag("Isekai"), normalize_tag("ISEKAI"))
         self.assertEqual(normalize_tag("Réincarnation"), normalize_tag("reincarnation"))
@@ -244,43 +245,43 @@ class NormalizeTagTests(SimpleTestCase):
         self.assertEqual(normalize_tag("Sci-Fi"), normalize_tag("sci fi"))
         self.assertEqual(normalize_tag("Abilities"), normalize_tag("ability"))
 
-    def test_distinct_concepts_stay_apart(self):
+    def test_distinct_concepts_stay_apart(self) -> None:
         self.assertNotEqual(normalize_tag("Male Lead"), normalize_tag("Female Lead"))
         self.assertNotEqual(normalize_tag("Manhua"), normalize_tag("Manhwa"))
         self.assertNotEqual(normalize_tag("Eastern"), normalize_tag("Western"))
 
-    def test_punctuation_only_name_keeps_a_key(self):
+    def test_punctuation_only_name_keeps_a_key(self) -> None:
         self.assertEqual(normalize_tag("!!!"), "!!!")
 
-    def test_key_is_truncated_to_column_width(self):
+    def test_key_is_truncated_to_column_width(self) -> None:
         self.assertEqual(len(normalize_tag("x" * 250)), 100)
 
 
 class TagResolveTests(TestCase):
-    def test_save_sets_normalized_key(self):
+    def test_save_sets_normalized_key(self) -> None:
         tag = Tag.objects.create(name="Réincarnation")
         self.assertEqual(tag.normalized, "reincarnation")
 
-    def test_resolve_folds_case_and_plural_onto_existing_tag(self):
+    def test_resolve_folds_case_and_plural_onto_existing_tag(self) -> None:
         action = Tag.objects.create(name="Action")
         self.assertEqual(Tag.resolve("action"), action)
         self.assertEqual(Tag.resolve("ACTIONS"), action)
         self.assertEqual(Tag.objects.count(), 1)
 
-    def test_resolve_creates_each_tag_once(self):
+    def test_resolve_creates_each_tag_once(self) -> None:
         first = Tag.resolve("  New Tag  ")
         second = Tag.resolve("new tags")
         self.assertEqual(first, second)
         self.assertEqual(first.name, "New Tag")
         self.assertEqual(Tag.objects.count(), 1)
 
-    def test_resolve_follows_alias(self):
+    def test_resolve_follows_alias(self) -> None:
         canonical = Tag.objects.create(name="Isekai")
         TagAlias.objects.create(name="Another World", tag=canonical)
         self.assertEqual(Tag.resolve("another world"), canonical)
         self.assertEqual(Tag.objects.count(), 1)
 
-    def test_resolve_falls_back_to_alias_after_insert_race(self):
+    def test_resolve_falls_back_to_alias_after_insert_race(self) -> None:
         canonical = Tag.objects.create(name="Isekai")
         with (
             mock.patch.object(Tag, "find", side_effect=[None, canonical]),
@@ -290,7 +291,7 @@ class TagResolveTests(TestCase):
         ):
             self.assertEqual(Tag.resolve("Another World"), canonical)
 
-    def test_resolve_reraises_when_nothing_matches_after_race(self):
+    def test_resolve_reraises_when_nothing_matches_after_race(self) -> None:
         with (
             mock.patch.object(Tag, "find", side_effect=[None, None]),
             mock.patch.object(
@@ -300,11 +301,11 @@ class TagResolveTests(TestCase):
         ):
             Tag.resolve("Nothing")
 
-    def test_find_never_creates(self):
+    def test_find_never_creates(self) -> None:
         self.assertIsNone(Tag.find("Nothing Here"))
         self.assertEqual(Tag.objects.count(), 0)
 
-    def test_resolve_truncates_overlong_name(self):
+    def test_resolve_truncates_overlong_name(self) -> None:
         tag = Tag.resolve("x" * 250)
 
         self.assertEqual(len(tag.name), 100)
@@ -312,7 +313,7 @@ class TagResolveTests(TestCase):
 
 
 class TagMergeUndoTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("n", "n")
         self.external = ExternalSource.objects.create(source_name="s")
         self.s1 = self._source("http://s/1")
@@ -330,7 +331,7 @@ class TagMergeUndoTests(TestCase):
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
 
-    def test_merge_records_an_applied_candidate_with_its_undo_entry(self):
+    def test_merge_records_an_applied_candidate_with_its_undo_entry(self) -> None:
         merge_tags(self.source, self.target)
 
         candidate = tag_rows().get()
@@ -347,7 +348,7 @@ class TagMergeUndoTests(TestCase):
         self.assertEqual(len(entry["moved_alias_ids"]), 1)
         self.assertEqual(set(self.target.novels.all()), {self.s1, self.s2, self.s3})
 
-    def test_undo_restores_links_and_aliases(self):
+    def test_undo_restores_links_and_aliases(self) -> None:
         merge_tags(self.source, self.target)
         candidate = tag_rows().get()
 
@@ -364,7 +365,7 @@ class TagMergeUndoTests(TestCase):
         with self.assertRaises(CandidateError):
             undo_candidate(candidate)
 
-    def test_rename_is_undone_through_the_candidate_that_holds_it(self):
+    def test_rename_is_undone_through_the_candidate_that_holds_it(self) -> None:
         # A rename the LLM proposed as a set's canonical name, held by that set's candidate.
         entry = merge_service.apply_rename(self.source, "Isekai World")
         self.assertEqual(TagAlias.objects.get(name="Another World").tag, self.source)
@@ -378,7 +379,7 @@ class TagMergeUndoTests(TestCase):
         self.assertEqual(self.source.name, "Another World")
         self.assertFalse(TagAlias.objects.filter(name="Another World").exists())
 
-    def test_admin_rename_records_a_candidate_that_undoes_it(self):
+    def test_admin_rename_records_a_candidate_that_undoes_it(self) -> None:
         rename_tag(self.source, "Isekai World")
 
         candidate = tag_rows().get()
@@ -390,11 +391,11 @@ class TagMergeUndoTests(TestCase):
         self.source.refresh_from_db()
         self.assertEqual(self.source.name, "Another World")
 
-    def test_rename_to_the_same_name_records_nothing(self):
+    def test_rename_to_the_same_name_records_nothing(self) -> None:
         rename_tag(self.source, "Another World")
         self.assertFalse(tag_rows().exists())
 
-    def test_undo_refuses_an_entry_marked_not_undoable(self):
+    def test_undo_refuses_an_entry_marked_not_undoable(self) -> None:
         candidate = tag_candidate(
             self.source,
             status=Candidate.STATUS_APPLIED,
@@ -405,13 +406,13 @@ class TagMergeUndoTests(TestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
 
-    def test_rename_onto_existing_key_is_refused(self):
+    def test_rename_onto_existing_key_is_refused(self) -> None:
         with self.assertRaises(MergeError):
             rename_tag(self.source, "ISEKAI")
 
 
 class TagAdultPropagationTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("n", "n")
         self.external = ExternalSource.objects.create(source_name="s")
 
@@ -424,14 +425,14 @@ class TagAdultPropagationTests(TestCase):
             **kwargs,
         )
 
-    def test_import_with_r18_tag_flags_source(self):
+    def test_import_with_r18_tag_flags_source(self) -> None:
         Tag.objects.create(name="Harem", is_adult=True)
         source = self._source("http://s/1")
         _set_source_tags(source, ["Harem"])
         source.refresh_from_db()
         self.assertTrue(source.is_adult)
 
-    def test_source_detail_lists_its_r18_tags(self):
+    def test_source_detail_lists_its_r18_tags(self) -> None:
         from ..serializers import NovelSourceSerializer
 
         Tag.objects.create(name="Harem", is_adult=True)
@@ -441,14 +442,14 @@ class TagAdultPropagationTests(TestCase):
         data = NovelSourceSerializer(source, profile="detail").data
         self.assertEqual(data["adult_tags"], ["Harem"])
 
-    def test_import_with_plain_tags_leaves_source_alone(self):
+    def test_import_with_plain_tags_leaves_source_alone(self) -> None:
         Tag.objects.create(name="Isekai")
         source = self._source("http://s/2")
         _set_source_tags(source, ["Isekai"])
         source.refresh_from_db()
         self.assertFalse(source.is_adult)
 
-    def test_unflagging_a_tag_clears_only_the_sources_it_made_adult(self):
+    def test_unflagging_a_tag_clears_only_the_sources_it_made_adult(self) -> None:
         tag = Tag.objects.create(name="Adult", is_adult=True)
         other_r18 = Tag.objects.create(name="Smut", is_adult=True)
         only_tag = self._source("http://s/7")
@@ -467,7 +468,7 @@ class TagAdultPropagationTests(TestCase):
         self.assertTrue(own_flag.is_adult)
         self.assertTrue(two_tags.is_adult)
 
-    def test_r18_tag_flip_flags_the_novel_of_its_sources(self):
+    def test_r18_tag_flip_flags_the_novel_of_its_sources(self) -> None:
         tag = Tag.objects.create(name="Harem")
         source = self._source("http://s/20")
         _set_source_tags(source, ["Harem"])
@@ -476,7 +477,7 @@ class TagAdultPropagationTests(TestCase):
         self.assertEqual(refresh_adult_for_tags([tag.pk]), (1, 0))
         self.assertTrue(Novel.objects.get(pk=self.novel.pk).is_adult)
 
-    def test_merge_into_r18_tag_flags_moved_sources(self):
+    def test_merge_into_r18_tag_flags_moved_sources(self) -> None:
         target = Tag.objects.create(name="Harem", is_adult=True)
         other = Tag.objects.create(name="Reverse Harem")
         source = self._source("http://s/5")
@@ -485,7 +486,7 @@ class TagAdultPropagationTests(TestCase):
         source.refresh_from_db()
         self.assertTrue(source.is_adult)
 
-    def test_undoing_a_merge_restores_r18_flags_and_sources(self):
+    def test_undoing_a_merge_restores_r18_flags_and_sources(self) -> None:
         smut = Tag.objects.create(name="Smut", is_adult=True)
         erotica = Tag.objects.create(name="Erotica")
         moved = self._source("http://s/13")
@@ -505,7 +506,7 @@ class TagAdultPropagationTests(TestCase):
         self.assertTrue(moved.is_adult)
         self.assertFalse(plain.is_adult)
 
-    def test_merging_r18_tag_keeps_flag_on_target(self):
+    def test_merging_r18_tag_keeps_flag_on_target(self) -> None:
         target = Tag.objects.create(name="Romance")
         adult = Tag.objects.create(name="Adult Content", is_adult=True)
         merge_tags(adult, target)
@@ -527,7 +528,7 @@ class NovelMajorityAdultTests(TestCase):
             )
         return novel
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.one_of_one = self._novel("one-of-one", [True])
         self.one_of_two = self._novel("one-of-two", [True, False])
         self.two_of_three = self._novel("two-of-three", [True, True, False])
@@ -537,7 +538,7 @@ class NovelMajorityAdultTests(TestCase):
     def _adult_ids(self):
         return set(Novel.objects.filter(is_adult=True).values_list("pk", flat=True))
 
-    def test_refresh_writes_only_the_novels_that_change(self):
+    def test_refresh_writes_only_the_novels_that_change(self) -> None:
         self.assertEqual(refresh_novel_adult(), 0)
         NovelFromSource.objects.filter(novel=self.one_of_two).update(is_adult=True)
         self.assertEqual(refresh_novel_adult([self.one_of_two.pk]), 1)
@@ -552,24 +553,24 @@ class NovelMajorityAdultTests(TestCase):
         )
         return set(public.values_list("pk", flat=True))
 
-    def test_one_of_one_is_adult(self):
+    def test_one_of_one_is_adult(self) -> None:
         self.assertIn(self.one_of_one.pk, self._adult_ids())
         self.assertNotIn(self.one_of_one.pk, self._visible_ids())
 
-    def test_one_of_two_is_not_adult(self):
+    def test_one_of_two_is_not_adult(self) -> None:
         self.assertNotIn(self.one_of_two.pk, self._adult_ids())
         self.assertIn(self.one_of_two.pk, self._visible_ids())
 
-    def test_two_of_three_is_adult(self):
+    def test_two_of_three_is_adult(self) -> None:
         self.assertIn(self.two_of_three.pk, self._adult_ids())
         self.assertNotIn(self.two_of_three.pk, self._visible_ids())
 
-    def test_public_sources_follow_the_novel_rule(self):
+    def test_public_sources_follow_the_novel_rule(self) -> None:
         visible = public_sources(NovelFromSource.objects.all())
         novel_ids = set(visible.values_list("novel_id", flat=True))
         self.assertEqual(novel_ids, {self.one_of_two.pk, self.clean.pk})
 
-    def test_novel_serializer_reports_the_same_rule(self):
+    def test_novel_serializer_reports_the_same_rule(self) -> None:
         from ..serializers import NovelSerializer
         from ..utils.query_helpers import novel_queryset
 
@@ -597,7 +598,7 @@ class NovelMajorityAdultTests(TestCase):
 class NovelAdultFollowsSourceTests(TestCase):
     """Each write that changes a source's flag, novel or existence refreshes the novels it concerns."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.old = bare_novel("old", "old")
         self.new = bare_novel("new", "new")
         self.external = ExternalSource.objects.create(source_name="s")
@@ -613,7 +614,7 @@ class NovelAdultFollowsSourceTests(TestCase):
     def _is_adult(self, novel):
         return Novel.objects.get(pk=novel.pk).is_adult
 
-    def test_moving_a_source_refreshes_both_novels(self):
+    def test_moving_a_source_refreshes_both_novels(self) -> None:
         output = tempfile.mkdtemp(prefix="lncrawl-tags-")
         self.addCleanup(shutil.rmtree, output, True)
         override = override_settings(LNCRAWL_OUTPUT_PATH=output)
@@ -635,7 +636,7 @@ class NovelAdultFollowsSourceTests(TestCase):
         self.assertFalse(self._is_adult(self.old))
         self.assertTrue(self._is_adult(self.new))
 
-    def test_admin_save_of_adult_from_source_flips_the_novel(self):
+    def test_admin_save_of_adult_from_source_flips_the_novel(self) -> None:
         source = self._source(self.old, "http://old/1")
         refresh_novel_adult()
         self.assertFalse(self._is_adult(self.old))
@@ -645,7 +646,7 @@ class NovelAdultFollowsSourceTests(TestCase):
 
         self.assertTrue(self._is_adult(self.old))
 
-    def test_admin_save_moving_a_source_refreshes_both_novels(self):
+    def test_admin_save_moving_a_source_refreshes_both_novels(self) -> None:
         source = self._source(self.old, "http://old/1", adult_from_source=True)
         refresh_adult()
         self.assertTrue(self._is_adult(self.old))
@@ -656,7 +657,9 @@ class NovelAdultFollowsSourceTests(TestCase):
         self.assertFalse(self._is_adult(self.old))
         self.assertTrue(self._is_adult(self.new))
 
-    def test_deleting_the_plain_source_of_a_half_adult_novel_makes_it_adult(self):
+    def test_deleting_the_plain_source_of_a_half_adult_novel_makes_it_adult(
+        self,
+    ) -> None:
         self._source(self.old, "http://old/1", is_adult=True)
         plain = self._source(self.old, "http://old/2")
         refresh_novel_adult()
@@ -666,7 +669,7 @@ class NovelAdultFollowsSourceTests(TestCase):
 
         self.assertTrue(self._is_adult(self.old))
 
-    def test_bulk_delete_refreshes_the_novel_of_the_deleted_sources(self):
+    def test_bulk_delete_refreshes_the_novel_of_the_deleted_sources(self) -> None:
         self._source(self.old, "http://old/1", is_adult=True)
         plain = self._source(self.old, "http://old/2")
         refresh_novel_adult()
@@ -677,7 +680,7 @@ class NovelAdultFollowsSourceTests(TestCase):
 
         self.assertTrue(self._is_adult(self.old))
 
-    def test_deleting_an_r18_tag_in_admin_un_adults_its_source_and_novel(self):
+    def test_deleting_an_r18_tag_in_admin_un_adults_its_source_and_novel(self) -> None:
         tag = Tag.objects.create(name="Harem", is_adult=True)
         source = self._source(self.old, "http://old/1")
         _set_source_tags(source, ["Harem"])
@@ -690,7 +693,9 @@ class NovelAdultFollowsSourceTests(TestCase):
         self.assertFalse(self._is_adult(self.old))
         self.assertFalse(Tag.objects.filter(pk=tag.pk).exists())
 
-    def test_deleting_an_external_source_refreshes_the_novels_of_its_sources(self):
+    def test_deleting_an_external_source_refreshes_the_novels_of_its_sources(
+        self,
+    ) -> None:
         site = ExternalSource.objects.create(source_name="gone-site")
         make_source(self.old, external=site, source_url="http://gone/1", is_adult=True)
         # Sources left behind keep the novel alive (a novel left without sources is deleted):
@@ -713,7 +718,7 @@ class NovelAdultFollowsSourceTests(TestCase):
 
         self.assertFalse(self._is_adult(self.old))
 
-    def test_novel_admin_save_does_not_overwrite_a_refreshed_flag(self):
+    def test_novel_admin_save_does_not_overwrite_a_refreshed_flag(self) -> None:
         self._source(self.old, "http://old/1", adult_from_source=True)
         stale = Novel.objects.get(pk=self.old.pk)
         refresh_adult()
@@ -726,7 +731,7 @@ class NovelAdultFollowsSourceTests(TestCase):
 
         self.assertTrue(self._is_adult(self.old))
 
-    def test_hourly_reconcile_repairs_a_corrupted_source_flag(self):
+    def test_hourly_reconcile_repairs_a_corrupted_source_flag(self) -> None:
         from ..scheduler import reconcile_novel_adult_task
 
         source = self._source(self.old, "http://old/1")
@@ -740,7 +745,7 @@ class NovelAdultFollowsSourceTests(TestCase):
         self.assertFalse(source.is_adult)
         self.assertFalse(self._is_adult(self.old))
 
-    def test_hourly_reconcile_corrects_a_corrupted_flag(self):
+    def test_hourly_reconcile_corrects_a_corrupted_flag(self) -> None:
         from ..scheduler import reconcile_novel_adult_task
 
         self._source(self.old, "http://old/1")
@@ -754,7 +759,7 @@ class NovelAdultFollowsSourceTests(TestCase):
 
 
 class BuildClustersTests(SimpleTestCase):
-    def test_respects_max_size(self):
+    def test_respects_max_size(self) -> None:
         edges = {
             (1, 2): {"embed": 0.9},
             (2, 3): {"embed": 0.9},
@@ -763,23 +768,23 @@ class BuildClustersTests(SimpleTestCase):
         clusters = tms.build_clusters(edges, max_size=2)
         self.assertEqual([ids for ids, _ in clusters], [[1, 2], [3, 4]])
 
-    def test_drops_blocked_pairs_before_clustering(self):
+    def test_drops_blocked_pairs_before_clustering(self) -> None:
         edges = {(1, 2): {"embed": 0.95}, (2, 3): {"trgm": 0.7}}
         clusters = tms.build_clusters(edges, max_size=12, blocked=[pair_key(2, 1)])
         self.assertEqual(clusters, [([2, 3], {"2-3": {"trgm": 0.7}})])
 
-    def test_no_edges_no_clusters(self):
+    def test_no_edges_no_clusters(self) -> None:
         self.assertEqual(tms.build_clusters({}, max_size=12), [])
 
 
 class EdgeSignalTests(SimpleTestCase):
-    def test_embedding_neighbours_above_floor(self):
+    def test_embedding_neighbours_above_floor(self) -> None:
         matrix = np.array([[1.0, 0.0], [0.99, 0.1], [0.0, 1.0]], dtype=np.float32)
         edges = tms.embedding_edges([1, 2, 3], matrix, top_k=2, min_cos=0.9)
         self.assertEqual(set(edges), {(1, 2)})
         self.assertGreater(edges[(1, 2)], 0.9)
 
-    def test_cooccurrence_needs_different_sources_of_the_same_novels(self):
+    def test_cooccurrence_needs_different_sources_of_the_same_novels(self) -> None:
         rows = [
             # Tags 10 and 11 sit on different sources of the same two novels.
             (1, 10, 100),
@@ -798,7 +803,7 @@ class EdgeSignalTests(SimpleTestCase):
 
 
 class JudgeTagMergeTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("n", "n")
         self.external = ExternalSource.objects.create(source_name="s")
         self.isekai = Tag.objects.create(name="Isekai")
@@ -813,7 +818,7 @@ class JudgeTagMergeTests(TestCase):
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
 
-    def test_valid_answer_merges_into_existing_canonical_tag(self):
+    def test_valid_answer_merges_into_existing_canonical_tag(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         chat = run_judge(
             answer({"members": ["t1", "t2"], "canonical": "Isekai", "confidence": 0.95})
@@ -828,7 +833,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertEqual(chat.call_count, 2)
         self.assertIn("(2 novels)", chat.call_args_list[0][0][0][-1]["content"])
 
-    def test_canonical_name_renames_most_used_member(self):
+    def test_canonical_name_renames_most_used_member(self) -> None:
         otherworld = Tag.objects.create(name="Otherworld")
         tale = Tag.objects.create(name="Other World Tale")
         self._source("http://s/3").tags.add(otherworld)
@@ -856,7 +861,7 @@ class JudgeTagMergeTests(TestCase):
             {entry["type"] for entry in candidate.undo}, {"tag_merge", "tag_rename"}
         )
 
-    def test_low_confidence_goes_to_review_without_changes(self):
+    def test_low_confidence_goes_to_review_without_changes(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         run_judge(
             answer({"members": ["t1", "t2"], "canonical": "Isekai", "confidence": 0.7})
@@ -868,7 +873,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
         self.assertEqual(candidate.undo, [])
 
-    def test_sets_below_the_confidence_floor_are_rejected_without_retry(self):
+    def test_sets_below_the_confidence_floor_are_rejected_without_retry(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         chat = run_judge(
             answer({"members": ["t1", "t2"], "canonical": "Isekai", "confidence": 0.4})
@@ -881,7 +886,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertEqual(chat.call_count, 1)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_set_exactly_at_the_confidence_floor_is_kept(self):
+    def test_set_exactly_at_the_confidence_floor_is_kept(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         with override_settings(TAG_MERGE_MIN_CONFIDENCE=0.5):
             run_judge(
@@ -895,7 +900,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertIn("low confidence", candidate.reason)
         self.assertEqual(len(candidate.verdict["sets"]), 1)
 
-    def test_set_just_below_the_confidence_floor_is_dropped(self):
+    def test_set_just_below_the_confidence_floor_is_dropped(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         with override_settings(TAG_MERGE_MIN_CONFIDENCE=0.5):
             run_judge(
@@ -910,7 +915,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertEqual(candidate.attempts, 0)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_set_without_a_confidence_is_retried_not_rejected(self):
+    def test_set_without_a_confidence_is_retried_not_rejected(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         chat = run_judge(answer({"members": ["t1", "t2"], "canonical": "Isekai"}))
 
@@ -921,7 +926,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertIn("no usable confidence", candidate.reason)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_verdict_keeps_the_glosses_of_the_reply(self):
+    def test_verdict_keeps_the_glosses_of_the_reply(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         run_judge(
             {
@@ -944,7 +949,7 @@ class JudgeTagMergeTests(TestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.verdict["glosses"], "t2=reincarnation")
 
-    def test_verifier_removes_a_member_and_the_rest_of_the_set_applies(self):
+    def test_verifier_removes_a_member_and_the_rest_of_the_set_applies(self) -> None:
         third = Tag.objects.create(name="Third Tag")
         candidate = tag_candidate(self.isekai, self.another, third)
         chat = run_judge(
@@ -967,7 +972,7 @@ class JudgeTagMergeTests(TestCase):
             candidate.verdict["sets"][0]["members"], [self.isekai.pk, self.another.pk]
         )
 
-    def test_verifier_drops_a_set_below_two_members_and_applies_the_rest(self):
+    def test_verifier_drops_a_set_below_two_members_and_applies_the_rest(self) -> None:
         third, fourth = make_tags("Third Tag", "Fourth Tag")
         candidate = tag_candidate(self.isekai, self.another, third, fourth)
         run_judge(
@@ -990,7 +995,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertTrue(Tag.objects.filter(pk=fourth.pk).exists())
         self.assertFalse(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_verifier_removing_every_set_rejects_the_candidate(self):
+    def test_verifier_removing_every_set_rejects_the_candidate(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         chat = run_judge(
             answer(
@@ -1005,7 +1010,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertEqual(chat.call_count, 2)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_unparseable_verification_is_retried_not_settled(self):
+    def test_unparseable_verification_is_retried_not_settled(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         run_judge(
             answer(
@@ -1020,7 +1025,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertIn("no JSON object", candidate.reason)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_verification_maps_sets_across_the_chunk_boundary(self):
+    def test_verification_maps_sets_across_the_chunk_boundary(self) -> None:
         # 41 proposed sets with verify_sets=40: set s41 is checked by the second call.
         tags = make_tags(*(f"Concept Tag {number}" for number in range(1, 84)))
         candidate = tag_candidate(*tags)
@@ -1060,7 +1065,7 @@ class JudgeTagMergeTests(TestCase):
             candidate.verdict["sets"][40]["members"], [tags[80].pk, tags[81].pk]
         )
 
-    def test_prompts_carry_the_stricter_rules(self):
+    def test_prompts_carry_the_stricter_rules(self) -> None:
         self.assertEqual(llm_tasks.REGISTRY["tag_merge"].prompt_version, "3")
         for phrase in (
             "Police / Detectives",
@@ -1071,7 +1076,7 @@ class JudgeTagMergeTests(TestCase):
             self.assertIn(phrase, tms.SYSTEM_PROMPT)
         self.assertIn("You may only remove members", tms.VERIFY_PROMPT)
 
-    def test_widely_used_tags_go_to_review(self):
+    def test_widely_used_tags_go_to_review(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         self._source("http://s/3").tags.add(self.another)
         with override_settings(TAG_BIG_TAG_USAGE=1):
@@ -1086,7 +1091,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertIn("widely used", candidate.reason)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_pair_marked_not_mergeable_goes_to_review(self):
+    def test_pair_marked_not_mergeable_goes_to_review(self) -> None:
         # A rejected pair blocks that pair inside any larger candidate that holds it.
         third = Tag.objects.create(name="Third Tag")
         tag_candidate(self.isekai, self.another, status=Candidate.STATUS_REJECTED)
@@ -1101,7 +1106,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertIn("not mergeable", candidate.reason)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_garbage_labels_are_dropped(self):
+    def test_garbage_labels_are_dropped(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         run_judge(
             answer(
@@ -1123,7 +1128,7 @@ class JudgeTagMergeTests(TestCase):
             candidate.verdict["sets"][0]["members"], [self.isekai.pk, self.another.pk]
         )
 
-    def test_sets_with_only_unknown_labels_are_retried_not_rejected(self):
+    def test_sets_with_only_unknown_labels_are_retried_not_rejected(self) -> None:
         # "T1" is not a label the prompt sent: the answer is unusable, not a "no".
         candidate = tag_candidate(self.isekai, self.another)
         run_judge(
@@ -1135,7 +1140,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertEqual(candidate.attempts, 1)
         self.assertTrue(Tag.objects.filter(pk=self.another.pk).exists())
 
-    def test_unparseable_answer_is_retried_with_backoff(self):
+    def test_unparseable_answer_is_retried_with_backoff(self) -> None:
         candidate = tag_candidate(self.isekai, self.another)
         run_judge("no json")
 
@@ -1145,7 +1150,7 @@ class JudgeTagMergeTests(TestCase):
         self.assertIsNotNone(candidate.not_before)
         self.assertIn("no JSON object", candidate.reason)
 
-    def test_reviewer_applies_a_review_candidate(self):
+    def test_reviewer_applies_a_review_candidate(self) -> None:
         candidate = tag_candidate(
             self.isekai,
             self.another,
@@ -1172,7 +1177,7 @@ class JudgeTagMergeTests(TestCase):
 
 
 class FindTagMergeCandidatesTests(TestCase):
-    def test_cooccurring_tags_become_one_pending_candidate_once(self):
+    def test_cooccurring_tags_become_one_pending_candidate_once(self) -> None:
         novel_a = bare_novel("a", "a")
         novel_b = bare_novel("b", "b")
         external = ExternalSource.objects.create(source_name="s")
@@ -1198,7 +1203,7 @@ class FindTagMergeCandidatesTests(TestCase):
 
 class EmbeddingRequestTests(SimpleTestCase):
     class _Session:
-        def __init__(self):
+        def __init__(self) -> None:
             self.calls = []
 
         def post(self, url, **kwargs):
@@ -1208,7 +1213,7 @@ class EmbeddingRequestTests(SimpleTestCase):
                 {"data": [{"index": i, "embedding": [1.0, 0.0]} for i in range(count)]}
             )
 
-    def test_default_provider_is_jina_with_text_matching_task(self):
+    def test_default_provider_is_jina_with_text_matching_task(self) -> None:
         self.assertEqual(settings.EMBED_PROVIDER, "jina")
         self.assertEqual(settings.EMBED_MODEL, "jina-embeddings-v5-omni-small")
         session = self._Session()
@@ -1219,7 +1224,7 @@ class EmbeddingRequestTests(SimpleTestCase):
         self.assertEqual(url, embedding_service.PROVIDER_URLS["jina"])
         self.assertEqual(kwargs["json"]["task"], "text-matching")
 
-    def test_other_providers_send_no_task_field(self):
+    def test_other_providers_send_no_task_field(self) -> None:
         session = self._Session()
         with override_settings(EMBED_API_KEY="k", EMBED_PROVIDER="voyage"):
             embedding_service.embed(["isekai"], session=session)
@@ -1233,7 +1238,7 @@ class _FakeResponse:
     headers = {}
     text = ""
 
-    def __init__(self, payload):
+    def __init__(self, payload) -> None:
         self._payload = payload
 
     def json(self):
@@ -1243,7 +1248,7 @@ class _FakeResponse:
 class SafeguardSurvivorTests(TestCase):
     """A set whose canonical name resolves outside the group is held for a human."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("sg", "sg")
         self.external = ExternalSource.objects.create(source_name="sg")
         self.isekai = Tag.objects.create(name="Isekai")
@@ -1270,7 +1275,7 @@ class SafeguardSurvivorTests(TestCase):
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
 
-    def test_merge_into_outside_tag_goes_to_review(self):
+    def test_merge_into_outside_tag_goes_to_review(self) -> None:
         status = llm_tasks.settle(
             llm_tasks.REGISTRY["tag_merge"], self.candidate, self.judgement
         )
@@ -1280,7 +1285,7 @@ class SafeguardSurvivorTests(TestCase):
         self.assertIn("outside the group", self.candidate.reason)
         self.assertTrue(Tag.objects.filter(pk=self.isekai.pk).exists())
 
-    def test_reviewer_applies_a_merge_into_outside_tag(self):
+    def test_reviewer_applies_a_merge_into_outside_tag(self) -> None:
         # The reviewer is the safeguard: their apply does not run the safeguards again.
         llm_tasks.settle(
             llm_tasks.REGISTRY["tag_merge"], self.candidate, self.judgement
@@ -1297,7 +1302,7 @@ class SafeguardSurvivorTests(TestCase):
         )
         self.assertTrue(Tag.objects.filter(pk=self.outside.pk).exists())
 
-    def test_llm_apply_still_runs_the_safeguards(self):
+    def test_llm_apply_still_runs_the_safeguards(self) -> None:
         self.candidate.verdict = self.judgement
         with self.assertRaises(tms.NeedsReview):
             llm_tasks.REGISTRY["tag_merge"].apply_change(self.candidate, self.judgement)
@@ -1305,14 +1310,14 @@ class SafeguardSurvivorTests(TestCase):
 
 
 class RenameAliasClashTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("rc", "rc")
         self.external = ExternalSource.objects.create(source_name="rc")
         self.isekai = Tag.objects.create(name="Isekai")
         self.other = Tag.objects.create(name="Other Tag")
         TagAlias.objects.create(name="Realm", tag=self.isekai)
 
-    def test_rename_onto_alias_of_another_tag_is_refused(self):
+    def test_rename_onto_alias_of_another_tag_is_refused(self) -> None:
         with self.assertRaises(MergeError):
             rename_tag(self.other, "realm")
         self.other.refresh_from_db()
@@ -1322,7 +1327,7 @@ class RenameAliasClashTests(TestCase):
 class ChainedUndoTests(TestCase):
     """A merge whose target was later merged away is undone only after the later merge."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("ch", "ch")
         self.external = ExternalSource.objects.create(source_name="ch")
         self.s1 = self._source("http://ch/1")
@@ -1346,11 +1351,11 @@ class ChainedUndoTests(TestCase):
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
 
-    def test_older_merge_is_refused_while_the_later_one_stands(self):
+    def test_older_merge_is_refused_while_the_later_one_stands(self) -> None:
         with self.assertRaisesRegex(MergeError, "merged away"):
             undo_candidate(self.first)
 
-    def test_undoing_the_chain_newest_first_restores_every_tag(self):
+    def test_undoing_the_chain_newest_first_restores_every_tag(self) -> None:
         undo_candidate(self.second)
         undo_candidate(self.first)
 
@@ -1364,7 +1369,7 @@ class ChainedUndoTests(TestCase):
         self.assertEqual(self.first.status, Candidate.STATUS_UNDONE)
         self.assertEqual(self.second.status, Candidate.STATUS_UNDONE)
 
-    def test_undone_chain_blocks_its_pairs(self):
+    def test_undone_chain_blocks_its_pairs(self) -> None:
         undo_candidate(self.second)
         undo_candidate(self.first)
 
@@ -1377,23 +1382,23 @@ class ChainedUndoTests(TestCase):
 
 
 class TagAdminRenameTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tag = Tag.objects.create(name="Isekai")
         Tag.objects.create(name="Romance")
         TagAlias.objects.create(name="Another World", tag=self.tag)
 
-    def test_form_rejects_name_of_another_tag(self):
+    def test_form_rejects_name_of_another_tag(self) -> None:
         form = TagAdminForm(data={"name": "romances"}, instance=self.tag)
         self.assertFalse(form.is_valid())
         self.assertIn("name", form.errors)
 
-    def test_form_rejects_name_of_an_alias(self):
+    def test_form_rejects_name_of_an_alias(self) -> None:
         other = Tag.objects.create(name="Something")
         form = TagAdminForm(data={"name": "another world"}, instance=other)
         self.assertFalse(form.is_valid())
         self.assertIn("alias", str(form.errors))
 
-    def test_saving_a_new_name_keeps_the_old_name_as_an_alias(self):
+    def test_saving_a_new_name_keeps_the_old_name_as_an_alias(self) -> None:
         form = TagAdminForm(data={"name": "Isekai Life"}, instance=self.tag)
         self.assertTrue(form.is_valid(), form.errors)
         obj = form.save(commit=False)
@@ -1405,7 +1410,7 @@ class TagAdminRenameTests(TestCase):
 
 
 class ImportTagLockingTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("imp", "imp")
         self.external = ExternalSource.objects.create(source_name="imp")
         self.source = NovelFromSource.objects.create(
@@ -1418,15 +1423,15 @@ class ImportTagLockingTests(TestCase):
         self.action = Tag.objects.create(name="Action")
         TagAlias.objects.create(name="Another World", tag=self.isekai)
 
-    def test_names_resolve_to_distinct_tags(self):
+    def test_names_resolve_to_distinct_tags(self) -> None:
         _set_source_tags(self.source, ["Isekai", "isekai", "Action", ""])
         self.assertEqual(set(self.source.tags.all()), {self.isekai, self.action})
 
-    def test_alias_name_links_the_survivor(self):
+    def test_alias_name_links_the_survivor(self) -> None:
         _set_source_tags(self.source, ["Another World"])
         self.assertEqual(list(self.source.tags.all()), [self.isekai])
 
-    def test_merged_away_tag_is_retried_with_one_lock_per_attempt(self):
+    def test_merged_away_tag_is_retried_with_one_lock_per_attempt(self) -> None:
         # The first lock reports Action as gone (merged away between resolve and
         # lock). The retry resolves the names again and locks once more.
         real_lock = sources_models.lock_pks
@@ -1445,19 +1450,19 @@ class ImportTagLockingTests(TestCase):
         self.assertEqual(len(seen), 2)
         self.assertIn(self.isekai, set(self.source.tags.all()))
 
-    def test_gives_up_after_the_attempt_limit(self):
+    def test_gives_up_after_the_attempt_limit(self) -> None:
         with mock.patch.object(sources_models, "lock_pks", return_value=set()) as lock:
             with self.assertRaises(TagImportError):
                 _set_source_tags(self.source, ["Isekai"])
         self.assertEqual(lock.call_count, TAG_IMPORT_ATTEMPTS)
         self.assertFalse(self.source.tags.exists())
 
-    def test_source_tags_are_replaced_on_import_path(self):
+    def test_source_tags_are_replaced_on_import_path(self) -> None:
         self.source.tags.add(self.action)
         _set_source_tags(self.source, ["Isekai"])
         self.assertEqual(list(self.source.tags.all()), [self.isekai])
 
-    def test_empty_genre_names_clears_the_genre_links(self):
+    def test_empty_genre_names_clears_the_genre_links(self) -> None:
         _set_source_tags(self.source, ["Isekai"], genre_names=["Isekai"])
         self.assertEqual(list(self.source.genres.all()), [self.isekai])
         _set_source_tags(self.source, ["Isekai"], genre_names=[])
@@ -1467,14 +1472,14 @@ class ImportTagLockingTests(TestCase):
 
 
 class NoMergePairMoveTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.source = Tag.objects.create(name="Source Tag")
         self.target = Tag.objects.create(name="Target Tag")
         self.other = Tag.objects.create(name="Other")
         self.novel = bare_novel("nm", "nm")
         self.external = ExternalSource.objects.create(source_name="nm")
 
-    def test_rejected_pairs_follow_the_target_and_duplicates_collapse(self):
+    def test_rejected_pairs_follow_the_target_and_duplicates_collapse(self) -> None:
         tag_candidate(self.source, self.other, status=Candidate.STATUS_REJECTED)
         tag_candidate(self.source, self.target, status=Candidate.STATUS_REJECTED)
         tag_candidate(self.target, self.other, status=Candidate.STATUS_REJECTED)
@@ -1488,7 +1493,7 @@ class NoMergePairMoveTests(TestCase):
 
 
 class EmbeddingResetTests(TestCase):
-    def test_rename_clears_stored_vector(self):
+    def test_rename_clears_stored_vector(self) -> None:
         tag = Tag.objects.create(
             name="Isekai", embedding=b"\x00\x00\x80\x3f", embedding_model="m"
         )
@@ -1497,7 +1502,7 @@ class EmbeddingResetTests(TestCase):
         self.assertIsNone(tag.embedding)
         self.assertEqual(tag.embedding_model, "")
 
-    def test_undo_rename_clears_stored_vector(self):
+    def test_undo_rename_clears_stored_vector(self) -> None:
         tag = Tag.objects.create(name="Isekai")
         entry = merge_service.apply_rename(tag, "Isekai Life")
         candidate = tag_candidate(tag, status=Candidate.STATUS_APPLIED, undo=[entry])
@@ -1511,12 +1516,14 @@ class EmbeddingResetTests(TestCase):
 
 
 class BigTagSettingTests(SimpleTestCase):
-    def test_big_tag_usage_threshold(self):
+    def test_big_tag_usage_threshold(self) -> None:
         self.assertEqual(settings.TAG_BIG_TAG_USAGE, 200)
 
 
 class CooccurrenceSharedSourceTests(SimpleTestCase):
-    def test_pair_sharing_a_source_is_dropped_even_with_other_co_occurrence(self):
+    def test_pair_sharing_a_source_is_dropped_even_with_other_co_occurrence(
+        self,
+    ) -> None:
         rows = [
             # Tags 10 and 20 share source 1 on novel 100 ...
             (1, 10, 100),
@@ -1528,14 +1535,14 @@ class CooccurrenceSharedSourceTests(SimpleTestCase):
         edges = tms.cooccurrence_edges(rows, min_novels=2, min_ratio=0.3, top_k=5)
         self.assertNotIn((10, 20), edges)
 
-    def test_pair_without_shared_source_is_kept(self):
+    def test_pair_without_shared_source_is_kept(self) -> None:
         rows = [(1, 10, 100), (2, 20, 100), (3, 10, 101), (4, 20, 101)]
         edges = tms.cooccurrence_edges(rows, min_novels=2, min_ratio=0.3, top_k=5)
         self.assertIn((10, 20), edges)
 
 
 class EmbedChunkingTests(SimpleTestCase):
-    def test_chunked_neighbours_match_unchunked(self):
+    def test_chunked_neighbours_match_unchunked(self) -> None:
         rng = np.random.default_rng(0)
         matrix = rng.random((5, 4)).astype(np.float32)
         matrix[1] = matrix[0] * 1.01  # a near-duplicate across chunk boundaries
@@ -1548,7 +1555,7 @@ class EmbedChunkingTests(SimpleTestCase):
 
 
 class ClusterAtomicityTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("at", "at")
         self.external = ExternalSource.objects.create(source_name="at")
         self.tags = {
@@ -1576,7 +1583,7 @@ class ClusterAtomicityTests(TestCase):
             ],
         }
 
-    def test_failure_in_second_set_rolls_back_the_first(self):
+    def test_failure_in_second_set_rolls_back_the_first(self) -> None:
         real_fold = tms.fold_tag
         calls = []
 
@@ -1599,7 +1606,7 @@ class ClusterAtomicityTests(TestCase):
 
 
 class JudgePromptTests(SimpleTestCase):
-    def test_names_are_whitespace_collapsed_and_truncated(self):
+    def test_names_are_whitespace_collapsed_and_truncated(self) -> None:
         messages = tms.build_judge_messages(
             [
                 [
@@ -1615,26 +1622,26 @@ class JudgePromptTests(SimpleTestCase):
 
 
 class VerifyParseTests(SimpleTestCase):
-    def test_empty_glosses_map_to_nothing(self):
+    def test_empty_glosses_map_to_nothing(self) -> None:
         self.assertEqual(tms.parse_glosses(""), {})
 
-    def test_gloss_keeps_text_after_its_first_equals_sign(self):
+    def test_gloss_keeps_text_after_its_first_equals_sign(self) -> None:
         self.assertEqual(
             tms.parse_glosses("t2=a=b; t5=ninja"), {"t2": "a=b", "t5": "ninja"}
         )
 
-    def test_reply_item_without_a_set_id_is_unparseable(self):
+    def test_reply_item_without_a_set_id_is_unparseable(self) -> None:
         content = json.dumps({"sets": [{"keep": ["t1"]}]})
         with self.assertRaises(llm_service.LLMParseError):
             tms.parse_verify_response(content, ["s1"])
 
-    def test_non_dict_reply_item_is_unparseable(self):
+    def test_non_dict_reply_item_is_unparseable(self) -> None:
         with self.assertRaises(llm_service.LLMParseError):
             tms.parse_verify_response(json.dumps({"sets": ["s1"]}), ["s1"])
 
 
 class TagAdminMergeErrorTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tag = Tag.objects.create(name="Isekai")
         user = get_user_model().objects.create_superuser(
             username="tag-admin-test",
@@ -1644,8 +1651,8 @@ class TagAdminMergeErrorTests(TestCase):
         self.client.force_login(user)
         self.url = reverse("admin:lncrawler_api_tag_change", args=[self.tag.pk])
 
-    def test_merge_error_is_reported_and_the_change_is_rolled_back(self):
-        def half_rename_then_fail(tag, name):
+    def test_merge_error_is_reported_and_the_change_is_rolled_back(self) -> None:
+        def half_rename_then_fail(tag, name) -> Never:
             # Write the change first, then fail: the admin transaction must undo it.
             Tag.objects.filter(pk=tag.pk).update(name=name)
             raise MergeError("clash here")
@@ -1668,7 +1675,7 @@ class TagAdminMergeErrorTests(TestCase):
 class ImportContinuesTests(TestCase):
     """A tag failure must never stop the chapters and alternative titles of an import."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-tags-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         override = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
@@ -1700,7 +1707,7 @@ class ImportContinuesTests(TestCase):
             )
         return path
 
-    def test_exhausted_tag_retries_keep_the_import_going(self):
+    def test_exhausted_tag_retries_keep_the_import_going(self) -> None:
         path = self._write_meta()
         with mock.patch.object(sources_models, "lock_pks", return_value=set()):
             with self.assertLogs("lncrawler_api", level="WARNING") as logs:
@@ -1710,7 +1717,7 @@ class ImportContinuesTests(TestCase):
         self.assertEqual(source.alternative_titles.get().name, "Alt Title")
         self.assertFalse(source.tags.exists())
 
-    def test_tag_error_is_caught_at_the_call_site(self):
+    def test_tag_error_is_caught_at_the_call_site(self) -> None:
         path = self._write_meta()
         with (
             mock.patch.object(
@@ -1723,7 +1730,7 @@ class ImportContinuesTests(TestCase):
 
 
 class UndoSameKeyTagTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("sk", "sk")
         self.external = ExternalSource.objects.create(source_name="sk")
         self.source = NovelFromSource.objects.create(
@@ -1737,7 +1744,7 @@ class UndoSameKeyTagTests(TestCase):
         self.source.tags.add(self.alpha)
         merge_tags(self.alpha, self.beta)
 
-    def test_undo_reuses_a_tag_already_carrying_the_key(self):
+    def test_undo_reuses_a_tag_already_carrying_the_key(self) -> None:
         # Someone recreated the same-key tag after the merge; undo must reuse it.
         again = Tag.objects.create(name="ALPHA")
         undo_candidate(tag_rows().get())
@@ -1748,7 +1755,7 @@ class UndoSameKeyTagTests(TestCase):
 
 
 class RenameIntegrityTests(TestCase):
-    def test_integrity_error_on_save_becomes_merge_error(self):
+    def test_integrity_error_on_save_becomes_merge_error(self) -> None:
         tag = Tag.objects.create(name="Isekai")
         with mock.patch.object(Tag, "save", side_effect=IntegrityError("race")):
             with self.assertRaises(MergeError):
@@ -1761,7 +1768,7 @@ class RenameIntegrityTests(TestCase):
 class TagR18ThresholdTests(TestCase):
     """An explicit rating on a tag that many novels use waits for a human, whatever the confidence."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("r18", "r18")
         self.external = ExternalSource.objects.create(source_name="r18")
         self.tag = Tag.objects.create(name="Smut")
@@ -1785,7 +1792,7 @@ class TagR18ThresholdTests(TestCase):
             task="tag_r18",
         )
 
-    def test_explicit_tag_on_too_many_novels_goes_to_review(self):
+    def test_explicit_tag_on_too_many_novels_goes_to_review(self) -> None:
         with override_settings(TAG_R18_REVIEW_NOVELS=2):
             self._run()
 
@@ -1795,7 +1802,7 @@ class TagR18ThresholdTests(TestCase):
         self.tag.refresh_from_db()
         self.assertFalse(self.tag.is_adult)
 
-    def test_explicit_tag_below_the_threshold_is_flagged(self):
+    def test_explicit_tag_below_the_threshold_is_flagged(self) -> None:
         with override_settings(TAG_R18_REVIEW_NOVELS=3):
             self._run()
 
@@ -1831,7 +1838,7 @@ def tag_judgement(*sets):
 class PlanChangedRetryTests(TestCase):
     """A plan that changed between its first look and the lock is retried, never applied."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.isekai, self.another, self.foo_bar, self.foo_baz = make_tags(
             "Isekai",
             "Another World",
@@ -1842,7 +1849,7 @@ class PlanChangedRetryTests(TestCase):
             self.isekai, self.another, self.foo_bar, self.foo_baz
         )
 
-    def assertRetriedNothingMerged(self):
+    def assertRetriedNothingMerged(self) -> None:
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(self.candidate.attempts, 1)
@@ -1855,7 +1862,9 @@ class PlanChangedRetryTests(TestCase):
         self.assertEqual(Tag.objects.count(), 4)
         self.assertFalse(TagAlias.objects.exists())
 
-    def test_lock_that_reports_a_tag_gone_counts_an_attempt_and_merges_nothing(self):
+    def test_lock_that_reports_a_tag_gone_counts_an_attempt_and_merges_nothing(
+        self,
+    ) -> None:
         # The lock returns fewer tags than the plan holds: the answer is stale.
         with mock.patch.object(tms, "lock_pks", return_value=set()):
             run_judge(TWO_SETS)
@@ -1863,12 +1872,12 @@ class PlanChangedRetryTests(TestCase):
 
     def test_fresh_plan_with_another_signature_counts_an_attempt_and_merges_nothing(
         self,
-    ):
+    ) -> None:
         with mock.patch.object(tms, "_plan_signature", side_effect=["before", "after"]):
             run_judge(TWO_SETS)
         self.assertRetriedNothingMerged()
 
-    def test_retry_is_judged_alone_and_applied_on_the_next_run(self):
+    def test_retry_is_judged_alone_and_applied_on_the_next_run(self) -> None:
         with mock.patch.object(tms, "lock_pks", return_value=set()):
             run_judge(TWO_SETS)
         Candidate.objects.update(not_before=None)
@@ -1883,7 +1892,7 @@ class PlanChangedRetryTests(TestCase):
         self.assertFalse(Tag.objects.filter(name="Another World").exists())
         self.assertFalse(Tag.objects.filter(name="Foo Baz").exists())
 
-    def test_max_attempts_closes_the_candidate_as_error(self):
+    def test_max_attempts_closes_the_candidate_as_error(self) -> None:
         max_attempts = llm_tasks.REGISTRY["tag_merge"].max_attempts
         with mock.patch.object(tms, "lock_pks", return_value=set()):
             for _ in range(max_attempts):
@@ -1905,7 +1914,7 @@ class PlanChangedRetryTests(TestCase):
 class RollbackTests(TestCase):
     """A failure in a later set rolls back the earlier ones of the same candidate."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.isekai, self.another, self.foo_bar, self.foo_baz = make_tags(
             "Isekai",
             "Another World",
@@ -1920,7 +1929,7 @@ class RollbackTests(TestCase):
             ([self.foo_bar, self.foo_baz], "Foo Bar"),
         )
 
-    def test_later_set_failure_leaves_no_tag_deleted_and_no_alias(self):
+    def test_later_set_failure_leaves_no_tag_deleted_and_no_alias(self) -> None:
         real_fold = tms.fold_tag
         calls = []
 
@@ -1949,7 +1958,9 @@ class RollbackTests(TestCase):
 
 
 class ReviewUnderLockTests(TestCase):
-    def test_safeguard_tripping_under_the_lock_sends_the_candidate_to_review(self):
+    def test_safeguard_tripping_under_the_lock_sends_the_candidate_to_review(
+        self,
+    ) -> None:
         isekai, another = make_tags("Isekai", "Another World")
         candidate = tag_candidate(isekai, another)
         judgement = tag_judgement(([isekai, another], "Isekai"))
@@ -1972,7 +1983,7 @@ class ReviewUnderLockTests(TestCase):
 
 
 class TagMergeIntegrityTests(TestCase):
-    def test_integrity_error_while_applying_is_a_failed_attempt(self):
+    def test_integrity_error_while_applying_is_a_failed_attempt(self) -> None:
         isekai, another = make_tags("Isekai", "Another World")
         candidate = tag_candidate(isekai, another)
         with mock.patch.object(
@@ -1992,7 +2003,7 @@ class TagMergeIntegrityTests(TestCase):
 
 
 class TagMergePackTests(SimpleTestCase):
-    def test_a_batch_closes_once_its_tags_reach_batch_size(self):
+    def test_a_batch_closes_once_its_tags_reach_batch_size(self) -> None:
         task = llm_tasks.TagMergeTask()
         task.batch_size = 4
         candidates = [
@@ -2005,19 +2016,21 @@ class TagMergePackTests(SimpleTestCase):
             [[c.target_ids[0] for c in batch] for batch in batches], [[1, 4], [7]]
         )
 
-    def test_no_candidates_no_batches(self):
+    def test_no_candidates_no_batches(self) -> None:
         self.assertEqual(llm_tasks.TagMergeTask().pack([]), [])
 
 
 class TagMergeQueueOrderTests(TestCase):
     """Oldest first, packed to ``batch_size``; a retried candidate goes alone."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.old = tag_candidate(*make_tags("Tango", "Mango"))
         self.middle = tag_candidate(*make_tags("Samba", "Rumba"))
         self.new = tag_candidate(*make_tags("Polka", "Salsa"))
 
-    def test_oldest_candidates_are_packed_to_batch_size_then_the_rest_follows(self):
+    def test_oldest_candidates_are_packed_to_batch_size_then_the_rest_follows(
+        self,
+    ) -> None:
         with mock.patch.object(llm_tasks.TagMergeTask, "batch_size", 4):
             first = run_judge(no_sets_for_each_group, limit=1)
             content = first.call_args[0][0][-1]["content"]
@@ -2037,13 +2050,13 @@ class TagMergeQueueOrderTests(TestCase):
             candidate.refresh_from_db()
             self.assertEqual(candidate.status, Candidate.STATUS_REJECTED)
 
-    def test_a_run_without_limit_makes_one_call_per_batch(self):
+    def test_a_run_without_limit_makes_one_call_per_batch(self) -> None:
         with mock.patch.object(llm_tasks.TagMergeTask, "batch_size", 4):
             mocked = run_judge(no_sets_for_each_group)
         self.assertEqual(mocked.call_count, 2)
         self.assertEqual(tag_rows().filter(status=Candidate.STATUS_REJECTED).count(), 3)
 
-    def test_retried_candidate_is_sent_alone_and_fresh_ones_are_packed(self):
+    def test_retried_candidate_is_sent_alone_and_fresh_ones_are_packed(self) -> None:
         Candidate.objects.filter(pk=self.old.pk).update(attempts=1)
         with mock.patch.object(llm_tasks.TagMergeTask, "batch_size", 4):
             first = run_judge(no_sets_for_each_group, limit=1)
@@ -2061,7 +2074,7 @@ class TagMergeQueueOrderTests(TestCase):
 class ClaimedCandidateTests(TestCase):
     """A candidate in flight is not claimed again, and a human cannot decide it meanwhile."""
 
-    def test_claimed_candidate_is_not_sent_again(self):
+    def test_claimed_candidate_is_not_sent_again(self) -> None:
         candidate = tag_candidate(
             *make_tags("Tango", "Mango"), claimed_at=timezone.now()
         )
@@ -2071,7 +2084,7 @@ class ClaimedCandidateTests(TestCase):
         self.assertIsNotNone(candidate.claimed_at)
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
 
-    def test_stuck_claim_is_taken_back_after_the_window(self):
+    def test_stuck_claim_is_taken_back_after_the_window(self) -> None:
         candidate = tag_candidate(
             *make_tags("Tango", "Mango"),
             claimed_at=timezone.now() - timedelta(minutes=31),
@@ -2082,7 +2095,9 @@ class ClaimedCandidateTests(TestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_REJECTED)
         self.assertIsNone(candidate.claimed_at)
 
-    def test_answer_is_dropped_when_a_human_decided_the_candidate_in_flight(self):
+    def test_answer_is_dropped_when_a_human_decided_the_candidate_in_flight(
+        self,
+    ) -> None:
         candidate = tag_candidate(*make_tags("Tango", "Mango"))
 
         def decide_meanwhile(messages):
@@ -2098,7 +2113,7 @@ class ClaimedCandidateTests(TestCase):
         self.assertIsNone(candidate.verdict)
         self.assertEqual(candidate.attempts, 0)
 
-    def test_human_reject_and_apply_are_refused_while_claimed(self):
+    def test_human_reject_and_apply_are_refused_while_claimed(self) -> None:
         candidate = tag_candidate(
             *make_tags("Tango", "Mango"),
             status=Candidate.STATUS_REVIEW,
@@ -2114,7 +2129,7 @@ class ClaimedCandidateTests(TestCase):
 
 
 class UndoTargetGoneTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.isekai, self.another = make_tags("Isekai", "Another World")
         self.candidate = tag_candidate(self.isekai, self.another)
         llm_tasks.settle(
@@ -2125,13 +2140,15 @@ class UndoTargetGoneTests(TestCase):
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_APPLIED)
 
-    def test_undo_restores_the_folded_tag_while_the_target_exists(self):
+    def test_undo_restores_the_folded_tag_while_the_target_exists(self) -> None:
         undo_candidate(self.candidate)
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_UNDONE)
         self.assertTrue(Tag.objects.filter(name="Another World").exists())
 
-    def test_undo_with_the_target_gone_raises_and_keeps_the_candidate_applied(self):
+    def test_undo_with_the_target_gone_raises_and_keeps_the_candidate_applied(
+        self,
+    ) -> None:
         Tag.objects.filter(pk=self.isekai.pk).delete()
         with self.assertRaises(MergeError):
             undo_candidate(self.candidate)
@@ -2146,11 +2163,11 @@ class UndoTargetGoneTests(TestCase):
 class TagMergeBudgetTests(TestCase):
     """The provider's budget counts every reply it sent, usable or not."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.candidate = tag_candidate(*make_tags("Tango", "Mango"))
 
-    def test_unusable_paid_call_still_counts_against_the_daily_budget(self):
-        def paid_but_unusable(messages):
+    def test_unusable_paid_call_still_counts_against_the_daily_budget(self) -> None:
+        def paid_but_unusable(messages) -> str:
             # _post_chat logs the LLMCall of every reply before the answer is checked.
             LLMCall.objects.create(kind="tag_merge", provider="groq", tokens=10)
             return "no json"
@@ -2162,14 +2179,14 @@ class TagMergeBudgetTests(TestCase):
         mocked = run_judge(no_sets_for_each_group, daily_requests=1)
         self.assertEqual(mocked.call_count, 0)
 
-    def test_rate_limited_call_leaves_the_candidate_untouched(self):
+    def test_rate_limited_call_leaves_the_candidate_untouched(self) -> None:
         run_judge(llm_service.RateLimited(retry_after=None))
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(self.candidate.attempts, 0)
         self.assertIsNotNone(self.candidate.not_before)
 
-    def test_rate_limited_verification_leaves_the_candidate_untouched(self):
+    def test_rate_limited_verification_leaves_the_candidate_untouched(self) -> None:
         chat = run_judge(
             answer({"members": ["t1", "t2"], "canonical": "Tango", "confidence": 0.97}),
             verify=llm_service.RateLimited(retry_after=None),
@@ -2180,14 +2197,14 @@ class TagMergeBudgetTests(TestCase):
         self.assertEqual(self.candidate.attempts, 0)
         self.assertIsNotNone(self.candidate.not_before)
 
-    def test_http_error_is_a_failed_attempt_with_its_reason(self):
+    def test_http_error_is_a_failed_attempt_with_its_reason(self) -> None:
         run_judge(llm_service.LLMError("HTTP 500"))
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(self.candidate.attempts, 1)
         self.assertIn("HTTP 500", self.candidate.reason)
 
-    def test_failed_batch_fails_every_candidate_in_it(self):
+    def test_failed_batch_fails_every_candidate_in_it(self) -> None:
         other = tag_candidate(*make_tags("Samba", "Rumba"))
         with mock.patch.object(llm_tasks.TagMergeTask, "batch_size", 4):
             run_judge("no json")
@@ -2196,7 +2213,7 @@ class TagMergeBudgetTests(TestCase):
             self.assertEqual(candidate.attempts, 1)
             self.assertIsNotNone(candidate.not_before)
 
-    def test_failed_candidate_is_not_retried_within_the_same_run(self):
+    def test_failed_candidate_is_not_retried_within_the_same_run(self) -> None:
         other = tag_candidate(*make_tags("Samba", "Rumba"))
         with mock.patch.object(llm_tasks.TagMergeTask, "batch_size", 2):
             mocked = run_judge("no json", limit=3)
@@ -2206,11 +2223,11 @@ class TagMergeBudgetTests(TestCase):
             self.assertEqual(candidate.attempts, 1)
             self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
 
-    def test_no_call_when_the_token_budget_is_below_one_call(self):
+    def test_no_call_when_the_token_budget_is_below_one_call(self) -> None:
         mocked = run_judge(no_sets_for_each_group, daily_tokens=100)
         self.assertEqual(mocked.call_count, 0)
 
-    def test_budget_is_checked_before_every_call(self):
+    def test_budget_is_checked_before_every_call(self) -> None:
         other = tag_candidate(*make_tags("Samba", "Rumba"))
         third = tag_candidate(*make_tags("Polka", "Salsa"))
 

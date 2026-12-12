@@ -104,7 +104,7 @@ class AozoraCrawler(Crawler):
         logger.info("Aozora index: %d works", len(_WORK_INDEX))
         return _WORK_INDEX
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title_table = soup.select_one('table[summary="タイトルデータ"]')

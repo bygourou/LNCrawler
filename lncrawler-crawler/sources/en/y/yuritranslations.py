@@ -149,7 +149,7 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
     def _is_info_post(self, post: dict, name: str, cat_slug: str) -> bool:
         return _is_info_post(post, name, cat_slug, self.make_soup)
 
-    def _page_for(self, cat, pages):
+    def _page_for(self, cat, pages) -> str:
         # The novel's category page: menu links can point at a dated info post instead.
         return f"{self.home_url}category/{cat['slug']}/"
 

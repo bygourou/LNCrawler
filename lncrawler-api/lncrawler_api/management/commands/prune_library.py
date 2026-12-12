@@ -67,7 +67,7 @@ class Command(
 ):
     help = "Progressively prune orphan novels and empty sources."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--apply",
             action="store_true",
@@ -122,7 +122,7 @@ class Command(
             ),
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         self.apply = options["apply"]
         self.limit = options["limit"]
         self.sleep = options["sleep"]

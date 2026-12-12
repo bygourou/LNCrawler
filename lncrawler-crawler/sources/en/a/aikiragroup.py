@@ -95,7 +95,7 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
             for c in rows[offset : offset + limit]
         ]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         want = self._url_slug()
         for c in self._categories():

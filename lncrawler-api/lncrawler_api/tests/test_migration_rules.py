@@ -145,11 +145,11 @@ class MigrationRulesTests(SimpleTestCase):
     # sqlmigrate needs the connection; nothing here writes.
     databases = {"default"}
 
-    def _check(self, name, sql):
+    def _check(self, name, sql) -> None:
         problems = []
         statements = _statements(sql)
 
-        def flag(rule, detail):
+        def flag(rule, detail) -> None:
             if (name, rule) in ALLOWED:
                 return
             problems.append(f"{name}: {rule}: {detail}")
@@ -302,7 +302,7 @@ class MigrationRulesTests(SimpleTestCase):
         for problem in problems:
             self.fail(problem)
 
-    def test_new_migrations_follow_the_rules(self):
+    def test_new_migrations_follow_the_rules(self) -> None:
         names = _migration_names()
         self.assertTrue(names, "no migration newer than the last v2 one is checked")
         for name in names:
@@ -319,7 +319,7 @@ class MigrationRulesTests(SimpleTestCase):
             return str(failure)
         return ""
 
-    def test_a_constant_default_passes_and_a_function_one_does_not(self):
+    def test_a_constant_default_passes_and_a_function_one_does_not(self) -> None:
         self.assertEqual(
             self._problems(
                 'ALTER TABLE "t" ADD COLUMN "a" integer DEFAULT 0 NOT NULL;'
@@ -339,13 +339,13 @@ class MigrationRulesTests(SimpleTestCase):
             ),
         )
 
-    def test_a_column_type_change_is_refused(self):
+    def test_a_column_type_change_is_refused(self) -> None:
         self.assertIn(
             "ALTER COLUMN TYPE",
             self._problems('ALTER TABLE "t" ALTER COLUMN "c" TYPE bigint;'),
         )
 
-    def test_a_not_null_flip_is_refused_without_its_not_valid_check(self):
+    def test_a_not_null_flip_is_refused_without_its_not_valid_check(self) -> None:
         self.assertIn(
             "SET NOT NULL",
             self._problems('ALTER TABLE "t" ALTER COLUMN "c" SET NOT NULL;'),
@@ -392,7 +392,7 @@ class MigrationRulesTests(SimpleTestCase):
             with self.subTest(reason=reason):
                 self.assertIn("SET NOT NULL", self._problems(sql))
 
-    def test_a_foreign_key_shape_is_refused(self):
+    def test_a_foreign_key_shape_is_refused(self) -> None:
         self.assertIn(
             "FOREIGN KEY",
             self._problems(
@@ -415,7 +415,7 @@ class MigrationRulesTests(SimpleTestCase):
             ),
         )
 
-    def test_an_index_is_built_concurrently(self):
+    def test_an_index_is_built_concurrently(self) -> None:
         self.assertIn(
             "CREATE INDEX", self._problems('CREATE INDEX "t_a_idx" ON "t" ("a");')
         )
@@ -423,7 +423,7 @@ class MigrationRulesTests(SimpleTestCase):
             self._problems('CREATE INDEX CONCURRENTLY "t_a_idx" ON "t" ("a");'), ""
         )
 
-    def test_run_python_and_data_changes_are_refused(self):
+    def test_run_python_and_data_changes_are_refused(self) -> None:
         self.assertIn(
             "RunPython",
             self._problems(
@@ -433,7 +433,7 @@ class MigrationRulesTests(SimpleTestCase):
         self.assertIn("UPDATE", self._problems('UPDATE "t" SET "a" = 1;'))
         self.assertIn("DELETE", self._problems('DELETE FROM "t" WHERE "a" = 1;'))
 
-    def test_two_checks_on_one_column_are_two_shapes(self):
+    def test_two_checks_on_one_column_are_two_shapes(self) -> None:
         self.assertIn(
             "one DDL per migration",
             self._problems(
@@ -444,7 +444,7 @@ class MigrationRulesTests(SimpleTestCase):
             ),
         )
 
-    def test_a_not_null_column_with_a_default_is_one_shape(self):
+    def test_a_not_null_column_with_a_default_is_one_shape(self) -> None:
         # Django always drops the temporary default right after the ADD COLUMN (the default only
         # fills the existing rows); the pair is one shape, and the ADD COLUMN is still checked.
         self.assertEqual(
@@ -464,7 +464,7 @@ class MigrationRulesTests(SimpleTestCase):
             ),
         )
 
-    def test_two_ddl_statements_need_two_migrations(self):
+    def test_two_ddl_statements_need_two_migrations(self) -> None:
         self.assertIn(
             "one DDL per migration",
             self._problems(
@@ -473,7 +473,7 @@ class MigrationRulesTests(SimpleTestCase):
             ),
         )
 
-    def test_a_migration_that_alters_a_table_sets_the_lock_timeout(self):
+    def test_a_migration_that_alters_a_table_sets_the_lock_timeout(self) -> None:
         self.assertIn(
             "lock_timeout",
             self._problems(
@@ -481,7 +481,7 @@ class MigrationRulesTests(SimpleTestCase):
             ),
         )
 
-    def test_a_new_table_carries_its_own_index(self):
+    def test_a_new_table_carries_its_own_index(self) -> None:
         self.assertEqual(
             self._problems(
                 "SET lock_timeout = '5s';\n"
@@ -491,13 +491,13 @@ class MigrationRulesTests(SimpleTestCase):
             "",
         )
 
-    def test_the_migration_state_matches_the_models(self):
+    def test_the_migration_state_matches_the_models(self) -> None:
         out = StringIO()
         call_command("makemigrations", "--check", "--dry-run", stdout=out, stderr=out)
         self.assertIn("No changes detected", out.getvalue())
 
 
-def _drop_the_leaked_prewindow_index():
+def _drop_the_leaked_prewindow_index() -> None:
     """Undo the one thing the round trip cannot: reversing the pre-window index build.
 
     The window migration attaches ``chapter_pos_idx`` as the deferrable ``chapter_pos_uniq``,
@@ -521,7 +521,7 @@ def _drop_the_leaked_prewindow_index():
 class NewMigrationsAreReversibleTests(TransactionTestCase):
     """Forward, backward, forward again on the test database: a rollback must work."""
 
-    def test_the_new_migrations_roll_back_and_apply_again(self):
+    def test_the_new_migrations_roll_back_and_apply_again(self) -> None:
         from django.db.migrations.executor import MigrationExecutor
 
         names = _migration_names()

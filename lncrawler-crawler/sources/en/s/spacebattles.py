@@ -74,7 +74,7 @@ class XenForoMixinSB:
             )
         return results[:10]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         base = self._thread_base(self.novel_url)
         self.novel_url = base
         soup = self.get_soup(base)
@@ -171,7 +171,7 @@ class XenForoMixinSB:
                 return NovelStatus.hiatus
         return NovelStatus.unknown
 
-    def _parse_threadmarks(self, base):
+    def _parse_threadmarks(self, base) -> None:
         page = 1
         seen = set()
         while True:
@@ -204,7 +204,7 @@ class XenForoMixinSB:
                 break
             page += 1
 
-    def _parse_reader(self, base):
+    def _parse_reader(self, base) -> None:
         page = 1
         seen = set()
         while True:
@@ -237,7 +237,7 @@ class XenForoMixinSB:
                 break
             page += 1
 
-    def _parse_posts(self, base):
+    def _parse_posts(self, base) -> None:
         """Fall back to every post on the thread when no threadmark page exists."""
         page = 1
         seen = set()
@@ -300,5 +300,5 @@ class SpaceBattlesCrawler(XenForoMixinSB, Crawler):
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.set_header("Accept-Language", "en-US,en;q=0.9")

@@ -29,7 +29,7 @@ class NovelUpdatesImportTests(TestCase):
 <list>Completed<series><title>D-Genesis</title><chp/></series></list>
 </nu_readinglist>"""
 
-    def setUp(self):
+    def setUp(self) -> None:
         from ..models import Volume
 
         self.user = get_user_model().objects.create_user(
@@ -61,7 +61,7 @@ class NovelUpdatesImportTests(TestCase):
             novel_from_source=self.source, volume_id=1, title="Vol 1", start_chapter=1
         )
 
-    def test_parse_chp_forms(self):
+    def test_parse_chp_forms(self) -> None:
         from ..services.novelupdates_import_service import parse_chp
 
         self.assertEqual(parse_chp("v0c0"), (0, 0))
@@ -72,13 +72,13 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(parse_chp(""), (0, 0))
         self.assertEqual(parse_chp(None), (0, 0))
 
-    def test_folder_name_strips_manual_suffix(self):
+    def test_folder_name_strips_manual_suffix(self) -> None:
         from ..services.novelupdates_import_service import folder_name_for
 
         self.assertEqual(folder_name_for("Reading (Manual)"), "Reading")
         self.assertEqual(folder_name_for("Completed"), "Completed")
 
-    def test_parse_reads_lists_titles_and_progress(self):
+    def test_parse_reads_lists_titles_and_progress(self) -> None:
         from ..services.novelupdates_import_service import parse_nu_export
 
         entries = parse_nu_export(self.SAMPLE.encode("utf-8"))
@@ -89,13 +89,13 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(entries[3]["chapter"], 0)
         self.assertEqual(entries[4]["list_name"], "Completed")
 
-    def test_parse_rejects_foreign_xml(self):
+    def test_parse_rejects_foreign_xml(self) -> None:
         from ..services.novelupdates_import_service import parse_nu_export
 
         with self.assertRaises(ValueError):
             parse_nu_export(b"<foo><bar/></foo>")
 
-    def test_parse_endpoint_matches_by_title(self):
+    def test_parse_endpoint_matches_by_title(self) -> None:
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         self.client.force_login(self.user)
@@ -125,7 +125,7 @@ class NovelUpdatesImportTests(TestCase):
             content_type="application/json",
         )
 
-    def test_apply_creates_bookmark_folder_and_progress(self):
+    def test_apply_creates_bookmark_folder_and_progress(self) -> None:
         response = self._apply(
             [
                 {
@@ -150,7 +150,7 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(again.data["already_bookmarked"], 1)
         self.assertEqual(again.data["bookmarked"], 0)
 
-    def test_apply_volume_fallback_uses_start_chapter(self):
+    def test_apply_volume_fallback_uses_start_chapter(self) -> None:
         response = self._apply(
             [{"novel_id": str(self.novel.id), "volume": 1, "chapter": 0}]
         )
@@ -159,7 +159,7 @@ class NovelUpdatesImportTests(TestCase):
         history = ReadingHistory.objects.get(user=self.user, novel=self.novel)
         self.assertEqual(history.current_chapter.chapter_id, 1)
 
-    def test_apply_requires_authentication(self):
+    def test_apply_requires_authentication(self) -> None:
         response = self.client.post(
             reverse("apply_novelupdates_import"),
             data=json.dumps({"entries": []}),
@@ -167,11 +167,11 @@ class NovelUpdatesImportTests(TestCase):
         )
         self.assertIn(response.status_code, (401, 403))
 
-    def test_parse_requires_authentication(self):
+    def test_parse_requires_authentication(self) -> None:
         response = self.client.post(reverse("parse_novelupdates_import"))
         self.assertIn(response.status_code, (401, 403))
 
-    def test_apply_ignores_non_dict_entries(self):
+    def test_apply_ignores_non_dict_entries(self) -> None:
         response = self._apply(
             [1, "x", None, {"novel_id": str(self.novel.id), "chapter": 1}]
         )
@@ -179,7 +179,7 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(response.data["bookmarked"], 1)
         self.assertEqual(response.data["skipped"], 3)
 
-    def test_apply_does_not_regress_progress(self):
+    def test_apply_does_not_regress_progress(self) -> None:
         ReadingHistory.objects.create(
             user=self.user,
             novel=self.novel,
@@ -194,7 +194,7 @@ class NovelUpdatesImportTests(TestCase):
         history = ReadingHistory.objects.get(user=self.user, novel=self.novel)
         self.assertEqual(history.current_chapter.chapter_id, 823)
 
-    def test_parse_ambiguous_when_titles_collide(self):
+    def test_parse_ambiguous_when_titles_collide(self) -> None:
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         make_novel(title="D-Genesis", slug="d-genesis-2", novel_path="d-genesis-2")

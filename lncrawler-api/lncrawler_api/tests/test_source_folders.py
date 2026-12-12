@@ -18,7 +18,7 @@ from ..utils import lncrawler_paths
 from .helpers import MergeTestCase, bare_novel
 
 
-def write_marker(folder, text):
+def write_marker(folder, text) -> None:
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "marker.txt"), "w", encoding="utf-8") as handle:
         handle.write(text)
@@ -32,7 +32,7 @@ def read_marker(folder):
 class CrawlFolderChoiceTests(MergeTestCase):
     """``choose_crawl_output_path`` picks the folder a new crawl writes into."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.external = ExternalSource.objects.create(source_name="site")
         # The web novel of "site" already lives in foo/site.
@@ -47,13 +47,13 @@ class CrawlFolderChoiceTests(MergeTestCase):
         )
         self.novel_dir = os.path.join(self.tmp, "foo")
 
-    def test_unmarked_crawl_of_an_owned_folder_gets_a_free_folder(self):
+    def test_unmarked_crawl_of_an_owned_folder_gets_a_free_folder(self) -> None:
         # An unmarked title files under "foo", where the WN row sits; it is not
         # the same work, so the crawl goes to a numbered folder beside it.
         path = choose_crawl_output_path("site", "Foo")
         self.assertEqual(path, os.path.join(self.novel_dir, "site [2]"))
 
-    def test_free_folder_skips_names_other_rows_already_hold(self):
+    def test_free_folder_skips_names_other_rows_already_hold(self) -> None:
         # A row holds "site [2]" in the database only; nothing is on disk.
         NovelFromSource.objects.create(
             novel=self.wn.novel,
@@ -65,19 +65,19 @@ class CrawlFolderChoiceTests(MergeTestCase):
         path = choose_crawl_output_path("site", "Foo")
         self.assertEqual(path, os.path.join(self.novel_dir, "site [3]"))
 
-    def test_marked_title_files_under_its_own_novel_folder(self):
+    def test_marked_title_files_under_its_own_novel_folder(self) -> None:
         # "(LN)" is folded into the novel folder name ("foolightnovel"), so an
         # edition-marked crawl never lands in the WN folder in the first place.
         path = choose_crawl_output_path("site", "Foo (LN)")
         self.assertEqual(path, os.path.join(self.tmp, "foolightnovel", "site"))
 
-    def test_same_work_reuses_the_owned_folder(self):
+    def test_same_work_reuses_the_owned_folder(self) -> None:
         self.wn.title = "Foo"
         self.wn.save(update_fields=["title"])
         path = choose_crawl_output_path("site", "Foo")
         self.assertEqual(path, os.path.join(self.novel_dir, "site"))
 
-    def test_unowned_default_folder_is_used_as_is(self):
+    def test_unowned_default_folder_is_used_as_is(self) -> None:
         path = choose_crawl_output_path("other", "Foo")
         self.assertEqual(path, os.path.join(self.novel_dir, "other"))
 
@@ -85,7 +85,7 @@ class CrawlFolderChoiceTests(MergeTestCase):
 class ImportedFolderNameTests(MergeTestCase):
     """A folder's own ``[..]`` suffix survives the first import (M3)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("foo", "foo")
         self.external = ExternalSource.objects.create(source_name="site")
@@ -107,7 +107,7 @@ class ImportedFolderNameTests(MergeTestCase):
             )
         return meta_path
 
-    def test_fresh_ln_folder_keeps_its_name_without_a_plain_row(self):
+    def test_fresh_ln_folder_keeps_its_name_without_a_plain_row(self) -> None:
         meta = self._crawl(["foo", "site [ln]"], "Foo (LN)", "http://site/ln")
 
         row = NovelFromSource.from_meta_json(meta)
@@ -120,7 +120,7 @@ class ImportedFolderNameTests(MergeTestCase):
         )
         self.assertEqual(row.external_source.source_name, "site")
 
-    def test_fresh_numbered_folder_stays_numbered_beside_a_wn_row(self):
+    def test_fresh_numbered_folder_stays_numbered_beside_a_wn_row(self) -> None:
         self.make_source(
             self.novel,
             self.external,
@@ -139,7 +139,7 @@ class ImportedFolderNameTests(MergeTestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "foo", "site [3]")))
         self.assertEqual(self.novel.sources.count(), 2)
 
-    def test_folder_owned_by_another_row_is_never_moved_or_overwritten(self):
+    def test_folder_owned_by_another_row_is_never_moved_or_overwritten(self) -> None:
         wn = self.make_source(
             self.novel,
             self.external,
@@ -161,7 +161,7 @@ class ImportedFolderNameTests(MergeTestCase):
         self.assertEqual(wn.source_path, os.path.join("foo", "site"))
         self.assertEqual(self.novel.sources.count(), 1)
 
-    def test_new_edition_next_to_owned_folder_takes_a_free_folder(self):
+    def test_new_edition_next_to_owned_folder_takes_a_free_folder(self) -> None:
         self.make_source(
             self.novel,
             self.external,
@@ -189,7 +189,7 @@ class ImportedFolderNameTests(MergeTestCase):
 class ConsolidateOwnershipTests(MergeTestCase):
     """``_consolidate_source_directory`` never moves into a folder another row owns."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("foo", "foo")
         self.external = ExternalSource.objects.create(source_name="site")
@@ -203,7 +203,9 @@ class ConsolidateOwnershipTests(MergeTestCase):
             0,
         )
 
-    def test_existing_row_whose_folder_is_owned_elsewhere_gets_a_free_folder(self):
+    def test_existing_row_whose_folder_is_owned_elsewhere_gets_a_free_folder(
+        self,
+    ) -> None:
         # Corrupt state: this row points at the folder the WN row owns.
         write_marker(os.path.join(self.tmp, "foo", "site"), "wn")
         ln = NovelFromSource.objects.create(
@@ -231,7 +233,7 @@ class ConsolidateOwnershipTests(MergeTestCase):
         )
         self.assertFalse(os.path.exists(source_dir))
 
-    def test_folder_of_another_row_is_refused_without_moving_anything(self):
+    def test_folder_of_another_row_is_refused_without_moving_anything(self) -> None:
         write_marker(os.path.join(self.tmp, "foo", "site"), "wn")
 
         with self.assertRaises(SourceFolderConflict):
@@ -255,7 +257,7 @@ _NO_EDITION = object()
 class ImportedEditionTests(MergeTestCase):
     """The crawler's ``edition`` tells two same-site sources of one title apart."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("foo", "foo")
 
@@ -279,7 +281,7 @@ class ImportedEditionTests(MergeTestCase):
             )
         return meta_path
 
-    def test_edition_splits_a_same_title_into_two_sources(self):
+    def test_edition_splits_a_same_title_into_two_sources(self) -> None:
         NovelAlias.objects.create(slug="otfoo", novel=self.novel)
         plain_meta = self._crawl(["foo", "site"], "Foo", "http://site/plain")
         ot_meta = self._crawl(
@@ -303,7 +305,7 @@ class ImportedEditionTests(MergeTestCase):
             "otfoo_site",
         )
 
-    def test_reimport_lands_on_the_same_row_and_folder(self):
+    def test_reimport_lands_on_the_same_row_and_folder(self) -> None:
         NovelAlias.objects.create(slug="otfoo", novel=self.novel)
         plain_meta = self._crawl(["foo", "site"], "Foo", "http://site/plain")
         ot_meta = self._crawl(
@@ -324,14 +326,14 @@ class ImportedEditionTests(MergeTestCase):
         )
         self.assertEqual(self.novel.sources.count(), 2)
 
-    def test_missing_edition_key_falls_back_to_the_title_marker(self):
+    def test_missing_edition_key_falls_back_to_the_title_marker(self) -> None:
         meta = self._crawl(["foo", "site"], "Foo (LN)", "http://site/ln")
 
         row = NovelFromSource.from_meta_json(meta)
 
         self.assertEqual(row.edition, "Light Novel")
 
-    def test_missing_edition_key_without_a_marker_stores_nothing(self):
+    def test_missing_edition_key_without_a_marker_stores_nothing(self) -> None:
         meta = self._crawl(["foo", "site"], "Foo", "http://site/plain")
 
         row = NovelFromSource.from_meta_json(meta)
@@ -342,7 +344,7 @@ class ImportedEditionTests(MergeTestCase):
 class CrawlFolderByUrlTests(MergeTestCase):
     """A crawl URL already on a row keeps that row's recorded folder."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.external = ExternalSource.objects.create(source_name="site")
         self.novel = bare_novel("foo", "foo")
@@ -352,7 +354,9 @@ class CrawlFolderByUrlTests(MergeTestCase):
         )
         self.novel_dir = os.path.join(self.tmp, "foo")
 
-    def test_crawl_url_of_a_row_with_a_missing_folder_targets_its_recorded_path(self):
+    def test_crawl_url_of_a_row_with_a_missing_folder_targets_its_recorded_path(
+        self,
+    ) -> None:
         # Row B (URL X) recorded foo/site [2]; that folder was deleted from disk.
         NovelFromSource.objects.create(
             novel=self.novel,
@@ -364,7 +368,9 @@ class CrawlFolderByUrlTests(MergeTestCase):
         path = choose_crawl_output_path("site", "Foo", source_url="http://site/x")
         self.assertEqual(path, os.path.join(self.tmp, "foo", "site [2]"))
 
-    def test_crawl_url_row_without_a_path_never_reuses_another_rows_folder(self):
+    def test_crawl_url_row_without_a_path_never_reuses_another_rows_folder(
+        self,
+    ) -> None:
         NovelFromSource.objects.create(
             novel=self.novel,
             external_source=self.external,
@@ -375,14 +381,14 @@ class CrawlFolderByUrlTests(MergeTestCase):
         path = choose_crawl_output_path("site", "Foo", source_url="http://site/x")
         self.assertEqual(path, os.path.join(self.novel_dir, "site [2]"))
 
-    def test_unowned_default_folder_is_not_created_by_the_choice(self):
+    def test_unowned_default_folder_is_not_created_by_the_choice(self) -> None:
         path = choose_crawl_output_path("other", "Foo")
         self.assertEqual(path, os.path.join(self.novel_dir, "other"))
         self.assertFalse(os.path.exists(path))
 
 
 class FreeSourceFolderNameTests(SimpleTestCase):
-    def test_long_edition_slug_is_capped(self):
+    def test_long_edition_slug_is_capped(self) -> None:
         name = lncrawler_paths.free_source_folder(
             "/nonexistent-novel-dir", "site", "word " * 80, set()
         )
@@ -394,7 +400,7 @@ class FreeSourceFolderNameTests(SimpleTestCase):
 class LegacyEditionImportTests(MergeTestCase):
     """Imports of rows whose stored edition is blank, or of meta.json without one."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("foo", "foo")
         self.external = ExternalSource.objects.create(source_name="site")
@@ -419,7 +425,7 @@ class LegacyEditionImportTests(MergeTestCase):
             )
         return meta_path
 
-    def test_edition_less_mirror_import_keeps_the_stored_edition(self):
+    def test_edition_less_mirror_import_keeps_the_stored_edition(self) -> None:
         row = NovelFromSource.objects.create(
             novel=self.novel,
             external_source=self.external,

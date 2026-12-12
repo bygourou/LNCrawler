@@ -10,7 +10,7 @@ class Command(BaseCommand):
         "Without a task, every task takes turns."
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument("task", nargs="?", choices=sorted(llm_tasks.REGISTRY))
         parser.add_argument(
             "--limit",
@@ -25,7 +25,7 @@ class Command(BaseCommand):
             help="Only report the pending candidates; make no LLM call.",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         task_name = options["task"]
         names = [task_name] if task_name else sorted(llm_tasks.REGISTRY)
 

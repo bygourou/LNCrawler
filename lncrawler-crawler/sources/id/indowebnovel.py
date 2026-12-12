@@ -31,7 +31,7 @@ class IndowebnovelCrawler(Crawler):
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.home_url = "https://indowebnovel.id/"
 
     def search_novel(self, query):
@@ -88,7 +88,7 @@ class IndowebnovelCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         # url = self.novel_url.replace('https://yukinovel.me', 'https://yukinovel.id')
         logger.debug("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url)

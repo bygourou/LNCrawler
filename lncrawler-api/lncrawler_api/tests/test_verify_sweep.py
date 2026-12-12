@@ -67,7 +67,7 @@ class EnqueueSweepTests(TestCase):
         call_command("enqueue_verify_sweep", *args, stdout=out)
         return out.getvalue()
 
-    def test_one_job_per_enabled_source_with_host_and_one_target(self):
+    def test_one_job_per_enabled_source_with_host_and_one_target(self) -> None:
         make_source(
             "a.test",
             key="a.test",
@@ -108,7 +108,7 @@ class EnqueueSweepTests(TestCase):
 
         self.assertIn("enqueued=2 skipped-active=0 no-target=0 date=2026-12-11", output)
 
-    def test_a_registry_disabled_source_is_excluded_even_when_alive_in_db(self):
+    def test_a_registry_disabled_source_is_excluded_even_when_alive_in_db(self) -> None:
         make_source("a.test", key="a.test")
         make_source("off.test", key="off.test")
         registry = {
@@ -127,7 +127,9 @@ class EnqueueSweepTests(TestCase):
             [payload_of(job)["source_key"] for job in verify_jobs()], ["a.test"]
         )
 
-    def test_an_active_verify_job_skips_its_source_but_a_finished_one_does_not(self):
+    def test_an_active_verify_job_skips_its_source_but_a_finished_one_does_not(
+        self,
+    ) -> None:
         make_source("a.test", key="a.test")
         make_source("b.test", key="b.test")
         Job.objects.create(
@@ -161,7 +163,7 @@ class EnqueueSweepTests(TestCase):
             ["b.test"],
         )
 
-    def test_dry_run_creates_nothing_and_prints_the_list(self):
+    def test_dry_run_creates_nothing_and_prints_the_list(self) -> None:
         make_source("a.test", key="a.test", urls=("https://a.test/novel/x",))
 
         with mock.patch(REGISTRY_FAIL_OPEN, return_value=None):
@@ -173,7 +175,7 @@ class EnqueueSweepTests(TestCase):
         )
         self.assertIn("would-enqueue=1 skipped-active=0 no-target=0", output)
 
-    def test_the_source_subset_is_honoured(self):
+    def test_the_source_subset_is_honoured(self) -> None:
         make_source("a.test", key="a.test")
         make_source("b.test", key="b.test")
 
@@ -189,7 +191,7 @@ class EnqueueSweepTests(TestCase):
 
 
 class FakeScorecard:
-    def __init__(self, verdict="pass"):
+    def __init__(self, verdict="pass") -> None:
         self._verdict = verdict
 
     @property
@@ -215,7 +217,7 @@ def make_verify_job(payload, **kwargs):
 
 
 class VerifyDispatchTests(TestCase):
-    def run_dispatch(self, job, payload, verify_live):
+    def run_dispatch(self, job, payload, verify_live) -> None:
         with (
             mock.patch.object(DownloaderService, "_setup_django", lambda: None),
             mock.patch.object(DownloaderService, "_run_search_process") as search,
@@ -224,7 +226,7 @@ class VerifyDispatchTests(TestCase):
             DownloaderService.run_job(str(job.pk), Job.JOB_TYPE_VERIFY, payload)
         search.assert_not_called()
 
-    def test_a_verify_job_writes_its_scorecard_and_completes(self):
+    def test_a_verify_job_writes_its_scorecard_and_completes(self) -> None:
         fake = mock.Mock(return_value=FakeScorecard())
         payload = {
             "source_key": "a.test",
@@ -257,7 +259,7 @@ class VerifyDispatchTests(TestCase):
         self.assertEqual(job.search_results["verdict"], "pass")
         self.assertTrue(job.search_results["scorecard_path"].endswith("a.test.json"))
 
-    def test_the_name_target_reaches_verify_without_a_url(self):
+    def test_the_name_target_reaches_verify_without_a_url(self) -> None:
         fake = mock.Mock(return_value=FakeScorecard(verdict="fail"))
         payload = {"source_key": "b.test", "sweep_date": "2026-12-11", "name": "b.test"}
         job = make_verify_job(payload, host="b.test")
@@ -279,7 +281,7 @@ class VerifyDispatchTests(TestCase):
         self.assertEqual(job.status, Job.STATUS_SEARCH_COMPLETED)
         self.assertEqual(job.search_results["verdict"], "fail")
 
-    def test_a_payload_with_no_target_fails_the_job_without_verifying(self):
+    def test_a_payload_with_no_target_fails_the_job_without_verifying(self) -> None:
         fake = mock.Mock(return_value=FakeScorecard())
         job = make_verify_job({"source_key": "c.test", "sweep_date": "2026-12-11"})
         self.run_dispatch(job, job.query, fake)
@@ -289,7 +291,7 @@ class VerifyDispatchTests(TestCase):
         self.assertEqual(job.status, Job.STATUS_FAILED)
         self.assertIn("exactly one", job.error_message)
 
-    def test_an_overlong_url_rides_in_target_url_and_reaches_verify(self):
+    def test_an_overlong_url_rides_in_target_url_and_reaches_verify(self) -> None:
         # The >255-char URL cannot ride in the `query` payload, so the enqueue
         # stores it in `target_url` and keeps only the fallback name in the
         # payload; the dispatch must recover the URL from there.
@@ -313,7 +315,7 @@ class VerifyDispatchTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_SEARCH_COMPLETED)
 
-    def test_a_bad_or_missing_sweep_date_fails_the_job_and_writes_nothing(self):
+    def test_a_bad_or_missing_sweep_date_fails_the_job_and_writes_nothing(self) -> None:
         payloads = [
             {
                 "source_key": "a.test",
@@ -338,7 +340,9 @@ class VerifyDispatchTests(TestCase):
                 self.assertEqual(job.status, Job.STATUS_FAILED)
                 self.assertIn("sweep_date", job.error_message)
 
-    def test_a_run_that_could_not_be_made_fails_the_job_and_writes_nothing(self):
+    def test_a_run_that_could_not_be_made_fails_the_job_and_writes_nothing(
+        self,
+    ) -> None:
         fake = mock.Mock(side_effect=VerifyError("site unreachable"))
         payload = {
             "source_key": "a.test",
@@ -368,7 +372,7 @@ class DeadlineCrawler(Crawler):
     language = "en"
     instances = []
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         type(self).instances.append(self)
 
@@ -378,7 +382,7 @@ class DeadlineCrawler(Crawler):
     def browse_novels(self, offset=0, limit=50):
         return [{"title": "The Storm", "url": "https://fake.test/novel/the-storm"}]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         self.novel_title = "The Storm"
         self.novel_author = "A. Writer"
         self.novel_cover = ""
@@ -404,7 +408,7 @@ class DeadlineCrawler(Crawler):
 class RunLiveDeadlineTests(SimpleTestCase):
     """The no-deadline choice reaches the crawler instance `run_live` drives."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         DeadlineCrawler.instances = []
 
     def run_it(self, **kwargs):
@@ -418,11 +422,11 @@ class RunLiveDeadlineTests(SimpleTestCase):
             )
         return DeadlineCrawler.instances[-1]
 
-    def test_job_deadline_zero_disables_the_class_deadline(self):
+    def test_job_deadline_zero_disables_the_class_deadline(self) -> None:
         crawler = self.run_it(job_deadline=0)
         self.assertEqual(crawler.job_deadline, 0)
         self.assertFalse(crawler.deadline_exceeded())
 
-    def test_the_default_keeps_the_class_deadline(self):
+    def test_the_default_keeps_the_class_deadline(self) -> None:
         crawler = self.run_it()
         self.assertEqual(crawler.job_deadline, 21600)

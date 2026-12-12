@@ -53,7 +53,7 @@ def local_status_maps():
 
 
 class ParseStatusTests(SimpleTestCase):
-    def test_the_shared_words_mean_what_the_sources_meant(self):
+    def test_the_shared_words_mean_what_the_sources_meant(self) -> None:
         for word, status in (
             ("ongoing", NovelStatus.ongoing),
             ("on going", NovelStatus.ongoing),
@@ -72,12 +72,12 @@ class ParseStatusTests(SimpleTestCase):
             with self.subTest(word=word):
                 self.assertIs(parse_status(word), status)
 
-    def test_a_capitalised_word_is_read_too(self):
+    def test_a_capitalised_word_is_read_too(self) -> None:
         # Keys are case-insensitive; readnovel_eu's map was uppercase.
         self.assertIs(parse_status("Ongoing"), NovelStatus.ongoing)
         self.assertIs(parse_status("HIATUS"), NovelStatus.hiatus)
 
-    def test_a_word_the_table_does_not_know_is_none(self):
+    def test_a_word_the_table_does_not_know_is_none(self) -> None:
         self.assertIsNone(parse_status("dropped"))
         self.assertIsNone(parse_status("cancelled"))
         self.assertIsNone(parse_status("canceled"))
@@ -86,7 +86,7 @@ class ParseStatusTests(SimpleTestCase):
         self.assertIsNone(parse_status(""))
         self.assertIsNone(parse_status(None))
 
-    def test_whitespace_is_the_callers_business(self):
+    def test_whitespace_is_the_callers_business(self) -> None:
         # The 28 converted call sites keep the `.strip()`/`.lower()` they had, so a padded
         # word reads exactly as it did before the sweep (usually: not at all).
         self.assertIsNone(parse_status(" ongoing"))
@@ -97,11 +97,11 @@ class LocalStatusMapTests(SimpleTestCase):
     """A local `_STATUSES` exists only for a word the shared table cannot decide."""
 
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         super().setUpClass()
         cls.maps = local_status_maps()
 
-    def test_a_local_map_keeps_at_least_one_unshared_word(self):
+    def test_a_local_map_keeps_at_least_one_unshared_word(self) -> None:
         only_shared = sorted(
             path
             for path, mapping in self.maps.items()
@@ -114,7 +114,7 @@ class LocalStatusMapTests(SimpleTestCase):
             "convert them to the shared parser",
         )
 
-    def test_a_local_map_agrees_with_the_shared_table(self):
+    def test_a_local_map_agrees_with_the_shared_table(self) -> None:
         # If a local map read a shared word differently, moving that key over would change
         # the source's status: the reason `dropped`/`cancelled` are NOT shared keys.
         disagreements = [

@@ -111,7 +111,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
     version = 3
     body_migrations = {2: "_migrate_v2", 3: "_migrate_v3"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_text_regex.add(_NAV)
 
@@ -133,7 +133,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                 return unescape(c["name"]).strip()
         return None
 
-    def _page_for(self, cat, pages):
+    def _page_for(self, cat, pages) -> str:
         """Every novel category is listed at its category URL, which is what chapters are read by."""
         return f"{self.home_url}category/{cat['slug']}/"
 
@@ -170,7 +170,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                 best, best_hits = page, len(hits)
         return best
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         slug = self.novel_url.rstrip("/").split("/")[-1]
         pages = self._menu_pages()

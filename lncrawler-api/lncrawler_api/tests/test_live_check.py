@@ -163,7 +163,7 @@ def fake_runner(behaviour):
 
 
 class ListBuildingTests(TestCase):
-    def test_top_by_count_then_two_per_family_not_already_present(self):
+    def test_top_by_count_then_two_per_family_not_already_present(self) -> None:
         rows = [
             row("mad-a.test", 1, "lncrawl.templates.madara"),
             row("big.test", 50),
@@ -189,7 +189,7 @@ class ListBuildingTests(TestCase):
             ],
         )
 
-    def test_family_already_covered_by_the_top_gets_no_duplicate(self):
+    def test_family_already_covered_by_the_top_gets_no_duplicate(self) -> None:
         rows = [
             row("mad-top.test", 10, "lncrawl.templates.madara"),
             row("mad-2.test", 2, "lncrawl.templates.madara"),
@@ -202,7 +202,9 @@ class ListBuildingTests(TestCase):
         )
         self.assertEqual(len(result), len(set(result)))
 
-    def test_ties_break_on_identifier_and_shuffled_rows_give_the_same_list(self):
+    def test_ties_break_on_identifier_and_shuffled_rows_give_the_same_list(
+        self,
+    ) -> None:
         rows = [row("b.test", 7), row("a.test", 7), row("c.test", 7)]
         expected = ["a.test", "b.test", "c.test"]
         self.assertEqual(build_live_check_list(rows, top=100, per_family=2), expected)
@@ -211,7 +213,7 @@ class ListBuildingTests(TestCase):
         )
         self.assertEqual(build_live_check_list(rows, top=100, per_family=2), expected)
 
-    def test_template_family_is_the_first_marked_ancestor(self):
+    def test_template_family_is_the_first_marked_ancestor(self) -> None:
         class GenericBase:
             pass
 
@@ -233,18 +235,18 @@ class ListBuildingTests(TestCase):
 
 
 class ClassificationTests(TestCase):
-    def test_passing_scorecard_passes(self):
+    def test_passing_scorecard_passes(self) -> None:
         outcome = classify_run("src.test", payload())
         self.assertEqual(outcome.status, "passed")
 
-    def test_non_gate_failure_is_info_only(self):
+    def test_non_gate_failure_is_info_only(self) -> None:
         outcome = classify_run(
             "src.test", payload(volumes=("fail", "0 volume(s), need 1"))
         )
         self.assertEqual(outcome.status, "info-only")
         self.assertIn("volumes", outcome.reason)
 
-    def test_title_gate_failure_is_gate_failed(self):
+    def test_title_gate_failure_is_gate_failed(self) -> None:
         # `title` is a gate check; a local gate copy without it (the old
         # live_check set) reported this info-only. The scorecard's own fields decide.
         scorecard = payload(title=("fail", "no title or no chapter was listed"))
@@ -257,7 +259,7 @@ class ClassificationTests(TestCase):
         self.assertEqual(outcome.status, "gate-failed")
         self.assertIn("title", outcome.reason)
 
-    def test_info_only_threshold_failure_on_non_gate_checks_only(self):
+    def test_info_only_threshold_failure_on_non_gate_checks_only(self) -> None:
         # A non-gate check missing its threshold reports verdict `info`, never
         # `fail`: only `threshold == 'fail'` on a non-gate check makes it info-only
         # (and it must not gate, however loudly the threshold failed).
@@ -275,7 +277,7 @@ class ClassificationTests(TestCase):
         self.assertEqual(outcome.status, "info-only")
         self.assertIn("volumes", outcome.reason)
 
-    def test_gate_failure_is_named_with_its_check(self):
+    def test_gate_failure_is_named_with_its_check(self) -> None:
         outcome = classify_run(
             "src.test",
             payload(
@@ -286,7 +288,7 @@ class ClassificationTests(TestCase):
         self.assertIn("language", outcome.reason)
         self.assertIn("0/3 samples read en", outcome.reason)
 
-    def test_na_gate_check_is_muted_not_failed(self):
+    def test_na_gate_check_is_muted_not_failed(self) -> None:
         outcome = classify_run(
             "src.test", payload(cover=("n/a", "the record has no cover_url"))
         )
@@ -295,24 +297,24 @@ class ClassificationTests(TestCase):
 
 
 class RunSourceTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
 
-    def test_timeout_is_could_not_run_and_names_the_timeout(self):
+    def test_timeout_is_could_not_run_and_names_the_timeout(self) -> None:
         runner = fake_runner({"slow.test": "timeout"})
         outcome = run_source("slow.test", self.dir / "slow.test.json", 7, runner=runner)
         self.assertEqual(outcome.status, "could-not-run")
         self.assertIn("timed out after 7s", outcome.reason)
 
-    def test_verify_exit_2_is_could_not_run_with_its_message(self):
+    def test_verify_exit_2_is_could_not_run_with_its_message(self) -> None:
         runner = fake_runner({"down.test": "exit2"})
         outcome = run_source("down.test", self.dir / "down.test.json", 7, runner=runner)
         self.assertEqual(outcome.status, "could-not-run")
         self.assertIn("cannot reach down.test", outcome.reason)
 
-    def test_default_runner_puts_the_url_on_the_verify_command_line(self):
+    def test_default_runner_puts_the_url_on_the_verify_command_line(self) -> None:
         completed = subprocess.CompletedProcess(
             args=[], returncode=0, stdout="", stderr=""
         )
@@ -336,7 +338,7 @@ class RunSourceTests(TestCase):
             default_runner("a.test", self.dir / "a.test.json", 7)
         self.assertNotIn("--url", run.call_args.args[0])
 
-    def test_a_good_exit_without_a_scorecard_is_could_not_run(self):
+    def test_a_good_exit_without_a_scorecard_is_could_not_run(self) -> None:
         def no_file(_path):
             return subprocess.CompletedProcess(
                 args=[], returncode=1, stdout="", stderr=""
@@ -394,7 +396,7 @@ class CrawledNovelChoiceTests(TestCase):
         )
         return history
 
-    def test_most_has_content_chapters_wins_over_recency_and_pk(self):
+    def test_most_has_content_chapters_wins_over_recency_and_pk(self) -> None:
         external = ExternalSource.objects.create(
             source_name="pick.test", key="pick.test"
         )
@@ -408,7 +410,7 @@ class CrawledNovelChoiceTests(TestCase):
         self.assertEqual(best_crawled_novel("pick.test"), big)
         self.assertEqual(crawled_novel_url("pick.test"), "https://pick.test/big")
 
-    def test_tied_content_breaks_on_most_recent_read_then_lowest_pk(self):
+    def test_tied_content_breaks_on_most_recent_read_then_lowest_pk(self) -> None:
         external = ExternalSource.objects.create(source_name="tie.test", key="tie.test")
         # Three tied rows, created in pk order: never read, read long ago, read just now.
         never = self.make_crawled(
@@ -434,7 +436,7 @@ class CrawledNovelChoiceTests(TestCase):
         self.assertEqual(best_crawled_novel("none.test"), first)
         self.assertNotEqual(never.pk, fresh.pk)
 
-    def test_no_has_content_row_means_no_crawled_novel(self):
+    def test_no_has_content_row_means_no_crawled_novel(self) -> None:
         external = ExternalSource.objects.create(
             source_name="empty.test", key="empty.test"
         )
@@ -445,7 +447,7 @@ class CrawledNovelChoiceTests(TestCase):
         self.assertIsNone(crawled_novel_url("empty.test"))
         self.assertIsNone(crawled_novel_url("absent.test"))
 
-    def test_two_external_sources_of_one_host_pool_into_one_pick(self):
+    def test_two_external_sources_of_one_host_pool_into_one_pick(self) -> None:
         dotted = ExternalSource.objects.create(
             source_name="www.pool.test", key="pool.test"
         )
@@ -465,7 +467,7 @@ class CrawledNovelChoiceTests(TestCase):
 class LiveCheckCommandTests(TestCase):
     """The command end to end, on faked runners: layout, summary, exits, no-clobber."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -474,7 +476,7 @@ class LiveCheckCommandTests(TestCase):
         self.day = "2026-12-12"
         self.report_dir = self.reports / self.day
 
-    def write_list(self, *sources):
+    def write_list(self, *sources) -> None:
         self.list_path.write_text(
             "".join(f"{source}\n" for source in sources), encoding="utf-8"
         )
@@ -525,14 +527,14 @@ class LiveCheckCommandTests(TestCase):
             )
         return source_novel
 
-    def test_db_novel_url_is_passed_to_verify(self):
+    def test_db_novel_url_is_passed_to_verify(self) -> None:
         self.make_crawled_source("a.test", "https://a.test/novel/x", content=3)
         self.write_list("a.test")
         code, runner, _out, _err = self.run_command({"a.test": payload("a.test")})
         self.assertEqual(code, 0)
         self.assertEqual([call[3] for call in runner.calls], ["https://a.test/novel/x"])
 
-    def test_no_crawled_novel_falls_back_and_the_report_line_says_so(self):
+    def test_no_crawled_novel_falls_back_and_the_report_line_says_so(self) -> None:
         # A crawled row without any has_content chapter is not a pick: verify chooses.
         self.make_crawled_source("a.test", "https://a.test/novel/x", content=0)
         self.write_list("a.test")
@@ -543,13 +545,13 @@ class LiveCheckCommandTests(TestCase):
         summary = (self.report_dir / "summary.txt").read_text(encoding="utf-8")
         self.assertIn(f"a.test: {FALLBACK_NOTE}", summary)
 
-    def test_two_entries_for_the_same_host_run_once(self):
+    def test_two_entries_for_the_same_host_run_once(self) -> None:
         self.write_list("a.test", "www.a.test", "a.test")
         code, runner, _out, _err = self.run_command({"a.test": payload("a.test")})
         self.assertEqual(code, 0)
         self.assertEqual([call[0] for call in runner.calls], ["a.test"])
 
-    def test_all_passed_exits_0_and_writes_the_layout(self):
+    def test_all_passed_exits_0_and_writes_the_layout(self) -> None:
         self.write_list("a.test", "b.test")
         code, runner, _out, _err = self.run_command(
             {"a.test": payload("a.test"), "b.test": payload("b.test")}
@@ -564,7 +566,7 @@ class LiveCheckCommandTests(TestCase):
         self.assertIn("a.test, b.test", summary)
         self.assertEqual([call[2] for call in runner.calls], [7, 7])
 
-    def test_info_only_exits_0(self):
+    def test_info_only_exits_0(self) -> None:
         self.write_list("a.test")
         code, _r, _o, _e = self.run_command(
             {"a.test": payload("a.test", gaps=("fail", "9 of 10 integers missing"))}
@@ -574,7 +576,7 @@ class LiveCheckCommandTests(TestCase):
         self.assertIn("info-only: 1", summary)
         self.assertIn("a.test: gaps — 9 of 10 integers missing", summary)
 
-    def test_gate_failure_exits_1_and_names_the_check(self):
+    def test_gate_failure_exits_1_and_names_the_check(self) -> None:
         self.write_list("a.test", "b.test")
         code, _r, _o, _e = self.run_command(
             {
@@ -589,7 +591,7 @@ class LiveCheckCommandTests(TestCase):
         self.assertIn("gate-failed: 1", summary)
         self.assertIn("a.test: footer_line — 1 line(s)", summary)
 
-    def test_could_not_run_only_exits_2(self):
+    def test_could_not_run_only_exits_2(self) -> None:
         self.write_list("a.test")
         code, _r, _o, _e = self.run_command({"a.test": "exit2"})
         self.assertEqual(code, 2)
@@ -598,7 +600,7 @@ class LiveCheckCommandTests(TestCase):
         self.assertIn("a.test: verify exited 2", summary)
         self.assertFalse((self.report_dir / "a.test.json").exists())
 
-    def test_one_timeout_does_not_stop_the_others(self):
+    def test_one_timeout_does_not_stop_the_others(self) -> None:
         self.write_list("slow.test", "b.test")
         code, runner, _o, _e = self.run_command(
             {"slow.test": "timeout", "b.test": payload("b.test")}
@@ -611,7 +613,7 @@ class LiveCheckCommandTests(TestCase):
         self.assertIn("slow.test: timed out after 7s", summary)
         self.assertTrue((self.report_dir / "b.test.json").is_file())
 
-    def test_gate_failure_dominates_could_not_run(self):
+    def test_gate_failure_dominates_could_not_run(self) -> None:
         self.write_list("a.test", "down.test")
         code, _r, _o, _e = self.run_command(
             {
@@ -621,7 +623,7 @@ class LiveCheckCommandTests(TestCase):
         )
         self.assertEqual(code, 1)
 
-    def test_second_run_same_day_refuses_to_clobber_without_force(self):
+    def test_second_run_same_day_refuses_to_clobber_without_force(self) -> None:
         self.write_list("a.test")
         code, _r, _o, _e = self.run_command({"a.test": payload("a.test")})
         self.assertEqual(code, 0)
@@ -642,14 +644,14 @@ class LiveCheckCommandTests(TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(runner.calls), 1)
 
-    def test_missing_list_exits_2_without_a_report(self):
+    def test_missing_list_exits_2_without_a_report(self) -> None:
         code, runner, _o, err = self.run_command({})
         self.assertEqual(code, 2)
         self.assertIn("cannot read", err)
         self.assertEqual(runner.calls, [])
         self.assertFalse(self.report_dir.exists())
 
-    def test_scorecard_filenames_are_made_safe_and_unique(self):
+    def test_scorecard_filenames_are_made_safe_and_unique(self) -> None:
         taken = set()
         self.assertEqual(
             scorecard_filename("novel bin.com", taken), "novel_bin.com.json"
@@ -662,7 +664,7 @@ class LiveCheckCommandTests(TestCase):
 class WriteListCommandTests(TestCase):
     """`--write-list` over real rows, with the registry faked by handle."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -680,7 +682,7 @@ class WriteListCommandTests(TestCase):
             )
         return external
 
-    def test_write_list_ranks_enabled_rows_and_adds_family_sources(self):
+    def test_write_list_ranks_enabled_rows_and_adds_family_sources(self) -> None:
         self.make_source("big.test", 3)
         self.make_source("small.test", 1)
         self.make_source("mad.test", 2)
@@ -715,7 +717,7 @@ class WriteListCommandTests(TestCase):
             self.list_path.read_text(encoding="utf-8"), "big.test\nmad.test\n"
         )
 
-    def test_write_list_dry_run_writes_nothing_and_is_stable(self):
+    def test_write_list_dry_run_writes_nothing_and_is_stable(self) -> None:
         self.make_source("b.test", 1)
         self.make_source("a.test", 1)
         families = {"a.test": None, "b.test": None}

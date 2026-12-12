@@ -58,7 +58,7 @@ def _enabled():
     )
 
 
-def _write_report(title, body, fp):
+def _write_report(title, body, fp) -> None:
     """Write one file per fingerprint. The file existing is the dedup, the same
     way an open GitHub issue carrying the fingerprint is."""
     directory = _disk_dir()
@@ -101,12 +101,12 @@ def _open_issue_exists(fp):
     return resp.json().get("total_count", 0) > 0
 
 
-def _mark_recent(fp):
+def _mark_recent(fp) -> None:
     with _recent_lock:
         _recent[fp] = time.monotonic()
 
 
-def create_issue(title, body, fp):
+def create_issue(title, body, fp) -> None:
     """Create a GitHub issue unless an open one already carries this fingerprint."""
     if not _enabled():
         return

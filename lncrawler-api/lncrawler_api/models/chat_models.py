@@ -34,11 +34,11 @@ class ChatMessage(models.Model):
             models.Index(fields=["-created_at"], name="chatmessage_created_at_idx"),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         author_display = self.user.username if self.user else self.author_name
         return f"Chat message by {author_display}"
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         if self.user:
             self.author_name = self.user.username
         super().save(*args, **kwargs)

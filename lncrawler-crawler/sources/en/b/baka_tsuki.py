@@ -111,7 +111,7 @@ class BakaTsukiCrawler(Crawler):
         title = quote(page_title.replace(" ", "_"), safe="/:")
         return "https://baka-tsuki.org/project/index.php?title=" + title
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         self.novel_edition = "Light Novel"
         soup = self.get_soup(self.novel_url)
         self.novel_title = soup.select_one("h1.firstHeading").get_text(strip=True)
@@ -175,7 +175,7 @@ class BakaTsukiCrawler(Crawler):
             picked.append((label, self._page_url(target)))
         return picked
 
-    def _read_volumes(self, content):
+    def _read_volumes(self, content) -> None:
         # Each h3 is a volume; its chapter links sit in the sibling blocks before the next heading.
         # h3s under project notes (translation guidelines, staff, updates) are not volumes.
         sections = []

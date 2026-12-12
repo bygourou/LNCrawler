@@ -82,7 +82,7 @@ class Kanshu101Crawler(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """Title, author, cover, synopsis, category, status and full chapter list."""
         m = re.search(r"/(?:book|txt)/(\d+)", self.novel_url)
         assert m, f"Unsupported novel URL: {self.novel_url}"

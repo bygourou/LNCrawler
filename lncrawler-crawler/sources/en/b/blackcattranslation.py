@@ -146,7 +146,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
     base_url = ["https://blackcattranslation.wordpress.com/"]
     language = "en"
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         self._cache = None
         self._credit_map: dict[
@@ -250,7 +250,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
             ]
         return self._cache
 
-    def _novel_term(self):
+    def _novel_term(self) -> None:
         # A series may span two category IDs with one slug, which category filters miss; scan the blog.
         return None
 
@@ -260,7 +260,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
             for slug, title, _ in self._novels()
         ][offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         slug = self.novel_url.rstrip("/").split("/")[-1]
         entry = next((e for e in self._novels() if e[0] == slug), None)

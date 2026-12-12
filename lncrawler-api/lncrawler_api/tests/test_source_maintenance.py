@@ -35,7 +35,7 @@ from .helpers import MergeTestCase, bare_novel
 
 
 class PruneLibraryTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("story", "story")
         dead_ext = ExternalSource.objects.create(source_name="deadsite")
@@ -49,7 +49,7 @@ class PruneLibraryTests(MergeTestCase):
         self.dead_chapter = self.dead.chapters.order_by("chapter_id").first()
         self.keeper_chapter = self.keeper.chapters.order_by("chapter_id").first()
 
-    def test_sample_percent_uses_md5_bucket_subset(self):
+    def test_sample_percent_uses_md5_bucket_subset(self) -> None:
         import hashlib
         import uuid as uuidlib
 
@@ -79,7 +79,7 @@ class PruneLibraryTests(MergeTestCase):
             cmd._sample(Novel.objects.all()).count(), Novel.objects.count()
         )
 
-    def test_empty_source_with_stale_flag_is_rechecked_on_disk(self):
+    def test_empty_source_with_stale_flag_is_rechecked_on_disk(self) -> None:
         from io import StringIO
 
         from ..management.commands.prune_library import Command
@@ -107,7 +107,7 @@ class PruneLibraryTests(MergeTestCase):
         self.assertIn("content present on disk", cmd.stdout.getvalue())
         self.assertFalse(self.dead.chapters.filter(has_content=False).exists())
 
-    def test_window_pages_all_candidates_then_wraps(self):
+    def test_window_pages_all_candidates_then_wraps(self) -> None:
         import uuid as uuidlib
 
         from ..management.commands.prune_library import Command
@@ -142,7 +142,7 @@ class PruneLibraryTests(MergeTestCase):
 
 
 class PruneUnregisteredTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-prune-unreg-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.imports = tempfile.mkdtemp(prefix="lncrawl-prune-imports-")
@@ -166,14 +166,14 @@ class PruneUnregisteredTests(TestCase):
         )
         os.makedirs(os.path.join(self.tmp, "orphan"))
 
-    def test_unregistered_folder_moved_to_imports(self):
+    def test_unregistered_folder_moved_to_imports(self) -> None:
         call_command("prune_library", "--apply", "--sweep-unregistered", verbosity=0)
 
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "orphan")))
         self.assertTrue(os.path.isdir(os.path.join(self.imports, "orphan")))
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "kept", "site")))
 
-    def test_folder_of_an_active_crawl_is_not_swept(self):
+    def test_folder_of_an_active_crawl_is_not_swept(self) -> None:
         # A crawl of a new novel writes into its folder before the novel row exists.
         job = Job.objects.create(
             job_type=Job.JOB_TYPE_DOWNLOAD,
@@ -188,7 +188,7 @@ class PruneUnregisteredTests(TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "orphan")))
         self.assertTrue(os.path.isdir(os.path.join(self.imports, "orphan")))
 
-    def test_dry_run_changes_nothing(self):
+    def test_dry_run_changes_nothing(self) -> None:
         call_command("prune_library", "--sweep-unregistered", verbosity=0)
 
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "orphan")))
@@ -196,14 +196,14 @@ class PruneUnregisteredTests(TestCase):
 
 
 class ConsolidateSourceViewsTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         novel = bare_novel("old", "old")
         ext = ExternalSource.objects.create(source_name="site")
         self.source = NovelFromSource.objects.create(
             novel=novel, external_source=ext, title="Old", source_url="http://x/old"
         )
 
-    def test_old_daily_views_roll_into_weekly_buckets(self):
+    def test_old_daily_views_roll_into_weekly_buckets(self) -> None:
         today = date.today()
         monday = today - timedelta(days=today.isoweekday() - 1) - timedelta(weeks=5)
 
@@ -236,7 +236,7 @@ class ConsolidateSourceViewsTests(TestCase):
         recent.refresh_from_db()
         self.assertEqual(recent.views, 5)
 
-    def test_bot_and_user_daily_views_roll_into_separate_weekly_buckets(self):
+    def test_bot_and_user_daily_views_roll_into_separate_weekly_buckets(self) -> None:
         today = date.today()
         monday = today - timedelta(days=today.isoweekday() - 1) - timedelta(weeks=5)
 
@@ -268,7 +268,7 @@ class ConsolidateSourceViewsTests(TestCase):
         self.assertEqual(user.views, 3)
         self.assertEqual(bot.views, 4)
 
-    def test_consolidation_is_idempotent(self):
+    def test_consolidation_is_idempotent(self) -> None:
         today = date.today()
         monday = today - timedelta(days=today.isoweekday() - 1) - timedelta(weeks=5)
         WeeklySourceView.objects.create(
@@ -284,7 +284,7 @@ class ConsolidateSourceViewsTests(TestCase):
         self.assertEqual(weekly.views, 3)
 
 
-def _ensure_crawler_path():
+def _ensure_crawler_path() -> None:
     crawler_path = str(Path(settings.BASE_DIR).parent / "lncrawler-crawler")
     if crawler_path not in sys.path:
         sys.path.insert(0, crawler_path)
@@ -315,7 +315,7 @@ class PruneHandledSourcesTests(TestCase):
         ):
             return Command()._load_handled_sources()
 
-    def test_a_yaml_disabled_host_is_not_handled(self):
+    def test_a_yaml_disabled_host_is_not_handled(self) -> None:
         # The site has no crawler at all, so prune's handled set must not
         # contain it — its sources count as dead exactly as a stub's did.
         from lncrawl.core.sources import DisabledEntry
@@ -331,7 +331,7 @@ class PruneHandledSourcesTests(TestCase):
         self.assertNotIn("gone.example", handled)
         self.assertNotIn("m.gone.example", handled)
 
-    def test_disabled_crawler_is_not_handled(self):
+    def test_disabled_crawler_is_not_handled(self) -> None:
         alive = _fake_crawler("alive.com", ["alive.com"])
         dead = _fake_crawler("dead.com", ["dead.com"], is_disabled=True)
 
@@ -340,7 +340,7 @@ class PruneHandledSourcesTests(TestCase):
         self.assertIn("alive.com", handled)
         self.assertNotIn("dead.com", handled)
 
-    def test_disable_reason_alone_excludes_crawler(self):
+    def test_disable_reason_alone_excludes_crawler(self) -> None:
         alive = _fake_crawler("alive.com", ["alive.com"])
         reasoned = _fake_crawler("reasoned.com", ["reasoned.com"], disable_reason="x")
 
@@ -349,7 +349,7 @@ class PruneHandledSourcesTests(TestCase):
         self.assertIn("alive.com", handled)
         self.assertNotIn("reasoned.com", handled)
 
-    def test_host_shared_with_enabled_crawler_stays_handled(self):
+    def test_host_shared_with_enabled_crawler_stays_handled(self) -> None:
         disabled = _fake_crawler("old.com", ["shared.com"], is_disabled=True)
         enabled = _fake_crawler("new.com", ["shared.com"])
 
@@ -359,7 +359,7 @@ class PruneHandledSourcesTests(TestCase):
         self.assertIn("new.com", handled)
         self.assertNotIn("old.com", handled)
 
-    def test_a_crawler_key_is_handled_even_when_it_is_no_host_of_its_own(self):
+    def test_a_crawler_key_is_handled_even_when_it_is_no_host_of_its_own(self) -> None:
         # A source with a `key` override is stored under that key, which is neither its
         # `source_name` nor any `base_url` host — unhandled, its novels would look dead.
         moved = _fake_crawler("moved.example", ["moved.example"])
@@ -433,7 +433,7 @@ def _archive_failing():
 
 
 class ReadChaptersByNameTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-read-noextract-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         open(os.path.join(self.tmp, "json.7z"), "wb").close()
@@ -445,7 +445,7 @@ class ReadChaptersByNameTests(TestCase):
         names = {f"json/{number:05}.json" for number in numbers}
         return dict(chapter_utils.iter_source_chapters(self.tmp, wanted_names=names))
 
-    def test_batch_reads_missing_chapters_with_one_subprocess_call(self):
+    def test_batch_reads_missing_chapters_with_one_subprocess_call(self) -> None:
         with _archive(
             {
                 "json/00001.json": self._member(1),
@@ -464,13 +464,13 @@ class ReadChaptersByNameTests(TestCase):
         self.assertEqual(len(calls), 1)
         self.assertIn("-so", calls[0])
 
-    def test_member_absent_from_archive_is_left_out(self):
+    def test_member_absent_from_archive_is_left_out(self) -> None:
         with _archive({"json/00001.json": self._member(1)}):
             result = self._read([1, 3])
 
         self.assertEqual(set(result), {"json/00001.json"})
 
-    def test_invalid_json_member_is_skipped(self):
+    def test_invalid_json_member_is_skipped(self) -> None:
         with _archive(
             {
                 "json/00001.json": self._member(1),
@@ -481,7 +481,7 @@ class ReadChaptersByNameTests(TestCase):
 
         self.assertEqual(set(result), {"json/00001.json"})
 
-    def test_chapters_already_on_disk_skip_subprocess(self):
+    def test_chapters_already_on_disk_skip_subprocess(self) -> None:
         json_dir = os.path.join(self.tmp, "json")
         os.makedirs(json_dir)
         with open(os.path.join(json_dir, "00001.json"), "w", encoding="utf-8") as fh:
@@ -492,7 +492,7 @@ class ReadChaptersByNameTests(TestCase):
         self.assertEqual(result, {"json/00001.json": {"title": "disk", "body": "x"}})
         self.assertEqual(calls, [])
 
-    def test_mixed_disk_and_archive_uses_one_call_for_missing_only(self):
+    def test_mixed_disk_and_archive_uses_one_call_for_missing_only(self) -> None:
         json_dir = os.path.join(self.tmp, "json")
         os.makedirs(json_dir)
         with open(os.path.join(json_dir, "00001.json"), "w", encoding="utf-8") as fh:
@@ -510,7 +510,7 @@ class ReadChaptersByNameTests(TestCase):
         )
         self.assertEqual(len(calls), 1)
 
-    def test_real_7z_batch_reads_without_extracting(self):
+    def test_real_7z_batch_reads_without_extracting(self) -> None:
         if not shutil.which("7z"):
             self.skipTest("7z not available")
 
@@ -638,7 +638,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
             for n in numbers
         }
 
-    def test_dry_run_changes_nothing_and_creates_no_json_folder(self):
+    def test_dry_run_changes_nothing_and_creates_no_json_folder(self) -> None:
         source = self._archived_source(
             "repair-dry", {1: _words("r", 1), 2: _words("r", 2)}
         )
@@ -661,7 +661,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         )
         self.assertIn("content present on disk", cmd.stdout.getvalue())
 
-    def test_apply_repairs_has_content_without_extracting(self):
+    def test_apply_repairs_has_content_without_extracting(self) -> None:
         source = self._archived_source(
             "repair-apply", {1: _words("r", 1), 2: _words("r", 2)}
         )
@@ -688,7 +688,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         source.refresh_from_db()
         self.assertEqual(source.available_chapters_count, 2)
 
-    def test_unreadable_archive_keeps_source(self):
+    def test_unreadable_archive_keeps_source(self) -> None:
         source = self._archived_source("unreadable", {1: _words("r", 1)})
         cmd = self._prune_command()
         cmd.apply = True
@@ -698,7 +698,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         self.assertIn("unreadable", cmd.stdout.getvalue())
         self.assertTrue(NovelFromSource.objects.filter(pk=source.pk).exists())
 
-    def test_a_v3_source_named_by_key_is_not_empty(self):
+    def test_a_v3_source_named_by_key_is_not_empty(self) -> None:
         """A body is ``json/<sha1(key)[:16]>.json`` since bodies are key-named: a position-named read sees none.
 
         Phase 2 must ask by ``body_ref``, or a readable v3 source looks genuinely empty
@@ -730,7 +730,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         self.assertTrue(NovelFromSource.objects.filter(pk=source.pk).exists())
         self.assertEqual(source.chapters.filter(has_content=True).count(), 2)
 
-    def test_zero_row_source_with_json_files_is_kept(self):
+    def test_zero_row_source_with_json_files_is_kept(self) -> None:
         novel = self._novel("zero-rows")
         source = self._text_source(
             novel,
@@ -754,7 +754,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
 
 
 class DeletionTests(PruneFixtureBase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         novel = self._novel("deletion")
         self.dead = self._text_source(
@@ -770,7 +770,7 @@ class DeletionTests(PruneFixtureBase):
         )
         self.abs_dead = os.path.join(self.tmp, self.dead.source_path)
 
-    def test_folder_moves_only_after_successful_delete(self):
+    def test_folder_moves_only_after_successful_delete(self) -> None:
         cmd = self._prune_command()
         cmd.apply = True
         rel = self.dead.source_path  # delete unlinks the folder from the row in memory
@@ -779,7 +779,7 @@ class DeletionTests(PruneFixtureBase):
         self.assertFalse(os.path.isdir(self.abs_dead))
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, ".prune_trash", rel)))
 
-    def test_failed_delete_leaves_folder_in_place(self):
+    def test_failed_delete_leaves_folder_in_place(self) -> None:
         cmd = self._prune_command()
         cmd.apply = True
         with patch.object(NovelFromSource, "delete", side_effect=RuntimeError("boom")):
@@ -789,7 +789,7 @@ class DeletionTests(PruneFixtureBase):
         self.assertTrue(os.path.isdir(self.abs_dead))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, ".prune_trash")))
 
-    def test_move_to_trash_refuses_paths_outside_library(self):
+    def test_move_to_trash_refuses_paths_outside_library(self) -> None:
         outside = tempfile.mkdtemp(prefix="lncrawl-outside-")
         self.addCleanup(shutil.rmtree, outside, True)
         cmd = self._prune_command()

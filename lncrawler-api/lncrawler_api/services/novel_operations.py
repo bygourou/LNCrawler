@@ -35,7 +35,7 @@ class FileOperationError(Exception):
     """A folder operation cannot be done safely, so the change is abandoned."""
 
 
-def _run_logged(fn, *args):
+def _run_logged(fn, *args) -> None:
     """Run a post-commit cleanup step; a failure is logged, never raised."""
     try:
         fn(*args)
@@ -53,12 +53,12 @@ class FileJournal:
     any ``after_commit`` callbacks.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._undo = []
         self._trashed = []
         self._after_commit = []
 
-    def move(self, src, dst):
+    def move(self, src, dst) -> None:
         """Rename folder ``src`` to ``dst`` (same filesystem)."""
         if not os.path.exists(src):
             return
@@ -91,7 +91,7 @@ class FileJournal:
             ) from exc
         self._undo.append(lambda: os.rename(dst, src))
 
-    def mkdir(self, path):
+    def mkdir(self, path) -> None:
         """Create one folder (its parent must exist). Reversed by ``rollback`` if it was created here."""
         try:
             os.mkdir(path)
@@ -99,7 +99,7 @@ class FileJournal:
             return
         self._undo.append(lambda: os.rmdir(path))
 
-    def trash(self, path):
+    def trash(self, path) -> None:
         """Move ``path`` into the trash; it is deleted only once the change commits."""
         if not os.path.lexists(path):
             return
@@ -113,11 +113,11 @@ class FileJournal:
         self._trashed.append(dest)
         self._undo.append(lambda: os.rename(dest, path))
 
-    def after_commit(self, fn, *args):
+    def after_commit(self, fn, *args) -> None:
         """Queue ``fn(*args)`` to run once the transaction commits."""
         self._after_commit.append((fn, args))
 
-    def schedule(self):
+    def schedule(self) -> None:
         """Register the post-commit work. Must be called inside the transaction."""
         for dest in self._trashed:
             transaction.on_commit(
@@ -126,7 +126,7 @@ class FileJournal:
         for fn, args in self._after_commit:
             transaction.on_commit(functools.partial(_run_logged, fn, *args))
 
-    def rollback(self):
+    def rollback(self) -> None:
         """Reverse every change, newest first. A failed reversal is logged and skipped."""
         while self._undo:
             undo = self._undo.pop()
@@ -175,7 +175,7 @@ def _destination_folder(source, target_novel, target_dir, name):
     )
 
 
-def move_source_to_novel(source, target_novel, files):
+def move_source_to_novel(source, target_novel, files) -> None:
     """Reassign ``source`` to ``target_novel`` and move its folder on disk.
 
     The source folder must end up inside ``target_novel``'s folder: the import
@@ -266,7 +266,7 @@ def find_duplicate(target_novel, source):
     return duplicate
 
 
-def recount_source_votes(source):
+def recount_source_votes(source) -> None:
     from ..models import NovelFromSource
 
     up = source.votes.filter(vote_type="up").count()
@@ -275,7 +275,7 @@ def recount_source_votes(source):
     source.upvotes, source.downvotes = up, down
 
 
-def _repoint_chapter_data(loser, winner, dest_novel):
+def _repoint_chapter_data(loser, winner, dest_novel) -> None:
     """Carry the loser's chapter comments and reading positions to the winner.
 
     Both copies come from the same site with the same numbering, so chapters
@@ -328,7 +328,7 @@ def _repoint_chapter_data(loser, winner, dest_novel):
         )
 
 
-def dedupe_source(loser, winner, files, *, dest_novel):
+def dedupe_source(loser, winner, files, *, dest_novel) -> None:
     """Fold a duplicate source into the winner, then remove the loser.
 
     ``files`` is the FileJournal of the surrounding operation: the loser's folder is

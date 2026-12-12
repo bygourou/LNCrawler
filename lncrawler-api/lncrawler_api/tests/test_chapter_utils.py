@@ -9,7 +9,7 @@ from django.test import TestCase
 
 
 class ChapterHasContentTests(TestCase):
-    def test_success_true_is_authoritative(self):
+    def test_success_true_is_authoritative(self) -> None:
         from ..utils import chapter_utils
 
         self.assertTrue(
@@ -18,7 +18,7 @@ class ChapterHasContentTests(TestCase):
             )
         )
 
-    def test_success_false_falls_back_to_body(self):
+    def test_success_false_falls_back_to_body(self) -> None:
         from ..utils import chapter_utils
 
         # Failed chapter: placeholder body -> False.
@@ -34,7 +34,7 @@ class ChapterHasContentTests(TestCase):
             )
         )
 
-    def test_legacy_dicts_fall_back_to_body_scan(self):
+    def test_legacy_dicts_fall_back_to_body_scan(self) -> None:
         from ..utils import chapter_utils
 
         self.assertFalse(
@@ -45,7 +45,7 @@ class ChapterHasContentTests(TestCase):
 
 
 class ChapterArchiveWriteTests(TestCase):
-    def test_write_restores_existing_chapters_and_drops_stale_archive(self):
+    def test_write_restores_existing_chapters_and_drops_stale_archive(self) -> None:
         """A chapter write must not lose chapters a concurrent compression
         reclaimed into the archive, and must not leave a stale archive behind."""
         if not shutil.which("7z"):

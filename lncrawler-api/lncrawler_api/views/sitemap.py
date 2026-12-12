@@ -69,7 +69,7 @@ class NovelSitemap(BaseSitemap):
             .first()
         )
 
-    def location(self, obj):
+    def location(self, obj) -> str:
         return f"/novels/{obj.slug}/"
 
 
@@ -106,7 +106,7 @@ class BaseSourceSitemap(BaseSitemap):
             .first()
         )
 
-    def location(self, obj):
+    def location(self, obj) -> str:
         return f"/novels/{obj.novel.slug}/{obj.source_slug}/{self.page_suffix}"
 
 

@@ -20,28 +20,28 @@ def make_job(attempt=1, lease_seconds=60, status=Job.STATUS_DOWNLOADING):
 
 
 class RenewTests(TestCase):
-    def test_the_owning_attempt_extends_the_lease(self):
+    def test_the_owning_attempt_extends_the_lease(self) -> None:
         job = make_job(attempt=3, lease_seconds=10)
         self.assertTrue(job_lease.renew(job.pk, 3, 300))
         job.refresh_from_db()
         remaining = (job.lease_until - timezone.now()).total_seconds()
         self.assertAlmostEqual(remaining, 300, delta=10)
 
-    def test_a_reclaimed_attempt_cannot_extend_the_lease(self):
+    def test_a_reclaimed_attempt_cannot_extend_the_lease(self) -> None:
         job = make_job(attempt=2, lease_seconds=10)
         before = job.lease_until
         self.assertFalse(job_lease.renew(job.pk, 1, 300))
         job.refresh_from_db()
         self.assertEqual(job.lease_until, before)
 
-    def test_current_attempt_reads_the_claim_and_tolerates_a_missing_job(self):
+    def test_current_attempt_reads_the_claim_and_tolerates_a_missing_job(self) -> None:
         job = make_job(attempt=7)
         self.assertEqual(job_lease.current_attempt(job.pk), 7)
         self.assertIsNone(
             job_lease.current_attempt("00000000-0000-0000-0000-000000000000")
         )
 
-    def test_without_a_pin_nothing_is_fenced(self):
+    def test_without_a_pin_nothing_is_fenced(self) -> None:
         # API and admin code load the row outside a claim: there is no attempt to fence on,
         # and a "fence" comparing the row against itself would only pretend to guard.
         self.addCleanup(job_lease.unpin)
@@ -58,7 +58,7 @@ class RenewTests(TestCase):
 class FenceTests(TestCase):
     """A write from an attempt that no longer owns the job must not land."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.addCleanup(job_lease.unpin)
 
     def _claimed(self, attempt=2):
@@ -67,7 +67,7 @@ class FenceTests(TestCase):
         job_lease.pin(attempt)
         return job
 
-    def test_a_stale_attempt_cannot_write_the_status(self):
+    def test_a_stale_attempt_cannot_write_the_status(self) -> None:
         job = self._claimed()
         stale = job_lease.load(job.pk)
         Job.objects.filter(pk=job.pk).update(attempt=3)  # reclaimed and claimed again
@@ -76,7 +76,7 @@ class FenceTests(TestCase):
         self.assertEqual(job.status, Job.STATUS_DOWNLOADING)
         self.assertIsNone(job.error_message)
 
-    def test_a_stale_attempt_cannot_write_the_progress(self):
+    def test_a_stale_attempt_cannot_write_the_progress(self) -> None:
         job = self._claimed()
         stale = job_lease.load(job.pk)
         Job.objects.filter(pk=job.pk).update(attempt=3)
@@ -86,7 +86,7 @@ class FenceTests(TestCase):
         self.assertEqual(job.progress, 0)
         self.assertEqual(job.total_items, 0)
 
-    def test_a_stale_attempt_cannot_write_the_status_transition(self):
+    def test_a_stale_attempt_cannot_write_the_status_transition(self) -> None:
         # The downloader's own status writes: `filter(..., attempt=job.attempt)` on a fenced
         # instance, which is what makes the guard real (a re-read would match itself).
         job = self._claimed()
@@ -99,7 +99,7 @@ class FenceTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_DOWNLOADING)
 
-    def test_a_stale_attempt_cannot_register_the_crawl(self):
+    def test_a_stale_attempt_cannot_register_the_crawl(self) -> None:
         # folder_guard.register_crawl writes Job.novel through the fence.
         from ..services.folder_guard import FolderBusy, register_crawl
         from .helpers import bare_novel
@@ -112,7 +112,7 @@ class FenceTests(TestCase):
         job.refresh_from_db()
         self.assertIsNone(job.novel_id)
 
-    def test_the_owning_attempt_writes_normally(self):
+    def test_the_owning_attempt_writes_normally(self) -> None:
         job = self._claimed()
         mine = job_lease.load(job.pk)
         mine.update_progress(5, 10, "chapters")
@@ -121,7 +121,7 @@ class FenceTests(TestCase):
         self.assertEqual((job.progress, job.total_items), (5, 10))
         self.assertEqual(job.status, Job.STATUS_DOWNLOAD_COMPLETED)
 
-    def test_an_unfenced_instance_still_saves(self):
+    def test_an_unfenced_instance_still_saves(self) -> None:
         # API and admin code load the row without a claim; their writes must keep working.
         job = make_job(attempt=2)
         job.update_status(Job.STATUS_FAILED, "cancelled by user")
@@ -133,7 +133,7 @@ class FenceTests(TestCase):
 
 
 class RenewalStopsAfterTests(TestCase):
-    def test_a_finished_attempt_cannot_renew_its_lease(self):
+    def test_a_finished_attempt_cannot_renew_its_lease(self) -> None:
         for status in Job.TERMINAL_STATUSES:
             with self.subTest(status=status):
                 job = make_job(attempt=1, lease_seconds=-5, status=status)
@@ -143,19 +143,19 @@ class RenewalStopsAfterTests(TestCase):
 
 
 class LeaseReleaseTests(TestCase):
-    def test_a_finished_job_releases_its_lease(self):
+    def test_a_finished_job_releases_its_lease(self) -> None:
         job = make_job()
         job.update_status(Job.STATUS_DOWNLOAD_COMPLETED)
         job.refresh_from_db()
         self.assertIsNone(job.lease_until)
 
-    def test_a_failed_job_releases_its_lease(self):
+    def test_a_failed_job_releases_its_lease(self) -> None:
         job = make_job()
         job.update_status(Job.STATUS_FAILED, "boom")
         job.refresh_from_db()
         self.assertIsNone(job.lease_until)
 
-    def test_a_running_job_keeps_its_lease(self):
+    def test_a_running_job_keeps_its_lease(self) -> None:
         job = make_job()
         before = job.lease_until
         job.update_status(Job.STATUS_DOWNLOADING)
@@ -164,13 +164,13 @@ class LeaseReleaseTests(TestCase):
 
 
 class RenewalThreadTests(TransactionTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         # `start_renewal` pins the claim attempt process-wide, and nothing unpins it: left
         # set, every later `job_lease.load()` in this process would answer with this test's
         # job (attempt=1), so a fenced write on a fresh job would match nothing.
         self.addCleanup(job_lease.unpin)
 
-    def test_the_thread_extends_the_lease_until_it_is_stopped(self):
+    def test_the_thread_extends_the_lease_until_it_is_stopped(self) -> None:
         job = make_job(attempt=1, lease_seconds=-5)  # already expired
         stop = job_lease.start_renewal(job.pk, 1, every=0.01, seconds=600)
         try:
@@ -184,7 +184,7 @@ class RenewalThreadTests(TransactionTestCase):
         finally:
             stop.set()
 
-    def test_the_thread_stops_when_the_attempt_is_reclaimed(self):
+    def test_the_thread_stops_when_the_attempt_is_reclaimed(self) -> None:
         job = make_job(attempt=1, lease_seconds=-5)
         Job.objects.filter(pk=job.pk).update(attempt=2)
         with self.assertLogs("lncrawler_api", level="WARNING") as logs:

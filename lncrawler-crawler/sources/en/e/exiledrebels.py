@@ -13,7 +13,7 @@ class ExiledRebelsCrawler(Crawler):
     base_url = "https://exiledrebelsscanlations.com/"
     language = "en"
 
-    def initialize(self):
+    def initialize(self) -> None:
         # The site's WAF 403s Chrome user-agents but serves Firefox.
         ua = (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:126.0) "
@@ -52,7 +52,7 @@ class ExiledRebelsCrawler(Crawler):
             results.append(SearchResult(title=title, url=url))
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         h1 = soup.select_one("h1")

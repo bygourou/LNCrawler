@@ -58,7 +58,7 @@ class CustomUser(AbstractUser):
             return value
         return DEFAULT_PRIVACY.get(section, "private")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.username
 
 
@@ -77,5 +77,5 @@ class PasswordResetToken(models.Model):
     def is_valid(self):
         return not self.used and self.created_at > timezone.now() - timedelta(hours=24)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Reset token for {self.user.username}"

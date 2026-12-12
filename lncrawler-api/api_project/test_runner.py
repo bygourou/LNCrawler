@@ -60,7 +60,7 @@ def _rebased_logging(logs_dir):
 
 
 class LncrawlerTestRunner(DiscoverRunner):
-    def setup_test_environment(self, **kwargs):
+    def setup_test_environment(self, **kwargs) -> None:
         super().setup_test_environment(**kwargs)
         self._sandbox = tempfile.TemporaryDirectory(prefix="lncrawler-test-data-")
         folders = {
@@ -96,7 +96,7 @@ class LncrawlerTestRunner(DiscoverRunner):
         settings.LOGGING = _rebased_logging(folders["LOGS_DIR"])
         logging.config.dictConfig(_rebased_logging(folders["LOGS_DIR"]))
 
-    def teardown_test_environment(self, **kwargs):
+    def teardown_test_environment(self, **kwargs) -> None:
         try:
             super().teardown_test_environment(**kwargs)
         finally:

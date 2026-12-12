@@ -94,7 +94,7 @@ class Bodies:
     # A whole-source read failure (a corrupt archive): every body-based check is n/a.
     error: str = ""
 
-    def attempt(self, index, chapter, body):
+    def attempt(self, index, chapter, body) -> None:
         """Add the body the source gave for `index`'s chapter; an empty one is no body."""
         self.attempted.add(index)
         text = str(body or "")

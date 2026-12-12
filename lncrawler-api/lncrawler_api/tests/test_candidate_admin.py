@@ -8,7 +8,7 @@ from ..models import Candidate, Tag
 
 
 class CandidateAdminTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         user = get_user_model().objects.create_superuser(
             "cand-admin", "cand@example.com", "pw"
         )
@@ -27,7 +27,7 @@ class CandidateAdminTests(TestCase):
             **extra,
         )
 
-    def test_changelist_loads_with_review_links(self):
+    def test_changelist_loads_with_review_links(self) -> None:
         self.make_candidate()
         response = self.client.get(reverse("admin:lncrawler_api_candidate_changelist"))
         self.assertEqual(response.status_code, 200)
@@ -35,7 +35,7 @@ class CandidateAdminTests(TestCase):
             response, reverse("admin:lncrawler_api_candidate_review", args=["tag_r18"])
         )
 
-    def test_review_page_shows_the_waiting_candidate(self):
+    def test_review_page_shows_the_waiting_candidate(self) -> None:
         candidate = self.make_candidate()
         response = self.client.get(
             reverse("admin:lncrawler_api_candidate_review", args=["tag_r18"])
@@ -44,27 +44,27 @@ class CandidateAdminTests(TestCase):
         self.assertEqual(response.context["candidate"], candidate)
         self.assertEqual(response.context["remaining"], 1)
 
-    def test_review_page_with_nothing_waiting(self):
+    def test_review_page_with_nothing_waiting(self) -> None:
         response = self.client.get(
             reverse("admin:lncrawler_api_candidate_review", args=["tag_r18"])
         )
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.context["candidate"])
 
-    def test_unknown_kind_is_not_found(self):
+    def test_unknown_kind_is_not_found(self) -> None:
         response = self.client.get(
             reverse("admin:lncrawler_api_candidate_review", args=["nope"])
         )
         self.assertEqual(response.status_code, 404)
 
-    def test_review_reject_button_moves_candidate_out_of_review(self):
+    def test_review_reject_button_moves_candidate_out_of_review(self) -> None:
         candidate = self.make_candidate()
         url = reverse("admin:lncrawler_api_candidate_review", args=["tag_r18"])
         self.client.post(url, {"candidate": candidate.pk, "action": "reject"})
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_REJECTED)
 
-    def test_skip_keeps_candidate_out_of_the_queue_until_reset(self):
+    def test_skip_keeps_candidate_out_of_the_queue_until_reset(self) -> None:
         candidate = self.make_candidate()
         url = reverse("admin:lncrawler_api_candidate_review", args=["tag_r18"])
         self.client.post(url, {"candidate": candidate.pk, "action": "skip"})
@@ -76,7 +76,7 @@ class CandidateAdminTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.context["candidate"], candidate)
 
-    def test_in_flight_candidate_is_refused_by_the_action(self):
+    def test_in_flight_candidate_is_refused_by_the_action(self) -> None:
         from django.utils import timezone
 
         candidate = self.make_candidate(claimed_at=timezone.now())
@@ -91,7 +91,7 @@ class CandidateAdminTests(TestCase):
 class CandidateAdminGuardTests(TestCase):
     """Permissions, the review queue order, the novel undo confirmation and the budget panel."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_superuser(
             "guard-admin", "guard@example.com", "pw"
         )
@@ -106,14 +106,14 @@ class CandidateAdminGuardTests(TestCase):
             **extra,
         )
 
-    def test_review_page_needs_staff(self):
+    def test_review_page_needs_staff(self) -> None:
         self.client.logout()
         url = reverse("admin:lncrawler_api_candidate_review", args=["tag_r18"])
         response = self.client.get(url)
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("admin:login"), response["Location"])
 
-    def test_candidates_and_llm_calls_cannot_be_deleted_from_the_admin(self):
+    def test_candidates_and_llm_calls_cannot_be_deleted_from_the_admin(self) -> None:
         from django.contrib import admin as django_admin
         from django.test import RequestFactory
 
@@ -126,7 +126,7 @@ class CandidateAdminGuardTests(TestCase):
             self.assertFalse(model_admin.has_delete_permission(request))
             self.assertNotIn("delete_selected", model_admin.get_actions(request))
 
-    def test_review_queue_puts_confident_yes_first_and_no_last(self):
+    def test_review_queue_puts_confident_yes_first_and_no_last(self) -> None:
         review = Candidate.STATUS_REVIEW
         no = self.candidate(
             "tag_r18", [1], status=review, verdict={"answer": "no"}, confidence=0.99
@@ -148,7 +148,7 @@ class CandidateAdminGuardTests(TestCase):
 
         self.assertEqual(queue, [strong_yes, weak_yes, unsure, no])
 
-    def test_review_post_with_a_bad_candidate_id_is_ignored(self):
+    def test_review_post_with_a_bad_candidate_id_is_ignored(self) -> None:
         url = reverse("admin:lncrawler_api_candidate_review", args=["tag_r18"])
         candidate = self.candidate(
             "tag_r18", [1], status=Candidate.STATUS_REVIEW, verdict={"answer": "yes"}
@@ -160,7 +160,7 @@ class CandidateAdminGuardTests(TestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_REVIEW)
 
-    def test_novel_undo_asks_for_confirmation_first(self):
+    def test_novel_undo_asks_for_confirmation_first(self) -> None:
         candidate = self.candidate(
             Candidate.KIND_NOVEL_MERGE,
             ["a", "b"],
@@ -186,7 +186,7 @@ class CandidateAdminGuardTests(TestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
 
-    def test_budget_panel_leaves_out_the_copied_request_log(self):
+    def test_budget_panel_leaves_out_the_copied_request_log(self) -> None:
         from ..models import LLMCall
         from ..services import llm_service
 
@@ -202,7 +202,7 @@ class CandidateAdminGuardTests(TestCase):
 
 
 class BrokenVerdictReviewTests(TestCase):
-    def test_review_page_renders_a_verdict_that_is_not_a_dict(self):
+    def test_review_page_renders_a_verdict_that_is_not_a_dict(self) -> None:
         user = get_user_model().objects.create_superuser(
             "broken-admin", "broken@example.com", "pw"
         )
@@ -227,7 +227,7 @@ class BrokenVerdictReviewTests(TestCase):
 class CandidateAdminActionTests(TestCase):
     """The bulk actions: who may run them, and what each one does."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.admin_user = get_user_model().objects.create_superuser(
             "act-admin", "act@example.com", "pw"
         )
@@ -253,7 +253,7 @@ class CandidateAdminActionTests(TestCase):
             {"action": action, "_selected_action": [candidate.pk], **extra},
         )
 
-    def test_view_only_staff_cannot_run_an_action(self):
+    def test_view_only_staff_cannot_run_an_action(self) -> None:
         from django.contrib.auth.models import Permission
 
         viewer = get_user_model().objects.create_user(
@@ -268,7 +268,7 @@ class CandidateAdminActionTests(TestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_REVIEW)
 
-    def test_apply_action_applies_a_review_candidate(self):
+    def test_apply_action_applies_a_review_candidate(self) -> None:
         candidate = self.candidate(Candidate.STATUS_REVIEW)
         self.run_action("apply_candidates", candidate)
         candidate.refresh_from_db()
@@ -278,7 +278,7 @@ class CandidateAdminActionTests(TestCase):
         )
         self.assertTrue(Tag.objects.get(pk=candidate.target_ids[0]).is_adult)
 
-    def test_rejudge_action_sends_a_candidate_back_to_the_llm(self):
+    def test_rejudge_action_sends_a_candidate_back_to_the_llm(self) -> None:
         candidate = self.candidate(
             Candidate.STATUS_REJECTED, decided_by=Candidate.DECIDED_LLM, attempts=2
         )
@@ -288,7 +288,7 @@ class CandidateAdminActionTests(TestCase):
             (candidate.status, candidate.attempts), (Candidate.STATUS_PENDING, 0)
         )
 
-    def test_redecide_action_runs_the_stored_verdict_again(self):
+    def test_redecide_action_runs_the_stored_verdict_again(self) -> None:
         # Below the R18 threshold (0.85): an LLM "yes" at 0.5 stays in review.
         candidate = self.candidate(
             Candidate.STATUS_REJECTED, decided_by=Candidate.DECIDED_LLM
@@ -297,7 +297,7 @@ class CandidateAdminActionTests(TestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_REVIEW)
 
-    def test_confirmed_novel_undo_runs_the_undo(self):
+    def test_confirmed_novel_undo_runs_the_undo(self) -> None:
         from unittest import mock
 
         from ..services import candidate_service

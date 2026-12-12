@@ -33,14 +33,14 @@ def _messages(logs, level=logging.INFO):
 
 
 class BackoffTests(SimpleTestCase):
-    def test_doubles_per_consecutive_error_and_caps_at_the_ceiling(self):
+    def test_doubles_per_consecutive_error_and_caps_at_the_ceiling(self) -> None:
         backoff = Backoff(20)
         self.assertEqual(
             [backoff.fail() for _ in range(6)], [20, 40, 80, 160, 300, 300]
         )
         self.assertEqual(CEILING_SECONDS, 300)
 
-    def test_a_success_resets_the_count(self):
+    def test_a_success_resets_the_count(self) -> None:
         backoff = Backoff(20)
         backoff.fail()
         backoff.fail()
@@ -48,10 +48,10 @@ class BackoffTests(SimpleTestCase):
         self.assertEqual(backoff.errors, 0)
         self.assertEqual(backoff.fail(), 20)
 
-    def test_a_base_above_the_ceiling_is_clamped_immediately(self):
+    def test_a_base_above_the_ceiling_is_clamped_immediately(self) -> None:
         self.assertEqual(Backoff(512).fail(), 300)
 
-    def test_a_loop_that_stays_broken_for_days_does_not_overflow(self):
+    def test_a_loop_that_stays_broken_for_days_does_not_overflow(self) -> None:
         # 2 ** 1025 is not a float: an unguarded shift would raise in a loop that has been
         # failing for days, i.e. exactly when the ceiling is what keeps it alive.
         backoff = Backoff(20)
@@ -63,14 +63,14 @@ class BackoffTests(SimpleTestCase):
 class _StopEvent:
     """A ``threading.Event`` stand-in: ``max_waits`` iterations, recording each delay."""
 
-    def __init__(self, max_waits):
+    def __init__(self, max_waits) -> None:
         self.waits = []
         self.max_waits = max_waits
 
     def is_set(self):
         return len(self.waits) >= self.max_waits
 
-    def wait(self, delay):
+    def wait(self, delay) -> bool:
         if self.is_set():
             return True
         self.waits.append(delay)
@@ -91,7 +91,7 @@ class FeederLoopTests(SimpleTestCase):
             harvest_service.run_feeder(stop_event, interval=20, on_tick=on_tick)
         return stop_event.waits, logs
 
-    def test_a_failing_tick_backs_off_up_to_the_ceiling(self):
+    def test_a_failing_tick_backs_off_up_to_the_ceiling(self) -> None:
         waits, logs = self._run(
             9,
             tick=mock.Mock(side_effect=RuntimeError("db down")),
@@ -103,7 +103,7 @@ class FeederLoopTests(SimpleTestCase):
             "tick failed; retrying in 300.0s", _messages(logs, logging.ERROR)[-1]
         )
 
-    def test_a_good_tick_resets_the_backoff_after_the_ceiling(self):
+    def test_a_good_tick_resets_the_backoff_after_the_ceiling(self) -> None:
         errors = [RuntimeError("boom")] * 8
         waits, _logs = self._run(
             11,
@@ -114,7 +114,7 @@ class FeederLoopTests(SimpleTestCase):
         self.assertEqual(waits[:8], [20, 40, 80, 160, 300, 300, 300, 300])
         self.assertEqual(waits[8:], [20, 20, 20])
 
-    def test_the_lock_is_released_even_when_the_tick_raises(self):
+    def test_the_lock_is_released_even_when_the_tick_raises(self) -> None:
         release = mock.Mock()
         self._run(
             1,
@@ -124,7 +124,7 @@ class FeederLoopTests(SimpleTestCase):
         )
         release.assert_called_once_with()
 
-    def test_a_failing_reconnect_is_a_failed_turn_not_a_dead_thread(self):
+    def test_a_failing_reconnect_is_a_failed_turn_not_a_dead_thread(self) -> None:
         # close_old_connections() is the reconnect point. If it escaped the loop the thread
         # would die and harvest would be silently off: the feeder has no supervisor.
         waits, logs = self._run(
@@ -139,7 +139,7 @@ class FeederLoopTests(SimpleTestCase):
             "tick failed; retrying in 80.0s", _messages(logs, logging.ERROR)[-1]
         )
 
-    def test_a_lock_held_elsewhere_waits_the_base_interval(self):
+    def test_a_lock_held_elsewhere_waits_the_base_interval(self) -> None:
         waits, _logs = self._run(
             3,
             tick=mock.Mock(side_effect=AssertionError("tick must not run")),
@@ -148,7 +148,7 @@ class FeederLoopTests(SimpleTestCase):
         )
         self.assertEqual(waits, [20, 20, 20])
 
-    def test_every_iteration_stamps_the_watchdog_tick(self):
+    def test_every_iteration_stamps_the_watchdog_tick(self) -> None:
         # The feeder is a thread of the scheduler process, invisible to the loop watchdog
         # Its tick is what proves it is alive.
         hook = mock.Mock()
@@ -161,7 +161,7 @@ class FeederLoopTests(SimpleTestCase):
         )
         self.assertEqual(hook.call_count, 3)
 
-    def test_a_failed_unlock_is_logged_and_never_raised(self):
+    def test_a_failed_unlock_is_logged_and_never_raised(self) -> None:
         # A finally that raised would kill the feeder thread, i.e. harvest silently.
         with mock.patch("django.db.connection") as connection:
             connection.cursor.side_effect = RuntimeError("connection is gone")
@@ -184,7 +184,7 @@ class ScanTickTests(SimpleTestCase):
         ] * expiries + [("scan output", "")]
         return proc
 
-    def test_each_wait_pass_stamps_the_tick(self):
+    def test_each_wait_pass_stamps_the_tick(self) -> None:
         hook = mock.Mock()
         with (
             mock.patch.object(
@@ -195,7 +195,7 @@ class ScanTickTests(SimpleTestCase):
             self.assertEqual(harvest_service.run_scan_subprocess(on_tick=hook), 0)
         self.assertEqual(hook.call_count, 3)
 
-    def test_a_scan_past_its_own_timeout_is_killed(self):
+    def test_a_scan_past_its_own_timeout_is_killed(self) -> None:
         # Two wait passes expire, then the kill's own communicate() reaps it.
         proc = self._proc(2)
         with (
@@ -232,7 +232,7 @@ class SupervisorPollTests(SimpleTestCase):
         waits = []
         stopped = mock.Mock()
 
-        def record(delay):
+        def record(delay) -> None:
             waits.append(delay)
             if len(waits) >= turns:
                 sup.running = False
@@ -278,7 +278,7 @@ class SupervisorPollTests(SimpleTestCase):
             sup.run()
         return sup, waits, logs
 
-    def test_consecutive_connection_errors_back_off_up_to_the_ceiling(self):
+    def test_consecutive_connection_errors_back_off_up_to_the_ceiling(self) -> None:
         _sup, waits, logs = self._run(
             9, instance_seams={"_ensure_conn": mock.Mock(return_value=None)}
         )
@@ -288,7 +288,7 @@ class SupervisorPollTests(SimpleTestCase):
             _messages(logs, logging.WARNING)[-1],
         )
 
-    def test_two_failed_spawns_back_off_and_the_good_turn_resets_it(self):
+    def test_two_failed_spawns_back_off_and_the_good_turn_resets_it(self) -> None:
         spawn = mock.Mock(side_effect=[None, None, mock.Mock(pid=99)])
         _sup, waits, logs = self._run(4, spawn=spawn)
         self.assertEqual(waits, [2.0, 4.0, 2.0, 2.0])
@@ -297,13 +297,13 @@ class SupervisorPollTests(SimpleTestCase):
         self.assertIn("Poll loop error #2; retrying in 4.0s", warnings)
         self.assertEqual(len(warnings), 2)
 
-    def test_a_full_crew_waits_the_plain_poll(self):
+    def test_a_full_crew_waits_the_plain_poll(self) -> None:
         # Every slot has a worker: a good turn, not a failure.
         _sup, waits, logs = self._run(2, workers=1)
         self.assertEqual(waits, [2.0, 2.0])
         self.assertEqual(_messages(logs, logging.WARNING), [])
 
-    def test_a_failed_requeue_backs_off(self):
+    def test_a_failed_requeue_backs_off(self) -> None:
         # The interval is tiny rather than 1 s: the requeue has to be due on the first turn,
         # and the clock is the real one (a fake clock would leak into the whole process).
         _sup, waits, _logs = self._run(
@@ -313,7 +313,7 @@ class SupervisorPollTests(SimpleTestCase):
         )
         self.assertEqual(waits, [2.0, 4.0])
 
-    def test_the_watchdog_is_armed_every_turn_and_stopped_on_exit(self):
+    def test_the_watchdog_is_armed_every_turn_and_stopped_on_exit(self) -> None:
         sup, _waits, _logs = self._run(3, workers=1)
         deadline, description = sup.watchdog._deadlines["loop"]
         self.assertEqual(description, "the job polling loop")
@@ -322,7 +322,7 @@ class SupervisorPollTests(SimpleTestCase):
 
 
 class StandaloneTests(SimpleTestCase):
-    def test_the_supervisor_imports_without_django(self):
+    def test_the_supervisor_imports_without_django(self) -> None:
         # The supervisor's small footprint depends on this: importing Django would load the
         # ORM (and lncrawl, through settings) in the long-lived container process.
         code = (

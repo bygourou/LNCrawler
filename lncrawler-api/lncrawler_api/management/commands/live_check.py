@@ -217,7 +217,7 @@ def build_live_check_list(rows, top=DEFAULT_TOP, per_family=DEFAULT_PER_FAMILY) 
     )
     selected, seen = [], set()
 
-    def take(row):
+    def take(row) -> None:
         if row["identifier"] not in seen:
             seen.add(row["identifier"])
             selected.append(row["identifier"])
@@ -571,7 +571,7 @@ def scorecard_filename(source, taken) -> str:
     return name
 
 
-def _write_atomic(path, payload):
+def _write_atomic(path, payload) -> None:
     from lncrawl.utils.atomic import atomic_write
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -582,7 +582,7 @@ class Command(BaseCommand):
     help = "The daily live check: --write-list regenerates the list monthly; otherwise run it."
     requires_system_checks = []
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--write-list",
             action="store_true",
@@ -637,7 +637,7 @@ class Command(BaseCommand):
             help="overwrite a completed report for the date",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         list_path = (
             Path(options["list_path"]) if options["list_path"] else default_list_path()
         )

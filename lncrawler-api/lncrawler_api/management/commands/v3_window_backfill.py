@@ -59,7 +59,7 @@ class Command(BaseCommand):
         "from the registry, Job.host on queued and running download jobs. Idempotent."
     )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         registry = load_registry()
         if registry is None:
             self.stdout.write(

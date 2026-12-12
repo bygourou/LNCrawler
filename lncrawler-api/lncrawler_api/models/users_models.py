@@ -27,7 +27,7 @@ class LibraryFolder(models.Model):
         unique_together = ("user", "name")
         ordering = ["position", "created_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.name} ({self.user.username})"
 
 
@@ -60,7 +60,7 @@ class NovelBookmark(models.Model):
         unique_together = ("user", "novel")
         ordering = ["position", "-created_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.user.username} bookmarked {self.novel}"
 
 
@@ -98,7 +98,7 @@ class ReadingHistory(models.Model):
         ordering = ["-last_read_at"]
         verbose_name_plural = "Reading novel histories"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.user.username}"
 
 
@@ -120,7 +120,7 @@ class ReadingList(models.Model):
     class Meta:
         ordering = ["-updated_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.title} by {self.user.username}"
 
 
@@ -152,7 +152,7 @@ class ReadingListCollaborator(models.Model):
         unique_together = ("reading_list", "user")
         ordering = ["created_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.user.username} ({self.role}) on {self.reading_list.title}"
 
 
@@ -175,7 +175,7 @@ class ProfilePinnedNovel(models.Model):
         unique_together = ("user", "novel")
         ordering = ["position", "created_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.user.username} pinned {self.novel}"
 
 
@@ -223,7 +223,7 @@ class Friendship(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.requester.username} -> {self.addressee.username} ({self.status})"
 
 
@@ -247,7 +247,7 @@ class ReadingListItem(models.Model):
         unique_together = ("reading_list", "novel")
         ordering = ["position", "added_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.novel} in {self.reading_list.title}"
 
 
@@ -274,5 +274,5 @@ class ReaderSettingsSlot(models.Model):
     class Meta:
         unique_together = ("user", "slot")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.user.username} reader settings ({self.slot}, r{self.revision})"

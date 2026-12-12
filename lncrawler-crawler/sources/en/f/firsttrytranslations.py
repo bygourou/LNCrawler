@@ -37,7 +37,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
             return None
         return _SPLIT.split(title, 1)[0].strip() or None
 
-    def _novel_term(self):
+    def _novel_term(self) -> None:
         """No category or tag filter: every post is read and matched by series name."""
         return
 
@@ -79,7 +79,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
             self._tocs = pages
         return self._tocs
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         self.status = NovelStatus.unknown
         slug = slugify(unquote(self.novel_url.rstrip("/").split("/")[-1]))

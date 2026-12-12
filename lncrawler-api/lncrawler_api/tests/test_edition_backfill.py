@@ -14,7 +14,7 @@ backfill = import_module(
 
 
 class EditionBackfillTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = make_novel(title="Foo", slug="foo", novel_path="foo")
         self.external = ExternalSource.objects.create(source_name="site")
 
@@ -26,7 +26,7 @@ class EditionBackfillTests(TestCase):
             source_url=url,
         )
 
-    def test_single_marker_titles_get_their_label(self):
+    def test_single_marker_titles_get_their_label(self) -> None:
         wn = self._row("Foo (WN)", "http://site/wn")
         ln = self._row("Foo Light Novel", "http://site/ln")
         raw = self._row("Foo [RAW]", "http://site/raw")
@@ -40,7 +40,7 @@ class EditionBackfillTests(TestCase):
         self.assertEqual(ln.edition, "Light Novel")
         self.assertEqual(raw.edition, "Raw")
 
-    def test_unmarked_and_ambiguous_titles_stay_blank(self):
+    def test_unmarked_and_ambiguous_titles_stay_blank(self) -> None:
         plain = self._row("Foo", "http://site/plain")
         both = self._row("Foo (WN) (LN)", "http://site/both")
 

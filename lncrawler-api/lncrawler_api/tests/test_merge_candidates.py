@@ -36,14 +36,14 @@ def pair_candidate(a, b, **extra):
 
 
 class NormalizeTests(MergeTestCase):
-    def test_strips_parentheticals_case_and_punctuation(self):
+    def test_strips_parentheticals_case_and_punctuation(self) -> None:
         self.assertEqual(normalize_text("Worm (Parahumans #1)"), "worm")
         self.assertEqual(normalize_text("Worm"), "worm")
         self.assertEqual(
             normalize_text("Lord of the Mysteries!"), "lord of the mysteries"
         )
 
-    def test_certainty_grows_with_corroborating_signals(self):
+    def test_certainty_grows_with_corroborating_signals(self) -> None:
         self.assertGreater(
             combo_certainty({"title": 1.0, "author": 1.0}),
             combo_certainty({"title": 1.0}),
@@ -51,11 +51,11 @@ class NormalizeTests(MergeTestCase):
 
 
 class FindMergeCandidatesTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.es = ExternalSource.objects.create(source_name="site")
 
-    def test_normalized_title_creates_a_review_candidate(self):
+    def test_normalized_title_creates_a_review_candidate(self) -> None:
         make_novel("Worm (Parahumans #1)", "worm-para")
         make_novel("Worm", "worm")
 
@@ -66,7 +66,7 @@ class FindMergeCandidatesTests(MergeTestCase):
         self.assertEqual(candidate.decided_by, "")
         self.assertIn("title", candidate.signals)
 
-    def test_placeholder_cover_is_ignored(self):
+    def test_placeholder_cover_is_ignored(self) -> None:
         a = bare_novel("alpha")
         b = bare_novel("beta")
         for novel, title in ((a, "Alpha Story"), (b, "Beta Story")):
@@ -83,7 +83,7 @@ class FindMergeCandidatesTests(MergeTestCase):
 
         self.assertFalse(novel_rows().exists())
 
-    def test_rejected_pair_is_not_requeued(self):
+    def test_rejected_pair_is_not_requeued(self) -> None:
         a = make_novel("Same Title", "same-a")
         b = make_novel("Same Title", "same-b")
         pair_candidate(a, b, status=Candidate.STATUS_REJECTED)
@@ -93,7 +93,7 @@ class FindMergeCandidatesTests(MergeTestCase):
         candidate = novel_rows().get()
         self.assertEqual(candidate.status, Candidate.STATUS_REJECTED)
 
-    def test_same_source_url_creates_a_candidate(self):
+    def test_same_source_url_creates_a_candidate(self) -> None:
         # A renamed novel has no title overlap; the shared source URL still wins.
         a = bare_novel("old-name")
         b = bare_novel("brand-new-name")
@@ -111,7 +111,7 @@ class FindMergeCandidatesTests(MergeTestCase):
         self.assertIn("src", candidate.signals)
         self.assertGreaterEqual(candidate.certainty, 0.99)
 
-    def test_blank_source_urls_do_not_block_together(self):
+    def test_blank_source_urls_do_not_block_together(self) -> None:
         a = bare_novel("alpha")
         b = bare_novel("beta")
         for novel, title in ((a, "Alpha"), (b, "Beta")):
@@ -125,11 +125,11 @@ class FindMergeCandidatesTests(MergeTestCase):
 
 
 class SurvivorPickTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.es = ExternalSource.objects.create(source_name="site")
 
-    def test_keeps_the_novel_with_more_chapters(self):
+    def test_keeps_the_novel_with_more_chapters(self) -> None:
         from ..services.merge_service import pick_merge_survivor
 
         thin = bare_novel("thin", "thin")
@@ -144,7 +144,7 @@ class SurvivorPickTests(MergeTestCase):
 
 
 class MergeCandidateReviewViewTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         user = get_user_model().objects.create_superuser("admin", "a@a.com", "pw")
         self.client.force_login(user)
@@ -165,13 +165,13 @@ class MergeCandidateReviewViewTests(MergeTestCase):
     def review_url(self):
         return reverse("admin:lncrawler_api_candidate_review", args=["novel_merge"])
 
-    def test_page_shows_the_highest_certainty_candidate(self):
+    def test_page_shows_the_highest_certainty_candidate(self) -> None:
         response = self.client.get(self.review_url())
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Worm (Parahumans #1)")
         self.assertContains(response, "Worm")
 
-    def test_merge_action_merges_and_advances(self):
+    def test_merge_action_merges_and_advances(self) -> None:
         response = self.client.post(
             self.review_url(), {"candidate": str(self.candidate.pk), "action": "apply"}
         )
@@ -180,14 +180,14 @@ class MergeCandidateReviewViewTests(MergeTestCase):
         self.assertEqual(self.candidate.status, Candidate.STATUS_APPLIED)
         self.assertEqual(Novel.objects.count(), 1)
 
-    def test_reject_action_marks_rejected(self):
+    def test_reject_action_marks_rejected(self) -> None:
         self.client.post(
             self.review_url(), {"candidate": str(self.candidate.pk), "action": "reject"}
         )
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_REJECTED)
 
-    def test_merge_keeps_the_most_complete_side(self):
+    def test_merge_keeps_the_most_complete_side(self) -> None:
         # Both novels share one source URL (a rename/bad import): the merge must
         # survive the fuller copy and drop the thinner one.
         thin = bare_novel("fp-thin", "fp-thin")
@@ -220,14 +220,14 @@ class MergeCandidateReviewViewTests(MergeTestCase):
         self.assertEqual(survivor.sources.get().chapters.count(), 5)
         self.assertFalse(Novel.objects.filter(pk=thin.pk).exists())
 
-    def test_skip_action_leaves_the_candidate_pending(self):
+    def test_skip_action_leaves_the_candidate_pending(self) -> None:
         self.client.post(
             self.review_url(), {"candidate": str(self.candidate.pk), "action": "skip"}
         )
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_REVIEW)
 
-    def test_skip_advances_and_reset_restores(self):
+    def test_skip_advances_and_reset_restores(self) -> None:
         c = make_novel("Frieren", "frieren-c")
         d = make_novel("Frieren", "frieren-d")
         pair_candidate(c, d, status=Candidate.STATUS_REVIEW, certainty=0.4)
@@ -251,7 +251,7 @@ class MergeCandidateReviewViewTests(MergeTestCase):
         response = self.client.get(self.review_url())
         self.assertContains(response, "90.0%")
 
-    def test_changelist_exposes_the_review_button(self):
+    def test_changelist_exposes_the_review_button(self) -> None:
         response = self.client.get(reverse("admin:lncrawler_api_candidate_changelist"))
         self.assertContains(response, self.review_url())
 
@@ -259,16 +259,16 @@ class MergeCandidateReviewViewTests(MergeTestCase):
 class DiscriminantTests(MergeTestCase):
     """Sequel penalty and the path and chapter-length signals."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.es = ExternalSource.objects.create(source_name="site")
         self.other_es = ExternalSource.objects.create(source_name="other")
 
-    def _review_all(self, **options):
+    def _review_all(self, **options) -> None:
         # review_low=0 keeps sub-threshold pairs so their signals can be checked.
         call_command("find_merge_candidates", review_low=0.0, **options)
 
-    def test_wn_and_ln_editions_are_queued_for_merge(self):
+    def test_wn_and_ln_editions_are_queued_for_merge(self) -> None:
         # WN and LN of one story are one novel: the edition is no penalty.
         make_novel("Foo (WN)", "foo-wn")
         make_novel("Foo (LN)", "foo-ln")
@@ -279,7 +279,7 @@ class DiscriminantTests(MergeTestCase):
         self.assertNotIn("edition_mismatch", candidate.signals)
         self.assertIn("title", candidate.signals)
 
-    def test_sequel_is_not_queued_on_title_plus_author(self):
+    def test_sequel_is_not_queued_on_title_plus_author(self) -> None:
         # Trigram similarity plus a shared author would reach review; the sequel
         # number on one side is what keeps the pair out.
         a = bare_novel("dq")
@@ -302,7 +302,7 @@ class DiscriminantTests(MergeTestCase):
         self.assertIn("sequel_mismatch", candidate.signals)
         self.assertLess(candidate.certainty, 0.5)
 
-    def test_same_source_url_is_queued_despite_edition_markers(self):
+    def test_same_source_url_is_queued_despite_edition_markers(self) -> None:
         a = bare_novel("foo-wn")
         b = bare_novel("foo-ln")
         self.make_source(a, self.es, "Foo (WN)", "http://x/1", "foo-wn", "site")
@@ -314,7 +314,7 @@ class DiscriminantTests(MergeTestCase):
         self.assertIn("src", candidate.signals)
         self.assertGreaterEqual(candidate.certainty, 0.99)
 
-    def test_shared_novel_path_is_queued(self):
+    def test_shared_novel_path_is_queued(self) -> None:
         bare_novel("alpha", "shared-folder")
         bare_novel("zeta", "shared-folder")
 
@@ -324,7 +324,7 @@ class DiscriminantTests(MergeTestCase):
         self.assertIn("path", candidate.signals)
         self.assertGreaterEqual(candidate.certainty, 0.99)
 
-    def test_author_with_matching_chapter_counts_is_queued(self):
+    def test_author_with_matching_chapter_counts_is_queued(self) -> None:
         self._add_translated_pair(chapters=10)
 
         call_command("find_merge_candidates", trigram_min=-1)
@@ -333,14 +333,14 @@ class DiscriminantTests(MergeTestCase):
         self.assertIn("author", candidate.signals)
         self.assertIn("chapters", candidate.signals)
 
-    def test_author_alone_is_not_queued(self):
+    def test_author_alone_is_not_queued(self) -> None:
         self._add_translated_pair(chapters=3)
 
         call_command("find_merge_candidates", trigram_min=-1)
 
         self.assertFalse(novel_rows().exists())
 
-    def test_same_site_different_titles_is_not_penalised(self):
+    def test_same_site_different_titles_is_not_penalised(self) -> None:
         # A shared novelupdates_url queues the pair; one site listing the two
         # under different titles is no longer a reason to hold it back.
         a = bare_novel("crimson")
@@ -364,7 +364,7 @@ class DiscriminantTests(MergeTestCase):
         self.assertIn("nu", candidate.signals)
         self.assertGreaterEqual(candidate.certainty, 0.9)
 
-    def test_trigram_still_yields_a_title_signal(self):
+    def test_trigram_still_yields_a_title_signal(self) -> None:
         make_novel("Lord of the Mysteries", "lotm")
         make_novel("Lord of Mysteries", "lotm-2")
 
@@ -373,7 +373,7 @@ class DiscriminantTests(MergeTestCase):
         candidate = novel_rows().get()
         self.assertGreaterEqual(candidate.signals["title"], 0.4)
 
-    def test_rerunning_does_not_duplicate_rows(self):
+    def test_rerunning_does_not_duplicate_rows(self) -> None:
         bare_novel("alpha", "shared-folder")
         bare_novel("zeta", "shared-folder")
 
@@ -382,7 +382,7 @@ class DiscriminantTests(MergeTestCase):
 
         self.assertEqual(novel_rows().count(), 1)
 
-    def _add_cover(self, novel, phash, url):
+    def _add_cover(self, novel, phash, url) -> None:
         NovelFromSource.objects.create(
             novel=novel,
             external_source=self.es,
@@ -391,7 +391,7 @@ class DiscriminantTests(MergeTestCase):
             cover_phash=phash,
         )
 
-    def test_near_identical_covers_are_queued(self):
+    def test_near_identical_covers_are_queued(self) -> None:
         # Unrelated titles: only the cover, 2 bits apart, connects the pair.
         a = bare_novel("alpha")
         b = bare_novel("beta")
@@ -403,7 +403,7 @@ class DiscriminantTests(MergeTestCase):
         candidate = novel_rows().get()
         self.assertAlmostEqual(candidate.signals["phash"], 1 - 2 / 16)
 
-    def test_distant_covers_are_not_matched(self):
+    def test_distant_covers_are_not_matched(self) -> None:
         a = bare_novel("alpha")
         b = bare_novel("beta")
         self._add_cover(a, "78d050524c5c3cb0", "http://x/alpha")
@@ -413,7 +413,7 @@ class DiscriminantTests(MergeTestCase):
 
         self.assertFalse(novel_rows().exists())
 
-    def test_covers_at_the_max_distance_are_queued(self):
+    def test_covers_at_the_max_distance_are_queued(self) -> None:
         # 6 bits spread over 6 different bytes: no 16-bit band survives intact.
         a = bare_novel("alpha")
         b = bare_novel("beta")
@@ -425,7 +425,7 @@ class DiscriminantTests(MergeTestCase):
         candidate = novel_rows().get()
         self.assertAlmostEqual(candidate.signals["phash"], 1 - 6 / 16)
 
-    def test_near_flat_covers_never_match(self):
+    def test_near_flat_covers_never_match(self) -> None:
         # Blank-ish covers of unrelated novels land a few bits apart, and two
         # novels sharing the exact same blank cover must not match either.
         a = bare_novel("alpha")
@@ -441,7 +441,7 @@ class DiscriminantTests(MergeTestCase):
 
         self.assertFalse(novel_rows().filter(signals__has_key="phash").exists())
 
-    def test_normal_cover_alone_is_not_queued(self):
+    def test_normal_cover_alone_is_not_queued(self) -> None:
         # Sites reuse covers: an exact cover match with unrelated titles stays
         # below the default review_low.
         a = bare_novel("alpha")
@@ -453,7 +453,7 @@ class DiscriminantTests(MergeTestCase):
 
         self.assertFalse(novel_rows().exists())
 
-    def test_stale_pending_row_is_removed(self):
+    def test_stale_pending_row_is_removed(self) -> None:
         # Queued by an earlier run; the pair no longer has any signal to back it.
         a = bare_novel("alpha")
         b = bare_novel("beta")
@@ -469,7 +469,7 @@ class DiscriminantTests(MergeTestCase):
 
         self.assertFalse(novel_rows().exists())
 
-    def test_near_identical_placeholder_covers_are_ignored(self):
+    def test_near_identical_placeholder_covers_are_ignored(self) -> None:
         # Three novels share one default cover, re-encoded slightly differently.
         novels = [
             bare_novel("alpha"),
@@ -486,7 +486,7 @@ class DiscriminantTests(MergeTestCase):
 
         self.assertFalse(novel_rows().filter(signals__has_key="phash").exists())
 
-    def test_fuzzy_match_uses_source_titles(self):
+    def test_fuzzy_match_uses_source_titles(self) -> None:
         # Novel.title differs completely; only the source titles are similar.
         a = bare_novel("kingdom")
         b = bare_novel("wang-guo")
@@ -507,7 +507,7 @@ class DiscriminantTests(MergeTestCase):
         candidate = novel_rows().get()
         self.assertGreaterEqual(candidate.signals["title"], 0.4)
 
-    def test_fuzzy_match_uses_alternative_titles(self):
+    def test_fuzzy_match_uses_alternative_titles(self) -> None:
         a = bare_novel("lotm")
         b = bare_novel("gmzz")
         self.make_source(
@@ -525,7 +525,7 @@ class DiscriminantTests(MergeTestCase):
         candidate = novel_rows().get()
         self.assertGreaterEqual(candidate.signals["alt"], 0.4)
 
-    def _add_translated_pair(self, chapters):
+    def _add_translated_pair(self, chapters) -> None:
         # Different titles, so only the author and the chapter count connect them.
         author = Author.objects.create(name="Shared Author")
         for novel, es, title, url in (

@@ -175,7 +175,7 @@ class SplitNovelForm(forms.Form):
         widget=AutocompleteSelect(NOVEL_AUTOCOMPLETE_FIELD, admin.site),
     )
 
-    def __init__(self, *args, novel=None, **kwargs):
+    def __init__(self, *args, novel=None, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.novel = novel
         if novel is not None:
@@ -198,14 +198,14 @@ class SplitNovelForm(forms.Form):
 
         return cleaned
 
-    def _clean_sources(self, sources):
+    def _clean_sources(self, sources) -> str | None:
         if not sources:
             return "Select at least one source to move."
         if self.novel is not None and len(sources) >= self.novel.sources.count():
             return "Leave at least one source on the original novel."
         return None
 
-    def _clean_new_novel(self, cleaned):
+    def _clean_new_novel(self, cleaned) -> str | None:
         slug = slugify((cleaned.get("new_slug") or "").strip())
         if not slug:
             return "Give the new novel a slug that can form one."
@@ -216,7 +216,7 @@ class SplitNovelForm(forms.Form):
         cleaned["new_slug"] = slug
         return None
 
-    def _clean_existing_target(self, cleaned):
+    def _clean_existing_target(self, cleaned) -> str | None:
         target = cleaned.get("target_novel")
         if target is None:
             return "Choose the existing novel to move the sources into."
@@ -257,16 +257,16 @@ class NovelAdmin(admin.ModelAdmin):
     change_list_template = "admin/lncrawler_api/novel/change_list.html"
     change_form_template = "admin/lncrawler_api/novel/change_form.html"
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request) -> bool:
         # Novels come only from import, merge and split: their slug and folder follow the canonical source.
         return False
 
     # Deleting a novel goes through delete_novel: its sources and its folder go with it.
-    def delete_model(self, request, obj):
+    def delete_model(self, request, obj) -> None:
         with file_journal() as files:
             delete_novel(obj, files=files)
 
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(self, request, queryset) -> None:
         for novel in queryset:
             try:
                 with file_journal() as files:
@@ -294,7 +294,7 @@ class NovelAdmin(admin.ModelAdmin):
     def canonical_title(self, obj):
         return obj.canonical_source.title if obj.canonical_source_id else None
 
-    def save_related(self, request, form, formsets, change):
+    def save_related(self, request, form, formsets, change) -> None:
         super().save_related(request, form, formsets, change)
         # The inline sources were saved whole, with the flags they loaded: re-derive them and the novel.
         refresh_adult(NovelFromSource.objects.filter(novel=form.instance))
@@ -478,7 +478,7 @@ class NovelAdmin(admin.ModelAdmin):
         )
 
     @admin.display(description="Views")
-    def view_count_display(self, obj):
+    def view_count_display(self, obj) -> str:
         # The total stays the total_views projection users see; only the bot
         # share comes from the buckets.
         total = obj.sources.aggregate(total=Sum("total_views"))["total"] or 0

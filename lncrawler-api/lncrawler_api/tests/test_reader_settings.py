@@ -8,7 +8,7 @@ from ..serializers.users_serializers import READER_SETTINGS_MAX_BYTES
 
 
 class ReaderSettingsTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.client = APIClient()
         self.user = get_user_model().objects.create_user(
             username="reader", email="reader@example.com", password="x"
@@ -32,17 +32,17 @@ class ReaderSettingsTests(TestCase):
             format="json",
         )
 
-    def test_requires_authentication(self):
+    def test_requires_authentication(self) -> None:
         anonymous = APIClient()
         self.assertEqual(anonymous.get(self.slot_url()).status_code, 401)
         self.assertEqual(
             anonymous.get(reverse("list_reader_settings")).status_code, 401
         )
 
-    def test_missing_copy_is_404(self):
+    def test_missing_copy_is_404(self) -> None:
         self.assertEqual(self.client.get(self.slot_url()).status_code, 404)
 
-    def test_first_save_creates_revision_1(self):
+    def test_first_save_creates_revision_1(self) -> None:
         response = self.put({"fontSize": 20}, None)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["revision"], 1)
@@ -51,14 +51,14 @@ class ReaderSettingsTests(TestCase):
         self.assertEqual(response.data["data"], {"fontSize": 20})
         self.assertEqual(response.data["revision"], 1)
 
-    def test_save_from_current_revision_increments(self):
+    def test_save_from_current_revision_increments(self) -> None:
         self.put({"fontSize": 20}, None)
         response = self.put({"fontSize": 22}, 1)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["revision"], 2)
         self.assertEqual(response.data["data"], {"fontSize": 22})
 
-    def test_stale_revision_is_refused_with_current_copy(self):
+    def test_stale_revision_is_refused_with_current_copy(self) -> None:
         self.put({"fontSize": 20}, None)
         self.put({"fontSize": 22}, 1)
 
@@ -70,20 +70,20 @@ class ReaderSettingsTests(TestCase):
             ReaderSettingsSlot.objects.get(user=self.user).data, {"fontSize": 22}
         )
 
-    def test_first_save_cannot_overwrite_an_existing_copy(self):
+    def test_first_save_cannot_overwrite_an_existing_copy(self) -> None:
         # A device that never saw the server copy sends null: it must not replace it
         self.put({"fontSize": 20}, None)
         response = self.put({"fontSize": 16}, None)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.data["data"], {"fontSize": 20})
 
-    def test_revision_without_copy_is_refused(self):
+    def test_revision_without_copy_is_refused(self) -> None:
         response = self.put({"fontSize": 20}, 3)
         self.assertEqual(response.status_code, 409)
         self.assertIsNone(response.data["revision"])
         self.assertFalse(ReaderSettingsSlot.objects.exists())
 
-    def test_device_types_are_separate(self):
+    def test_device_types_are_separate(self) -> None:
         self.put({"fontSize": 20}, None, slot="desktop")
         self.put({"fontSize": 16}, None, slot="mobile")
 
@@ -97,11 +97,11 @@ class ReaderSettingsTests(TestCase):
         self.assertEqual([row["slot"] for row in listing], ["desktop", "mobile"])
         self.assertNotIn("data", listing[0])
 
-    def test_unknown_device_type_is_404(self):
+    def test_unknown_device_type_is_404(self) -> None:
         self.assertEqual(self.client.get(self.slot_url("tablet")).status_code, 404)
         self.assertEqual(self.put({}, None, slot="tablet").status_code, 404)
 
-    def test_invalid_payloads_are_refused(self):
+    def test_invalid_payloads_are_refused(self) -> None:
         self.assertEqual(self.put(["not", "an", "object"], None).status_code, 400)
         self.assertEqual(
             self.put({"fontSize": 20}, None, schema_version=0).status_code, 400
@@ -110,7 +110,7 @@ class ReaderSettingsTests(TestCase):
         self.assertEqual(self.put(too_large, None).status_code, 400)
         self.assertFalse(ReaderSettingsSlot.objects.exists())
 
-    def test_users_only_see_their_own_settings(self):
+    def test_users_only_see_their_own_settings(self) -> None:
         ReaderSettingsSlot.objects.create(
             user=self.other, slot="desktop", data={"fontSize": 40}
         )

@@ -97,7 +97,7 @@ def crawler(**overrides):
 
 
 class StatusMappingTests(SimpleTestCase):
-    def test_every_crawler_status_becomes_a_database_value(self):
+    def test_every_crawler_status_becomes_a_database_value(self) -> None:
         expected = {
             NovelStatus.ongoing: "Ongoing",
             NovelStatus.completed: "Completed",
@@ -114,7 +114,7 @@ class StatusMappingTests(SimpleTestCase):
                 self.assertEqual(record.novel.translation_status, value)
                 self.assertIsNone(record.novel.original_status)
 
-    def test_the_stored_meta_spelling_is_mapped_too(self):
+    def test_the_stored_meta_spelling_is_mapped_too(self) -> None:
         # A v2 meta.json holds the enum's *value* ("Hiatus"), not the member.
         for spelling, value in (
             ("Hiatus", "On Hiatus"),
@@ -128,7 +128,7 @@ class StatusMappingTests(SimpleTestCase):
                 )
                 self.assertEqual(record.novel.translation_status, value)
 
-    def test_a_source_that_says_nothing_reports_nothing(self):
+    def test_a_source_that_says_nothing_reports_nothing(self) -> None:
         for status in (None, "", "no idea"):
             with self.subTest(status=status):
                 record = adapter.record_from_novel(
@@ -138,7 +138,7 @@ class StatusMappingTests(SimpleTestCase):
 
 
 class DateMappingTests(SimpleTestCase):
-    def test_a_chapter_publication_time_is_parsed_and_aware(self):
+    def test_a_chapter_publication_time_is_parsed_and_aware(self) -> None:
         for text in ("2023-05-01T10:30:00Z", "2023-05-01T10:30:00+02:00", "2023-05-01"):
             with self.subTest(text=text):
                 published = one(published_at=text).chapters[0].published_at
@@ -148,21 +148,21 @@ class DateMappingTests(SimpleTestCase):
                     (published.year, published.month, published.day), (2023, 5, 1)
                 )
 
-    def test_a_volume_release_date_is_parsed(self):
+    def test_a_volume_release_date_is_parsed(self) -> None:
         record = adapter.record_from_novel(
             novel(volumes=[Volume(id=1, release_date="2023年5月1日")]),
             source_key="x.test",
         )
         self.assertEqual(str(record.volumes[0].release_date), "2023-05-01")
 
-    def test_an_unreadable_date_stays_empty(self):
+    def test_an_unreadable_date_stays_empty(self) -> None:
         # '01/05/2023' is ambiguous (day-first or month-first); a wrong date is worse than none.
         for text in ("01/05/2023", "soon", "", None):
             with self.subTest(text=text):
                 record = one(published_at=text)
                 self.assertIsNone(record.chapters[0].published_at)
 
-    def test_the_year_is_read_when_the_source_sets_one(self):
+    def test_the_year_is_read_when_the_source_sets_one(self) -> None:
         self.assertEqual(
             adapter.record_from_novel(novel(year=2021), source_key="x.test").novel.year,
             2021,
@@ -179,7 +179,7 @@ class DateMappingTests(SimpleTestCase):
 
 
 class GenreTagSplitTests(SimpleTestCase):
-    def test_a_source_that_sets_both_keeps_them_apart(self):
+    def test_a_source_that_sets_both_keeps_them_apart(self) -> None:
         # `format_novel` merges genres + tags into `novel_tags`; the split is the source's own.
         record = adapter.record_from_novel(
             novel(
@@ -192,7 +192,7 @@ class GenreTagSplitTests(SimpleTestCase):
         self.assertEqual(record.novel.genres, ["Fantasy"])
         self.assertEqual(record.novel.tags, ["Weak to Strong", "Magic"])
 
-    def test_a_source_with_genres_only_keeps_the_rest_as_tags(self):
+    def test_a_source_with_genres_only_keeps_the_rest_as_tags(self) -> None:
         record = adapter.record_from_novel(
             novel(genres=["Fantasy"], novel_tags=["Fantasy", "Magic"]),
             source_key="x.test",
@@ -200,21 +200,21 @@ class GenreTagSplitTests(SimpleTestCase):
         self.assertEqual(record.novel.genres, ["Fantasy"])
         self.assertEqual(record.novel.tags, ["Magic"])
 
-    def test_a_merged_tag_list_stays_tags(self):
+    def test_a_merged_tag_list_stays_tags(self) -> None:
         record = adapter.record_from_novel(
             novel(novel_tags=["Action", "Fantasy"]), source_key="x.test"
         )
         self.assertEqual(record.novel.genres, [])
         self.assertEqual(record.novel.tags, ["Action", "Fantasy"])
 
-    def test_a_comma_separated_string_is_split(self):
+    def test_a_comma_separated_string_is_split(self) -> None:
         # One dev novel stored its tags as one string (novlove).
         record = adapter.record_from_novel(
             novel(novel_tags="Action, Magic"), source_key="x.test"
         )
         self.assertEqual(record.novel.tags, ["Action", "Magic"])
 
-    def test_duplicates_are_dropped(self):
+    def test_duplicates_are_dropped(self) -> None:
         record = adapter.record_from_novel(
             novel(genres=["Fantasy", "Fantasy"], tags=["Magic", "Magic"]),
             source_key="x.test",
@@ -224,12 +224,12 @@ class GenreTagSplitTests(SimpleTestCase):
 
 
 class TranslationTypeTests(SimpleTestCase):
-    def test_the_sites_own_label_makes_the_novel_mtl(self):
+    def test_the_sites_own_label_makes_the_novel_mtl(self) -> None:
         # `readnovel_eu`, `truyenyy` and `baobeitranslation6` set `has_mtl` per novel.
         record = adapter.record_from_novel(novel(has_mtl=True), source_key="x.test")
         self.assertEqual(record.novel.translation_type, "mtl")
 
-    def test_a_disclosure_in_the_synopsis_makes_it_mtl(self):
+    def test_a_disclosure_in_the_synopsis_makes_it_mtl(self) -> None:
         # The other route: the disclosure regex on the novel's own blurb.
         for synopsis in (
             "This will be an MTL after chapter 100.",
@@ -241,7 +241,7 @@ class TranslationTypeTests(SimpleTestCase):
                 )
                 self.assertEqual(record.novel.translation_type, "mtl")
 
-    def test_a_denial_or_a_comparison_is_not_a_disclosure(self):
+    def test_a_denial_or_a_comparison_is_not_a_disclosure(self) -> None:
         for synopsis in (
             "Better than MTL, this one is hand-translated.",
             "No MTL here.",
@@ -252,7 +252,7 @@ class TranslationTypeTests(SimpleTestCase):
                 )
                 self.assertEqual(record.novel.translation_type, "unknown")
 
-    def test_a_synopsis_that_merely_mentions_mtl_is_not_a_disclosure(self):
+    def test_a_synopsis_that_merely_mentions_mtl_is_not_a_disclosure(self) -> None:
         # `translation_type = 'mtl'` is the deletion predicate, and only
         # the disclosure regex authorises it (no bare acronym, no CJK/Vietnamese/French phrases): a
         # novel that talks about MTL without saying it *is* one must not be purged. Calls the
@@ -273,7 +273,7 @@ class TranslationTypeTests(SimpleTestCase):
                 )
                 self.assertEqual(record.novel.translation_type, "unknown")
 
-    def test_nothing_said_stays_unknown(self):
+    def test_nothing_said_stays_unknown(self) -> None:
         record = adapter.record_from_novel(
             novel(has_mtl=False, synopsis="A boy finds a lantern."), source_key="x.test"
         )
@@ -281,41 +281,41 @@ class TranslationTypeTests(SimpleTestCase):
 
 
 class ChapterMappingTests(SimpleTestCase):
-    def test_the_key_comes_from_the_default_builder(self):
+    def test_the_key_comes_from_the_default_builder(self) -> None:
         record = one(url=STATION + "/chapter-1/?b=2&utm_source=x&a=1#top")
         self.assertEqual(record.chapters[0].key, "/novel/the-storm/chapter-1?a=1&b=2")
 
-    def test_the_number_is_parsed_from_the_title(self):
+    def test_the_number_is_parsed_from_the_title(self) -> None:
         record = one(title="Chapter 12.5: A Darker Sky")
         self.assertEqual(record.chapters[0].number, Decimal("12.5"))
         self.assertEqual(record.chapters[0].number_source, "parsed")
 
-    def test_an_unparsable_title_has_no_number(self):
+    def test_an_unparsable_title_has_no_number(self) -> None:
         record = one(title="Here be dragons")
         self.assertIsNone(record.chapters[0].number)
         self.assertEqual(record.chapters[0].number_source, "none")
 
-    def test_the_kind_defaults_to_main(self):
+    def test_the_kind_defaults_to_main(self) -> None:
         # The parser's own kind is the structural upgrade's; a v2 source has none.
         record = one(title="Prologue: The Beginning")
         self.assertEqual(record.chapters[0].kind, "main")
         self.assertEqual(record.chapters[0].number_source, "none")
 
-    def test_a_kind_the_source_sets_is_kept(self):
+    def test_a_kind_the_source_sets_is_kept(self) -> None:
         self.assertEqual(one(kind="side").chapters[0].kind, "side")
         # An unknown word must not reach the schema.
         self.assertEqual(one(kind="interlude").chapters[0].kind, "main")
 
-    def test_volume_zero_means_no_volume(self):
+    def test_volume_zero_means_no_volume(self) -> None:
         # `format_chapters` writes 0 for "this chapter has no volume".
         self.assertIsNone(one(volume=0).chapters[0].volume)
         self.assertEqual(one(volume=2).chapters[0].volume, 2)
 
-    def test_a_locked_chapter_is_flagged(self):
+    def test_a_locked_chapter_is_flagged(self) -> None:
         self.assertTrue(one(locked=True).chapters[0].locked)
         self.assertFalse(one().chapters[0].locked)
 
-    def test_a_fingerprint_pair_is_copied_whole_or_not_at_all(self):
+    def test_a_fingerprint_pair_is_copied_whole_or_not_at_all(self) -> None:
         record = one(fingerprint=123, norm_length=250)
         chapter = record.chapters[0]
         self.assertEqual((chapter.fingerprint, chapter.norm_length), (123, 250))
@@ -324,13 +324,13 @@ class ChapterMappingTests(SimpleTestCase):
             (half.chapters[0].fingerprint, half.chapters[0].norm_length), (None, None)
         )
 
-    def test_a_word_count_is_copied_when_the_crawler_counted_it(self):
+    def test_a_word_count_is_copied_when_the_crawler_counted_it(self) -> None:
         self.assertEqual(one(word_count=1200).chapters[0].word_count, 1200)
         self.assertIsNone(one(word_count=-1).chapters[0].word_count)
 
 
 class CrawlerAdaptationTests(SimpleTestCase):
-    def test_the_novel_fields_come_from_the_crawler(self):
+    def test_the_novel_fields_come_from_the_crawler(self) -> None:
         record = adapter.adapt_crawler(crawler())
         self.assertEqual(record.novel.title, "The Storm")
         self.assertEqual(record.novel.authors, ["A. Writer", "B. Writer"])
@@ -339,23 +339,23 @@ class CrawlerAdaptationTests(SimpleTestCase):
         self.assertEqual(record.novel.source_version, 3)
         self.assertEqual(record.novel.translation_status, "Ongoing")
 
-    def test_a_dict_chapter_is_accepted(self):
+    def test_a_dict_chapter_is_accepted(self) -> None:
         # Some sources append plain dicts (truyenyy, witchculttranslation), not `Chapter`s.
         record = adapter.adapt_crawler(crawler())
         self.assertEqual(record.chapters[0].key, "/novel/the-storm/chapter-1")
 
-    def test_the_crawlers_key_builder_wins(self):
+    def test_the_crawlers_key_builder_wins(self) -> None:
         def builder(url):
             return "site-id:" + url.rsplit("/", 1)[-1]
 
         record = adapter.adapt_crawler(crawler(chapter_key=builder))
         self.assertEqual(record.chapters[0].key, "site-id:chapter-1")
 
-    def test_without_a_registry_key_the_url_host_is_used(self):
+    def test_without_a_registry_key_the_url_host_is_used(self) -> None:
         record = adapter.adapt_crawler(crawler(key=""))
         self.assertEqual(record.novel.source_key, "example.test")
 
-    def test_the_crawl_flags_are_carried(self):
+    def test_the_crawl_flags_are_carried(self) -> None:
         record = adapter.adapt_crawler(crawler(rate_limited=True), completed=True)
         self.assertTrue(record.crawl.rate_limited)
         self.assertTrue(record.crawl.completed)
@@ -363,7 +363,7 @@ class CrawlerAdaptationTests(SimpleTestCase):
         self.assertFalse(quiet.crawl.rate_limited)
         self.assertFalse(quiet.crawl.completed)
 
-    def test_the_edition_and_editors_are_fields_since_d22(self):
+    def test_the_edition_and_editors_are_fields_since_d22(self) -> None:
         record = adapter.adapt_crawler(
             crawler(
                 novel_edition="Light Novel",
@@ -376,7 +376,7 @@ class CrawlerAdaptationTests(SimpleTestCase):
         self.assertEqual(record.novel.groups, ["T. Lator"])
         self.assertEqual(record.novel.work_type, "unknown")
 
-    def test_a_source_that_states_no_edition_leaves_it_empty(self):
+    def test_a_source_that_states_no_edition_leaves_it_empty(self) -> None:
         # 131 sources set `novel_edition`, 33 `editors`; the rest must not invent one.
         for edition in (None, "", "   "):
             with self.subTest(edition=edition):
@@ -386,13 +386,13 @@ class CrawlerAdaptationTests(SimpleTestCase):
                 self.assertEqual(record.novel.edition, "")
                 self.assertEqual(record.novel.editors, [])
 
-    def test_an_adult_novel_is_r18(self):
+    def test_an_adult_novel_is_r18(self) -> None:
         self.assertEqual(
             adapter.adapt_crawler(crawler(is_adult=True)).novel.age_rating, "r18"
         )
         self.assertIsNone(adapter.adapt_crawler(crawler()).novel.age_rating)
 
-    def test_missing_fields_stay_empty(self):
+    def test_missing_fields_stay_empty(self) -> None:
         record = adapter.adapt_crawler(
             crawler(
                 novel_cover=None,
@@ -419,7 +419,7 @@ class CrawlerAdaptationTests(SimpleTestCase):
         self.assertEqual(record.volumes, [])
         self.assertEqual(record.chapters, [])
 
-    def test_the_record_round_trips_through_json(self):
+    def test_the_record_round_trips_through_json(self) -> None:
         # `model_dump_json` is the only writer of meta.json.
         record = adapter.adapt_crawler(crawler())
         restored = Record.model_validate(json.loads(record.model_dump_json()))
@@ -435,7 +435,7 @@ class RealSourceTests(SimpleTestCase):
     """
 
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         super().setUpClass()
         import importlib.util
 
@@ -454,7 +454,7 @@ class RealSourceTests(SimpleTestCase):
         crawler.get_soup = lambda url, **kwargs: crawler.make_soup(self.html)
         return crawler
 
-    def test_a_real_source_produces_a_valid_record(self):
+    def test_a_real_source_produces_a_valid_record(self) -> None:
         crawler = self.make_crawler()
         crawler.read_novel_info()
         self.assertGreater(len(crawler.chapters), 400)

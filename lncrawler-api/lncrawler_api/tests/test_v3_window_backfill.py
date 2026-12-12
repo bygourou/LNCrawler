@@ -21,7 +21,7 @@ def _call(command, stdout):
 
 
 class CommandsIdempotentTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.view = {
             "alive.example": RegistryEntry("alive.example", True),
             "gone.example": RegistryEntry("gone.example", False),
@@ -33,7 +33,7 @@ class CommandsIdempotentTests(TestCase):
         )
         self.view["back.example"] = RegistryEntry("back.example", True)
 
-    def test_v3_window_backfill_runs_twice_with_the_same_result(self):
+    def test_v3_window_backfill_runs_twice_with_the_same_result(self) -> None:
         first = io.StringIO()
         with patch(
             "lncrawler_api.management.commands.v3_window_backfill.load_registry",
@@ -55,7 +55,7 @@ class CommandsIdempotentTests(TestCase):
         self.assertEqual(self.gone.status, "disabled")
         self.assertEqual(self.back.status, "alive")
 
-    def test_sync_source_registry_alone_runs_twice(self):
+    def test_sync_source_registry_alone_runs_twice(self) -> None:
         with patch(
             "lncrawler_api.management.commands.sync_source_registry.load_registry",
             return_value=self.view,
@@ -71,7 +71,7 @@ class CommandsIdempotentTests(TestCase):
                 _call("sync_source_registry", io.StringIO()),
             )
 
-    def test_a_registry_that_cannot_load_changes_no_source(self):
+    def test_a_registry_that_cannot_load_changes_no_source(self) -> None:
         with patch(
             "lncrawler_api.management.commands.v3_window_backfill.load_registry",
             return_value=None,
@@ -82,7 +82,7 @@ class CommandsIdempotentTests(TestCase):
         self.assertIsNone(ExternalSource.objects.get(pk=self.gone.pk).key)
         self.assertEqual(ExternalSource.objects.get(pk=self.gone.pk).status, "alive")
 
-    def test_a_conflict_is_reported_and_left_null(self):
+    def test_a_conflict_is_reported_and_left_null(self) -> None:
         # One crawler, two crawled hosts: the key is unique, so one row takes it.
         view = {
             "main.example": RegistryEntry("main.example", True),
@@ -113,7 +113,7 @@ class JobHostBackfillTests(TestCase):
         ):
             return _call("v3_window_backfill", io.StringIO())
 
-    def test_queued_and_running_download_jobs_gain_their_host(self):
+    def test_queued_and_running_download_jobs_gain_their_host(self) -> None:
         for status in ("created", "searching", "downloading"):
             self._job(
                 job_type=Job.JOB_TYPE_DOWNLOAD,
@@ -125,7 +125,7 @@ class JobHostBackfillTests(TestCase):
         hosts = set(Job.objects.values_list("host", flat=True))
         self.assertEqual(hosts, {"novelfull.com"})
 
-    def test_terminal_and_siteless_jobs_keep_null(self):
+    def test_terminal_and_siteless_jobs_keep_null(self) -> None:
         for status in Job.TERMINAL_STATUSES:
             self._job(
                 job_type=Job.JOB_TYPE_DOWNLOAD,
@@ -144,7 +144,7 @@ class JobHostBackfillTests(TestCase):
 
         self.assertEqual(Job.objects.exclude(host__isnull=True).count(), 0)
 
-    def test_a_url_without_a_host_and_an_existing_host_are_left_alone(self):
+    def test_a_url_without_a_host_and_an_existing_host_are_left_alone(self) -> None:
         bare = self._job(
             job_type=Job.JOB_TYPE_DOWNLOAD, status="created", target_url="not a url"
         )
@@ -162,7 +162,7 @@ class JobHostBackfillTests(TestCase):
         self.assertIsNone(bare.host)
         self.assertEqual(kept.host, "already.example")
 
-    def test_the_run_reports_how_many_rows_it_changed(self):
+    def test_the_run_reports_how_many_rows_it_changed(self) -> None:
         self._job(
             job_type=Job.JOB_TYPE_DOWNLOAD,
             status="created",

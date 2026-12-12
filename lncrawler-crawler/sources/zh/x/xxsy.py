@@ -52,7 +52,7 @@ class XxsyCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         html = str(soup)
 

@@ -15,7 +15,7 @@ class WitchCultTranslationsCrawler(Crawler):
     def search_novel(self, query):
         return [{"title": "Re:Zero - Starting Life in Another World", "url": TOC_URL}]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(TOC_URL)
 
         self.novel_title = "Re:Zero - Starting Life in Another World"

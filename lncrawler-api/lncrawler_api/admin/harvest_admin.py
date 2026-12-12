@@ -26,10 +26,10 @@ class HarvestConfigAdmin(admin.ModelAdmin):
         "updated_at",
     )
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request) -> bool:
         return not HarvestConfig.objects.exists()
 
-    def has_delete_permission(self, request, obj=None):
+    def has_delete_permission(self, request, obj=None) -> bool:
         return False
 
     @admin.display(description="Muted sources")
@@ -46,21 +46,21 @@ class HarvestCandidateAdmin(admin.ModelAdmin):
     actions = ("retry_failed", "mute_sources", "unmute_sources")
 
     @admin.action(description="Retry selected failed candidates")
-    def retry_failed(self, request, queryset):
+    def retry_failed(self, request, queryset) -> None:
         updated = queryset.filter(status=HarvestCandidate.STATUS_FAILED).update(
             status=HarvestCandidate.STATUS_PENDING, job_id=None
         )
         self.message_user(request, f"Requeued {updated} failed candidate(s).")
 
     @admin.action(description="Mute the selected candidates' sources")
-    def mute_sources(self, request, queryset):
+    def mute_sources(self, request, queryset) -> None:
         config = HarvestConfig.get_solo()
         for name in set(queryset.values_list("source_name", flat=True)):
             config.mute(name)
         self.message_user(request, "Muted the selected source(s).")
 
     @admin.action(description="Unmute the selected candidates' sources")
-    def unmute_sources(self, request, queryset):
+    def unmute_sources(self, request, queryset) -> None:
         config = HarvestConfig.get_solo()
         for name in set(queryset.values_list("source_name", flat=True)):
             config.unmute(name)

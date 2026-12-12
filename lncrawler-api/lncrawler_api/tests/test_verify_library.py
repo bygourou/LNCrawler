@@ -87,7 +87,7 @@ def only(scorecard, name):
 class DevLibraryTests(SimpleTestCase):
     """Nine crawled sources, verified offline, one per source folder of the dev library."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         missing = [
             name
             for name, _, path, _ in LIBRARY_SOURCES
@@ -96,7 +96,7 @@ class DevLibraryTests(SimpleTestCase):
         if missing:
             self.skipTest(f"not in the dev library: {missing}")
 
-    def test_the_named_sources_are_the_families_they_claim(self):
+    def test_the_named_sources_are_the_families_they_claim(self) -> None:
         # The template/custom split is the source file's own, not a claim of this table.
         for name, family, _, _ in LIBRARY_SOURCES:
             with self.subTest(source=name):
@@ -106,7 +106,7 @@ class DevLibraryTests(SimpleTestCase):
                 is_template = "lncrawl.templates" in source
                 self.assertEqual(is_template, family == "template", cls.file_path)
 
-    def test_every_named_source_is_refused_as_a_v2_record(self):
+    def test_every_named_source_is_refused_as_a_v2_record(self) -> None:
         # Every named dev-library record is still a v2 meta.json, and
         # offline verification no longer maps one — it refuses it cleanly. Asserted per
         # source: all checks reported, `record` failing with the clear error, the rest
@@ -137,7 +137,7 @@ class DevLibraryTests(SimpleTestCase):
                 self.assertEqual([item.name for item in scorecard.failures], ["record"])
         self.assertEqual(read, len(LIBRARY_SOURCES))
 
-    def test_a_v3_record_in_the_library_would_be_checked_in_full(self):
+    def test_a_v3_record_in_the_library_would_be_checked_in_full(self) -> None:
         # The guard on the test above: it must not keep passing by refusing records that
         # have actually been re-crawled to v3. If a named record stops being v2, this
         # fails and the refusal test above should be narrowed to the sources that remain.
@@ -190,14 +190,14 @@ class ConstructedTemplateSourceTests(SimpleTestCase):
             "crawl": {"completed": True},
         }
 
-    def test_the_source_is_the_template_family_it_is_named_for(self):
+    def test_the_source_is_the_template_family_it_is_named_for(self) -> None:
         cls = build_crawler_class("novelfull.com")
         self.assertIsNotNone(cls)
         self.assertIn(
             "lncrawl.templates", Path(cls.file_path).read_text(encoding="utf-8")
         )
 
-    def test_its_record_passes_every_check_it_can_answer(self):
+    def test_its_record_passes_every_check_it_can_answer(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary) / "the storm engine" / "novelfull.com"
             (folder / "json").mkdir(parents=True)

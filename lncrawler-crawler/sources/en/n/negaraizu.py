@@ -169,7 +169,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     # Category names do not match the series-page slugs, so every category is listed at its own URL.
     category_fallback = True
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         self._translators: dict = {}
         self._editors: dict = {}
@@ -195,7 +195,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         words = len(soup.get_text(" ", strip=True).split())
         return words < (_POINTER_WORDS if offsite else _NOTICE_WORDS)
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         self.novel_title = unescape(self.novel_title).strip()
         self._drop_repeats()
@@ -232,7 +232,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         m = _BODY_NUM_RE.search(text)
         return m.group(1) if m else None
 
-    def _drop_repeats(self):
+    def _drop_repeats(self) -> None:
         """Parts and side works are all kept. A repost (same number and kind) keeps the post whose body
         names that number, else the newest."""
         groups: dict = {}
@@ -270,7 +270,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         for n, ch in enumerate(self.chapters, 1):
             ch.id = n
 
-    def _split_volumes(self):
+    def _split_volumes(self) -> None:
         """Volume from a 'Vol.N' title prefix (dropped from the title); no prefix keeps the previous one."""
         current = 1
         for ch in self.chapters:
@@ -352,7 +352,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         )
         return info, blurb
 
-    def _collect_credits(self):
+    def _collect_credits(self) -> None:
         """Translator and editor names from the chapter credits, first appearance first."""
         for body in self._bodies.values():
             for m in _CREDIT_RE.finditer(
@@ -370,7 +370,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                         self._add_name(self._editors, name)
 
     @staticmethod
-    def _add_name(names: dict, name: str):
+    def _add_name(names: dict, name: str) -> None:
         """Keeps the first spelling; 'Saint Devil' and 'SaintDevil' are one person."""
         key = re.sub(r"\s+", "", name).lower()
         if key not in {re.sub(r"\s+", "", n).lower() for n in names}:

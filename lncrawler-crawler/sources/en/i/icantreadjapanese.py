@@ -62,7 +62,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         volumes = set()
         for ch in self.chapters:
@@ -157,7 +157,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
                 return soup
         return None
 
-    def _read_info(self):
+    def _read_info(self) -> None:
         page = self._info_page()
         if page is None:
             return

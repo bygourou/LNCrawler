@@ -586,7 +586,7 @@ class PlanChanged(Exception):
 class NeedsReview(Exception):
     """Under the lock the plan is unchanged but a safeguard now trips."""
 
-    def __init__(self, reasons):
+    def __init__(self, reasons) -> None:
         super().__init__("; ".join(reasons))
         self.reasons = reasons
 

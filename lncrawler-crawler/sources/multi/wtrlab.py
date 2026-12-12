@@ -74,7 +74,7 @@ class WtrLab(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         metadata_json = soup.select_one("script#__NEXT_DATA__")
         metadata = json.loads(metadata_json.text)

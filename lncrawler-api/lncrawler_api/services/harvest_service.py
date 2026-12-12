@@ -360,7 +360,7 @@ def acquire_feeder_lock() -> bool:
         return bool(cur.fetchone()[0])
 
 
-def release_feeder_lock():
+def release_feeder_lock() -> None:
     from django.db import connection
 
     try:
@@ -384,7 +384,7 @@ def acquire_scan_lock() -> bool:
         return bool(cur.fetchone()[0])
 
 
-def release_scan_lock():
+def release_scan_lock() -> None:
     from django.db import connection
 
     try:

@@ -58,7 +58,7 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return unescape(c["name"]).strip()
         return None
 
-    def _page_for(self, cat, pages):
+    def _page_for(self, cat, pages) -> str:
         """Every novel category is read by its category URL (the posts), not by its menu page."""
         return f"{self.home_url}category/{cat['slug']}/"
 
@@ -73,7 +73,7 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return href
         return None
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         if _DROPPED_RE.search(self.novel_title):
             self.status = NovelStatus.cancelled

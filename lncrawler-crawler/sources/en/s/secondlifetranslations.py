@@ -25,7 +25,7 @@ class SecondLifeTransCrawler(Crawler):
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         # The "Support <translator> on Ko-fi" call-to-action block at the end of some chapters.
         self.cleaner.bad_css.update([".jmbl-disclaimer", ".wp-block-buttons"])
 
@@ -57,7 +57,7 @@ class SecondLifeTransCrawler(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         self.novel_title = soup.select_one('meta[property="og:title"]')["content"]

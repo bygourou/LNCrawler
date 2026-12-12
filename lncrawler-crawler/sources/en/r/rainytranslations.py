@@ -121,7 +121,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
-    def _novel_term(self):
+    def _novel_term(self) -> None:
         # Chapter posts filed under no novel category carry the novel name only in the title,
         # so the whole blog is read and each post is matched by novel_key.
         return None
@@ -184,7 +184,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         found.append(f"{self.home_url.rstrip('/')}/{slug}/")
         return found
 
-    def _read_metadata(self):
+    def _read_metadata(self) -> None:
         slug = slugify(unquote(self.novel_url.rstrip("/").split("/")[-1]))
         for page in self._series_pages(slug, slugify(self.novel_title or "")):
             try:
@@ -273,7 +273,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             return False
         return self._live_url(body, live) is None
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         if self.novel_title in self._takedown_novels():
             raise LNException(f"{self.novel_title} was taken down by its translator")

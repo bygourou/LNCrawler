@@ -165,11 +165,11 @@ class SerializerProfileTests(TestCase):
         ],
     }
 
-    def setUp(self):
+    def setUp(self) -> None:
         # Similar-novel fallbacks are cached; start every test from a cold cache.
         cache.clear()
 
-    def test_novel_profiles_match_legacy_field_sets(self):
+    def test_novel_profiles_match_legacy_field_sets(self) -> None:
         from ..serializers import NovelSerializer
 
         for profile, expected in self.NOVEL_FIELDS.items():
@@ -177,7 +177,7 @@ class SerializerProfileTests(TestCase):
                 list(NovelSerializer(profile=profile).fields), expected, profile
             )
 
-    def test_source_profiles_match_legacy_field_sets(self):
+    def test_source_profiles_match_legacy_field_sets(self) -> None:
         from ..serializers import NovelSourceSerializer
 
         for profile, expected in self.SOURCE_FIELDS.items():
@@ -185,7 +185,7 @@ class SerializerProfileTests(TestCase):
                 list(NovelSourceSerializer(profile=profile).fields), expected, profile
             )
 
-    def test_other_serializer_profiles_match_expected_field_sets(self):
+    def test_other_serializer_profiles_match_expected_field_sets(self) -> None:
         """Every merged serializer exposes the same fields its split classes
         used to, through a named profile."""
         from ..serializers import (
@@ -407,13 +407,13 @@ class SerializerProfileTests(TestCase):
                     f"{serializer_class.__name__}:{profile}",
                 )
 
-    def test_unknown_profile_is_rejected(self):
+    def test_unknown_profile_is_rejected(self) -> None:
         from ..serializers import NovelSerializer
 
         with self.assertRaises(ValueError):
             NovelSerializer(profile="nope")
 
-    def test_chapter_neighbour_ids_expose_unavailable_gap(self):
+    def test_chapter_neighbour_ids_expose_unavailable_gap(self) -> None:
         """With chapters [6 available, 7 unavailable, 8 available], the content
         payload reports the *immediate* neighbour (7) separately from the next
         *available* chapter (8), so the reader can detect the gap."""
@@ -442,7 +442,7 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(unavailable["prev_chapter"], 6)
         self.assertEqual(unavailable["next_chapter"], 8)
 
-    def test_next_chapter_number_is_the_number_the_list_shows(self):
+    def test_next_chapter_number_is_the_number_the_list_shows(self) -> None:
         """The end-of-chapter block labels its next link with the number readers see:
         a v3 row's stored number, a v2 row's position, and None at the end of a source."""
         from decimal import Decimal
@@ -479,7 +479,7 @@ class SerializerProfileTests(TestCase):
         # empty, so the reader has no next link to label.
         self.assertIsNone(next_number(v3.chapters.get(chapter_id=2)))
 
-    def test_the_unavailable_profile_reports_the_number_readers_see(self):
+    def test_the_unavailable_profile_reports_the_number_readers_see(self) -> None:
         """The 404 interstitial must print a position: a v3 row's stored ``number`` it is,
         and a v2 row's position when the row has none."""
         from decimal import Decimal
@@ -511,7 +511,7 @@ class SerializerProfileTests(TestCase):
             ChapterSerializer(positional, profile="unavailable").data["number"], 7
         )
 
-    def test_library_user_rating_reads_bookmark_without_query(self):
+    def test_library_user_rating_reads_bookmark_without_query(self) -> None:
         """The library profile's ``user_rating`` is the pre-annotated owner
         rating on the attached bookmark; it must never hit the ratings table
         (one query per bookmark otherwise)."""
@@ -541,7 +541,7 @@ class SerializerProfileTests(TestCase):
         )
         self.assertIsNone(hidden.get_user_rating(novel))
 
-    def test_library_progress_fails_closed_without_a_prefetch(self):
+    def test_library_progress_fails_closed_without_a_prefetch(self) -> None:
         """Without the view's progress prefetch a library item shows no progress, and its serializer never
         queries the request user's history (a per-row query that would leak or cost)."""
         from types import SimpleNamespace
@@ -596,7 +596,7 @@ class SerializerProfileTests(TestCase):
             NovelSerializer(queryset, many=True, context={"request": None}).data
         return len(captured)
 
-    def test_list_profile_query_count_is_flat(self):
+    def test_list_profile_query_count_is_flat(self) -> None:
         """Serializing 2 vs 4 novels must cost the same: any growth is an N+1."""
         from ..utils.query_helpers import novel_queryset
 
@@ -608,7 +608,7 @@ class SerializerProfileTests(TestCase):
             self._list_queries(queryset[:4]),
         )
 
-    def test_unread_chapters_reads_prefetched_annotation(self):
+    def test_unread_chapters_reads_prefetched_annotation(self) -> None:
         """A prefetched history must answer ``unread_chapters`` from the
         annotation, not one COUNT per row (the N+1 the prefetch removes).
         Note ``resume``/``source_latest_chapter`` remain per-row."""
@@ -650,7 +650,7 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(value, 2)
         self.assertEqual(len(captured), 0)
 
-    def test_card_profile_serializes_without_extra_queries(self):
+    def test_card_profile_serializes_without_extra_queries(self) -> None:
         """With the card fields annotated, serializing a source card must not
         touch the chapter/volume tables (the old detail-only fallbacks)."""
         from django.db import connection
@@ -665,7 +665,7 @@ class SerializerProfileTests(TestCase):
             NovelSourceSerializer(source, profile="card").data
         self.assertEqual(len(captured), 0)
 
-    def test_available_chapters_count_only_counts_content(self):
+    def test_available_chapters_count_only_counts_content(self) -> None:
         """``available_chapters_count`` must exclude chapters without content
         while ``chapters_count`` keeps the total (the source page shows 25/500),
         both on the stored source row and on a queryset-loaded one."""
@@ -695,7 +695,7 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(loaded["chapters_count"], 3)
         self.assertEqual(loaded["available_chapters_count"], 2)
 
-    def test_novel_detail_endpoint_serializes_nested_sources(self):
+    def test_novel_detail_endpoint_serializes_nested_sources(self) -> None:
         novel = self._make_novel(1)
         response = self.client.get(
             reverse("novel_detail_by_slug", kwargs={"novel_slug": novel.slug})
@@ -703,7 +703,7 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(len(response.data["sources"]), 1)
 
-    def test_similar_novels_fallback_prefers_source_backed_novels(self):
+    def test_similar_novels_fallback_prefers_source_backed_novels(self) -> None:
         # A source-less novel's summed views are NULL, which sorts first on a
         # Postgres DESC, so it used to be recommended ahead of real novels and
         # rendered as a broken card (no suggested_source -> no cover).
@@ -729,7 +729,7 @@ class SerializerProfileTests(TestCase):
             all(item["suggested_source"] for item in data["similar_novels"][:3])
         )
 
-    def test_source_detail_endpoint_serves_full_detail_profile(self):
+    def test_source_detail_endpoint_serves_full_detail_profile(self) -> None:
         self._make_novel(1)
         response = self.client.get(
             reverse(
@@ -741,7 +741,7 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(response.data["synopsis"], "A long synopsis")
         self.assertIn("first_available_chapter", response.data)
 
-    def test_source_detail_embeds_novel_detail(self):
+    def test_source_detail_embeds_novel_detail(self) -> None:
         """The source response carries the novel detail (with lightweight
         summary sources) so the page no longer needs a second request."""
         self._make_novel(1)
@@ -756,7 +756,7 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(len(response.data["novel"]["sources"]), 1)
         self.assertNotIn("synopsis", response.data["novel"]["sources"][0])
 
-    def test_novel_detail_nested_sources_keep_viewer_vote(self):
+    def test_novel_detail_nested_sources_keep_viewer_vote(self) -> None:
         """The summary profile reports the viewer's own vote, so a regression
         in get_user_vote's profile guard silently drops the highlight."""
         from ..models import SourceVote
@@ -771,7 +771,7 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["sources"][0]["user_vote"], "up")
 
-    def test_summary_sources_serialize_without_per_source_queries(self):
+    def test_summary_sources_serialize_without_per_source_queries(self) -> None:
         """Serializing more summary sources must cost the same: any growth is
         an N+1 the summary prefetch failed to collapse."""
         from django.test.utils import CaptureQueriesContext
@@ -811,7 +811,7 @@ class SerializerProfileTests(TestCase):
 
         self.assertEqual(count(2), count(4))
 
-    def test_suggested_source_breaks_vote_ties_by_content_chapters(self):
+    def test_suggested_source_breaks_vote_ties_by_content_chapters(self) -> None:
         """Two equally-voted sources: the one with more chapters that actually
         have content wins, so the card isn't pointed at an empty source."""
         from ..serializers import NovelSerializer
@@ -862,7 +862,7 @@ class SerializerProfileTests(TestCase):
         ).data
         self.assertEqual(data["suggested_source"]["source_slug"], "strong")
 
-    def test_unread_chapters_counts_only_content_after_current(self):
+    def test_unread_chapters_counts_only_content_after_current(self) -> None:
         from django.contrib.auth import get_user_model
 
         from ..serializers import ReadingHistorySerializer
@@ -890,7 +890,7 @@ class SerializerProfileTests(TestCase):
         # Only chapter 3 has content after chapter 1 (2 and 4 are gaps).
         self.assertEqual(data["unread_chapters"], 1)
 
-    def test_unread_chapters_is_none_without_current_chapter(self):
+    def test_unread_chapters_is_none_without_current_chapter(self) -> None:
         from django.contrib.auth import get_user_model
 
         from ..serializers import ReadingHistorySerializer
@@ -930,13 +930,13 @@ class NovelCardCountersTests(TestCase):
             )
         return novel
 
-    def _rate(self, novel, ratings):
+    def _rate(self, novel, ratings) -> None:
         for index, rating in enumerate(ratings):
             NovelRating.objects.create(
                 novel=novel, ip_address=f"10.0.0.{index}", rating=rating
             )
 
-    def test_card_and_detail_profiles_read_the_same_counters(self):
+    def test_card_and_detail_profiles_read_the_same_counters(self) -> None:
         from ..serializers import NovelSerializer
         from ..utils.query_helpers import novel_queryset
 
@@ -955,7 +955,7 @@ class NovelCardCountersTests(TestCase):
             self.assertEqual(data["total_views"], 107, profile)
             self.assertEqual(data["weekly_views"], 8, profile)
 
-    def test_unrated_novel_reports_no_average(self):
+    def test_unrated_novel_reports_no_average(self) -> None:
         from ..serializers import NovelSerializer
         from ..utils.query_helpers import novel_queryset
 
@@ -965,7 +965,7 @@ class NovelCardCountersTests(TestCase):
         self.assertIsNone(data["avg_rating"])
         self.assertEqual(data["rating_count"], 0)
 
-    def test_language_scopes_total_and_weekly_views(self):
+    def test_language_scopes_total_and_weekly_views(self) -> None:
         from ..serializers import NovelSerializer
         from ..utils.query_helpers import novel_queryset
 
@@ -983,7 +983,7 @@ class NovelCardCountersTests(TestCase):
         self.assertEqual(everything.card_total_views, 107)
         self.assertEqual(everything.card_weekly_views, 8)
 
-    def test_counters_fail_loudly_without_the_annotations(self):
+    def test_counters_fail_loudly_without_the_annotations(self) -> None:
         from ..serializers import NovelSerializer
 
         novel = self._novel()

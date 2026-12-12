@@ -24,11 +24,11 @@ VOL1_FILE = hashlib.md5(VOL1_URL.encode()).hexdigest() + ".jpg"
 VOL2_FILE = hashlib.md5(VOL2_URL.encode()).hexdigest() + ".jpg"
 
 
-def h1(title):
+def h1(title) -> str:
     return f"<h1>{title}</h1>"
 
 
-def cover_tag(name):
+def cover_tag(name) -> str:
     return f'<img class="volume-cover" src="images/{name}" alt="{name}"/>'
 
 
@@ -37,11 +37,11 @@ def make_soup(text):
 
 
 class VolumeCoverTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-volume-cover-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
-    def write_chapter(self, chapter, body, images=None, success=True, **extra):
+    def write_chapter(self, chapter, body, images=None, success=True, **extra) -> None:
         data = {
             "id": chapter.id,
             "title": chapter.title,
@@ -113,7 +113,7 @@ class VolumeCoverTests(SimpleTestCase):
             ),
         ]
 
-    def test_cover_goes_right_after_the_title_of_each_volume_start(self):
+    def test_cover_goes_right_after_the_title_of_each_volume_start(self) -> None:
         chapters = self.make_chapters()
         app = self.make_app(chapters, self.two_volumes())
 
@@ -147,7 +147,7 @@ class VolumeCoverTests(SimpleTestCase):
             self.assertEqual(other["images"], {})
             self.assertIsNone(chapters[number - 1].get("volume_cover"))
 
-    def test_cover_follows_a_title_rewritten_by_beautifulsoup(self):
+    def test_cover_follows_a_title_rewritten_by_beautifulsoup(self) -> None:
         chapters = self.make_chapters()
         chapters[0].title = "It's begun"
         self.write_chapter(chapters[0], h1("It's begun") + "<p>Text 1</p>")
@@ -159,7 +159,7 @@ class VolumeCoverTests(SimpleTestCase):
             h1("It's begun") + cover_tag(VOL1_FILE) + "<p>Text 1</p>",
         )
 
-    def test_cover_is_removed_when_the_novel_drops_to_one_volume(self):
+    def test_cover_is_removed_when_the_novel_drops_to_one_volume(self) -> None:
         chapters = self.make_chapters()
         downloader._insert_volume_covers(self.make_app(chapters, self.two_volumes()))
         volumes = [Volume(id=1, start_chapter=1, chapter_count=4, cover_url=VOL1_URL)]
@@ -170,7 +170,7 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertEqual(first["body"], h1("Chapter 1") + "<p>Text 1</p>")
         self.assertEqual(first["images"], {})
 
-    def test_non_string_cover_is_ignored(self):
+    def test_non_string_cover_is_ignored(self) -> None:
         chapters = self.make_chapters()
         volumes = self.two_volumes(url1=[VOL1_URL])
 
@@ -179,7 +179,7 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertEqual(self.read_chapter(1)["images"], {})
         self.assertEqual(self.read_chapter(3)["images"], {VOL2_FILE: VOL2_URL})
 
-    def test_second_run_does_not_rewrite(self):
+    def test_second_run_does_not_rewrite(self) -> None:
         chapters = self.make_chapters()
         volumes = self.two_volumes()
         downloader._insert_volume_covers(self.make_app(chapters, volumes))
@@ -191,7 +191,7 @@ class VolumeCoverTests(SimpleTestCase):
         write.assert_not_called()
         self.assertEqual(restored[0].volume_cover, VOL1_FILE)
 
-    def test_single_volume_gets_no_cover(self):
+    def test_single_volume_gets_no_cover(self) -> None:
         chapters = self.make_chapters()
         volumes = [Volume(id=1, start_chapter=1, chapter_count=4, cover_url=VOL1_URL)]
 
@@ -203,7 +203,7 @@ class VolumeCoverTests(SimpleTestCase):
             self.read_chapter(1)["body"], h1("Chapter 1") + "<p>Text 1</p>"
         )
 
-    def test_same_url_on_all_volumes_gets_no_cover(self):
+    def test_same_url_on_all_volumes_gets_no_cover(self) -> None:
         chapters = self.make_chapters()
         volumes = self.two_volumes(url1=VOL1_URL, url2=VOL1_URL)
 
@@ -214,7 +214,7 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertIsNone(chapters[0].get("volume_cover"))
         self.assertIsNone(chapters[2].get("volume_cover"))
 
-    def test_cover_already_inline_is_not_repeated(self):
+    def test_cover_already_inline_is_not_repeated(self) -> None:
         body = (
             h1("Chapter 3")
             + f'<p><img src="images/{VOL2_FILE}" alt="{VOL2_FILE}"/></p>'
@@ -231,7 +231,7 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertEqual(third["volume_cover"], VOL2_FILE)
         self.assertNotIn("volume-cover", third["body"])
 
-    def test_cover_moved_to_another_chapter_leaves_the_old_one(self):
+    def test_cover_moved_to_another_chapter_leaves_the_old_one(self) -> None:
         chapters = self.make_chapters()
         self.write_chapter(
             chapters[0],
@@ -257,7 +257,7 @@ class VolumeCoverTests(SimpleTestCase):
         )
         self.assertEqual(second["volume_cover"], VOL1_FILE)
 
-    def test_moved_cover_kept_on_old_chapter_when_inline_there(self):
+    def test_moved_cover_kept_on_old_chapter_when_inline_there(self) -> None:
         chapters = self.make_chapters()
         inline = f'<p><img src="images/{VOL1_FILE}" alt="{VOL1_FILE}"/></p>'
         self.write_chapter(
@@ -277,7 +277,7 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertEqual(first["images"], {VOL1_FILE: VOL1_URL})
         self.assertIsNone(first["volume_cover"])
 
-    def test_known_start_with_unknown_cover_keeps_its_cover(self):
+    def test_known_start_with_unknown_cover_keeps_its_cover(self) -> None:
         chapters = self.make_chapters()
         self.write_chapter(
             chapters[2],
@@ -298,7 +298,7 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertEqual(restored.volume_cover, VOL2_FILE)
         self.assertEqual(self.read_chapter(3)["volume_cover"], VOL2_FILE)
 
-    def test_failed_chapter_is_skipped(self):
+    def test_failed_chapter_is_skipped(self) -> None:
         chapters = self.make_chapters()
         chapters[0].success = False
         self.write_chapter(
@@ -314,7 +314,7 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertEqual(write.call_args.args[1].name, "00003.json")
         self.assertNotIn("volume_cover", self.read_chapter(1))
 
-    def test_failed_cover_is_removed_then_inserted_again(self):
+    def test_failed_cover_is_removed_then_inserted_again(self) -> None:
         chapters = self.make_chapters()
         app = self.make_app(chapters, self.two_volumes())
         downloader._insert_volume_covers(app)

@@ -28,7 +28,7 @@ PARTIAL_RESULTS = {
 
 
 class SearchSnapshotTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.job = Job.objects.create(
             status=Job.STATUS_SEARCHING,
             job_type=Job.JOB_TYPE_SEARCH,
@@ -36,7 +36,7 @@ class SearchSnapshotTests(TestCase):
             search_results=PARTIAL_RESULTS,
         )
 
-    def test_results_are_readable_while_searching(self):
+    def test_results_are_readable_while_searching(self) -> None:
         data = DownloaderService.get_search_results(self.job.id)
 
         self.assertEqual(data["status"], "success")
@@ -50,7 +50,7 @@ class SearchSnapshotTests(TestCase):
         ]
         self.assertEqual(data["results"], expected)
 
-    def test_no_snapshot_yet_returns_empty_list(self):
+    def test_no_snapshot_yet_returns_empty_list(self) -> None:
         self.job.search_results = None
         self.job.save(update_fields=["search_results"])
 
@@ -58,12 +58,12 @@ class SearchSnapshotTests(TestCase):
 
         self.assertEqual(data, {"status": "success", "results": [], "partial": True})
 
-    def test_status_counts_source_entries(self):
+    def test_status_counts_source_entries(self) -> None:
         self.assertEqual(
             DownloaderService.get_search_status(self.job.id)["result_count"], 2
         )
 
-    def test_status_count_is_zero_without_results(self):
+    def test_status_count_is_zero_without_results(self) -> None:
         self.job.search_results = {"status": "success", "direct_novel": True}
         self.job.save(update_fields=["search_results"])
 
@@ -90,7 +90,7 @@ FLAG_RESULTS = {
 
 
 class FlagExistingSourcesTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         novel = make_novel("Solo Leveling", "solo-leveling")
         external = ExternalSource.objects.create(source_name="flag-site")
         for slug, url in (
@@ -115,22 +115,22 @@ class FlagExistingSourcesTests(TestCase):
     def sources_of(self, data):
         return data["results"][0]["sources"]
 
-    def test_known_url_is_flagged_as_added(self):
+    def test_known_url_is_flagged_as_added(self) -> None:
         data = DownloaderService.get_search_results(self.job.id)
 
         self.assertIs(self.sources_of(data)[0]["added"], True)
 
-    def test_trailing_slash_variant_is_flagged_as_added(self):
+    def test_trailing_slash_variant_is_flagged_as_added(self) -> None:
         data = DownloaderService.get_search_results(self.job.id)
 
         self.assertIs(self.sources_of(data)[1]["added"], True)
 
-    def test_unknown_url_is_not_flagged(self):
+    def test_unknown_url_is_not_flagged(self) -> None:
         data = DownloaderService.get_search_results(self.job.id)
 
         self.assertIs(self.sources_of(data)[2]["added"], False)
 
-    def test_completed_search_is_flagged_too(self):
+    def test_completed_search_is_flagged_too(self) -> None:
         self.job.status = Job.STATUS_SEARCH_COMPLETED
         self.job.save(update_fields=["status"])
 
@@ -139,14 +139,14 @@ class FlagExistingSourcesTests(TestCase):
         flags = [source["added"] for source in self.sources_of(data)]
         self.assertEqual(flags, [True, True, False])
 
-    def test_stored_snapshot_is_not_mutated(self):
+    def test_stored_snapshot_is_not_mutated(self) -> None:
         DownloaderService.get_search_results(self.job.id)
 
         self.job.refresh_from_db()
         self.assertEqual(self.job.search_results, FLAG_RESULTS)
         self.assertNotIn("added", self.job.search_results["results"][0]["sources"][0])
 
-    def test_flag_lookup_is_one_query_whatever_the_source_count(self):
+    def test_flag_lookup_is_one_query_whatever_the_source_count(self) -> None:
         # One query fetches the job and one covers every source url.
         with self.assertNumQueries(2):
             DownloaderService.get_search_results(self.job.id)
@@ -173,7 +173,7 @@ class FlagExistingSourcesTests(TestCase):
         with self.assertNumQueries(2):
             DownloaderService.get_search_results(bulk.id)
 
-    def test_no_urls_skips_the_flag_lookup(self):
+    def test_no_urls_skips_the_flag_lookup(self) -> None:
         self.job.search_results = None
         self.job.save(update_fields=["search_results"])
 
@@ -182,7 +182,7 @@ class FlagExistingSourcesTests(TestCase):
 
 
 class FormatSearchResultsTests(TestCase):
-    def test_cover_is_kept_only_when_present(self):
+    def test_cover_is_kept_only_when_present(self) -> None:
         app = SimpleNamespace(
             search_results=[
                 {
@@ -206,7 +206,7 @@ class FormatSearchResultsTests(TestCase):
 
 
 class StartDownloadFromSearchTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.search_job = Job.objects.create(
             status=Job.STATUS_SEARCHING,
             job_type=Job.JOB_TYPE_SEARCH,
@@ -214,7 +214,7 @@ class StartDownloadFromSearchTests(TestCase):
             search_results=PARTIAL_RESULTS,
         )
 
-    def test_url_while_searching_starts_a_new_download_job(self):
+    def test_url_while_searching_starts_a_new_download_job(self) -> None:
         data = DownloaderService.start_download(
             self.search_job.id, novel_url="http://a.invalid/solo"
         )
@@ -231,7 +231,7 @@ class StartDownloadFromSearchTests(TestCase):
         self.assertEqual(self.search_job.status, Job.STATUS_SEARCHING)
         self.assertEqual(self.search_job.search_results, PARTIAL_RESULTS)
 
-    def test_url_not_in_results_is_rejected(self):
+    def test_url_not_in_results_is_rejected(self) -> None:
         data = DownloaderService.start_download(
             self.search_job.id, novel_url="http://c.invalid/solo"
         )
@@ -240,13 +240,13 @@ class StartDownloadFromSearchTests(TestCase):
         self.assertEqual(data["message"], "Selected novel is not in the search results")
         self.assertEqual(Job.objects.count(), 1)
 
-    def test_indices_while_searching_are_rejected(self):
+    def test_indices_while_searching_are_rejected(self) -> None:
         data = DownloaderService.start_download(self.search_job.id)
 
         self.assertEqual(data["status"], "error")
         self.assertEqual(data["message"], "Cannot start download: search not completed")
 
-    def test_completed_search_with_url_reuses_the_job(self):
+    def test_completed_search_with_url_reuses_the_job(self) -> None:
         self.search_job.status = Job.STATUS_SEARCH_COMPLETED
         self.search_job.save(update_fields=["status"])
 
@@ -271,7 +271,7 @@ FAKE_SOURCES = [
 class FakeApp:
     """Stands in for the crawler App and finds one source per step."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.progress = 0
         self.crawler = None
         self.crawler_links = []
@@ -281,11 +281,11 @@ class FakeApp:
         # loaded box a fixed 1.3 s sometimes elapsed before the thread was scheduled at all.
         self.partial_written = threading.Event()
 
-    def prepare_search(self):
+    def prepare_search(self) -> None:
         self.crawler = None
         self.crawler_links = [1, 2, 3]
 
-    def search_novel(self):
+    def search_novel(self) -> None:
         for step in range(1, len(FAKE_SOURCES) + 1):
             self.progress = step
             self.search_results = [
@@ -296,24 +296,24 @@ class FakeApp:
                 # only keeps a broken monitor from hanging the run.
                 self.partial_written.wait(timeout=30)
 
-    def cancel(self):
+    def cancel(self) -> None:
         pass
 
-    def destroy(self):
+    def destroy(self) -> None:
         pass
 
 
 class SearchMonitorTests(TransactionTestCase):
     """Runs the whole search, so the monitor thread must see committed rows."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.job = Job.objects.create(
             status=Job.STATUS_SEARCHING,
             job_type=Job.JOB_TYPE_SEARCH,
             query="solo leveling",
         )
 
-    def test_monitor_writes_partial_snapshots_during_search(self):
+    def test_monitor_writes_partial_snapshots_during_search(self) -> None:
         original_update = Job.update_search_results
         written = []
 
@@ -350,7 +350,7 @@ class SearchMonitorTests(TransactionTestCase):
 class SlowSearchApp:
     """Finds one source per second until cancelled."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.progress = 0
         self.crawler = None
         self.crawler_links = []
@@ -361,10 +361,10 @@ class SlowSearchApp:
         # sleeping a fixed 1.5 s, which under load could land after the search had finished.
         self.started = threading.Event()
 
-    def prepare_search(self):
+    def prepare_search(self) -> None:
         self.crawler_links = [1, 2, 3]
 
-    def search_novel(self):
+    def search_novel(self) -> None:
         for step in range(1, len(FAKE_SOURCES) + 1):
             self.started.set()
             if self._cancelled.wait(1.0):
@@ -374,18 +374,18 @@ class SlowSearchApp:
                 {"title": "Solo Leveling", "novels": FAKE_SOURCES[:step]}
             ]
 
-    def cancel(self):
+    def cancel(self) -> None:
         self.cancel_calls += 1
         self._cancelled.set()
 
-    def destroy(self):
+    def destroy(self) -> None:
         pass
 
 
 class SearchCancelTests(TransactionTestCase):
     """A search cancelled mid-run must stop the app and keep its FAILED status."""
 
-    def test_cancel_stops_the_app_and_keeps_failed_status(self):
+    def test_cancel_stops_the_app_and_keeps_failed_status(self) -> None:
         job = Job.objects.create(
             status=Job.STATUS_CREATED,
             job_type=Job.JOB_TYPE_SEARCH,

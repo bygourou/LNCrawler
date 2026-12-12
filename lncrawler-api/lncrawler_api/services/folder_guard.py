@@ -32,11 +32,11 @@ ACTIVE_CRAWL_STATUSES = (
 class FolderBusy(Exception):
     """The novel folder cannot be moved now: a crawl writes into it, or another move holds it."""
 
-    def __init__(self, message=BUSY_MESSAGE):
+    def __init__(self, message=BUSY_MESSAGE) -> None:
         super().__init__(message)
 
 
-def register_crawl(job, novel):
+def register_crawl(job, novel) -> bool:
     """Record ``novel`` as the target of ``job`` so that movers see the crawl.
 
     Waits for a move that holds the novel row, then sets ``Job.novel``. Returns
@@ -67,7 +67,7 @@ def _novel_url_key(url):
     return host, parts.path.rstrip("/"), parts.query
 
 
-def _leased_crawl_targets(novel_pks):
+def _leased_crawl_targets(novel_pks) -> bool:
     """Whether a crawl holding a live lease writes into one of ``novel_pks``.
 
     The registration in ``Job.novel`` is not enough on its own: a job that was requeued has

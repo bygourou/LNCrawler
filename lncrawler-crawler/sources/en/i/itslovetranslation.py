@@ -24,7 +24,7 @@ class ItsLoveTranslationCrawler(BloggerLabelTemplate):
         re.IGNORECASE,
     )
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         # The part-link line between the parts of one chapter.
         self.cleaner.bad_text_regex.add(r"^\s*Continue to Part \d+\s*$")

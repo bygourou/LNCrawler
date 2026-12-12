@@ -50,5 +50,5 @@ class ExternalSource(models.Model):
             models.UniqueConstraint(fields=["key"], name="ext_source_key_uniq"),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.source_name} ({self.get_status_display()})"

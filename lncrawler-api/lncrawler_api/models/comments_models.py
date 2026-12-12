@@ -87,7 +87,7 @@ class Comment(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         if self.novel:
             target = f"Novel: {self.novel}"
         elif self.chapter:
@@ -102,7 +102,7 @@ class Comment(models.Model):
     def vote_score(self):
         return self.upvotes - self.downvotes
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         # Check that comment is associated with exactly one target
         targets = [self.novel, self.chapter]
         active_targets = [target for target in targets if target is not None]
@@ -145,10 +145,10 @@ class CommentVote(models.Model):
     class Meta:
         unique_together = ("comment", "ip_address")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.get_vote_type_display()} for comment {self.comment_id} by {self.ip_address}"
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         old_vote_type = None
         is_new = self._state.adding
 

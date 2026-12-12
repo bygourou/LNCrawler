@@ -24,7 +24,7 @@ class HioHbyeCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     language = "en"
     non_novel_re = _NON_NOVEL
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         # The navigation line closing each chapter body.
         self.cleaner.bad_text_regex.add(
@@ -36,7 +36,7 @@ class HioHbyeCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             c for c in super()._categories() if c.get("post_count", 0) >= _MIN_POSTS
         ]
 
-    def _page_for(self, cat, pages):
+    def _page_for(self, cat, pages) -> str:
         """Every novel category is listed at its category URL, which is what chapters are read by."""
         return f"{self.home_url}category/{cat['slug']}/"
 
@@ -46,7 +46,7 @@ class HioHbyeCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return unescape(c["name"]).strip()
         return None
 
-    def _novel_term(self):
+    def _novel_term(self) -> str | None:
         """The API's category filter misses some category names, so a novel is searched by its slug words;
         read_novel_info keeps only the posts whose category name matches."""
         segs = [s for s in urlparse(self.novel_url).path.split("/") if s]

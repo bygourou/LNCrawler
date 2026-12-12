@@ -15,7 +15,7 @@ class TigerTranslations(Crawler):
     # there's certain text within the .entry-content which can be removed
     removable_texts = ["Page 1", "Page 2", "Next Chapter", "Previous Chapter"]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         content = soup.select_one("div.entry-content")

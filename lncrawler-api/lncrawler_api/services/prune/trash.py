@@ -51,7 +51,7 @@ class TrashMixin:
         files.move(abs_src, dest)
         return dest
 
-    def _audit(self, entry):
+    def _audit(self, entry) -> None:
         os.makedirs(self.trash_root, exist_ok=True)
         entry = {"ts": datetime.now().isoformat(), **entry}
         with open(

@@ -45,7 +45,7 @@ def _load_app():
     return App
 
 
-def _poll_download_progress(job, app, phase, total_chapters):
+def _poll_download_progress(job, app, phase, total_chapters) -> None:
     """Push one progress reading from the crawler/app onto the job.
 
     Before the chapter list exists the crawler reports its own TOC progress in
@@ -79,7 +79,7 @@ def _iter_search_sources(search_results):
         yield from novel.get("sources", [])
 
 
-def _flag_existing_sources(results):
+def _flag_existing_sources(results) -> None:
     """Set ``added`` on every source whose url is already a stored NovelFromSource.
 
     ``results`` is the grouped list from the search payload and is changed in
@@ -115,7 +115,7 @@ def _start_progress_monitor(poll, interval=2):
     """
     stop_monitoring = threading.Event()
 
-    def monitor_progress():
+    def monitor_progress() -> None:
         try:
             while not stop_monitoring.is_set():
                 try:
@@ -144,7 +144,7 @@ REGISTER_ATTEMPTS = 5
 _FILE_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
-def _validate_sweep_date(value):
+def _validate_sweep_date(value) -> None:
     """A payload sweep_date is one `YYYY-MM-DD` day — also the report folder name."""
     from datetime import datetime
 
@@ -158,7 +158,7 @@ class DownloaderService:
     """
 
     @staticmethod
-    def _setup_django():
+    def _setup_django() -> None:
         """Set up Django environment in a subprocess"""
         try:
             os.environ.setdefault("DJANGO_SETTINGS_MODULE", "api_project.settings")
@@ -169,7 +169,7 @@ class DownloaderService:
             raise
 
     @staticmethod
-    def refresh_connection():
+    def refresh_connection() -> None:
         """
         Refresh the database connection
         This is useful in a subprocess to ensure the connection is valid
@@ -238,7 +238,7 @@ class DownloaderService:
             return None
 
     @staticmethod
-    def _run_search_process(job_id, query):
+    def _run_search_process(job_id, query) -> None:
         """
         Run novel search in the crawler job subprocess
         """
@@ -289,7 +289,7 @@ class DownloaderService:
             write_lock = threading.Lock()
             search_ended = False
 
-            def poll_search():
+            def poll_search() -> None:
                 nonlocal written_count
                 job.update_progress(app.progress, total)
                 if Job.objects.filter(pk=job.id, status=Job.STATUS_FAILED).exists():
@@ -357,7 +357,7 @@ class DownloaderService:
                     pass
 
     @staticmethod
-    def _register_existing_source(job, source_pk):
+    def _register_existing_source(job, source_pk) -> None:
         """Register the crawl on the novel that holds the source ``source_pk``.
 
         The source is read again after each registration: a merge may have moved it to
@@ -473,7 +473,7 @@ class DownloaderService:
             return False, f"Error importing novel to database: {e!s}"
 
     @staticmethod
-    def _run_download_process(job_id, novel_url):
+    def _run_download_process(job_id, novel_url) -> None:
         """
         Run novel download in a background thread
         """
@@ -523,7 +523,7 @@ class DownloaderService:
             phase = {"chapters": False}
             total_chapters = 0
 
-            def poll_download():
+            def poll_download() -> None:
                 _poll_download_progress(job, app, phase, total_chapters)
                 if Job.objects.filter(pk=job.id, status=Job.STATUS_FAILED).exists():
                     app.cancel()
@@ -725,7 +725,7 @@ class DownloaderService:
         return {}
 
     @staticmethod
-    def _run_verify_process(job_id, payload):
+    def _run_verify_process(job_id, payload) -> None:
         """Run one sweep verify: `verify --live` in report mode.
 
         Writes the scorecard to ``reports/verify/<sweep_date>/<source>.json``
@@ -843,7 +843,7 @@ class DownloaderService:
                 logger.exception("Could not mark verify job %s as failed", job_id)
 
     @classmethod
-    def run_job(cls, job_id, job_type, payload):
+    def run_job(cls, job_id, job_type, payload) -> None:
         """Execute a claimed job synchronously."""
         from ..models import Job
 

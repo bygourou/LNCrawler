@@ -40,7 +40,7 @@ def _is_mirror(text):
     )
 
 
-def _drop_junk_paragraphs(root):
+def _drop_junk_paragraphs(root) -> None:
     first = root.find("p")
     if isinstance(first, Tag) and PASTED_HEADER_RE.fullmatch(
         first.get_text(strip=True)
@@ -141,7 +141,7 @@ class AliceSWCrawler(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one(".novel_title")

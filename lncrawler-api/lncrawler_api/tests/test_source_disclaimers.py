@@ -17,14 +17,14 @@ LOTM_TAIL = (
 
 
 class StripDisclaimersTests(SimpleTestCase):
-    def test_removes_both_disclaimer_paragraphs(self):
+    def test_removes_both_disclaimer_paragraphs(self) -> None:
         synopsis = f"<p>A boy finds a lantern.</p>{LOTM_TAIL}"
 
         self.assertEqual(
             migration.strip_disclaimers(synopsis), "<p>A boy finds a lantern.</p>"
         )
 
-    def test_synopsis_without_disclaimer_is_unchanged(self):
+    def test_synopsis_without_disclaimer_is_unchanged(self) -> None:
         synopsis = "<p>A boy finds a lantern.</p><p>No disclaimer here.</p>"
 
         self.assertEqual(migration.strip_disclaimers(synopsis), synopsis)

@@ -51,7 +51,7 @@ def meta(**chapter_overrides):
 
 
 class RecordSchemaTests(SimpleTestCase):
-    def test_a_valid_record_round_trips_through_json(self):
+    def test_a_valid_record_round_trips_through_json(self) -> None:
         record = Record.model_validate(meta())
         restored = Record.model_validate(json.loads(record.model_dump_json()))
         self.assertEqual(restored, record)
@@ -61,7 +61,7 @@ class RecordSchemaTests(SimpleTestCase):
         self.assertEqual(restored.chapters[0].kind, "main")
         self.assertEqual(restored.chapters[0].number_source, "parsed")
 
-    def test_an_unknown_key_is_refused(self):
+    def test_an_unknown_key_is_refused(self) -> None:
         payload = meta()
         payload["novel"]["novel_title"] = "a v2 spelling"
         with self.assertRaises(ValidationError):
@@ -70,7 +70,7 @@ class RecordSchemaTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             Record.model_validate(payload)
 
-    def test_retired_illustrators_and_extra_keys_are_dropped(self):
+    def test_retired_illustrators_and_extra_keys_are_dropped(self) -> None:
         # Records written before those fields were retired carry them on the novel;
         # they are ignored on read instead of failing the whole validation.
         payload = meta()
@@ -85,13 +85,13 @@ class RecordSchemaTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             Record.model_validate(payload)
 
-    def test_a_chapter_needs_a_key_of_at_most_500_characters(self):
+    def test_a_chapter_needs_a_key_of_at_most_500_characters(self) -> None:
         with self.assertRaises(ValidationError):
             Record.model_validate(meta(key=""))
         with self.assertRaises(ValidationError):
             Record.model_validate(meta(key="/" + "a" * 500))
 
-    def test_the_enumerations_are_enforced(self):
+    def test_the_enumerations_are_enforced(self) -> None:
         with self.assertRaises(ValidationError):
             Record.model_validate(meta(kind="interlude"))
         with self.assertRaises(ValidationError):
@@ -101,7 +101,7 @@ class RecordSchemaTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             Record.model_validate(payload)
 
-    def test_the_statuses_are_the_databases(self):
+    def test_the_statuses_are_the_databases(self) -> None:
         payload = meta()
         payload["novel"]["original_status"] = "On Hiatus"
         self.assertEqual(
@@ -112,7 +112,7 @@ class RecordSchemaTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             Record.model_validate(payload)
 
-    def test_the_vocabularies_are_the_sources_of_truth(self):
+    def test_the_vocabularies_are_the_sources_of_truth(self) -> None:
         from lncrawler_api.models import NovelFromSource
 
         self.assertEqual(
@@ -131,7 +131,7 @@ class RecordSchemaTests(SimpleTestCase):
             },
         )
 
-    def test_the_two_pairs_are_written_together(self):
+    def test_the_two_pairs_are_written_together(self) -> None:
         # The importer and the fingerprint pass read these as pairs; half a pair is a contract bug that only shows at import.
         def broken(**overrides):
             payload = meta()
@@ -147,13 +147,13 @@ class RecordSchemaTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             broken(norm_length=250)
 
-    def test_a_fingerprint_is_an_unsigned_64_bit_value(self):
+    def test_a_fingerprint_is_an_unsigned_64_bit_value(self) -> None:
         record = Record.model_validate(meta(fingerprint=2**64 - 1, norm_length=250))
         self.assertEqual(record.chapters[0].norm_length, 250)
         with self.assertRaises(ValidationError):
             Record.model_validate(meta(fingerprint=2**64))
 
-    def test_the_crawl_says_whether_it_finished(self):
+    def test_the_crawl_says_whether_it_finished(self) -> None:
         # The v2 meta's `session.completed`: only a completed crawl's per-chapter success
         # values are trustworthy, and `NovelFromSource.source_version` rebuilds the TOC.
         payload = meta()
@@ -165,13 +165,13 @@ class RecordSchemaTests(SimpleTestCase):
         self.assertTrue(record.crawl.completed)
         self.assertEqual(record.novel.source_version, 3)
 
-    def test_a_naive_publication_date_is_refused(self):
+    def test_a_naive_publication_date_is_refused(self) -> None:
         with self.assertRaises(ValidationError):
             Record.model_validate(meta(published_at="2026-01-01T10:00:00"))
         record = Record.model_validate(meta(published_at="2026-01-01T10:00:00+00:00"))
         self.assertEqual(record.chapters[0].published_at.year, 2026)
 
-    def test_the_edition_and_editors_are_fields_since_d22(self):
+    def test_the_edition_and_editors_are_fields_since_d22(self) -> None:
         # Both moved out of `extra` into the schema. Defaulted, so a record written before
         # the move (or by a source that states neither) still validates and stays version 3.
         record = Record.model_validate(meta())
@@ -185,7 +185,7 @@ class RecordSchemaTests(SimpleTestCase):
         self.assertEqual(record.novel.edition, "Light Novel")
         self.assertEqual(record.novel.editors, ["E. Ditor"])
 
-    def test_an_empty_record_needs_only_the_novel(self):
+    def test_an_empty_record_needs_only_the_novel(self) -> None:
         record = Record.model_validate({"novel": meta()["novel"]})
         self.assertEqual(record.record_version, 3)
         self.assertEqual(record.chapters, [])
@@ -193,12 +193,12 @@ class RecordSchemaTests(SimpleTestCase):
 
 
 class ReadRecordTests(SimpleTestCase):
-    def test_a_v3_meta_is_validated(self):
+    def test_a_v3_meta_is_validated(self) -> None:
         record = read_record(meta())
         self.assertIsInstance(record, Record)
         self.assertEqual(record.novel.source_key, "example.test")
 
-    def test_a_v2_meta_is_refused_with_a_clear_error(self):
+    def test_a_v2_meta_is_refused_with_a_clear_error(self) -> None:
         # The v2 mapping is deleted, so a file with no record_version
         # (its shape is {"novel": ..., "session": ...}) is refused, saying what to do.
         with self.assertRaisesRegex(UnsupportedRecordVersion, "no longer supported"):
@@ -219,19 +219,19 @@ class ReadRecordTests(SimpleTestCase):
                 }
             )
 
-    def test_any_other_version_is_refused_too(self):
+    def test_any_other_version_is_refused_too(self) -> None:
         with self.assertRaisesRegex(UnsupportedRecordVersion, "record_version None"):
             read_record({"session": {"completed": True}})
         with self.assertRaisesRegex(UnsupportedRecordVersion, "record_version 2"):
             read_record({"record_version": 2, "novel": {}})
 
-    def test_something_that_is_not_a_meta_is_refused(self):
+    def test_something_that_is_not_a_meta_is_refused(self) -> None:
         with self.assertRaises(UnsupportedRecordVersion):
             read_record(None)
         with self.assertRaises(UnsupportedRecordVersion):
             read_record('{"novel": {}}')
 
-    def test_a_broken_v3_meta_raises_the_schema_error(self):
+    def test_a_broken_v3_meta_raises_the_schema_error(self) -> None:
         payload = meta()
         del payload["novel"]["source_key"]
         with self.assertRaises(ValidationError):

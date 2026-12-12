@@ -122,7 +122,7 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             return name
         return None
 
-    def _page_for(self, cat, pages):
+    def _page_for(self, cat, pages) -> str:
         # The novel's category page: menu links can point at a dated info post instead.
         return f"{self.home_url}category/{cat['slug']}/"
 

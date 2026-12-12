@@ -42,7 +42,7 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         self._all = None
 
@@ -91,7 +91,7 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
                 )
         return [c for c in super()._categories() if c["slug"] in readable]
 
-    def _page_for(self, cat: dict, pages: dict):
+    def _page_for(self, cat: dict, pages: dict) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
     def novel_key(self, post):

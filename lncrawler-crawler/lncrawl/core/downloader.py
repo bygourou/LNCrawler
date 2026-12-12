@@ -120,7 +120,7 @@ def _lock_timeout() -> float:
     return _env_seconds("LNCRAWL_LOCK_TIMEOUT", SOURCE_LOCK_TIMEOUT)
 
 
-def _acquire_flock(lock_fd, mode, lock_path, timeout):
+def _acquire_flock(lock_fd, mode, lock_path, timeout) -> None:
     """Take ``flock`` ``mode`` without blocking, retrying until ``timeout`` seconds pass."""
     deadline = time.monotonic() + timeout
     while True:
@@ -294,7 +294,7 @@ class PreviousRecord:
     ``json/<id:05>.json`` that entry's ``id`` names today.
     """
 
-    def __init__(self, meta=None):
+    def __init__(self, meta=None) -> None:
         meta = meta if isinstance(meta, dict) else {}
         # Only a record this crawler wrote carries word counts and fingerprints of a body.
         self.is_current = meta.get("record_version") == RECORD_VERSION
@@ -706,7 +706,7 @@ def _read_archive_chapters(source_dir: Path, names):
     listed = set()
     bodies = {}
 
-    def keep(name):
+    def keep(name) -> bool:
         member = _member_name(name)
         if member not in wanted:
             return False

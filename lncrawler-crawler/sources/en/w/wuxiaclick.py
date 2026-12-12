@@ -31,7 +31,7 @@ def _next_data(soup) -> dict:
     return json.loads(script.string)
 
 
-def _cover(key, size: int):
+def _cover(key, size: int) -> str | None:
     if not key:
         return None
     return "%s%s-%d.webp" % (cover_url, key, size)
@@ -127,7 +127,7 @@ class WuxiaClick(Crawler):
             page += 1
         return results[offset:needed]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         data = _next_data(self.get_soup(self.novel_url))
         props = data["props"]["pageProps"]
         novel = props["novel"]

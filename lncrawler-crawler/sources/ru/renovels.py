@@ -77,7 +77,7 @@ class RenovelsCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         # Site migrated off __NEXT_DATA__; read the public JSON API instead.
         slug = self.novel_url.rstrip("/").split("/novel/")[-1].split("/")[0]
         content = self.get_json(f"{api_base}/titles/{slug}/")["content"]

@@ -20,5 +20,5 @@ class PlaceholderCover(models.Model):
         ordering = ["-created_at"]
         verbose_name = "placeholder cover"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.cover_phash

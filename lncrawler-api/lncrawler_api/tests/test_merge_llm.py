@@ -18,6 +18,7 @@ from ..services import llm_service, llm_tasks
 from .helpers import MergeTestCase, make_novel
 from .llm_helpers import llm_chain
 from .test_candidate_apply import novel_pair, two_novels
+from typing import Never
 
 
 def _chat_payload(content, finish_reason="stop", total_tokens=120):
@@ -28,7 +29,7 @@ def _chat_payload(content, finish_reason="stop", total_tokens=120):
 
 
 class _Response:
-    def __init__(self, status, payload=None, headers=None, text=""):
+    def __init__(self, status, payload=None, headers=None, text="") -> None:
         self.status_code = status
         self._payload = payload or {}
         self.headers = headers or {}
@@ -39,7 +40,7 @@ class _Response:
 
 
 class _Session:
-    def __init__(self, response):
+    def __init__(self, response) -> None:
         self.response = response
         self.calls = []
 
@@ -51,7 +52,7 @@ class _Session:
 class _Sequence(_Session):
     """A session answering each request with the next response of the list."""
 
-    def __init__(self, responses):
+    def __init__(self, responses) -> None:
         super().__init__(None)
         self.responses = list(responses)
 
@@ -88,14 +89,14 @@ def _provider(name):
 
 
 class ParseTests(MergeTestCase):
-    def test_parses_fenced_json_and_clamps_confidence(self):
+    def test_parses_fenced_json_and_clamps_confidence(self) -> None:
         verdict = llm_service._parse_content(
             '```json\n{"same": true, "confidence": 5, "reason": "x"}\n```'
         )
         self.assertTrue(verdict["same"])
         self.assertEqual(verdict["confidence"], 1.0)
 
-    def test_build_messages_lists_both_entries(self):
+    def test_build_messages_lists_both_entries(self) -> None:
         messages = llm_service.build_messages(
             {"title": "Worm"}, {"title": "Worm (Parahumans #1)"}
         )
@@ -103,12 +104,12 @@ class ParseTests(MergeTestCase):
         self.assertIn("Worm", user)
         self.assertIn("Parahumans", user)
 
-    def test_parse_rejects_malformed_and_non_object(self):
+    def test_parse_rejects_malformed_and_non_object(self) -> None:
         for content in ("", "not json", "[1, 2, 3]", "123"):
             with self.assertRaises(llm_service.LLMError):
                 llm_service._parse_content(content)
 
-    def test_parse_salvages_truncated_verdict(self):
+    def test_parse_salvages_truncated_verdict(self) -> None:
         # A long "reason" hitting the token cap used to drop a valid verdict.
         truncated = (
             '{"same": true, "confidence": 0.9, "reason": "Both entries share the '
@@ -119,12 +120,12 @@ class ParseTests(MergeTestCase):
         self.assertAlmostEqual(verdict["confidence"], 0.9)
         self.assertEqual(verdict["reason"], "")
 
-    def test_parse_salvages_when_only_confidence_present(self):
+    def test_parse_salvages_when_only_confidence_present(self) -> None:
         verdict = llm_service._parse_content('garbage {"confidence": 0.4}')
         self.assertFalse(verdict["same"])
         self.assertAlmostEqual(verdict["confidence"], 0.4)
 
-    def test_parse_coerces_string_booleans(self):
+    def test_parse_coerces_string_booleans(self) -> None:
         self.assertFalse(
             llm_service._parse_content('{"same": "false", "confidence": 0.1}')["same"]
         )
@@ -133,7 +134,7 @@ class ParseTests(MergeTestCase):
 
 @override_settings(**llm_chain())
 class JudgeTests(MergeTestCase):
-    def test_judge_parses_openai_shape(self):
+    def test_judge_parses_openai_shape(self) -> None:
         payload = {
             "choices": [
                 {
@@ -148,15 +149,15 @@ class JudgeTests(MergeTestCase):
         self.assertTrue(verdict["same"])
         self.assertAlmostEqual(verdict["confidence"], 0.8)
 
-    def test_judge_raises_rate_limited(self):
+    def test_judge_raises_rate_limited(self) -> None:
         session = _Session(_Response(429, headers={"Retry-After": "30"}))
         with self.assertRaises(llm_service.RateLimited) as ctx:
             _judge_pair({"title": "a"}, {"title": "b"}, session=session)
         self.assertEqual(ctx.exception.retry_after, "30")
 
-    def test_judge_raises_llm_error_on_non_json_body(self):
+    def test_judge_raises_llm_error_on_non_json_body(self) -> None:
         class _Bad(_Response):
-            def json(self):
+            def json(self) -> Never:
                 raise ValueError("no json")
 
         session = _Session(_Bad(200, text="<html>oops</html>"))
@@ -164,18 +165,18 @@ class JudgeTests(MergeTestCase):
             _judge_pair({"title": "a"}, {"title": "b"}, session=session)
 
     @override_settings(**llm_chain(api_key=""))
-    def test_is_configured_false_without_key(self):
+    def test_is_configured_false_without_key(self) -> None:
         self.assertFalse(llm_service.is_configured())
 
     @override_settings(**llm_chain())
-    def test_is_configured_true_with_key(self):
+    def test_is_configured_true_with_key(self) -> None:
         self.assertTrue(llm_service.is_configured())
 
 
 class OutputDirMixin:
     """Novel merges write under LNCRAWL_OUTPUT_PATH: give each test its own directory."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-merge-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -185,7 +186,7 @@ class OutputDirMixin:
 
 
 class JudgeCommandTests(OutputDirMixin, MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.first, self.second = two_novels(self)
         self.candidate = novel_pair(
@@ -198,14 +199,14 @@ class JudgeCommandTests(OutputDirMixin, MergeTestCase):
         self.chat = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_noop_when_unconfigured(self):
+    def test_noop_when_unconfigured(self) -> None:
         with override_settings(**llm_chain(api_key="")):
             call_command("run_llm", "novel_merge")
         self.chat.assert_not_called()
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_PENDING)
 
-    def test_stores_verdict(self):
+    def test_stores_verdict(self) -> None:
         verdict = {"same": True, "confidence": 0.9, "reason": "same work"}
         self.chat.return_value = (json.dumps(verdict), 120, "provider", None)
         with override_settings(**llm_chain()):
@@ -215,7 +216,7 @@ class JudgeCommandTests(OutputDirMixin, MergeTestCase):
         self.assertAlmostEqual(self.candidate.confidence, 0.9)
         self.assertEqual(self.candidate.status, Candidate.STATUS_REVIEW)
 
-    def test_respects_daily_budget(self):
+    def test_respects_daily_budget(self) -> None:
         with override_settings(**llm_chain(daily_requests=0)):
             call_command("run_llm", "novel_merge")
         self.chat.assert_not_called()
@@ -227,7 +228,7 @@ class JudgeCommandTests(OutputDirMixin, MergeTestCase):
 class JudgeDecisionTests(OutputDirMixin, MergeTestCase):
     """The novel_merge decision, through the command, with the default thresholds."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.first, self.second = two_novels(self)
         self.candidate = novel_pair(
@@ -240,29 +241,29 @@ class JudgeDecisionTests(OutputDirMixin, MergeTestCase):
         self.chat = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def _judge(self, verdict):
+    def _judge(self, verdict) -> None:
         self.chat.return_value = (json.dumps(verdict), 120, "provider", None)
         with override_settings(**llm_chain()):
             call_command("run_llm", "novel_merge")
         self.candidate.refresh_from_db()
 
-    def test_confident_different_is_rejected(self):
+    def test_confident_different_is_rejected(self) -> None:
         self._judge({"same": False, "confidence": 0.95, "reason": "different works"})
         self.assertEqual(self.candidate.status, Candidate.STATUS_REJECTED)
         self.assertEqual(self.candidate.decided_by, Candidate.DECIDED_LLM)
 
-    def test_unconfident_different_waits_for_review(self):
+    def test_unconfident_different_waits_for_review(self) -> None:
         self._judge({"same": False, "confidence": 0.5, "reason": "unsure"})
         self.assertEqual(self.candidate.status, Candidate.STATUS_REVIEW)
 
-    def test_same_verdict_below_auto_confidence_waits_for_review(self):
+    def test_same_verdict_below_auto_confidence_waits_for_review(self) -> None:
         self._judge({"same": True, "confidence": 0.9, "reason": "same work"})
         self.assertEqual(self.candidate.status, Candidate.STATUS_REVIEW)
         self.assertEqual(
             Novel.objects.filter(pk__in=[self.first.pk, self.second.pk]).count(), 2
         )
 
-    def test_confident_same_verdict_merges_the_pair(self):
+    def test_confident_same_verdict_merges_the_pair(self) -> None:
         self._judge({"same": True, "confidence": 0.97, "reason": "same work"})
         self.assertEqual(self.candidate.status, Candidate.STATUS_APPLIED)
         self.assertEqual(self.candidate.decided_by, Candidate.DECIDED_LLM)
@@ -272,7 +273,7 @@ class JudgeDecisionTests(OutputDirMixin, MergeTestCase):
 
 
 class ReviewQueueOrderTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         user = self.make_superuser()
         self.client.force_login(user)
@@ -296,7 +297,7 @@ class ReviewQueueOrderTests(MergeTestCase):
             confidence=verdict["confidence"] if verdict else None,
         )
 
-    def test_review_queue_order(self):
+    def test_review_queue_order(self) -> None:
         judged_same_high = self._candidate(
             0.5, {"answer": "yes", "confidence": 0.95, "reason": ""}
         )
@@ -329,19 +330,19 @@ class RequestBodyTests(MergeTestCase):
         return session.calls[0][1]["json"]
 
     @override_settings(**llm_chain(reasoning_effort="low"))
-    def test_reasoning_effort_sent_when_set(self):
+    def test_reasoning_effort_sent_when_set(self) -> None:
         session = _Session(_Response(200, _chat_payload('{"same": true}')))
         _judge_pair({"title": "a"}, {"title": "b"}, session=session)
         self.assertEqual(self._body(session)["reasoning_effort"], "low")
 
     @override_settings(**llm_chain(reasoning_effort=""))
-    def test_reasoning_effort_omitted_when_empty(self):
+    def test_reasoning_effort_omitted_when_empty(self) -> None:
         session = _Session(_Response(200, _chat_payload('{"same": true}')))
         _judge_pair({"title": "a"}, {"title": "b"}, session=session)
         self.assertNotIn("reasoning_effort", self._body(session))
 
     @override_settings(**llm_chain())
-    def test_judge_uses_novel_merge_max_tokens(self):
+    def test_judge_uses_novel_merge_max_tokens(self) -> None:
         session = _Session(_Response(200, _chat_payload('{"same": true}')))
         _judge_pair({"title": "a"}, {"title": "b"}, session=session)
         self.assertEqual(self._body(session)["max_tokens"], 2048)
@@ -349,7 +350,7 @@ class RequestBodyTests(MergeTestCase):
 
 @override_settings(**llm_chain())
 class TruncationTests(MergeTestCase):
-    def test_length_finish_reason_raises_truncated(self):
+    def test_length_finish_reason_raises_truncated(self) -> None:
         session = _Session(
             _Response(200, _chat_payload('{"same": tr', finish_reason="length"))
         )
@@ -359,12 +360,12 @@ class TruncationTests(MergeTestCase):
         self.assertIn("completion_tokens=100", str(ctx.exception))
         self.assertIsInstance(ctx.exception, llm_service.LLMParseError)
 
-    def test_empty_content_raises_truncated(self):
+    def test_empty_content_raises_truncated(self) -> None:
         session = _Session(_Response(200, _chat_payload("", finish_reason="stop")))
         with self.assertRaises(llm_service.LLMTruncated):
             _judge_pair({"title": "a"}, {"title": "b"}, session=session)
 
-    def test_null_content_raises_truncated(self):
+    def test_null_content_raises_truncated(self) -> None:
         session = _Session(_Response(200, _chat_payload(None, finish_reason="stop")))
         with self.assertRaises(llm_service.LLMTruncated):
             _judge_pair({"title": "a"}, {"title": "b"}, session=session)
@@ -374,7 +375,7 @@ class TruncationTests(MergeTestCase):
 class LLMCallLedgerTests(MergeTestCase):
     """Every reply the provider returned is one LLMCall: the budget and the history read it."""
 
-    def test_row_written_for_success_and_truncated_replies(self):
+    def test_row_written_for_success_and_truncated_replies(self) -> None:
         session = _Session(
             _Response(200, _chat_payload('{"same": true}', total_tokens=900))
         )
@@ -387,14 +388,14 @@ class LLMCallLedgerTests(MergeTestCase):
         rows = list(LLMCall.objects.order_by("pk").values_list("kind", "tokens"))
         self.assertEqual(rows, [("novel_merge", 900), ("novel_merge", 2048)])
 
-    def test_non_json_reply_is_charged_and_kept(self):
+    def test_non_json_reply_is_charged_and_kept(self) -> None:
         session = _Session(_Response(200, _chat_payload("not json", total_tokens=300)))
         with self.assertRaises(llm_service.LLMError):
             _judge_pair({"title": "a"}, {"title": "b"}, session=session)
         call = LLMCall.objects.get()
         self.assertEqual(call.tokens, 300)
 
-    def test_fallback_reply_is_charged_to_the_provider_that_answered(self):
+    def test_fallback_reply_is_charged_to_the_provider_that_answered(self) -> None:
         session = _Sequence(
             [
                 _Response(500, text="down"),
@@ -417,14 +418,14 @@ class LLMCallLedgerTests(MergeTestCase):
         call = LLMCall.objects.get()
         self.assertEqual((call.provider, call.tokens), ("second", 300))
 
-    def test_no_row_on_rate_limit_or_http_error(self):
+    def test_no_row_on_rate_limit_or_http_error(self) -> None:
         for response in (_Response(429, headers={}), _Response(500, text="boom")):
             session = _Session(response)
             with self.assertRaises(llm_service.LLMError):
                 _judge_pair({"title": "a"}, {"title": "b"}, session=session)
         self.assertFalse(LLMCall.objects.exists())
 
-    def test_missing_usage_records_zero(self):
+    def test_missing_usage_records_zero(self) -> None:
         payload = {
             "choices": [
                 {"message": {"content": '{"same": true}'}, "finish_reason": "stop"}
@@ -435,7 +436,7 @@ class LLMCallLedgerTests(MergeTestCase):
         self.assertEqual(LLMCall.objects.get().tokens, 0)
 
     @override_settings(**llm_chain(daily_tokens=1000))
-    def test_budget_left_counts_all_purposes_of_the_provider(self):
+    def test_budget_left_counts_all_purposes_of_the_provider(self) -> None:
         LLMCall.objects.create(kind="novel_merge", provider="groq", tokens=300)
         LLMCall.objects.create(kind="tag_merge", provider="groq", tokens=200)
         LLMCall.objects.create(kind="tag_merge", provider="cerebras", tokens=100)
@@ -444,7 +445,7 @@ class LLMCallLedgerTests(MergeTestCase):
 
 
 class JudgeTokenBudgetTests(OutputDirMixin, MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.candidates = []
         for n in (1, 2):
@@ -461,7 +462,7 @@ class JudgeTokenBudgetTests(OutputDirMixin, MergeTestCase):
             )
 
     @override_settings(**llm_chain(daily_tokens=171000, tokens_per_minute=1000000))
-    def test_stops_before_call_when_budget_below_one_call(self):
+    def test_stops_before_call_when_budget_below_one_call(self) -> None:
         # 1000 left is below CALL_TOKENS (2500).
         LLMCall.objects.create(kind="tag_merge", provider="groq", tokens=170000)
         with mock.patch.object(llm_service, "chat") as chat:
@@ -469,7 +470,7 @@ class JudgeTokenBudgetTests(OutputDirMixin, MergeTestCase):
         chat.assert_not_called()
 
     @override_settings(**llm_chain(daily_tokens=4000, tokens_per_minute=1000000))
-    def test_budget_checked_before_every_call(self):
+    def test_budget_checked_before_every_call(self) -> None:
         def spend(*args, **kwargs):
             LLMCall.objects.create(kind="novel_merge", provider="groq", tokens=5000)
             return (
@@ -488,7 +489,7 @@ class JudgeTokenBudgetTests(OutputDirMixin, MergeTestCase):
         self.assertEqual(self.candidates[1].status, Candidate.STATUS_PENDING)
 
     @override_settings(**llm_chain(daily_tokens=180000))
-    def test_truncated_reply_leaves_candidate_unchecked_and_is_charged(self):
+    def test_truncated_reply_leaves_candidate_unchecked_and_is_charged(self) -> None:
         payload = _chat_payload("", "length", total_tokens=2048)
         with mock.patch.object(
             llm_service.requests, "post", return_value=_Response(200, payload)
@@ -505,7 +506,7 @@ class JudgeTokenBudgetTests(OutputDirMixin, MergeTestCase):
         self.assertEqual(set(LLMCall.objects.values_list("tokens", flat=True)), {2048})
 
     @override_settings(**llm_chain(daily_tokens=180000))
-    def test_non_json_reply_leaves_candidate_unchecked_and_is_charged(self):
+    def test_non_json_reply_leaves_candidate_unchecked_and_is_charged(self) -> None:
         payload = _chat_payload("I cannot decide.", total_tokens=400)
         with mock.patch.object(
             llm_service.requests, "post", return_value=_Response(200, payload)

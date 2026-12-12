@@ -27,7 +27,7 @@ def normalize_query(query):
         return cursor.fetchone()[0]
 
 
-def _like(text):
+def _like(text) -> str:
     """LIKE pattern matching ``text`` literally: escapes the backslash, % and _ like Django does."""
     escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"

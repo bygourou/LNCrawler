@@ -69,7 +69,7 @@ class TruyenYyCrawler(Crawler):
                 results.append(SearchResult(title=title, url=self.absolute_url(link)))
         return results
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one("h1.story-title a") or soup.select_one("h1.story-title")

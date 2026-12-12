@@ -28,14 +28,14 @@ def _resp(status_code, payload=None):
     ISSUE_REPORTS_TO_DISK=False,
 )
 class CreateIssueTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         # The per-process TTL dedup cache must not leak between tests.
         github_issues._recent.clear()
         self.addCleanup(github_issues._recent.clear)
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_creates_issue_when_no_open_issue(self, get, post):
+    def test_creates_issue_when_no_open_issue(self, get, post) -> None:
         get.return_value = _resp(200, {"total_count": 0})
         post.return_value = _resp(201, {"number": 1})
 
@@ -47,7 +47,7 @@ class CreateIssueTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_skips_when_open_issue_exists(self, get, post):
+    def test_skips_when_open_issue_exists(self, get, post) -> None:
         get.return_value = _resp(200, {"total_count": 1})
 
         github_issues.create_issue("title", "body", "abc123")
@@ -56,7 +56,7 @@ class CreateIssueTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_dedups_repeat_in_same_process(self, get, post):
+    def test_dedups_repeat_in_same_process(self, get, post) -> None:
         get.return_value = _resp(200, {"total_count": 0})
         post.return_value = _resp(201, {})
 
@@ -67,7 +67,7 @@ class CreateIssueTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_search_failure_does_not_create(self, get, post):
+    def test_search_failure_does_not_create(self, get, post) -> None:
         # Fail closed: if we cannot check for an existing issue, don't risk a dupe.
         get.return_value = _resp(500)
 
@@ -84,7 +84,7 @@ class CreateIssueTests(TestCase):
 class DisabledTests(TestCase):
     @mock.patch("api_project.github_issues.requests.get")
     @mock.patch("api_project.github_issues.requests.post")
-    def test_noop_when_disabled(self, post, get):
+    def test_noop_when_disabled(self, post, get) -> None:
         github_issues.create_issue("title", "body", "abc123")
 
         get.assert_not_called()
@@ -93,7 +93,7 @@ class DisabledTests(TestCase):
 
 @override_settings(ISSUE_REPORTS_TO_DISK=True)
 class DiskReportTests(TestCase):
-    def test_writes_one_file_per_fingerprint(self):
+    def test_writes_one_file_per_fingerprint(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             with override_settings(ISSUE_REPORTS_DIR=d):
                 github_issues.create_issue("title", "body", "abc123")
@@ -102,7 +102,7 @@ class DiskReportTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_disk_mode_never_calls_github(self, get, post):
+    def test_disk_mode_never_calls_github(self, get, post) -> None:
         with tempfile.TemporaryDirectory() as d:
             with override_settings(ISSUE_REPORTS_DIR=d):
                 github_issues.create_issue("title", "body", "abc123")
@@ -113,7 +113,7 @@ class DiskReportTests(TestCase):
 
 @override_settings(GITHUB_ISSUES_ENABLED=False)
 class ReportErrorEndpointTests(TestCase):
-    def test_accepts_json_payload(self):
+    def test_accepts_json_payload(self) -> None:
         resp = self.client.post(
             "/report-error/",
             data=json.dumps({"message": "boom", "stack": "at x", "url": "/novels/1"}),
@@ -121,7 +121,7 @@ class ReportErrorEndpointTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
 
-    def test_ignores_extension_origin_stack(self):
+    def test_ignores_extension_origin_stack(self) -> None:
         resp = self.client.post(
             "/report-error/",
             data=json.dumps(
@@ -138,7 +138,7 @@ class ReportErrorEndpointTests(TestCase):
         )
         self.assertEqual(resp.json(), {"detail": "ignored"})
 
-    def test_keeps_app_error_with_extension_string_below_top_frame(self):
+    def test_keeps_app_error_with_extension_string_below_top_frame(self) -> None:
         with self.assertLogs("frontend", level="ERROR"):
             resp = self.client.post(
                 "/report-error/",
@@ -179,12 +179,12 @@ class FrontendFingerprintTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         return cm.records[-1].github_fingerprint
 
-    def test_different_endpoints_get_different_fingerprints(self):
+    def test_different_endpoints_get_different_fingerprints(self) -> None:
         a = self._fingerprint("GET /novels/1")
         b = self._fingerprint("GET /users/2")
         self.assertNotEqual(a, b)
 
-    def test_same_endpoint_is_stable(self):
+    def test_same_endpoint_is_stable(self) -> None:
         a = self._fingerprint("GET /novels/1")
         b = self._fingerprint("GET /novels/1")
         self.assertEqual(a, b)
@@ -192,7 +192,7 @@ class FrontendFingerprintTests(TestCase):
 
 class DiskReportDedupLogTests(TestCase):
     @override_settings(ISSUE_REPORTS_TO_DISK=True)
-    def test_duplicate_is_logged(self):
+    def test_duplicate_is_logged(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             with override_settings(ISSUE_REPORTS_DIR=d):
                 github_issues.create_issue("t", "b", "abc123")
@@ -208,7 +208,7 @@ class HandlerForkTests(TestCase):
 
     @mock.patch("api_project.logging_handlers.threading.Thread")
     @mock.patch("api_project.logging_handlers.os.getpid")
-    def test_drain_thread_restarts_after_fork(self, getpid, thread):
+    def test_drain_thread_restarts_after_fork(self, getpid, thread) -> None:
         from api_project.logging_handlers import GitHubIssueHandler
 
         handler = GitHubIssueHandler()
@@ -236,7 +236,7 @@ class HandlerFlushTests(TestCase):
     """logging.shutdown() calls flush() before the job process exits; queued
     reports must be sent, but a stuck network call must not hold the exit."""
 
-    def test_returns_promptly_when_queue_is_empty(self):
+    def test_returns_promptly_when_queue_is_empty(self) -> None:
         from api_project.logging_handlers import GitHubIssueHandler
 
         handler = GitHubIssueHandler()
@@ -245,13 +245,13 @@ class HandlerFlushTests(TestCase):
         handler.flush()
         self.assertLess(time.monotonic() - started, 1)
 
-    def test_waits_for_queued_reports_to_be_sent(self):
+    def test_waits_for_queued_reports_to_be_sent(self) -> None:
         from api_project.logging_handlers import GitHubIssueHandler
 
         handler = GitHubIssueHandler()
         sent = []
 
-        def slow_create(title, body, fp):
+        def slow_create(title, body, fp) -> None:
             time.sleep(0.05)
             sent.append(fp)
 
@@ -264,7 +264,7 @@ class HandlerFlushTests(TestCase):
 
         self.assertEqual(len(sent), 3)
 
-    def test_gives_up_after_timeout_when_drain_is_stuck(self):
+    def test_gives_up_after_timeout_when_drain_is_stuck(self) -> None:
         from api_project.logging_handlers import GitHubIssueHandler
 
         handler = GitHubIssueHandler()

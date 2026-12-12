@@ -157,7 +157,7 @@ def _share(passed, total):
     return passed / total if total else None
 
 
-def _percent(share):
+def _percent(share) -> str:
     return f"{share:.1%}"
 
 
@@ -166,7 +166,7 @@ def main_chapters(record) -> list:
     return [chapter for chapter in record.chapters if chapter.kind == "main"]
 
 
-def _no_bodies(bodies, reason):
+def _no_bodies(bodies, reason) -> str:
     """The `n/a` detail of a body check: why there was nothing to measure."""
     if bodies.error:
         return f"{reason}: {bodies.error}"

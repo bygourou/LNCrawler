@@ -20,10 +20,10 @@ CLEAN = "The captain raised his sword and the hall fell silent. " * 20
 
 
 class ChapterFlagTests(SimpleTestCase):
-    def test_a_clean_chapter_has_no_flag(self):
+    def test_a_clean_chapter_has_no_flag(self) -> None:
         self.assertEqual(mtl_flags.chapter_flags(CLEAN, "en"), set())
 
-    def test_the_sites_own_disclosure(self):
+    def test_the_sites_own_disclosure(self) -> None:
         for body in (
             "Translator note: this is an MTL of the original.",
             "This was an edited-MTL, read at your own risk.",
@@ -36,7 +36,7 @@ class ChapterFlagTests(SimpleTestCase):
                     "disclosure", mtl_flags.chapter_flags(body + " " + CLEAN, "en")
                 )
 
-    def test_a_site_denying_mtl_is_not_a_disclosure(self):
+    def test_a_site_denying_mtl_is_not_a_disclosure(self) -> None:
         # The flag set lists the bare token `MTL`; the guards apply to it too, or the one flag
         # that decides a site on its own would fire on "no MTL here, all hand-translated".
         for body in (
@@ -62,7 +62,7 @@ class ChapterFlagTests(SimpleTestCase):
                     "disclosure", mtl_flags.chapter_flags(CLEAN + " " + body, "en")
                 )
 
-    def test_cjk_residue_only_outside_a_cjk_language(self):
+    def test_cjk_residue_only_outside_a_cjk_language(self) -> None:
         residue = CLEAN + "天海夜行" * 8
         self.assertIn("cjk_residue", mtl_flags.chapter_flags(residue, "en"))
         self.assertNotIn("cjk_residue", mtl_flags.chapter_flags(residue, "zh"))
@@ -72,7 +72,7 @@ class ChapterFlagTests(SimpleTestCase):
         self.assertNotIn("cjk_residue", mtl_flags.chapter_flags(CLEAN + "天海", "en"))
         self.assertIn("cjk_residue", mtl_flags.chapter_flags(residue, None))
 
-    def test_llm_leftovers(self):
+    def test_llm_leftovers(self) -> None:
         for body in (
             "Here is the translation: the captain raised his sword.",
             "As an AI language model, I cannot translate this chapter.",
@@ -94,18 +94,18 @@ class VerdictVersusFlagTests(SimpleTestCase):
         "MTL version, chapters are unedited.",
     )
 
-    def test_the_verdict_regex_rejects_a_mention(self):
+    def test_the_verdict_regex_rejects_a_mention(self) -> None:
         for text in self.MENTIONS:
             with self.subTest(text=text):
                 self.assertIsNone(mtl_flags.DISCLOSURE_RE.search(text))
 
-    def test_the_flag_set_still_sees_a_mention(self):
+    def test_the_flag_set_still_sees_a_mention(self) -> None:
         for text in self.MENTIONS:
             with self.subTest(text=text):
                 self.assertIsNotNone(mtl_flags.FLAG_DISCLOSURE_RE.search(text))
                 self.assertIn("disclosure", mtl_flags.chapter_flags(text, "en"))
 
-    def test_a_disclosure_is_both(self):
+    def test_a_disclosure_is_both(self) -> None:
         for text in (
             "This is an MTL.",
             "This was an edited-MTL.",
@@ -117,7 +117,7 @@ class VerdictVersusFlagTests(SimpleTestCase):
 
 
 class FlagsReportTests(SimpleTestCase):
-    def test_the_report_counts_every_flag(self):
+    def test_the_report_counts_every_flag(self) -> None:
         report = mtl_flags.flags_report(
             [
                 CLEAN,
@@ -134,7 +134,7 @@ class FlagsReportTests(SimpleTestCase):
         self.assertEqual(report["disclosure"], 1)
         self.assertTrue(mtl_flags.flagged(report))
 
-    def test_the_threshold_counts_chapters_not_flags(self):
+    def test_the_threshold_counts_chapters_not_flags(self) -> None:
         # The count is a per-chapter union: one chapter showing both is still one chapter.
         bodies = [CLEAN] * 9 + [CLEAN + "天海夜行" * 8 + " Here is the translation."]
         report = mtl_flags.flags_report(bodies, "en")
@@ -142,18 +142,18 @@ class FlagsReportTests(SimpleTestCase):
         self.assertEqual(report["residue_or_leftover"], 1)
         self.assertFalse(mtl_flags.flagged(report))
 
-    def test_a_site_is_flagged_by_residue_at_a_fifth_of_the_chapters(self):
+    def test_a_site_is_flagged_by_residue_at_a_fifth_of_the_chapters(self) -> None:
         two_of_ten = [CLEAN] * 8 + [CLEAN + "天海夜行" * 8] * 2
         self.assertEqual(mtl_flags.flags_report(two_of_ten, "en")["cjk_residue"], 2)
         self.assertTrue(mtl_flags.flagged(mtl_flags.flags_report(two_of_ten, "en")))
         one_of_ten = [CLEAN] * 9 + [CLEAN + "天海夜行" * 8]
         self.assertFalse(mtl_flags.flagged(mtl_flags.flags_report(one_of_ten, "en")))
 
-    def test_one_disclosure_flags_the_site(self):
+    def test_one_disclosure_flags_the_site(self) -> None:
         report = mtl_flags.flags_report(
             [CLEAN] * 49 + ["This was an edited-MTL."], "en"
         )
         self.assertTrue(mtl_flags.flagged(report))
 
-    def test_an_empty_report_flags_nothing(self):
+    def test_an_empty_report_flags_nothing(self) -> None:
         self.assertFalse(mtl_flags.flagged(mtl_flags.flags_report([], "en")))

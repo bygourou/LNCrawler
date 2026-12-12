@@ -95,7 +95,7 @@ class _Source:
     entry: object  # the registry's RegistryEntry for this row, or None
 
     @property
-    def mtl_from(self):
+    def mtl_from(self) -> str | None:
         """Which of the two labels makes this source MTL, or None."""
         if self.translation_type == "mtl":
             return "translation_type"
@@ -112,12 +112,12 @@ class _Source:
         return self.status == "disabled"
 
     @property
-    def live(self):
+    def live(self) -> bool:
         """A live sibling: neither dead, disabled, nor MTL."""
         return not (self.dead or self.disabled or self.mtl_from)
 
     @property
-    def case(self):
+    def case(self) -> str:
         if self.mtl_from:
             return "mtl"
         return "disabled" if self.disabled else "dead"
@@ -310,7 +310,7 @@ def _pick_sibling(candidates):
     return ranked[0] if ranked else None
 
 
-def _chosen_by(winner, candidates):
+def _chosen_by(winner, candidates) -> str:
     """Why the winner won: a strictly higher coverage, else the second key, else the pk."""
     others = [c for c in candidates if c is not winner and c["coverage"] is not None]
     if not others:
@@ -598,7 +598,7 @@ def _mtl_decision(source, siblings, novel, content):
     return record
 
 
-def _mtl_chosen_by(winner, entries):
+def _mtl_chosen_by(winner, entries) -> str:
     """Why the MTL target won: strictly more content than every other, else the lowest pk."""
     others = [entry for entry in entries if entry["source_id"] != winner["source_id"]]
     if not others:

@@ -172,7 +172,7 @@ class Command(BaseCommand):
     help = "Enqueue one verify job per enabled source (the adapter sweep)."
     requires_system_checks = []
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--date", default=None, help="sweep date YYYY-MM-DD (default: today)"
         )
@@ -188,7 +188,7 @@ class Command(BaseCommand):
             help="print the would-enqueue list, create nothing",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         if options["date"]:
             try:
                 day = datetime.strptime(options["date"], "%Y-%m-%d").date()

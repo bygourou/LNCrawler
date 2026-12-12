@@ -24,7 +24,7 @@ from .helpers import make_source, set_adult
 class DownloadAttributionTests(TestCase):
     """A job started by a connected user records that user."""
 
-    def test_search_and_direct_download_record_user(self):
+    def test_search_and_direct_download_record_user(self) -> None:
         user = get_user_model().objects.create_user(
             username="u1", email="u1@example.com", password="x"
         )
@@ -38,7 +38,7 @@ class DownloadAttributionTests(TestCase):
         direct = Job.objects.get(id=result["job_id"])
         self.assertEqual(direct.user, user)
 
-    def test_anonymous_jobs_have_no_user(self):
+    def test_anonymous_jobs_have_no_user(self) -> None:
         job = DownloaderService.start_search("some query")
         self.assertIsNone(job.user)
 
@@ -47,7 +47,7 @@ class DownloadViewAuthTests(TestCase):
     """The plain Django downloader views must resolve the token user, since
     login is token-only and no session is established."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="u1", email="u1@example.com", password="x"
         )
@@ -61,13 +61,13 @@ class DownloadViewAuthTests(TestCase):
             headers={"authorization": f"Token {self.token.key}"},
         )
 
-    def test_start_search_attributes_token_user(self):
+    def test_start_search_attributes_token_user(self) -> None:
         response = self._post("start_search", {"query": "some query"})
         self.assertEqual(response.status_code, 200, response.content)
         job = Job.objects.get(id=response.json()["job_id"])
         self.assertEqual(job.user, self.user)
 
-    def test_start_direct_download_attributes_token_user(self):
+    def test_start_direct_download_attributes_token_user(self) -> None:
         response = self._post(
             "start_direct_download", {"novel_url": "http://example.invalid/novel"}
         )
@@ -85,7 +85,7 @@ class DownloadViewAuthTests(TestCase):
             **kwargs,
         )
 
-    def test_start_download_fills_missing_user(self):
+    def test_start_download_fills_missing_user(self) -> None:
         job = self._search_completed_job()
         response = self.client.post(
             reverse("start_download", args=[job.id]),
@@ -97,7 +97,7 @@ class DownloadViewAuthTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.user, self.user)
 
-    def test_start_download_does_not_overwrite_existing_owner(self):
+    def test_start_download_does_not_overwrite_existing_owner(self) -> None:
         other = get_user_model().objects.create_user(
             username="u2", email="u2@example.com", password="x"
         )
@@ -112,7 +112,7 @@ class DownloadViewAuthTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.user, other)
 
-    def test_anonymous_request_stays_unattributed(self):
+    def test_anonymous_request_stays_unattributed(self) -> None:
         response = self.client.post(
             reverse("start_search"),
             data=json.dumps({"query": "some query"}),
@@ -122,7 +122,7 @@ class DownloadViewAuthTests(TestCase):
         job = Job.objects.get(id=response.json()["job_id"])
         self.assertIsNone(job.user)
 
-    def test_invalid_token_stays_unattributed(self):
+    def test_invalid_token_stays_unattributed(self) -> None:
         response = self.client.post(
             reverse("start_search"),
             data=json.dumps({"query": "some query"}),
@@ -137,7 +137,7 @@ class DownloadViewAuthTests(TestCase):
 class FromMetaJsonAttributionTests(TestCase):
     """added_by is recorded on creation and never rewritten by an update."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-added-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.override = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
@@ -164,7 +164,7 @@ class FromMetaJsonAttributionTests(TestCase):
             )
         return path
 
-    def test_added_by_set_on_creation_only(self):
+    def test_added_by_set_on_creation_only(self) -> None:
         path = self._write_meta()
         source = NovelFromSource.from_meta_json(path, added_by=self.user)
         self.assertEqual(source.novel.added_by, self.user)
@@ -174,7 +174,7 @@ class FromMetaJsonAttributionTests(TestCase):
         source.novel.refresh_from_db()
         self.assertEqual(source.novel.added_by, self.user)
 
-    def test_added_by_not_rewritten_by_another_user(self):
+    def test_added_by_not_rewritten_by_another_user(self) -> None:
         path = self._write_meta()
         source = NovelFromSource.from_meta_json(path, added_by=self.user)
         other = get_user_model().objects.create_user(
@@ -184,14 +184,14 @@ class FromMetaJsonAttributionTests(TestCase):
         source.novel.refresh_from_db()
         self.assertEqual(source.novel.added_by, self.user)
 
-    def test_added_by_not_set_for_anonymous(self):
+    def test_added_by_not_set_for_anonymous(self) -> None:
         path = self._write_meta()
         source = NovelFromSource.from_meta_json(path)
         self.assertIsNone(source.novel.added_by)
 
 
 class HomeAddedSectionsTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         # Home rankings are cached; start every test from a cold cache.
         cache.clear()
         self.user = get_user_model().objects.create_user(
@@ -224,7 +224,7 @@ class HomeAddedSectionsTests(TestCase):
         ):
             make_source(novel, title=title)
 
-    def test_recently_added_lists_all_novels_newest_first(self):
+    def test_recently_added_lists_all_novels_newest_first(self) -> None:
         response = self.client.get(reverse("home_page"))
         self.assertEqual(response.status_code, 200, response.data)
         ids = [n["id"] for n in response.data["recently_added"]]
@@ -232,7 +232,7 @@ class HomeAddedSectionsTests(TestCase):
             ids, [str(self.plain.id), str(self.theirs.id), str(self.mine.id)]
         )
 
-    def test_novel_in_two_sections_keeps_each_section_order(self):
+    def test_novel_in_two_sections_keeps_each_section_order(self) -> None:
         # The same three novels fill top_novels (by title) and recently_added (newest first). One card fetch
         # feeds both sections, so each must still come out in its own order.
         response = self.client.get(reverse("home_page"))
@@ -252,14 +252,14 @@ class HomeAddedSectionsTests(TestCase):
         for card in added:
             self.assertEqual(card, top_by_id[card["id"]])
 
-    def test_anonymous_home_query_count(self):
+    def test_anonymous_home_query_count(self) -> None:
         # Cold cache, so the rankings are recomputed and every query of the page runs: 5 rankings, the shared
         # card fetch of the four novel sections (novel, sources, authors, tags: 4 instead of 4 per section),
         # 3 for recently_updated and 1 for reviews.
         with self.assertNumQueries(13):
             self.client.get(reverse("home_page"))
 
-    def test_warm_rankings_still_drop_dmca_and_adult_novels(self):
+    def test_warm_rankings_still_drop_dmca_and_adult_novels(self) -> None:
         # The ranking ids are cached; the card fetch re-applies DMCA and adult so a takedown is immediate.
         self.client.get(reverse("home_page"))
         self.mine.is_dmca = True
@@ -275,7 +275,7 @@ class HomeAddedSectionsTests(TestCase):
             ids = [n["id"] for n in response.data[section]]
             self.assertEqual(ids, [str(self.plain.id)], section)
 
-    def test_recently_added_excludes_dmca_and_adult(self):
+    def test_recently_added_excludes_dmca_and_adult(self) -> None:
         self.mine.is_dmca = True
         self.mine.save(update_fields=["is_dmca"])
         adult = Novel.objects.create(
@@ -298,7 +298,7 @@ class HomeAddedSectionsTests(TestCase):
         self.assertNotIn(str(self.mine.id), added_ids)
         self.assertNotIn(str(adult.id), added_ids)
 
-    def test_home_query_count_is_flat(self):
+    def test_home_query_count_is_flat(self) -> None:
         def measure(count):
             for index in range(count):
                 novel = Novel.objects.create(

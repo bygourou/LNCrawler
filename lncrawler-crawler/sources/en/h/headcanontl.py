@@ -52,7 +52,7 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
             for c in self._categories()[offset : offset + limit]
         ]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         slug = self.novel_url.rstrip("/").split("/")[-1]
         cat = next((c for c in self._categories() if c["slug"] == slug), None)
         if cat is None:

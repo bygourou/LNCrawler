@@ -12,7 +12,7 @@ CRAWLER_DIR = Path(settings.BASE_DIR).parent / "lncrawler-crawler"
 META_FILE_NAME = "meta.json"
 
 
-def ensure_crawler_on_path():
+def ensure_crawler_on_path() -> None:
     """Add the crawler directory and its parent to the front of ``sys.path``."""
     for path in (CRAWLER_DIR.parent, CRAWLER_DIR):
         p = str(path)

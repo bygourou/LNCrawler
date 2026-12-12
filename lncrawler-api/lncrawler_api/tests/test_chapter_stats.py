@@ -39,11 +39,11 @@ def stats(source):
 
 
 class RefreshChapterStatsTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.source = make_source(make_novel("Gaps", "gaps"))
         self.other = make_source(make_novel("Other", "other"))
 
-    def test_counts_and_first_latest_skip_chapters_without_content(self):
+    def test_counts_and_first_latest_skip_chapters_without_content(self) -> None:
         chapters = add_chapters(self.source, [True, False, True, False, False])
 
         refresh_chapter_stats([self.source.pk])
@@ -53,7 +53,7 @@ class RefreshChapterStatsTests(TestCase):
             (5, 2, chapters[0].pk, chapters[2].pk),
         )
 
-    def test_first_and_latest_follow_chapter_id_not_insert_order(self):
+    def test_first_and_latest_follow_chapter_id_not_insert_order(self) -> None:
         ten = Chapter.objects.create(
             novel_from_source=self.source,
             chapter_id=10,
@@ -80,7 +80,7 @@ class RefreshChapterStatsTests(TestCase):
 
         self.assertEqual(stats(self.source), (3, 2, two.pk, ten.pk))
 
-    def test_source_whose_chapters_were_all_deleted_resets_to_zero(self):
+    def test_source_whose_chapters_were_all_deleted_resets_to_zero(self) -> None:
         add_chapters(self.source, [True, True])
         refresh_chapter_stats([self.source.pk])
 
@@ -90,7 +90,7 @@ class RefreshChapterStatsTests(TestCase):
 
         self.assertEqual(stats(self.source), (0, 0, None, None))
 
-    def test_returns_and_writes_only_the_rows_that_changed(self):
+    def test_returns_and_writes_only_the_rows_that_changed(self) -> None:
         add_chapters(self.source, [True])
         add_chapters(self.other, [False])
         ids = [self.source.pk, self.other.pk]
@@ -101,7 +101,7 @@ class RefreshChapterStatsTests(TestCase):
         add_chapters(self.source, [True], first_id=2)
         self.assertEqual(refresh_chapter_stats(ids), 1)
 
-    def test_batches_over_every_source_when_no_ids_are_given(self):
+    def test_batches_over_every_source_when_no_ids_are_given(self) -> None:
         sources = [
             make_source(make_novel(f"Batch {i}", f"batch-{i}")) for i in range(5)
         ]
@@ -114,7 +114,7 @@ class RefreshChapterStatsTests(TestCase):
         for count, source in enumerate(sources, start=1):
             self.assertEqual(stats(source)[:2], (count, count))
 
-    def test_skip_locked_pass_writes_the_same_stats(self):
+    def test_skip_locked_pass_writes_the_same_stats(self) -> None:
         # Not a real lock test: holding a row lock from a second connection needs
         # a non-test-transaction setup, so only the code path runs here.
         add_chapters(self.source, [True, False])
@@ -122,7 +122,7 @@ class RefreshChapterStatsTests(TestCase):
         self.assertEqual(refresh_chapter_stats(skip_locked=True, batch_size=1), 1)
         self.assertEqual(stats(self.source)[:2], (2, 1))
 
-    def test_a_failing_batch_is_skipped_and_the_rest_still_refresh(self):
+    def test_a_failing_batch_is_skipped_and_the_rest_still_refresh(self) -> None:
         first = make_source(make_novel("First", "first"))
         second = make_source(make_novel("Second", "second"))
         add_chapters(first, [True])
@@ -148,7 +148,7 @@ class RefreshChapterStatsTests(TestCase):
 
 
 class ChapterAdminStatsTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.admin = ChapterAdmin(Chapter, AdminSite())
         self.request = RequestFactory().post("/")
         self.old = make_source(make_novel("Old", "old"))
@@ -156,14 +156,14 @@ class ChapterAdminStatsTests(TestCase):
         self.first, self.moved = add_chapters(self.old, [True, True])
         refresh_chapter_stats([self.old.pk, self.new.pk])
 
-    def test_reassigning_a_chapter_refreshes_both_sources(self):
+    def test_reassigning_a_chapter_refreshes_both_sources(self) -> None:
         self.moved.novel_from_source = self.new
         self.admin.save_model(self.request, self.moved, form=None, change=True)
 
         self.assertEqual(stats(self.old), (1, 1, self.first.pk, self.first.pk))
         self.assertEqual(stats(self.new), (1, 1, self.moved.pk, self.moved.pk))
 
-    def test_adding_a_chapter_refreshes_its_source(self):
+    def test_adding_a_chapter_refreshes_its_source(self) -> None:
         added = Chapter(
             novel_from_source=self.old,
             chapter_id=3,
@@ -175,12 +175,12 @@ class ChapterAdminStatsTests(TestCase):
 
         self.assertEqual(stats(self.old), (3, 3, self.first.pk, added.pk))
 
-    def test_deleting_a_chapter_refreshes_its_source(self):
+    def test_deleting_a_chapter_refreshes_its_source(self) -> None:
         self.admin.delete_model(self.request, self.moved)
 
         self.assertEqual(stats(self.old), (1, 1, self.first.pk, self.first.pk))
 
-    def test_bulk_delete_refreshes_every_affected_source(self):
+    def test_bulk_delete_refreshes_every_affected_source(self) -> None:
         new_first, new_second = add_chapters(self.new, [True, True])
         refresh_chapter_stats([self.new.pk])
 

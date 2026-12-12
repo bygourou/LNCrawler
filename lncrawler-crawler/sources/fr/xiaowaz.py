@@ -31,7 +31,7 @@ class XiaowazCrawler(Crawler):
             if any(p in item["link"] for p in prefixes)
         ]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title_tag = soup.select_one("h1.card_title")

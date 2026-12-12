@@ -14,7 +14,7 @@ class Command(BaseCommand):
         "one bucket per ISO week so the table stays small"
     )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         cutoff = date.today() - timedelta(days=WeeklySourceView.CONSOLIDATION_DAYS)
 
         daily_rows = (

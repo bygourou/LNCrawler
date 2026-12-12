@@ -169,7 +169,7 @@ def pick_merge_survivor(a, b):
     return a if str(a.pk) <= str(b.pk) else b
 
 
-def _record_aliases(source_novel, target_novel):
+def _record_aliases(source_novel, target_novel) -> None:
     # Anything already redirecting to the discarded novel now points at target.
     NovelAlias.objects.filter(novel=source_novel).update(novel=target_novel)
     slugs = {
@@ -183,7 +183,7 @@ def _record_aliases(source_novel, target_novel):
             )
 
 
-def _merge_novel_ratings(source, target):
+def _merge_novel_ratings(source, target) -> None:
     """Move the source's ratings onto ``target``, keeping one rating per reader.
 
     The database allows one logged-in rating per (novel, user) and one anonymous
@@ -222,7 +222,7 @@ def _merge_novel_ratings(source, target):
     NovelRating.objects.filter(novel=source).delete()
 
 
-def _merge_similarities(source, target):
+def _merge_similarities(source, target) -> None:
     """Remap similarities onto target, dropping self-links and duplicates.
 
     Remapped row by row because a bulk UPDATE can collide with an existing
@@ -263,7 +263,7 @@ def _source_row_wins(source_value, target_value):
     return source_value > target_value
 
 
-def _merge_user_scoped(source, target, model, newer_field=None):
+def _merge_user_scoped(source, target, model, newer_field=None) -> None:
     """Move rows unique on (novel, user); on conflict keep one of the two.
 
     Without ``newer_field`` the target's row wins. With it, the row with the
@@ -287,7 +287,7 @@ def _merge_user_scoped(source, target, model, newer_field=None):
     model.objects.filter(novel=source).delete()
 
 
-def _merge_reading_list_items(source, target):
+def _merge_reading_list_items(source, target) -> None:
     target_lists = set(
         ReadingListItem.objects.filter(novel=target).values_list(
             "reading_list_id", flat=True
@@ -299,7 +299,7 @@ def _merge_reading_list_items(source, target):
     ReadingListItem.objects.filter(novel=source).delete()
 
 
-def move_user_data(source_novel, target_novel):
+def move_user_data(source_novel, target_novel) -> None:
     """Move everything a reader attached to ``source_novel`` onto ``target_novel``.
 
     Ratings, reviews, bookmarks, reading history and reading-list items. Called
@@ -651,7 +651,7 @@ def _undo_merge(
     return source
 
 
-def _undo_rename(tag, old_name, target_name):
+def _undo_rename(tag, old_name, target_name) -> None:
     key = normalize_tag(old_name)
     if Tag.objects.filter(normalized=key).exclude(pk=tag.pk).exists():
         raise MergeError(

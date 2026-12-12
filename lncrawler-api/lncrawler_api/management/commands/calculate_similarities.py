@@ -40,7 +40,7 @@ def _identity(tokens):
 class Command(BaseCommand):
     help = "Calculate similarity scores between novels"
 
-    def handle(self, *args, **kwargs):
+    def handle(self, *args, **kwargs) -> None:
         self.stdout.write("Starting similarity calculation...")
         self.calculate_similarities(
             TEXT_WEIGHT, TAG_WEIGHT, BOOKMARK_WEIGHT, CHUNK_SIZE, BATCH_SIZE
@@ -49,7 +49,7 @@ class Command(BaseCommand):
 
     def calculate_similarities(
         self, text_weight, tag_weight, bookmark_weight, chunk_size, batch_size
-    ):
+    ) -> None:
         novel_rows = list(
             Novel.objects.order_by("id").values_list("id", "canonical_source__title")
         )
@@ -174,7 +174,7 @@ class Command(BaseCommand):
         rows = []
         cols = []
 
-        def flush():
+        def flush() -> None:
             if not rows:
                 return
             data = np.ones(len(rows), dtype=np.float32)
@@ -265,7 +265,7 @@ class Command(BaseCommand):
         bookmark_weight,
         chunk_size,
         batch_size,
-    ):
+    ) -> None:
         NovelSimilarity.objects.all().delete()
 
         novel_count = len(novel_ids)

@@ -83,7 +83,7 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
         self._novel_soup = super().get_novel_soup()
         return self._novel_soup
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         soup = getattr(self, "_novel_soup", None)
         if soup is None:

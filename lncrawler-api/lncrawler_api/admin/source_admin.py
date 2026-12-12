@@ -73,7 +73,7 @@ class AuthorAdmin(admin.ModelAdmin):
             qs = qs.order_by(*ordering)
         return qs
 
-    def has_delete_permission(self, request, obj=None):
+    def has_delete_permission(self, request, obj=None) -> bool:
         # Soft delete replaces deletion: a real delete lets the next import recreate the author.
         return False
 
@@ -82,7 +82,7 @@ class AuthorAdmin(admin.ModelAdmin):
         return obj.is_blocked
 
     @admin.action(description="Soft delete selected authors")
-    def soft_delete_selected(self, request, queryset):
+    def soft_delete_selected(self, request, queryset) -> None:
         count = block_authors(list(queryset.values_list("pk", flat=True)))
         self.message_user(
             request,
@@ -91,7 +91,7 @@ class AuthorAdmin(admin.ModelAdmin):
         )
 
     @admin.action(description="Restore selected authors")
-    def restore_selected(self, request, queryset):
+    def restore_selected(self, request, queryset) -> None:
         count = unblock_authors(list(queryset.values_list("pk", flat=True)))
         self.message_user(
             request,
@@ -156,7 +156,7 @@ class TagAdmin(admin.ModelAdmin):
     readonly_fields = ("normalized",)
     change_list_template = "admin/lncrawler_api/tag/change_list.html"
 
-    def save_model(self, request, obj, form, change):
+    def save_model(self, request, obj, form, change) -> None:
         # Renames go through rename_tag so the old name becomes an alias.
         if change and "name" in form.changed_data:
             rename_tag(Tag.objects.get(pk=obj.pk), obj.name)
@@ -177,13 +177,13 @@ class TagAdmin(admin.ModelAdmin):
             self.message_user(request, str(exc), messages.ERROR)
             return HttpResponseRedirect(request.path)
 
-    def delete_model(self, request, obj):
+    def delete_model(self, request, obj) -> None:
         self._delete_tags([obj.pk])
 
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(self, request, queryset) -> None:
         self._delete_tags(list(queryset.values_list("pk", flat=True)))
 
-    def _delete_tags(self, pks):
+    def _delete_tags(self, pks) -> None:
         """Delete tags. Their sources lose the link (a cascade that bypasses the sources), so their adult
         flags, and the novels of those sources, are re-derived in the same transaction."""
         with transaction.atomic():
@@ -195,7 +195,7 @@ class TagAdmin(admin.ModelAdmin):
             Tag.objects.filter(pk__in=pks).delete()
             refresh_adult(NovelFromSource.objects.filter(pk__in=source_pks))
 
-    def _set_r18(self, request, queryset, is_adult):
+    def _set_r18(self, request, queryset, is_adult) -> None:
         pks = list(queryset.values_list("pk", flat=True))
         with transaction.atomic():
             Tag.objects.filter(pk__in=pks).update(is_adult=is_adult)
@@ -210,11 +210,11 @@ class TagAdmin(admin.ModelAdmin):
         self.message_user(request, message, messages.SUCCESS)
 
     @admin.action(description="Mark selected tags as R18")
-    def mark_r18(self, request, queryset):
+    def mark_r18(self, request, queryset) -> None:
         self._set_r18(request, queryset, is_adult=True)
 
     @admin.action(description="Unmark selected tags as R18")
-    def unmark_r18(self, request, queryset):
+    def unmark_r18(self, request, queryset) -> None:
         self._set_r18(request, queryset, is_adult=False)
 
     def get_queryset(self, request):
@@ -373,7 +373,7 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
     list_select_related = ("external_source", "novel")
     show_full_result_count = False
 
-    def save_model(self, request, obj, form, change):
+    def save_model(self, request, obj, form, change) -> None:
         # The novel field is editable: the novel the source leaves must be refreshed too.
         previous_novel_id = (
             NovelFromSource.objects.filter(pk=obj.pk)
@@ -399,10 +399,10 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
     def vote_score_display(self, obj):
         return obj.vote_score
 
-    def delete_model(self, request, obj):
+    def delete_model(self, request, obj) -> None:
         self._delete_source(obj)
 
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(self, request, queryset) -> None:
         """
         Override the default delete_queryset method to call delete() on each object
         This ensures the model's delete method runs for bulk deletions from the list page.
@@ -430,7 +430,7 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
                 reverse("admin:lncrawler_api_novelfromsource_changelist")
             )
 
-    def _delete_source(self, obj):
+    def _delete_source(self, obj) -> None:
         """Delete one source, then re-derive its novel: the source may have been the majority's.
 
         When it was the novel's last source, the novel is deleted too. ``FolderBusy`` propagates
@@ -484,10 +484,10 @@ class ExternalSourceAdmin(admin.ModelAdmin):
     readonly_fields = ("key",)
 
     # Deleting a site deletes its sources (CASCADE), in whichever novels they are: refresh those novels.
-    def delete_model(self, request, obj):
+    def delete_model(self, request, obj) -> None:
         self._delete_with_sources(obj)
 
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(self, request, queryset) -> None:
         for obj in queryset:
             try:
                 self._delete_with_sources(obj)
@@ -510,7 +510,7 @@ class ExternalSourceAdmin(admin.ModelAdmin):
                 reverse("admin:lncrawler_api_externalsource_changelist")
             )
 
-    def _delete_with_sources(self, obj):
+    def _delete_with_sources(self, obj) -> None:
         """Delete the site's sources one by one, then the site.
 
         Each source goes through ``NovelFromSource.delete()`` (its folder is renamed aside and removed

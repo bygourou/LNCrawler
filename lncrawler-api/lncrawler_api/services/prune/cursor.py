@@ -15,7 +15,7 @@ class CursorMixin:
     def _load_cursor(self) -> dict:
         return load_json(os.path.join(self.trash_root, "prune_cursor.json"), {})
 
-    def _save_cursor(self):
+    def _save_cursor(self) -> None:
         if not self.apply:
             return
         os.makedirs(self.trash_root, exist_ok=True)
@@ -23,7 +23,7 @@ class CursorMixin:
             os.path.join(self.trash_root, "prune_cursor.json"), self.cursor
         )
 
-    def _cursor_key(self, phase):
+    def _cursor_key(self, phase) -> str:
         return f"{phase}:{self.cursor_scope}"
 
     def _window(self, queryset, phase, order="pk"):
@@ -41,7 +41,7 @@ class CursorMixin:
             queryset = queryset.filter(**{f"{order}__gt": start})
         return queryset[: self.limit]
 
-    def _advance(self, phase, last_pk, examined):
+    def _advance(self, phase, last_pk, examined) -> None:
         """Record how far this phase got, wrapping to the start after a pass."""
         self.examined += examined
         if not self.limit:

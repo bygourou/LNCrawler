@@ -82,7 +82,7 @@ def parse_directory(page_html):
     return rows
 
 
-def crawl_directory():
+def crawl_directory() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     rows, seen = [], set()
     page = 1
@@ -122,7 +122,7 @@ def group_site(page_html):
     return url if not any(h in url for h in SKIP_HOSTS) else None
 
 
-def crawl_sites(min_series):
+def crawl_sites(min_series) -> None:
     directory = OUT / "directory.csv"
     with directory.open(newline="") as fh:
         groups = [r for r in csv.DictReader(fh) if int(r["series"]) >= min_series]
@@ -173,7 +173,7 @@ def crawl_sites(min_series):
     print(f"wrote {OUT / 'groups_sites.csv'}", file=sys.stderr)
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

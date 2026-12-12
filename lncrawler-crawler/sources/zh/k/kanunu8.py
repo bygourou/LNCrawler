@@ -217,7 +217,7 @@ class Kanunu8Crawler(Crawler):
         for href in page_hrefs[: MAX_CATEGORY_PAGES - 1]:
             yield self.get_soup(urljoin(cat_url, href), encoding="gbk")
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url, encoding="gbk")
 
         # The <title> of some books lists the part titles after the name ("X /X1,X2");

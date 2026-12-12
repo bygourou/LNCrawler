@@ -8,7 +8,7 @@ from .llm_helpers import llm_chain
 
 
 class SchedulerOrphanTaskTests(TestCase):
-    def test_orphan_task_rows_are_removed(self):
+    def test_orphan_task_rows_are_removed(self) -> None:
         from ..models import ScheduledTask
         from ..scheduler import scheduler
 
@@ -25,7 +25,7 @@ class SchedulerOrphanTaskTests(TestCase):
 
 class SchedulerLLMGateTests(TestCase):
     @override_settings(**llm_chain("ollama", api_key=""))
-    def test_keyless_provider_is_not_skipped(self):
+    def test_keyless_provider_is_not_skipped(self) -> None:
         from .. import scheduler as scheduler_module
 
         with mock.patch.object(scheduler_module, "call_command") as call:

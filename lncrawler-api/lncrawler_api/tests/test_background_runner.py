@@ -35,18 +35,18 @@ BODY = "word " * 240
 class FakeClock:
     """A monotonic clock a fake source-processing step advances by hand."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.now = 0.0
         self.sleeps = []
 
     def monotonic(self):
         return self.now
 
-    def sleep(self, seconds):
+    def sleep(self, seconds) -> None:
         self.sleeps.append(seconds)
         self.now += seconds
 
-    def advance(self, seconds):
+    def advance(self, seconds) -> None:
         self.now += seconds
 
 
@@ -75,7 +75,7 @@ def run_with_fake_processing(clock, advance_by, **kwargs):
 
 
 class RegistrationTests(TestCase):
-    def test_the_runner_is_registered_every_minute_with_a_hang_guard(self):
+    def test_the_runner_is_registered_every_minute_with_a_hang_guard(self) -> None:
         from ..scheduler import DEFAULT_TASK_MAX_RUNTIME, scheduler
 
         self.assertIn("background_runner", scheduler.registered_tasks)
@@ -96,7 +96,7 @@ class RegistrationTests(TestCase):
 
 
 class BudgetAndOrderTests(TestCase):
-    def test_the_budget_returns_with_the_cursor_past_the_finished_sources(self):
+    def test_the_budget_returns_with_the_cursor_past_the_finished_sources(self) -> None:
         sources = [pending_source() for _ in range(4)]
         clock = FakeClock()
 
@@ -125,7 +125,7 @@ class BudgetAndOrderTests(TestCase):
             source.refresh_from_db()
             self.assertIsNotNone(source.fingerprinted_at)
 
-    def test_the_pause_is_between_sources_not_inside_one(self):
+    def test_the_pause_is_between_sources_not_inside_one(self) -> None:
         sources = [pending_source() for _ in range(3)]
         clock = FakeClock()
         entered_at = []
@@ -151,7 +151,7 @@ class BudgetAndOrderTests(TestCase):
             entered_at, [0, 107, 214]
         )  # each source starts after the pause
 
-    def test_multi_source_novels_go_first_then_by_pk(self):
+    def test_multi_source_novels_go_first_then_by_pk(self) -> None:
         single = pending_source()
         novel = bare_novel("bg-multi")
         multi = [make_source(novel), make_source(novel)]
@@ -164,7 +164,7 @@ class BudgetAndOrderTests(TestCase):
 
 
 class ConcurrencyTests(TestCase):
-    def test_a_full_concurrency_returns_without_touching_anything(self):
+    def test_a_full_concurrency_returns_without_touching_anything(self) -> None:
         source = pending_source()
         for target in ("http://a/1", "http://b/1"):
             Job.objects.create(
@@ -185,7 +185,7 @@ class ConcurrencyTests(TestCase):
         source.refresh_from_db()
         self.assertIsNone(source.fingerprinted_at)
 
-    def test_partly_busy_concurrency_still_lets_the_backfill_run(self):
+    def test_partly_busy_concurrency_still_lets_the_backfill_run(self) -> None:
         # One of two slots busy is not full: requiring every slot free would let a
         # permanently busy harvest stall the backfill indefinitely.
         source = pending_source()
@@ -205,7 +205,7 @@ class ConcurrencyTests(TestCase):
 
 
 class RunnerFixture(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.counter = 0
 
@@ -236,7 +236,7 @@ class RunnerFixture(MergeTestCase):
             rows.append(row)
         return source, rows
 
-    def write_chapter_file(self, source, number, body):
+    def write_chapter_file(self, source, number, body) -> None:
         json_dir = os.path.join(source.absolute_source_path, "json")
         os.makedirs(json_dir, exist_ok=True)
         with open(
@@ -249,7 +249,7 @@ class RunnerFixture(MergeTestCase):
 
 
 class ActiveJobTests(RunnerFixture):
-    def test_a_source_with_an_active_job_is_skipped_the_others_proceed(self):
+    def test_a_source_with_an_active_job_is_skipped_the_others_proceed(self) -> None:
         busy, _ = self.make_pending_source(chapters=[(1, BODY, {})])
         free, _ = self.make_pending_source(chapters=[(1, BODY, {})])
         Job.objects.create(
@@ -274,7 +274,7 @@ class ActiveJobTests(RunnerFixture):
 
 
 class ProcessingTests(RunnerFixture):
-    def test_only_the_chapters_that_need_it_are_read_and_derived(self):
+    def test_only_the_chapters_that_need_it_are_read_and_derived(self) -> None:
         existing_body = "other " * 240
         source, (counted, preset_count, no_content, short, already) = (
             self.make_pending_source(
@@ -350,7 +350,7 @@ class ProcessingTests(RunnerFixture):
             summary = runner.run_background_runner(pause_seconds=0)
         self.assertEqual(summary[runner.DONE], 0)
 
-    def test_a_source_with_no_candidates_is_marked_done_without_a_read(self):
+    def test_a_source_with_no_candidates_is_marked_done_without_a_read(self) -> None:
         source, _ = self.make_pending_source(
             chapters=[(1, None, {"has_content": False})]
         )
@@ -364,7 +364,7 @@ class ProcessingTests(RunnerFixture):
         source.refresh_from_db()
         self.assertIsNotNone(source.fingerprinted_at)
 
-    def test_unreadable_bodies_are_left_for_the_next_run_not_marked_done(self):
+    def test_unreadable_bodies_are_left_for_the_next_run_not_marked_done(self) -> None:
         source, (good, broken) = self.make_pending_source(
             chapters=[
                 (1, BODY, {}),
@@ -393,7 +393,7 @@ class ProcessingTests(RunnerFixture):
         self.assertEqual(source.fingerprint_attempts, 3)
         self.assertIsNotNone(source.fingerprinted_at)
 
-    def test_a_freeze_mid_source_leaves_it_unfinished_and_rereads_only_it(self):
+    def test_a_freeze_mid_source_leaves_it_unfinished_and_rereads_only_it(self) -> None:
         frozen, (one, two) = self.make_pending_source(
             chapters=[(1, BODY, {}), (2, BODY, {})]
         )

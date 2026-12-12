@@ -93,7 +93,7 @@ def combo_certainty(signals):
 class Command(BaseCommand):
     help = "Find probable duplicate novels and queue novel_merge candidates."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--review-low",
             type=float,
@@ -116,7 +116,7 @@ class Command(BaseCommand):
             "--limit", type=int, default=0, help="Only consider N novels (0 = all)."
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         self.review_low = options["review_low"]
         if self.review_low is None:
             self.review_low = settings.MERGE_REVIEW_LOW
@@ -219,7 +219,7 @@ class Command(BaseCommand):
     def _block_pairs(self, data):
         blocks = data["blocks"]
 
-        def add(kind, key, novel_id):
+        def add(kind, key, novel_id) -> None:
             if key:
                 blocks[(kind, key)].add(novel_id)
 
@@ -253,7 +253,7 @@ class Command(BaseCommand):
         self._phash_pairs(data, pair_signals)
         return pair_signals
 
-    def _phash_pairs(self, data, pair_signals):
+    def _phash_pairs(self, data, pair_signals) -> None:
         # Cover dHashes are compared by Hamming distance, so a re-encoded or
         # resized copy of the same cover still matches.
         hash_novels = defaultdict(set)
@@ -300,7 +300,7 @@ class Command(BaseCommand):
             if not PHASH_MIN_BITS <= value.bit_count() <= 64 - PHASH_MIN_BITS:
                 self.placeholder_hashes.add(value)
 
-        def add_phash(a_id, b_id, score):
+        def add_phash(a_id, b_id, score) -> None:
             if a_id == b_id:
                 return
             pair = ordered_pair(a_id, b_id)
@@ -335,7 +335,7 @@ class Command(BaseCommand):
                     for b_id in hash_novels[other]:
                         add_phash(a_id, b_id, score)
 
-    def _trigram_pairs(self, data, pair_signals, allowed):
+    def _trigram_pairs(self, data, pair_signals, allowed) -> None:
         # Titles are already normalized in Python (brackets, punctuation and case
         # dropped), so they go into a temp table with its own trigram index rather
         # than the raw title column they replaced. Every source and alternative title is
@@ -406,7 +406,7 @@ class Command(BaseCommand):
                 pair_signals[pair].get(signal, 0.0), float(sim)
             )
 
-    def _add_novel_similarity(self, pair_signals, allowed):
+    def _add_novel_similarity(self, pair_signals, allowed) -> None:
         qs = NovelSimilarity.objects.filter(
             from_novel_id__in=allowed, to_novel_id__in=allowed
         ).values_list("from_novel_id", "to_novel_id", "similarity")
@@ -418,7 +418,7 @@ class Command(BaseCommand):
                 pair_signals[pair].get("text", 0.0), float(similarity)
             )
 
-    def _add_discriminants(self, pair_signals, data):
+    def _add_discriminants(self, pair_signals, data) -> None:
         """Add the chapter-length match and the penalty signals to every pair.
 
         Penalties are written into ``signals`` rather than only applied, so the

@@ -68,7 +68,7 @@ def make_source(novel, language="en", external=None, **fields):
     return source
 
 
-def set_adult(source, value=True):
+def set_adult(source, value=True) -> None:
     """Save the adult flag of ``source`` and re-derive its novel, as the write paths do."""
     source.is_adult = value
     source.save(update_fields=["is_adult"])
@@ -76,7 +76,7 @@ def set_adult(source, value=True):
 
 
 class MergeTestCase(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-merge-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.output = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
@@ -128,7 +128,7 @@ class MergeTestCase(TestCase):
 class LanguageAwareSourceTestCase(TestCase):
     """Shared fixtures: one novel with an English and a French source."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         cache.clear()
         self.novel = Novel.objects.create(slug="bilingue", novel_path="b")
         self.en_source = make_source(

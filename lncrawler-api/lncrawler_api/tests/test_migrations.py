@@ -12,7 +12,7 @@ from django.utils import timezone
 class BoardToChatMigrationTests(TransactionTestCase):
     """Exercise the 0056 data migration, which is skipped when the board tables are empty."""
 
-    def test_board_comments_are_copied_to_chat_messages(self):
+    def test_board_comments_are_copied_to_chat_messages(self) -> None:
         migrate_from = [("lncrawler_api", "0055_job_retry_count")]
         migrate_to = [("lncrawler_api", "0057_remove_board")]
 
@@ -80,7 +80,7 @@ class BoardToChatMigrationTests(TransactionTestCase):
 class TagNormalizeMigrationTests(TransactionTestCase):
     """Exercise the 0070 backfill: keys are set and tags sharing a key collapse."""
 
-    def test_duplicate_tags_collapse_onto_most_used(self):
+    def test_duplicate_tags_collapse_onto_most_used(self) -> None:
         migrate_from = [("lncrawler_api", "0069_tag_normalized_and_merge_models")]
         migrate_to = [("lncrawler_api", "0070_normalize_and_collapse_tags")]
 
@@ -136,7 +136,7 @@ class TagNormalizeMigrationTests(TransactionTestCase):
 class ReadingPositionMigrationTests(TransactionTestCase):
     """Exercise the 0115 rename: existing rows keep their chapter and count as finished (position 1)."""
 
-    def test_existing_rows_point_at_their_chapter_at_the_end(self):
+    def test_existing_rows_point_at_their_chapter_at_the_end(self) -> None:
         migrate_from = [("lncrawler_api", "0114_name_novel_count")]
         migrate_to = [("lncrawler_api", "0115_reading_position")]
 

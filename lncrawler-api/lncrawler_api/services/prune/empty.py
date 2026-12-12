@@ -61,7 +61,7 @@ class EmptySourcesMixin:
             refresh_chapter_stats([source.pk])
         return bool(repaired)
 
-    def _keep_reason(self, source):
+    def _keep_reason(self, source) -> str | None:
         """Why a source flagged empty must be kept, or None when it may be deleted.
 
         ``has_content`` is a cached column written at import time, so an import
@@ -83,7 +83,7 @@ class EmptySourcesMixin:
             return f"unreadable ({exc})"
         return "content present on disk" if found else None
 
-    def _phase_empty_sources(self):
+    def _phase_empty_sources(self) -> None:
         self.stdout.write("Phase 2: empty sources")
         empties = self._sample(
             self._scope_sources(

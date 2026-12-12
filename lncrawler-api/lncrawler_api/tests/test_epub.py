@@ -25,7 +25,7 @@ from .helpers import MergeTestCase, make_novel
 
 
 class EpubJobTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = make_novel(title="Book", slug="book", novel_path="book")
         self.source = self.make_source(
@@ -42,13 +42,13 @@ class EpubJobTests(MergeTestCase):
     def _url(self, name):
         return reverse(name, args=[self.novel.slug, self.source.source_slug])
 
-    def test_job_key_round_trip(self):
+    def test_job_key_round_trip(self) -> None:
         self.assertEqual(parse_epub_job_key(epub_job_key(7)), (7, None))
         self.assertEqual(parse_epub_job_key(epub_job_key(7, 3)), (7, 3))
         with self.assertRaises(ValueError):
             parse_epub_job_key("harvest:x")
 
-    def test_enqueue_reuses_active_job(self):
+    def test_enqueue_reuses_active_job(self) -> None:
         first = enqueue_epub_job(self.source)
         self.assertEqual(enqueue_epub_job(self.source).id, first.id)
         # A different volume is a different build.
@@ -57,7 +57,7 @@ class EpubJobTests(MergeTestCase):
         first.update_status(Job.STATUS_DOWNLOAD_COMPLETED)
         self.assertNotEqual(enqueue_epub_job(self.source).id, first.id)
 
-    def test_prepare_queues_then_reports_ready(self):
+    def test_prepare_queues_then_reports_ready(self) -> None:
         response = self.client.post(self._url("prepare_source_epub"))
         self.assertEqual(response.status_code, 202)
         self.assertEqual(response.json()["status"], "pending")
@@ -75,7 +75,7 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ready"})
 
-    def test_download_queues_when_not_cached_and_serves_when_fresh(self):
+    def test_download_queues_when_not_cached_and_serves_when_fresh(self) -> None:
         response = self.client.get(self._url("download_source_epub"))
         self.assertEqual(response.status_code, 202)
         job = Job.objects.get(id=response.json()["job"]["id"])
@@ -88,7 +88,7 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/epub+zip")
 
-    def test_no_chapters_is_404_and_job_failure_is_recorded(self):
+    def test_no_chapters_is_404_and_job_failure_is_recorded(self) -> None:
         self.source.chapters.update(has_content=False)
         response = self.client.post(self._url("prepare_source_epub"))
         self.assertEqual(response.status_code, 404)
@@ -102,12 +102,12 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(job.status, Job.STATUS_FAILED)
         self.assertIn("No downloadable chapters", job.error_message)
 
-    def test_epub_jobs_hidden_from_job_list(self):
+    def test_epub_jobs_hidden_from_job_list(self) -> None:
         enqueue_epub_job(self.source)
         response = self.client.get(reverse("list_jobs"))
         self.assertEqual(response.json()["jobs"], [])
 
-    def test_epub_includes_cover_and_chapter_images(self):
+    def test_epub_includes_cover_and_chapter_images(self) -> None:
         import json
 
         root = self.source.absolute_source_path
@@ -140,7 +140,7 @@ class EpubJobTests(MergeTestCase):
         self.assertIn('src="../images/abc.jpg"', chapter)
         self.assertIn('src="http://x/y.jpg"', chapter)
 
-    def test_epub_reads_archived_bodies_in_one_streamed_pass(self):
+    def test_epub_reads_archived_bodies_in_one_streamed_pass(self) -> None:
         if not shutil.which("7z"):
             self.skipTest("7z not available")
         root = self.source.absolute_source_path
@@ -167,7 +167,7 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(stream.call_count, 1)
         self.assertFalse(os.path.exists(os.path.join(root, "json")))
 
-    def test_the_build_reads_every_chapter_column_it_needs_in_one_query(self):
+    def test_the_build_reads_every_chapter_column_it_needs_in_one_query(self) -> None:
         """``_chapter_queryset`` is a ``.only(...)``: a column the build reads must be in it.
 
         The label reads ``number`` and the body read ``body_ref``, so a
@@ -189,7 +189,7 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(names, ["json/00001.json", "json/00002.json"])
         self.assertEqual(labels[0], "5.5. The Fool")
 
-    def test_a_key_named_body_reaches_the_epub(self):
+    def test_a_key_named_body_reaches_the_epub(self) -> None:
         """A v3 body is ``json/<sha1(key)[:16]>.json``, not named after its position."""
         if not shutil.which("7z"):
             self.skipTest("7z not available")
@@ -220,7 +220,7 @@ class EpubJobTests(MergeTestCase):
         self.assertIn("key named words", key_named)
         self.assertIn("word word", position_named)
 
-    def test_epub_metadata_title_page_landmarks_and_volumes(self):
+    def test_epub_metadata_title_page_landmarks_and_volumes(self) -> None:
         from xml.dom import minidom
 
         from ..models import Tag
@@ -253,7 +253,7 @@ class EpubJobTests(MergeTestCase):
         self.assertIn("<h1>Chapter 1</h1>", parsed["OEBPS/text/chapter_00001.xhtml"])
         self.assertIn('dir="rtl"', parsed["OEBPS/text/chapter_00001.xhtml"])
 
-    def test_a_corrupt_archive_fails_the_epub_with_one_warning(self):
+    def test_a_corrupt_archive_fails_the_epub_with_one_warning(self) -> None:
         if not shutil.which("7z"):
             self.skipTest("7z not available")
         root = self.source.absolute_source_path
@@ -280,7 +280,7 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(len(caught.records), 1)
         self.assertIn("json.7z", caught.records[0].getMessage())
 
-    def test_a_source_lock_timeout_is_not_recorded_as_a_permanent_failure(self):
+    def test_a_source_lock_timeout_is_not_recorded_as_a_permanent_failure(self) -> None:
         """A crawl compressing the source holds the lock; the job must stay retryable."""
         job = enqueue_epub_job(self.source)
 
@@ -295,7 +295,7 @@ class EpubJobTests(MergeTestCase):
         job.refresh_from_db()
         self.assertNotEqual(job.status, Job.STATUS_FAILED)
 
-    def test_prune_removes_only_expired_files(self):
+    def test_prune_removes_only_expired_files(self) -> None:
         from django.core.management import call_command
 
         path, _ = enqueue_and_build(self.source)

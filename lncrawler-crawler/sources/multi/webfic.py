@@ -44,7 +44,7 @@ class Webfic(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         metadata_json = soup.select_one("script#__NEXT_DATA__")
@@ -202,7 +202,7 @@ class Webfic(Crawler):
         return results
 
     @staticmethod
-    def premium_idx_to_text(idx):
+    def premium_idx_to_text(idx) -> str:
         if idx == 2:
             return "Partial Paywall"
         else:

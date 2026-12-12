@@ -11,7 +11,7 @@ from ..models import NovelFromSource
 
 
 class LongMetaTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-long-meta-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.override = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
@@ -39,14 +39,14 @@ class LongMetaTests(TestCase):
             )
         return path
 
-    def test_title_of_400_characters_does_not_raise(self):
+    def test_title_of_400_characters_does_not_raise(self) -> None:
         title = "T" * 400
         source = NovelFromSource.from_meta_json(self._write_meta(title=title))
         # The source keeps the whole title (its own limit is 500); the novel has no title of its own.
         self.assertEqual(len(source.title), 400)
         self.assertLessEqual(len(source.novel.slug), 255)
 
-    def test_long_folder_name_slug_is_capped(self):
+    def test_long_folder_name_slug_is_capped(self) -> None:
         # A single path component is limited to 255 bytes on disk. "½" is 2 bytes
         # and slugifies to "1-2", so 127 of them (254 bytes) give a slug over 255.
         folder = "½" * 127

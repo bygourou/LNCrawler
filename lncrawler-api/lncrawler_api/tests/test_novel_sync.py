@@ -37,7 +37,7 @@ class SyncTestCase(MergeTestCase):
         self.write_meta(folder, url)
         return novel, source
 
-    def write_meta(self, folder, url):
+    def write_meta(self, folder, url) -> None:
         """The meta.json the crawler leaves in a source folder, naming the source's URL."""
         path = os.path.join(self.tmp, folder, "site", "meta.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -57,7 +57,7 @@ class SyncTestCase(MergeTestCase):
             **fields,
         )
 
-    def retitle(self, source, title):
+    def retitle(self, source, title) -> None:
         """Change the title of ``source`` without refreshing the naming (as an import would)."""
         NovelFromSource.objects.filter(pk=source.pk).update(title=title)
 
@@ -72,7 +72,7 @@ class SyncTestCase(MergeTestCase):
 
 
 class SameFolderTests(SyncTestCase):
-    def test_canonical_changes_in_bulk_without_disk_work(self):
+    def test_canonical_changes_in_bulk_without_disk_work(self) -> None:
         novel, first = self.make_novel("foo", "Foo")
         challenger = self.add_source(novel, "Foo", upvotes=5)
         # Naming happens on the write paths; here the challenger's votes arrive without a refresh.
@@ -89,7 +89,7 @@ class SameFolderTests(SyncTestCase):
         self.assertEqual(result, {"canonical": 1})
         self.assertTrue(self.on_disk("foo", "site"))
 
-    def test_null_canonical_is_filled_in_bulk(self):
+    def test_null_canonical_is_filled_in_bulk(self) -> None:
         novel, first = self.make_novel("foo", "Foo")
         Novel.objects.filter(pk=novel.pk).update(canonical_source=None)
         result = self.run_sync()
@@ -99,12 +99,12 @@ class SameFolderTests(SyncTestCase):
 
 
 class RenameTests(SyncTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel, self.source = self.make_novel("old title", "Old Title")
         self.retitle(self.source, "New Title")
 
-    def test_folder_is_renamed_slug_updated_and_the_old_slug_resolves(self):
+    def test_folder_is_renamed_slug_updated_and_the_old_slug_resolves(self) -> None:
         result = self.run_sync()
 
         self.novel.refresh_from_db()
@@ -119,7 +119,7 @@ class RenameTests(SyncTestCase):
         self.assertEqual(resolve_novel_slug("new-title").pk, self.novel.pk)
         self.assertEqual(result.get("renamed"), 1)
 
-    def test_renaming_back_removes_the_alias_of_that_name(self):
+    def test_renaming_back_removes_the_alias_of_that_name(self) -> None:
         self.run_sync()
         self.retitle(self.source, "Old Title")
 
@@ -134,7 +134,7 @@ class RenameTests(SyncTestCase):
         )
         self.assertTrue(self.on_disk("old title", "site"))
 
-    def test_disk_collision_takes_a_numbered_folder_and_slug(self):
+    def test_disk_collision_takes_a_numbered_folder_and_slug(self) -> None:
         os.makedirs(
             os.path.join(self.tmp, "new title")
         )  # an unrelated folder, no novel row
@@ -147,7 +147,7 @@ class RenameTests(SyncTestCase):
         self.assertTrue(self.on_disk("new title 2", "site"))
         self.assertEqual(result.get("collision"), 1)
 
-    def test_another_novels_alias_forces_a_suffix_and_is_kept(self):
+    def test_another_novels_alias_forces_a_suffix_and_is_kept(self) -> None:
         other = bare_novel("elsewhere", "elsewhere")
         NovelAlias.objects.create(slug="new-title", novel=other)
 
@@ -158,7 +158,7 @@ class RenameTests(SyncTestCase):
         self.assertEqual(self.novel.slug, "new-title-2")
         self.assertEqual(NovelAlias.objects.get(slug="new-title").novel_id, other.pk)
 
-    def test_busy_novel_is_skipped_and_does_not_use_up_the_limit(self):
+    def test_busy_novel_is_skipped_and_does_not_use_up_the_limit(self) -> None:
         busy, _ = self.make_novel("aaa", "Zeta")
         Job.objects.create(
             job_type=Job.JOB_TYPE_DOWNLOAD, status=Job.STATUS_DOWNLOADING, novel=busy
@@ -174,7 +174,7 @@ class RenameTests(SyncTestCase):
         self.assertEqual(result.get("busy"), 1)
         self.assertEqual(result.get("renamed"), 1)
 
-    def test_limit_caps_the_renames_of_one_run(self):
+    def test_limit_caps_the_renames_of_one_run(self) -> None:
         second, _ = self.make_novel("beta", "Gamma")
 
         result = self.run_sync(limit=1)
@@ -186,7 +186,7 @@ class RenameTests(SyncTestCase):
         self.assertEqual(paths, ["gamma", "old title"])
         self.assertEqual(result.get("renamed"), 1)
 
-    def test_rename_failure_skips_and_leaves_the_rows_unchanged(self):
+    def test_rename_failure_skips_and_leaves_the_rows_unchanged(self) -> None:
         canonical_before = self.novel.canonical_source_id
         with mock.patch("os.rename", side_effect=PermissionError("file in use")):
             result = self.run_sync()
@@ -200,7 +200,7 @@ class RenameTests(SyncTestCase):
         self.assertEqual(result.get("skipped"), 1)
         self.assertNotIn("renamed", result)
 
-    def test_folder_renamed_on_disk_but_not_in_the_db_is_adopted(self):
+    def test_folder_renamed_on_disk_but_not_in_the_db_is_adopted(self) -> None:
         # A crash between the disk rename and the commit: the folder has the new name, the row the old one.
         os.rename(
             os.path.join(self.tmp, "old title"), os.path.join(self.tmp, "new title")
@@ -218,7 +218,7 @@ class RenameTests(SyncTestCase):
         self.assertEqual(result.get("adopted"), 1)
         self.assertNotIn("renamed", result)
 
-    def test_adoption_needs_a_meta_json_naming_one_of_the_sources(self):
+    def test_adoption_needs_a_meta_json_naming_one_of_the_sources(self) -> None:
         os.rename(
             os.path.join(self.tmp, "old title"), os.path.join(self.tmp, "new title")
         )
@@ -231,7 +231,7 @@ class RenameTests(SyncTestCase):
         self.assertFalse(NovelAlias.objects.exists())
         self.assertEqual(result, {"missing": 1})
 
-    def test_adoption_matches_the_folder_name_case_insensitively(self):
+    def test_adoption_matches_the_folder_name_case_insensitively(self) -> None:
         # NTFS: the folder is on disk as "New Title"; the row and the desired name are lowercase.
         os.rename(
             os.path.join(self.tmp, "old title"), os.path.join(self.tmp, "New Title")
@@ -244,7 +244,7 @@ class RenameTests(SyncTestCase):
         self.assertEqual(self.novel.slug, "new-title")
         self.assertEqual(result.get("adopted"), 1)
 
-    def test_a_folder_appearing_at_the_target_cancels_the_rename(self):
+    def test_a_folder_appearing_at_the_target_cancels_the_rename(self) -> None:
         original_move = FileJournal.move
 
         def racing_move(journal, src, dst):
@@ -266,7 +266,7 @@ class RenameTests(SyncTestCase):
         )
         self.assertEqual(result.get("skipped"), 1)
 
-    def test_canonical_changed_during_the_run_is_not_overwritten(self):
+    def test_canonical_changed_during_the_run_is_not_overwritten(self) -> None:
         # The plan moves the canonical source to "Old Title" (same folder, so a bulk update). Between the
         # plan and the compare-and-set another writer sets a fourth source: that change is kept.
         target = self.add_source(self.novel, "Old Title", upvotes=5)
@@ -292,7 +292,9 @@ class RenameTests(SyncTestCase):
         self.assertNotEqual(self.novel.canonical_source_id, target.pk)
         self.assertEqual(result.get("canonical", 0), 0)
 
-    def test_rename_is_skipped_when_the_folder_matches_again_under_the_lock(self):
+    def test_rename_is_skipped_when_the_folder_matches_again_under_the_lock(
+        self,
+    ) -> None:
         # The title is back to the folder's name between the plan and the lock: nothing moves.
         real_choose = novel_naming.choose_canonical
         calls = []
@@ -315,7 +317,7 @@ class RenameTests(SyncTestCase):
         self.assertFalse(self.on_disk("new title"))
         self.assertEqual(result.get("skipped"), 1)
 
-    def test_dry_run_changes_nothing_and_lists_the_plan(self):
+    def test_dry_run_changes_nothing_and_lists_the_plan(self) -> None:
         result = self.run_sync(dry_run=True)
 
         self.novel.refresh_from_db()
@@ -330,7 +332,7 @@ class RenameTests(SyncTestCase):
         )
         self.assertEqual(result.get("renamed"), 1)
 
-    def test_long_title_gets_the_truncated_folder_name(self):
+    def test_long_title_gets_the_truncated_folder_name(self) -> None:
         long_title = " ".join(["Long"] * 80)
         second, _ = self.make_novel("short", long_title)
 
@@ -346,7 +348,7 @@ class RenameTests(SyncTestCase):
 class ParkedNovelTests(SyncTestCase):
     def test_parked_novel_in_its_suffixed_folder_is_blocked_and_does_not_use_up_the_limit(
         self,
-    ):
+    ) -> None:
         # "foo 2" wants "foo", which is taken on disk by a folder no novel holds: it stays put.
         os.makedirs(os.path.join(self.tmp, "foo"))
         parked, _ = self.make_novel("foo 2", "Foo")
@@ -365,7 +367,7 @@ class ParkedNovelTests(SyncTestCase):
 
 
 class SteadyStateTests(SyncTestCase):
-    def test_nothing_to_do_does_not_list_the_folders(self):
+    def test_nothing_to_do_does_not_list_the_folders(self) -> None:
         self.make_novel("foo", "Foo")
         self.run_sync()  # first run: the folder and the naming already agree
         with mock.patch.object(novel_naming._Names, "load") as load:
@@ -375,11 +377,11 @@ class SteadyStateTests(SyncTestCase):
 
 
 class FreeFolderTests(MergeTestCase):
-    def test_a_folder_created_by_another_writer_is_skipped(self):
+    def test_a_folder_created_by_another_writer_is_skipped(self) -> None:
         real_mkdir = os.mkdir
         raced = []
 
-        def racing_mkdir(path):
+        def racing_mkdir(path) -> None:
             if not raced:
                 raced.append(path)
                 real_mkdir(path)  # the other writer gets the name first
@@ -393,14 +395,14 @@ class FreeFolderTests(MergeTestCase):
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "gamma")))
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "gamma 2")))
 
-    def test_gives_up_after_the_bounded_tries(self):
+    def test_gives_up_after_the_bounded_tries(self) -> None:
         with mock.patch("os.mkdir", side_effect=FileExistsError):
             with self.assertRaises(FileExistsError):
                 create_free_novel_folder("gamma", attempts=3)
 
 
 class LegacyCaseTests(SyncTestCase):
-    def test_mixed_case_folder_becomes_lowercase_not_a_suffixed_name(self):
+    def test_mixed_case_folder_becomes_lowercase_not_a_suffixed_name(self) -> None:
         os.makedirs(os.path.join(self.tmp, "Foo", "site"))
         Path(self.tmp, "Foo", "site", "marker").write_text("kept")
         # On NTFS "Foo" and "foo" are one folder; on Linux the samefile answer is simulated.
@@ -426,7 +428,7 @@ class LegacyCaseTests(SyncTestCase):
 
 
 class StabilityMarginTests(SyncTestCase):
-    def test_one_vote_lead_does_not_rename_and_two_do(self):
+    def test_one_vote_lead_does_not_rename_and_two_do(self) -> None:
         novel, first = self.make_novel("foo", "Foo", upvotes=5)
         challenger = self.add_source(novel, "Bar", upvotes=6)
         novel.refresh_from_db()
@@ -449,7 +451,7 @@ class StabilityMarginTests(SyncTestCase):
 class CrawlFolderOfAnotherWorkTests(MergeTestCase):
     """A crawl whose default folder names another work does not attach to that novel."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.dragon = bare_novel("dragon", "dragon")
         make_source(self.dragon, title="Dragon (WN)", source_url="http://site/dragon")
@@ -459,10 +461,12 @@ class CrawlFolderOfAnotherWorkTests(MergeTestCase):
             self.sequel_sibling, title="Dragon", source_url="http://site/dragon-2"
         )
 
-    def test_sequel_title_under_another_works_folder_gets_its_own_novel_folder(self):
+    def test_sequel_title_under_another_works_folder_gets_its_own_novel_folder(
+        self,
+    ) -> None:
         path = choose_crawl_output_path("site", "Dragon 2")
         self.assertEqual(path, os.path.join(self.tmp, "dragon 2 2", "site"))
 
-    def test_same_work_keeps_the_default_folder(self):
+    def test_same_work_keeps_the_default_folder(self) -> None:
         path = choose_crawl_output_path("site", "Dragon")
         self.assertEqual(path, os.path.join(self.tmp, "dragon", "site"))

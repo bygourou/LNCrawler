@@ -25,7 +25,7 @@ class CalculateSimilaritiesCommandTests(TestCase):
         source.authors.set(authors)
         return novel
 
-    def test_related_pair_links_each_other_and_weak_rows_are_dropped(self):
+    def test_related_pair_links_each_other_and_weak_rows_are_dropped(self) -> None:
         fantasy = Tag.objects.create(name="Fantasy")
         romance = Tag.objects.create(name="Romance")
         mystery = Tag.objects.create(name="Mystery")

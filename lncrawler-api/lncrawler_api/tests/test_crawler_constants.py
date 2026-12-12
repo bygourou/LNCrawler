@@ -9,13 +9,13 @@ from ..utils.crawler_path import CRAWLER_DIR, META_FILE_NAME, ensure_crawler_on_
 
 
 class CrawlerConstantsTests(SimpleTestCase):
-    def test_meta_file_name_matches_crawler(self):
+    def test_meta_file_name_matches_crawler(self) -> None:
         ensure_crawler_on_path()
         from lncrawl.constants import META_FILE_NAME as crawler_meta
 
         self.assertEqual(META_FILE_NAME, crawler_meta)
 
-    def test_source_lock_file_matches_crawler(self):
+    def test_source_lock_file_matches_crawler(self) -> None:
         source = (CRAWLER_DIR / "lncrawl" / "core" / "downloader.py").read_text(
             encoding="utf-8"
         )

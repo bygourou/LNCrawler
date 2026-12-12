@@ -29,7 +29,7 @@ class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     category_fallback = True
     locked_re = _TAKEDOWN_RE
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         self._all = None
 
@@ -47,7 +47,7 @@ class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 )
         return [c for c in super()._categories() if c["slug"] in readable]
 
-    def _page_for(self, cat: dict, pages: dict):
+    def _page_for(self, cat: dict, pages: dict) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
     def novel_key(self, post):

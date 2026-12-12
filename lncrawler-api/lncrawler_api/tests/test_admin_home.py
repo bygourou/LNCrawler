@@ -21,7 +21,7 @@ from .helpers import bare_novel
 
 
 class AdminHomeTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.superuser = get_user_model().objects.create_superuser(
             "home-admin", "home@example.com", "pw"
         )
@@ -55,7 +55,7 @@ class AdminHomeTests(TestCase):
     def get_home(self):
         return self.client.get(reverse("admin:index"))
 
-    def test_superuser_sees_home_sections_and_regrouped_sidebar(self):
+    def test_superuser_sees_home_sections_and_regrouped_sidebar(self) -> None:
         response = self.get_home()
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "To review")
@@ -81,7 +81,7 @@ class AdminHomeTests(TestCase):
         self.assertContains(response, "<h2>Harvest</h2>", html=False)
         self.assertContains(response, "<h2>Scheduled tasks</h2>", html=False)
 
-    def test_sidebar_regroups_models_from_any_app(self):
+    def test_sidebar_regroups_models_from_any_app(self) -> None:
         request = RequestFactory().get("/admin/")
         request.user = self.superuser
         groups = {app["app_label"]: app for app in admin.site.get_app_list(request)}
@@ -100,7 +100,7 @@ class AdminHomeTests(TestCase):
         self.assertEqual(operations, ["HarvestConfig", "HarvestCandidate", "Job"])
         self.assertNotIn("lncrawler_api", groups)
 
-    def test_review_counts_per_kind_and_failed_harvest(self):
+    def test_review_counts_per_kind_and_failed_harvest(self) -> None:
         self.make_candidate(Candidate.KIND_TAG_R18)
         self.make_candidate(Candidate.KIND_TAG_R18)
         self.make_candidate(Candidate.KIND_TAG_R18, status=Candidate.STATUS_APPLIED)
@@ -142,7 +142,7 @@ class AdminHomeTests(TestCase):
         self.assertIn("status__exact=failed", failed["url"])
         self.assertContains(response, "Failed harvest candidates")
 
-    def test_failed_task_appears_under_needs_attention(self):
+    def test_failed_task_appears_under_needs_attention(self) -> None:
         task = self.make_task(
             "crawl-broken",
             status="failed",
@@ -156,13 +156,13 @@ class AdminHomeTests(TestCase):
             reverse("admin:lncrawler_api_scheduledtask_change", args=[task.pk]),
         )
 
-    def test_error_message_is_truncated(self):
+    def test_error_message_is_truncated(self) -> None:
         self.make_task("crawl-long", status="failed", error_message="x" * 400)
         response = self.get_home()
         self.assertContains(response, "x" * 159 + "…")
         self.assertNotContains(response, "x" * 160)
 
-    def test_expired_lock_and_cooldown_are_listed(self):
+    def test_expired_lock_and_cooldown_are_listed(self) -> None:
         self.make_task(
             "stuck-task",
             status="running",
@@ -191,12 +191,12 @@ class AdminHomeTests(TestCase):
         self.assertContains(response, "429 rate limited")
         self.assertNotContains(response, "All good")
 
-    def test_needs_attention_says_all_good_when_empty(self):
+    def test_needs_attention_says_all_good_when_empty(self) -> None:
         response = self.get_home()
         self.assertNotContains(response, "Needs attention")
         self.assertContains(response, "All good")
 
-    def test_staff_without_permissions_sees_no_sections(self):
+    def test_staff_without_permissions_sees_no_sections(self) -> None:
         staff = get_user_model().objects.create_user(
             "plain-staff", "plain@example.com", "pw", is_staff=True
         )
@@ -211,7 +211,7 @@ class AdminHomeTests(TestCase):
         self.assertNotContains(response, "boom")
         self.assertNotContains(response, reverse("admin:lncrawler_api_novel_merge"))
 
-    def test_staff_with_candidate_change_permission_sees_review_counts(self):
+    def test_staff_with_candidate_change_permission_sees_review_counts(self) -> None:
         staff = get_user_model().objects.create_user(
             "reviewer", "rev@example.com", "pw", is_staff=True
         )
@@ -230,7 +230,7 @@ class AdminHomeTests(TestCase):
 
 
 class CommentChangelistReplyCountTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         user = get_user_model().objects.create_superuser(
             "comment-admin", "comment@example.com", "pw"
         )
@@ -245,7 +245,7 @@ class CommentChangelistReplyCountTests(TestCase):
             parent=parent,
         )
 
-    def test_changelist_renders_reply_counts(self):
+    def test_changelist_renders_reply_counts(self) -> None:
         busy = self.make_comment("busy thread")
         self.make_comment("reply one", parent=busy)
         self.make_comment("reply two", parent=busy)
@@ -257,7 +257,7 @@ class CommentChangelistReplyCountTests(TestCase):
         self.assertEqual(counts["busy thread"], 2)
         self.assertEqual(counts["quiet thread"], 0)
 
-    def test_reply_count_column_is_sortable(self):
+    def test_reply_count_column_is_sortable(self) -> None:
         busy = self.make_comment("busy thread")
         self.make_comment("reply one", parent=busy)
         self.make_comment("reply two", parent=busy)

@@ -99,7 +99,7 @@ class LLMTruncated(LLMParseError):
 
 
 class RateLimited(LLMError):
-    def __init__(self, retry_after=None):
+    def __init__(self, retry_after=None) -> None:
         super().__init__("rate limited")
         self.retry_after = retry_after
 
@@ -471,7 +471,7 @@ def minute_usage(provider=None):
     return used["requests"], used["tokens"] or 0
 
 
-def _affordable(provider):
+def _affordable(provider) -> bool:
     """Whether the limits of ``provider`` still cover one more call. A None cap is no cap.
 
     Providers cap requests and tokens per day and per minute. A call only starts when
@@ -504,7 +504,7 @@ def cooldown_until(provider):
     return cooling.until if cooling else None
 
 
-def start_cooldown(provider, seconds, reason):
+def start_cooldown(provider, seconds, reason) -> None:
     """Skip ``provider`` in the chain for ``seconds``."""
     LLMProviderCooldown.objects.update_or_create(
         name=provider.name,

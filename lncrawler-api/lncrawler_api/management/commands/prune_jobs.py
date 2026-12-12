@@ -15,11 +15,11 @@ from django.utils import timezone
 class Command(BaseCommand):
     help = "Delete finished Job rows older than the retention window."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument("--days", type=int, default=30)
         parser.add_argument("--dry-run", action="store_true")
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         from django.db.models import Q
 
         from ...models import HarvestCandidate, Job

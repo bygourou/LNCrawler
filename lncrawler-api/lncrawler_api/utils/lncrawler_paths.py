@@ -273,7 +273,7 @@ def new_quarantine_path():
     )
 
 
-def remove_quarantined(path):
+def remove_quarantined(path) -> None:
     """Post-commit: remove a folder renamed aside by ``new_quarantine_path``.
 
     A path that is already gone is fine (a folder removed with its parent). Errors are logged.

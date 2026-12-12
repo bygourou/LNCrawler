@@ -152,7 +152,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
     def browse_novels(self, offset=0, limit=50):
         return self._live_novels()[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         self.chapters = [
             ch

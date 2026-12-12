@@ -77,7 +77,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
                 return c["name"]
         return None
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         self.novel_url = self._category_url()
         super().read_novel_info()
         self.novel_title = _CHINESE_TITLE.sub("", self.novel_title).strip()
@@ -140,7 +140,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
                         )
         return self._links
 
-    def _read_info(self):
+    def _read_info(self) -> None:
         """Author, synopsis, cover and status from the novel's own page, found by its English title."""
         title = re.sub(r"\s*\(.*?\)", "", self.novel_title).strip()
         want = slugify(title)
@@ -165,7 +165,7 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
             self._apply_page(soup, author_line.find_parent("p"), text)
             return
 
-    def _apply_page(self, soup, author_p, link_text):
+    def _apply_page(self, soup, author_p, link_text) -> None:
         m = _AUTHOR.search(author_p.get_text(" ", strip=True))
         if m:
             self.novel_author = m.group(1)

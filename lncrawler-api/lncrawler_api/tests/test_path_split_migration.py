@@ -20,7 +20,7 @@ SPLIT = ("lncrawler_api", "0120_split_stored_paths")
 
 
 class PathSplitMigrationTests(TransactionTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.root = tempfile.mkdtemp(prefix="lncrawl-path-split-")
         self.addCleanup(shutil.rmtree, self.root, True)
         output = override_settings(LNCRAWL_OUTPUT_PATH=self.root)
@@ -58,7 +58,7 @@ class PathSplitMigrationTests(TransactionTestCase):
             **paths,
         )
 
-    def _create_clean_rows(self, apps):
+    def _create_clean_rows(self, apps) -> None:
         m = self._models(apps)
         # A normal novel with no novel_path yet: the parent of its source path names the folder.
         lotm = m["Novel"].objects.create(slug="lotm", novel_path=None)
@@ -101,7 +101,7 @@ class PathSplitMigrationTests(TransactionTestCase):
         # An empty novel path and no source path: the slug names the folder.
         m["Novel"].objects.create(slug="slug-only", novel_path=None)
 
-    def test_clean_data_migrates_and_reverses(self):
+    def test_clean_data_migrates_and_reverses(self) -> None:
         old_apps = self._migrate(BEFORE)
         self._create_clean_rows(old_apps)
 
@@ -153,7 +153,7 @@ class PathSplitMigrationTests(TransactionTestCase):
         self.assertEqual(site.cover_path, "lotm/site/cover.jpg")
         self.assertEqual(site.overview_picture_path, "lotm/site/overview.jpg")
 
-    def test_case_only_difference_is_compared_not_moved(self):
+    def test_case_only_difference_is_compared_not_moved(self) -> None:
         old_apps = self._migrate(BEFORE)
         m = self._models(old_apps)
         novel = m["Novel"].objects.create(slug="solo", novel_path="Solo Leveling")
@@ -176,7 +176,7 @@ class PathSplitMigrationTests(TransactionTestCase):
         self.assertEqual(source.source_folder, "lightnovelheaven-com")
         self.assertEqual(source.cover_file, "cover.jpg")
 
-    def test_adoption_sets_novel_path_to_the_sources_folder(self):
+    def test_adoption_sets_novel_path_to_the_sources_folder(self) -> None:
         old_apps = self._migrate(BEFORE)
         m = self._models(old_apps)
         novel = m["Novel"].objects.create(
@@ -215,7 +215,7 @@ class PathSplitMigrationTests(TransactionTestCase):
             "cover.jpg",
         )
 
-    def test_stray_source_is_deleted_and_canonical_is_repicked(self):
+    def test_stray_source_is_deleted_and_canonical_is_repicked(self) -> None:
         old_apps = self._migrate(BEFORE)
         m = self._models(old_apps)
         novel = m["Novel"].objects.create(
@@ -258,7 +258,7 @@ class PathSplitMigrationTests(TransactionTestCase):
         self.assertEqual(kept.cover_file, "cover.jpg")
         self.assertEqual(novel.canonical_source_id, own.pk)
 
-    def test_novel_whose_only_source_is_unsplittable_is_deleted(self):
+    def test_novel_whose_only_source_is_unsplittable_is_deleted(self) -> None:
         old_apps = self._migrate(BEFORE)
         m = self._models(old_apps)
         lonely = m["Novel"].objects.create(slug="lonely", novel_path="lonely novel")
@@ -274,7 +274,7 @@ class PathSplitMigrationTests(TransactionTestCase):
         self.assertFalse(m["Novel"].objects.filter(slug="lonely").exists())
         self.assertFalse(m["NovelFromSource"].objects.filter(title="x").exists())
 
-    def test_novel_path_that_is_not_one_folder_stops_the_migration(self):
+    def test_novel_path_that_is_not_one_folder_stops_the_migration(self) -> None:
         old_apps = self._migrate(BEFORE)
         m = self._models(old_apps)
         m["Novel"].objects.create(slug="nested", novel_path="a/b")

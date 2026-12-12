@@ -28,6 +28,7 @@ from django.utils import timezone
 from ..models import Job
 from ..services import worker_pool
 from .helpers import bare_novel
+from typing import Never
 
 
 def _supervisor():
@@ -45,7 +46,7 @@ def _connect(autocommit=True):
     )
 
 
-def _run(sql, params=None):
+def _run(sql, params=None) -> None:
     with connection.cursor() as cur:
         cur.execute(sql, params)
 
@@ -56,7 +57,7 @@ def _job(**fields):
 
 
 class ClaimTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.sup = _supervisor()
 
     def _claim(self):
@@ -64,7 +65,7 @@ class ClaimTests(TestCase):
             cur.execute(self.sup.CLAIM_SQL)
             return cur.fetchone()
 
-    def test_claim_takes_the_lease_and_bumps_the_attempt(self):
+    def test_claim_takes_the_lease_and_bumps_the_attempt(self) -> None:
         job = _job(status=Job.STATUS_CREATED)
         claimed = self._claim()
         self.assertEqual(str(claimed[0]), str(job.pk))
@@ -75,7 +76,7 @@ class ClaimTests(TestCase):
         remaining = (job.lease_until - timezone.now()).total_seconds()
         self.assertAlmostEqual(remaining, self.sup.LEASE_SECONDS, delta=10)
 
-    def test_a_requeued_job_gets_a_fresh_lease_and_a_new_attempt(self):
+    def test_a_requeued_job_gets_a_fresh_lease_and_a_new_attempt(self) -> None:
         job = _job(status=Job.STATUS_CREATED)
         self._claim()
         # A reclaim (the lease expired) then another claim: never the previous lease.
@@ -87,11 +88,13 @@ class ClaimTests(TestCase):
         job.refresh_from_db()
         self.assertGreater(job.lease_until, timezone.now() + timedelta(seconds=60))
 
-    def test_the_lease_is_shorter_than_one_allowed_read(self):
+    def test_the_lease_is_shorter_than_one_allowed_read(self) -> None:
         # Spec: the renewing thread is the lease's only safety.
         self.assertLess(self.sup.LEASE_SECONDS, 301)
 
-    def test_an_older_verify_job_claims_after_a_newer_user_job_but_still_claims(self):
+    def test_an_older_verify_job_claims_after_a_newer_user_job_but_still_claims(
+        self,
+    ) -> None:
         # A verify payload is JSON in `query`, not 'harvest:%', so without the
         # job_type bucket an hour-old sweep job would claim ahead of a user job
         # created a minute ago.
@@ -120,7 +123,7 @@ class ClaimTests(TestCase):
 
 
 class RequeueTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.sup = _supervisor()
         self.novel = bare_novel("queued", "queued")
 
@@ -133,7 +136,7 @@ class RequeueTests(TestCase):
             novel=novel,
         )
 
-    def test_requeue_clears_the_novel_and_the_lease_of_an_expired_job(self):
+    def test_requeue_clears_the_novel_and_the_lease_of_an_expired_job(self) -> None:
         job = self._job(
             Job.STATUS_DOWNLOADING,
             novel=self.novel,
@@ -145,7 +148,7 @@ class RequeueTests(TestCase):
         self.assertIsNone(job.novel_id)
         self.assertIsNone(job.lease_until)
 
-    def test_a_lease_reap_does_not_spend_a_retry(self):
+    def test_a_lease_reap_does_not_spend_a_retry(self) -> None:
         job = self._job(
             Job.STATUS_DOWNLOADING, lease=timezone.now() - timedelta(seconds=1)
         )
@@ -153,7 +156,7 @@ class RequeueTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.retry_count, 0)
 
-    def test_a_lease_reap_fences_out_the_reaped_attempt_at_once(self):
+    def test_a_lease_reap_fences_out_the_reaped_attempt_at_once(self) -> None:
         # The zombie is still running when the row goes back to the queue: bumping the
         # attempt here, not only at the next claim, stops it writing in that window.
         job = self._job(
@@ -168,7 +171,7 @@ class RequeueTests(TestCase):
         )
         self.assertEqual(written, 0)
 
-    def test_a_live_lease_is_left_alone(self):
+    def test_a_live_lease_is_left_alone(self) -> None:
         job = self._job(
             Job.STATUS_DOWNLOADING, lease=timezone.now() + timedelta(seconds=120)
         )
@@ -176,20 +179,20 @@ class RequeueTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_DOWNLOADING)
 
-    def test_a_running_row_without_a_lease_is_treated_as_expired(self):
+    def test_a_running_row_without_a_lease_is_treated_as_expired(self) -> None:
         # Claimed by the previous version of the supervisor, which took no lease.
         job = self._job(Job.STATUS_SEARCHING, lease=None)
         _run(self.sup.REQUEUE_SQL)
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_CREATED)
 
-    def test_a_finished_job_is_never_requeued(self):
+    def test_a_finished_job_is_never_requeued(self) -> None:
         job = self._job(Job.STATUS_DOWNLOAD_COMPLETED, lease=None)
         _run(self.sup.REQUEUE_SQL)
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_DOWNLOAD_COMPLETED)
 
-    def test_crash_requeue_clears_the_novel_and_the_lease(self):
+    def test_crash_requeue_clears_the_novel_and_the_lease(self) -> None:
         job = self._job(
             Job.STATUS_DOWNLOADING,
             novel=self.novel,
@@ -202,7 +205,7 @@ class RequeueTests(TestCase):
         self.assertIsNone(job.lease_until)
         self.assertEqual(job.retry_count, 1)
 
-    def test_crash_after_the_last_retry_keeps_the_novel_on_the_failed_job(self):
+    def test_crash_after_the_last_retry_keeps_the_novel_on_the_failed_job(self) -> None:
         job = self._job(
             Job.STATUS_DOWNLOADING, retry_count=self.sup.MAX_RETRIES, novel=self.novel
         )
@@ -212,7 +215,7 @@ class RequeueTests(TestCase):
         self.assertEqual(job.novel_id, self.novel.pk)
         self.assertIsNone(job.lease_until)
 
-    def test_the_exit_of_a_reclaimed_zombie_is_ignored(self):
+    def test_the_exit_of_a_reclaimed_zombie_is_ignored(self) -> None:
         # The row is the live attempt's now (attempt 2); the zombie exits with attempt 1.
         job = self._job(
             Job.STATUS_DOWNLOADING,
@@ -230,10 +233,10 @@ class RequeueTests(TestCase):
 class ConcurrentClaimTests(TransactionTestCase):
     """Two supervisors must never run the same job (SKIP LOCKED)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.sup = _supervisor()
 
-    def test_a_second_supervisor_cannot_claim_a_job_that_is_being_claimed(self):
+    def test_a_second_supervisor_cannot_claim_a_job_that_is_being_claimed(self) -> None:
         job = _job(status=Job.STATUS_CREATED)
         conn_a = _connect(autocommit=False)
         try:
@@ -258,7 +261,7 @@ class WorkerFailureTests(TransactionTestCase):
     worker does it in-process, with the same ``FAIL_JOB_SQL`` and the same attempt fence.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.sup = _supervisor()
 
     def _worker(self, rows, runner, **kwargs):
@@ -286,10 +289,10 @@ class WorkerFailureTests(TransactionTestCase):
         fields.setdefault("lease_until", timezone.now() + timedelta(seconds=120))
         return _job(**fields)
 
-    def _raise(self, job_id, job_type, payload, attempt):
+    def _raise(self, job_id, job_type, payload, attempt) -> Never:
         raise RuntimeError("the job blew up")
 
-    def test_a_failed_job_is_requeued_and_the_next_job_runs(self):
+    def test_a_failed_job_is_requeued_and_the_next_job_runs(self) -> None:
         first = self._claimed()
         second = _job(status=Job.STATUS_CREATED, host="other.example")
         rows = [
@@ -298,7 +301,7 @@ class WorkerFailureTests(TransactionTestCase):
         ]
         ran = []
 
-        def runner(job_id, job_type, payload, attempt):
+        def runner(job_id, job_type, payload, attempt) -> None:
             ran.append(job_id)
             if str(job_id) == str(first.pk):
                 raise RuntimeError("the job blew up")
@@ -315,7 +318,7 @@ class WorkerFailureTests(TransactionTestCase):
         second.refresh_from_db()
         self.assertEqual(second.retry_count, 0)
 
-    def test_the_zombie_of_a_reclaimed_job_cannot_fail_the_live_attempt(self):
+    def test_the_zombie_of_a_reclaimed_job_cannot_fail_the_live_attempt(self) -> None:
         job = self._claimed()
         Job.objects.filter(pk=job.pk).update(attempt=2)  # reclaimed and claimed again
         worker = self._worker(
@@ -326,13 +329,13 @@ class WorkerFailureTests(TransactionTestCase):
         self.assertEqual(job.status, Job.STATUS_DOWNLOADING)
         self.assertEqual(job.retry_count, 0)
 
-    def test_the_lease_is_renewed_while_the_job_runs(self):
+    def test_the_lease_is_renewed_while_the_job_runs(self) -> None:
         # One renewal thread for the whole life of the worker, not one per job:
         # it is told which job is running, and this test does not start any thread itself.
         job = self._claimed(lease_until=timezone.now() + timedelta(seconds=5))
         started = timezone.now()
 
-        def runner(job_id, job_type, payload, attempt):
+        def runner(job_id, job_type, payload, attempt) -> None:
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
                 job.refresh_from_db()
@@ -353,7 +356,7 @@ class WorkerFailureTests(TransactionTestCase):
 class HostClaimTests(TestCase):
     """At most one running download job per host, at claim time."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.sup = _supervisor()
 
     def _claim(self):
@@ -361,7 +364,7 @@ class HostClaimTests(TestCase):
             cur.execute(self.sup.CLAIM_SQL)
             return cur.fetchone()
 
-    def test_a_job_of_a_busy_host_is_skipped(self):
+    def test_a_job_of_a_busy_host_is_skipped(self) -> None:
         _job(status=Job.STATUS_DOWNLOADING, host="busy.example")
         _job(status=Job.STATUS_CREATED, host="busy.example")
         free = _job(status=Job.STATUS_CREATED, host="free.example")
@@ -371,12 +374,12 @@ class HostClaimTests(TestCase):
         # Only the busy host's job is left, and it must wait.
         self.assertIsNone(self._claim())
 
-    def test_a_running_search_job_of_the_host_blocks_it_too(self):
+    def test_a_running_search_job_of_the_host_blocks_it_too(self) -> None:
         _job(status=Job.STATUS_SEARCHING, host="busy.example")
         _job(status=Job.STATUS_CREATED, host="busy.example")
         self.assertIsNone(self._claim())
 
-    def test_a_null_host_job_is_exempt(self):
+    def test_a_null_host_job_is_exempt(self) -> None:
         _job(status=Job.STATUS_DOWNLOADING, host="busy.example")
         epub = _job(status=Job.STATUS_CREATED, job_type=Job.JOB_TYPE_EPUB)
         search = _job(status=Job.STATUS_CREATED, job_type=Job.JOB_TYPE_SEARCH)
@@ -388,7 +391,7 @@ class HostClaimTests(TestCase):
         claimed = self._claim()
         self.assertEqual(str(claimed[0]), str(search.pk))
 
-    def test_two_hosts_claim_independently(self):
+    def test_two_hosts_claim_independently(self) -> None:
         first = _job(status=Job.STATUS_CREATED, host="a.example")
         second = _job(status=Job.STATUS_CREATED, host="b.example")
         claimed = {str(self._claim()[0]), str(self._claim()[0])}
@@ -398,10 +401,10 @@ class HostClaimTests(TestCase):
 class HostClaimConcurrencyTests(TransactionTestCase):
     """Two supervisors, two real Postgres connections: one host, one claim."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.sup = _supervisor()
 
-    def test_two_concurrent_claims_run_only_one_job_of_a_host(self):
+    def test_two_concurrent_claims_run_only_one_job_of_a_host(self) -> None:
         import threading
 
         jobs = [
@@ -412,7 +415,7 @@ class HostClaimConcurrencyTests(TransactionTestCase):
         results = []
         errors = []
 
-        def worker():
+        def worker() -> None:
             conn = _connect()
             try:
                 barrier.wait(
@@ -441,7 +444,7 @@ class HostClaimConcurrencyTests(TransactionTestCase):
         self.assertEqual(running.count(), 1)
         self.assertEqual(running.get().host, "one-host.example")
 
-    def test_a_claim_waits_on_the_claim_lock(self):
+    def test_a_claim_waits_on_the_claim_lock(self) -> None:
         job = _job(status=Job.STATUS_CREATED)
 
         holder = _connect(autocommit=False)
@@ -467,7 +470,7 @@ class _FakeConn:
 
     closed = False
 
-    def close(self):
+    def close(self) -> None:
         self.closed = True
 
 
@@ -511,11 +514,13 @@ class ExitRuleTests(SimpleTestCase):
             path.write_text(content)
         return str(path)
 
-    def test_fifty_jobs_run_in_one_process_and_the_next_worker_is_another_process(self):
+    def test_fifty_jobs_run_in_one_process_and_the_next_worker_is_another_process(
+        self,
+    ) -> None:
         rows = [(uuid.uuid4(), Job.JOB_TYPE_DOWNLOAD, "https://x.example/a", 1)] * 60
         seen = []
 
-        def run_job(job_id, job_type, payload, attempt):
+        def run_job(job_id, job_type, payload, attempt) -> None:
             seen.append((os.getpid(), str(job_id)))
 
         worker = _warm_worker(
@@ -530,7 +535,7 @@ class ExitRuleTests(SimpleTestCase):
         self.assertEqual(len(worker.claimed), 50)
         self.assertEqual(len(worker.pending), 10)
 
-    def test_the_rss_rule_divides_the_limit_minus_the_reserve(self):
+    def test_the_rss_rule_divides_the_limit_minus_the_reserve(self) -> None:
         # (2 GB - 256 MB) / 2 workers = 896 MB each.
         path = self._cgroup("2147483648\n")
         over = _warm_worker(
@@ -545,7 +550,7 @@ class ExitRuleTests(SimpleTestCase):
         )
         self.assertIsNone(under.exit_reason(0))
 
-    def test_the_job_cap_is_decided_before_the_rss(self):
+    def test_the_job_cap_is_decided_before_the_rss(self) -> None:
         # A worker at its 50th job exits for that reason even if its RSS is over the line:
         # the cap is checked first, so the log says which rule fired.
         path = self._cgroup("2147483648\n")
@@ -557,7 +562,7 @@ class ExitRuleTests(SimpleTestCase):
             worker.exit_reason(worker_pool.MAX_JOBS - 1), worker_pool.EXIT_MEMORY
         )
 
-    def test_max_means_no_rss_rule(self):
+    def test_max_means_no_rss_rule(self) -> None:
         path = self._cgroup("max\n")
         worker = _warm_worker(mock.Mock(), cgroup_path=path, rss_mb=lambda: 10**6)
         self.assertIsNone(worker.memory_limit_mb())
@@ -567,13 +572,13 @@ class ExitRuleTests(SimpleTestCase):
             worker.exit_reason(50), worker_pool.EXIT_JOBS
         )  # the cap still ends it
 
-    def test_a_missing_cgroup_file_means_no_rss_rule(self):
+    def test_a_missing_cgroup_file_means_no_rss_rule(self) -> None:
         path = self._cgroup()  # the file is never written
         worker = _warm_worker(mock.Mock(), cgroup_path=path, rss_mb=lambda: 10**6)
         self.assertIsNone(worker.threshold_mb())
         self.assertIsNone(worker.exit_reason(0))
 
-    def test_the_fallback_is_logged_when_the_worker_starts(self):
+    def test_the_fallback_is_logged_when_the_worker_starts(self) -> None:
         worker = _warm_worker(
             mock.Mock(),
             cgroup_path=self._cgroup("max\n"),
@@ -588,11 +593,11 @@ class ExitRuleTests(SimpleTestCase):
 class LeaseRenewalTests(SimpleTestCase):
     """One renewal thread for the whole life of the worker."""
 
-    def test_it_renews_whatever_job_the_worker_is_running(self):
+    def test_it_renews_whatever_job_the_worker_is_running(self) -> None:
         seen = []
         events = {"first": threading.Event(), "second": threading.Event()}
 
-        def renew(job_id, attempt, seconds):
+        def renew(job_id, attempt, seconds) -> bool:
             seen.append((threading.current_thread().name, job_id, attempt))
             events[job_id].set()
             return True
@@ -610,10 +615,10 @@ class LeaseRenewalTests(SimpleTestCase):
         self.assertIn(("second", 2), [(job, attempt) for _name, job, attempt in seen])
         self.assertEqual({name for name, _j, _a in seen}, {"job-lease-renewal"})
 
-    def test_a_reclaimed_job_stops_being_renewed(self):
+    def test_a_reclaimed_job_stops_being_renewed(self) -> None:
         calls = []
 
-        def renew(job_id, attempt, seconds):
+        def renew(job_id, attempt, seconds) -> bool:
             calls.append((job_id, attempt))
             return False
 
@@ -632,10 +637,10 @@ class LeaseRenewalTests(SimpleTestCase):
             renewal.stop()
         self.assertEqual(calls[0], ("reclaimed", 7))
 
-    def test_stop_closes_the_renewal_threads_connections(self):
+    def test_stop_closes_the_renewal_threads_connections(self) -> None:
         renewed = threading.Event()
 
-        def renew(job_id, attempt, seconds):
+        def renew(job_id, attempt, seconds) -> bool:
             renewed.set()
             return True
 
@@ -651,7 +656,7 @@ class LeaseRenewalTests(SimpleTestCase):
 class WarmWorkerClaimTests(TransactionTestCase):
     """A worker exits between jobs, so no claimed job is left behind."""
 
-    def test_an_rss_exit_leaves_the_next_job_unclaimed(self):
+    def test_an_rss_exit_leaves_the_next_job_unclaimed(self) -> None:
         for index in range(3):
             _job(status=Job.STATUS_CREATED, host=f"{index}.example")
         conn = _connect()
@@ -661,7 +666,7 @@ class WarmWorkerClaimTests(TransactionTestCase):
         def rss():
             return state["peak"] if state["peak"] is not None else 10
 
-        def runner(job_id, job_type, payload, attempt):
+        def runner(job_id, job_type, payload, attempt) -> None:
             state["jobs"] += 1
             Job.objects.filter(pk=job_id).update(status=Job.STATUS_DOWNLOAD_COMPLETED)
             if state["jobs"] == 2:
@@ -696,7 +701,7 @@ class WarmWorkerClaimTests(TransactionTestCase):
 class CrewTests(SimpleTestCase):
     """The supervisor keeps CRAWLER_CONCURRENCY warm workers running."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.sup = _supervisor()
 
     def _proc(self, pid, running=True):
@@ -704,7 +709,7 @@ class CrewTests(SimpleTestCase):
         proc.poll.return_value = None if running else 0
         return proc
 
-    def test_an_exited_worker_is_replaced_on_the_next_tick(self):
+    def test_an_exited_worker_is_replaced_on_the_next_tick(self) -> None:
         sup = self.sup.Supervisor(concurrency=1)
         sup.workers[11] = self._proc(11, running=False)  # it reached its exit rule
         with (
@@ -720,7 +725,7 @@ class CrewTests(SimpleTestCase):
         self.assertEqual(list(sup.workers), [12])
         self.assertIn("exited cleanly; replacing it", logs.output[0])
 
-    def test_a_crashed_worker_is_replaced_and_its_job_waits_for_the_lease(self):
+    def test_a_crashed_worker_is_replaced_and_its_job_waits_for_the_lease(self) -> None:
         sup = self.sup.Supervisor(concurrency=1)
         proc = self._proc(11, running=False)
         proc.returncode = -9  # OOM-killed, say: it could not release the job it held
@@ -730,7 +735,7 @@ class CrewTests(SimpleTestCase):
         self.assertEqual(sup.workers, {})
         self.assertIn("requeued when its lease expires", logs.output[0])
 
-    def test_a_full_crew_spawns_nothing(self):
+    def test_a_full_crew_spawns_nothing(self) -> None:
         sup = self.sup.Supervisor(concurrency=2)
         sup.workers = {11: self._proc(11), 12: self._proc(12)}
         with mock.patch.object(self.sup.subprocess, "Popen") as popen:
@@ -738,7 +743,7 @@ class CrewTests(SimpleTestCase):
         popen.assert_not_called()
         self.assertEqual(sorted(sup.workers), [11, 12])
 
-    def test_a_missing_worker_is_started(self):
+    def test_a_missing_worker_is_started(self) -> None:
         sup = self.sup.Supervisor(concurrency=2)
         sup.workers = {11: self._proc(11)}
         with mock.patch.object(
@@ -757,7 +762,7 @@ class CrewTests(SimpleTestCase):
         self.assertEqual(env["DJANGO_SETTINGS_MODULE"], "api_project.settings_crawler")
         self.assertEqual(env["SERVICE_NAME"], "crawler")
 
-    def test_a_worker_that_cannot_start_is_a_failed_turn(self):
+    def test_a_worker_that_cannot_start_is_a_failed_turn(self) -> None:
         sup = self.sup.Supervisor(concurrency=1)
         with (
             mock.patch.object(
@@ -776,7 +781,7 @@ class CommandWorkerTests(TestCase):
     ``--worker``, and it is the only thing that starts one.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         from ..services import job_lease
         from ..utils.crawler_path import ensure_crawler_on_path
 
@@ -784,7 +789,7 @@ class CommandWorkerTests(TestCase):
         ensure_crawler_on_path()
         self.order = []
 
-    def test_the_browser_is_closed_and_the_health_written_between_jobs(self):
+    def test_the_browser_is_closed_and_the_health_written_between_jobs(self) -> None:
         rows = [
             (uuid.uuid4(), Job.JOB_TYPE_DOWNLOAD, "https://a.example/n", 1),
             (uuid.uuid4(), Job.JOB_TYPE_DOWNLOAD, "https://b.example/n", 2),
@@ -795,10 +800,10 @@ class CommandWorkerTests(TestCase):
         def claim(_conn):
             return pending.pop(0) if pending else None
 
-        def runner(job_id, job_type, payload):
+        def runner(job_id, job_type, payload) -> None:
             order.append(("job", str(job_id)))
 
-        def health(job_id, attempt):
+        def health(job_id, attempt) -> None:
             order.append(("health", str(job_id), attempt))
 
         patches = [
@@ -849,13 +854,13 @@ class CommandWorkerTests(TestCase):
             ],
         )
 
-    def test_a_search_job_still_leaves_through_os_exit(self):
+    def test_a_search_job_still_leaves_through_os_exit(self) -> None:
         # The exit is kept: a search job ends the worker process (exit 0), and the
         # supervisor starts a new one. The browser is closed before the exit skips finallys.
         row = (uuid.uuid4(), Job.JOB_TYPE_SEARCH, "some query", 1)
         order = self.order
 
-        def _exit(code):
+        def _exit(code) -> Never:
             order.append(("exit", code))
             raise SystemExit(code)
 
@@ -900,7 +905,7 @@ class InertWorkerTests(SimpleTestCase):
     nothing, and the command refuses without ``--worker``.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         self._threads = {
             thread
             for thread in threading.enumerate()
@@ -914,7 +919,7 @@ class InertWorkerTests(SimpleTestCase):
             if thread.name == "job-lease-renewal" and thread not in self._threads
         ]
 
-    def test_importing_the_module_and_building_a_worker_opens_nothing(self):
+    def test_importing_the_module_and_building_a_worker_opens_nothing(self) -> None:
         with (
             mock.patch("psycopg.connect") as connect,
             mock.patch.object(worker_pool, "claim_connection") as factory,
@@ -931,7 +936,7 @@ class InertWorkerTests(SimpleTestCase):
 
     def test_the_command_without_a_job_or_the_worker_flag_refuses_and_opens_nothing(
         self,
-    ):
+    ) -> None:
         with (
             mock.patch("psycopg.connect") as connect,
             mock.patch("crawler_supervisor.connect") as supervisor_connect,
@@ -946,13 +951,13 @@ class InertWorkerTests(SimpleTestCase):
         supervisor_connect.assert_not_called()
         self.assertEqual(self._new_renewal_threads(), [])
 
-    def test_the_worker_flag_takes_no_job(self):
+    def test_the_worker_flag_takes_no_job(self) -> None:
         with mock.patch.object(worker_pool, "WarmWorker") as warm:
             with self.assertRaises(CommandError):
                 call_command("run_crawler_job", "some-job-id", "download", worker=True)
         warm.assert_not_called()
 
-    def test_the_renewal_thread_is_a_daemon_and_stop_joins_it(self):
+    def test_the_renewal_thread_is_a_daemon_and_stop_joins_it(self) -> None:
         renewal = worker_pool.LeaseRenewal(
             renew=mock.Mock(return_value=True), every=0.01
         )
@@ -963,7 +968,7 @@ class InertWorkerTests(SimpleTestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(self._new_renewal_threads(), [])
 
-    def test_run_joins_the_renewal_thread_even_when_it_exits_at_once(self):
+    def test_run_joins_the_renewal_thread_even_when_it_exits_at_once(self) -> None:
         worker = _warm_worker(
             mock.Mock(), cgroup_path="/nonexistent/memory.max", max_jobs=0
         )

@@ -61,7 +61,7 @@ class SyosetuCrawler(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         self.novel_edition = "Web Novel"
         self.init_parser("lxml")
         soup = self.get_soup(self.novel_url)
@@ -163,7 +163,7 @@ class SyosetuCrawler(Crawler):
         contents = self.cleaner.extract_contents(contents)
         return contents
 
-    def _parse_infotop(self):
+    def _parse_infotop(self) -> None:
         match = re.search(r"/(n[a-z0-9]+)/?$", self.novel_url.rstrip("/"))
         if not match:
             return

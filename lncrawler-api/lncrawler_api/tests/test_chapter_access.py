@@ -28,11 +28,11 @@ LOGGER = "lncrawler_api.utils.chapter_utils"
 class ChapterAccessTests(TestCase):
     """The two entry points, on unsaved rows: no file and no query involved."""
 
-    def test_a_read_with_neither_a_body_nor_a_position_is_simply_none(self):
+    def test_a_read_with_neither_a_body_nor_a_position_is_simply_none(self) -> None:
         self.assertIsNone(get_chapter("/nonexistent"))
         self.assertIsNone(get_chapter(None))
 
-    def test_an_unreadable_folder_logs_the_body_name_not_a_position(self):
+    def test_an_unreadable_folder_logs_the_body_name_not_a_position(self) -> None:
         # A file where the source folder should be: the read fails before any lock is taken,
         # and the warning must name the body — most reads pass no position at all.
         with tempfile.NamedTemporaryFile(suffix=".json") as handle:
@@ -44,7 +44,7 @@ class ChapterAccessTests(TestCase):
 class ChapterBodyReadTests(MergeTestCase):
     """Real files: a chapter reads the body its ``body_ref`` names."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = make_novel("Bodies", "bodies")
         self.source = self.make_source(
@@ -56,7 +56,7 @@ class ChapterBodyReadTests(MergeTestCase):
             source_folder="site",
         )
 
-    def write_body(self, name, body):
+    def write_body(self, name, body) -> None:
         """Write ``json/<name>`` (a v3 key-named file or a legacy position-named one)."""
         json_dir = os.path.join(self.source.absolute_source_path, "json")
         os.makedirs(json_dir, exist_ok=True)
@@ -71,7 +71,7 @@ class ChapterBodyReadTests(MergeTestCase):
             **fields,
         )
 
-    def test_a_body_ref_names_the_file_that_is_read(self):
+    def test_a_body_ref_names_the_file_that_is_read(self) -> None:
         # A v3 body is named by its key, never by the position.
         self.write_body("00003.json", "the other chapter's body")
         self.write_body("0123456789abcdef.json", "this chapter's body")
@@ -89,7 +89,7 @@ class ChapterBodyReadTests(MergeTestCase):
             {"title": "0123456789abcdef.json", "body": "this chapter's body"},
         )
 
-    def test_a_renumbered_legacy_row_reads_its_own_body(self):
+    def test_a_renumbered_legacy_row_reads_its_own_body(self) -> None:
         # An import renumbers the row and writes the old file name in body_ref, so the
         # file does not move; the position-named file now belongs to another chapter.
         self.write_body("00003.json", "the chapter now at position 3")
@@ -103,7 +103,7 @@ class ChapterBodyReadTests(MergeTestCase):
             "the chapter now at position 3",
         )
 
-    def test_a_row_without_body_ref_reads_the_position_file(self):
+    def test_a_row_without_body_ref_reads_the_position_file(self) -> None:
         # A v2 row: body_ref NULL until an import writes it.
         self.write_body("00003.json", "position 3 body")
         chapter = self.chapter(chapter_id=3)
@@ -111,14 +111,14 @@ class ChapterBodyReadTests(MergeTestCase):
         self.assertIsNone(chapter.body_ref)
         self.assertEqual(chapter.body, "position 3 body")
 
-    def test_display_title_shows_the_number_readers_see(self):
+    def test_display_title_shows_the_number_readers_see(self) -> None:
         self.assertEqual(
             self.chapter(chapter_id=1, number=Decimal("5.50")).display_title,
             "5.5. The Fool",
         )
         self.assertEqual(self.chapter(chapter_id=12).display_title, "12. The Fool")
 
-    def test_a_body_ref_that_leaves_the_source_folder_is_refused(self):
+    def test_a_body_ref_that_leaves_the_source_folder_is_refused(self) -> None:
         # `body_ref` comes from a crawl record and `Chapter.body` feeds a public payload: a
         # name that leaves the folder, is absolute, or looks like a 7z option is not read.
         outside = os.path.join(
@@ -152,7 +152,7 @@ class ChapterBodyReadTests(MergeTestCase):
                     get_chapter(self.source.absolute_source_path, body_path=name)
                 )
 
-    def test_a_body_ref_inside_the_archive_is_read(self):
+    def test_a_body_ref_inside_the_archive_is_read(self) -> None:
         # The name `body_path` gives is also the json.7z member: a cold source has no
         # loose `json/` folder at all.
         if not shutil.which("7z"):
@@ -182,7 +182,7 @@ class ChapterBodyReadTests(MergeTestCase):
 class ChapterNumberSerializerTests(TestCase):
     """The payloads that carry the new fields (the frontend only reads what it knows)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = make_novel("Payloads", "payloads")
         self.source = make_source(self.novel)
 
@@ -194,7 +194,7 @@ class ChapterNumberSerializerTests(TestCase):
             **fields,
         )
 
-    def test_chapter_card_and_content_carry_the_number(self):
+    def test_chapter_card_and_content_carry_the_number(self) -> None:
         numbered = self.chapter(chapter_id=3, number=Decimal("5.50"))
         legacy = self.chapter(chapter_id=4)
         for profile in ("card", "content"):
@@ -205,7 +205,9 @@ class ChapterNumberSerializerTests(TestCase):
             self.assertEqual(data["display_title"], "5.5. The Fool", profile)
         self.assertEqual(ChapterSerializer(legacy, profile="card").data["number"], 4)
 
-    def test_source_detail_carries_genres_and_the_work_and_translation_types(self):
+    def test_source_detail_carries_genres_and_the_work_and_translation_types(
+        self,
+    ) -> None:
         from ..models import Tag
 
         fantasy = Tag.objects.create(name="Fantasy", is_genre=True)
@@ -224,7 +226,7 @@ class ChapterNumberSerializerTests(TestCase):
         self.assertEqual(data["work_type"], "light_novel")
         self.assertEqual(data["translation_type"], "mtl")
 
-    def test_detail_genres_come_from_is_genre_tags_not_the_genres_link(self):
+    def test_detail_genres_come_from_is_genre_tags_not_the_genres_link(self) -> None:
         from ..models import Tag
 
         # Pinned semantics: detail `genres` is tags intersect is_genre, not the genres M2M.
@@ -238,7 +240,7 @@ class ChapterNumberSerializerTests(TestCase):
         self.assertEqual(data["genres"], ["Fantasy"])
         self.assertEqual(data["tags"], ["Dragons"])
 
-    def test_card_profile_keeps_the_full_tag_list(self):
+    def test_card_profile_keeps_the_full_tag_list(self) -> None:
         from ..models import Tag
 
         fantasy = Tag.objects.create(name="Fantasy", is_genre=True)
@@ -248,7 +250,7 @@ class ChapterNumberSerializerTests(TestCase):
         data = NovelSourceSerializer(self.source, profile="card").data
         self.assertEqual(set(data["tags"]), {"Fantasy", "Dragons"})
 
-    def test_a_disabled_source_is_dimmed_like_a_dead_one(self):
+    def test_a_disabled_source_is_dimmed_like_a_dead_one(self) -> None:
         # `dead` (the site is gone) and `disabled` (its crawler is off) both dim.
         rows = {}
         for status in ("alive", "dead", "disabled"):

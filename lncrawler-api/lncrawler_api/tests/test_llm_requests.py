@@ -22,7 +22,7 @@ from .test_llm_runner import make_candidate, reply
 
 @override_settings(**llm_chain())
 class TagR18TaskTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         patcher = mock.patch.object(llm_service, "chat")
         self.chat = patcher.start()
@@ -31,7 +31,7 @@ class TagR18TaskTests(MergeTestCase):
     def make_request(self, tag, **extra):
         return make_candidate("tag_r18", [tag.pk], [tag.name], **extra)
 
-    def test_queue_makes_one_candidate_per_non_adult_tag_without_one(self):
+    def test_queue_makes_one_candidate_per_non_adult_tag_without_one(self) -> None:
         for name in ("Alpha", "Beta", "Gamma"):
             Tag.objects.create(name=name)
         Tag.objects.create(name="Adult", is_adult=True)
@@ -43,13 +43,13 @@ class TagR18TaskTests(MergeTestCase):
         )
         self.assertEqual(len(targets), 3)
 
-    def test_queue_respects_its_limit(self):
+    def test_queue_respects_its_limit(self) -> None:
         for name in ("Alpha", "Beta", "Gamma"):
             Tag.objects.create(name=name)
         self.assertEqual(queue_r18_candidates(2), 2)
         self.assertEqual(queue_r18_candidates(5), 1)
 
-    def test_confident_explicit_tag_is_flagged_and_weak_one_is_not(self):
+    def test_confident_explicit_tag_is_flagged_and_weak_one_is_not(self) -> None:
         strong = Tag.objects.create(name="Smut")
         weak = Tag.objects.create(name="Romance")
         novel = make_novel(title="Novel", slug="novel", novel_path="n")
@@ -90,7 +90,7 @@ class TagR18TaskTests(MergeTestCase):
         self.assertEqual(strong_candidate.status, Candidate.STATUS_APPLIED)
         self.assertEqual(weak_candidate.status, Candidate.STATUS_REVIEW)
 
-    def test_parse_error_retries_then_fails(self):
+    def test_parse_error_retries_then_fails(self) -> None:
         tag = Tag.objects.create(name="Smut")
         candidate = self.make_request(tag)
         self.chat.side_effect = LLMParseError("no JSON object in reply")
@@ -109,7 +109,7 @@ class TagR18TaskTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_ERROR)
         self.assertEqual(candidate.attempts, 3)
 
-    def test_rate_limit_keeps_candidates_pending_and_stops_run(self):
+    def test_rate_limit_keeps_candidates_pending_and_stops_run(self) -> None:
         first = self.make_request(Tag.objects.create(name="A1"))
         second = self.make_request(Tag.objects.create(name="B1"))
         self.chat.side_effect = RateLimited(retry_after="30")
@@ -124,7 +124,7 @@ class TagR18TaskTests(MergeTestCase):
             self.assertEqual(candidate.attempts, 0)
         self.assertIsNotNone(first.not_before)
 
-    def test_tag_already_adult_is_dropped_without_a_call(self):
+    def test_tag_already_adult_is_dropped_without_a_call(self) -> None:
         tag = Tag.objects.create(name="Smut", is_adult=True)
         candidate = self.make_request(tag)
 
@@ -133,7 +133,7 @@ class TagR18TaskTests(MergeTestCase):
         self.chat.assert_not_called()
         self.assertFalse(Candidate.objects.filter(pk=candidate.pk).exists())
 
-    def test_parse_drops_unknown_ids_and_non_finite_confidence(self):
+    def test_parse_drops_unknown_ids_and_non_finite_confidence(self) -> None:
         tag = Tag.objects.create(name="Smut")
         candidate = make_candidate("tag_r18", [tag.pk])
         content = (
@@ -145,7 +145,7 @@ class TagR18TaskTests(MergeTestCase):
         self.assertEqual(result[candidate.pk]["answer"], "yes")
         self.assertEqual(result[candidate.pk]["confidence"], 0.0)
 
-    def test_suggestive_tag_is_not_flagged_adult(self):
+    def test_suggestive_tag_is_not_flagged_adult(self) -> None:
         tag = Tag.objects.create(name="Sexy")
         candidate = make_candidate("tag_r18", [tag.pk])
         content = json.dumps(
@@ -155,7 +155,7 @@ class TagR18TaskTests(MergeTestCase):
         self.assertEqual(result[candidate.pk]["answer"], "no")
         self.assertEqual(result[candidate.pk]["rating"], "suggestive")
 
-    def test_parse_skips_unknown_rating(self):
+    def test_parse_skips_unknown_rating(self) -> None:
         porn = Tag.objects.create(name="Porn")
         smut = Tag.objects.create(name="Smut")
         porn_candidate = make_candidate("tag_r18", [porn.pk])
@@ -174,7 +174,7 @@ class TagR18TaskTests(MergeTestCase):
         self.assertEqual(result[smut_candidate.pk]["answer"], "yes")
         self.assertEqual(result[smut_candidate.pk]["confidence"], 0.9)
 
-    def test_parse_accepts_an_empty_list(self):
+    def test_parse_accepts_an_empty_list(self) -> None:
         # The model lists only explicit or suggestive tags, so a clean batch is an empty list.
         tag = Tag.objects.create(name="Romance")
         candidate = make_candidate("tag_r18", [tag.pk])
@@ -188,7 +188,7 @@ class TagR18TaskTests(MergeTestCase):
 class LLMBudgetRunTests(MergeTestCase):
     """The per-minute caps read the LLMCall rows, so the runner stops before a call."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         patcher = mock.patch.object(llm_service, "chat")
         self.chat = patcher.start()
@@ -203,7 +203,7 @@ class LLMBudgetRunTests(MergeTestCase):
         second = Tag.objects.create(name="M2")
         return make_candidate("tag_merge", [first.pk, second.pk], ["M1", "M2"])
 
-    def test_per_minute_token_cap_stops_the_pass(self):
+    def test_per_minute_token_cap_stops_the_pass(self) -> None:
         candidate = self.make_tag_candidate("Smut")
         # Used + CALL_TOKENS is over tokens_per_minute (8000).
         LLMCall.objects.create(
@@ -219,7 +219,7 @@ class LLMBudgetRunTests(MergeTestCase):
     @override_settings(
         **llm_chain(daily_tokens=100000, tokens_per_minute=8000, requests_per_minute=2)
     )
-    def test_per_minute_request_cap_stops_the_pass(self):
+    def test_per_minute_request_cap_stops_the_pass(self) -> None:
         candidate = self.make_tag_candidate("Smut")
         LLMCall.objects.create(kind="tag_r18", provider="groq", tokens=0)
         LLMCall.objects.create(kind="tag_r18", provider="groq", tokens=0)
@@ -230,7 +230,7 @@ class LLMBudgetRunTests(MergeTestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
 
-    def test_usage_older_than_a_minute_does_not_count(self):
+    def test_usage_older_than_a_minute_does_not_count(self) -> None:
         self.make_tag_candidate("Smut")
         old = LLMCall.objects.create(kind="tag_r18", provider="groq", tokens=8000)
         LLMCall.objects.filter(pk=old.pk).update(
@@ -242,7 +242,7 @@ class LLMBudgetRunTests(MergeTestCase):
 
         self.chat.assert_called_once()
 
-    def test_round_robin_takes_one_call_per_task_in_turn(self):
+    def test_round_robin_takes_one_call_per_task_in_turn(self) -> None:
         self.make_tag_candidate("A1")
         merge = self.make_merge_candidate()
         self.chat.side_effect = LLMParseError("no JSON object in reply")
@@ -256,7 +256,7 @@ class LLMBudgetRunTests(MergeTestCase):
         merge.refresh_from_db()
         self.assertEqual(merge.attempts, 1)
 
-    def test_rate_limit_stops_every_task(self):
+    def test_rate_limit_stops_every_task(self) -> None:
         self.make_tag_candidate("A1")
         merge = self.make_merge_candidate()
         self.chat.side_effect = RateLimited(retry_after="30")
@@ -312,7 +312,7 @@ def _answers(replies):
     LLM_PROVIDERS=["cerebras", "groq"], LLM_PROVIDER_SETTINGS=CHAIN_SETTINGS
 )
 class ProviderChainTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.tag = Tag.objects.create(name="Smut")
         self.reply = json.dumps(
@@ -323,7 +323,7 @@ class ProviderChainTests(MergeTestCase):
     def make_candidate(self):
         return make_candidate("tag_r18", [self.tag.pk], [self.tag.name])
 
-    def test_first_provider_answers(self):
+    def test_first_provider_answers(self) -> None:
         with mock.patch.object(
             llm_service, "_post_chat", side_effect=_answers({"cerebras": self.ok})
         ) as post:
@@ -334,7 +334,9 @@ class ProviderChainTests(MergeTestCase):
         )
         self.assertEqual(provider.model, "gpt-oss-120b")
 
-    def test_rate_limit_without_retry_after_falls_through_to_next_provider(self):
+    def test_rate_limit_without_retry_after_falls_through_to_next_provider(
+        self,
+    ) -> None:
         replies = {"cerebras": RateLimited(), "groq": self.ok}
         with mock.patch.object(
             llm_service, "_post_chat", side_effect=_answers(replies)
@@ -350,7 +352,7 @@ class ProviderChainTests(MergeTestCase):
         self.assertGreater(cooling.until, timezone.now() + timedelta(seconds=3500))
         self.assertLess(cooling.until, timezone.now() + timedelta(seconds=3700))
 
-    def test_cooling_provider_is_skipped_until_its_cooldown_ends(self):
+    def test_cooling_provider_is_skipped_until_its_cooldown_ends(self) -> None:
         LLMProviderCooldown.objects.create(
             name="cerebras",
             until=timezone.now() + timedelta(hours=1),
@@ -377,7 +379,7 @@ class ProviderChainTests(MergeTestCase):
             [c.kwargs["provider"].name for c in post.call_args_list], ["cerebras"]
         )
 
-    def test_every_provider_rate_limited_gives_the_candidate_back(self):
+    def test_every_provider_rate_limited_gives_the_candidate_back(self) -> None:
         candidate = self.make_candidate()
         replies = {"cerebras": RateLimited(), "groq": RateLimited()}
         with mock.patch.object(
@@ -400,7 +402,7 @@ class ProviderChainTests(MergeTestCase):
             "groq": {**CHAIN_SETTINGS["groq"], "daily_requests": 2},
         }
     )
-    def test_groq_daily_cap_blocks_the_chain_while_cerebras_cools_down(self):
+    def test_groq_daily_cap_blocks_the_chain_while_cerebras_cools_down(self) -> None:
         LLMProviderCooldown.objects.create(
             name="cerebras",
             until=timezone.now() + timedelta(hours=1),
@@ -416,7 +418,7 @@ class ProviderChainTests(MergeTestCase):
         post.assert_not_called()
         self.assertFalse(llm_service.can_afford())
 
-    def test_post_chat_sends_the_provider_request_and_records_it(self):
+    def test_post_chat_sends_the_provider_request_and_records_it(self) -> None:
         cerebras = llm_service.providers()[0]
         session = mock.Mock()
         session.post.return_value = mock.Mock(status_code=503, headers={}, text="busy")
@@ -448,7 +450,7 @@ class ProviderChainTests(MergeTestCase):
         )
         self.assertEqual(session.post.call_args.kwargs["json"]["model"], "gpt-oss-120b")
 
-    def test_post_chat_merges_the_provider_extra_body(self):
+    def test_post_chat_merges_the_provider_extra_body(self) -> None:
         settings = {
             **CHAIN_SETTINGS,
             "cerebras": {
@@ -470,7 +472,7 @@ class ProviderChainTests(MergeTestCase):
         self.assertEqual(body["thinking"], {"type": "disabled"})
         self.assertEqual(body["model"], "gpt-oss-120b")
 
-    def test_post_chat_sends_the_response_schema_as_structured_output(self):
+    def test_post_chat_sends_the_response_schema_as_structured_output(self) -> None:
         cerebras = llm_service.providers()[0]
         response = mock.Mock(status_code=200, headers={}, text="")
         response.json.return_value = {
@@ -501,7 +503,7 @@ class ProviderChainTests(MergeTestCase):
             },
         )
 
-    def test_post_chat_sends_no_response_format_when_provider_disables_it(self):
+    def test_post_chat_sends_no_response_format_when_provider_disables_it(self) -> None:
         settings = {
             **CHAIN_SETTINGS,
             "cerebras": {**CHAIN_SETTINGS["cerebras"], "json_schema": False},
@@ -525,7 +527,7 @@ class ProviderChainTests(MergeTestCase):
 
         self.assertNotIn("response_format", session.post.call_args.kwargs["json"])
 
-    def test_run_queue_passes_the_task_schema_to_post_chat(self):
+    def test_run_queue_passes_the_task_schema_to_post_chat(self) -> None:
         self.make_candidate()
         with mock.patch.object(
             llm_service, "_post_chat", side_effect=_answers({"cerebras": self.ok})
@@ -537,7 +539,9 @@ class ProviderChainTests(MergeTestCase):
             llm_tasks.TagR18Task.response_schema,
         )
 
-    def test_chat_outage_cools_the_provider_for_five_minutes_and_falls_through(self):
+    def test_chat_outage_cools_the_provider_for_five_minutes_and_falls_through(
+        self,
+    ) -> None:
         replies = {"cerebras": ProviderUnavailable("HTTP 503: busy"), "groq": self.ok}
         with mock.patch.object(
             llm_service, "_post_chat", side_effect=_answers(replies)
@@ -551,7 +555,7 @@ class ProviderChainTests(MergeTestCase):
             (cooling.until - timezone.now()).total_seconds(), 300, delta=5
         )
 
-    def test_other_http_error_tries_the_next_provider_without_cooldown(self):
+    def test_other_http_error_tries_the_next_provider_without_cooldown(self) -> None:
         replies = {
             "cerebras": llm_service.LLMError("HTTP 400: unknown model"),
             "groq": self.ok,
@@ -564,7 +568,7 @@ class ProviderChainTests(MergeTestCase):
         self.assertEqual(provider.name, "groq")
         self.assertFalse(LLMProviderCooldown.objects.exists())
 
-    def test_other_http_error_everywhere_is_raised(self):
+    def test_other_http_error_everywhere_is_raised(self) -> None:
         replies = {
             "cerebras": llm_service.LLMError("HTTP 400: a"),
             "groq": llm_service.LLMError("HTTP 400: b"),
@@ -575,7 +579,7 @@ class ProviderChainTests(MergeTestCase):
         ):
             llm_service.chat([], 10, "tag_r18")
 
-    def test_parse_error_is_not_sent_to_the_next_provider(self):
+    def test_parse_error_is_not_sent_to_the_next_provider(self) -> None:
         replies = {"cerebras": llm_service.LLMTruncated("cut"), "groq": self.ok}
         with (
             mock.patch.object(
@@ -586,7 +590,7 @@ class ProviderChainTests(MergeTestCase):
             llm_service.chat([], 10, "tag_r18")
         self.assertEqual(post.call_count, 1)
 
-    def test_post_chat_maps_bad_key_and_network_errors_to_unavailable(self):
+    def test_post_chat_maps_bad_key_and_network_errors_to_unavailable(self) -> None:
         cerebras = llm_service.providers()[0]
         session = mock.Mock()
         session.post.return_value = mock.Mock(
@@ -602,7 +606,7 @@ class ProviderChainTests(MergeTestCase):
                 [], 10, "tag_r18", provider=cerebras, session=session
             )
 
-    def test_provider_without_model_is_skipped(self):
+    def test_provider_without_model_is_skipped(self) -> None:
         settings = {
             **CHAIN_SETTINGS,
             "cerebras": {**CHAIN_SETTINGS["cerebras"], "model": ""},
@@ -616,7 +620,7 @@ class ProviderChainTests(MergeTestCase):
             _content, _tokens, provider, _call = llm_service.chat([], 10, "tag_r18")
         self.assertEqual(provider.name, "groq")
 
-    def test_every_provider_down_records_why_on_the_candidate(self):
+    def test_every_provider_down_records_why_on_the_candidate(self) -> None:
         candidate = self.make_candidate()
         replies = {
             "cerebras": ProviderUnavailable("HTTP 401: bad key"),
@@ -635,12 +639,12 @@ class ProviderChainTests(MergeTestCase):
 
 
 class ParseConfidenceTests(SimpleTestCase):
-    def test_clamps_finite_numbers_to_unit_interval(self):
+    def test_clamps_finite_numbers_to_unit_interval(self) -> None:
         self.assertEqual(llm_service.parse_confidence(0.4), 0.4)
         self.assertEqual(llm_service.parse_confidence(3), 1.0)
         self.assertEqual(llm_service.parse_confidence(-2), 0.0)
 
-    def test_non_finite_values_fall_back_to_default_in_both_modes(self):
+    def test_non_finite_values_fall_back_to_default_in_both_modes(self) -> None:
         for value in (float("nan"), float("inf"), float("-inf"), "nan", "inf"):
             with self.subTest(value=value):
                 self.assertEqual(
@@ -650,7 +654,7 @@ class ParseConfidenceTests(SimpleTestCase):
                     llm_service.parse_confidence(value, default=0.25, strict=True), 0.25
                 )
 
-    def test_strict_mode_rejects_bools_and_strings(self):
+    def test_strict_mode_rejects_bools_and_strings(self) -> None:
         self.assertEqual(
             llm_service.parse_confidence(True, default=0.5, strict=True), 0.5
         )
@@ -678,7 +682,7 @@ def _strict_violations(node, path="$"):
 
 
 class ResponseSchemaTests(SimpleTestCase):
-    def test_every_registered_task_schema_is_strict_compatible(self):
+    def test_every_registered_task_schema_is_strict_compatible(self) -> None:
         for name, task in llm_tasks.REGISTRY.items():
             with self.subTest(task=name):
                 self.assertIsNotNone(task.response_schema)

@@ -65,14 +65,14 @@ class TwoPhaseNovelApplyTests(TransactionTestCase):
 
     make_source = MergeTestCase.make_source
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-merge-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         output = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
         output.enable()
         self.addCleanup(output.disable)
 
-    def test_change_runs_outside_a_transaction_with_the_claim_held(self):
+    def test_change_runs_outside_a_transaction_with_the_claim_held(self) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(first, second)
         original = llm_tasks.NovelMergeTask.apply_change
@@ -93,7 +93,7 @@ class TwoPhaseNovelApplyTests(TransactionTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
         self.assertEqual(candidate.decided_by, Candidate.DECIDED_HUMAN)
 
-    def test_apply_merges_and_records_the_undo_entry(self):
+    def test_apply_merges_and_records_the_undo_entry(self) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(first, second)
 
@@ -106,7 +106,7 @@ class TwoPhaseNovelApplyTests(TransactionTestCase):
         self.assertEqual(Novel.objects.filter(pk__in=[first.pk, second.pk]).count(), 1)
         self.assertTrue(Novel.objects.filter(pk=entry["target_id"]).exists())
 
-    def test_claimed_candidate_is_refused(self):
+    def test_claimed_candidate_is_refused(self) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(first, second, claimed_at=timezone.now())
 
@@ -115,7 +115,7 @@ class TwoPhaseNovelApplyTests(TransactionTestCase):
 
         self.assertEqual(Novel.objects.filter(pk__in=[first.pk, second.pk]).count(), 2)
 
-    def test_candidate_that_moved_on_is_refused(self):
+    def test_candidate_that_moved_on_is_refused(self) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(first, second)
         # The in-memory copy still says review; the row was rejected meanwhile.
@@ -142,7 +142,7 @@ class NovelUndoTests(MergeTestCase):
         candidate.refresh_from_db()
         return candidate, candidate.undo[0]
 
-    def test_undo_restores_the_novel_under_its_old_id(self):
+    def test_undo_restores_the_novel_under_its_old_id(self) -> None:
         candidate, entry = self.applied()
         moved = list(NovelFromSource.objects.filter(pk__in=entry["moved_source_ids"]))
 
@@ -159,7 +159,7 @@ class NovelUndoTests(MergeTestCase):
             source.refresh_from_db()
             self.assertEqual(str(source.novel_id), entry["source_id"])
 
-    def test_undo_refused_when_the_moved_sources_are_gone(self):
+    def test_undo_refused_when_the_moved_sources_are_gone(self) -> None:
         candidate, entry = self.applied()
         NovelFromSource.objects.filter(pk__in=entry["moved_source_ids"]).delete()
 
@@ -169,7 +169,7 @@ class NovelUndoTests(MergeTestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
 
-    def test_undo_refused_when_the_sources_are_spread_over_novels(self):
+    def test_undo_refused_when_the_sources_are_spread_over_novels(self) -> None:
         candidate, entry = self.applied()
         other = make_novel("Gamma Tale", "gamma-tale")
         moved = entry["moved_source_ids"]
@@ -182,14 +182,14 @@ class NovelUndoTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
         self.assertFalse(Novel.objects.filter(pk=entry["source_id"]).exists())
 
-    def test_undo_refused_when_the_merged_away_id_is_taken(self):
+    def test_undo_refused_when_the_merged_away_id_is_taken(self) -> None:
         candidate, entry = self.applied()
         Novel.objects.create(pk=entry["source_id"], slug="taken-id")
 
         with self.assertRaisesMessage(CandidateError, "id is taken"):
             undo_candidate(candidate)
 
-    def test_undo_refused_when_the_slug_is_taken(self):
+    def test_undo_refused_when_the_slug_is_taken(self) -> None:
         candidate, entry = self.applied()
         make_novel(title="Squatter", slug=entry["slug"])
 
@@ -201,7 +201,7 @@ class NovelUndoTests(MergeTestCase):
 
 
 class UndoBlocksReproposalTests(MergeTestCase):
-    def test_undone_tag_merge_pair_is_blocked(self):
+    def test_undone_tag_merge_pair_is_blocked(self) -> None:
         source = Tag.objects.create(name="Old Tag")
         target = Tag.objects.create(name="New Tag")
         merge_tags(source, target)
@@ -215,7 +215,7 @@ class UndoBlocksReproposalTests(MergeTestCase):
             blocked_pairs(Candidate.KIND_TAG_MERGE), {pair_key(*row.target_ids)}
         )
 
-    def test_undone_author_merge_is_not_queued_again(self):
+    def test_undone_author_merge_is_not_queued_again(self) -> None:
         source = Author.objects.create(name="Tomato Eater")
         target = Author.objects.create(name="tomato  eater")
         merge_authors(source, target)
@@ -230,7 +230,7 @@ class UndoBlocksReproposalTests(MergeTestCase):
         row.refresh_from_db()
         self.assertEqual(row.status, Candidate.STATUS_UNDONE)
 
-    def test_claimed_review_candidate_cannot_be_rejected(self):
+    def test_claimed_review_candidate_cannot_be_rejected(self) -> None:
         candidate = pair_row(
             Candidate.KIND_TAG_MERGE,
             [1, 2],
@@ -250,14 +250,16 @@ class RedecideTests(TransactionTestCase):
 
     make_source = MergeTestCase.make_source
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-merge-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         output = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
         output.enable()
         self.addCleanup(output.disable)
 
-    def test_rejected_llm_verdict_that_now_clears_the_threshold_is_applied(self):
+    def test_rejected_llm_verdict_that_now_clears_the_threshold_is_applied(
+        self,
+    ) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(
             first,
@@ -274,7 +276,7 @@ class RedecideTests(TransactionTestCase):
         self.assertEqual(candidate.decided_by, Candidate.DECIDED_LLM)
         self.assertEqual(Novel.objects.filter(pk__in=[first.pk, second.pk]).count(), 1)
 
-    def test_review_verdict_below_the_threshold_stays_in_review(self):
+    def test_review_verdict_below_the_threshold_stays_in_review(self) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(
             first,
@@ -290,7 +292,7 @@ class RedecideTests(TransactionTestCase):
         self.assertEqual(candidate.decided_by, "")
         self.assertEqual(Novel.objects.filter(pk__in=[first.pk, second.pk]).count(), 2)
 
-    def test_rejected_verdict_is_rejected_again_as_llm(self):
+    def test_rejected_verdict_is_rejected_again_as_llm(self) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(
             first,
@@ -306,7 +308,7 @@ class RedecideTests(TransactionTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_REJECTED)
         self.assertEqual(candidate.decided_by, Candidate.DECIDED_LLM)
 
-    def test_human_decision_is_refused(self):
+    def test_human_decision_is_refused(self) -> None:
         first, second = two_novels(self)
         candidate = novel_pair(
             first,

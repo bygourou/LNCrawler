@@ -58,7 +58,7 @@ class PoWanJuanCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url, encoding="gb18030")
 
         h1 = soup.select_one("h1")

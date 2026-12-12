@@ -150,7 +150,7 @@ class Job(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Job {self.id} - {self.get_status_display()}"
 
     def get_progress_percentage(self):
@@ -159,12 +159,12 @@ class Job(models.Model):
             return 0
         return min(100, int((self.progress / self.total_items) * 100))
 
-    def update_search_results(self, results):
+    def update_search_results(self, results) -> None:
         """Update the search results JSON field"""
         self.search_results = results
         self.save_fenced(["search_results", "updated_at"])
 
-    def update_status(self, status, error_message=None):
+    def update_status(self, status, error_message=None) -> None:
         """Update the job status and optionally set error message"""
         logger.info(f"Updating job {self.id} status to {status}")
         self.status = status
@@ -178,7 +178,7 @@ class Job(models.Model):
             update_fields.append("lease_until")
         self.save_fenced(update_fields)
 
-    def update_progress(self, progress, total_items=None, unit=None):
+    def update_progress(self, progress, total_items=None, unit=None) -> None:
         """Update the job progress"""
         self.progress = progress
         update_fields = ["progress", "updated_at"]
@@ -227,7 +227,7 @@ class Job(models.Model):
             )
         return bool(written)
 
-    def update_download_results(self, output_path, output_files):
+    def update_download_results(self, output_path, output_files) -> None:
         """Update the download results"""
         self.output_path = output_path
         self.output_files = output_files

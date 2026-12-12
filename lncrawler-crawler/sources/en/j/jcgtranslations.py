@@ -91,7 +91,7 @@ class JcgTranslationsCrawler(BloggerLabelTemplate):
     language = "en"
     require_novel_page = True
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         # Navigation line and separator rule closing each chapter body, with or
         # without markup around the parts ("<strike>Previous Chapter</strike> | TOC | Next Chapter").

@@ -16,7 +16,7 @@ def _ld(response):
 
 
 class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         # Slugs must be distinct within a novel (unique per novel constraint).
         self.en_source.source_slug = "src-en"
@@ -38,7 +38,7 @@ class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
         blocks = _ld(response)
         return blocks, next(b for b in blocks if b.get("@type") == "Book")
 
-    def test_novel_emits_entity_grounding(self):
+    def test_novel_emits_entity_grounding(self) -> None:
         response = self.client.get(reverse("seo_novel", args=[self.novel.slug]))
         self.assertEqual(response.status_code, 200)
         blocks, book = self._book(response)
@@ -52,7 +52,7 @@ class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
         self.assertEqual(book["publisher"]["name"], "Example Publisher")
         self.assertEqual(book["inLanguage"], ["en", "fr"])
 
-    def test_html_lang_and_about_block_follow_primary_source(self):
+    def test_html_lang_and_about_block_follow_primary_source(self) -> None:
         html = self.client.get(
             reverse("seo_novel", args=[self.novel.slug])
         ).content.decode()
@@ -60,7 +60,7 @@ class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
         self.assertIn("About English", html)
         self.assertIn("en, fr", html)
 
-    def test_inlanguage_falls_back_when_sources_have_no_language(self):
+    def test_inlanguage_falls_back_when_sources_have_no_language(self) -> None:
         NovelFromSource.objects.filter(novel=self.novel).update(language="")
         response = self.client.get(reverse("seo_novel", args=[self.novel.slug]))
         _, book = self._book(response)
@@ -70,7 +70,7 @@ class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
 class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
     """JSON-LD ``genre``: the source's ``is_genre`` tags when it has any, else its tags."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.en_source.source_slug = "src-en"
         self.en_source.save(update_fields=["source_slug"])
@@ -89,7 +89,7 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
         blocks = _ld(self._page(source_slug))
         return blocks, next(b for b in blocks if b.get("@type") == "Book")
 
-    def test_is_genre_tags_win_over_plain_tags(self):
+    def test_is_genre_tags_win_over_plain_tags(self) -> None:
         # Inserted out of order: the JSON-LD list is name-sorted, not insertion order.
         for name in ("Isekai", "Fantasy"):
             tag = Tag.objects.create(name=name, is_genre=True)
@@ -110,7 +110,7 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
         ).group(1)
         self.assertIn("Weak to Strong", keywords.split(", "))
 
-    def test_genre_list_and_tag_fallback_are_both_cut_at_fifteen(self):
+    def test_genre_list_and_tag_fallback_are_both_cut_at_fifteen(self) -> None:
         for index in range(16):
             tag = Tag.objects.create(name=f"Mapped {index:02d}", is_genre=True)
             self.en_source.tags.add(tag)
@@ -125,13 +125,13 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
         _, book = self._book_for()
         self.assertEqual(len(book["genre"]), 15)  # the tag branch
 
-    def test_tags_are_the_fallback_while_no_tag_is_flagged_a_genre(self):
+    def test_tags_are_the_fallback_while_no_tag_is_flagged_a_genre(self) -> None:
         blocks, book = self._book_for()
 
         self.assertEqual(book["genre"], ["Weak to Strong"])
         self.assertEqual(blocks[0]["@context"], "https://schema.org")
 
-    def test_source_page_uses_the_same_rule(self):
+    def test_source_page_uses_the_same_rule(self) -> None:
         _, fallback = self._book_for("src-en")
         self.assertEqual(fallback["genre"], ["Weak to Strong"])
 
@@ -141,7 +141,7 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
         _, with_genre = self._book_for("src-en")
         self.assertEqual(with_genre["genre"], ["Fantasy"])
 
-    def test_genre_is_omitted_when_there_is_neither_genre_nor_tag(self):
+    def test_genre_is_omitted_when_there_is_neither_genre_nor_tag(self) -> None:
         self.en_source.tags.clear()
 
         _, book = self._book_for()
@@ -151,7 +151,7 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
 
 
 class SeoChapterListDeadLinkTests(LanguageAwareSourceTestCase):
-    def test_chapter_without_content_is_listed_but_not_linked(self):
+    def test_chapter_without_content_is_listed_but_not_linked(self) -> None:
         self.en_source.source_slug = "src"
         self.en_source.save()
         Chapter.objects.create(

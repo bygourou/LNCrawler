@@ -44,7 +44,7 @@ class SourceFolderConflict(Exception):
     """A source folder belongs to another source, so its import is refused."""
 
 
-def _set_source_tags(novel_from_source, names, genre_names=None):
+def _set_source_tags(novel_from_source, names, genre_names=None) -> None:
     """Replace ``novel_from_source``'s tags with the tags named ``names``.
 
     ``genre_names`` (when given, possibly empty) also replaces the source's genres:
@@ -183,7 +183,7 @@ def refresh_novel_adult(novel_ids=None):
     return flagged + cleared
 
 
-def bulk_update_chunked(objects, fields, chunk_size=CHAPTER_BULK_CHUNK):
+def bulk_update_chunked(objects, fields, chunk_size=CHAPTER_BULK_CHUNK) -> None:
     # Django's bulk_update builds one statement with a CASE/WHEN per row per
     # field; a large chapter list becomes a single multi-MB query that can OOM
     # the postgres backend. Chunk it. bulk_update has no batch_size argument.
@@ -396,7 +396,7 @@ class NovelFromSource(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.title} ({self.external_source.source_name})"
 
     @property
@@ -658,7 +658,7 @@ class NovelFromSource(models.Model):
             print(f"Error generating miniature cover for {self.title}: {e}")
             return False
 
-    def delete(self, *args, files=None, **kwargs):
+    def delete(self, *args, files=None, **kwargs) -> None:
         """
         Delete the row and its source folder, under the folder guard of its novel.
 

@@ -17,7 +17,7 @@ from .helpers import bare_novel, make_source
 
 
 class PathTestCase(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-source-paths-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         output = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
@@ -33,7 +33,7 @@ class PathTestCase(TestCase):
 
 
 class SourcePathPropertyTests(PathTestCase):
-    def test_missing_folder_or_file_gives_none(self):
+    def test_missing_folder_or_file_gives_none(self) -> None:
         novel = bare_novel("lotm", "lotm")
         source = make_source(novel, source_folder=None, cover_file=None)
 
@@ -45,7 +45,7 @@ class SourcePathPropertyTests(PathTestCase):
 
 
 class RenameAndMoveTests(PathTestCase):
-    def test_renaming_the_novel_folder_moves_every_computed_path(self):
+    def test_renaming_the_novel_folder_moves_every_computed_path(self) -> None:
         novel = bare_novel("lotm", "lotm")
         source = make_source(
             novel,
@@ -72,7 +72,7 @@ class RenameAndMoveTests(PathTestCase):
             NovelFromSource.objects.values().get(pk=source.pk), stored_before
         )
 
-    def test_moving_a_source_changes_only_its_novel_and_folder(self):
+    def test_moving_a_source_changes_only_its_novel_and_folder(self) -> None:
         src_novel = bare_novel("alpha", "alpha")
         dst_novel = bare_novel("beta", "beta")
         source = make_source(
@@ -106,7 +106,7 @@ class RenameAndMoveTests(PathTestCase):
 
     def test_moving_a_source_into_a_folder_name_already_taken_changes_the_folder_too(
         self,
-    ):
+    ) -> None:
         src_novel = bare_novel("alpha", "alpha")
         dst_novel = bare_novel("beta", "beta")
         make_source(dst_novel, source_folder="site")

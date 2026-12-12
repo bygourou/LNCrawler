@@ -14,7 +14,7 @@ DEFAULT_LIMIT = 2000
 class Command(BaseCommand):
     help = "Queue tag_r18 candidates for non-adult tags that have none."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--limit",
             type=int,
@@ -22,6 +22,6 @@ class Command(BaseCommand):
             help="Queue at most this many tags per run (default %(default)s).",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         created = queue_r18_candidates(limit=options["limit"])
         self.stdout.write(self.style.SUCCESS(f"tag_r18 candidates: {created} new"))

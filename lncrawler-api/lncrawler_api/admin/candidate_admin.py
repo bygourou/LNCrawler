@@ -84,10 +84,10 @@ class CandidateAdmin(admin.ModelAdmin):
     # Session key prefix holding the candidate ids deferred with "Skip for now", per kind.
     SESSION_SKIPPED = "candidate_review_skipped_{kind}"
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request) -> bool:
         return False
 
-    def has_delete_permission(self, request, obj=None):
+    def has_delete_permission(self, request, obj=None) -> bool:
         # Rejected and undone rows are what keeps a refused pair from being proposed again,
         # and applied rows hold the undo data. Open rows are deleted by the code, not by hand.
         return False
@@ -172,7 +172,7 @@ class CandidateAdmin(admin.ModelAdmin):
             )
         return chosen
 
-    def _run_each(self, request, candidates, operation, verb):
+    def _run_each(self, request, candidates, operation, verb) -> None:
         """Run ``operation`` on each candidate, reporting every refusal and how many succeeded."""
         done = 0
         for candidate in candidates:
@@ -187,14 +187,14 @@ class CandidateAdmin(admin.ModelAdmin):
     @admin.action(
         description="Apply (overrides the safeguards)", permissions=["change"]
     )
-    def apply_candidates(self, request, queryset):
+    def apply_candidates(self, request, queryset) -> None:
         candidates = self._actionable(request, queryset, [Candidate.STATUS_REVIEW])
         self._run_each(
             request, candidates, candidate_service.apply_candidate, "Applied"
         )
 
     @admin.action(description="Reject", permissions=["change"])
-    def reject_candidates(self, request, queryset):
+    def reject_candidates(self, request, queryset) -> None:
         candidates = self._actionable(request, queryset, [Candidate.STATUS_REVIEW])
         self._run_each(
             request, candidates, candidate_service.reject_candidate, "Rejected"
@@ -230,7 +230,7 @@ class CandidateAdmin(admin.ModelAdmin):
         return None
 
     @admin.action(description="Re-judge (send back to the LLM)", permissions=["change"])
-    def rejudge_candidates(self, request, queryset):
+    def rejudge_candidates(self, request, queryset) -> None:
         candidates = self._actionable(
             request,
             queryset,
@@ -248,7 +248,7 @@ class CandidateAdmin(admin.ModelAdmin):
         description="Re-decide (LLM decisions in review or rejected)",
         permissions=["change"],
     )
-    def redecide(self, request, queryset):
+    def redecide(self, request, queryset) -> None:
         candidates = self._actionable(
             request,
             queryset,
@@ -332,7 +332,7 @@ class CandidateAdmin(admin.ModelAdmin):
             context["targets_template"] = f"admin/lncrawler_api/candidate/_{kind}.html"
         return render(request, "admin/lncrawler_api/candidate/review.html", context)
 
-    def _review_action(self, request, candidate, action, skipped, skip_key):
+    def _review_action(self, request, candidate, action, skipped, skip_key) -> None:
         """Apply one reviewer button to ``candidate`` and keep the skip list in step."""
         if candidate.claimed_at is not None:
             self.message_user(
@@ -379,7 +379,7 @@ class CandidateAdmin(admin.ModelAdmin):
             )
         request.session[skip_key] = skipped
 
-    def _review_run(self, request, candidate, operation, success):
+    def _review_run(self, request, candidate, operation, success) -> None:
         try:
             operation(candidate)
         except MergeError as exc:

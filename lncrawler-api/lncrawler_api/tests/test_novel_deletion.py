@@ -37,10 +37,11 @@ from ..services.novel_deletion import (
 from ..services.novel_operations import file_journal
 from ..services.prune.orphans import _alias_target
 from .helpers import MergeTestCase, bare_novel, make_source
+from typing import Never
 
 
 class DeleteNovelTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("lotm", "lotm")
         self.site_a = self.make_source(
@@ -69,7 +70,7 @@ class DeleteNovelTests(MergeTestCase):
     def _exists(self, *parts):
         return os.path.exists(os.path.join(self.tmp, *parts))
 
-    def test_removes_every_source_folder_and_the_novel_folder(self):
+    def test_removes_every_source_folder_and_the_novel_folder(self) -> None:
         with self.captureOnCommitCallbacks(execute=True):
             delete_novel(self.novel)
 
@@ -81,7 +82,7 @@ class DeleteNovelTests(MergeTestCase):
         self.assertFalse(self._exists("lotm", "site-b"))
         self.assertFalse(self._exists("lotm"))
 
-    def test_folders_are_renamed_aside_at_once_and_removed_on_commit(self):
+    def test_folders_are_renamed_aside_at_once_and_removed_on_commit(self) -> None:
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
             delete_novel(self.novel)
 
@@ -98,7 +99,7 @@ class DeleteNovelTests(MergeTestCase):
 
         self.assertEqual(_quarantined(self.tmp), [])
 
-    def test_rolled_back_delete_keeps_rows_and_files(self):
+    def test_rolled_back_delete_keeps_rows_and_files(self) -> Never:
         class Boom(Exception):
             pass
 
@@ -117,7 +118,7 @@ class DeleteNovelTests(MergeTestCase):
         self.assertTrue(self._exists("lotm", "site-a"))
         self.assertTrue(self._exists("lotm", "site-b"))
 
-    def test_busy_novel_raises_and_deletes_nothing(self):
+    def test_busy_novel_raises_and_deletes_nothing(self) -> None:
         Job.objects.create(
             job_type=Job.JOB_TYPE_DOWNLOAD,
             status=Job.STATUS_DOWNLOADING,
@@ -132,7 +133,7 @@ class DeleteNovelTests(MergeTestCase):
         self.assertEqual(NovelFromSource.objects.filter(novel=self.novel).count(), 2)
         self.assertTrue(self._exists("lotm", "site-a"))
 
-    def test_novel_folder_with_other_content_is_kept(self):
+    def test_novel_folder_with_other_content_is_kept(self) -> None:
         with open(
             os.path.join(self.novel_dir, "notes.txt"), "w", encoding="utf-8"
         ) as fh:
@@ -144,7 +145,7 @@ class DeleteNovelTests(MergeTestCase):
         self.assertFalse(self._exists("lotm", "site-a"))
         self.assertTrue(self._exists("lotm", "notes.txt"))
 
-    def test_lock_and_cache_leftovers_do_not_keep_the_novel_folder(self):
+    def test_lock_and_cache_leftovers_do_not_keep_the_novel_folder(self) -> None:
         open(os.path.join(self.novel_dir, ".lncrawl.lock"), "w").close()
         os.makedirs(os.path.join(self.novel_dir, "epub_cache"))
 
@@ -153,7 +154,7 @@ class DeleteNovelTests(MergeTestCase):
 
         self.assertFalse(self._exists("lotm"))
 
-    def test_folder_another_novel_row_names_is_kept(self):
+    def test_folder_another_novel_row_names_is_kept(self) -> None:
         Novel.objects.create(slug="lotm-twin", novel_path="lotm")
 
         with self.captureOnCommitCallbacks(execute=True):
@@ -162,7 +163,9 @@ class DeleteNovelTests(MergeTestCase):
         self.assertFalse(self._exists("lotm", "site-a"))
         self.assertTrue(self._exists("lotm"))
 
-    def test_trash_callable_moves_a_sourceless_folder_instead_of_removing_it(self):
+    def test_trash_callable_moves_a_sourceless_folder_instead_of_removing_it(
+        self,
+    ) -> None:
         orphan = bare_novel("ghost", "ghost")
         orphan_pk = orphan.pk
         os.makedirs(os.path.join(self.tmp, "ghost"))
@@ -179,7 +182,9 @@ class DeleteNovelTests(MergeTestCase):
 
 
 class AfterSourceDeletedTests(MergeTestCase):
-    def test_deleting_the_last_source_through_the_source_admin_deletes_the_novel(self):
+    def test_deleting_the_last_source_through_the_source_admin_deletes_the_novel(
+        self,
+    ) -> None:
         novel = bare_novel("nfs", "nfs")
         novel_pk = novel.pk
         source = self.make_source(
@@ -198,7 +203,7 @@ class AfterSourceDeletedTests(MergeTestCase):
         self.assertFalse(Novel.objects.filter(pk=novel_pk).exists())
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "nfs")))
 
-    def test_deleting_a_non_last_source_refreshes_the_canonical_source(self):
+    def test_deleting_a_non_last_source_refreshes_the_canonical_source(self) -> None:
         novel = bare_novel("two", "two")
         best = make_source(
             novel,
@@ -223,7 +228,7 @@ class AfterSourceDeletedTests(MergeTestCase):
         self.assertEqual(novel.canonical_source_id, other.pk)
         self.assertTrue(NovelFromSource.objects.filter(pk=other.pk).exists())
 
-    def test_deleting_the_last_source_of_a_site_deletes_only_its_novel(self):
+    def test_deleting_the_last_source_of_a_site_deletes_only_its_novel(self) -> None:
         gone_novel = bare_novel("gone", "gone")
         self.make_source(
             gone_novel,
@@ -270,7 +275,7 @@ class AfterSourceDeletedTests(MergeTestCase):
         )
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "kept", "site-kept")))
 
-    def test_prune_deleting_the_last_source_trashes_the_novel_folder(self):
+    def test_prune_deleting_the_last_source_trashes_the_novel_folder(self) -> None:
         novel = bare_novel("pr", "pr")
         source = self.make_source(
             novel,
@@ -299,7 +304,7 @@ class AfterSourceDeletedTests(MergeTestCase):
         self.assertEqual(entries[1]["id"], str(novel.pk))
         self.assertIsNotNone(entries[1]["trash_path"])
 
-    def test_after_source_deleted_keeps_a_novel_that_still_has_a_source(self):
+    def test_after_source_deleted_keeps_a_novel_that_still_has_a_source(self) -> None:
         novel = bare_novel("keep", "keep")
         self.make_source(
             novel,
@@ -314,7 +319,7 @@ class AfterSourceDeletedTests(MergeTestCase):
         self.assertIsNone(after_source_deleted(novel.pk))
         self.assertTrue(Novel.objects.filter(pk=novel.pk).exists())
 
-    def test_non_last_source_of_a_busy_novel_is_kept_with_its_folder(self):
+    def test_non_last_source_of_a_busy_novel_is_kept_with_its_folder(self) -> None:
         novel = bare_novel("busy-two", "busy-two")
         first = self.make_source(
             novel,
@@ -345,7 +350,9 @@ class AfterSourceDeletedTests(MergeTestCase):
         self.assertEqual(NovelFromSource.objects.filter(novel=novel).count(), 2)
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "busy-two", "bt-a")))
 
-    def test_busy_novel_in_a_site_deletion_rolls_back_the_sources_already_deleted(self):
+    def test_busy_novel_in_a_site_deletion_rolls_back_the_sources_already_deleted(
+        self,
+    ) -> None:
         site = ExternalSource.objects.create(source_name="shared-site")
         free = bare_novel("site-free", "site-free")
         free_source = self.make_source(
@@ -377,7 +384,7 @@ class AfterSourceDeletedTests(MergeTestCase):
 
 
 class AdminBulkDeleteTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.superuser = get_user_model().objects.create_superuser(
             "deleter", "d@example.com", "pw"
@@ -409,7 +416,7 @@ class AdminBulkDeleteTests(MergeTestCase):
             novel=self.busy,
         )
 
-    def test_bulk_delete_skips_the_busy_novel_and_shows_the_message(self):
+    def test_bulk_delete_skips_the_busy_novel_and_shows_the_message(self) -> None:
         url = reverse("admin:lncrawler_api_novel_changelist")
         response = self.client.post(
             url,
@@ -426,7 +433,7 @@ class AdminBulkDeleteTests(MergeTestCase):
         self.assertTrue(Novel.objects.filter(pk=self.busy.pk).exists())
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "busy", "busy-site")))
 
-    def test_single_delete_of_a_busy_novel_shows_the_message(self):
+    def test_single_delete_of_a_busy_novel_shows_the_message(self) -> None:
         url = reverse("admin:lncrawler_api_novel_delete", args=[self.busy.pk])
         response = self.client.post(url, {"post": "yes"}, follow=True)
 
@@ -435,7 +442,7 @@ class AdminBulkDeleteTests(MergeTestCase):
 
 
 class OrphanPruneTests(MergeTestCase):
-    def test_orphan_novel_with_an_alias_moves_its_user_data_to_the_target(self):
+    def test_orphan_novel_with_an_alias_moves_its_user_data_to_the_target(self) -> None:
         novel = bare_novel("old-name", "old-name")
         Novel.objects.filter(pk=novel.pk).update(
             created_at=timezone.now() - timedelta(days=8)
@@ -468,7 +475,9 @@ class OrphanPruneTests(MergeTestCase):
         self.assertFalse(NovelRating.objects.filter(novel_id=novel.pk).exists())
         self.assertFalse(ReadingListItem.objects.filter(novel_id=novel.pk).exists())
 
-    def test_an_alias_pointing_at_the_novel_itself_does_not_stop_the_delete(self):
+    def test_an_alias_pointing_at_the_novel_itself_does_not_stop_the_delete(
+        self,
+    ) -> None:
         novel = bare_novel("self-alias", "self-alias")
         Novel.objects.filter(pk=novel.pk).update(
             created_at=timezone.now() - timedelta(days=8)
@@ -480,7 +489,7 @@ class OrphanPruneTests(MergeTestCase):
 
         self.assertFalse(Novel.objects.filter(pk=novel.pk).exists())
 
-    def test_a_target_that_is_itself_pruned_is_not_used(self):
+    def test_a_target_that_is_itself_pruned_is_not_used(self) -> None:
         novel = bare_novel("old-copy", "old-copy")
         target = bare_novel("also-gone", "also-gone")
         Novel.objects.filter(pk__in=[novel.pk, target.pk]).update(
@@ -491,7 +500,7 @@ class OrphanPruneTests(MergeTestCase):
         cutoff = timezone.now() - timedelta(days=7)
         self.assertIsNone(_alias_target(novel, cutoff))
 
-    def test_a_busy_orphan_keeps_its_user_data_where_it_is(self):
+    def test_a_busy_orphan_keeps_its_user_data_where_it_is(self) -> None:
         novel = bare_novel("busy-copy", "busy-copy")
         Novel.objects.filter(pk=novel.pk).update(
             created_at=timezone.now() - timedelta(days=8)
@@ -511,7 +520,7 @@ class OrphanPruneTests(MergeTestCase):
         self.assertTrue(NovelBookmark.objects.filter(user=user, novel=novel).exists())
         self.assertFalse(NovelBookmark.objects.filter(user=user, novel=target).exists())
 
-    def test_orphan_novel_with_user_data_is_deleted(self):
+    def test_orphan_novel_with_user_data_is_deleted(self) -> None:
         novel = bare_novel("ghost", "ghost")
         Novel.objects.filter(pk=novel.pk).update(
             created_at=timezone.now() - timedelta(days=8)
@@ -531,7 +540,7 @@ class OrphanPruneTests(MergeTestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "ghost")))
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, ".prune_trash", "ghost")))
 
-    def test_audit_and_dry_run_count_the_user_data_and_the_trash_path(self):
+    def test_audit_and_dry_run_count_the_user_data_and_the_trash_path(self) -> None:
         novel = bare_novel("counted", "counted")
         Novel.objects.filter(pk=novel.pk).update(
             created_at=timezone.now() - timedelta(days=8)
@@ -567,7 +576,7 @@ class OrphanPruneTests(MergeTestCase):
         )
         self.assertTrue(os.path.isdir(entry["trash_path"]))
 
-    def test_orphan_novel_is_kept_on_a_dry_run(self):
+    def test_orphan_novel_is_kept_on_a_dry_run(self) -> None:
         novel = bare_novel("ghost", "ghost")
         Novel.objects.filter(pk=novel.pk).update(
             created_at=timezone.now() - timedelta(days=8)
@@ -579,7 +588,7 @@ class OrphanPruneTests(MergeTestCase):
 
 
 class MergeKeepsTargetTests(MergeTestCase):
-    def test_simple_merge_deletes_the_source_novel_and_keeps_the_target(self):
+    def test_simple_merge_deletes_the_source_novel_and_keeps_the_target(self) -> None:
         target = bare_novel("target", "target")
         self.make_source(
             target,
@@ -610,7 +619,7 @@ class MergeKeepsTargetTests(MergeTestCase):
         target.refresh_from_db()
         self.assertIsNotNone(target.canonical_source_id)
 
-    def test_dedupe_of_the_targets_only_copy_keeps_the_target(self):
+    def test_dedupe_of_the_targets_only_copy_keeps_the_target(self) -> None:
         # The target's only source is the duplicate that the incoming copy replaces: the target is
         # empty for a moment, until the winner moves in. It must survive.
         target = bare_novel("same", "same")
@@ -674,7 +683,7 @@ def _prune_command(root):
 
 
 class StaleQuarantineSweepTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.quarantine = os.path.join(self.tmp, ".deleting-old")
         self.kept_source = os.path.join(self.tmp, "lotm", "site-a")
@@ -682,18 +691,18 @@ class StaleQuarantineSweepTests(MergeTestCase):
             os.makedirs(folder)
         self.two_days_later = time.time() + 2 * 24 * 3600
 
-    def test_removes_stale_quarantine_at_the_root(self):
+    def test_removes_stale_quarantine_at_the_root(self) -> None:
         self.assertEqual(sweep_stale_quarantine(now=self.two_days_later), 1)
 
         self.assertFalse(os.path.exists(self.quarantine))
         self.assertTrue(os.path.isdir(self.kept_source))
 
-    def test_keeps_quarantine_younger_than_a_day(self):
+    def test_keeps_quarantine_younger_than_a_day(self) -> None:
         self.assertEqual(sweep_stale_quarantine(now=time.time()), 0)
 
         self.assertTrue(os.path.isdir(self.quarantine))
 
-    def test_ignores_files_and_folders_below_the_root(self):
+    def test_ignores_files_and_folders_below_the_root(self) -> None:
         stray_file = os.path.join(self.tmp, ".deleting-file")
         open(stray_file, "w").close()
         nested = os.path.join(self.kept_source, ".deleting-nested")

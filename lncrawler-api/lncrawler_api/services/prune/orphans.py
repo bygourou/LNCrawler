@@ -55,7 +55,7 @@ def _alias_target(novel, age_cutoff):
 
 
 class OrphanNovelsMixin:
-    def _phase_orphan_novels(self):
+    def _phase_orphan_novels(self) -> None:
         """Delete novels that have no source, with their user data (bookmarks, reviews, lists, comments).
 
         A novel without a source is not readable anywhere: the same rule as deleting a novel's last

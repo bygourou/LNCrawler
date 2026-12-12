@@ -25,7 +25,7 @@ from .helpers import bare_novel, make_novel, make_source
 
 
 class ProjectionInvariantTests(TestCase):
-    def test_total_views_projection_matches_summed_buckets(self):
+    def test_total_views_projection_matches_summed_buckets(self) -> None:
         novel = make_novel(title="Proj", slug="proj", novel_path="p")
         source = NovelFromSource.objects.create(
             novel=novel,
@@ -52,7 +52,7 @@ class ProjectionInvariantTests(TestCase):
         source.refresh_from_db()
         self.assertEqual(source.total_views, 4)
 
-    def test_bot_and_user_views_are_bucketed_apart(self):
+    def test_bot_and_user_views_are_bucketed_apart(self) -> None:
         novel = make_novel(title="Bots", slug="bots", novel_path="b")
         source = NovelFromSource.objects.create(
             novel=novel,
@@ -76,7 +76,7 @@ class ProjectionInvariantTests(TestCase):
 
 
 class ChapterViewBotSplitTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = make_novel("Views", "views", source_slug="site")
         self.source = self.novel.sources.get()
         Chapter.objects.create(
@@ -95,7 +95,7 @@ class ChapterViewBotSplitTests(TestCase):
             },
         )
 
-    def test_googlebot_chapter_read_is_recorded_as_bot(self):
+    def test_googlebot_chapter_read_is_recorded_as_bot(self) -> None:
         response = self.client.get(
             self.url,
             headers={
@@ -112,7 +112,7 @@ class ChapterViewBotSplitTests(TestCase):
             [(True, 1)],
         )
 
-    def test_browser_chapter_read_is_recorded_as_user(self):
+    def test_browser_chapter_read_is_recorded_as_user(self) -> None:
         response = self.client.get(
             self.url,
             headers={
@@ -131,13 +131,13 @@ class ChapterViewBotSplitTests(TestCase):
 
 
 class UserLanguagePreferenceTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="lang", email="lang@example.com", password="pw12345!"
         )
         self.client.force_login(self.user)
 
-    def test_defaults_and_round_trip(self):
+    def test_defaults_and_round_trip(self) -> None:
         response = self.client.get(reverse("user_profile"))
         self.assertEqual(response.data["preferred_ui_language"], "")
         self.assertEqual(response.data["preferred_languages"], [])
@@ -160,7 +160,7 @@ class UserLanguagePreferenceTests(TestCase):
         self.assertEqual(self.user.preferred_languages, ["fr", "en"])
         self.assertFalse(self.user.language_filter_enabled)
 
-    def test_invalid_language_rejected(self):
+    def test_invalid_language_rejected(self) -> None:
         response = self.client.patch(
             reverse("user_profile"),
             data=json.dumps({"preferred_languages": ["xx"]}),
@@ -175,7 +175,7 @@ class UserLanguagePreferenceTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_clearing_languages_is_allowed(self):
+    def test_clearing_languages_is_allowed(self) -> None:
         self.user.preferred_languages = ["fr"]
         self.user.save()
 
@@ -188,7 +188,7 @@ class UserLanguagePreferenceTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.preferred_languages, [])
 
-    def test_non_list_languages_rejected_not_500(self):
+    def test_non_list_languages_rejected_not_500(self) -> None:
         response = self.client.patch(
             reverse("user_profile"),
             data=json.dumps({"preferred_languages": 123}),
@@ -198,7 +198,7 @@ class UserLanguagePreferenceTests(TestCase):
 
 
 class RecommendationDedupTests(TestCase):
-    def test_recommendation_ids_are_unique(self):
+    def test_recommendation_ids_are_unique(self) -> None:
         user = get_user_model().objects.create_user(
             username="rec", email="rec@example.com", password="pw12345!"
         )
@@ -226,7 +226,7 @@ class HomeRecommendationTests(TestCase):
     """The home page's "recommended for you" strip is auth-only, seeded from
     the user's last read novels, and never suggests an already-read novel."""
 
-    def test_anonymous_response_has_empty_recommendations(self):
+    def test_anonymous_response_has_empty_recommendations(self) -> None:
         seed = make_novel("seed", "seed")
         NovelSimilarity.objects.create(
             from_novel=seed, to_novel=make_novel("other", "other"), similarity=0.9
@@ -235,13 +235,13 @@ class HomeRecommendationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["recommended_novels"], [])
 
-    def test_user_without_history_gets_no_recommendations(self):
+    def test_user_without_history_gets_no_recommendations(self) -> None:
         user = get_user_model().objects.create_user(username="reader", password="x")
         self.client.force_login(user)
         response = self.client.get(reverse("home_page"))
         self.assertEqual(response.data["recommended_novels"], [])
 
-    def test_recommendations_exclude_every_novel_read(self):
+    def test_recommendations_exclude_every_novel_read(self) -> None:
         user = get_user_model().objects.create_user(username="reader", password="x")
         seed = make_novel("seed", "seed")
         already = make_novel("already", "already")
@@ -266,7 +266,7 @@ class HomeRecommendationTests(TestCase):
         self.assertNotIn(str(already.id), ids)
         self.assertEqual(len(ids), len(set(ids)))
 
-    def test_recommendations_exclude_older_reads_beyond_seed_window(self):
+    def test_recommendations_exclude_older_reads_beyond_seed_window(self) -> None:
         # Exclude EVERY novel already read, not only the five
         # seeds. Build six reads so "older" falls outside the last-five seed
         # window, make it the strongest similarity target, and prove it is
@@ -296,7 +296,7 @@ class HomeRecommendationTests(TestCase):
         self.assertIn(str(candidate.id), ids)
         self.assertNotIn(str(older.id), ids)
 
-    def test_recommendations_exclude_dmca_novels(self):
+    def test_recommendations_exclude_dmca_novels(self) -> None:
         user = get_user_model().objects.create_user(username="reader", password="x")
         seed = make_novel("seed", "seed")
         ReadingHistory.objects.create(user=user, novel=seed, source=make_source(seed))
@@ -312,7 +312,7 @@ class HomeRecommendationTests(TestCase):
         ids = [n["id"] for n in response.data["recommended_novels"]]
         self.assertNotIn(str(removed.id), ids)
 
-    def test_recommendations_respect_language_filter(self):
+    def test_recommendations_respect_language_filter(self) -> None:
         user = get_user_model().objects.create_user(username="reader", password="x")
         seed = make_novel("seed", "seed")
         ReadingHistory.objects.create(user=user, novel=seed, source=make_source(seed))
@@ -329,7 +329,7 @@ class HomeRecommendationTests(TestCase):
         self.assertIn(str(fr.id), ids)
         self.assertNotIn(str(ja.id), ids)
 
-    def test_recommendation_serialization_has_no_n_plus_one(self):
+    def test_recommendation_serialization_has_no_n_plus_one(self) -> None:
         # Serializing N recommendations must use the same number of queries as
         # one (prefetched, no per-novel N+1). Every novel is pre-created, so the
         # popular top-up has nothing left to add and the only thing that
@@ -378,12 +378,12 @@ class HomeRecommendationTests(TestCase):
 class RecommendationScoringTests(TestCase):
     """Weighted seed scoring, zero-similarity rows, library seeds and filters."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="scorer", email="scorer@example.com", password="pw12345!"
         )
 
-    def test_weighted_similarity_outranks_seed_vote_count(self):
+    def test_weighted_similarity_outranks_seed_vote_count(self) -> None:
         from ..views.users_views import get_novel_recommendations
 
         seed_a = make_novel("seed-a", "seed-a")
@@ -402,7 +402,7 @@ class RecommendationScoringTests(TestCase):
         )
         self.assertEqual([novel.id for novel in recommendations], [strong.id, weak.id])
 
-    def test_zero_similarity_rows_are_not_recommended(self):
+    def test_zero_similarity_rows_are_not_recommended(self) -> None:
         from ..views.users_views import get_novel_recommendations
 
         seed_a = make_novel("seed-a", "seed-a")
@@ -424,7 +424,7 @@ class RecommendationScoringTests(TestCase):
         )
         self.assertEqual([novel.id for novel in recommendations], [real.id])
 
-    def test_library_seeds_are_most_recently_read_and_capped(self):
+    def test_library_seeds_are_most_recently_read_and_capped(self) -> None:
         from ..views import users_views
 
         recent = make_novel("recent", "recent")
@@ -464,7 +464,7 @@ class RecommendationScoringTests(TestCase):
         ids = [item["id"] for item in response.data["recommendations"]]
         self.assertEqual(ids[:2], [str(recent_neighbour.id), str(mid_neighbour.id)])
 
-    def test_library_languages_filter_excludes_other_language_neighbours(self):
+    def test_library_languages_filter_excludes_other_language_neighbours(self) -> None:
         seed = make_novel("seed", "seed")
         NovelBookmark.objects.create(user=self.user, novel=seed)
         french = bare_novel("french-neighbour")
@@ -485,7 +485,7 @@ class RecommendationScoringTests(TestCase):
         self.assertIn(str(english.id), ids)
         self.assertNotIn(str(french.id), ids)
 
-    def test_detail_similar_novels_exclude_dmca_neighbours(self):
+    def test_detail_similar_novels_exclude_dmca_neighbours(self) -> None:
         seed = make_novel("detail-seed", "detail-seed")
         make_source(seed)
         removed = make_novel("removed", "removed")

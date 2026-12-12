@@ -25,7 +25,7 @@ def _current_source_path(source_pk):
 class Command(BaseCommand):
     help = "Compresses novels with less than 10 views in the last 7 days to save disk space"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--min-views",
             type=int,
@@ -56,7 +56,7 @@ class Command(BaseCommand):
             help="Stop after compressing this many sources (0 = no limit)",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         min_views = options["min_views"]
         dry_run = options["dry_run"]
         nice_level = options["nice"]

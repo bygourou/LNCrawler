@@ -32,7 +32,7 @@ class Volume(models.Model):
     class Meta:
         unique_together = ("novel_from_source", "volume_id")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.title} - {self.novel_from_source.title}"
 
 
@@ -123,7 +123,7 @@ class Chapter(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.title} - {self.novel_from_source.title}"
 
     @property
@@ -167,5 +167,5 @@ class ChapterFingerprint(models.Model):
     fingerprint = models.BigIntegerField()
     norm_length = models.IntegerField()
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"fingerprint of chapter {self.chapter_id}"

@@ -15,7 +15,7 @@ class WattpadCrawler(Crawler):
         "https://my.w.tt/",
     ]
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.home_url = "https://www.wattpad.com/"
 
     def search_novel(self, query):
@@ -87,7 +87,7 @@ class WattpadCrawler(Crawler):
             )
         )
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         search_id = re.compile(r"(\d+)")
         id_no = search_id.search(self.novel_url)
         response = self.get_response(f"{self.home_url}api/v3/stories/{id_no.group()}")

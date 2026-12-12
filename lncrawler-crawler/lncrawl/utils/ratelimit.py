@@ -8,7 +8,7 @@ class RateLimiter:
     Used by TaskManager when a source calls `init_executor(ratelimit=...)`.
     """
 
-    def __init__(self, ratelimit: float):
+    def __init__(self, ratelimit: float) -> None:
         if ratelimit <= 0:
             raise ValueError("ratelimit should be a non-zero positive number")
         self.period = 1 / ratelimit
@@ -26,7 +26,7 @@ class RateLimiter:
         if delay > 0:
             time.sleep(delay)
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         self._closed = True
 
     def wrap(self, fn):

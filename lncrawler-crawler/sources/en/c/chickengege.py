@@ -61,7 +61,7 @@ class ChickenGegeCrawler(Crawler):
             results.append(SearchResult(title=title, url=url))
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title_tag = soup.select_one("h1.entry-title")

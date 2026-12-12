@@ -35,7 +35,7 @@ class StaleNovel(Exception):
     the novel takes the source row with it.)
     """
 
-    def __init__(self, message, *, gone=False, side=None):
+    def __init__(self, message, *, gone=False, side=None) -> None:
         super().__init__(message)
         self.gone = gone
         self.side = side
@@ -163,6 +163,6 @@ class DeletionMixin:
         self._maybe_sleep()
         return True
 
-    def _maybe_sleep(self):
+    def _maybe_sleep(self) -> None:
         if self.apply and self.sleep > 0:
             time.sleep(self.sleep)

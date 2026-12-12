@@ -16,7 +16,7 @@ from .helpers import make_novel, make_source
 
 
 class CommentThreadTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.client = APIClient()
         self.novel = make_novel("Comments", "comments")
         self.source = make_source(self.novel)
@@ -82,14 +82,14 @@ class CommentThreadTests(TestCase):
         )
         return self.client.get(url)
 
-    def test_chapter_comments_returns_a_plain_list(self):
+    def test_chapter_comments_returns_a_plain_list(self) -> None:
         comment = self.chapter_comment("Hello")
         response = self.get_chapter_comments()
         self.assertEqual(response.status_code, 200)
         self.assertIsInstance(response.data, list)
         self.assertEqual([item["id"] for item in response.data], [str(comment.id)])
 
-    def test_all_roots_are_returned_in_one_response(self):
+    def test_all_roots_are_returned_in_one_response(self) -> None:
         roots = [self.chapter_comment(f"Root {index}") for index in range(25)]
         response = self.get_chapter_comments()
         self.assertEqual(response.status_code, 200)
@@ -98,7 +98,7 @@ class CommentThreadTests(TestCase):
             {item["id"] for item in response.data}, {str(root.id) for root in roots}
         )
 
-    def test_oldest_root_keeps_its_reply_chain_among_many_roots(self):
+    def test_oldest_root_keeps_its_reply_chain_among_many_roots(self) -> None:
         # The oldest of 25 roots sits behind 24 newer ones and still returns its
         # three-level reply chain in the same response.
         old_root = self.chapter_comment("Old root")
@@ -117,14 +117,14 @@ class CommentThreadTests(TestCase):
         self.assertEqual(reply["replies"][0]["replies"][0]["id"], str(level_3.id))
         self.assertEqual(reply["replies"][0]["replies"][0]["replies"], [])
 
-    def test_replies_are_not_listed_as_roots(self):
+    def test_replies_are_not_listed_as_roots(self) -> None:
         root = self.chapter_comment("Root")
         self.chapter_comment("Reply", parent=root)
         response = self.get_chapter_comments()
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["id"], str(root.id))
 
-    def test_roots_are_ranked_by_score_then_newest(self):
+    def test_roots_are_ranked_by_score_then_newest(self) -> None:
         # Created oldest first: score 5, then 9, then 5 again (newest).
         first = self.chapter_comment("first", upvotes=5, downvotes=0)
         second = self.chapter_comment("second", upvotes=9, downvotes=0)
@@ -135,7 +135,7 @@ class CommentThreadTests(TestCase):
             [c["id"] for c in results], [str(second.id), str(third.id), str(first.id)]
         )
 
-    def test_replies_are_nested_under_their_root(self):
+    def test_replies_are_nested_under_their_root(self) -> None:
         root = self.chapter_comment("Root")
         reply = self.chapter_comment("Reply", parent=root)
         nested = self.chapter_comment("Nested", parent=reply)
@@ -147,7 +147,7 @@ class CommentThreadTests(TestCase):
         self.assertEqual(results[0]["replies"][0]["id"], str(reply.id))
         self.assertEqual(results[0]["replies"][0]["replies"][0]["id"], str(nested.id))
 
-    def test_thread_query_count_does_not_grow_with_roots(self):
+    def test_thread_query_count_does_not_grow_with_roots(self) -> None:
         # Each root carries a three-level reply chain. The reply levels are loaded
         # one query per level, so the count must not depend on the number of roots.
         def count_queries():
@@ -166,7 +166,7 @@ class CommentThreadTests(TestCase):
 
         self.assertEqual(with_twenty_roots, with_five_roots)
 
-    def test_reply_to_chapter_comment_is_created_with_chapter_labels(self):
+    def test_reply_to_chapter_comment_is_created_with_chapter_labels(self) -> None:
         root = self.chapter_comment("Root")
         url = reverse(
             "add_chapter_comment",
@@ -187,7 +187,7 @@ class CommentThreadTests(TestCase):
         self.assertEqual(response.data["chapter_display_title"], "Chapter 1")
         self.assertEqual(Comment.objects.get(pk=response.data["id"]).parent_id, root.id)
 
-    def test_reply_on_chapter_route_to_another_chapter_is_not_found(self):
+    def test_reply_on_chapter_route_to_another_chapter_is_not_found(self) -> None:
         other_chapter = self.add_chapter(self.source, 2)
         root = self.chapter_comment("On chapter two", chapter=other_chapter)
         url = reverse(
@@ -206,7 +206,7 @@ class CommentThreadTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Comment.objects.filter(message="Reply").exists())
 
-    def test_chapter_content_counts_replies_and_other_sources(self):
+    def test_chapter_content_counts_replies_and_other_sources(self) -> None:
         other_source = self.add_source(self.novel, "other")
         other_chapter = self.add_chapter(other_source, 1)
 
@@ -230,17 +230,17 @@ class CommentThreadTests(TestCase):
         self.assertEqual(data["top_comment"]["vote_score"], 8)
         self.assertEqual(data["top_comment"]["author_name"], "reader")
 
-    def test_top_comment_message_is_truncated(self):
+    def test_top_comment_message_is_truncated(self) -> None:
         self.chapter_comment("x" * 200)
         data = self.get_chapter_content().data
         self.assertEqual(len(data["top_comment"]["message"]), 160)
 
-    def test_chapter_content_without_comments(self):
+    def test_chapter_content_without_comments(self) -> None:
         data = self.get_chapter_content().data
         self.assertEqual(data["comment_count"], 0)
         self.assertIsNone(data["top_comment"])
 
-    def test_novel_comments_returns_a_plain_list(self):
+    def test_novel_comments_returns_a_plain_list(self) -> None:
         novel_comment = Comment.objects.create(
             novel=self.novel, author_name="reader", message="On the novel"
         )
@@ -254,7 +254,7 @@ class CommentThreadTests(TestCase):
 
 
 class CommentWriteTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.client = APIClient()
         self.novel = make_novel("Writes", "writes")
         self.owner = get_user_model().objects.create_user(
@@ -270,7 +270,7 @@ class CommentWriteTests(TestCase):
             novel=novel or self.novel, author_name="reader", message=message, **kwargs
         )
 
-    def test_add_comment_creates_a_novel_comment(self):
+    def test_add_comment_creates_a_novel_comment(self) -> None:
         response = self.client.post(
             self.add_url,
             {"message": "  Hello  ", "author_name": "Guest"},
@@ -281,14 +281,14 @@ class CommentWriteTests(TestCase):
         self.assertEqual(response.data["type"], "novel")
         self.assertEqual(Novel.objects.get(pk=self.novel.pk).comment_count, 1)
 
-    def test_add_comment_rejects_a_blank_message(self):
+    def test_add_comment_rejects_a_blank_message(self) -> None:
         response = self.client.post(
             self.add_url, {"message": "   ", "author_name": "Guest"}, format="json"
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Comment.objects.exists())
 
-    def test_add_comment_rejects_a_message_that_is_too_long(self):
+    def test_add_comment_rejects_a_message_that_is_too_long(self) -> None:
         response = self.client.post(
             self.add_url,
             {"message": "x" * (MAX_MESSAGE_LENGTH + 1), "author_name": "Guest"},
@@ -297,12 +297,12 @@ class CommentWriteTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Comment.objects.exists())
 
-    def test_guest_comment_needs_an_author_name(self):
+    def test_guest_comment_needs_an_author_name(self) -> None:
         response = self.client.post(self.add_url, {"message": "Hello"}, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertIn("Author name", response.data["error"])
 
-    def test_reply_with_a_malformed_parent_id_is_bad_request(self):
+    def test_reply_with_a_malformed_parent_id_is_bad_request(self) -> None:
         response = self.client.post(
             self.add_url,
             {"message": "Hello", "author_name": "Guest", "parent_id": "not-a-uuid"},
@@ -311,7 +311,7 @@ class CommentWriteTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Comment.objects.exists())
 
-    def test_reply_keeps_the_parent_on_the_same_novel(self):
+    def test_reply_keeps_the_parent_on_the_same_novel(self) -> None:
         root = self.make_comment("Root")
         response = self.client.post(
             self.add_url,
@@ -321,7 +321,7 @@ class CommentWriteTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(Comment.objects.get(pk=response.data["id"]).parent_id, root.id)
 
-    def test_reply_to_a_comment_of_another_novel_is_not_found(self):
+    def test_reply_to_a_comment_of_another_novel_is_not_found(self) -> None:
         other = make_novel("Elsewhere", "elsewhere")
         foreign = self.make_comment("Over there", novel=other)
         response = self.client.post(
@@ -332,7 +332,7 @@ class CommentWriteTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Comment.objects.filter(message="Hello").exists())
 
-    def test_spoiler_string_false_is_not_a_spoiler(self):
+    def test_spoiler_string_false_is_not_a_spoiler(self) -> None:
         response = self.client.post(
             self.add_url,
             {"message": "Hello", "author_name": "Guest", "contains_spoiler": "false"},
@@ -345,14 +345,14 @@ class CommentWriteTests(TestCase):
     def vote_url(self, comment):
         return reverse("vote_comment", kwargs={"comment_id": comment.id})
 
-    def test_vote_rejects_an_unknown_vote_type(self):
+    def test_vote_rejects_an_unknown_vote_type(self) -> None:
         comment = self.make_comment()
         response = self.client.post(
             self.vote_url(comment), {"vote_type": "sideways"}, format="json"
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_switching_a_vote_moves_the_counts(self):
+    def test_switching_a_vote_moves_the_counts(self) -> None:
         comment = self.make_comment()
 
         up = self.client.post(
@@ -378,14 +378,14 @@ class CommentWriteTests(TestCase):
             novel=self.novel, user=self.owner, author_name="owner", message="Original"
         )
 
-    def test_edit_requires_login(self):
+    def test_edit_requires_login(self) -> None:
         comment = self.owned_comment()
         response = self.client.put(
             self.edit_url(comment), {"message": "Changed"}, format="json"
         )
         self.assertEqual(response.status_code, 401)
 
-    def test_edit_is_forbidden_to_other_users(self):
+    def test_edit_is_forbidden_to_other_users(self) -> None:
         comment = self.owned_comment()
         self.client.force_login(self.other)
         response = self.client.put(
@@ -393,7 +393,7 @@ class CommentWriteTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_edit_rejects_a_blank_message(self):
+    def test_edit_rejects_a_blank_message(self) -> None:
         comment = self.owned_comment()
         self.client.force_login(self.owner)
         response = self.client.put(
@@ -404,7 +404,7 @@ class CommentWriteTests(TestCase):
         self.assertEqual(comment.message, "Original")
         self.assertFalse(comment.edited)
 
-    def test_edit_updates_the_message_and_marks_it_edited(self):
+    def test_edit_updates_the_message_and_marks_it_edited(self) -> None:
         comment = self.owned_comment()
         self.client.force_login(self.owner)
         response = self.client.put(
@@ -419,7 +419,7 @@ class CommentWriteTests(TestCase):
         self.assertTrue(comment.edited)
         self.assertTrue(comment.contains_spoiler)
 
-    def test_edit_response_leaves_out_the_replies(self):
+    def test_edit_response_leaves_out_the_replies(self) -> None:
         comment = self.owned_comment()
         Comment.objects.create(
             novel=self.novel, parent=comment, author_name="reader", message="Reply"
@@ -433,7 +433,7 @@ class CommentWriteTests(TestCase):
 
 
 class ProfileCommentsTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.client = APIClient()
         self.novel = make_novel("Profiled", "profiled")
         self.source = make_source(self.novel)
@@ -481,7 +481,7 @@ class ProfileCommentsTests(TestCase):
         url = reverse("profile_user_comments", kwargs={"username": "commenter"})
         return self.client.get(url, {"page_size": 100})
 
-    def test_profile_comments_keep_nesting_votes_and_targets(self):
+    def test_profile_comments_keep_nesting_votes_and_targets(self) -> None:
         novel_root, novel_replies = self.add_chain("Novel chain")
         chapter_root, chapter_replies = self.add_chain("Chapter chain", on_chapter=True)
 
@@ -530,7 +530,7 @@ class ProfileCommentsTests(TestCase):
         self.assertEqual(auth_item["replies"][0]["target_title"], "Viewer's Title")
         self.assertEqual(auth_item["replies"][0]["user_vote"], "down")
 
-    def test_profile_comments_query_count_does_not_grow_with_comments(self):
+    def test_profile_comments_query_count_does_not_grow_with_comments(self) -> None:
         # Each chain is a root with a three-level reply chain, on a novel or a
         # chapter, every comment carrying a vote. The replies and the votes
         # must be resolved in bulk, so the count must not depend on how many
@@ -577,7 +577,7 @@ class ProfileCommentsTests(TestCase):
         novel_root = next(item for item in results if item["message"] == "Small 1 root")
         self.assertEqual(novel_root["replies"][0]["target_title"], "Viewer's Title")
 
-    def test_profile_comments_pagination_envelope(self):
+    def test_profile_comments_pagination_envelope(self) -> None:
         comments = [
             Comment.objects.create(
                 user=self.owner,

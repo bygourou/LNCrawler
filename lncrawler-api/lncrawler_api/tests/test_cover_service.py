@@ -27,7 +27,7 @@ class CoverServiceTests(MergeTestCase):
         source.save(update_fields=["cover_file", "cover_url"])
         return source
 
-    def test_cover_min_hash_matches_backfill(self):
+    def test_cover_min_hash_matches_backfill(self) -> None:
         # Import-time and backfill hashing must agree, so both hash the saved
         # cover.min.webp rather than the full-size source.
         source = self._make_covered_source()
@@ -38,7 +38,7 @@ class CoverServiceTests(MergeTestCase):
             dhash_file(os.path.join(self.tmp, source.cover_min_path)),
         )
 
-    def test_get_cover_image_returns_local_cover_without_url(self):
+    def test_get_cover_image_returns_local_cover_without_url(self) -> None:
         # A valid local cover with an empty cover_url must still be used; the
         # overview only needs cover_path.
         source = self._make_covered_source()

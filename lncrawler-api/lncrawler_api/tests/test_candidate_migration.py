@@ -22,24 +22,24 @@ def signature(*pks):
 
 
 class CandidateDataMigrationTests(TransactionTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         executor = MigrationExecutor(connection)
         executor.migrate(MIGRATE_FROM)
         self.old = executor.loader.project_state(MIGRATE_FROM).apps
         self.addCleanup(self._migrate_to_leaf)
 
     @staticmethod
-    def _migrate_to_leaf():
+    def _migrate_to_leaf() -> None:
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
 
-    def _set_created_at(self, model_name, pk, when):
+    def _set_created_at(self, model_name, pk, when) -> None:
         # auto_now_add fields cannot be set on create, so the test sets them afterwards.
         self.old.get_model("lncrawler_api", model_name).objects.filter(pk=pk).update(
             created_at=when
         )
 
-    def _create_old_rows(self):
+    def _create_old_rows(self) -> None:
         Novel = self.old.get_model("lncrawler_api", "Novel")
         MergeCandidate = self.old.get_model("lncrawler_api", "MergeCandidate")
         Author = self.old.get_model("lncrawler_api", "Author")
@@ -292,7 +292,7 @@ class CandidateDataMigrationTests(TransactionTestCase):
             **{f"n{i}": novel for i, novel in enumerate(novels, 1)},
         }
 
-    def test_old_rows_are_copied_with_the_mapping_and_fallbacks(self):
+    def test_old_rows_are_copied_with_the_mapping_and_fallbacks(self) -> None:
         self._create_old_rows()
         r = self.rows
         self._migrate_to_leaf()
@@ -425,7 +425,7 @@ class CandidateDataMigrationTests(TransactionTestCase):
 
         self.assertFalse(LLMCall.objects.filter(raw_response="pending-raw").exists())
 
-    def test_rerunning_the_copy_adds_nothing(self):
+    def test_rerunning_the_copy_adds_nothing(self) -> None:
         self._create_old_rows()
         # Stop at 0097: 0098 drops the old tables the copy reads from.
         executor = MigrationExecutor(connection)

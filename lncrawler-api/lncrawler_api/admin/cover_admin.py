@@ -36,7 +36,7 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
     )
     change_list_template = "admin/lncrawler_api/placeholdercover/change_list.html"
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request) -> bool:
         return False
 
     def changelist_view(self, request, extra_context=None):

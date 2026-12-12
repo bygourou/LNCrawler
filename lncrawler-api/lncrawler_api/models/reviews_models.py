@@ -39,7 +39,7 @@ class Review(models.Model):
         """
         return self.reactions.count()
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Review by {self.user.username} for {self.novel}"
 
 
@@ -90,6 +90,6 @@ class ReviewReaction(models.Model):
         ]
         ordering = ["-created_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         reactor = self.user.username if self.user else f"Anonymous ({self.ip_address})"
         return f"{self.get_reaction_display()} by {reactor} on review {self.review.id}"

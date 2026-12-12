@@ -25,7 +25,7 @@ class AuthorImportError(Exception):
     """Authors could not be linked after ``AUTHOR_IMPORT_ATTEMPTS`` attempts."""
 
 
-def _set_source_authors(novel_from_source, names):
+def _set_source_authors(novel_from_source, names) -> None:
     """Replace ``novel_from_source``'s authors with the authors named ``names``.
 
     Same scheme as ``_set_source_tags``: each attempt resolves the names (following

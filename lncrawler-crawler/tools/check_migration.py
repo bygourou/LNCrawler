@@ -183,7 +183,7 @@ def check_novel(cls, source, url, tree, n_chapters):
     }
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("source")
     ap.add_argument("--novel", action="append", default=[])

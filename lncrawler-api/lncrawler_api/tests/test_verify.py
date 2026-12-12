@@ -188,7 +188,7 @@ def v2_meta(chapters=3, **overrides):
 class VerifyFixtureTests(SimpleTestCase):
     """A record and its bodies on disk, and the scorecard of verifying that folder."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         # The library layout: <root>/<novel>/<source>/meta.json.
@@ -231,7 +231,7 @@ class VerifyFixtureTests(SimpleTestCase):
 
 
 class ScorecardShapeTests(VerifyFixtureTests):
-    def test_a_healthy_record_passes_every_check_it_can_answer(self):
+    def test_a_healthy_record_passes_every_check_it_can_answer(self) -> None:
         scorecard = self.write(record())
         self.assertEqual(
             scorecard.failures, [], [item.detail for item in scorecard.failures]
@@ -266,12 +266,12 @@ class ScorecardShapeTests(VerifyFixtureTests):
         self.assertEqual(scorecard.bodies_read, 3)
         self.assertEqual(scorecard.language, "en")
 
-    def test_every_check_is_reported_in_the_specs_order(self):
+    def test_every_check_is_reported_in_the_specs_order(self) -> None:
         scorecard = self.write(record())
         self.assertEqual([item.name for item in scorecard.checks], list(CHECK_NAMES))
         self.assertTrue(all(item.detail for item in scorecard.checks))
 
-    def test_the_json_scorecard_carries_the_same_lines(self):
+    def test_the_json_scorecard_carries_the_same_lines(self) -> None:
         scorecard = self.write(record())
         payload = scorecard.to_json()
         self.assertEqual(payload["source"], "example.test")
@@ -292,7 +292,7 @@ class ScorecardShapeTests(VerifyFixtureTests):
         self.assertIn("chapters", payload["mtl_flags"])
         self.assertEqual(json.loads(json.dumps(payload)), payload)
 
-    def test_the_text_scorecard_has_one_line_per_check_plus_the_verdict(self):
+    def test_the_text_scorecard_has_one_line_per_check_plus_the_verdict(self) -> None:
         scorecard = self.write(record())
         lines = scorecard.to_text().splitlines()
         self.assertEqual(len(lines), len(CHECK_NAMES) + 2)
@@ -303,7 +303,7 @@ class ScorecardShapeTests(VerifyFixtureTests):
         self.assertTrue(lines[2].startswith("PASS  title"))
         self.assertIn("0 gate failures, 0 notes, 4 n/a — PASS", lines[-1])
 
-    def test_a_failing_check_turns_the_verdict_into_fail(self):
+    def test_a_failing_check_turns_the_verdict_into_fail(self) -> None:
         # A gate check (here: a short body) fails the run; an informational one does not.
         scorecard = self.write(
             record(), bodies={1: "Only two", 2: BODIES[1], 3: BODIES[2]}
@@ -313,7 +313,7 @@ class ScorecardShapeTests(VerifyFixtureTests):
         self.assertTrue(scorecard.to_text().splitlines()[-1].endswith("— FAIL"))
         self.assertIn("1 gate failure, 0 notes", scorecard.to_text().splitlines()[-1])
 
-    def test_a_body_file_named_by_the_record_is_read(self):
+    def test_a_body_file_named_by_the_record_is_read(self) -> None:
         chapters = [
             chapter(1, body_file="json/deadbeef00000001.json"),
             chapter(2, body_file="json/deadbeef00000002.json"),
@@ -330,7 +330,7 @@ class ScorecardShapeTests(VerifyFixtureTests):
         self.assertEqual(scorecard.bodies_read, 3)
         self.assertEqual(self.check(scorecard, "short_chapters").verdict, PASS)
 
-    def test_a_v2_meta_json_is_refused_cleanly(self):
+    def test_a_v2_meta_json_is_refused_cleanly(self) -> None:
         # Offline records are v3-only, so a v2 file fails the `record`
         # check with the clear refusal and every other check is n/a — no body is read.
         scorecard = self.write(v2_meta())
@@ -347,7 +347,7 @@ class ScorecardShapeTests(VerifyFixtureTests):
         self.assertFalse(scorecard.passes)
         self.assertEqual([item.name for item in scorecard.failures], ["record"])
 
-    def test_a_v3_record_with_empty_fields_reports_info_not_na(self):
+    def test_a_v3_record_with_empty_fields_reports_info_not_na(self) -> None:
         # A v3 record that happens to carry nothing (no genres, no groups, no volume
         # cover, no site number) reports `info`: emptiness is measured, not `n/a`.
         # The `n/a` side of that boundary is live-only now (an adapter-produced
@@ -368,7 +368,7 @@ class ScorecardShapeTests(VerifyFixtureTests):
 class BrokenRecordTests(VerifyFixtureTests):
     """One broken record per check family: the matching check must be the one that fails."""
 
-    def test_a_record_that_does_not_validate_fails_only_the_record_check(self):
+    def test_a_record_that_does_not_validate_fails_only_the_record_check(self) -> None:
         payload = record()
         payload["novel"]["novel_title"] = "a v2 spelling"
         scorecard = self.write(payload)
@@ -379,20 +379,20 @@ class BrokenRecordTests(VerifyFixtureTests):
             all(item.verdict == NA for item in others), self.verdicts(scorecard)
         )
 
-    def test_a_record_version_we_do_not_read_fails_the_record_check(self):
+    def test_a_record_version_we_do_not_read_fails_the_record_check(self) -> None:
         scorecard = self.write(record(record_version=2))
         self.assertEqual(self.check(scorecard, "record").verdict, FAIL)
         self.assertIn("record_version", self.check(scorecard, "record").detail)
         self.assertEqual(self.check(scorecard, "volumes").verdict, NA)
 
-    def test_no_json_at_all_is_a_record_failure(self):
+    def test_no_json_at_all_is_a_record_failure(self) -> None:
         path = self.folder / "meta.json"
         path.write_text("{not json", encoding="utf-8")
         scorecard = verify_offline(str(path))
         self.assertEqual(self.check(scorecard, "record").verdict, FAIL)
         self.assertIn("not JSON", self.check(scorecard, "record").detail)
 
-    def test_a_reduced_table_of_contents_reports_volumes_as_info(self):
+    def test_a_reduced_table_of_contents_reports_volumes_as_info(self) -> None:
         scorecard = self.write(record(volumes=[]))
         self.assertEqual(self.check(scorecard, "volumes").verdict, INFO)
         self.assertEqual(self.check(scorecard, "volumes").threshold, FAIL)
@@ -402,7 +402,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "order").threshold, PASS)
         self.assertTrue(scorecard.passes, [item.detail for item in scorecard.failures])
 
-    def test_no_genres_or_groups_reports_those_two_checks_as_info(self):
+    def test_no_genres_or_groups_reports_those_two_checks_as_info(self) -> None:
         payload = record()
         payload["novel"]["genres"] = []
         payload["novel"]["groups"] = []
@@ -413,7 +413,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "volumes").verdict, INFO)
         self.assertEqual(self.check(scorecard, "volumes").threshold, PASS)
 
-    def test_no_volume_cover_reports_volume_covers_as_info_only(self):
+    def test_no_volume_cover_reports_volume_covers_as_info_only(self) -> None:
         volume = {"id": 1, "number": "1", "title": "Volume 1"}
         scorecard = self.write(record(volumes=[volume]))
         self.assertEqual(self.check(scorecard, "volume_covers").verdict, INFO)
@@ -421,7 +421,9 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "volumes").verdict, INFO)
         self.assertEqual(self.check(scorecard, "volumes").threshold, PASS)
 
-    def test_numbers_the_parser_guessed_report_chapter_numbers_as_info_only(self):
+    def test_numbers_the_parser_guessed_report_chapter_numbers_as_info_only(
+        self,
+    ) -> None:
         chapters = [chapter(index, number_source="parsed") for index in (1, 2, 3)]
         scorecard = self.write(record(chapters=chapters))
         self.assertEqual(self.check(scorecard, "chapter_numbers").verdict, INFO)
@@ -430,7 +432,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "number_parse").verdict, INFO)
         self.assertEqual(self.check(scorecard, "number_parse").threshold, PASS)
 
-    def test_a_numbering_gap_reports_gaps_as_info(self):
+    def test_a_numbering_gap_reports_gaps_as_info(self) -> None:
         chapters = [chapter(index) for index in (1, 2, 3, 4, 9)]
         scorecard = self.write(record(chapters=chapters))
         gaps = self.check(scorecard, "gaps")
@@ -440,7 +442,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "order").verdict, INFO)
         self.assertEqual(self.check(scorecard, "order").threshold, PASS)
 
-    def test_a_regressed_number_reports_order_as_info(self):
+    def test_a_regressed_number_reports_order_as_info(self) -> None:
         # A chapter reposted under a number already used: the last one drops below the run's
         # top. `gaps` drops the restart, so only `order` has something to say.
         chapters = [chapter(index) for index in (1, 2, 3, 4, 2)]
@@ -455,7 +457,7 @@ class BrokenRecordTests(VerifyFixtureTests):
 
     def test_titles_without_a_number_report_number_parse_as_info_and_empty_the_counting_checks(
         self,
-    ):
+    ) -> None:
         chapters = [
             chapter(
                 index,
@@ -475,7 +477,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "order").verdict, NA)
         self.assertEqual(self.check(scorecard, "gaps").verdict, NA)
 
-    def test_a_duplicated_body_fails_duplicate_bodies(self):
+    def test_a_duplicated_body_fails_duplicate_bodies(self) -> None:
         scorecard = self.write(
             record(), bodies={1: BODIES[0], 2: BODIES[0], 3: BODIES[1]}
         )
@@ -488,7 +490,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertIn("1 of 3 fingerprinted bodies", duplicates.detail)
         self.assertEqual(self.check(scorecard, "footer_line").verdict, PASS)
 
-    def test_a_leaked_footer_line_fails_footer_line(self):
+    def test_a_leaked_footer_line_fails_footer_line(self) -> None:
         # A shared footer also pulls the fingerprints together (measured: passage 0 and 1
         # drop from hamming 5 to 3 with the footer appended), so this fixture uses the short
         # German bodies and declares German: no pair is fingerprinted, and the footer check is
@@ -506,7 +508,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertFalse(scorecard.passes)
         self.assertEqual([item.name for item in scorecard.failures], ["footer_line"])
 
-    def test_a_short_chapter_fails_short_chapters(self):
+    def test_a_short_chapter_fails_short_chapters(self) -> None:
         bodies = {1: BODIES[0], 2: "Only two", 3: BODIES[2]}
         scorecard = self.write(record(), bodies=bodies)
         short = self.check(scorecard, "short_chapters")
@@ -515,7 +517,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertIn("2 words", short.detail)
         self.assertEqual(self.check(scorecard, "footer_line").verdict, PASS)
 
-    def test_a_body_in_another_language_fails_the_language_check(self):
+    def test_a_body_in_another_language_fails_the_language_check(self) -> None:
         bodies = {index: GERMAN[index - 1] for index in (1, 2, 3)}
         scorecard = self.write(record(), bodies=bodies)
         language = self.check(scorecard, "language")
@@ -523,7 +525,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertFalse(scorecard.passes)
         self.assertIn("0/3 samples read en", language.detail)
 
-    def test_a_locked_chapter_with_a_body_reports_locked_as_info(self):
+    def test_a_locked_chapter_with_a_body_reports_locked_as_info(self) -> None:
         chapters = [chapter(1), chapter(2, locked=True), chapter(3)]
         scorecard = self.write(record(chapters=chapters))
         locked = self.check(scorecard, "locked")
@@ -531,7 +533,7 @@ class BrokenRecordTests(VerifyFixtureTests):
         self.assertEqual(locked.threshold, FAIL)
         self.assertIn("1 locked chapter(s), 1 with a body", locked.detail)
 
-    def test_a_locked_chapter_without_a_body_meets_the_locked_threshold(self):
+    def test_a_locked_chapter_without_a_body_meets_the_locked_threshold(self) -> None:
         chapters = [chapter(1), chapter(2, locked=True), chapter(3)]
         scorecard = self.write(
             record(chapters=chapters), bodies={1: BODIES[0], 2: None, 3: BODIES[2]}
@@ -542,7 +544,7 @@ class BrokenRecordTests(VerifyFixtureTests):
             "1 locked chapter(s), 0 with a body", self.check(scorecard, "locked").detail
         )
 
-    def test_no_main_chapter_makes_the_main_chapter_checks_not_applicable(self):
+    def test_no_main_chapter_makes_the_main_chapter_checks_not_applicable(self) -> None:
         chapters = [chapter(index, kind="side") for index in (1, 2, 3)]
         scorecard = self.write(record(chapters=chapters))
         for name in ("chapter_numbers", "order", "number_parse", "short_chapters"):
@@ -560,7 +562,7 @@ class BrokenRecordTests(VerifyFixtureTests):
 
     def test_a_record_with_no_chapter_at_all_reports_every_check_as_not_applicable(
         self,
-    ):
+    ) -> None:
         scorecard = self.write(record(chapters=[]))
         for name in (
             "chapter_numbers",
@@ -587,7 +589,7 @@ class BrokenRecordTests(VerifyFixtureTests):
 class BodyHonestyTests(VerifyFixtureTests):
     """The body checks measure the bodies read — not the record's claims about them."""
 
-    def test_a_record_word_count_cannot_hide_a_short_body(self):
+    def test_a_record_word_count_cannot_hide_a_short_body(self) -> None:
         # Bodies are 2 words, the record claims 1000: measured from the text, it fails.
         chapters = [chapter(i, word_count=1000) for i in (1, 2, 3)]
         bodies = {1: BODIES[0], 2: "Only two", 3: BODIES[2]}
@@ -596,7 +598,7 @@ class BodyHonestyTests(VerifyFixtureTests):
         self.assertEqual(short.verdict, FAIL)
         self.assertIn("2 words", short.detail)
 
-    def test_record_fingerprints_cannot_hide_a_duplicated_body(self):
+    def test_record_fingerprints_cannot_hide_a_duplicated_body(self) -> None:
         # Distinct record fingerprints/norm_lengths, identical bodies: measured, they
         # are near-duplicates and the check fails on the text.
         chapters = [
@@ -608,7 +610,7 @@ class BodyHonestyTests(VerifyFixtureTests):
         self.assertEqual(duplicates.verdict, FAIL)
         self.assertIn("1 of 3 fingerprinted bodies", duplicates.detail)
 
-    def test_a_missing_body_counts_as_zero_words(self):
+    def test_a_missing_body_counts_as_zero_words(self) -> None:
         # 1 of 3 bodies present: the two absent unlocked main chapters are 0-word
         # chapters, not invisible — the denominator is the chapters attempted.
         scorecard = self.write(record(), bodies={1: BODIES[0]})
@@ -617,7 +619,7 @@ class BodyHonestyTests(VerifyFixtureTests):
         self.assertIn("2 of 3 main bodies under 50 words", short.detail)
         self.assertIn("(0 words)", short.detail)
 
-    def test_a_missing_locked_chapter_is_exempt_from_short_chapters(self):
+    def test_a_missing_locked_chapter_is_exempt_from_short_chapters(self) -> None:
         chapters = [chapter(1), chapter(2, locked=True), chapter(3)]
         scorecard = self.write(
             record(chapters=chapters), bodies={1: BODIES[0], 3: BODIES[2]}
@@ -626,7 +628,7 @@ class BodyHonestyTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "locked").verdict, INFO)
         self.assertEqual(self.check(scorecard, "locked").threshold, PASS)
 
-    def test_two_chapters_sharing_one_body_file_are_both_attempted(self):
+    def test_two_chapters_sharing_one_body_file_are_both_attempted(self) -> None:
         # Chapter 2 (locked) shares chapter 1's body_file: the second chapter must not
         # be silently dropped by a name->index map — `locked` sees its body and fails.
         chapters = [
@@ -649,7 +651,7 @@ class BodyHonestyTests(VerifyFixtureTests):
         self.assertEqual(locked.threshold, FAIL)
         self.assertIn("1 with a body", locked.detail)
 
-    def test_a_corrupt_archive_discards_every_body(self):
+    def test_a_corrupt_archive_discards_every_body(self) -> None:
         # A stream that yields one body then raises poisons the whole source.
         # Nothing accumulated may be trusted: every body check is n/a with the error
         # (never a pass on the poisoned sample), while the record checks still run.
@@ -680,7 +682,7 @@ class BodyHonestyTests(VerifyFixtureTests):
         # verdict is not exit 2 — exit 2 is "could not be made" (no record/source).
         self.assertTrue(scorecard.passes, [item.detail for item in scorecard.failures])
 
-    def test_bodies_read_from_a_json_7z_archive(self):
+    def test_bodies_read_from_a_json_7z_archive(self) -> None:
         # The whole verify suite otherwise only ever uses loose files: pack the same
         # bodies into a real solid json.7z and drop the loose copies.
         if shutil.which("7z") is None:
@@ -703,7 +705,7 @@ class BodyHonestyTests(VerifyFixtureTests):
 class ThresholdBoundaryTests(VerifyFixtureTests):
     """Each threshold pinned at its exact boundary (not just far from it)."""
 
-    def test_chapter_numbers_exactly_90_percent_meets_the_threshold(self):
+    def test_chapter_numbers_exactly_90_percent_meets_the_threshold(self) -> None:
         chapters = [chapter(i) for i in range(1, 11)]
         chapters[9] = chapter(10, number_source="parsed")
         scorecard = self.write(record(chapters=chapters))
@@ -718,7 +720,9 @@ class ThresholdBoundaryTests(VerifyFixtureTests):
         self.assertEqual(below.verdict, INFO)
         self.assertEqual(below.threshold, FAIL)
 
-    def test_order_exactly_95_percent_meets_the_threshold_and_below_misses_it(self):
+    def test_order_exactly_95_percent_meets_the_threshold_and_below_misses_it(
+        self,
+    ) -> None:
         # 1..20 then a drop to 1: 19 of 20 adjacent pairs non-decreasing = exactly 95%.
         chapters = [chapter(i) for i in range(1, 21)] + [chapter(21, number="1")]
         scorecard = self.write(record(chapters=chapters))
@@ -735,7 +739,7 @@ class ThresholdBoundaryTests(VerifyFixtureTests):
 
     def test_gaps_exactly_5_percent_missing_misses_the_threshold_and_fractional_numbers_do_not_fill(
         self,
-    ):
+    ) -> None:
         # 19 of 20 integers present: 1 of 20 missing = exactly 5%, and the threshold needs < 5%.
         chapters = [chapter(i) for i in list(range(1, 10)) + list(range(11, 21))]
         scorecard = self.write(record(chapters=chapters))
@@ -753,7 +757,7 @@ class ThresholdBoundaryTests(VerifyFixtureTests):
         scorecard = self.write(record(chapters=chapters))
         self.assertIn("2 of 4 integers missing", self.check(scorecard, "gaps").detail)
 
-    def test_duplicate_share_exactly_2_percent_fails(self):
+    def test_duplicate_share_exactly_2_percent_fails(self) -> None:
         def bodies(count):
             # Multiplicatively spread hashes: hamming distance ~32 between distinct
             # entries, so only the planted exact duplicate counts.
@@ -773,7 +777,7 @@ class ThresholdBoundaryTests(VerifyFixtureTests):
             verify_checks.duplicate_bodies(bodies(51)).verdict, PASS
         )  # 1/51 < 2%
 
-    def test_exactly_50_words_passes_short_chapters_and_49_fails(self):
+    def test_exactly_50_words_passes_short_chapters_and_49_fails(self) -> None:
         fifty = " ".join(["word"] * 50)
         scorecard = self.write(record(), bodies={1: fifty, 2: BODIES[1], 3: BODIES[2]})
         self.assertEqual(self.check(scorecard, "short_chapters").verdict, PASS)
@@ -783,7 +787,7 @@ class ThresholdBoundaryTests(VerifyFixtureTests):
         )
         self.assertEqual(self.check(scorecard, "short_chapters").verdict, FAIL)
 
-    def test_a_line_in_4_of_5_bodies_fails_footer_line_and_3_of_5_passes(self):
+    def test_a_line_in_4_of_5_bodies_fails_footer_line_and_3_of_5_passes(self) -> None:
         line = "a leaked menu line that keeps coming back"
         failing = Bodies(chapters=5, read=5, line_counts=Counter({line: 4}))
         item = verify_checks.footer_line(failing)
@@ -793,11 +797,11 @@ class ThresholdBoundaryTests(VerifyFixtureTests):
 
 
 class RecordReadingTests(VerifyFixtureTests):
-    def test_a_missing_record_is_a_framework_error_not_a_scorecard(self):
+    def test_a_missing_record_is_a_framework_error_not_a_scorecard(self) -> None:
         with self.assertRaises(VerifyError):
             verify_offline(str(self.folder / "nowhere" / "meta.json"))
 
-    def test_a_source_name_finds_its_record_in_the_library(self):
+    def test_a_source_name_finds_its_record_in_the_library(self) -> None:
         # The library root is a setting; pointing it at the fixture folder makes the name
         # lookup run on data this test owns instead of the dev library.
         self.write(record())
@@ -806,13 +810,13 @@ class RecordReadingTests(VerifyFixtureTests):
         self.assertEqual(named.source, "example.test")
         self.assertEqual(named.chapters, 3)
 
-    def test_verify_offline_accepts_a_folder_or_the_file(self):
+    def test_verify_offline_accepts_a_folder_or_the_file(self) -> None:
         self.write(record())
         by_file = verify_offline(str(self.folder / "meta.json"))
         by_folder = verify_offline(str(self.folder))
         self.assertEqual(by_file.to_json()["checks"], by_folder.to_json()["checks"])
 
-    def test_load_record_reads_a_v3_record_and_refuses_a_v2_one(self):
+    def test_load_record_reads_a_v3_record_and_refuses_a_v2_one(self) -> None:
         self.write(record())
         loaded = load_record(self.folder / "meta.json")
         self.assertEqual(loaded.record_version, RECORD_VERSION)
@@ -827,21 +831,21 @@ class RecordReadingTests(VerifyFixtureTests):
 class LanguageTests(VerifyFixtureTests):
     """The language check degrades to `n/a` rather than to a lie (or an ImportError)."""
 
-    def test_a_record_without_a_language_is_not_applicable(self):
+    def test_a_record_without_a_language_is_not_applicable(self) -> None:
         payload = record()
         payload["novel"]["language"] = None
         scorecard = self.write(payload)
         self.assertEqual(self.check(scorecard, "language").verdict, NA)
         self.assertIn("declares no language", self.check(scorecard, "language").detail)
 
-    def test_a_language_the_catalogue_does_not_carry_is_not_applicable(self):
+    def test_a_language_the_catalogue_does_not_carry_is_not_applicable(self) -> None:
         payload = record()
         payload["novel"]["language"] = "xx"
         scorecard = self.write(payload)
         self.assertEqual(self.check(scorecard, "language").verdict, NA)
         self.assertIn("shared_constants.json", self.check(scorecard, "language").detail)
 
-    def test_missing_lingua_is_not_applicable_not_an_error(self):
+    def test_missing_lingua_is_not_applicable_not_an_error(self) -> None:
         with (
             mock.patch.object(language_reader, "_detector", None),
             mock.patch.object(
@@ -854,7 +858,7 @@ class LanguageTests(VerifyFixtureTests):
         self.assertEqual(self.check(scorecard, "language").verdict, NA)
         self.assertIn("not installed", self.check(scorecard, "language").detail)
 
-    def test_lingua_is_a_qa_dependency_and_never_a_crawl_one(self):
+    def test_lingua_is_a_qa_dependency_and_never_a_crawl_one(self) -> None:
         # Used by `verify` and the triage script only, never in the crawl path or in a
         # background pass. The crawler tree must not import it at all.
         crawler = Path(settings.BASE_DIR).parent / "lncrawler-crawler" / "lncrawl"
@@ -869,7 +873,7 @@ class LanguageTests(VerifyFixtureTests):
 class MtlFlagTests(VerifyFixtureTests):
     """The flags are evidence in the scorecard, never a gate."""
 
-    def test_a_disclosure_is_shown_and_the_source_still_passes(self):
+    def test_a_disclosure_is_shown_and_the_source_still_passes(self) -> None:
         bodies = {
             1: BODIES[0],
             2: BODIES[1] + " Note: this is an MTL of the original.",
@@ -883,7 +887,7 @@ class MtlFlagTests(VerifyFixtureTests):
         self.assertTrue(scorecard.passes, [item.detail for item in scorecard.failures])
         self.assertTrue(scorecard.mtl_flags["flagged"])
 
-    def test_a_clean_source_shows_no_flag(self):
+    def test_a_clean_source_shows_no_flag(self) -> None:
         scorecard = self.write(record())
         self.assertEqual(scorecard.mtl_flags["chapters"], 3)
         self.assertFalse(scorecard.mtl_flags["flagged"])
@@ -893,13 +897,13 @@ class MtlFlagTests(VerifyFixtureTests):
 class GateConstantTests(VerifyFixtureTests):
     """`GATE_CHECKS` is the one source of truth for pass/fail; it cannot drift."""
 
-    def test_every_check_is_exactly_one_of_gate_or_informational(self):
+    def test_every_check_is_exactly_one_of_gate_or_informational(self) -> None:
         self.assertTrue(set(GATE_CHECKS) <= set(CHECK_NAMES))
         self.assertTrue(set(INFO_CHECKS) <= set(CHECK_NAMES))
         self.assertEqual(set(GATE_CHECKS) | set(INFO_CHECKS), set(CHECK_NAMES))
         self.assertFalse(set(GATE_CHECKS) & set(INFO_CHECKS))
 
-    def test_passes_is_derived_from_the_gate_set_alone(self):
+    def test_passes_is_derived_from_the_gate_set_alone(self) -> None:
         # One failing check at a time, for every name: the run fails exactly when the
         # name is in GATE_CHECKS — the expected verdicts are derived from the constant,
         # so a check moved across the gate without updating `Scorecard` breaks here.
@@ -926,7 +930,7 @@ class GateConstantTests(VerifyFixtureTests):
                 )
                 self.assertTrue(scorecard.passes)
 
-    def test_a_healthy_records_verdicts_follow_the_gate_set(self):
+    def test_a_healthy_records_verdicts_follow_the_gate_set(self) -> None:
         scorecard = self.write(record())
         for item in scorecard.checks:
             with self.subTest(check=item.name):
@@ -946,14 +950,14 @@ class CommandTests(VerifyFixtureTests):
             call_command("verify", *arguments, stdout=out, stderr=err)
         return raised.exception.code, out.getvalue() + err.getvalue()
 
-    def test_a_passing_source_exits_zero_and_prints_the_scorecard(self):
+    def test_a_passing_source_exits_zero_and_prints_the_scorecard(self) -> None:
         self.write(record())
         code, output = self.run_command(str(self.folder / "meta.json"))
         self.assertEqual(code, 0)
         self.assertIn("PASS  record", output)
         self.assertIn('"checks"', output)
 
-    def test_a_failing_source_exits_one(self):
+    def test_a_failing_source_exits_one(self) -> None:
         # A gate failure (a short body), not an informational one.
         self.write(record(), bodies={1: "Only two", 2: BODIES[1], 3: BODIES[2]})
         code, output = self.run_command(str(self.folder / "meta.json"))
@@ -962,7 +966,7 @@ class CommandTests(VerifyFixtureTests):
         self.assertIn("1 gate failure, 0 notes", output)
         self.assertTrue(output.strip().endswith("}"))
 
-    def test_each_gate_check_fails_the_run_with_exit_one(self):
+    def test_each_gate_check_fails_the_run_with_exit_one(self) -> None:
         # The six clauses (seven check names: the live clause is `language` +
         # `cover`, and `cover` is exercised live in test_verify_live): one broken
         # fixture per offline gate name, each must fail the run on its own.
@@ -999,7 +1003,7 @@ class CommandTests(VerifyFixtureTests):
                 self.assertIn(f"FAIL  {name}", output)
                 self.assertIn("1 gate failure", output)
 
-    def test_only_informational_findings_exit_zero(self):
+    def test_only_informational_findings_exit_zero(self) -> None:
         # No volumes, genres, groups or volume covers, bad ordering and gaps — every
         # finding is informational, so the run passes with notes, exit 0.
         payload = record(
@@ -1030,12 +1034,12 @@ class CommandTests(VerifyFixtureTests):
         self.assertIn("0 gate failures, 6 notes", output)
         self.assertIn("— PASS", output)
 
-    def test_an_unreadable_source_exits_two(self):
+    def test_an_unreadable_source_exits_two(self) -> None:
         code, output = self.run_command(str(self.folder / "nowhere" / "meta.json"))
         self.assertEqual(code, 2)
         self.assertIn("verify:", output)
 
-    def test_a_corrupt_archive_exits_zero_not_two(self):
+    def test_a_corrupt_archive_exits_zero_not_two(self) -> None:
         # A corrupt archive discards its bodies (every body check n/a) but the run was
         # still made — a scorecard exists and no check failed — so exit 0, not 2.
         # Exit 2 is reserved for "could not be made" (no record, live crash, no report).
@@ -1051,7 +1055,7 @@ class CommandTests(VerifyFixtureTests):
         self.assertIn("N/A   duplicate_bodies", output)
         self.assertIn("archive is corrupt", output)
 
-    def test_a_failed_json_write_exits_two(self):
+    def test_a_failed_json_write_exits_two(self) -> None:
         self.write(record())
         report = Path(self.temporary.name) / "reports" / "example.test.json"
         with mock.patch(
@@ -1064,7 +1068,7 @@ class CommandTests(VerifyFixtureTests):
         self.assertIn("cannot write", output)
         self.assertIn("disk full", output)
 
-    def test_json_path_writes_the_scorecard_and_keeps_stdout_text_only(self):
+    def test_json_path_writes_the_scorecard_and_keeps_stdout_text_only(self) -> None:
         self.write(record())
         report = Path(self.temporary.name) / "reports" / "example.test.json"
         report.parent.mkdir()

@@ -11,7 +11,7 @@ from .helpers import make_novel, make_source
 
 
 class ChapterListTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = make_novel("Rising", "rising")
         self.source = make_source(self.novel)
         self.source.source_slug = "site"
@@ -20,7 +20,7 @@ class ChapterListTests(TestCase):
             username="reader", password="pw12345!"
         )
 
-    def add_chapters(self, numbers, volume=0, volume_title=None):
+    def add_chapters(self, numbers, volume=0, volume_title=None) -> None:
         for number in numbers:
             Chapter.objects.create(
                 novel_from_source=self.source,
@@ -40,7 +40,7 @@ class ChapterListTests(TestCase):
         )
         return self.client.get(url, params)
 
-    def test_around_returns_the_page_holding_the_chapter(self):
+    def test_around_returns_the_page_holding_the_chapter(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(page_size=10, around=25)
         self.assertEqual(response.data["current_page"], 3)
@@ -48,34 +48,34 @@ class ChapterListTests(TestCase):
         self.assertEqual(response.data["total_pages"], 4)
         self.assertEqual(response.data["chapters"][0]["chapter_id"], 21)
 
-    def test_around_between_chapters_uses_the_last_one_below(self):
+    def test_around_between_chapters_uses_the_last_one_below(self) -> None:
         self.add_chapters([1, 5, 9, 13, 17, 21])
         response = self.get_chapters(page_size=2, around=12)
         # 9 is the last chapter <= 12: the 3rd of 6, so page 2 of 2-per-page
         self.assertEqual(response.data["current_page"], 2)
 
-    def test_around_before_the_first_chapter_is_page_one(self):
+    def test_around_before_the_first_chapter_is_page_one(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(page_size=10, around=0)
         self.assertEqual(response.data["current_page"], 1)
 
-    def test_around_past_the_last_chapter_is_the_last_page(self):
+    def test_around_past_the_last_chapter_is_the_last_page(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(page_size=10, around=9999)
         self.assertEqual(response.data["current_page"], 4)
 
-    def test_around_is_ignored_when_page_is_given(self):
+    def test_around_is_ignored_when_page_is_given(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(page=2, page_size=10, around=25)
         self.assertEqual(response.data["current_page"], 2)
 
-    def test_around_is_ignored_while_searching(self):
+    def test_around_is_ignored_while_searching(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(search="Chapter 3", page_size=10, around=25)
         self.assertEqual(response.data["current_page"], 1)
         self.assertEqual(response.data["count"], 7)
 
-    def test_invalid_around_is_ignored(self):
+    def test_invalid_around_is_ignored(self) -> None:
         self.add_chapters(range(1, 36))
         for raw in ["abc", "", "1.5", "9" * 5000]:
             with self.subTest(around=raw):
@@ -83,7 +83,7 @@ class ChapterListTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.data["current_page"], 1)
 
-    def test_around_outside_the_chapter_number_range_is_ignored(self):
+    def test_around_outside_the_chapter_number_range_is_ignored(self) -> None:
         self.add_chapters(range(1, 36))
         for raw in [0, -5, 2**63]:
             with self.subTest(around=raw):
@@ -91,37 +91,39 @@ class ChapterListTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.data["current_page"], 1)
 
-    def test_has_volumes_false_for_one_untitled_volume(self):
+    def test_has_volumes_false_for_one_untitled_volume(self) -> None:
         self.add_chapters(range(1, 4))
         self.assertFalse(self.get_chapters().data["has_volumes"])
 
-    def test_has_volumes_true_for_several_volumes(self):
+    def test_has_volumes_true_for_several_volumes(self) -> None:
         self.add_chapters([1, 2], volume=1)
         self.add_chapters([3, 4], volume=2)
         self.assertTrue(self.get_chapters().data["has_volumes"])
 
-    def test_has_volumes_true_for_one_titled_volume(self):
+    def test_has_volumes_true_for_one_titled_volume(self) -> None:
         self.add_chapters([1, 2], volume=1, volume_title="Book One")
         self.assertTrue(self.get_chapters().data["has_volumes"])
 
-    def test_has_volumes_false_for_empty_volume_title(self):
+    def test_has_volumes_false_for_empty_volume_title(self) -> None:
         self.add_chapters([1, 2], volume=1, volume_title="")
         self.assertFalse(self.get_chapters().data["has_volumes"])
 
-    def test_count_and_total_pages_without_search(self):
+    def test_count_and_total_pages_without_search(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(page_size=10)
         self.assertEqual(response.data["count"], 35)
         self.assertEqual(response.data["total_pages"], 4)
         self.assertEqual(response.data["current_page"], 1)
 
-    def test_count_and_total_pages_with_search(self):
+    def test_count_and_total_pages_with_search(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(search="Chapter 3", page_size=5)
         self.assertEqual(response.data["count"], 7)
         self.assertEqual(response.data["total_pages"], 2)
 
-    def test_count_is_the_chapters_of_the_source_not_only_the_ones_with_content(self):
+    def test_count_is_the_chapters_of_the_source_not_only_the_ones_with_content(
+        self,
+    ) -> None:
         self.add_chapters(range(1, 4))
         Chapter.objects.create(
             novel_from_source=self.source,
@@ -132,17 +134,17 @@ class ChapterListTests(TestCase):
         refresh_chapter_stats([self.source.pk])
         self.assertEqual(self.get_chapters().data["count"], 4)
 
-    def test_has_volumes_false_without_chapters(self):
+    def test_has_volumes_false_without_chapters(self) -> None:
         response = self.get_chapters()
         self.assertEqual(response.data["count"], 0)
         self.assertFalse(response.data["has_volumes"])
 
-    def test_has_volumes_true_for_a_named_volume_among_untitled_ones(self):
+    def test_has_volumes_true_for_a_named_volume_among_untitled_ones(self) -> None:
         self.add_chapters([1, 2])
         Chapter.objects.filter(chapter_id=2).update(volume_title="Prologue")
         self.assertTrue(self.get_chapters().data["has_volumes"])
 
-    def test_empty_source_has_one_empty_page(self):
+    def test_empty_source_has_one_empty_page(self) -> None:
         data = self.get_chapters().data
         self.assertEqual(
             (data["count"], data["total_pages"], data["current_page"]), (0, 1, 1)

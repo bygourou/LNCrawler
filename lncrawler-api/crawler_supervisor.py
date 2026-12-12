@@ -205,7 +205,7 @@ def release_failed_job(conn, job_id, attempt):
 
 
 class Supervisor:
-    def __init__(self, concurrency=1, poll=2.0, requeue_every=300.0):
+    def __init__(self, concurrency=1, poll=2.0, requeue_every=300.0) -> None:
         self.concurrency = max(1, concurrency)
         self.poll = poll
         self.requeue_every = requeue_every
@@ -225,7 +225,7 @@ class Supervisor:
         self.workers = {}
         self.last_requeue = 0.0
 
-    def _sleep(self, failed=False):
+    def _sleep(self, failed=False) -> None:
         """Wait before the next turn: the poll (and a reset) after a good one, doubled
         after a failed one."""
         if failed:
@@ -254,7 +254,7 @@ class Supervisor:
             self.conn = None
         return self.conn
 
-    def _reap_workers(self):
+    def _reap_workers(self) -> None:
         """Notice the workers that exited, and say why they are replaced.
 
         A worker exits by itself on its own rules (50 jobs, its RSS share) or when a
@@ -301,7 +301,7 @@ class Supervisor:
             pass
         return proc
 
-    def _ensure_workers(self):
+    def _ensure_workers(self) -> bool:
         """Top the crew up to the concurrency; False when one could not be started.
 
         Bounded by the number of missing workers, not by a condition on ``self.workers``: a
@@ -316,12 +316,12 @@ class Supervisor:
             self.workers[proc.pid] = proc
         return True
 
-    def _on_signal(self, signum, frame):
+    def _on_signal(self, signum, frame) -> None:
         log.info("Received signal %s; draining %s worker(s)", signum, len(self.workers))
         self.running = False
         self.stopped.set()
 
-    def run(self):
+    def run(self) -> None:
         signal.signal(signal.SIGTERM, self._on_signal)
         signal.signal(signal.SIGINT, self._on_signal)
         log.info(
@@ -382,7 +382,7 @@ class Supervisor:
         self.watchdog.stop()
         self._drain()
 
-    def _drain(self):
+    def _drain(self) -> None:
         for pid in list(self.workers):
             try:
                 os.killpg(os.getpgid(pid), signal.SIGTERM)
@@ -403,7 +403,7 @@ class Supervisor:
         log.info("Supervisor stopped")
 
 
-def self_check():
+def self_check() -> None:
     """Insert a probe job older than any real one, claim it, verify, roll back."""
     conn = connect(autocommit=False)
     try:
@@ -450,7 +450,7 @@ def _env_float(name, default):
         return default
 
 
-def main():
+def main() -> None:
     # Configured here, not at import: the warm workers import this module for its SQL from a
     # Django process whose logging is already configured by the settings, and a module-level
     # basicConfig would add a second root handler there.

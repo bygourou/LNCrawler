@@ -28,7 +28,7 @@ class CandidateError(MergeError):
     """A human decision that the candidate's state or data does not allow."""
 
 
-def _ensure_status(candidate, *statuses):
+def _ensure_status(candidate, *statuses) -> None:
     if candidate.status not in statuses:
         raise CandidateError(
             f"This candidate is {candidate.status}; expected {' or '.join(statuses)}."
@@ -47,14 +47,14 @@ def _lock(candidate):
     return row
 
 
-def _ensure_unclaimed(candidate):
+def _ensure_unclaimed(candidate) -> None:
     if candidate.claimed_at is not None:
         raise CandidateError(
             "This candidate is being judged by the LLM; try again once the judgement is saved."
         )
 
 
-def _mark(candidate, status):
+def _mark(candidate, status) -> None:
     _ensure_unclaimed(candidate)
     candidate.status = status
     candidate.decided_by = Candidate.DECIDED_HUMAN
@@ -216,7 +216,7 @@ def redecide_candidate(candidate):
     return _apply(candidate, decided_by=Candidate.DECIDED_LLM)
 
 
-def _undo_novel(entry):
+def _undo_novel(entry) -> None:
     """Split the sources a novel merge moved back out, as a new novel under its old id."""
     moved = list(
         NovelFromSource.objects.filter(pk__in=entry["moved_source_ids"]).select_related(
@@ -275,7 +275,7 @@ def _undo_entry(entry):
         raise CandidateError(f"Unknown undo entry type {kind!r}.")
 
 
-def _write_back_ids(candidate, entry, restored):
+def _write_back_ids(candidate, entry, restored) -> None:
     """Name the restored rows by their current pks: a tag undo can recreate a merged-away tag
     under a new id, and find its target under a new id when a later undo recreated it."""
     for field in ("source_id", "target_id"):
@@ -290,7 +290,7 @@ def _write_back_ids(candidate, entry, restored):
             ]
 
 
-def _undo_all(candidate):
+def _undo_all(candidate) -> None:
     # Entries undone before (the candidate was undone, then applied again) are not
     # reversed twice: each reversed entry is stamped.
     now = timezone.now()
@@ -312,7 +312,7 @@ def _undo_all(candidate):
     )
 
 
-def _ensure_undoable(candidate):
+def _ensure_undoable(candidate) -> None:
     _ensure_status(candidate, Candidate.STATUS_APPLIED)
     _ensure_unclaimed(candidate)
     pending = [entry for entry in candidate.undo if not entry.get("undone_at")]
@@ -361,7 +361,7 @@ def rejudge_candidate(candidate):
     return candidate
 
 
-def _rejudge(candidate):
+def _rejudge(candidate) -> None:
     _ensure_status(
         candidate,
         Candidate.STATUS_PENDING,

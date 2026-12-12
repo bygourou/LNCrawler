@@ -75,7 +75,7 @@ def pause_delay(failures):
     return min(PAUSE_BASE * (2**exponent), PAUSE_CAP)
 
 
-def is_dead(now, *, kind, failures, failing_since, last_success_at):
+def is_dead(now, *, kind, failures, failing_since, last_success_at) -> bool:
     """The dead rule: a name that stopped resolving for a week, or 30 days of nothing."""
     if (
         kind == "dns"
@@ -176,7 +176,7 @@ def classify_failure(message, selected_novel=None):
     return "other", False
 
 
-def _is_site_failure(message):
+def _is_site_failure(message) -> bool:
     message = message or ""
     return not any(marker in message for marker in _NOT_A_SITE_FAILURE)
 

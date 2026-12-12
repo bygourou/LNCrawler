@@ -70,7 +70,7 @@ def most_viewed_novel_ids(user, limit, exclude_ids=(), novels=None):
     )
 
 
-def language_tier(source, languages=()):
+def language_tier(source, languages=()) -> int:
     """0 when ``source`` is in ``languages`` (or no language is asked for), else 1."""
     return 0 if not languages or source.language in languages else 1
 

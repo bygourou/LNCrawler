@@ -160,7 +160,7 @@ def _is_newer(a, b):
     return a.last_read_at > b.last_read_at
 
 
-def _repoint_reading_history(original_novel, target_novel):
+def _repoint_reading_history(original_novel, target_novel) -> None:
     """Follow sources that changed novel so reading history stays truthful.
 
     A history row is unique per (user, novel); when a user already has a row on
@@ -188,7 +188,7 @@ def _repoint_reading_history(original_novel, target_novel):
             row.delete()
 
 
-def _run_target_moves(plan, files):
+def _run_target_moves(plan, files) -> None:
     """Move/dedupe plan.sources into plan.target_novel."""
     for source in plan.sources:
         duplicate = find_duplicate(plan.target_novel, source)

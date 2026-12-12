@@ -20,7 +20,7 @@ from .helpers import (
 
 
 class LanguageHelperTests(TestCase):
-    def test_parse_languages_splits_dedupes_and_filters(self):
+    def test_parse_languages_splits_dedupes_and_filters(self) -> None:
         from ..languages import parse_languages
 
         self.assertEqual(parse_languages(["fr,en", "fr", "xx", "", None]), ["fr", "en"])
@@ -29,12 +29,12 @@ class LanguageHelperTests(TestCase):
 
 
 class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
-    def test_no_languages_param_returns_all_novels(self):
+    def test_no_languages_param_returns_all_novels(self) -> None:
         response = self.client.get(reverse("home_page"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self._novel_slugs(response), ["bilingue"])
 
-    def test_filtering_by_language_excludes_other_language_novels(self):
+    def test_filtering_by_language_excludes_other_language_novels(self) -> None:
         other = bare_novel("jp", "j")
         make_source(
             other,
@@ -50,7 +50,7 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
         self.assertIn("bilingue", titles)
         self.assertNotIn("jp", titles)
 
-    def test_multi_language_merges_novels_without_duplicates(self):
+    def test_multi_language_merges_novels_without_duplicates(self) -> None:
         # A novel whose source is available in both requested languages must
         # appear exactly once in the merged ranking.
         both = make_novel(title="Both", slug="both", novel_path="bo")
@@ -68,18 +68,18 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
         self.assertEqual(titles.count("both"), 1)
         self.assertEqual(titles.count("bilingue"), 1)
 
-    def test_language_filtered_suggested_source_matches_language(self):
+    def test_language_filtered_suggested_source_matches_language(self) -> None:
         response = self.client.get(reverse("home_page"), {"languages": "fr"})
         novel = next(n for n in response.data["top_novels"] if n["slug"] == "bilingue")
         self.assertEqual(novel["suggested_source"]["title"], "Français")
 
-    def test_suggested_source_falls_back_when_language_absent(self):
+    def test_suggested_source_falls_back_when_language_absent(self) -> None:
         # English source (worst votes) wins only because fr is excluded.
         response = self.client.get(reverse("home_page"), {"languages": "en"})
         novel = next(n for n in response.data["top_novels"] if n["slug"] == "bilingue")
         self.assertEqual(novel["suggested_source"]["title"], "English")
 
-    def test_language_filter_scopes_view_counts_and_badges(self):
+    def test_language_filter_scopes_view_counts_and_badges(self) -> None:
         NovelFromSource.objects.filter(pk=self.en_source.pk).update(total_views=100)
         NovelFromSource.objects.filter(pk=self.fr_source.pk).update(total_views=7)
 
@@ -93,7 +93,7 @@ class ReadingSourceSerializationTests(LanguageAwareSourceTestCase):
     def _novel(self, response):
         return next(n for n in response.data["top_novels"] if n["slug"] == "bilingue")
 
-    def test_reading_source_exposes_history_source_full_metadata(self):
+    def test_reading_source_exposes_history_source_full_metadata(self) -> None:
         # History is on the worst-voted (non-preferred) source: the card must
         # still receive that source's metadata so it matches the opened page.
         user = get_user_model().objects.create_user(username="reader", password="x")
@@ -114,11 +114,11 @@ class ReadingSourceSerializationTests(LanguageAwareSourceTestCase):
         self.assertEqual(novel["suggested_source"]["title"], "Français")
         self.assertEqual(novel["reading_source"]["title"], "English")
 
-    def test_reading_source_absent_for_anonymous(self):
+    def test_reading_source_absent_for_anonymous(self) -> None:
         response = self.client.get(reverse("home_page"))
         self.assertIsNone(self._novel(response)["reading_source"])
 
-    def test_deleted_current_chapter_yields_no_reading_history(self):
+    def test_deleted_current_chapter_yields_no_reading_history(self) -> None:
         # Deleting the chapter SET_NULLs the FK; the card must not advertise a
         # history whose current_chapter is missing.
         user = get_user_model().objects.create_user(username="stale", password="x")
@@ -142,7 +142,7 @@ class ReadingSourceSerializationTests(LanguageAwareSourceTestCase):
 class AdultContentFilterTests(LanguageAwareSourceTestCase):
     """R18 gating: a novel is adult if more than half of its sources are."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.clean = bare_novel("clean", "c")
         make_source(
@@ -159,19 +159,19 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
     def _search_titles(self, response):
         return [n["slug"] for n in response.data["results"]]
 
-    def _flag_adult(self):
+    def _flag_adult(self) -> None:
         # Bilingue has two sources: flag both so the novel is adult (2/2).
         for source in (self.en_source, self.fr_source):
             set_adult(source)
 
-    def test_anonymous_hides_adult_novels_on_home(self):
+    def test_anonymous_hides_adult_novels_on_home(self) -> None:
         self._flag_adult()
         response = self.client.get(reverse("home_page"))
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("bilingue", self._home_titles(response))
         self.assertIn("clean", self._home_titles(response))
 
-    def test_show_r18_yes_reveals_adult_novels_on_home(self):
+    def test_show_r18_yes_reveals_adult_novels_on_home(self) -> None:
         self._flag_adult()
         user = get_user_model().objects.create_user(
             username="adult-fan", password="x", show_r18="yes"
@@ -180,7 +180,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
         response = self.client.get(reverse("home_page"))
         self.assertIn("bilingue", self._home_titles(response))
 
-    def test_search_adult_only_and_hide(self):
+    def test_search_adult_only_and_hide(self) -> None:
         self._flag_adult()
         only = self.client.get(reverse("search_novels"), {"adult": "only"})
         self.assertEqual(self._search_titles(only), ["bilingue"])
@@ -188,7 +188,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
         hide = self.client.get(reverse("search_novels"), {"adult": "hide"})
         self.assertNotIn("bilingue", self._search_titles(hide))
 
-    def test_search_ignores_novel_with_only_half_adult_sources(self):
+    def test_search_ignores_novel_with_only_half_adult_sources(self) -> None:
         # 1 of 2 sources adult: not more than half, so the novel is not adult.
         set_adult(self.en_source)
         only = self.client.get(reverse("search_novels"), {"adult": "only"})
@@ -198,7 +198,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
         self.assertIn("bilingue", self._search_titles(hide))
         self.assertEqual(hide.data["hidden_adult"], 0)
 
-    def test_sitemaps_exclude_adult_novel_and_its_sources(self):
+    def test_sitemaps_exclude_adult_novel_and_its_sources(self) -> None:
         from ..views.sitemap import (
             ChapterListSitemap,
             ImageGallerySitemap,
@@ -223,7 +223,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
             self.assertIn("clean", slugs)
             sitemap.get_latest_lastmod()
 
-    def test_source_payload_reports_novel_level_adult_flag(self):
+    def test_source_payload_reports_novel_level_adult_flag(self) -> None:
         # A novel is adult if more than half of its sources are, so a clean
         # source of an adult novel must still report the novel-level flag.
         from ..serializers import NovelSourceSerializer
@@ -243,13 +243,13 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
 
 
 class SearchLanguageFilterTests(LanguageAwareSourceTestCase):
-    def test_legacy_single_language_param_still_works(self):
+    def test_legacy_single_language_param_still_works(self) -> None:
         response = self.client.get(reverse("search_novels"), {"language": "fr"})
         self.assertEqual(response.status_code, 200)
         titles = [n["slug"] for n in response.data["results"]]
         self.assertEqual(titles, ["bilingue"])
 
-    def test_multi_language_param_merges_without_duplicates(self):
+    def test_multi_language_param_merges_without_duplicates(self) -> None:
         response = self.client.get(
             reverse("search_novels"), {"languages": ["fr", "en"]}
         )

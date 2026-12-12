@@ -52,7 +52,7 @@ def make_novel_with_sources(test, slug="reading-position", chapters_by_source=No
 class ReadingPositionEndpointTests(TestCase):
     """POST users/reading-history/position/<novel>/<source>/chapter/<n>/ with ``{"progress": 0 to 1}``."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="reader", email="reader@example.com", password="pw12345!"
         )
@@ -84,7 +84,7 @@ class ReadingPositionEndpointTests(TestCase):
     def _history(self):
         return ReadingHistory.objects.get(user=self.user, novel=self.novel)
 
-    def test_first_save_creates_the_row(self):
+    def test_first_save_creates_the_row(self) -> None:
         response = self._save(self.source_a, 2, {"progress": 0.4})
 
         self.assertEqual(response.status_code, 200, response.data)
@@ -95,7 +95,7 @@ class ReadingPositionEndpointTests(TestCase):
         self.assertEqual(response.data["current_chapter"]["chapter_id"], 2)
         self.assertEqual(response.data["position"], 0.4)
 
-    def test_moving_back_is_allowed(self):
+    def test_moving_back_is_allowed(self) -> None:
         self._save(self.source_a, 3, {"progress": 0.5})
 
         response = self._save(self.source_a, 1, {"progress": 0.2})
@@ -104,7 +104,7 @@ class ReadingPositionEndpointTests(TestCase):
         self.assertEqual(self._history().current_chapter.chapter_id, 1)
         self.assertEqual(self._history().position, 0.2)
 
-    def test_saving_on_another_source_moves_the_source(self):
+    def test_saving_on_another_source_moves_the_source(self) -> None:
         self._save(self.source_a, 3, {"progress": 0.5})
 
         self._save(self.source_b, 1, {"progress": 0})
@@ -114,14 +114,14 @@ class ReadingPositionEndpointTests(TestCase):
             ReadingHistory.objects.filter(user=self.user, novel=self.novel).count(), 1
         )
 
-    def test_progress_is_clamped_to_zero_and_one(self):
+    def test_progress_is_clamped_to_zero_and_one(self) -> None:
         self._save(self.source_a, 1, {"progress": 1.7})
         self.assertEqual(self._history().position, 1)
 
         self._save(self.source_a, 1, {"progress": -0.3})
         self.assertEqual(self._history().position, 0)
 
-    def test_progress_must_be_a_finite_number(self):
+    def test_progress_must_be_a_finite_number(self) -> None:
         bodies = [
             {},
             {"progress": None},
@@ -136,7 +136,7 @@ class ReadingPositionEndpointTests(TestCase):
                 self.assertEqual(response.status_code, 400, response.data)
         self.assertFalse(ReadingHistory.objects.filter(user=self.user).exists())
 
-    def test_nan_progress_is_refused(self):
+    def test_nan_progress_is_refused(self) -> None:
         url = reverse(
             "save_reading_position",
             kwargs={
@@ -150,24 +150,24 @@ class ReadingPositionEndpointTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_chapter_without_content_is_a_conflict(self):
+    def test_chapter_without_content_is_a_conflict(self) -> None:
         response = self._save(self.source_b, 4, {"progress": 0.5})
 
         self.assertEqual(response.status_code, 409, response.data)
         self.assertFalse(ReadingHistory.objects.filter(user=self.user).exists())
 
-    def test_unknown_chapter_is_not_found(self):
+    def test_unknown_chapter_is_not_found(self) -> None:
         response = self._save(self.source_a, 99, {"progress": 0.5})
         self.assertEqual(response.status_code, 404)
 
-    def test_save_requires_authentication(self):
+    def test_save_requires_authentication(self) -> None:
         self.client.logout()
 
         response = self._save(self.source_a, 1, {"progress": 0.5})
 
         self.assertIn(response.status_code, (401, 403))
 
-    def test_no_word_count_is_stored_or_returned(self):
+    def test_no_word_count_is_stored_or_returned(self) -> None:
         response = self._save(self.source_a, 1, {"progress": 0.5})
 
         self.assertEqual(response.status_code, 200, response.data)
@@ -186,7 +186,7 @@ class ReadingPositionEndpointTests(TestCase):
 class ResumeRuleTests(TestCase):
     """What the detail profile resumes and counts, for a row pointing at chapters of one source."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="resumer", email="resumer@example.com", password="pw12345!"
         )
@@ -215,49 +215,49 @@ class ResumeRuleTests(TestCase):
     def _data(self, history):
         return ReadingHistorySerializer(history, profile="detail").data
 
-    def test_mid_chapter_resumes_at_the_position(self):
+    def test_mid_chapter_resumes_at_the_position(self) -> None:
         data = self._data(self._history(current=3, position=0.5))
 
         self.assertEqual(data["resume"]["chapter"]["chapter_id"], 3)
         self.assertEqual(data["resume"]["progress"], 0.5)
 
-    def test_finished_chapter_resumes_the_next_one_from_the_top(self):
+    def test_finished_chapter_resumes_the_next_one_from_the_top(self) -> None:
         data = self._data(self._history(current=1, position=0.95))
 
         self.assertEqual(data["resume"]["chapter"]["chapter_id"], 3)
         self.assertEqual(data["resume"]["progress"], 0)
 
-    def test_just_below_the_threshold_is_still_the_current_chapter(self):
+    def test_just_below_the_threshold_is_still_the_current_chapter(self) -> None:
         data = self._data(self._history(current=1, position=0.94))
 
         self.assertEqual(data["resume"]["chapter"]["chapter_id"], 1)
         self.assertEqual(data["resume"]["progress"], 0.94)
 
-    def test_resume_skips_a_no_content_gap(self):
+    def test_resume_skips_a_no_content_gap(self) -> None:
         history = self._history(current=1, position=1)
 
         self.assertEqual(self._data(history)["resume"]["chapter"]["chapter_id"], 3)
 
-    def test_finished_last_chapter_has_no_resume_and_nothing_unread(self):
+    def test_finished_last_chapter_has_no_resume_and_nothing_unread(self) -> None:
         data = self._data(self._history(current=5, position=1))
 
         self.assertIsNone(data["resume"])
         self.assertEqual(data["unread_chapters"], 0)
 
-    def test_null_pointer_has_no_resume_and_no_unread_count(self):
+    def test_null_pointer_has_no_resume_and_no_unread_count(self) -> None:
         data = self._data(self._history(current=None))
 
         self.assertIsNone(data["current_chapter"])
         self.assertIsNone(data["resume"])
         self.assertIsNone(data["unread_chapters"])
 
-    def test_unread_counts_content_after_the_current_chapter_only(self):
+    def test_unread_counts_content_after_the_current_chapter_only(self) -> None:
         data = self._data(self._history(current=1, position=0))
 
         # Chapters 3, 4 and 5 have content; the current chapter itself is not counted.
         self.assertEqual(data["unread_chapters"], 3)
 
-    def test_annotated_history_resolves_the_same_as_a_fresh_one(self):
+    def test_annotated_history_resolves_the_same_as_a_fresh_one(self) -> None:
         self._history(current=1, position=0.95)
         fresh = self._data(ReadingHistory.objects.get(user=self.user))
         annotated = self._data(
@@ -278,7 +278,7 @@ class ResumeRuleTests(TestCase):
 class SetReadingPositionTests(TestCase):
     """The reading-position helper: ``forward_only`` never moves a row back."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="helper", email="helper@example.com", password="pw12345!"
         )
@@ -315,14 +315,14 @@ class SetReadingPositionTests(TestCase):
     def _row(self):
         return ReadingHistory.objects.get(user=self.user, novel=self.novel)
 
-    def test_creates_the_row(self):
+    def test_creates_the_row(self) -> None:
         row = self._set(2, 0.3)
 
         self.assertEqual(row.current_chapter.chapter_id, 2)
         self.assertEqual(row.position, 0.3)
         self.assertEqual(self._row().pk, row.pk)
 
-    def test_forward_only_keeps_a_row_further_on_by_chapter(self):
+    def test_forward_only_keeps_a_row_further_on_by_chapter(self) -> None:
         self._set(3, 0.5)
 
         row = self._set(2, 1, forward_only=True)
@@ -330,7 +330,9 @@ class SetReadingPositionTests(TestCase):
         self.assertEqual(row.current_chapter.chapter_id, 3)
         self.assertEqual(row.position, 0.5)
 
-    def test_forward_only_keeps_a_row_further_on_by_position_in_the_same_chapter(self):
+    def test_forward_only_keeps_a_row_further_on_by_position_in_the_same_chapter(
+        self,
+    ) -> None:
         self._set(3, 0.5)
 
         row = self._set(3, 0.5, forward_only=True)
@@ -339,7 +341,7 @@ class SetReadingPositionTests(TestCase):
         row = self._set(3, 0.2, forward_only=True)
         self.assertEqual(row.position, 0.5)
 
-    def test_forward_only_moves_forward_within_and_across_chapters(self):
+    def test_forward_only_moves_forward_within_and_across_chapters(self) -> None:
         self._set(3, 0.5)
 
         self.assertEqual(self._set(3, 1, forward_only=True).position, 1)
@@ -347,7 +349,7 @@ class SetReadingPositionTests(TestCase):
         self.assertEqual(row.current_chapter.chapter_id, 4)
         self.assertEqual(row.source, self.source_b)
 
-    def test_forward_only_sets_a_row_without_a_current_chapter(self):
+    def test_forward_only_sets_a_row_without_a_current_chapter(self) -> None:
         ReadingHistory.objects.create(
             user=self.user, novel=self.novel, source=self.source_a
         )
@@ -357,7 +359,7 @@ class SetReadingPositionTests(TestCase):
         self.assertEqual(row.current_chapter.chapter_id, 1)
         self.assertEqual(row.position, 1)
 
-    def test_without_forward_only_a_row_moves_back(self):
+    def test_without_forward_only_a_row_moves_back(self) -> None:
         self._set(3, 1)
 
         row = self._set(1, 0.2)
@@ -365,7 +367,7 @@ class SetReadingPositionTests(TestCase):
         self.assertEqual(row.current_chapter.chapter_id, 1)
         self.assertEqual(row.position, 0.2)
 
-    def test_position_is_clamped(self):
+    def test_position_is_clamped(self) -> None:
         self.assertEqual(self._set(1, 5).position, 1)
         self.assertEqual(self._set(1, -2).position, 0)
 
@@ -373,7 +375,7 @@ class SetReadingPositionTests(TestCase):
 class SourcePageReadingHistoryTests(TestCase):
     """The source page shows the viewer's position in the novel, whichever of its sources it was read from."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="sourcepage", email="sourcepage@example.com", password="pw12345!"
         )
@@ -397,7 +399,9 @@ class SourcePageReadingHistoryTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
-    def test_history_on_another_source_of_the_novel_is_shown_with_its_resume(self):
+    def test_history_on_another_source_of_the_novel_is_shown_with_its_resume(
+        self,
+    ) -> None:
         ReadingHistory.objects.create(
             user=self.user,
             novel=self.novel,
@@ -416,7 +420,7 @@ class SourcePageReadingHistoryTests(TestCase):
         self.assertEqual(history["resume"]["progress"], 0.3)
         self.assertEqual(history["unread_chapters"], 2)
 
-    def test_the_page_of_the_row_source_shows_the_same_history(self):
+    def test_the_page_of_the_row_source_shows_the_same_history(self) -> None:
         ReadingHistory.objects.create(
             user=self.user,
             novel=self.novel,
@@ -432,7 +436,7 @@ class SourcePageReadingHistoryTests(TestCase):
         self.assertEqual(history["source_slug"], "source-a")
         self.assertEqual(history["current_chapter"]["chapter_id"], 2)
 
-    def test_no_current_chapter_shows_no_history(self):
+    def test_no_current_chapter_shows_no_history(self) -> None:
         ReadingHistory.objects.create(
             user=self.user, novel=self.novel, source=self.source_a
         )
@@ -443,7 +447,7 @@ class SourcePageReadingHistoryTests(TestCase):
 class PublicProfileReadingTests(TestCase):
     """The public profile's reading entries name the pointer: its chapter number and position."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.owner = get_user_model().objects.create_user(
             username="profilereader",
             email="profilereader@example.com",
@@ -476,7 +480,7 @@ class PublicProfileReadingTests(TestCase):
 
     def test_currently_reading_and_recent_reads_carry_current_chapter_and_position(
         self,
-    ):
+    ) -> None:
         data = self._profile()
 
         entry = data["currently_reading"]

@@ -114,7 +114,7 @@ class TrxsCrawler(Crawler):
             page += 1
         return results[:limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """Parse the novel info page and its full chapter list."""
         soup = self.get_soup(self.novel_url, encoding="gbk")
 

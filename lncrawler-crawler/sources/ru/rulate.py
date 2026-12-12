@@ -22,10 +22,10 @@ class RulateCrawler(Crawler):
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.cleaner.bad_css.update([".thumbnail"])
 
-    def login(self, email: str, password: str):
+    def login(self, email: str, password: str) -> None:
         login_url = "https://tl.rulate.ru/"
         login_data = {"login[login]": email, "login[pass]": password}
         self.post_response(login_url, data=login_data)
@@ -64,7 +64,7 @@ class RulateCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         logger.debug("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url)
 

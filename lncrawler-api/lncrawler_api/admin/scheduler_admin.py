@@ -22,7 +22,7 @@ _scan_lock = threading.Lock()
 HARVEST_ACTIONS = {"toggle_harvest", "set_concurrency", "run_scan"}
 
 
-def _in_thread(target):
+def _in_thread(target) -> None:
     """Start ``target`` in a daemon thread.
 
     A seam for tests: patching ``threading.Thread`` here would reach every other thread
@@ -40,7 +40,7 @@ def _run_background(lock, fn) -> bool:
     if not lock.acquire(blocking=False):
         return False
 
-    def wrapper():
+    def wrapper() -> None:
         try:
             fn()
         finally:
@@ -51,7 +51,7 @@ def _run_background(lock, fn) -> bool:
     return True
 
 
-def _scan_in_thread():
+def _scan_in_thread() -> None:
     if not harvest_service.acquire_scan_lock():
         logger.info("Harvest scan skipped: another process is already scanning.")
         return
@@ -134,7 +134,7 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
             self._handle_management_action(request)
         return redirect(reverse("admin:index"))
 
-    def _handle_management_action(self, request):
+    def _handle_management_action(self, request) -> None:
         from ..scheduler import scheduler
 
         action = request.POST.get("action")

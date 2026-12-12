@@ -138,7 +138,7 @@ def claim_connection():
     )
 
 
-def close_job_connections():
+def close_job_connections() -> None:
     """Drop the connections a job opened, so the next job opens its own.
 
     What a per-job process got for free. The renewing thread reconnects on its next beat.
@@ -168,7 +168,7 @@ class LeaseRenewal:
         renew=None,
         every=job_lease.RENEW_EVERY_SECONDS,
         seconds=job_lease.LEASE_SECONDS,
-    ):
+    ) -> None:
         self.renew = renew or _renew_lease
         self.every = every
         self.seconds = seconds
@@ -177,11 +177,11 @@ class LeaseRenewal:
         self._stop = threading.Event()
         self._thread = None
 
-    def set_job(self, job_id, attempt):
+    def set_job(self, job_id, attempt) -> None:
         with self._lock:
             self._target = (job_id, attempt)
 
-    def clear_job(self):
+    def clear_job(self) -> None:
         with self._lock:
             self._target = None
 
@@ -197,13 +197,13 @@ class LeaseRenewal:
             self._thread.start()
         return self
 
-    def stop(self, timeout=5):
+    def stop(self, timeout=5) -> None:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout)
             self._thread = None
 
-    def _loop(self):
+    def _loop(self) -> None:
         while not self._stop.wait(self.every):
             target = self.current()
             if target is None:
@@ -248,7 +248,7 @@ class WarmWorker:
         sleep=None,
         between_jobs=None,
         renewal=None,
-    ):
+    ) -> None:
         self.run_job = run_job
         self.claim = claim or crawler_supervisor.claim
         self.release_failed = release_failed or crawler_supervisor.release_failed_job
@@ -373,7 +373,7 @@ class WarmWorker:
             self.renewal.stop()
             self._drop_conn()
 
-    def _run_one(self, conn, job_id, job_type, payload, attempt):
+    def _run_one(self, conn, job_id, job_type, payload, attempt) -> None:
         logger.info(
             "Worker %s running %s job %s (attempt %s)",
             os.getpid(),
@@ -423,7 +423,7 @@ class WarmWorker:
             self.conn = None
         return self.conn
 
-    def _drop_conn(self):
+    def _drop_conn(self) -> None:
         if self.conn is not None:
             try:
                 self.conn.close()
@@ -431,7 +431,7 @@ class WarmWorker:
                 pass
             self.conn = None
 
-    def _sleep(self, failed=False):
+    def _sleep(self, failed=False) -> None:
         """Wait the poll after a good turn, or the doubled backoff after a failed one."""
         if failed:
             delay = self.backoff.fail()

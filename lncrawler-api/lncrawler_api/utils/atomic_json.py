@@ -15,7 +15,7 @@ def load_json(path, default):
     return data if isinstance(data, type(default)) else default
 
 
-def write_json_atomic(path, data):
+def write_json_atomic(path, data) -> None:
     """Write ``data`` as JSON through a ``.tmp`` sibling and ``os.replace``, so a
     crash never leaves a half-written file behind."""
     tmp = f"{path}.tmp"

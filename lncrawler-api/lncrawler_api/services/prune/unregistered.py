@@ -12,7 +12,7 @@ from lncrawler_api.utils.slug import slugify
 
 
 class UnregisteredFoldersMixin:
-    def _phase_unregistered_folders(self):
+    def _phase_unregistered_folders(self) -> None:
         """Move library folders the DB does not know about back to the import folder.
 
         ``run_import`` only ever moves into the library; nothing removes a folder

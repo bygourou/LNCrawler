@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 logger = logging.getLogger(__name__)
 
 
-def _apply_memory_limit():
+def _apply_memory_limit() -> None:
     """Optionally cap this process's address space.
 
     Off by default: RLIMIT_AS also applies to Playwright's Chromium child, which
@@ -26,7 +26,7 @@ def _apply_memory_limit():
         pass
 
 
-def _close_shared_browser():
+def _close_shared_browser() -> None:
     """Close the process-wide Playwright browser, if this process launched one.
 
     ``os._exit`` below skips every ``finally`` and destroys the interpreter without asking
@@ -41,7 +41,7 @@ def _close_shared_browser():
     close_shared_browser()
 
 
-def run_job(job_id, job_type, payload, attempt=None):
+def run_job(job_id, job_type, payload, attempt=None) -> None:
     """Run one claimed job in this process, and do everything a job owes on its way out.
 
     Used both by the warm worker (several jobs per process) and by the single-job
@@ -99,7 +99,7 @@ class Command(BaseCommand):
     )
     requires_system_checks = []
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         # Both are optional so that `--worker` alone can start the loop; a job id without its
         # type, or `--worker` with a job, is refused in handle().
         parser.add_argument("job_id", nargs="?")
@@ -145,7 +145,7 @@ class Command(BaseCommand):
             job_lease.start_renewal(job_id, attempt)
         return attempt
 
-    def _run_worker(self):
+    def _run_worker(self) -> None:
         """Warm worker: claim, run, clean up, again -- until one of the exit rules fires.
 
         The only call path into a claim loop: ``crawler_supervisor.Supervisor._spawn_worker``

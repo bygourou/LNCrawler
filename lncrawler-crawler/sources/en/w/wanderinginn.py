@@ -21,7 +21,7 @@ class WanderingInnCrawler(Crawler):
         # WP returns titles HTML-escaped ("&#8212;").
         return self.cleaner.clean_text(unescape(rendered))
 
-    def _ensure_category(self):
+    def _ensure_category(self) -> None:
         if self._writing_category is None:
             cats = self.get_json(
                 "{}wp-json/wp/v2/categories?slug=writing&_fields=id,name".format(
@@ -50,7 +50,7 @@ class WanderingInnCrawler(Crawler):
             for p in posts
         ]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         self.novel_edition = "Web Novel"
         self._ensure_category()
 

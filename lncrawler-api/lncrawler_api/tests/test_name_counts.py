@@ -8,7 +8,7 @@ from .helpers import make_novel, make_source
 
 
 class NameCountRefreshTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.external = ExternalSource.objects.create(source_name="count-site")
         self.alpha = make_novel("Alpha", "alpha")
         self.beta = make_novel("Beta", "beta")
@@ -40,21 +40,21 @@ class NameCountRefreshTests(TestCase):
         obj.refresh_from_db()
         return obj.novel_count
 
-    def test_counts_distinct_novels(self):
+    def test_counts_distinct_novels(self) -> None:
         refresh_name_counts()
 
         self.assertEqual(self._count(self.isekai), 2)
         self.assertEqual(self._count(self.romance), 1)
         self.assertEqual(self._count(self.kiryu), 1)
 
-    def test_name_without_novels_is_set_to_zero(self):
+    def test_name_without_novels_is_set_to_zero(self) -> None:
         Tag.objects.filter(pk=self.unused.pk).update(novel_count=4)
 
         refresh_name_counts()
 
         self.assertEqual(self._count(self.unused), 0)
 
-    def test_count_drops_to_zero_when_the_links_go(self):
+    def test_count_drops_to_zero_when_the_links_go(self) -> None:
         refresh_name_counts()
         self.assertEqual(self._count(self.romance), 1)
 
@@ -64,7 +64,7 @@ class NameCountRefreshTests(TestCase):
         self.assertEqual(self._count(self.romance), 0)
         self.assertEqual(self._count(self.isekai), 2)
 
-    def test_returns_rows_updated_and_writes_only_changed_rows(self):
+    def test_returns_rows_updated_and_writes_only_changed_rows(self) -> None:
         # Isekai 0->2, Romance 0->1 and Kiryu 0->1 change; Unused stays 0.
         self.assertEqual(refresh_name_counts(), 3)
         self.assertEqual(refresh_name_counts(), 0)

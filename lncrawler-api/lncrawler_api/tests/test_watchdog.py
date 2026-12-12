@@ -25,10 +25,11 @@ from ..scheduler import (
     WEEKLY_TASK_MAX_RUNTIME,
     scheduler,
 )
+from typing import Never
 
 
 class FakeClock:
-    def __init__(self, now=1000.0):
+    def __init__(self, now=1000.0) -> None:
         self.now = now
 
     def __call__(self):
@@ -36,7 +37,7 @@ class FakeClock:
 
 
 class WatchdogTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.clock = FakeClock()
         self.fired = []
         self.exited = []
@@ -47,25 +48,25 @@ class WatchdogTests(SimpleTestCase):
     def _die(self):
         return mock.patch.object(watchdog, "die", side_effect=self.exited.append)
 
-    def test_a_freshly_watched_key_is_not_expired(self):
+    def test_a_freshly_watched_key_is_not_expired(self) -> None:
         self.dog.watch("loop", 600, "the loop")
         self.assertEqual(self.dog.expired(), [])
         self.clock.now += 599
         self.assertEqual(self.dog.expired(), [])
 
-    def test_a_key_past_its_deadline_expires(self):
+    def test_a_key_past_its_deadline_expires(self) -> None:
         self.dog.watch("loop", 600, "the loop")
         self.clock.now += 600
         self.assertEqual(self.dog.expired(), [("loop", "the loop")])
 
-    def test_refreshing_rearms_the_deadline(self):
+    def test_refreshing_rearms_the_deadline(self) -> None:
         self.dog.watch("loop", 600, "the loop")
         self.clock.now += 500
         self.dog.watch("loop", 600, "the loop")
         self.clock.now += 500
         self.assertEqual(self.dog.expired(), [])
 
-    def test_release_stops_watching_a_key(self):
+    def test_release_stops_watching_a_key(self) -> None:
         # A running task is judged by its own budget, never by the loop's silence.
         self.dog.watch("loop", 600, "the loop")
         self.dog.watch("task", 60, "task 'x'")
@@ -73,7 +74,7 @@ class WatchdogTests(SimpleTestCase):
         self.clock.now += 700
         self.assertEqual(self.dog.expired(), [("task", "task 'x'")])
 
-    def test_firing_names_the_hung_loop_and_runs_the_hook(self):
+    def test_firing_names_the_hung_loop_and_runs_the_hook(self) -> None:
         self.dog.watch("loop", 600, "the loop")
         self.clock.now += 600
         with self._die() as die:
@@ -81,14 +82,14 @@ class WatchdogTests(SimpleTestCase):
         self.assertEqual(len(self.fired), 1)
         self.assertIn("test watchdog: the loop stopped ticking", die.call_args[0][0])
 
-    def test_a_failing_hook_still_exits(self):
+    def test_a_failing_hook_still_exits(self) -> None:
         self.dog.on_fire = mock.Mock(side_effect=RuntimeError("db gone"))
         self.dog.watch("loop", 0.0, "the loop")
         with self._die() as die:
             self.dog.check()
         die.assert_called_once()
 
-    def test_a_stuck_hook_does_not_keep_the_process_alive(self):
+    def test_a_stuck_hook_does_not_keep_the_process_alive(self) -> None:
         stuck = threading.Event()  # never set: the hook hangs
         self.dog.on_fire = lambda late: stuck.wait(30)
         self.dog.hook_timeout = 0.1
@@ -100,7 +101,7 @@ class WatchdogTests(SimpleTestCase):
         die.assert_called_once()
         stuck.set()  # let the hook thread end
 
-    def test_a_deadline_rearmed_during_the_check_does_not_fire(self):
+    def test_a_deadline_rearmed_during_the_check_does_not_fire(self) -> None:
         # The snapshot is up to five seconds old: a task that just finished must not cost
         # a restart.
         with (
@@ -112,7 +113,7 @@ class WatchdogTests(SimpleTestCase):
             self.dog.check()
         die.assert_not_called()
 
-    def test_start_twice_keeps_one_thread_and_stop_allows_a_restart(self):
+    def test_start_twice_keeps_one_thread_and_stop_allows_a_restart(self) -> None:
         self.dog.clock = time.monotonic
         self.dog.start(every=0.01)
         first = self.dog._thread
@@ -124,11 +125,11 @@ class WatchdogTests(SimpleTestCase):
         self.assertTrue(self.dog._thread.is_alive())
         self.dog.stop()
 
-    def test_the_thread_fires_once_the_clock_passes_the_deadline(self):
+    def test_the_thread_fires_once_the_clock_passes_the_deadline(self) -> None:
         self.dog.clock = time.monotonic
         self.dog.watch("loop", 0.05, "the loop")
 
-        def die(_message):
+        def die(_message) -> None:
             self.exited.append(_message)
             self.dog.stopped.set()  # the watchdog thread cannot join itself
 
@@ -142,7 +143,7 @@ class WatchdogTests(SimpleTestCase):
 
 
 class RealExitTests(SimpleTestCase):
-    def test_the_watchdog_exits_the_process_with_code_1(self):
+    def test_the_watchdog_exits_the_process_with_code_1(self) -> None:
         # The real thing: os._exit leaves without unwinding, so the container restarts.
         api_dir = str(Path(settings.BASE_DIR))
         code = (
@@ -167,7 +168,7 @@ class RealExitTests(SimpleTestCase):
 
 
 class TaskBudgetTests(TestCase):
-    def test_the_default_budget_is_two_hours_and_six_for_a_weekly_task(self):
+    def test_the_default_budget_is_two_hours_and_six_for_a_weekly_task(self) -> None:
         self.assertEqual(DEFAULT_TASK_MAX_RUNTIME, 2 * HOUR)
         self.assertEqual(scheduler.task_max_runtime["prune_library"], 2 * HOUR)
         self.assertEqual(scheduler.task_max_runtime["refresh_novel_rankings"], 2 * HOUR)
@@ -176,11 +177,11 @@ class TaskBudgetTests(TestCase):
             WEEKLY_TASK_MAX_RUNTIME,
         )
 
-    def test_an_explicit_budget_wins(self):
+    def test_an_explicit_budget_wins(self) -> None:
         name = "watchdog-budget-test"
 
         @scheduler.register_task(60, name=name, max_runtime=42)
-        def _task():
+        def _task() -> None:
             pass
 
         try:
@@ -190,7 +191,7 @@ class TaskBudgetTests(TestCase):
             scheduler.task_max_runtime.pop(name, None)
             ScheduledTask.objects.filter(name=name).delete()
 
-    def test_a_running_task_replaces_the_loop_timeout_with_its_own_budget(self):
+    def test_a_running_task_replaces_the_loop_timeout_with_its_own_budget(self) -> None:
         clock = FakeClock()
         dog = scheduler.watchdog
         original = (dog.clock, dog.on_fire)
@@ -206,7 +207,7 @@ class TaskBudgetTests(TestCase):
         self.assertIsNotNone(claimed)
         seen = {}
 
-        def running_task():
+        def running_task() -> None:
             seen["deadlines"] = dict(dog._deadlines)
             seen["current_task"] = scheduler.current_task
 
@@ -236,7 +237,7 @@ class TaskBudgetTests(TestCase):
             dog._deadlines.clear()
             task.delete()
 
-    def test_a_task_that_runs_past_its_budget_fires_and_releases_its_lock(self):
+    def test_a_task_that_runs_past_its_budget_fires_and_releases_its_lock(self) -> None:
         task = ScheduledTask.get_or_create_task("prune_library", 600)
         ScheduledTask.objects.filter(pk=task.pk).update(
             next_run_at=timezone.now() - timedelta(minutes=1),
@@ -253,7 +254,7 @@ class TaskBudgetTests(TestCase):
         real_task = scheduler.registered_tasks["prune_library"]
         fired = []
 
-        def hung_task():
+        def hung_task() -> Never:
             # Past 2 h + 10 min: the watchdog fires (in its own thread; the lock release
             # it also runs is covered by the next test, which drives it directly).
             clock.now += 2 * HOUR + watchdog.MAX_SILENCE_SECONDS
@@ -273,7 +274,7 @@ class TaskBudgetTests(TestCase):
             dog._deadlines.clear()
             task.delete()
 
-    def test_a_raising_task_still_gives_the_loop_its_timeout_back(self):
+    def test_a_raising_task_still_gives_the_loop_its_timeout_back(self) -> None:
         task = ScheduledTask.get_or_create_task("prune_library", 600)
         ScheduledTask.objects.filter(pk=task.pk).update(
             next_run_at=timezone.now() - timedelta(minutes=1),
@@ -285,7 +286,7 @@ class TaskBudgetTests(TestCase):
         dog = scheduler.watchdog
         real_task = scheduler.registered_tasks["prune_library"]
 
-        def boom():
+        def boom() -> Never:
             raise RuntimeError("boom")
 
         scheduler.registered_tasks["prune_library"] = boom
@@ -301,7 +302,7 @@ class TaskBudgetTests(TestCase):
             dog._deadlines.clear()
             task.delete()
 
-    def test_a_disabled_scheduler_keeps_its_loop_watched(self):
+    def test_a_disabled_scheduler_keeps_its_loop_watched(self) -> None:
         # SCHEDULER_ENABLED=False keeps the loop turning (stale-lock cleanup), so its
         # watchdog key must stay armed: a hung disabled scheduler is still hung.
         dog = scheduler.watchdog
@@ -309,7 +310,7 @@ class TaskBudgetTests(TestCase):
         original = scheduler.running
         scheduler.running = True
 
-        def fake_sleep(_seconds):
+        def fake_sleep(_seconds) -> None:
             scheduler.running = False
 
         try:
@@ -327,7 +328,7 @@ class TaskBudgetTests(TestCase):
             scheduler.running = original
             dog._deadlines.clear()
 
-    def test_a_hung_task_lock_is_released_before_the_exit(self):
+    def test_a_hung_task_lock_is_released_before_the_exit(self) -> None:
         # Otherwise the retry after the restart waits for the 30 min the lock grants.
         task = ScheduledTask.get_or_create_task("prune_library", 600)
         ScheduledTask.objects.filter(pk=task.pk).update(

@@ -18,7 +18,7 @@ class JaomixCrawler(Crawler):
 
     language = "ru"
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
     def search_novel(self, query):
@@ -49,7 +49,7 @@ class JaomixCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         possible_title = soup.select_one(".desc-book h1")

@@ -27,7 +27,7 @@ _NUMBER_PATTERNS = [
 class ChapterLabeler:
     """Labels the chapters of one content language."""
 
-    def __init__(self, language):
+    def __init__(self, language) -> None:
         code = normalize_language(language).split("-")[0]
         self._number_format = _LABELS.get(code, _LABELS["en"])
 

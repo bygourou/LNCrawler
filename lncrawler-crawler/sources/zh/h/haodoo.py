@@ -121,7 +121,7 @@ class HaodooCrawler(Crawler):
         return records
 
     @staticmethod
-    def _add_records(entries, records, seen):
+    def _add_records(entries, records, seen) -> None:
         for sid, title in entries:
             if sid in seen:
                 continue
@@ -199,7 +199,7 @@ class HaodooCrawler(Crawler):
         return entries
 
     @staticmethod
-    def _add_entries(entries, cat, results, seen):
+    def _add_entries(entries, cat, results, seen) -> None:
         for sid, title in entries:
             if sid in seen:
                 continue
@@ -212,7 +212,7 @@ class HaodooCrawler(Crawler):
                 )
             )
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """Title, author, synopsis, tags, cover, status and the chapter list
         (one reader table of contents per volume)."""
         m = BOOK_ID_RE.search(self.novel_url)

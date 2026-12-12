@@ -79,7 +79,7 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         head = unescape(post.get("title") or "").split("|", 1)
         return head[0].strip() if len(head) == 2 and head[0].strip() else None
 
-    def _novel_term(self):
+    def _novel_term(self) -> None:
         # No category filter: Uncategorized chapters are matched by their title, so all posts are read.
         return None
 

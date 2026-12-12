@@ -14,7 +14,7 @@ from .helpers import make_novel, set_adult
 
 
 class ReadingHistoryListTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="reader", email="reader@example.com", password="pw12345!"
         )
@@ -43,7 +43,7 @@ class ReadingHistoryListTests(TestCase):
     def history(self, query=""):
         return self.client.get(reverse("list_reading_history") + query)
 
-    def test_read_item_has_kind_and_at(self):
+    def test_read_item_has_kind_and_at(self) -> None:
         self.read("bar", days_ago=3)
 
         item = self.history("?kind=read").json()["results"][0]
@@ -52,7 +52,7 @@ class ReadingHistoryListTests(TestCase):
         self.assertEqual(item["slug"], "bar")
         self.assertIn("at", item)
 
-    def test_newest_first_and_unknown_kind_is_all(self):
+    def test_newest_first_and_unknown_kind_is_all(self) -> None:
         self.read("bar", days_ago=2)
         self.read("foo", days_ago=1)
 
@@ -73,7 +73,7 @@ class ReadingHistoryListTests(TestCase):
             ["foo", "bar"],
         )
 
-    def test_pagination(self):
+    def test_pagination(self) -> None:
         for index in range(21):
             self.read(f"book-{index}", days_ago=index + 1)
 
@@ -86,7 +86,7 @@ class ReadingHistoryListTests(TestCase):
         self.assertEqual(len(first["results"]), 20)
         self.assertEqual(len(second["results"]), 1)
 
-    def test_entries_sharing_a_timestamp_are_paged_without_repeats(self):
+    def test_entries_sharing_a_timestamp_are_paged_without_repeats(self) -> None:
         self.read("bar", days_ago=1)
         self.read("baz", days_ago=1)
 
@@ -101,7 +101,7 @@ class ReadingHistoryListTests(TestCase):
             ["bar", "baz"],
         )
 
-    def test_other_users_entries_are_invisible(self):
+    def test_other_users_entries_are_invisible(self) -> None:
         other = get_user_model().objects.create_user(
             username="other", email="other@example.com", password="pw12345!"
         )
@@ -109,7 +109,7 @@ class ReadingHistoryListTests(TestCase):
 
         self.assertEqual(self.history().json()["results"], [])
 
-    def test_adult_entry_hidden_for_show_r18_no(self):
+    def test_adult_entry_hidden_for_show_r18_no(self) -> None:
         set_adult(self.source, True)
         ReadingHistory.objects.create(
             user=self.user, novel=self.novel, source=self.source
@@ -119,7 +119,7 @@ class ReadingHistoryListTests(TestCase):
 
         self.assertEqual(self.history().json()["results"], [])
 
-    def test_owner_deletes_reading_entry(self):
+    def test_owner_deletes_reading_entry(self) -> None:
         entry = self.read("bar", days_ago=1)
 
         response = self.client.delete(
@@ -129,7 +129,7 @@ class ReadingHistoryListTests(TestCase):
         self.assertEqual(response.status_code, 204)
         self.assertFalse(ReadingHistory.objects.filter(pk=entry.pk).exists())
 
-    def test_other_users_entry_is_404_and_kept(self):
+    def test_other_users_entry_is_404_and_kept(self) -> None:
         other = get_user_model().objects.create_user(
             username="other", email="other@example.com", password="pw12345!"
         )
@@ -142,7 +142,7 @@ class ReadingHistoryListTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertTrue(ReadingHistory.objects.filter(pk=entry.pk).exists())
 
-    def test_unknown_entry_is_404(self):
+    def test_unknown_entry_is_404(self) -> None:
         response = self.client.delete(
             reverse("delete_reading_history", args=[uuid.uuid4()])
         )
@@ -150,7 +150,7 @@ class ReadingHistoryListTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"], "Reading history entry not found")
 
-    def test_delete_needs_a_login(self):
+    def test_delete_needs_a_login(self) -> None:
         entry = self.read("bar", days_ago=1)
         self.client.logout()
 

@@ -35,7 +35,7 @@ class PruneJobsTests(TestCase):
         call_command("prune_jobs", "--days", "30", stdout=out)
         return out.getvalue()
 
-    def test_an_old_completed_verify_job_is_deleted(self):
+    def test_an_old_completed_verify_job_is_deleted(self) -> None:
         job = make_job(Job.JOB_TYPE_VERIFY, Job.STATUS_SEARCH_COMPLETED, age_days=31)
 
         output = self.run_prune()
@@ -43,21 +43,21 @@ class PruneJobsTests(TestCase):
         self.assertFalse(Job.objects.filter(pk=job.pk).exists())
         self.assertIn("Deleted 1 old job(s)", output)
 
-    def test_a_recent_completed_verify_job_is_kept(self):
+    def test_a_recent_completed_verify_job_is_kept(self) -> None:
         job = make_job(Job.JOB_TYPE_VERIFY, Job.STATUS_SEARCH_COMPLETED, age_days=29)
 
         self.run_prune()
 
         self.assertTrue(Job.objects.filter(pk=job.pk).exists())
 
-    def test_an_old_completed_search_job_is_kept_as_before(self):
+    def test_an_old_completed_search_job_is_kept_as_before(self) -> None:
         job = make_job(Job.JOB_TYPE_SEARCH, Job.STATUS_SEARCH_COMPLETED, age_days=31)
 
         self.run_prune()
 
         self.assertTrue(Job.objects.filter(pk=job.pk).exists())
 
-    def test_an_old_download_completed_job_is_still_deleted(self):
+    def test_an_old_download_completed_job_is_still_deleted(self) -> None:
         job = make_job(
             Job.JOB_TYPE_DOWNLOAD, Job.STATUS_DOWNLOAD_COMPLETED, age_days=31
         )

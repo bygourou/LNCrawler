@@ -24,7 +24,7 @@ class ProfileFieldsMixin:
             cache[key] = serializer_class(context=self.context, **kwargs)
         return cache[key]
 
-    def __init__(self, *args, profile=None, **kwargs):
+    def __init__(self, *args, profile=None, **kwargs) -> None:
         self.profile = profile or self.default_profile
         if self.profile not in self.field_profiles:
             raise ValueError(

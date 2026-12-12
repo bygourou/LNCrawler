@@ -71,7 +71,7 @@ class TruyenHoanCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         match = re.search(
             r"^(https://truyenhoan\.com/[a-z0-9-]+\.\d+)/?", self.novel_url
         )

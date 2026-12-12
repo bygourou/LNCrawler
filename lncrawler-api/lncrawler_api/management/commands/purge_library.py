@@ -42,7 +42,7 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
         "also delete the sources it decided to delete and write purge_applied.json."
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--apply",
             action="store_true",
@@ -67,7 +67,7 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
             help="Seconds to sleep between deletions.",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         self.apply = options["apply"]
         self.sleep = options["sleep"]
         self.deleted = 0

@@ -163,7 +163,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return pages[best]
         return None
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         slug = self.novel_url.rstrip("/").split("/")[-1]
         self.novel_title = _LANG_PREFIX.sub("", self.novel_title)

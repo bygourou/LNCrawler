@@ -41,23 +41,23 @@ class HarvestCandidate(models.Model):
             models.Index(fields=["status", "source_name"]),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.source_name}: {self.title or self.novel_url}"
 
-    def mark_queued(self, job_id):
+    def mark_queued(self, job_id) -> None:
         self.status = self.STATUS_QUEUED
         self.job_id = job_id
         self.save(update_fields=["status", "job_id", "updated_at"])
 
-    def mark_done(self):
+    def mark_done(self) -> None:
         self.status = self.STATUS_DONE
         self.save(update_fields=["status", "updated_at"])
 
-    def mark_failed(self):
+    def mark_failed(self) -> None:
         self.status = self.STATUS_FAILED
         self.save(update_fields=["status", "updated_at"])
 
-    def mark_pending(self):
+    def mark_pending(self) -> None:
         self.status = self.STATUS_PENDING
         self.job_id = None
         self.save(update_fields=["status", "job_id", "updated_at"])
@@ -80,7 +80,7 @@ class HarvestConfig(models.Model):
     class Meta:
         db_table = "lncrawler_api_harvestconfig"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"HarvestConfig(enabled={self.enabled}, max_concurrent={self.max_concurrent})"
 
     @classmethod
@@ -88,13 +88,13 @@ class HarvestConfig(models.Model):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
-    def mute(self, source_name):
+    def mute(self, source_name) -> None:
         muted = set(self.muted_sources or [])
         muted.add(source_name)
         self.muted_sources = sorted(muted)
         self.save(update_fields=["muted_sources", "updated_at"])
 
-    def unmute(self, source_name):
+    def unmute(self, source_name) -> None:
         self.muted_sources = sorted(
             name for name in (self.muted_sources or []) if name != source_name
         )

@@ -20,7 +20,7 @@ class ZhiEnd(Crawler):
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.home_url = "http://zhi-end.blogspot.com/"
 
     def search_novel(self, query):
@@ -41,7 +41,7 @@ class ZhiEnd(Crawler):
             results.append(SearchResult(title=title, url=self.absolute_url(a["href"])))
         return results[:10]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         logger.debug("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url)
 

@@ -10,7 +10,7 @@ from ..models import ChatMessage
 
 
 class ChatTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="chatter", password="pw"
         )
@@ -24,35 +24,35 @@ class ChatTests(TestCase):
             self.add_url, data=json.dumps(payload), content_type="application/json"
         )
 
-    def test_anonymous_requires_author_name(self):
+    def test_anonymous_requires_author_name(self) -> None:
         response = self._post({"message": "hello"})
         self.assertEqual(response.status_code, 400)
 
-    def test_anonymous_can_post_with_name(self):
+    def test_anonymous_can_post_with_name(self) -> None:
         response = self._post({"message": "hello", "author_name": "anon"})
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["author_name"], "anon")
         self.assertIsNone(response.json()["user"])
 
-    def test_anonymous_cannot_impersonate_registered_username(self):
+    def test_anonymous_cannot_impersonate_registered_username(self) -> None:
         for name in ("chatter", "Chatter"):
             response = self._post({"message": "hello", "author_name": name})
             self.assertEqual(response.status_code, 400)
 
-    def test_authenticated_author_name_autofilled(self):
+    def test_authenticated_author_name_autofilled(self) -> None:
         response = self._post({"message": "hello"}, authenticated=True)
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["author_name"], "chatter")
         self.assertIsNotNone(response.json()["user"])
 
-    def test_authenticated_author_name_cannot_be_spoofed(self):
+    def test_authenticated_author_name_cannot_be_spoofed(self) -> None:
         response = self._post(
             {"message": "hello", "author_name": "someoneelse"}, authenticated=True
         )
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["author_name"], "chatter")
 
-    def test_list_is_newest_first_and_paginated(self):
+    def test_list_is_newest_first_and_paginated(self) -> None:
         for i in range(3):
             ChatMessage.objects.create(author_name="a", message=f"m{i}")
         response = self.client.get(self.list_url, {"page_size": 2})
@@ -62,7 +62,7 @@ class ChatTests(TestCase):
         self.assertEqual(body["total_pages"], 2)
         self.assertEqual([m["message"] for m in body["results"]], ["m2", "m1"])
 
-    def test_reply_carries_parent_preview(self):
+    def test_reply_carries_parent_preview(self) -> None:
         parent = self._post({"message": "parent", "author_name": "a"}).json()
         response = self._post(
             {"message": "child", "author_name": "b", "parent_id": parent["id"]}
@@ -71,7 +71,7 @@ class ChatTests(TestCase):
         self.assertEqual(response.json()["parent"]["id"], parent["id"])
         self.assertEqual(response.json()["parent"]["message"], "parent")
 
-    def test_reply_to_unknown_parent_is_400(self):
+    def test_reply_to_unknown_parent_is_400(self) -> None:
         import uuid
 
         response = self._post(
@@ -79,11 +79,11 @@ class ChatTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_message_too_long_is_400(self):
+    def test_message_too_long_is_400(self) -> None:
         response = self._post({"message": "x" * 10001, "author_name": "a"})
         self.assertEqual(response.status_code, 400)
 
-    def test_contains_spoiler_round_trip(self):
+    def test_contains_spoiler_round_trip(self) -> None:
         response = self._post(
             {"message": "spoiled", "author_name": "a", "contains_spoiler": True}
         )
@@ -92,7 +92,7 @@ class ChatTests(TestCase):
 
 
 class ChatEditTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="chatter", password="pw"
         )
@@ -110,27 +110,27 @@ class ChatEditTests(TestCase):
             url, data=json.dumps(payload), content_type="application/json"
         )
 
-    def test_anonymous_cannot_edit_is_401(self):
+    def test_anonymous_cannot_edit_is_401(self) -> None:
         response = self._put(self.message.id, {"message": "changed"})
         self.assertEqual(response.status_code, 401)
         self.message.refresh_from_db()
         self.assertEqual(self.message.message, "original")
 
-    def test_other_user_cannot_edit_is_403(self):
+    def test_other_user_cannot_edit_is_403(self) -> None:
         self.client.force_login(self.other)
         response = self._put(self.message.id, {"message": "changed"})
         self.assertEqual(response.status_code, 403)
         self.message.refresh_from_db()
         self.assertEqual(self.message.message, "original")
 
-    def test_cannot_edit_anonymous_message_is_403(self):
+    def test_cannot_edit_anonymous_message_is_403(self) -> None:
         self.client.force_login(self.user)
         response = self._put(self.anon_message.id, {"message": "changed"})
         self.assertEqual(response.status_code, 403)
         self.anon_message.refresh_from_db()
         self.assertEqual(self.anon_message.message, "anon text")
 
-    def test_owner_can_edit(self):
+    def test_owner_can_edit(self) -> None:
         self.client.force_login(self.user)
         response = self._put(self.message.id, {"message": "  changed  "})
         self.assertEqual(response.status_code, 200)
@@ -140,7 +140,7 @@ class ChatEditTests(TestCase):
         self.assertEqual(self.message.message, "changed")
         self.assertTrue(self.message.edited)
 
-    def test_blank_message_is_400(self):
+    def test_blank_message_is_400(self) -> None:
         self.client.force_login(self.user)
         response = self._put(self.message.id, {"message": "   "})
         self.assertEqual(response.status_code, 400)
@@ -148,14 +148,14 @@ class ChatEditTests(TestCase):
         self.assertEqual(self.message.message, "original")
         self.assertFalse(self.message.edited)
 
-    def test_message_too_long_is_400(self):
+    def test_message_too_long_is_400(self) -> None:
         self.client.force_login(self.user)
         response = self._put(self.message.id, {"message": "x" * 10001})
         self.assertEqual(response.status_code, 400)
         self.message.refresh_from_db()
         self.assertEqual(self.message.message, "original")
 
-    def test_unknown_message_is_404(self):
+    def test_unknown_message_is_404(self) -> None:
         import uuid
 
         self.client.force_login(self.user)

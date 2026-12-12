@@ -20,14 +20,14 @@ class Command(BaseCommand):
         "Embed new tags and queue clusters of possibly-duplicate tags for LLM judging."
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--skip-embed",
             action="store_true",
             help="Do not call the embeddings API; use stored vectors only.",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         if not options["skip_embed"]:
             embedded = tms.embed_missing()
             self.stdout.write(f"embedded {embedded} tag(s)")

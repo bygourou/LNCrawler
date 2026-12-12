@@ -47,7 +47,7 @@ class DivineDaoLibraryCrawler(Crawler):
             results.append(SearchResult(title=title, url=url))
         return results[offset : offset + limit]
 
-    def _parse_summary(self, summary):
+    def _parse_summary(self, summary) -> None:
         # The summary holds "Author:", "Raws:", "Other Names" and "Description"
         # blocks in that order. The "by" link under the title is the uploader
         # account (the translator team), not the author.
@@ -77,7 +77,7 @@ class DivineDaoLibraryCrawler(Crawler):
         ]
         self.novel_synopsis = "\n".join(paragraphs)
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one("h1")

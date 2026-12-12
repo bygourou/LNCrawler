@@ -116,7 +116,7 @@ class MothmantlCrawler(WordPressComBlogTemplate):
             for slug, title, status in self._archive()[offset : offset + limit]
         ]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         slug = _slug_of_page(self.novel_url)
         entry = next((e for e in self._archive() if e[0] == slug), None)
         if entry is None:

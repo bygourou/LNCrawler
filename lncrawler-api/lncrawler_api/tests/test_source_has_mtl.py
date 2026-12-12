@@ -22,11 +22,11 @@ from lncrawl.core.sources import load_sources
 
 class HasMtlTests(SimpleTestCase):
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         super().setUpClass()
         cls.crawlers = load_sources()
 
-    def test_a_disabled_source_sets_no_has_mtl(self):
+    def test_a_disabled_source_sets_no_has_mtl(self) -> None:
         offenders = sorted(
             crawler.file_path
             for crawler in self.crawlers
@@ -35,7 +35,7 @@ class HasMtlTests(SimpleTestCase):
         )
         self.assertEqual(offenders, [])
 
-    def test_an_enabled_source_still_sets_has_mtl(self):
+    def test_an_enabled_source_still_sets_has_mtl(self) -> None:
         enabled = [
             crawler.file_path
             for crawler in self.crawlers

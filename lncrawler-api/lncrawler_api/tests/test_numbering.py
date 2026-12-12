@@ -207,7 +207,7 @@ CASES = [
 
 
 class ParseTitleTests(SimpleTestCase):
-    def test_the_shapes_of_the_spec(self):
+    def test_the_shapes_of_the_spec(self) -> None:
         for title, number, kind in CASES:
             parsed = numbering.parse_title(title)
             with self.subTest(title=title):
@@ -223,13 +223,13 @@ class ParseTitleTests(SimpleTestCase):
                     else numbering.NUMBER_SOURCE_PARSED,
                 )
 
-    def test_a_roman_numeral_is_only_a_number_when_it_is_one(self):
+    def test_a_roman_numeral_is_only_a_number_when_it_is_one(self) -> None:
         # The failure this guards: `_ROMAN` accepts every word spelled with i/v/x/l/c/d/m.
         self.assertIsNone(numbering.parse_title("Chapter Civil War").number)
         self.assertEqual(numbering.parse_title("Chapter VI").number, Decimal(6))
         self.assertEqual(numbering.parse_title("Chapter L").number, Decimal(50))
 
-    def test_a_marker_only_matches_the_start_of_the_title(self):
+    def test_a_marker_only_matches_the_start_of_the_title(self) -> None:
         # "art"/"notice" must not swallow a real title that merely contains the word.
         self.assertEqual(
             numbering.parse_title("Noticeable Differences").kind, numbering.KIND_MAIN
@@ -241,19 +241,19 @@ class ParseTitleTests(SimpleTestCase):
             numbering.parse_title("Extraordinary Measures").kind, numbering.KIND_MAIN
         )
 
-    def test_a_marker_word_wins_over_a_standalone_number(self):
+    def test_a_marker_word_wins_over_a_standalone_number(self) -> None:
         # The chapter marker disambiguates; the leading number of the title does not.
         self.assertEqual(numbering.parse_title("150 Chapter 42").number, Decimal(42))
 
-    def test_the_number_is_none_without_a_source(self):
+    def test_the_number_is_none_without_a_source(self) -> None:
         parsed = numbering.parse_title("The Storm")
         self.assertIsNone(parsed.number)
         self.assertEqual(parsed.number_source, numbering.NUMBER_SOURCE_NONE)
 
-    def test_the_corpus_covers_every_language(self):
+    def test_the_corpus_covers_every_language(self) -> None:
         self.assertEqual(sorted(CORPUS), sorted(SHARED_CONSTANTS["languages"]))
 
-    def test_the_corpus_is_parsed_per_language(self):
+    def test_the_corpus_is_parsed_per_language(self) -> None:
         report = {}
         for language, titles in CORPUS.items():
             parsed = [numbering.parse_title(title) for title in titles]
@@ -274,14 +274,14 @@ class ParseTitleTests(SimpleTestCase):
 
 
 class MarkerTableTests(SimpleTestCase):
-    def test_every_language_of_the_shared_constants_has_its_markers(self):
+    def test_every_language_of_the_shared_constants_has_its_markers(self) -> None:
         self.assertEqual(
             sorted(numbering.MARKERS),
             sorted(SHARED_CONSTANTS["languages"]),
             "every language the site offers needs a marker row",
         )
 
-    def test_every_row_names_every_kind_at_least_once(self):
+    def test_every_row_names_every_kind_at_least_once(self) -> None:
         kinds = {
             numbering.KIND_PROLOGUE,
             numbering.KIND_EPILOGUE,

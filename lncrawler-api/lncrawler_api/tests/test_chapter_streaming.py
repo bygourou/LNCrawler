@@ -31,7 +31,7 @@ LOGGER = "lncrawler_api.utils.chapter_utils"
 class StreamingTestCase(SimpleTestCase):
     """A temp source folder, real 7z archives, and the two content fixtures."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-stream-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.dir = Path(self.tmp)
@@ -79,7 +79,7 @@ class StreamingTestCase(SimpleTestCase):
             for path in sorted((out / "json").glob("*.json"))
         }
 
-    def skip_without_7z(self):
+    def skip_without_7z(self) -> None:
         if not HAS_7Z:
             self.skipTest("7z not available")
 
@@ -95,7 +95,7 @@ class StreamingTestCase(SimpleTestCase):
 
 
 class StreamedReadTests(StreamingTestCase):
-    def test_streamed_bodies_match_an_extraction(self):
+    def test_streamed_bodies_match_an_extraction(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one", 2: "two", 3: "three"})
         expected = {name: json.loads(data) for name, data in self.extracted().items()}
@@ -113,7 +113,7 @@ class StreamedReadTests(StreamingTestCase):
             [chapter_utils.SOURCE_LOCK_FILE, "json.7z"],
         )
 
-    def test_stream_order_is_the_listing_order(self):
+    def test_stream_order_is_the_listing_order(self) -> None:
         """``7z x -so`` writes members back to back in listing order, which is what cuts them."""
         self.skip_without_7z()
         bodies = {2: "two-two", 1: "one-one", 3: "three-three"}
@@ -139,7 +139,7 @@ class StreamedReadTests(StreamingTestCase):
                 json.loads(piece), {"title": f"c{number}", "body": bodies[number]}
             )
 
-    def test_directory_entry_and_zero_byte_member_are_skipped(self):
+    def test_directory_entry_and_zero_byte_member_are_skipped(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one"}, extra=[("00002.json", b"")])
         members = chapter_utils._list_archive_members(self.dir / "json.7z")
@@ -152,7 +152,7 @@ class StreamedReadTests(StreamingTestCase):
 
         self.assertEqual(result, {1: {"title": "c1", "body": "one"}})
 
-    def test_one_stream_serves_every_chapter(self):
+    def test_one_stream_serves_every_chapter(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one", 2: "two", 5: "five"})
         with patch("subprocess.Popen", wraps=subprocess.Popen) as popen:
@@ -164,7 +164,7 @@ class StreamedReadTests(StreamingTestCase):
         streams = [call for call in popen.call_args_list if "-so" in call.args[0]]
         self.assertEqual(len(streams), 1)
 
-    def test_wanted_ids_already_on_disk_never_touch_the_archive(self):
+    def test_wanted_ids_already_on_disk_never_touch_the_archive(self) -> None:
         self.skip_without_7z()
         self.archive({1: "from-archive"})
         self.write_loose({1: "from-disk"})
@@ -177,7 +177,7 @@ class StreamedReadTests(StreamingTestCase):
 
         self.assertEqual(result, {1: {"title": "c1", "body": "from-disk"}})
 
-    def test_no_wanted_ids_takes_no_lock(self):
+    def test_no_wanted_ids_takes_no_lock(self) -> None:
         self.skip_without_7z()
         result = iter_source_chapters(str(self.dir), wanted_names=set())
 
@@ -186,7 +186,7 @@ class StreamedReadTests(StreamingTestCase):
 
 
 class LooseFileFallbackTests(StreamingTestCase):
-    def test_loose_file_wins_and_the_member_is_still_consumed(self):
+    def test_loose_file_wins_and_the_member_is_still_consumed(self) -> None:
         """The member's bytes are read and dropped, so the next member stays aligned."""
         self.skip_without_7z()
         self.archive({1: "from-archive", 2: "second"})
@@ -197,7 +197,7 @@ class LooseFileFallbackTests(StreamingTestCase):
         self.assertEqual(result[1], {"title": "c1", "body": "from-disk"})
         self.assertEqual(result[2], {"title": "c2", "body": "second"})
 
-    def test_truncated_loose_file_falls_back_to_the_member(self):
+    def test_truncated_loose_file_falls_back_to_the_member(self) -> None:
         self.skip_without_7z()
         self.archive({1: "from-archive"})
         self.write_loose({1: "irrelevant"})
@@ -208,7 +208,7 @@ class LooseFileFallbackTests(StreamingTestCase):
 
         self.assertEqual(result, {1: {"title": "c1", "body": "from-archive"}})
 
-    def test_an_unparsable_member_is_fatal_in_strict_mode(self):
+    def test_an_unparsable_member_is_fatal_in_strict_mode(self) -> None:
         """prune/empty keeps a source whose chapter is present but broken, so it must raise."""
         self.skip_without_7z()
         self.archive({1: "one"}, extra=[("00002.json", b"not json at all")])
@@ -219,7 +219,7 @@ class LooseFileFallbackTests(StreamingTestCase):
             with self.assertRaises(chapter_utils.ChapterReadError):
                 self.read_numbers([1, 2], strict=True)
 
-    def test_a_broken_member_nobody_asked_for_does_not_fail_a_strict_read(self):
+    def test_a_broken_member_nobody_asked_for_does_not_fail_a_strict_read(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one"}, extra=[("00002.json", b"not json at all")])
 
@@ -228,7 +228,9 @@ class LooseFileFallbackTests(StreamingTestCase):
 
         self.assertEqual(result, {1: {"title": "c1", "body": "one"}})
 
-    def test_truncated_loose_file_without_a_member_is_absent_and_strict_raises(self):
+    def test_truncated_loose_file_without_a_member_is_absent_and_strict_raises(
+        self,
+    ) -> None:
         self.skip_without_7z()
         (self.dir / "json").mkdir()
         (self.dir / "json" / "00001.json").write_bytes(b'{"title": "trunc')
@@ -241,7 +243,7 @@ class LooseFileFallbackTests(StreamingTestCase):
 
 
 class CorruptArchiveTests(StreamingTestCase):
-    def test_an_unlistable_archive_is_a_failed_read(self):
+    def test_an_unlistable_archive_is_a_failed_read(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one"})
 
@@ -251,7 +253,7 @@ class CorruptArchiveTests(StreamingTestCase):
             with self.assertRaises(ArchiveStreamError):
                 self.read_numbers([1], strict=True)
 
-    def test_a_listing_that_under_reports_is_a_failed_read(self):
+    def test_a_listing_that_under_reports_is_a_failed_read(self) -> None:
         """7z exits 0 when its reader goes away: only the trailing bytes prove the desync."""
         self.skip_without_7z()
         self.archive({1: "body-one", 2: "body-two"})
@@ -264,7 +266,7 @@ class CorruptArchiveTests(StreamingTestCase):
             with self.assertRaises(ArchiveStreamError):
                 self.read_numbers([1, 2], strict=True)
 
-    def test_a_corrupt_archive_discards_even_the_loose_bodies(self):
+    def test_a_corrupt_archive_discards_even_the_loose_bodies(self) -> None:
         self.skip_without_7z()
         archive = self.archive({1: "body-one", 2: "body-two"}, store=True)
         data = archive.read_bytes()
@@ -275,7 +277,7 @@ class CorruptArchiveTests(StreamingTestCase):
         with self.assertRaises(ArchiveStreamError):
             self.read_numbers([1, 2, 3])
 
-    def test_a_child_that_never_ends_the_stream_is_a_failed_read(self):
+    def test_a_child_that_never_ends_the_stream_is_a_failed_read(self) -> None:
         """A child that wrote the listed bytes and never closes must not read as clean EOF."""
         payload = json.dumps({"title": "c1", "body": "one"}).encode("utf-8")
         listing = [("json/00001.json", len(payload), False)]
@@ -311,7 +313,7 @@ class CorruptArchiveTests(StreamingTestCase):
             with self.assertRaises(ArchiveStreamError):
                 self.read_numbers([1], strict=True)
 
-    def test_corrupt_member_discards_every_body_and_strict_raises(self):
+    def test_corrupt_member_discards_every_body_and_strict_raises(self) -> None:
         """A CRC failure yields the full byte count of garbage: sizes cannot catch it."""
         self.skip_without_7z()
         archive = self.archive(
@@ -328,7 +330,7 @@ class CorruptArchiveTests(StreamingTestCase):
 
 
 class SingleChapterReadTests(StreamingTestCase):
-    def test_cold_chapter_read_writes_nothing_to_disk(self):
+    def test_cold_chapter_read_writes_nothing_to_disk(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one", 2: "two"})
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["json.7z"])
@@ -342,7 +344,7 @@ class SingleChapterReadTests(StreamingTestCase):
             [chapter_utils.SOURCE_LOCK_FILE, "json.7z"],
         )
 
-    def test_a_truncated_loose_file_falls_back_to_the_member(self):
+    def test_a_truncated_loose_file_falls_back_to_the_member(self) -> None:
         self.skip_without_7z()
         self.archive({1: "from-archive"})
         self.write_loose({1: "irrelevant"})
@@ -353,13 +355,13 @@ class SingleChapterReadTests(StreamingTestCase):
                 get_chapter(str(self.dir), 1), {"title": "c1", "body": "from-archive"}
             )
 
-    def test_missing_member_reads_as_none(self):
+    def test_missing_member_reads_as_none(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one"})
 
         self.assertIsNone(get_chapter(str(self.dir), 9))
 
-    def test_corrupt_member_reads_as_none(self):
+    def test_corrupt_member_reads_as_none(self) -> None:
         self.skip_without_7z()
         archive = self.archive({1: "body-one"}, store=True)
         data = archive.read_bytes()
@@ -371,7 +373,7 @@ class SingleChapterReadTests(StreamingTestCase):
 
 
 class SourceLockTests(StreamingTestCase):
-    def test_stopping_the_generator_early_releases_the_lock(self):
+    def test_stopping_the_generator_early_releases_the_lock(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one", 2: "two"})
         stream = iter_source_chapters(str(self.dir))
@@ -381,17 +383,17 @@ class SourceLockTests(StreamingTestCase):
         with source_lock(self.dir, timeout=1):
             pass
 
-    def test_shared_readers_do_not_block_each_other(self):
+    def test_shared_readers_do_not_block_each_other(self) -> None:
         with source_lock(self.dir, shared=True):
             with source_lock(self.dir, shared=True, timeout=1):
                 pass
 
-    def test_a_reader_waits_for_a_writer_and_times_out(self):
+    def test_a_reader_waits_for_a_writer_and_times_out(self) -> None:
         with source_lock(self.dir), self.assertRaises(SourceLockTimeout):
             with source_lock(self.dir, shared=True, timeout=0.1):
                 pass
 
-    def test_a_writer_waits_for_a_reader_and_times_out(self):
+    def test_a_writer_waits_for_a_reader_and_times_out(self) -> None:
         with source_lock(self.dir, shared=True):
             with self.assertRaises(SourceLockTimeout):
                 with source_lock(self.dir, timeout=0.1):

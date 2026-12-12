@@ -89,7 +89,7 @@ class JpXs123Crawler(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url, encoding=ENCODING)
 
         h1 = soup.select_one(".infos h1")

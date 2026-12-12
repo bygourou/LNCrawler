@@ -376,7 +376,7 @@ def _number_of(text):
     return None
 
 
-def _matches(title, marker):
+def _matches(title, marker) -> bool:
     """Whether ``title`` starts with ``marker`` as a word (``extra`` matches ``Extra 5``)."""
     if not title.startswith(marker):
         return False

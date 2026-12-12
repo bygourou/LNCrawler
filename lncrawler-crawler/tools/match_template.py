@@ -139,7 +139,7 @@ def page_hits(markers, soup, html):
     return hits, misses
 
 
-def describe_fetch_error(exc):
+def describe_fetch_error(exc) -> str:
     status = getattr(getattr(exc, "response", None), "status_code", None)
     if status in (403, 429, 503):
         return (
@@ -185,7 +185,7 @@ def verdict(tpl, scored, matched, total, failed):
     return text
 
 
-def run_live(urls):
+def run_live(urls) -> None:
     from lncrawl.core.scraper import Scraper  # crawler deps, live mode only
 
     pages = list(zip(PAGE_TYPES, urls))
@@ -293,7 +293,7 @@ def marker_in_source(marker, text):
     )
 
 
-def run_existing():
+def run_existing() -> None:
     sources_dir = os.path.join(ROOT, "sources")
     rows = []
     scanned = 0
@@ -330,7 +330,7 @@ def run_existing():
         print(f"{rel:<48}{tpl_name:<22}{hit}/{total:<6}{'; '.join(hits)}")
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("urls", nargs="*", help="home, novel and chapter URL")
     parser.add_argument(

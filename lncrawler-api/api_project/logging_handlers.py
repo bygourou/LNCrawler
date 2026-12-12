@@ -34,7 +34,7 @@ class ReopeningRotatingFileHandler(logging.handlers.RotatingFileHandler):
     FileHandler reopens (and recreates) it.
     """
 
-    def emit(self, record):
+    def emit(self, record) -> None:
         # Best-effort pre-check: must never raise, the record is written regardless.
         try:
             self._reopen_if_needed()
@@ -42,7 +42,7 @@ class ReopeningRotatingFileHandler(logging.handlers.RotatingFileHandler):
             pass
         super().emit(record)
 
-    def _reopen_if_needed(self):
+    def _reopen_if_needed(self) -> None:
         if self.stream is None:
             # Rare path (delay=True or a previous failed reopen): make sure the
             # directory exists so the base class can open the file again.
@@ -63,14 +63,14 @@ class ReopeningRotatingFileHandler(logging.handlers.RotatingFileHandler):
 
 
 class GitHubIssueHandler(logging.Handler):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(level=logging.ERROR)
         self._queue = queue.Queue(maxsize=_QUEUE_SIZE)
         self._lock = threading.Lock()
         self._drain_thread = None
         self._drain_pid = None
 
-    def _ensure_drain(self):
+    def _ensure_drain(self) -> None:
         # gunicorn is configured with preload_app=True: this handler is built in
         # the master, then forked. Threads do not survive fork, so a worker's
         # records would pile up in its copied queue with nobody draining them
@@ -95,7 +95,7 @@ class GitHubIssueHandler(logging.Handler):
                 self._drain_thread.start()
                 self._drain_pid = pid
 
-    def emit(self, record):
+    def emit(self, record) -> None:
         # A logging handler must never raise; and must never block the caller.
         try:
             if getattr(record, "no_github", False):
@@ -141,7 +141,7 @@ class GitHubIssueHandler(logging.Handler):
             parts += ["", "```python", tb, "```"]
         return title, "\n".join(parts), fp
 
-    def _drain(self):
+    def _drain(self) -> None:
         while True:
             title, body, fp = self._queue.get()
             try:
@@ -151,7 +151,7 @@ class GitHubIssueHandler(logging.Handler):
             finally:
                 self._queue.task_done()
 
-    def flush(self):
+    def flush(self) -> None:
         # logging.shutdown() calls this right before a process exits: wait a
         # bounded time for queued reports so they are not dropped. Never raises.
         try:

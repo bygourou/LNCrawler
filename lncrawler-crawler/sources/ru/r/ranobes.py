@@ -36,7 +36,7 @@ class RanobesComCrawler(Crawler):
     base_url = "https://ranobes.com/"
     language = "ru"
 
-    def initialize(self):
+    def initialize(self) -> None:
         # A chapter list is one request per 25 chapters; the site answers 429.
         self.init_executor(ratelimit=1)
 
@@ -78,7 +78,7 @@ class RanobesComCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         desc = soup.select_one('meta[property="og:title"]')

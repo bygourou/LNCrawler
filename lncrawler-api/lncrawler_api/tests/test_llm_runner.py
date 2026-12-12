@@ -16,6 +16,7 @@ from ..services.llm_service import LLMError, RateLimited
 from ..services.merge_service import fold_tag, merge_novels
 from .helpers import MergeTestCase, make_novel
 from .llm_helpers import llm_chain
+from typing import Never
 
 
 def make_candidate(kind, target_ids, names=(), **extra):
@@ -37,46 +38,46 @@ def reply(payload):
 
 
 class DecideRuleTests(SimpleTestCase):
-    def test_confident_yes_is_applied(self):
+    def test_confident_yes_is_applied(self) -> None:
         self.assertEqual(
             llm_tasks.decide("yes", 0.96, 0.95, []), (Candidate.STATUS_APPLIED, "")
         )
 
-    def test_low_confidence_yes_waits_for_review(self):
+    def test_low_confidence_yes_waits_for_review(self) -> None:
         status, _reason = llm_tasks.decide("yes", 0.5, 0.95, [])
         self.assertEqual(status, Candidate.STATUS_REVIEW)
 
-    def test_missing_confidence_counts_as_zero(self):
+    def test_missing_confidence_counts_as_zero(self) -> None:
         status, _reason = llm_tasks.decide("yes", None, 0.95, [])
         self.assertEqual(status, Candidate.STATUS_REVIEW)
 
-    def test_safeguard_sends_a_confident_yes_to_review(self):
+    def test_safeguard_sends_a_confident_yes_to_review(self) -> None:
         status, reason = llm_tasks.decide("yes", 0.99, 0.95, ["pair in a chain"])
         self.assertEqual((status, reason), (Candidate.STATUS_REVIEW, "pair in a chain"))
 
-    def test_confident_no_is_rejected(self):
+    def test_confident_no_is_rejected(self) -> None:
         self.assertEqual(
             llm_tasks.decide("no", 0.96, 0.95, []), (Candidate.STATUS_REJECTED, "")
         )
 
-    def test_low_confidence_no_waits_for_review(self):
+    def test_low_confidence_no_waits_for_review(self) -> None:
         status, _reason = llm_tasks.decide("no", 0.5, 0.95, [])
         self.assertEqual(status, Candidate.STATUS_REVIEW)
 
-    def test_low_confidence_no_is_rejected_when_not_reviewed(self):
+    def test_low_confidence_no_is_rejected_when_not_reviewed(self) -> None:
         status, _reason = llm_tasks.decide(
             "no", 0.1, 0.85, [], review_uncertain_no=False
         )
         self.assertEqual(status, Candidate.STATUS_REJECTED)
 
-    def test_unsure_waits_for_review(self):
+    def test_unsure_waits_for_review(self) -> None:
         status, reason = llm_tasks.decide("unsure", 0.99, 0.95, [])
         self.assertEqual((status, reason), (Candidate.STATUS_REVIEW, "unsure"))
 
 
 @override_settings(**llm_chain())
 class RunnerTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.chat = mock.patch.object(llm_service, "chat").start()
         self.addCleanup(mock.patch.stopall)
@@ -85,7 +86,7 @@ class RunnerTests(MergeTestCase):
     def run_all(self, **kwargs):
         return llm_tasks.run_queue(**kwargs)
 
-    def release_backoff(self):
+    def release_backoff(self) -> None:
         Candidate.objects.update(not_before=None)
 
     def make_tags(self, *names):
@@ -94,7 +95,7 @@ class RunnerTests(MergeTestCase):
     def r18_candidate(self, tag):
         return make_candidate("tag_r18", [tag.pk], [tag.name])
 
-    def test_explicit_tag_is_flagged_and_omitted_tag_is_rejected(self):
+    def test_explicit_tag_is_flagged_and_omitted_tag_is_rejected(self) -> None:
         smut, romance = self.make_tags("Smut", "Romance")
         smut_candidate = self.r18_candidate(smut)
         romance_candidate = self.r18_candidate(romance)
@@ -112,7 +113,7 @@ class RunnerTests(MergeTestCase):
         self.assertEqual(romance_candidate.status, Candidate.STATUS_REJECTED)
         self.assertEqual(romance_candidate.decided_by, Candidate.DECIDED_LLM)
 
-    def test_low_confidence_explicit_tag_waits_for_review(self):
+    def test_low_confidence_explicit_tag_waits_for_review(self) -> None:
         (edgy,) = self.make_tags("Edgy")
         candidate = self.r18_candidate(edgy)
         self.chat.return_value = reply(
@@ -126,7 +127,7 @@ class RunnerTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_REVIEW)
         self.assertFalse(edgy.is_adult)
 
-    def test_claims_are_packed_per_kind(self):
+    def test_claims_are_packed_per_kind(self) -> None:
         first, second = self.make_tags("First", "Second")
         self.r18_candidate(first)
         self.r18_candidate(second)
@@ -140,7 +141,7 @@ class RunnerTests(MergeTestCase):
             list(Candidate.objects.order_by("pk").values_list("pk", flat=True)),
         )
 
-    def test_three_failed_attempts_set_error(self):
+    def test_three_failed_attempts_set_error(self) -> None:
         (tag,) = self.make_tags("Failing")
         candidate = self.r18_candidate(tag)
         self.chat.side_effect = LLMError("boom")
@@ -153,7 +154,7 @@ class RunnerTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_ERROR)
         self.assertEqual(candidate.attempts, 3)
 
-    def test_rate_limit_keeps_attempts_and_stops_the_run(self):
+    def test_rate_limit_keeps_attempts_and_stops_the_run(self) -> None:
         (tag,) = self.make_tags("Limited")
         candidate = self.r18_candidate(tag)
         self.chat.side_effect = RateLimited(retry_after=30)
@@ -166,7 +167,7 @@ class RunnerTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
         self.assertGreater(candidate.not_before, timezone.now())
 
-    def test_missing_answer_is_retried_alone(self):
+    def test_missing_answer_is_retried_alone(self) -> None:
         left = Author.objects.create(name="Alpha Author")
         right = Author.objects.create(name="Beta Author")
         other = Author.objects.create(name="Gamma Author")
@@ -202,7 +203,7 @@ class RunnerTests(MergeTestCase):
         self.run_all(task_names=["author_merge"])
         self.assertEqual(self.chat.call_args.kwargs["candidate_ids"], [missing.pk])
 
-    def test_stuck_claim_is_reset_and_judged(self):
+    def test_stuck_claim_is_reset_and_judged(self) -> None:
         (tag,) = self.make_tags("Stuck")
         candidate = self.r18_candidate(tag)
         Candidate.objects.filter(pk=candidate.pk).update(
@@ -216,7 +217,7 @@ class RunnerTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_REJECTED)
         self.assertIsNone(candidate.claimed_at)
 
-    def test_budget_stops_before_any_call(self):
+    def test_budget_stops_before_any_call(self) -> None:
         (tag,) = self.make_tags("Budget")
         candidate = self.r18_candidate(tag)
         with mock.patch.object(llm_service, "can_afford", return_value=False):
@@ -227,7 +228,7 @@ class RunnerTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(counts["done"], 0)
 
-    def test_late_answer_on_a_decided_candidate_is_dropped(self):
+    def test_late_answer_on_a_decided_candidate_is_dropped(self) -> None:
         (tag,) = self.make_tags("Decided")
         candidate = self.r18_candidate(tag)
         Candidate.objects.filter(pk=candidate.pk).update(
@@ -258,7 +259,7 @@ class RunnerTests(MergeTestCase):
         self.assertFalse(tag.is_adult)
         self.assertEqual(counts["done"], 0)
 
-    def test_tag_r18_undo_clears_the_flag(self):
+    def test_tag_r18_undo_clears_the_flag(self) -> None:
         (tag,) = self.make_tags("Undo me")
         candidate = self.r18_candidate(tag)
         self.chat.return_value = reply(
@@ -275,7 +276,7 @@ class RunnerTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_UNDONE)
         self.assertFalse(tag.is_adult)
 
-    def test_human_reject_and_rejudge(self):
+    def test_human_reject_and_rejudge(self) -> None:
         (tag,) = self.make_tags("Human")
         candidate = self.r18_candidate(tag)
         with self.assertRaises(CandidateError):
@@ -297,7 +298,7 @@ class RunnerTests(MergeTestCase):
             (candidate.status, candidate.attempts), (Candidate.STATUS_PENDING, 0)
         )
 
-    def test_novel_undo_restores_old_id_and_slug(self):
+    def test_novel_undo_restores_old_id_and_slug(self) -> None:
         alpha = make_novel("Alpha", "alpha")
         beta = make_novel("Beta", "beta")
         site_a = ExternalSource.objects.create(source_name="site-a")
@@ -332,7 +333,7 @@ class RunnerTests(MergeTestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_UNDONE)
 
-    def test_novel_undo_refused_when_the_slug_is_taken(self):
+    def test_novel_undo_refused_when_the_slug_is_taken(self) -> None:
         alpha = make_novel("Alpha", "alpha")
         beta = make_novel("Beta", "beta")
         site_a = ExternalSource.objects.create(source_name="site-a")
@@ -364,14 +365,14 @@ class RunnerTests(MergeTestCase):
 class DropTargetGoneTests(MergeTestCase):
     """Open candidates whose target is gone are deleted, never closed as system."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.chat = mock.patch.object(llm_service, "chat").start()
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(llm_service, "can_afford", return_value=True).start()
         self.chat.return_value = reply({"tags": [], "groups": [], "results": []})
 
-    def test_gone_tag_is_deleted_and_the_rest_of_the_batch_is_judged(self):
+    def test_gone_tag_is_deleted_and_the_rest_of_the_batch_is_judged(self) -> None:
         gone, alive = Tag.objects.create(name="Gone"), Tag.objects.create(name="Alive")
         gone_candidate = make_candidate("tag_r18", [gone.pk], [gone.name])
         alive_candidate = make_candidate("tag_r18", [alive.pk], [alive.name])
@@ -386,7 +387,7 @@ class DropTargetGoneTests(MergeTestCase):
             self.chat.call_args.kwargs["candidate_ids"], [alive_candidate.pk]
         )
 
-    def test_tag_already_adult_is_deleted_without_a_call(self):
+    def test_tag_already_adult_is_deleted_without_a_call(self) -> None:
         tag = Tag.objects.create(name="Already", is_adult=True)
         candidate = make_candidate("tag_r18", [tag.pk], [tag.name])
 
@@ -395,7 +396,7 @@ class DropTargetGoneTests(MergeTestCase):
         self.assertFalse(Candidate.objects.filter(pk=candidate.pk).exists())
         self.assertEqual(self.chat.call_count, 0)
 
-    def test_a_novel_merge_that_outlives_its_claim_is_still_recorded(self):
+    def test_a_novel_merge_that_outlives_its_claim_is_still_recorded(self) -> None:
         alpha, beta = make_novel("Alpha", "alpha"), make_novel("Beta", "beta")
         self.make_source(
             alpha,
@@ -433,7 +434,7 @@ class DropTargetGoneTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
         self.assertEqual(candidate.undo[0]["type"], "novel_merge")
 
-    def test_a_crash_after_a_lost_claim_is_not_retried_in_the_same_run(self):
+    def test_a_crash_after_a_lost_claim_is_not_retried_in_the_same_run(self) -> None:
         alpha, beta = make_novel("Alpha", "alpha"), make_novel("Beta", "beta")
         candidate = make_candidate(
             "novel_merge", [str(alpha.pk), str(beta.pk)], ["Alpha", "Beta"]
@@ -443,7 +444,7 @@ class DropTargetGoneTests(MergeTestCase):
         )
         calls = []
 
-        def crashing_merge(task, cand, judgement):
+        def crashing_merge(task, cand, judgement) -> Never:
             # A stuck reset takes the claim, then the merge crashes: the failure cannot be recorded.
             calls.append(cand.pk)
             Candidate.objects.filter(pk=cand.pk).update(claimed_at=None)
@@ -456,7 +457,7 @@ class DropTargetGoneTests(MergeTestCase):
 
         self.assertEqual(calls, [candidate.pk])
 
-    def test_novel_pair_with_a_missing_novel_is_deleted(self):
+    def test_novel_pair_with_a_missing_novel_is_deleted(self) -> None:
         alpha, beta = make_novel("Alpha", "alpha"), make_novel("Beta", "beta")
         candidate = make_candidate(
             "novel_merge",
@@ -470,7 +471,7 @@ class DropTargetGoneTests(MergeTestCase):
         self.assertFalse(Candidate.objects.filter(pk=candidate.pk).exists())
         self.assertEqual(self.chat.call_count, 0)
 
-    def test_tag_pair_with_one_live_tag_is_deleted(self):
+    def test_tag_pair_with_one_live_tag_is_deleted(self) -> None:
         left, right = Tag.objects.create(name="Left"), Tag.objects.create(name="Right")
         candidate = make_candidate(
             "tag_merge", [left.pk, right.pk], [left.name, right.name]
@@ -482,7 +483,7 @@ class DropTargetGoneTests(MergeTestCase):
         self.assertFalse(Candidate.objects.filter(pk=candidate.pk).exists())
         self.assertEqual(self.chat.call_count, 0)
 
-    def test_author_pair_with_a_missing_author_is_deleted(self):
+    def test_author_pair_with_a_missing_author_is_deleted(self) -> None:
         left, right = (
             Author.objects.create(name="Left Author"),
             Author.objects.create(name="Right Author"),
@@ -499,7 +500,7 @@ class DropTargetGoneTests(MergeTestCase):
         self.assertFalse(Candidate.objects.filter(pk=candidate.pk).exists())
         self.assertEqual(self.chat.call_count, 0)
 
-    def test_merge_authors_deletes_other_open_pairs_naming_the_source(self):
+    def test_merge_authors_deletes_other_open_pairs_naming_the_source(self) -> None:
         a, b, c = (Author.objects.create(name=name) for name in ("Ann", "Bea", "Cat"))
         applying = make_candidate(
             "author_merge", [a.pk, b.pk], ["Ann", "Bea"], status=Candidate.STATUS_REVIEW
@@ -524,7 +525,7 @@ class DropTargetGoneTests(MergeTestCase):
         applied_pair.refresh_from_db()
         self.assertEqual(applied_pair.status, Candidate.STATUS_APPLIED)
 
-    def test_merge_novels_deletes_open_pairs_naming_the_source(self):
+    def test_merge_novels_deletes_open_pairs_naming_the_source(self) -> None:
         alpha, beta, gamma = (
             make_novel("Alpha", "alpha"),
             make_novel("Beta", "beta"),
@@ -549,7 +550,7 @@ class DropTargetGoneTests(MergeTestCase):
         applied_pair.refresh_from_db()
         self.assertEqual(applied_pair.status, Candidate.STATUS_APPLIED)
 
-    def test_fold_tag_deletes_open_tag_candidates_naming_the_source(self):
+    def test_fold_tag_deletes_open_tag_candidates_naming_the_source(self) -> None:
         one, two, three = (
             Tag.objects.create(name=name) for name in ("One", "Two", "Three")
         )
@@ -591,7 +592,7 @@ class ReviewFixTests(MergeTestCase):
             **extra,
         )
 
-    def test_copied_request_log_rows_do_not_count_against_the_budget(self):
+    def test_copied_request_log_rows_do_not_count_against_the_budget(self) -> None:
         # Migration 0097 copies the old request log with no provider; the usage rows carry the budget.
         LLMCall = Candidate._meta.get_field("llm_call").related_model
         LLMCall.objects.create(
@@ -601,7 +602,7 @@ class ReviewFixTests(MergeTestCase):
         self.assertEqual(llm_service.requests_used_today(), 1)
         self.assertEqual(llm_service.tokens_used_today(), 10)
 
-    def test_undo_after_a_second_apply_reverses_only_the_new_entry(self):
+    def test_undo_after_a_second_apply_reverses_only_the_new_entry(self) -> None:
         tag = Tag.objects.create(name="Smut", is_adult=True)
         candidate = self._candidate(
             Candidate.KIND_TAG_R18,
@@ -623,7 +624,7 @@ class ReviewFixTests(MergeTestCase):
             candidate_service.undo_candidate(candidate)
         self.assertEqual(undo_entry.call_count, 1)
 
-    def test_undo_refuses_a_change_with_nothing_recorded(self):
+    def test_undo_refuses_a_change_with_nothing_recorded(self) -> None:
         # A novel merge copied from the old tables: it has no undo entries.
         candidate = self._candidate(
             Candidate.KIND_NOVEL_MERGE,
@@ -636,7 +637,7 @@ class ReviewFixTests(MergeTestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
 
-    def test_redecide_refuses_a_verdict_without_an_answer(self):
+    def test_redecide_refuses_a_verdict_without_an_answer(self) -> None:
         candidate = self._candidate(
             Candidate.KIND_TAG_R18,
             [1],
@@ -647,7 +648,7 @@ class ReviewFixTests(MergeTestCase):
         with self.assertRaisesRegex(CandidateError, "re-judge"):
             candidate_service.redecide_candidate(candidate)
 
-    def test_a_novel_in_another_pair_under_review_is_a_chain(self):
+    def test_a_novel_in_another_pair_under_review_is_a_chain(self) -> None:
         a, b, c = make_novel("A", "a"), make_novel("B", "b"), make_novel("C", "c")
         candidate = self._candidate(Candidate.KIND_NOVEL_MERGE, [str(a.pk), str(b.pk)])
         self._candidate(
@@ -661,13 +662,13 @@ class ReviewFixTests(MergeTestCase):
 
 @override_settings(**llm_chain())
 class RoundTwoFixTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.chat = mock.patch.object(llm_service, "chat").start()
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(llm_service, "can_afford", return_value=True).start()
 
-    def test_a_crash_while_preparing_releases_the_batch(self):
+    def test_a_crash_while_preparing_releases_the_batch(self) -> None:
         candidate = make_candidate("novel_merge", ["x", "y"], ["X", "Y"])
         with mock.patch.object(
             llm_tasks.NovelMergeTask, "prepare", side_effect=RuntimeError("bad row")
@@ -680,13 +681,13 @@ class RoundTwoFixTests(MergeTestCase):
         self.assertIn("bad row", candidate.reason)
         self.chat.assert_not_called()
 
-    def test_a_novel_candidate_without_two_ids_is_dropped(self):
+    def test_a_novel_candidate_without_two_ids_is_dropped(self) -> None:
         candidate = make_candidate("novel_merge", [], [])
         llm_tasks.run_queue(task_names=["novel_merge"])
         self.assertFalse(Candidate.objects.filter(pk=candidate.pk).exists())
         self.chat.assert_not_called()
 
-    def test_an_undone_merge_entry_is_not_followed(self):
+    def test_an_undone_merge_entry_is_not_followed(self) -> None:
         from ..services.candidate_blocks import blocked_pairs, pair_key
 
         make_candidate("author_merge", [1, 3], status=Candidate.STATUS_REJECTED)
@@ -707,7 +708,7 @@ class RoundTwoFixTests(MergeTestCase):
 
 
 class MigrationFallbackTests(SimpleTestCase):
-    def test_a_novel_row_that_failed_to_convert_keeps_its_pair(self):
+    def test_a_novel_row_that_failed_to_convert_keeps_its_pair(self) -> None:
         import importlib
         from collections import Counter
         from types import SimpleNamespace
@@ -728,13 +729,13 @@ class MigrationFallbackTests(SimpleTestCase):
 
 @override_settings(**llm_chain())
 class DecidedRowTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.chat = mock.patch.object(llm_service, "chat").start()
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(llm_service, "can_afford", return_value=True).start()
 
-    def test_a_decided_candidate_is_never_sent_or_changed_again(self):
+    def test_a_decided_candidate_is_never_sent_or_changed_again(self) -> None:
         tag = Tag.objects.create(name="Smut")
         decided = make_candidate(
             "tag_r18",
@@ -754,7 +755,7 @@ class DecidedRowTests(MergeTestCase):
         self.assertEqual(Candidate.objects.filter(pk=decided.pk).values().get(), before)
         self.assertFalse(Tag.objects.get(pk=tag.pk).is_adult)
 
-    def test_a_failed_conversion_keeps_a_human_rejection(self):
+    def test_a_failed_conversion_keeps_a_human_rejection(self) -> None:
         import importlib
         from collections import Counter
         from types import SimpleNamespace
@@ -770,7 +771,7 @@ class DecidedRowTests(MergeTestCase):
 
         self.assertEqual((spec["status"], spec["decided_by"]), ("rejected", "human"))
 
-    def test_a_failed_conversion_keeps_a_merge_as_history(self):
+    def test_a_failed_conversion_keeps_a_merge_as_history(self) -> None:
         import importlib
         from collections import Counter
         from types import SimpleNamespace

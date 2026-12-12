@@ -97,7 +97,7 @@ class TitleCaseTests(SimpleTestCase):
         novel_info.format_novel(crawler)
         return crawler.novel_title
 
-    def test_mixed_case_titles_are_kept_as_written(self):
+    def test_mixed_case_titles_are_kept_as_written(self) -> None:
         for title in (
             "Madam’s Diary",
             "Don't Stop",
@@ -110,41 +110,41 @@ class TitleCaseTests(SimpleTestCase):
             with self.subTest(title=title):
                 self.assertEqual(self.format_title(title), title)
 
-    def test_lowercase_title_is_capitalised(self):
+    def test_lowercase_title_is_capitalised(self) -> None:
         self.assertEqual(
             self.format_title("the lord of mysteries"), "The Lord Of Mysteries"
         )
 
-    def test_uppercase_title_is_capitalised_and_roman_numerals_kept(self):
+    def test_uppercase_title_is_capitalised_and_roman_numerals_kept(self) -> None:
         self.assertEqual(self.format_title("SHADOW SLAVE"), "Shadow Slave")
         self.assertEqual(self.format_title("BOOK II"), "Book II")
 
-    def test_ordinals_stay_lower_and_initials_upper(self):
+    def test_ordinals_stay_lower_and_initials_upper(self) -> None:
         self.assertEqual(self.format_title("THE 4TH WALL"), "The 4th Wall")
         self.assertEqual(self.format_title("the 2nd princess"), "The 2nd Princess")
         self.assertEqual(self.format_title("J.K. ROWLING"), "J.K. Rowling")
         self.assertEqual(self.format_title("dr. stone"), "Dr. Stone")
 
-    def test_text_without_cased_letters_is_unchanged(self):
+    def test_text_without_cased_letters_is_unchanged(self) -> None:
         self.assertEqual(self.format_title("無職転生"), "無職転生")
 
-    def test_whitespace_is_collapsed_and_stripped(self):
+    def test_whitespace_is_collapsed_and_stripped(self) -> None:
         self.assertEqual(self.format_title("  Shadow \n  Slave  "), "Shadow Slave")
 
-    def test_quote_does_not_start_a_new_capital(self):
+    def test_quote_does_not_start_a_new_capital(self) -> None:
         self.assertEqual(self.format_title("'TIS THE SEASON"), "'tis The Season")
 
-    def test_opening_double_quote_capitalises_the_next_word(self):
+    def test_opening_double_quote_capitalises_the_next_word(self) -> None:
         self.assertEqual(self.format_title('"THE HERO"'), '"The Hero"')
 
-    def test_opening_curly_single_quote_capitalises_the_next_word(self):
+    def test_opening_curly_single_quote_capitalises_the_next_word(self) -> None:
         self.assertEqual(self.format_title("‘THE HERO’"), "‘The Hero’")
 
-    def test_apostrophe_inside_a_word_keeps_the_letter_lower(self):
+    def test_apostrophe_inside_a_word_keeps_the_letter_lower(self) -> None:
         self.assertEqual(self.format_title("DON'T STOP"), "Don't Stop")
         self.assertEqual(self.format_title("MADAM’S DIARY"), "Madam’s Diary")
 
-    def test_single_case_title_capitalises_after_separators(self):
+    def test_single_case_title_capitalises_after_separators(self) -> None:
         self.assertEqual(self.format_title("RE:ZERO"), "Re:Zero")
         self.assertEqual(self.format_title("solo-leveling"), "Solo-Leveling")
         self.assertEqual(
@@ -152,7 +152,7 @@ class TitleCaseTests(SimpleTestCase):
         )
         self.assertEqual(self.format_title("MOMO/BOOK II"), "Momo/Book II")
 
-    def test_author_and_volume_titles_use_the_same_rule(self):
+    def test_author_and_volume_titles_use_the_same_rule(self) -> None:
         crawler = make_crawler(
             novel_title="SHADOW SLAVE",
             novel_author="KIM CHIWOO, THE LORD OF MYSTERIES",
@@ -177,10 +177,10 @@ class SynopsisFallbackTests(SimpleTestCase):
         novel_info.format_novel(crawler)
         return crawler.novel_synopsis
 
-    def test_meta_equal_to_title_is_rejected(self):
+    def test_meta_equal_to_title_is_rejected(self) -> None:
         self.assertEqual(self.fill_synopsis(LONG_TITLE, LONG_TITLE), "")
 
-    def test_meta_contained_in_title_is_rejected(self):
+    def test_meta_contained_in_title_is_rejected(self) -> None:
         self.assertEqual(
             self.fill_synopsis(
                 LONG_TITLE, "Shadow Slave: The Hunter Who Reads Ancient"
@@ -188,7 +188,7 @@ class SynopsisFallbackTests(SimpleTestCase):
             "",
         )
 
-    def test_short_read_online_boilerplate_is_rejected(self):
+    def test_short_read_online_boilerplate_is_rejected(self) -> None:
         self.assertEqual(
             self.fill_synopsis(
                 LONG_TITLE, "Read Shadow Slave Light Novel online for free today"
@@ -196,33 +196,33 @@ class SynopsisFallbackTests(SimpleTestCase):
             "",
         )
 
-    def test_long_boilerplate_is_rejected(self):
+    def test_long_boilerplate_is_rejected(self) -> None:
         text = (
             "Read Shadow Slave Light Novel online for free at our site, where the latest "
             "chapters are updated every single day without any ads or interruptions."
         )
         self.assertEqual(self.fill_synopsis(LONG_TITLE, text), "")
 
-    def test_real_blurb_is_returned(self):
+    def test_real_blurb_is_returned(self) -> None:
         self.assertEqual(self.fill_synopsis(LONG_TITLE, LONG_BLURB), LONG_BLURB)
 
-    def test_long_blurb_mentioning_read_and_free_online_is_kept(self):
+    def test_long_blurb_mentioning_read_and_free_online_is_kept(self) -> None:
         self.assertEqual(
             self.fill_synopsis(LONG_TITLE, LONG_BLURB_MENTIONING_READ),
             LONG_BLURB_MENTIONING_READ,
         )
 
-    def test_short_blurb_mentioning_read_and_free_online_is_kept(self):
+    def test_short_blurb_mentioning_read_and_free_online_is_kept(self) -> None:
         self.assertEqual(
             self.fill_synopsis(LONG_TITLE, SHORT_BLURB_MENTIONING_READ),
             SHORT_BLURB_MENTIONING_READ,
         )
 
-    def test_japanese_blurb_of_39_characters_is_kept(self):
+    def test_japanese_blurb_of_39_characters_is_kept(self) -> None:
         self.assertEqual(len(JAPANESE_BLURB), 39)
         self.assertEqual(self.fill_synopsis("無職転生", JAPANESE_BLURB), JAPANESE_BLURB)
 
-    def test_next_candidate_is_used_when_the_first_is_rejected(self):
+    def test_next_candidate_is_used_when_the_first_is_rejected(self) -> None:
         soup = BeautifulSoup(
             f'<head><meta property="og:description" content="{LONG_TITLE}"/>'
             f'<meta name="description" content="{LONG_BLURB}"/></head>',
@@ -232,7 +232,7 @@ class SynopsisFallbackTests(SimpleTestCase):
         novel_info.format_novel(crawler)
         self.assertEqual(crawler.novel_synopsis, LONG_BLURB)
 
-    def test_existing_synopsis_is_not_replaced(self):
+    def test_existing_synopsis_is_not_replaced(self) -> None:
         crawler = make_crawler(
             novel_title=LONG_TITLE,
             novel_synopsis="Written by the author.",
@@ -243,30 +243,30 @@ class SynopsisFallbackTests(SimpleTestCase):
 
 
 class SynopsisJunkTests(SimpleTestCase):
-    def test_free_online_mid_text_is_not_boilerplate(self):
+    def test_free_online_mid_text_is_not_boilerplate(self) -> None:
         self.assertFalse(is_junk(SHORT_BLURB_MENTIONING_READ, LONG_TITLE))
 
-    def test_boilerplate_phrase_in_text_over_300_characters_is_not_junk(self):
+    def test_boilerplate_phrase_in_text_over_300_characters_is_not_junk(self) -> None:
         text = "Read Shadow Slave online for free. " + LONG_BLURB_MENTIONING_READ
         self.assertGreater(len(text), novel_info.BOILERPLATE_MAX_LENGTH)
         self.assertFalse(is_junk(text, LONG_TITLE))
 
-    def test_text_under_40_characters_is_junk(self):
+    def test_text_under_40_characters_is_junk(self) -> None:
         text = "A low-ranking hunter finds a hidden sys"
         self.assertEqual(len(text), 39)
         self.assertTrue(is_junk(text, LONG_TITLE))
 
-    def test_mostly_cjk_text_of_15_characters_is_not_junk(self):
+    def test_mostly_cjk_text_of_15_characters_is_not_junk(self) -> None:
         self.assertFalse(is_junk("最弱の狩人が成長していく話です", "無職転生"))
 
-    def test_mostly_cjk_text_under_15_characters_is_junk(self):
+    def test_mostly_cjk_text_under_15_characters_is_junk(self) -> None:
         self.assertTrue(is_junk("短い紹介文です", "無職転生"))
 
 
 class NovelFromCrawlerTests(SimpleTestCase):
     """The v2 `Novel` view the adapter turns into a record: bodies never leave the crawler."""
 
-    def test_a_dict_chapter_loses_its_body(self):
+    def test_a_dict_chapter_loses_its_body(self) -> None:
         # A handful of sources append dicts (truyenyy, witchculttranslation). Building the
         # `Chapter` and then dropping the body is what keeps a whole crawl out of the
         # intermediate `Novel` — the model branch did that from the start.
@@ -287,7 +287,7 @@ class NovelFromCrawlerTests(SimpleTestCase):
         self.assertEqual([chapter.title for chapter in novel.chapters], ["One", "Two"])
         self.assertTrue(all(chapter.body is None for chapter in novel.chapters))
 
-    def test_a_model_chapter_loses_its_body_too(self):
+    def test_a_model_chapter_loses_its_body_too(self) -> None:
         crawler = make_crawler(
             novel_title="The Storm",
             chapters=[
@@ -301,7 +301,7 @@ class NovelFromCrawlerTests(SimpleTestCase):
 
 
 class DuplicateHeadingTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-novel-info-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
@@ -314,17 +314,17 @@ class DuplicateHeadingTests(SimpleTestCase):
         downloader._save_chapter(file_name, chapter, self.tmp)
         return json.loads(file_name.read_text(encoding="utf-8"))["body"]
 
-    def test_title_paragraph_is_replaced_by_the_heading(self):
+    def test_title_paragraph_is_replaced_by_the_heading(self) -> None:
         body = self.save("Chapter 1 – Start", "<p>Chapter 1 - Start</p><p>Text</p>")
         self.assertEqual(body, "<h1>Chapter 1 – Start</h1><p>Text</p>")
 
-    def test_bold_title_line_with_different_punctuation_is_dropped(self):
+    def test_bold_title_line_with_different_punctuation_is_dropped(self) -> None:
         body = self.save(
             "Chapter 1 - Start", "<p><strong>Chapter 1: Start</strong></p><p>Text</p>"
         )
         self.assertEqual(body, "<h1>Chapter 1 - Start</h1><p>Text</p>")
 
-    def test_first_paragraph_with_more_text_is_kept(self):
+    def test_first_paragraph_with_more_text_is_kept(self) -> None:
         body = self.save(
             "Chapter 1 - Start", "<p>Chapter 1 - Start. He walked in.</p><p>Text</p>"
         )
@@ -333,20 +333,20 @@ class DuplicateHeadingTests(SimpleTestCase):
             "<h1>Chapter 1 - Start</h1><p>Chapter 1 - Start. He walked in.</p><p>Text</p>",
         )
 
-    def test_title_line_with_image_is_kept(self):
+    def test_title_line_with_image_is_kept(self) -> None:
         original = '<p>Chapter 1 - Start<img src="images/a.jpg"/></p><p>Text</p>'
         body = self.save("Chapter 1 - Start", original)
         self.assertEqual(body, "<h1>Chapter 1 - Start</h1>" + original)
 
-    def test_body_that_is_only_the_title_line_keeps_it(self):
+    def test_body_that_is_only_the_title_line_keeps_it(self) -> None:
         original = "<p>Chapter 1 - Start</p>"
         body = self.save("Chapter 1 - Start", original)
         self.assertEqual(body, "<h1>Chapter 1 - Start</h1>" + original)
 
-    def test_body_without_title_line_only_gets_the_heading(self):
+    def test_body_without_title_line_only_gets_the_heading(self) -> None:
         body = self.save("Chapter 1 - Start", "<p>Text</p>")
         self.assertEqual(body, "<h1>Chapter 1 - Start</h1><p>Text</p>")
 
-    def test_body_already_starting_with_the_heading_is_unchanged(self):
+    def test_body_already_starting_with_the_heading_is_unchanged(self) -> None:
         original = "<h1>Chapter 1 - Start</h1><p>Chapter 1 - Start</p><p>Text</p>"
         self.assertEqual(self.save("Chapter 1 - Start", original), original)

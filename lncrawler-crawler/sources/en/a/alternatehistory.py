@@ -58,7 +58,7 @@ class XenForoMixinAH:
             )
         return results[:10]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         base = self._thread_base(self.novel_url)
         self.novel_url = base
         soup = self.get_soup(base)
@@ -90,7 +90,7 @@ class XenForoMixinAH:
         if body and not opens_story:
             self.novel_synopsis = self.cleaner.extract_contents(body)[:4000]
 
-    def _parse_threadmarks(self, base):
+    def _parse_threadmarks(self, base) -> None:
         page = 1
         seen = set()
         while True:
@@ -123,7 +123,7 @@ class XenForoMixinAH:
                 break
             page += 1
 
-    def _parse_reader(self, base):
+    def _parse_reader(self, base) -> None:
         page = 1
         seen = set()
         while True:
@@ -156,7 +156,7 @@ class XenForoMixinAH:
                 break
             page += 1
 
-    def _parse_posts(self, base):
+    def _parse_posts(self, base) -> None:
         """Fall back to every post on the thread when no threadmark page exists."""
         page = 1
         seen = set()

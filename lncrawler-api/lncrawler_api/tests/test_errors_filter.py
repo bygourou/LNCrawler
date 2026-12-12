@@ -10,7 +10,7 @@ from lncrawler_api.views.errors_views import _IGNORABLE, _is_extension_error
 
 
 class IgnorableMessageTests(SimpleTestCase):
-    def test_extension_and_injected_messages_are_ignored(self):
+    def test_extension_and_injected_messages_are_ignored(self) -> None:
         for message in (
             "Can't find variable: __firefox__",
             "undefined is not an object (evaluating 'window.__firefox__.reader')",
@@ -22,7 +22,7 @@ class IgnorableMessageTests(SimpleTestCase):
         ):
             self.assertIsNotNone(_IGNORABLE.search(message), message)
 
-    def test_real_errors_are_not_ignored(self):
+    def test_real_errors_are_not_ignored(self) -> None:
         for message in (
             "Request failed with status code 500",
             "Maximum call stack size exceeded.",
@@ -31,15 +31,15 @@ class IgnorableMessageTests(SimpleTestCase):
 
 
 class InjectedFrameTests(SimpleTestCase):
-    def test_document_frame_is_treated_as_injected(self):
+    def test_document_frame_is_treated_as_injected(self) -> None:
         stack = "@https://lncrawler.monster/novels/x/novelhallcom/chapter/1:189:70\n@https://lncrawler.monster/assets/index-abc.js:9:1"
         self.assertTrue(_is_extension_error(stack))
 
-    def test_our_asset_frame_is_not_injected(self):
+    def test_our_asset_frame_is_not_injected(self) -> None:
         stack = "    at Po (https://lncrawler.monster/assets/api-abc.js:38:115)"
         self.assertFalse(_is_extension_error(stack))
 
-    def test_extension_scheme_frame_is_detected(self):
+    def test_extension_scheme_frame_is_detected(self) -> None:
         stack = "    at handler (moz-extension://abcd/script.js:1:1)"
         self.assertTrue(_is_extension_error(stack))
 
@@ -53,7 +53,7 @@ class BotUserAgentTests(SimpleTestCase):
             headers={"user-agent": user_agent},
         )
 
-    def test_crawler_user_agents_are_ignored(self):
+    def test_crawler_user_agents_are_ignored(self) -> None:
         for user_agent in (
             "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
             "bingbot/2.0",
@@ -62,7 +62,7 @@ class BotUserAgentTests(SimpleTestCase):
                 self._post(user_agent).json(), {"detail": "ignored"}, user_agent
             )
 
-    def test_browser_user_agents_are_reported(self):
+    def test_browser_user_agents_are_reported(self) -> None:
         for user_agent in (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
             "Mozilla/5.0 (Linux; Android 13; CUBOT P50) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36",
@@ -75,7 +75,7 @@ class BotUserAgentTests(SimpleTestCase):
                     self._post(user_agent).json(), {"detail": "ok"}, user_agent
                 )
 
-    def test_render_seo_header_marks_a_bot_even_with_a_browser_user_agent(self):
+    def test_render_seo_header_marks_a_bot_even_with_a_browser_user_agent(self) -> None:
         response = self.client.post(
             reverse("report_error"),
             json.dumps({"message": "boom"}),

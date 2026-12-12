@@ -17,7 +17,7 @@ CEILING_SECONDS = 300.0
 class Backoff:
     """The delay a loop should wait after a success or after its n-th consecutive error."""
 
-    def __init__(self, base, ceiling=CEILING_SECONDS):
+    def __init__(self, base, ceiling=CEILING_SECONDS) -> None:
         self.base = float(base)
         self.ceiling = float(ceiling)
         self.errors = 0

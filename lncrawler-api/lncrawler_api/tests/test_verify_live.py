@@ -35,6 +35,7 @@ from ..verify.checks import FAIL, INFO, NA, PASS, Cover, browse, cover, search
 
 ensure_crawler_on_path()
 from lncrawl.core.crawler import Crawler
+from typing import Never
 
 DATA = Path(__file__).with_name("data")
 
@@ -61,7 +62,7 @@ class LiveCaptureTests(SimpleTestCase):
     """A real source over its captured table of contents: the live run, no network."""
 
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         super().setUpClass()
         path = Path(CRAWLER_DIR) / "sources/en/w/witchculttranslation.py"
         spec = importlib.util.spec_from_file_location("test_verify_live_source", path)
@@ -94,7 +95,7 @@ class LiveCaptureTests(SimpleTestCase):
                 "en/w/witchculttranslation", url=self.module.TOC_URL, query=query
             )
 
-    def test_a_live_run_produces_the_same_scorecard(self):
+    def test_a_live_run_produces_the_same_scorecard(self) -> None:
         scorecard = self.verify(query="re-")
         self.assertEqual(scorecard.mode, "live")
         self.assertGreater(scorecard.chapters, 400)
@@ -103,7 +104,7 @@ class LiveCaptureTests(SimpleTestCase):
         self.assertEqual(only(scorecard, "language").verdict, PASS)
         self.assertEqual(only(scorecard, "mtl_flags").verdict, INFO)
 
-    def test_the_live_only_checks_answer_from_the_run(self):
+    def test_the_live_only_checks_answer_from_the_run(self) -> None:
         scorecard = self.verify(query="re-")
         # The source's own search_novel and the patched browse_novels both list a novel.
         # Both are informational now — measured and reported, never gating.
@@ -115,7 +116,7 @@ class LiveCaptureTests(SimpleTestCase):
         self.assertEqual(only(scorecard, "cover").verdict, NA)
         self.assertIn("no cover_url", only(scorecard, "cover").detail)
 
-    def test_a_v2_crawler_reports_the_unrepresentable_checks_na(self):
+    def test_a_v2_crawler_reports_the_unrepresentable_checks_na(self) -> None:
         # A live run's record comes through the v2 adapter, so `genres`, `groups`,
         # `volume_covers` and `chapter_numbers` are not representable → n/a, never FAIL.
         # Checks a v2 record can answer (`number_parse`, from the adapter's parser) run.
@@ -142,7 +143,7 @@ class FakeCrawler(Crawler):
     def browse_novels(self, offset=0, limit=50):
         raise NotImplementedError()
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         self.novel_title = "The Storm"
         self.novel_author = "A. Writer"
         self.novel_cover = "https://fake.test/cover.jpg"
@@ -173,7 +174,7 @@ class FakeCrawlerLiveTests(SimpleTestCase):
         ):
             return verify_live(source, **arguments)
 
-    def test_a_small_cover_fails_the_cover_check(self):
+    def test_a_small_cover_fails_the_cover_check(self) -> None:
         scorecard = self.verify(query="storm")
         cover_check = only(scorecard, "cover")
         self.assertEqual(cover_check.verdict, FAIL)
@@ -183,7 +184,7 @@ class FakeCrawlerLiveTests(SimpleTestCase):
         self.assertIn("90x90", cover_check.detail)
         self.assertIn("need ≥100x100", cover_check.detail)
 
-    def test_a_small_cover_exits_one_through_the_command(self):
+    def test_a_small_cover_exits_one_through_the_command(self) -> None:
         # The live gate clause, end to end: the small cover is the only gate failure,
         # so the command exits 1 (2 would mean the run could not be made).
         out, err = io.StringIO(), io.StringIO()
@@ -208,11 +209,11 @@ class FakeCrawlerLiveTests(SimpleTestCase):
         self.assertIn("FAIL  cover", out.getvalue())
         self.assertIn("1 gate failure", out.getvalue())
 
-    def test_a_novel_url_as_the_source_is_the_novel_to_crawl(self):
+    def test_a_novel_url_as_the_source_is_the_novel_to_crawl(self) -> None:
         scorecard = self.verify("https://fake.test/novel/the-storm", query="storm")
         self.assertEqual(scorecard.record, "https://fake.test/novel/the-storm")
 
-    def test_a_source_without_browsing_is_not_applicable(self):
+    def test_a_source_without_browsing_is_not_applicable(self) -> None:
         scorecard = self.verify(query="storm")
         self.assertEqual(only(scorecard, "browse").verdict, NA)
         self.assertIn("implements no browsing", only(scorecard, "browse").detail)
@@ -221,7 +222,7 @@ class FakeCrawlerLiveTests(SimpleTestCase):
         self.assertEqual(only(scorecard, "volumes").verdict, INFO)
         self.assertEqual(only(scorecard, "volumes").threshold, PASS)
 
-    def test_a_big_cover_passes(self):
+    def test_a_big_cover_passes(self) -> None:
         class BigCover(FakeCrawler):
             cover_size = (400, 600)
 
@@ -229,9 +230,9 @@ class FakeCrawlerLiveTests(SimpleTestCase):
         self.assertEqual(only(scorecard, "cover").verdict, PASS)
         self.assertIn("400x600", only(scorecard, "cover").detail)
 
-    def test_a_failed_download_fails_the_cover_check(self):
+    def test_a_failed_download_fails_the_cover_check(self) -> None:
         class BrokenCover(FakeCrawler):
-            def download_image(self, url, headers=None, **kwargs):
+            def download_image(self, url, headers=None, **kwargs) -> Never:
                 raise ValueError("not an image")
 
         scorecard = self.verify(cls=BrokenCover, query="storm")
@@ -239,19 +240,19 @@ class FakeCrawlerLiveTests(SimpleTestCase):
         self.assertFalse(scorecard.passes)
         self.assertIn("not an image", only(scorecard, "cover").detail)
 
-    def test_a_crawler_crash_is_a_framework_error_not_a_failed_check(self):
+    def test_a_crawler_crash_is_a_framework_error_not_a_failed_check(self) -> None:
         # A network/parse failure inside a crawler call means the run could not be
         # made: VerifyError (exit 2), never a traceback exiting 1 like a failed check.
         class Crashing(FakeCrawler):
-            def read_novel_info(self):
+            def read_novel_info(self) -> Never:
                 raise ConnectionError("site unreachable")
 
         with self.assertRaises(VerifyError):
             self.verify(cls=Crashing, query="storm")
 
-    def test_a_live_crash_exits_two_through_the_command(self):
+    def test_a_live_crash_exits_two_through_the_command(self) -> None:
         class Crashing(FakeCrawler):
-            def search_novel(self, query):
+            def search_novel(self, query) -> Never:
                 raise ConnectionError("site unreachable")
 
         out, err = io.StringIO(), io.StringIO()
@@ -276,7 +277,7 @@ class FakeCrawlerLiveTests(SimpleTestCase):
         self.assertIn("verify:", err.getvalue())
         self.assertIn("site unreachable", err.getvalue())
 
-    def test_no_novel_url_at_all_is_a_framework_error(self):
+    def test_no_novel_url_at_all_is_a_framework_error(self) -> None:
         class NothingFound(FakeCrawler):
             def search_novel(self, query):
                 return []
@@ -288,7 +289,7 @@ class FakeCrawlerLiveTests(SimpleTestCase):
 class LiveOnlyCheckTests(SimpleTestCase):
     """The three live-only checks as pure functions: n/a, empty, and failing evidence."""
 
-    def test_search_and_browse(self):
+    def test_search_and_browse(self) -> None:
         # Informational — an empty result is reported `info` (threshold `fail`),
         # never `fail`, so it cannot move the exit code; `n/a` stays `n/a`.
         for check in (search, browse):
@@ -302,7 +303,7 @@ class LiveOnlyCheckTests(SimpleTestCase):
                 self.assertEqual(found.verdict, INFO)
                 self.assertEqual(found.threshold, PASS)
 
-    def test_cover(self):
+    def test_cover(self) -> None:
         self.assertEqual(cover(None, live=True).verdict, NA)
         self.assertEqual(cover(Cover(url=""), live=True).verdict, NA)
         self.assertEqual(cover(Cover(url="u", error="boom"), live=True).verdict, FAIL)
@@ -319,7 +320,7 @@ class LiveOnlyCheckTests(SimpleTestCase):
 class SourceResolutionTests(SimpleTestCase):
     """`verify <source>` has to find the crawler from what a person types."""
 
-    def test_a_source_file_resolves_to_its_crawler(self):
+    def test_a_source_file_resolves_to_its_crawler(self) -> None:
         path = Path(CRAWLER_DIR) / "sources/en/w/witchculttranslation.py"
         cls = verify_sources.build_crawler_class(str(path))
         self.assertEqual(cls.__name__, "WitchCultTranslationsCrawler")
@@ -329,7 +330,7 @@ class SourceResolutionTests(SimpleTestCase):
         )
         self.assertEqual(loaded.__name__, "WitchCultTranslationsCrawler")
 
-    def test_a_class_loaded_from_a_file_runs_a_live_check(self):
+    def test_a_class_loaded_from_a_file_runs_a_live_check(self) -> None:
         # `verify --live <file.py>` end to end, offline: the class comes from the
         # file alone (no registry, no mock of `build_crawler_class`) and the run
         # scores it. The fake source file only ever sees its own methods.
@@ -374,10 +375,10 @@ class FileFakeCrawler(Crawler):
         self.assertEqual(only(scorecard, "search").threshold, PASS)
         self.assertEqual(scorecard.bodies_read, 3)
 
-    def test_a_registered_host_resolves_to_its_crawler(self):
+    def test_a_registered_host_resolves_to_its_crawler(self) -> None:
         cls = verify_sources.build_crawler_class("witchculttranslation.com")
         self.assertEqual(cls.__name__, "WitchCultTranslationsCrawler")
 
-    def test_an_unknown_source_is_a_framework_error(self):
+    def test_an_unknown_source_is_a_framework_error(self) -> None:
         with self.assertRaises(VerifyError):
             verify_sources.build_crawler_class("no-such-source.example")

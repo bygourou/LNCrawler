@@ -104,7 +104,7 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             self._proj_cats = out
         return self._proj_cats
 
-    def _page_for(self, cat, pages):
+    def _page_for(self, cat, pages) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
     def _project_pages(self):
@@ -134,7 +134,7 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return pages[best]
         return None
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         super().read_novel_info()
         self.status = NovelStatus.unknown
         url = self._project_url(self.novel_url.rstrip("/").split("/")[-1])

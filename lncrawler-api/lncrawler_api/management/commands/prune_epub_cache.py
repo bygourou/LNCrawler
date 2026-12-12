@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 STALE_PARTIAL_AGE = 3600  # seconds
 
 
-def _human(size):
+def _human(size) -> str | None:
     for unit in ("B", "KB", "MB", "GB"):
         if size < 1024 or unit == "GB":
             return f"{size:.1f} {unit}"
@@ -35,14 +35,14 @@ def _human(size):
 class Command(BaseCommand):
     help = "Delete expired EPUB cache files, stale temp files and unused locks."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Report what would be deleted without deleting anything.",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         dry_run = options["dry_run"]
         now = time.time()
         max_age = MAX_CACHE_AGE.total_seconds()
@@ -79,7 +79,7 @@ class Command(BaseCommand):
             f"{verb} {self.count} EPUB cache file(s), freeing {_human(self.bytes)}."
         )
 
-    def _prune_file(self, path, name, now, max_age):
+    def _prune_file(self, path, name, now, max_age) -> None:
         age = now - os.path.getmtime(path)
 
         if name.endswith(".epub"):
@@ -95,7 +95,7 @@ class Command(BaseCommand):
         if expired:
             self._remove(path, os.path.getsize(path))
 
-    def _remove(self, path, size):
+    def _remove(self, path, size) -> None:
         if not self.dry_run:
             os.remove(path)
         self.count += 1

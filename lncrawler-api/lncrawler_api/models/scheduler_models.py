@@ -50,7 +50,7 @@ class ScheduledTask(models.Model):
         db_table = "scheduler_scheduled_task"
         ordering = ["next_run_at"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.name} (next: {self.next_run_at}, status: {self.status})"
 
     @classmethod
@@ -104,7 +104,7 @@ class ScheduledTask(models.Model):
 
     def release_lock(
         self, success: bool = True, error_message: str = "", no_github: bool = False
-    ):
+    ) -> None:
         """
         Release the lock on this task and schedule next run. Only the worker that
         currently owns the lock may release it, so a worker whose lock was
@@ -153,7 +153,7 @@ class ScheduledTask(models.Model):
             )
 
     @classmethod
-    def cleanup_stale_locks(cls, stale_timeout_minutes: int = 60):
+    def cleanup_stale_locks(cls, stale_timeout_minutes: int = 60) -> None:
         """
         Clean up stale locks (tasks that have been locked for too long, probably due to worker crashes).
         """

@@ -92,7 +92,7 @@ class Mapping:
 
     __slots__ = ("agreeing", "by_chapter", "matched", "offset", "step_one")
 
-    def __init__(self, step_one, by_chapter, offset, agreeing, matched):
+    def __init__(self, step_one, by_chapter, offset, agreeing, matched) -> None:
         self.step_one = step_one
         self.by_chapter = by_chapter
         self.offset = offset
@@ -339,7 +339,7 @@ def move_user_data(source, target, mapping):
 
 def _check_sources_on_locked_novel(
     source, target, locked_novel_id, pending_delete_ids=()
-):
+) -> None:
     """Re-read, under the lock, the novels ``source`` (and ``target``) live on; raise if stale.
 
     ``_apply_target`` verified the pairing before ``locked_move`` took the novel's lock, but an
@@ -595,7 +595,7 @@ class PurgeApplyMixin:
 
         locked_novel_id = source.novel_id
 
-        def prepare(files):
+        def prepare(files) -> None:
             nonlocal mapping, votes_lost
             # Under locked_move, ALWAYS (also on the target-None last-source path): the
             # pairing was verified before the lock, and an import merge may have

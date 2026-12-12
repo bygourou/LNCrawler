@@ -8,7 +8,7 @@ must already exist. A missing base raises ``FileNotFoundError``.
 import os
 
 
-def make_subfolders(base, *names):
+def make_subfolders(base, *names) -> None:
     """Create ``base/names[0]/names[1]/...`` one level at a time; existing levels are kept.
 
     ``base`` itself is never created. Only the folder that does not exist yet is made,

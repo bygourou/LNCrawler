@@ -42,7 +42,7 @@ NOVEL_URL = SITE + "/novel"
 WORDS = 260
 
 
-def url(number):
+def url(number) -> str:
     return f"{NOVEL_URL}/chapter-{number}"
 
 
@@ -68,7 +68,7 @@ class Site(Crawler):
     source_name = "stub.invalid"
     language = "en"
 
-    def __init__(self, bodies, calls, **kwargs):
+    def __init__(self, bodies, calls, **kwargs) -> None:
         super().__init__(**kwargs)
         self.bodies = bodies
         self.calls = calls
@@ -81,7 +81,7 @@ class Site(Crawler):
 
 
 class CrawlCase(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         tmp = tempfile.mkdtemp(prefix="lncrawl-bodies-")
         self.addCleanup(shutil.rmtree, tmp, True)
         self.tmp = Path(tmp)
@@ -147,7 +147,7 @@ class ResumedPositionalCrawlTests(CrawlCase):
     would take its neighbour's file and rewrite it under its own metadata.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         (self.source_dir / "json").mkdir(parents=True)
         entries = [
@@ -173,7 +173,7 @@ class ResumedPositionalCrawlTests(CrawlCase):
             )
         self.bodies = {url(n): body(f"new{n}") for n in (0, 1, 2)}
 
-    def test_a_positional_match_never_reuses_another_chapters_file(self):
+    def test_a_positional_match_never_reuses_another_chapters_file(self) -> None:
         app, calls = self.crawl(
             [chapter(1, url(0)), chapter(2, url(1)), chapter(3, url(2))], self.bodies
         )
@@ -217,7 +217,7 @@ class AdoptedBodyReadTests(CrawlCase):
             )
         return {url(n): body(f"fresh{n}") for n in range(1, count + 1)}
 
-    def test_an_adopted_body_is_read_once_per_chapter(self):
+    def test_an_adopted_body_is_read_once_per_chapter(self) -> None:
         bodies = self.legacy_folder()
         names = [f"json/{n:05}.json" for n in (1, 2, 3)]
         reads = []
@@ -236,7 +236,7 @@ class AdoptedBodyReadTests(CrawlCase):
         self.assertEqual(sorted(reads), names)
         self.assertEqual([app.chapters[n].body_file for n in (0, 1, 2)], names)
 
-    def test_the_adopted_cache_is_emptied_as_the_bodies_are_consumed(self):
+    def test_the_adopted_cache_is_emptied_as_the_bodies_are_consumed(self) -> None:
         bodies = self.legacy_folder()
         app, calls = self.make_app([chapter(n) for n in (1, 2, 3)], bodies)
 
@@ -254,7 +254,7 @@ class AdoptedBodyReadTests(CrawlCase):
 class EarlyRecordTests(CrawlCase):
     """The record written before the bodies names the file the crawl really uses."""
 
-    def test_an_inserted_chapter_leaves_the_early_names_unchanged(self):
+    def test_an_inserted_chapter_leaves_the_early_names_unchanged(self) -> None:
         self.crawl([chapter(1), chapter(2)], {url(n): body(f"m{n}") for n in (1, 2)})
 
         app, calls, early = self.crawl_capturing_early_record(
@@ -268,7 +268,9 @@ class EarlyRecordTests(CrawlCase):
             {entry["url"]: entry["body_file"] for entry in early["chapters"]}, final
         )
 
-    def test_a_folders_positional_body_keeps_its_name_from_the_first_write(self):
+    def test_a_folders_positional_body_keeps_its_name_from_the_first_write(
+        self,
+    ) -> None:
         # No record at all: the body sits at the position it was written under, and the name
         # must be adopted before the first write, not while the bodies are read.
         (self.source_dir / "json").mkdir(parents=True)
@@ -296,7 +298,7 @@ class EarlyRecordTests(CrawlCase):
         self.assertTrue((self.source_dir / "json" / "00001.json").is_file())
         self.assertEqual(len(list((self.source_dir / "json").glob("*.json"))), 1)
 
-    def test_an_unreadable_record_does_not_stop_the_crawl(self):
+    def test_an_unreadable_record_does_not_stop_the_crawl(self) -> None:
         (self.source_dir / "json").mkdir(parents=True)
         (self.source_dir / "meta.json").write_text('{"novel": {', encoding="utf-8")
         (self.source_dir / "json" / "00001.json").write_text(
@@ -335,7 +337,7 @@ class DuplicateKeyTests(CrawlCase):
     def bodies(self):
         return {self.same_url(): lambda chapter: body(f"dup{chapter.id}")}
 
-    def test_two_chapters_with_one_key_get_their_own_body_files(self):
+    def test_two_chapters_with_one_key_get_their_own_body_files(self) -> None:
         with self.assertLogs("lncrawl.core.downloader", level="WARNING") as logs:
             app, calls = self.crawl(self.chapters(), self.bodies())
 
@@ -356,7 +358,7 @@ class DuplicateKeyTests(CrawlCase):
             [entry.body_file for entry in record.chapters], [first, second]
         )
 
-    def test_one_warning_per_chapter_that_collides(self):
+    def test_one_warning_per_chapter_that_collides(self) -> None:
         # Three entries on one key: the first takes the key-named file, each of the other two
         # takes its position-named one and says so exactly once.
         with self.assertLogs("lncrawl.core.downloader", level="WARNING") as logs:
@@ -376,7 +378,7 @@ class DuplicateKeyTests(CrawlCase):
         )
         self.assertEqual(calls, [self.same_url()] * 3)
 
-    def test_the_second_crawl_reuses_both_files(self):
+    def test_the_second_crawl_reuses_both_files(self) -> None:
         self.crawl(self.chapters(), self.bodies())
         names = [chapter.body_file for chapter in self.record().chapters]
 
@@ -387,7 +389,7 @@ class DuplicateKeyTests(CrawlCase):
 
 
 class ShortChapterTests(CrawlCase):
-    def test_a_chapter_too_short_to_fingerprint_keeps_its_word_count_only(self):
+    def test_a_chapter_too_short_to_fingerprint_keeps_its_word_count_only(self) -> None:
         short = "<p>" + " ".join(["word"] * 20) + "</p>"
         self.crawl([chapter(1)], {url(1): short})
         entry = self.record().chapters[0]
@@ -408,7 +410,7 @@ class ShortChapterTests(CrawlCase):
 
 
 class ArchiveProbeTests(CrawlCase):
-    def archive(self):
+    def archive(self) -> None:
         subprocess.run(
             ["7z", "a", "-bso0", "json.7z", "json"],
             cwd=self.source_dir,
@@ -416,7 +418,7 @@ class ArchiveProbeTests(CrawlCase):
             capture_output=True,
         )
 
-    def test_a_chapter_the_record_does_not_know_costs_no_archive_read(self):
+    def test_a_chapter_the_record_does_not_know_costs_no_archive_read(self) -> None:
         if not HAS_7Z:
             self.skipTest("7z not available")
         self.crawl([chapter(1), chapter(2)], {url(n): body(f"m{n}") for n in (1, 2)})
@@ -458,7 +460,7 @@ class UnreadableRecordTests(CrawlCase):
     refetch instead overwrites the stored text with the failure placeholder.
     """
 
-    def test_a_loose_body_is_reused_when_the_record_cannot_be_read(self):
+    def test_a_loose_body_is_reused_when_the_record_cannot_be_read(self) -> None:
         self.crawl(
             [chapter(1), chapter(2)], {url(n): body(f"stored{n}") for n in (1, 2)}
         )
@@ -479,7 +481,9 @@ class UnreadableRecordTests(CrawlCase):
                     f"stored{number}", self.stored(names[url(number)])["body"]
                 )
 
-    def test_a_loose_body_whose_url_differs_is_not_reused_without_a_record(self):
+    def test_a_loose_body_whose_url_differs_is_not_reused_without_a_record(
+        self,
+    ) -> None:
         # The proof still decides: a body stored for another URL at the resolved name is a
         # different chapter's text, record or no record.
         self.crawl([chapter(1)], {url(1): body("stored1")})
@@ -502,7 +506,7 @@ class UnreadableRecordTests(CrawlCase):
 class UnsafeBodyNameTests(CrawlCase):
     """A ``body_file`` from a record must not reach outside the source folder."""
 
-    def test_a_record_naming_a_body_outside_the_folder_is_refused(self):
+    def test_a_record_naming_a_body_outside_the_folder_is_refused(self) -> None:
         self.crawl([chapter(1)], {url(1): body("mine")})
         decoy = self.tmp / "evil.json"
         decoy.write_text(
@@ -530,7 +534,7 @@ class UnsafeBodyNameTests(CrawlCase):
             json.loads(decoy.read_text(encoding="utf-8"))["body"], "<p>outside</p>"
         )
 
-    def test_a_record_naming_an_absolute_body_is_refused(self):
+    def test_a_record_naming_an_absolute_body_is_refused(self) -> None:
         # The other branch of the write-side guard: a name joined to the folder would be that
         # path itself, and the crawl would clobber a file outside the library.
         decoy = self.tmp / "absolute.json"
@@ -547,7 +551,7 @@ class UnsafeBodyNameTests(CrawlCase):
             json.loads(decoy.read_text(encoding="utf-8")), {"body": "<p>outside</p>"}
         )
 
-    def test_a_record_naming_an_option_like_body_is_refused(self):
+    def test_a_record_naming_an_option_like_body_is_refused(self) -> None:
         # A leading ``-`` is an option to every ``7z`` call this name would reach.
         self.crawl([chapter(1)], {url(1): body("mine")})
         data = json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8"))
@@ -576,7 +580,7 @@ class UnsafeBodyNameTests(CrawlCase):
 class SafeBodyNameTests(SimpleTestCase):
     """The branches of the write-side guard itself."""
 
-    def test_an_absolute_name_is_refused(self):
+    def test_an_absolute_name_is_refused(self) -> None:
         for name in (
             "/etc/passwd",
             "\\etc\\passwd",
@@ -586,12 +590,12 @@ class SafeBodyNameTests(SimpleTestCase):
             with self.subTest(name=name):
                 self.assertFalse(downloader._is_safe_body_name(name))
 
-    def test_a_name_an_option_parser_would_eat_is_refused(self):
+    def test_a_name_an_option_parser_would_eat_is_refused(self) -> None:
         for name in ("-oall.json", "--help", "-json/00001.json"):
             with self.subTest(name=name):
                 self.assertFalse(downloader._is_safe_body_name(name))
 
-    def test_an_empty_or_climbing_name_is_refused(self):
+    def test_an_empty_or_climbing_name_is_refused(self) -> None:
         for name in (
             "",
             None,
@@ -602,7 +606,7 @@ class SafeBodyNameTests(SimpleTestCase):
             with self.subTest(name=name):
                 self.assertFalse(downloader._is_safe_body_name(name))
 
-    def test_a_plain_body_name_is_accepted(self):
+    def test_a_plain_body_name_is_accepted(self) -> None:
         for name in ("json/00001.json", "json/0123456789abcdef.json"):
             with self.subTest(name=name):
                 self.assertTrue(downloader._is_safe_body_name(name))
@@ -618,7 +622,7 @@ class SourceLockTests(SimpleTestCase):
             tmp / downloader.SOURCE_LOCK_FILE, os.O_CREAT | os.O_RDWR, 0o644
         )
 
-    def test_a_held_lock_fails_the_acquire_instead_of_waiting(self):
+    def test_a_held_lock_fails_the_acquire_instead_of_waiting(self) -> None:
         tmp, holder = self.lock_file()
         try:
             fcntl.flock(holder, fcntl.LOCK_EX)
@@ -631,7 +635,7 @@ class SourceLockTests(SimpleTestCase):
             fcntl.flock(holder, fcntl.LOCK_UN)
             os.close(holder)
 
-    def test_a_shared_holder_keeps_the_writer_out(self):
+    def test_a_shared_holder_keeps_the_writer_out(self) -> None:
         # The other direction: only the shared acquire was covered above.
         tmp, holder = self.lock_file()
         try:
@@ -644,11 +648,11 @@ class SourceLockTests(SimpleTestCase):
             fcntl.flock(holder, fcntl.LOCK_UN)
             os.close(holder)
 
-    def test_the_lock_is_granted_once_it_is_free(self):
+    def test_the_lock_is_granted_once_it_is_free(self) -> None:
         tmp, holder = self.lock_file()
         fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
-        def release():
+        def release() -> None:
             time.sleep(0.3)
             fcntl.flock(holder, fcntl.LOCK_UN)
 
@@ -667,7 +671,7 @@ class SourceLockTests(SimpleTestCase):
 
         self.assertGreaterEqual(waited, 0.25)
 
-    def test_a_malformed_lock_timeout_keeps_the_default_and_warns(self):
+    def test_a_malformed_lock_timeout_keeps_the_default_and_warns(self) -> None:
         with mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "two minutes"}):
             with self.assertLogs("lncrawl.core.downloader", level="WARNING") as logs:
                 timeout = downloader._lock_timeout()
@@ -680,7 +684,7 @@ class SourceLockTests(SimpleTestCase):
 class LockedSourceCrawlTests(CrawlCase):
     """A source locked for the whole crawl fails the crawl, and nothing claims it succeeded."""
 
-    def test_a_lock_held_for_the_whole_crawl_fails_it(self):
+    def test_a_lock_held_for_the_whole_crawl_fails_it(self) -> None:
         app, calls = self.make_app([chapter(1)], {url(1): body("one")})
         holder = os.open(
             self.source_dir / downloader.SOURCE_LOCK_FILE, os.O_CREAT | os.O_RDWR, 0o644
@@ -706,7 +710,7 @@ class LockedSourceCrawlTests(CrawlCase):
 
 
 class BodyFileNameTests(CrawlCase):
-    def test_a_new_body_is_named_by_its_key_not_by_its_position(self):
+    def test_a_new_body_is_named_by_its_key_not_by_its_position(self) -> None:
         app, calls = self.crawl([chapter(1)], {url(1): body("one")})
 
         digest = hashlib.sha1(chapter_key(url(1)).encode("utf-8")).hexdigest()[:16]
@@ -715,7 +719,7 @@ class BodyFileNameTests(CrawlCase):
         self.assertTrue((self.source_dir / "json" / f"{digest}.json").is_file())
         self.assertFalse((self.source_dir / "json" / "00001.json").exists())
 
-    def test_a_new_body_is_indexed_by_the_sources_own_key_override(self):
+    def test_a_new_body_is_indexed_by_the_sources_own_key_override(self) -> None:
         class IdSite(Site):
             @staticmethod
             def chapter_key(url):
@@ -741,7 +745,9 @@ class BodyFileNameTests(CrawlCase):
         # The key in the record is the source's own, so the next crawl finds the same file.
         self.assertEqual(self.record().chapters[0].key, "id:7")
 
-    def test_the_record_written_before_the_bodies_already_names_every_body(self):
+    def test_the_record_written_before_the_bodies_already_names_every_body(
+        self,
+    ) -> None:
         # A crawl killed after its first write must leave a readable record for what it wrote.
         app, calls = self.make_app([chapter(1), chapter(2)], {})
 
@@ -765,7 +771,7 @@ class BodyFileNameTests(CrawlCase):
 class InsertedChapterTests(CrawlCase):
     """The site inserts a chapter mid-list: positions shift, bodies do not."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.bodies = {url(n): body(f"marker{n}") for n in (1, 2, 3, 4)}
         self.first, first_calls = self.crawl(
@@ -782,13 +788,13 @@ class InsertedChapterTests(CrawlCase):
         )
         return app, calls
 
-    def test_only_the_inserted_chapter_is_downloaded(self):
+    def test_only_the_inserted_chapter_is_downloaded(self) -> None:
         app, calls = self.insert()
 
         self.assertEqual(calls, [url(4)])
         self.assertEqual(len(app.chapters), 4)
 
-    def test_every_chapter_reads_its_own_body_through_its_body_file(self):
+    def test_every_chapter_reads_its_own_body_through_its_body_file(self) -> None:
         app, _ = self.insert()
 
         record = self.record()
@@ -809,7 +815,7 @@ class InsertedChapterTests(CrawlCase):
                 (self.source_dir / "json" / f"{position:05}.json").exists()
             )
 
-    def test_the_record_is_complete_for_the_shifted_chapters(self):
+    def test_the_record_is_complete_for_the_shifted_chapters(self) -> None:
         app, _ = self.insert()
 
         record = self.record()
@@ -826,7 +832,9 @@ class InsertedChapterTests(CrawlCase):
 
 
 class StatsReuseTests(CrawlCase):
-    def test_an_unchanged_body_keeps_its_values_instead_of_recomputing_them(self):
+    def test_an_unchanged_body_keeps_its_values_instead_of_recomputing_them(
+        self,
+    ) -> None:
         chapters = [chapter(1), chapter(2), chapter(3)]
         bodies = {url(n): body(f"marker{n}") for n in (1, 2, 3)}
         self.crawl(chapters, bodies)
@@ -871,7 +879,7 @@ class StatsReuseTests(CrawlCase):
 
 
 class PlaceholderTests(CrawlCase):
-    def test_a_placeholder_chapter_carries_no_word_count_or_fingerprint(self):
+    def test_a_placeholder_chapter_carries_no_word_count_or_fingerprint(self) -> None:
         app, calls = self.crawl([chapter(1), chapter(2)], {url(1): body("one")})
 
         self.assertEqual(calls, [url(1), url(2)])
@@ -892,7 +900,7 @@ class PlaceholderTests(CrawlCase):
 
 
 class PreviousRecordLookupTests(CrawlCase):
-    def write_previous(self, meta, files):
+    def write_previous(self, meta, files) -> None:
         (self.source_dir / "json").mkdir(parents=True, exist_ok=True)
         for name, data in files.items():
             (self.source_dir / "json" / name).write_text(
@@ -900,7 +908,9 @@ class PreviousRecordLookupTests(CrawlCase):
             )
         (self.source_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
-    def test_a_v2_entry_is_matched_by_url_and_keeps_its_position_named_file(self):
+    def test_a_v2_entry_is_matched_by_url_and_keeps_its_position_named_file(
+        self,
+    ) -> None:
         stored = {
             "id": 7,
             "url": url(1),
@@ -929,7 +939,7 @@ class PreviousRecordLookupTests(CrawlCase):
         self.assertIsNotNone(app.chapters[0].fingerprint)
         self.assertEqual(self.record().chapters[0].body_file, "json/00007.json")
 
-    def test_a_v3_entry_is_matched_by_key_even_when_the_url_moved(self):
+    def test_a_v3_entry_is_matched_by_key_even_when_the_url_moved(self) -> None:
         # Same key, new domain: the key is the identity, so the body is reused in place.
         self.crawl([chapter(1)], {url(1): body("one")})
         name = self.record().chapters[0].body_file
@@ -944,7 +954,7 @@ class PreviousRecordLookupTests(CrawlCase):
         self.assertEqual(app.chapters[0].body_file, name)
         self.assertIn("one", self.stored(name)["body"])
 
-    def test_a_positional_file_with_another_url_is_not_reused(self):
+    def test_a_positional_file_with_another_url_is_not_reused(self) -> None:
         # No record at all, and the file at this position belongs to another chapter.
         stored = {
             "id": 1,
@@ -967,7 +977,9 @@ class PreviousRecordLookupTests(CrawlCase):
         )
         self.assertIn("mine", self.stored(app.chapters[0].body_file)["body"])
 
-    def test_a_v3_entry_without_a_body_file_does_not_vouch_for_the_key_named_file(self):
+    def test_a_v3_entry_without_a_body_file_does_not_vouch_for_the_key_named_file(
+        self,
+    ) -> None:
         # A v3 record whose entry names no body_file (a transplanted or hand-edited record):
         # the name resolution falls back to the key-named file, which a previous crawl of
         # another chapter wrote. The entry vouches for nothing about that file's contents, so
@@ -992,7 +1004,9 @@ class PreviousRecordLookupTests(CrawlCase):
         self.assertIn("fresh", self.stored(stored_name)["body"])
         self.assertNotIn("one", self.stored(stored_name)["body"])
 
-    def test_a_v3_entry_whose_key_changed_is_matched_by_url_not_by_position(self):
+    def test_a_v3_entry_whose_key_changed_is_matched_by_url_not_by_position(
+        self,
+    ) -> None:
         class Keyed(Site):
             """The same chapter under another key: the record's URL still names it."""
 
@@ -1031,7 +1045,9 @@ class PreviousRecordLookupTests(CrawlCase):
         self.assertEqual(record.chapters[0].key, "id:1")
         self.assertEqual(record.chapters[0].body_file, name)
 
-    def test_a_v2_entry_whose_title_changed_keeps_its_body_and_gets_the_new_title(self):
+    def test_a_v2_entry_whose_title_changed_keeps_its_body_and_gets_the_new_title(
+        self,
+    ) -> None:
         stored = {
             "id": 1,
             "url": url(1),
@@ -1071,7 +1087,7 @@ class PreviousRecordLookupTests(CrawlCase):
 
 
 class ArchivedBodyTests(CrawlCase):
-    def archive(self):
+    def archive(self) -> None:
         subprocess.run(
             ["7z", "a", "-bso0", "json.7z", "json"],
             cwd=self.source_dir,
@@ -1080,7 +1096,9 @@ class ArchivedBodyTests(CrawlCase):
         )
         shutil.rmtree(self.source_dir / "json")
 
-    def test_a_reused_body_inside_an_archive_is_found_and_named_not_extracted(self):
+    def test_a_reused_body_inside_an_archive_is_found_and_named_not_extracted(
+        self,
+    ) -> None:
         if not HAS_7Z:
             self.skipTest("7z not available")
         chapters = [chapter(1), chapter(2), chapter(3)]
@@ -1106,7 +1124,7 @@ class ArchivedBodyTests(CrawlCase):
 
     def test_an_archived_body_is_written_under_its_own_name_when_the_site_changes_it(
         self,
-    ):
+    ) -> None:
         if not HAS_7Z:
             self.skipTest("7z not available")
         self.crawl([chapter(1)], {url(1): body("old")})

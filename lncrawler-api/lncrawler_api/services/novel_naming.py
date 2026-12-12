@@ -55,7 +55,7 @@ def choose_canonical(sources, current):
     return current
 
 
-def refresh_naming(novel):
+def refresh_naming(novel) -> None:
     """Store the canonical source of ``novel`` again, when it changed. Keeps the caller's transaction.
 
     A novel without sources is left alone.
@@ -77,7 +77,7 @@ def refresh_naming(novel):
     novel.canonical_source_id = chosen.pk
 
 
-def refresh_naming_by_id(novel_id):
+def refresh_naming_by_id(novel_id) -> None:
     """``refresh_naming`` for a novel found by id; a no-op when the novel no longer exists."""
     novel = Novel.objects.filter(pk=novel_id).first()
     if novel is not None:
@@ -98,7 +98,7 @@ class _Skip(Exception):
     """A planned change cannot be made now; the reason is logged and the next run retries."""
 
 
-def _say(stdout, text):
+def _say(stdout, text) -> None:
     """Log ``text``, and write it to ``stdout`` when a command runs the sync."""
     logger.info(text)
     if stdout is not None:
@@ -114,7 +114,7 @@ class _Names:
     ``claim`` applies a change made during the run, so the next pick sees it.
     """
 
-    def __init__(self, root_names, novel_rows, alias_rows):
+    def __init__(self, root_names, novel_rows, alias_rows) -> None:
         self.disk = {name.lower(): name for name in root_names}
         self.folders = {}
         self.slugs = {}
@@ -142,7 +142,7 @@ class _Names:
         slug = slugify(folder, max_length=255)
         return self.slugs.get(slug, pk) != pk or self.aliases.get(slug, pk) != pk
 
-    def is_free(self, folder, pk, own_folder=None):
+    def is_free(self, folder, pk, own_folder=None) -> bool:
         taken_on_disk = (
             self.exists(folder) and folder.lower() != (own_folder or "").lower()
         )
@@ -156,7 +156,7 @@ class _Names:
             folder = f"{desired} {number}"
         return folder
 
-    def claim(self, pk, old_folder, old_slug, new_folder, new_slug):
+    def claim(self, pk, old_folder, old_slug, new_folder, new_slug) -> None:
         """Record that novel ``pk`` moved from ``old_folder`` to ``new_folder`` and from ``old_slug`` to ``new_slug``."""
         self.disk.pop(old_folder.lower(), None)
         self.disk[new_folder.lower()] = new_folder
@@ -256,7 +256,7 @@ def _adoptable_folder(names, novel, desired, rows):
     return None
 
 
-def _check_alias_free(novel, slug):
+def _check_alias_free(novel, slug) -> None:
     """Refuse a move whose old slug is another novel's alias: the old URL must keep naming ``novel``."""
     if (
         slug != novel.slug
@@ -267,7 +267,7 @@ def _check_alias_free(novel, slug):
         raise _Skip(f"alias '{novel.slug}' belongs to another novel")
 
 
-def _write_move(novel, folder, slug, canonical_pk):
+def _write_move(novel, folder, slug, canonical_pk) -> None:
     """Store a folder move in the rows: folder name, slug and canonical source, with the old slug as an alias.
 
     An alias of the new slug that this novel owns is removed (renaming back to an earlier name).
@@ -285,7 +285,7 @@ def _write_move(novel, folder, slug, canonical_pk):
 def _record_move(folder, slug, canonical_pk):
     """A change that only rewrites the rows (a folder adopted after a crash)."""
 
-    def change(current, files):
+    def change(current, files) -> None:
         _check_alias_free(current, slug)
         _write_move(current, folder, slug, canonical_pk)
 
@@ -295,7 +295,7 @@ def _record_move(folder, slug, canonical_pk):
 def _rename_move(folder, slug, canonical_pk):
     """A change that renames the folder on disk, then rewrites the rows. Runs under the folder lock."""
 
-    def change(current, files):
+    def change(current, files) -> None:
         root = settings.LNCRAWL_OUTPUT_PATH
         old_abs = os.path.join(root, current.novel_path)
         new_abs = os.path.join(root, folder)
@@ -374,7 +374,7 @@ def sync_novel_naming(limit=DEFAULT_RENAME_LIMIT, dry_run=False, stdout=None):
         chosen = choose_canonical(candidates, current)
         plan.append(_Planned(novel, chosen, novel_folder_name(chosen.title)))
 
-    def say(text):
+    def say(text) -> None:
         _say(stdout, text)
 
     moves = [item for item in plan if item.novel.novel_path != item.desired]
@@ -400,7 +400,7 @@ def sync_novel_naming(limit=DEFAULT_RENAME_LIMIT, dry_run=False, stdout=None):
     if moves:
         names = _Names.load()
 
-        def perform(item, folder, slug, kind):
+        def perform(item, folder, slug, kind) -> str | None:
             """Do one folder move, or only plan it in a dry run. Returns "busy", "skipped" or None."""
             novel = item.novel
             if kind == "rename":

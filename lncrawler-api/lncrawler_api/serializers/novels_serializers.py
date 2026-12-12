@@ -24,7 +24,7 @@ class NovelAggregatesMixin:
     fails loudly instead of paying a query per row."""
 
     @property
-    def source_profile(self):
+    def source_profile(self) -> str:
         # Which NovelSourceSerializer profile the suggested/reading source uses.
         # detail = the source page is separate; nested sources only need the
         # lightweight summary; preview = thumbnail; library = the library card's

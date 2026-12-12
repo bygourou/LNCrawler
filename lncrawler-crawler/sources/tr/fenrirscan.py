@@ -106,7 +106,7 @@ class FenrirScans(Crawler):
             )
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """
         Parses novel metadata and chapter list from the novel page.
         """

@@ -24,10 +24,10 @@ class SourceVote(models.Model):
     class Meta:
         unique_together = ("source", "ip_address")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.get_vote_type_display()} for {self.source.title} by {self.ip_address}"
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         is_new = self._state.adding
         old_vote_type = None
 

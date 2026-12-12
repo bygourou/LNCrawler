@@ -13,29 +13,29 @@ from lncrawl.core.scraper import Scraper, _header_url
 
 
 class HeaderUrlTests(SimpleTestCase):
-    def test_ascii_url_is_unchanged(self):
+    def test_ascii_url_is_unchanged(self) -> None:
         url = "https://example.com/novel/a%20b?x=1&y=%C3%A9#top"
         self.assertEqual(_header_url(url), url)
 
-    def test_non_ascii_path_is_percent_encoded(self):
+    def test_non_ascii_path_is_percent_encoded(self) -> None:
         self.assertEqual(
             _header_url("https://example.com/novel/é"),
             "https://example.com/novel/%C3%A9",
         )
 
-    def test_existing_percent_escapes_are_kept(self):
+    def test_existing_percent_escapes_are_kept(self) -> None:
         self.assertEqual(
             _header_url("https://example.com/é%20x"),
             "https://example.com/%C3%A9%20x",
         )
 
-    def test_idn_host_becomes_punycode(self):
+    def test_idn_host_becomes_punycode(self) -> None:
         self.assertEqual(
             _header_url("https://bücher.de/x"),
             "https://xn--bcher-kva.de/x",
         )
 
-    def test_port_is_preserved_with_idn_host(self):
+    def test_port_is_preserved_with_idn_host(self) -> None:
         self.assertEqual(
             _header_url("https://bücher.de:8443/x"),
             "https://xn--bcher-kva.de:8443/x",
@@ -48,12 +48,12 @@ class HeaderUrlTests(SimpleTestCase):
 class FakeResponse:
     """Enough of a curl_cffi response for `raise_for_status` and the Retry-After wait."""
 
-    def __init__(self, status_code, headers=None):
+    def __init__(self, status_code, headers=None) -> None:
         self.status_code = status_code
         self.headers = headers or {}
         self.encoding = "utf8"
 
-    def raise_for_status(self):
+    def raise_for_status(self) -> None:
         if self.status_code >= 400:
             raise HTTPError(f"HTTP {self.status_code}", response=self)
 
@@ -61,7 +61,7 @@ class FakeResponse:
 class FakeSession:
     """A curl_cffi Session stand-in: answers the given statuses in order, then 200."""
 
-    def __init__(self, statuses):
+    def __init__(self, statuses) -> None:
         self.statuses = list(statuses)
         self.calls = 0
         self.headers = {}
@@ -72,7 +72,7 @@ class FakeSession:
         # A Retry-After of 0 keeps a retried request instant.
         return FakeResponse(status, {"Retry-After": "0"})
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 
@@ -93,25 +93,25 @@ class RateLimitedTests(SimpleTestCase):
         with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
             return scraper.get_response("https://example.test/novel", **kwargs)
 
-    def test_a_429_that_ends_the_request_is_recorded(self):
+    def test_a_429_that_ends_the_request_is_recorded(self) -> None:
         scraper = self.make_scraper(429)
         with self.assertRaises(HTTPError):
             self.fetch(scraper, max_retries=0)
         self.assertTrue(scraper.rate_limited)
 
-    def test_a_503_that_ends_the_request_is_recorded(self):
+    def test_a_503_that_ends_the_request_is_recorded(self) -> None:
         scraper = self.make_scraper(503, 503)
         with self.assertRaises(HTTPError):
             self.fetch(scraper, max_retries=1)  # one retry, both 503
         self.assertTrue(scraper.rate_limited)
         self.assertEqual(scraper.scraper.calls, 2)
 
-    def test_a_429_the_retry_then_gets_past_is_not_recorded(self):
+    def test_a_429_the_retry_then_gets_past_is_not_recorded(self) -> None:
         scraper = self.make_scraper(429, 200)
         self.fetch(scraper, max_retries=1)
         self.assertFalse(scraper.rate_limited)
 
-    def test_another_error_is_not_a_rate_limit(self):
+    def test_another_error_is_not_a_rate_limit(self) -> None:
         for status in (404, 403, 500):
             with self.subTest(status=status):
                 scraper = self.make_scraper(status)
@@ -119,14 +119,14 @@ class RateLimitedTests(SimpleTestCase):
                     self.fetch(scraper, max_retries=0)
                 self.assertFalse(scraper.rate_limited)
 
-    def test_the_flag_is_per_crawl_not_global(self):
+    def test_the_flag_is_per_crawl_not_global(self) -> None:
         first = self.make_scraper(429)
         with self.assertRaises(HTTPError):
             self.fetch(first, max_retries=0)
         self.assertTrue(first.rate_limited)
         self.assertFalse(self.make_scraper().rate_limited)
 
-    def test_a_429_teaches_the_host_gate_a_delay(self):
+    def test_a_429_teaches_the_host_gate_a_delay(self) -> None:
         # The gate the request went through: the next request to this host waits.
         scraper = self.make_scraper(429, 200)
         self.fetch(scraper, max_retries=1)

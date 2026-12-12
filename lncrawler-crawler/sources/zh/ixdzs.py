@@ -69,7 +69,7 @@ class IxdzsCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """Get novel title, author, cover etc"""
         self.novel_url = self.rectify_url(self.novel_url)
         logger.debug("Visiting %s", self.novel_url)

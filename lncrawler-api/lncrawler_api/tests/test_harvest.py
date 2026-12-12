@@ -6,7 +6,7 @@ from ..models import Job
 
 
 class HarvestServiceTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         from ..models import HarvestCandidate, HarvestConfig
         from ..services import harvest_service
 
@@ -23,7 +23,7 @@ class HarvestServiceTests(TestCase):
             source_name=source, novel_url=url, title=url.rsplit("/", 1)[-1]
         )
 
-    def test_enqueue_is_round_robin_one_per_source(self):
+    def test_enqueue_is_round_robin_one_per_source(self) -> None:
         self._candidate("srcA", "https://a.example/1")
         self._candidate("srcA", "https://a.example/2")
         self._candidate("srcB", "https://b.example/1")
@@ -41,7 +41,7 @@ class HarvestServiceTests(TestCase):
             self.HarvestCandidate.objects.filter(status="queued").count(), 2
         )
 
-    def test_enqueue_rotates_across_sources_not_one_source_backlog(self):
+    def test_enqueue_rotates_across_sources_not_one_source_backlog(self) -> None:
         self.config.max_concurrent = 1
         self.config.save()
 
@@ -65,7 +65,7 @@ class HarvestServiceTests(TestCase):
             1,
         )
 
-    def test_enqueue_respects_concurrency_and_disabled_flag(self):
+    def test_enqueue_respects_concurrency_and_disabled_flag(self) -> None:
         running = self._candidate("srcA", "https://a.example/run")
         self._candidate("srcB", "https://b.example/1")
         self._candidate("srcC", "https://c.example/1")
@@ -82,7 +82,7 @@ class HarvestServiceTests(TestCase):
         self.config.enabled = False
         self.assertEqual(self.harvest_service.enqueue_ready(self.config), 0)
 
-    def test_reconcile_marks_terminal_statuses(self):
+    def test_reconcile_marks_terminal_statuses(self) -> None:
         done = self._candidate("srcA", "https://a.example/1")
         failed = self._candidate("srcB", "https://b.example/1")
         done_job = Job.objects.create(
@@ -102,7 +102,7 @@ class HarvestServiceTests(TestCase):
         self.assertEqual(done.status, "done")
         self.assertEqual(failed.status, "failed")
 
-    def test_reconcile_marks_failed_when_import_did_not_run(self):
+    def test_reconcile_marks_failed_when_import_did_not_run(self) -> None:
         candidate = self._candidate("srcA", "https://a.example/1")
         job = Job.objects.create(
             status=Job.STATUS_DOWNLOAD_COMPLETED, job_type=Job.JOB_TYPE_DOWNLOAD
@@ -115,7 +115,7 @@ class HarvestServiceTests(TestCase):
 
 
 class HarvestCreateCandidatesTests(TestCase):
-    def test_long_url_is_stored_and_overlong_url_and_title_are_handled(self):
+    def test_long_url_is_stored_and_overlong_url_and_title_are_handled(self) -> None:
         from ..management.commands.harvest_browse import (
             MAX_TITLE_LEN,
             MAX_URL_LEN,

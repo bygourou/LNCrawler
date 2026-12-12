@@ -39,7 +39,7 @@ class MidnightRamblesCrawler(Crawler):
     base_url = ["https://midnightrambles.in/", "https://www.midnightrambles.in/"]
     language = "en"
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
     @property
@@ -73,7 +73,7 @@ class MidnightRamblesCrawler(Crawler):
             for d in rows
         ]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         slug = urlparse(self.novel_url).path.rstrip("/").split("/")[-1]
         data = self.get_json(
             f"{self.api}posts?slug={quote_plus(slug)}&_fields=id,title,categories,content.rendered"
@@ -130,7 +130,7 @@ class MidnightRamblesCrawler(Crawler):
                 out.append(t)
         return "\n".join(out)
 
-    def _chapters(self, soup):
+    def _chapters(self, soup) -> None:
         seen = set()
         for a in soup.find_all("a", href=True):
             u = urlparse(a["href"])

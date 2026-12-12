@@ -17,7 +17,7 @@ def _pretty_json(value):
     )
 
 
-def undo_and_report(modeladmin, request, items, undo, label, noun):
+def undo_and_report(modeladmin, request, items, undo, label, noun) -> None:
     """Run ``undo`` on each item, reporting every ``MergeError`` and how many were undone.
 
     A failure is shown as ``"<label(item)>: <error>"``; the summary counts the

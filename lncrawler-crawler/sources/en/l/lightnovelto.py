@@ -33,7 +33,7 @@ class LightNovelToCrawler(Crawler):
     base_url = ["https://lightnovel.to/"]
     language = "en"
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         # Empty ad-slot placeholder inside the chapter body.
         self.cleaner.bad_css.update({"div#frame"})
@@ -90,7 +90,7 @@ class LightNovelToCrawler(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         for script in soup.select('script[type="application/ld+json"]'):

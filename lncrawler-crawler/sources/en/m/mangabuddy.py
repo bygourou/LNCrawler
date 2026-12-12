@@ -59,7 +59,7 @@ class MangaBuddyCrawler(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         page = self.__next_data(soup)
         manga = page.get("initialManga") or {}

@@ -64,7 +64,7 @@ class TuuhCrawler(Crawler):
             )
         return results[:limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """Story metadata from Open Graph tags; the story is one chapter."""
         soup = self.get_soup(self.novel_url)
 

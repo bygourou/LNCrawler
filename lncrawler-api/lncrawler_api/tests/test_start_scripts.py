@@ -53,7 +53,7 @@ exit 0
 
 
 class StartScriptTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="startsh-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         bindir = self.tmp / "bin"
@@ -90,7 +90,7 @@ class StartScriptTests(SimpleTestCase):
     def _calls(self):
         return self.log.read_text().splitlines() if self.log.exists() else []
 
-    def test_a_failed_migration_stops_the_api_before_it_serves(self):
+    def test_a_failed_migration_stops_the_api_before_it_serves(self) -> None:
         result = self._run("start.sh", SHIM_MIGRATE_EXIT="1")
         self.assertNotEqual(result.returncode, 0)
         calls = " ".join(self._calls())
@@ -99,7 +99,7 @@ class StartScriptTests(SimpleTestCase):
         self.assertNotIn("collectstatic", calls)
         self.assertNotIn("runserver", calls)
 
-    def test_a_healthy_migration_is_applied_before_static_and_gunicorn(self):
+    def test_a_healthy_migration_is_applied_before_static_and_gunicorn(self) -> None:
         result = self._run("start.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self._calls()
@@ -112,14 +112,18 @@ class StartScriptTests(SimpleTestCase):
         self.assertLess(migrate, collect)
         self.assertLess(collect, gunicorn)
 
-    def test_the_crawler_waits_for_the_migrations_and_starts_nothing_before(self):
+    def test_the_crawler_waits_for_the_migrations_and_starts_nothing_before(
+        self,
+    ) -> None:
         result = self._run("start_crawler.sh", SHIM_MIGRATE_CHECK="fail-once")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self._calls()
         self.assertEqual(sum("migrate --check" in call for call in calls), 2)
         self.assertTrue(calls[-1].startswith("python crawler_supervisor.py"), calls)
 
-    def test_the_scheduler_waits_for_the_migrations_and_starts_nothing_before(self):
+    def test_the_scheduler_waits_for_the_migrations_and_starts_nothing_before(
+        self,
+    ) -> None:
         result = self._run("start_scheduler.sh", SHIM_MIGRATE_CHECK="fail-once")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self._calls()

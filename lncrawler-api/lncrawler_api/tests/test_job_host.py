@@ -13,7 +13,7 @@ from ..services.downloader_service import DownloaderService
 
 
 class DirectDownloadHostTests(TestCase):
-    def test_a_direct_download_names_its_host(self):
+    def test_a_direct_download_names_its_host(self) -> None:
         result = DownloaderService.start_direct_download(
             "https://www.NovelFull.com/novel/x"
         )
@@ -21,7 +21,7 @@ class DirectDownloadHostTests(TestCase):
         self.assertEqual(job.job_type, Job.JOB_TYPE_DOWNLOAD)
         self.assertEqual(job.host, "novelfull.com")
 
-    def test_a_search_job_turned_into_a_download_gains_the_host(self):
+    def test_a_search_job_turned_into_a_download_gains_the_host(self) -> None:
         # The same row changes job type (a search result the user chose), so the host must be
         # written on that path too, not only on creation.
         job = Job.objects.create(job_type=Job.JOB_TYPE_SEARCH, query="some query")
@@ -32,20 +32,20 @@ class DirectDownloadHostTests(TestCase):
         self.assertEqual(job.job_type, Job.JOB_TYPE_DOWNLOAD)
         self.assertEqual(job.host, "ranobes.example")
 
-    def test_a_url_without_a_host_leaves_it_null(self):
+    def test_a_url_without_a_host_leaves_it_null(self) -> None:
         # NULL means "fetches from no site" to the claim rule; an empty string would look like
         # a host of its own and never be claimed.
         result = DownloaderService.start_direct_download("not a url")
         self.assertIsNone(Job.objects.get(id=result["job_id"]).host)
 
-    def test_a_search_job_has_no_host(self):
+    def test_a_search_job_has_no_host(self) -> None:
         job = DownloaderService.start_search("some query")
         self.assertEqual(job.job_type, Job.JOB_TYPE_SEARCH)
         self.assertIsNone(job.host)
 
 
 class HarvestJobHostTests(TestCase):
-    def test_a_harvested_job_names_its_host(self):
+    def test_a_harvested_job_names_its_host(self) -> None:
         config = harvest_service.get_config()
         config.enabled = True
         config.max_concurrent = 2

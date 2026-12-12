@@ -80,7 +80,7 @@ class NovelPhoenixCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one(".novel-title") or soup.select_one("h1")

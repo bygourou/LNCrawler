@@ -95,7 +95,7 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     version = 2
     body_migrations = {2: "_migrate_v2"}
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         self._all = None
         self._series = None
@@ -191,7 +191,7 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         series = self._series_map()
         return [c for c in super()._categories() if c["slug"] in series]
 
-    def _page_for(self, cat: dict, pages: dict):
+    def _page_for(self, cat: dict, pages: dict) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
     def _catalog(self) -> list:
@@ -214,7 +214,7 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return series[c["slug"]]
         return None
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """The template matches a URL slug to the novel name, but an emoji category's slug is empty,
         so the category's posts are read directly: every post whose series is this novel's."""
         posts = self._posts()

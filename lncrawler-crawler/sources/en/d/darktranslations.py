@@ -176,7 +176,7 @@ _NOT_NAME_RE = re.compile(
 _MAX_SITEMAPS = 10
 
 
-def _is_name_list(value):
+def _is_name_list(value) -> bool:
     """True when a credit value is a short list of names (no sentence words)."""
     tokens = re.findall(r"[^\s,&()]+", value)
     if not tokens or len(tokens) > 8 or not all(t[0].isalpha() for t in tokens):
@@ -216,7 +216,7 @@ def _line_groups(el):
     """
     groups = [[]]
 
-    def walk(node):
+    def walk(node) -> None:
         for child in list(node.children):
             if getattr(child, "name", None) == "br":
                 groups[-1].append(child)
@@ -458,7 +458,7 @@ class DarkTranslationsCrawler(Crawler):
                 names.setdefault(int(m.group(1)), name)
         return names
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         slug = urlparse(self.novel_url).path.strip("/").split("/")[0]
 

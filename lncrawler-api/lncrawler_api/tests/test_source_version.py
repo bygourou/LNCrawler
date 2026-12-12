@@ -38,7 +38,7 @@ def _stub_crawler(Crawler, version, bodies, calls):
 
 
 class FetchChapterBodyTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.App, self.Crawler = _load()
         from lncrawl.core import downloader
 
@@ -82,7 +82,7 @@ class FetchChapterBodyTests(SimpleTestCase):
         path = Path(self.tmp) / "json" / f"{chapter_id:05}.json"
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def test_same_version_restores_without_download(self):
+    def test_same_version_restores_without_download(self) -> None:
         self._write(1, source_version=2)
         app = self._app(version=2)
 
@@ -93,7 +93,7 @@ class FetchChapterBodyTests(SimpleTestCase):
         self.assertIsNone(app.chapters[0].body)
         self.assertIn("old text", self._read(1)["body"])
 
-    def test_file_without_source_version_counts_as_version_one(self):
+    def test_file_without_source_version_counts_as_version_one(self) -> None:
         self._write(1)
         app = self._app(version=1)
 
@@ -103,7 +103,7 @@ class FetchChapterBodyTests(SimpleTestCase):
         self.assertTrue(app.chapters[0].success)
         self.assertEqual(self._read(1)["body"], "<h1>Chapter 1</h1>old text")
 
-    def test_bumped_version_refetches_chapter(self):
+    def test_bumped_version_refetches_chapter(self) -> None:
         self._write(1)  # source_version missing -> version 1
         app = self._app(version=2, bodies={1: "<p>new text</p>"})
 
@@ -116,7 +116,7 @@ class FetchChapterBodyTests(SimpleTestCase):
         self.assertEqual(data["source_version"], 2)
         self.assertTrue(data["success"])
 
-    def test_bumped_version_failed_fetch_keeps_old_body(self):
+    def test_bumped_version_failed_fetch_keeps_old_body(self) -> None:
         self._write(1, source_version=1)
         app = self._app(version=2, bodies={})
 
@@ -130,7 +130,7 @@ class FetchChapterBodyTests(SimpleTestCase):
         self.assertEqual(data["source_version"], 1)
         self.assertTrue(data["success"])
 
-    def test_failed_fetch_with_unreadable_file_does_not_abort(self):
+    def test_failed_fetch_with_unreadable_file_does_not_abort(self) -> None:
         self._write(1, source_version=1)
         self._write(2, source_version=1)
         first, second = self._read(1), self._read(2)
@@ -153,7 +153,7 @@ class FetchChapterBodyTests(SimpleTestCase):
 
 
 class InjectExistingChaptersTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.App, self.Crawler = _load()
         novel = bare_novel("my-novel")
         self.source = make_source(
@@ -180,7 +180,7 @@ class InjectExistingChaptersTests(TestCase):
         app.crawler = StubCrawler()
         return app
 
-    def test_same_version_injects_chapters(self):
+    def test_same_version_injects_chapters(self) -> None:
         app = self._app(version=2)
 
         source = DownloaderService._inject_existing_chapters(app, "http://my-novel/1")
@@ -189,7 +189,7 @@ class InjectExistingChaptersTests(TestCase):
         self.assertEqual([c["id"] for c in app.crawler.existing_chapters], [1])
         self.assertEqual(app.crawler.existing_meta["title"], "My Novel")
 
-    def test_bumped_version_injects_no_chapters_but_returns_source(self):
+    def test_bumped_version_injects_no_chapters_but_returns_source(self) -> None:
         app = self._app(version=3)
 
         source = DownloaderService._inject_existing_chapters(app, "http://my-novel/1")
@@ -200,7 +200,7 @@ class InjectExistingChaptersTests(TestCase):
 
 
 class FromMetaJsonSourceVersionTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-srcver-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         override = override_settings(LNCRAWL_OUTPUT_PATH=self.tmp)
@@ -225,17 +225,17 @@ class FromMetaJsonSourceVersionTests(TestCase):
             json.dump(record, handle)
         return path
 
-    def test_source_version_stored_from_meta(self):
+    def test_source_version_stored_from_meta(self) -> None:
         source = NovelFromSource.from_meta_json(self._write_meta(source_version=3))
         source.refresh_from_db()
         self.assertEqual(source.source_version, 3)
 
-    def test_source_version_defaults_to_one_when_absent(self):
+    def test_source_version_defaults_to_one_when_absent(self) -> None:
         source = NovelFromSource.from_meta_json(self._write_meta())
         source.refresh_from_db()
         self.assertEqual(source.source_version, 1)
 
-    def test_import_without_a_chapter_list_still_refreshes_the_stats(self):
+    def test_import_without_a_chapter_list_still_refreshes_the_stats(self) -> None:
         path = self._write_meta(chapters=[])
         source = NovelFromSource.from_meta_json(path)
         # A chapter written outside the importer leaves the stored count stale.
@@ -258,7 +258,7 @@ class FromMetaJsonSourceVersionTests(TestCase):
         self.assertEqual(source.chapters_count, 1)
         self.assertEqual(source.available_chapters_count, 1)
 
-    def test_reimport_refreshes_the_stored_chapter_stats(self):
+    def test_reimport_refreshes_the_stored_chapter_stats(self) -> None:
         # Chapter 2 has no content: every chapter is counted, only the readable ones are available.
         # A stated word_count is the record's word for a complete body (has_content);
         # the middle chapter states none and names no body, so it has no content.

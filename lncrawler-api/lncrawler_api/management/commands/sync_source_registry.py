@@ -19,7 +19,7 @@ class Command(BaseCommand):
         "clear it once the crawler is enabled again. Idempotent."
     )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         registry = load_registry()
         if registry is None:
             self.stdout.write(

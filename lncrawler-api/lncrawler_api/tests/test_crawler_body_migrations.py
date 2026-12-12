@@ -17,6 +17,7 @@ from lncrawl.core.crawler import Crawler
 from lncrawl.core.sources import _apply_module, _import_module_from_path
 from lncrawl.models.chapter import Chapter
 from lncrawl.utils.words import count_words
+from typing import Never
 
 URL = "http://migrate.invalid/novel/chapter-1"
 
@@ -48,7 +49,7 @@ class _GiveUpCrawler(Crawler):
     version = 2
     body_migrations = {2: "_to_v2"}
 
-    def _to_v2(self, body, chapter):
+    def _to_v2(self, body, chapter) -> None:
         return None
 
 
@@ -66,7 +67,7 @@ class _RaisingCrawler(Crawler):
     version = 2
     body_migrations = {2: "_boom"}
 
-    def _boom(self, body, chapter):
+    def _boom(self, body, chapter) -> Never:
         raise ValueError("cannot migrate")
 
 
@@ -75,7 +76,7 @@ class _SpacerOnlyCrawler(Crawler):
     version = 2
     body_migrations = {2: "_spacer"}
 
-    def _spacer(self, body, chapter):
+    def _spacer(self, body, chapter) -> str:
         return "<p> </p>"
 
 
@@ -84,7 +85,7 @@ class _EmptyStringCrawler(Crawler):
     version = 2
     body_migrations = {2: "_empty"}
 
-    def _empty(self, body, chapter):
+    def _empty(self, body, chapter) -> str:
         return ""
 
 
@@ -101,25 +102,25 @@ class _ImageMutatingCrawler(Crawler):
 
 
 class MigrateBodyTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.crawler = _ChainCrawler()
 
-    def test_chained_steps_apply_in_order(self):
+    def test_chained_steps_apply_in_order(self) -> None:
         self.assertEqual(self.crawler.migrate_body("base", {}, 1), "base-2-3")
 
-    def test_chain_starts_after_from_version(self):
+    def test_chain_starts_after_from_version(self) -> None:
         self.assertEqual(self.crawler.migrate_body("base", {}, 2), "base-3")
 
-    def test_missing_step_is_breaking_and_returns_none(self):
+    def test_missing_step_is_breaking_and_returns_none(self) -> None:
         crawler = _BreakingCrawler()
         self.assertIsNone(crawler.migrate_body("base", {}, 1))
         self.assertEqual(crawler.migrate_body("base", {}, 2), "base-3")
 
-    def test_step_returning_none_returns_none(self):
+    def test_step_returning_none_returns_none(self) -> None:
         crawler = _GiveUpCrawler()
         self.assertIsNone(crawler.migrate_body("base", {}, 1))
 
-    def test_from_version_at_or_above_current_returns_none(self):
+    def test_from_version_at_or_above_current_returns_none(self) -> None:
         self.assertIsNone(self.crawler.migrate_body("base", {}, 3))
         self.assertIsNone(self.crawler.migrate_body("base", {}, 4))
 
@@ -130,26 +131,26 @@ class DropMatchingTests(SimpleTestCase):
         "village had the heart to change it for another twenty years."
     )
 
-    def test_long_paragraph_quoting_the_pattern_is_kept(self):
+    def test_long_paragraph_quoting_the_pattern_is_kept(self) -> None:
         body = f"<p>{self.LONG}</p>"
         self.assertEqual(drop_matching(body, "WATERMARK", max_length=60), body)
 
-    def test_long_paragraph_is_dropped_without_max_length(self):
+    def test_long_paragraph_is_dropped_without_max_length(self) -> None:
         body = f"<p>{self.LONG}</p><p>keep</p>"
         self.assertEqual(drop_matching(body, "WATERMARK"), "<p>keep</p>")
 
-    def test_short_matching_paragraph_is_dropped(self):
+    def test_short_matching_paragraph_is_dropped(self) -> None:
         body = "<p>WATERMARK short</p><p>keep</p>"
         self.assertEqual(drop_matching(body, "WATERMARK", max_length=60), "<p>keep</p>")
 
-    def test_img_only_and_hr_blocks_are_kept(self):
+    def test_img_only_and_hr_blocks_are_kept(self) -> None:
         body = '<p>WATERMARK</p><img src="cover.jpg"/><hr/><p>keep</p>'
         self.assertEqual(
             drop_matching(body, "WATERMARK", max_length=60),
             '<img src="cover.jpg"/><hr/><p>keep</p>',
         )
 
-    def test_returns_input_string_when_nothing_matches(self):
+    def test_returns_input_string_when_nothing_matches(self) -> None:
         for body in (
             "<p>A & B</p>",
             "<p>A & B</p><p>keep</p>",
@@ -161,25 +162,25 @@ class DropMatchingTests(SimpleTestCase):
 
 
 class SubTextTests(SimpleTestCase):
-    def test_only_text_is_replaced_and_attributes_are_kept(self):
+    def test_only_text_is_replaced_and_attributes_are_kept(self) -> None:
         body = '<p class="foo.com">Visit foo.com now</p><p><a href="https://foo.com/x">link</a> ok</p>'
         self.assertEqual(
             sub_text(body, r"foo\.com", ""),
             '<p class="foo.com">Visit  now</p><p><a href="https://foo.com/x">link</a> ok</p>',
         )
 
-    def test_block_left_without_text_is_dropped(self):
+    def test_block_left_without_text_is_dropped(self) -> None:
         self.assertEqual(
             sub_text("<p>foo.com</p><p>keep</p>", r"foo\.com", ""), "<p>keep</p>"
         )
 
-    def test_empty_block_is_kept_when_drop_empty_is_off(self):
+    def test_empty_block_is_kept_when_drop_empty_is_off(self) -> None:
         self.assertEqual(
             sub_text("<p>foo.com</p><p>keep</p>", r"foo\.com", "", drop_empty=False),
             "<p></p><p>keep</p>",
         )
 
-    def test_returns_input_string_when_nothing_matches(self):
+    def test_returns_input_string_when_nothing_matches(self) -> None:
         for body in (
             "<p>A & B</p>",
             "<p>A & B</p><p>keep</p>",
@@ -188,22 +189,22 @@ class SubTextTests(SimpleTestCase):
             with self.subTest(body=body):
                 self.assertEqual(sub_text(body, r"foo\.com", ""), body)
 
-    def test_void_tags_and_image_blocks_are_kept(self):
+    def test_void_tags_and_image_blocks_are_kept(self) -> None:
         # No text node matches, so the body comes back untouched (attributes included).
         body = '<hr/><br/><img src="https://foo.com/a.jpg" alt="foo.com"/><p><img src="b.jpg"/></p>'
         self.assertEqual(sub_text(body, r"foo\.com", ""), body)
 
-    def test_pre_existing_empty_spacer_and_rule_are_kept(self):
+    def test_pre_existing_empty_spacer_and_rule_are_kept(self) -> None:
         body = "<p> </p><hr/><p>foo.com</p><p>keep</p>"
         self.assertEqual(sub_text(body, r"foo\.com", ""), "<p> </p><hr/><p>keep</p>")
 
-    def test_block_emptied_by_the_substitution_is_dropped_next_to_spacer(self):
+    def test_block_emptied_by_the_substitution_is_dropped_next_to_spacer(self) -> None:
         body = "<p> </p><hr/><p>foo.com</p><!-- foo.com --><p>keep</p>"
         self.assertEqual(
             sub_text(body, r"foo\.com", ""), "<p> </p><hr/><!-- foo.com --><p>keep</p>"
         )
 
-    def test_comment_is_left_untouched(self):
+    def test_comment_is_left_untouched(self) -> None:
         body = "<p>Read <!-- foo.com --></p>"
         self.assertEqual(sub_text(body, r"foo\.com", ""), body)
         self.assertEqual(
@@ -213,7 +214,7 @@ class SubTextTests(SimpleTestCase):
 
 
 class MigrateChapterTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.output_path = self._tmp.name
@@ -240,7 +241,7 @@ class MigrateChapterTests(SimpleTestCase):
     def _chapter(self):
         return Chapter(id=1, url=URL, title="T", volume=1)
 
-    def test_migration_rewrites_the_stored_chapter(self):
+    def test_migration_rewrites_the_stored_chapter(self) -> None:
         old = self._write_old(
             '<h1>T</h1><img class="volume-cover" src="images/x.jpg" alt="x.jpg"/>'
             "<p>T</p><p>keep</p><p>WATERMARK</p>"
@@ -265,23 +266,23 @@ class MigrateChapterTests(SimpleTestCase):
         self.assertNotIn("WATERMARK", data["body"])
         self.assertNotIn("<p>T</p>", data["body"])
 
-    def test_returns_false_and_writes_nothing_when_migration_gives_up(self):
+    def test_returns_false_and_writes_nothing_when_migration_gives_up(self) -> None:
         self._assert_refused(_GiveUpCrawler())
 
-    def test_returns_false_and_writes_nothing_when_migration_raises(self):
+    def test_returns_false_and_writes_nothing_when_migration_raises(self) -> None:
         self._assert_refused(_RaisingCrawler())
 
     def test_returns_false_and_leaves_file_identical_when_migration_leaves_a_spacer(
         self,
-    ):
+    ) -> None:
         self._assert_refused(_SpacerOnlyCrawler())
 
     def test_returns_false_and_leaves_file_identical_when_migration_returns_empty_string(
         self,
-    ):
+    ) -> None:
         self._assert_refused(_EmptyStringCrawler())
 
-    def test_migration_cannot_change_the_stored_images_map(self):
+    def test_migration_cannot_change_the_stored_images_map(self) -> None:
         images = {"images/x.jpg": "/abs/x.jpg"}
         old = self._write_old("<p>keep</p>", images=images)
         chapter = self._chapter()
@@ -298,7 +299,7 @@ class MigrateChapterTests(SimpleTestCase):
         self.assertEqual(data["images"], images)
         self.assertEqual(data["source_version"], 2)
 
-    def _assert_refused(self, crawler):
+    def _assert_refused(self, crawler) -> None:
         body = "<h1>T</h1><p>T</p><p>keep</p>"
         old = self._write_old(body)
         before = self.file_name.read_bytes()
@@ -317,7 +318,7 @@ class MigrateChapterTests(SimpleTestCase):
 
 
 class SourceMigrationMapTests(SimpleTestCase):
-    def test_every_source_maps_valid_body_migrations(self):
+    def test_every_source_maps_valid_body_migrations(self) -> None:
         paths = sorted(
             os.path.join(folder, name)
             for folder, _, names in os.walk(SOURCES_DIR)

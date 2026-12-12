@@ -59,7 +59,7 @@ class SyosetuAdultCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         self.novel_edition = "Web Novel"
         soup = self.get_soup(self.novel_url)
 
@@ -140,7 +140,7 @@ class SyosetuAdultCrawler(Crawler):
             for chapter in self.chapters:
                 chapter["volume"] = 1
 
-    def _parse_infotop(self):
+    def _parse_infotop(self) -> None:
         match = re.search(r"/(n[a-z0-9]+)/?$", self.novel_url.rstrip("/"))
         if not match:
             return

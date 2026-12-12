@@ -29,7 +29,7 @@ INDEXES = {
 
 
 class PreWindowIndexTests(TestCase):
-    def test_the_four_indexes_exist_and_are_valid(self):
+    def test_the_four_indexes_exist_and_are_valid(self) -> None:
         with connection.cursor() as cur:
             cur.execute(
                 "SELECT c.relname, i.indisvalid, i.indisunique, pg_get_indexdef(i.indexrelid) "
@@ -48,7 +48,7 @@ class PreWindowIndexTests(TestCase):
                 self.assertEqual(is_unique, unique, name)
                 self.assertIn(fragment, definition, name)
 
-    def test_the_chapter_position_index_backs_the_window_constraint(self):
+    def test_the_chapter_position_index_backs_the_window_constraint(self) -> None:
         # The window attaches the concurrent index as the deferrable chapter_pos_uniq; the
         # shape must stay the covering one (the constraint inherits the INCLUDE column).
         with connection.cursor() as cur:
@@ -57,7 +57,7 @@ class PreWindowIndexTests(TestCase):
         self.assertIn("INCLUDE (has_content)", definition)
         self.assertNotIn("WHERE", definition)
 
-    def test_the_key_indexes_allow_null_rows(self):
+    def test_the_key_indexes_allow_null_rows(self) -> None:
         # Un-upgraded rows carry a NULL key: the partial index and Postgres's NULL semantics
         # both leave them alone, so the migration does not lock anything out.
         source = make_source(bare_novel("prewindow-null"))
@@ -84,7 +84,7 @@ class PreWindowIndexTests(TestCase):
 
 
 class ChapterKeyUniquenessTests(TestCase):
-    def test_a_source_cannot_hold_two_chapters_with_the_same_key(self):
+    def test_a_source_cannot_hold_two_chapters_with_the_same_key(self) -> None:
         source = make_source(bare_novel("prewindow-keys"))
         Chapter.objects.create(
             novel_from_source=source,
@@ -102,7 +102,7 @@ class ChapterKeyUniquenessTests(TestCase):
                 key="chapter-1",
             )
 
-    def test_two_sources_may_use_the_same_key(self):
+    def test_two_sources_may_use_the_same_key(self) -> None:
         novel = bare_novel("prewindow-two-sources")
         first = make_source(novel)
         second = make_source(novel)
@@ -118,7 +118,7 @@ class ChapterKeyUniquenessTests(TestCase):
 
 
 class ExternalSourceKeyUniquenessTests(TestCase):
-    def test_two_sites_cannot_share_a_key(self):
+    def test_two_sites_cannot_share_a_key(self) -> None:
         ExternalSource.objects.create(source_name="prewindow-site-a", key="example.com")
         with self.assertRaises(IntegrityError), transaction.atomic():
             ExternalSource.objects.create(
@@ -127,7 +127,7 @@ class ExternalSourceKeyUniquenessTests(TestCase):
 
 
 class JobHostTests(TestCase):
-    def test_a_job_may_name_no_host(self):
+    def test_a_job_may_name_no_host(self) -> None:
         # The v2 job paths create rows without a host (every pre-existing job has none): what
         # this proves is that the column is nullable, i.e. that inserting one does not raise.
         # `Job.host` being written on the download paths is `tests/test_job_host.py`'s job.

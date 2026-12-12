@@ -9,7 +9,7 @@ from .helpers import MergeTestCase, make_novel
 
 
 class SourceGalleryTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = make_novel("Gallery", "gallery")
         self.source = self.make_source(
@@ -30,7 +30,7 @@ class SourceGalleryTests(MergeTestCase):
         for name in ["a.jpg", "b.jpg", "c.jpg"]:
             self.write_file(os.path.join("gallery", "site", "images", name))
 
-    def write_file(self, relative):
+    def write_file(self, relative) -> None:
         path = os.path.join(self.tmp, relative)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as handle:
@@ -43,7 +43,7 @@ class SourceGalleryTests(MergeTestCase):
         )
         return self.client.get(url, params)
 
-    def test_lists_chapter_images_in_chapter_order(self):
+    def test_lists_chapter_images_in_chapter_order(self) -> None:
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 3)
@@ -55,7 +55,7 @@ class SourceGalleryTests(MergeTestCase):
             response.data["images"][0]["chapter_display_title"], "Chapter 1"
         )
 
-    def test_overview_picture_is_listed_first(self):
+    def test_overview_picture_is_listed_first(self) -> None:
         self.source.overview_picture_file = "overview.png"
         self.source.save(update_fields=["overview_picture_file"])
         self.write_file("gallery/site/overview.png")
@@ -64,14 +64,14 @@ class SourceGalleryTests(MergeTestCase):
         self.assertEqual(response.data["count"], 4)
         self.assertEqual(response.data["images"][0]["image_name"], "overview.png")
 
-    def test_overview_path_without_a_file_is_not_counted(self):
+    def test_overview_path_without_a_file_is_not_counted(self) -> None:
         self.source.overview_picture_file = "missing.png"
         self.source.save(update_fields=["overview_picture_file"])
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 3)
 
-    def test_second_page_with_small_page_size(self):
+    def test_second_page_with_small_page_size(self) -> None:
         response = self.get_gallery(page=2, page_size=2)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["total_pages"], 2)
@@ -80,12 +80,12 @@ class SourceGalleryTests(MergeTestCase):
             [image["image_name"] for image in response.data["images"]], ["c.jpg"]
         )
 
-    def test_non_numeric_page_is_the_first_page(self):
+    def test_non_numeric_page_is_the_first_page(self) -> None:
         response = self.get_gallery(page="abc")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["current_page"], 1)
 
-    def test_source_without_a_source_path_does_not_500(self):
+    def test_source_without_a_source_path_does_not_500(self) -> None:
         NovelFromSource.objects.filter(pk=self.source.pk).update(source_folder=None)
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)

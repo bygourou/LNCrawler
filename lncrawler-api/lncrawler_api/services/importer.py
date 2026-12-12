@@ -124,7 +124,7 @@ class ImportSkipped(RuntimeError):
     back transaction because the write happens after it unwinds.
     """
 
-    def __init__(self, reason, external_source_pk=None):
+    def __init__(self, reason, external_source_pk=None) -> None:
         super().__init__(f"import skipped by the anomaly guard: {reason}")
         self.reason = reason
         self.external_source_pk = external_source_pk
@@ -245,7 +245,7 @@ def _existing_chapters(novel_from_source):
     return list(Chapter.objects.filter(novel_from_source=novel_from_source))
 
 
-def _fence_job(job):
+def _fence_job(job) -> None:
     """Abort the import when the job is no longer the attempt that started it.
 
     The ``Job`` row stays locked for the rest of the transaction, so the supervisor's requeue
@@ -315,7 +315,7 @@ def _incoming(record):
     return items
 
 
-def _decided_has_content(chapter):
+def _decided_has_content(chapter) -> bool | None:
     """``has_content`` when the record decides it, else None (the fingerprint eligibility rule).
 
     The crawler sets ``word_count``/``fingerprint`` only for a complete body, so either
@@ -358,7 +358,7 @@ def _refused(name):
     return _KEEP
 
 
-def _resolve_has_content(incoming, bodies):
+def _resolve_has_content(incoming, bodies) -> None:
     """Settle the entries the record does not decide, from the bodies a read returned.
 
     ``bodies`` is ``None`` when the source could not be read at all (busy or unreadable): that
@@ -410,7 +410,7 @@ def _read_bodies(source_dir, incoming):
 # ---------------------------------------------------------------------------------------
 
 
-def _check_anomaly(existing_rows, incoming, record, target):
+def _check_anomaly(existing_rows, incoming, record, target) -> None:
     """Raise ``ImportSkipped`` when this crawl's table of contents looks wrong.
 
     Three rules, no per-source threshold: the table of contents drops to 0; a source of 20+
@@ -477,7 +477,7 @@ def _check_anomaly(existing_rows, incoming, record, target):
         )
 
 
-def _record_anomaly(external_source_pk):
+def _record_anomaly(external_source_pk) -> None:
     """Record the guard's decision on the site's health counters.
 
     Written after the import's transaction unwound, so it survives the rollback that keeps the
@@ -759,7 +759,7 @@ def _write_source(target, record, incoming):
     return novel_from_source, count_before, cover_after != cover_before
 
 
-def _write_people(novel_from_source, record):
+def _write_people(novel_from_source, record) -> None:
     """Authors, editors, translators and tags (the record's ``groups[]`` are the translators)."""
     novel_meta = record.novel
     try:
@@ -791,7 +791,7 @@ def _write_people(novel_from_source, record):
     sources_models.refresh_novel_adult([novel_from_source.novel_id])
 
 
-def _set_names(manager, model, names):
+def _set_names(manager, model, names) -> None:
     """Replace a name-only M2M with ``names``, writing nothing when the set is unchanged."""
     names = [name for name in names if name]
     current = sorted(manager.values_list("name", flat=True))
@@ -803,7 +803,7 @@ def _set_names(manager, model, names):
         manager.add(obj)
 
 
-def _write_titles(novel_from_source, record):
+def _write_titles(novel_from_source, record) -> None:
     """The alternative titles (a plain list in the record, one row per name)."""
     manager = novel_from_source.alternative_titles
     names = [truncate(name) for name in record.novel.alternative_titles if name]
@@ -816,7 +816,7 @@ def _write_titles(novel_from_source, record):
         manager.add(title)
 
 
-def _write_volumes(novel_from_source, record, incoming):
+def _write_volumes(novel_from_source, record, incoming) -> None:
     """The volumes the record states, and the ones it no longer lists.
 
     ``start_chapter``/``final_chapter``/``chapter_count`` have no record field (like the
@@ -872,7 +872,7 @@ def _volume_spans(incoming):
 # ---------------------------------------------------------------------------------------
 
 
-def _write_chapters(novel_from_source, incoming, existing_rows):
+def _write_chapters(novel_from_source, incoming, existing_rows) -> None:
     """Match, renumber, repoint and delete the source's chapters."""
     pairs, key_of, stale = _match_rows(incoming, existing_rows, novel_from_source)
     matched_pks = {row.pk for row in pairs.values()}
@@ -1039,7 +1039,7 @@ def _match(incoming, rows, key_of, novel_from_source):
     return pairs
 
 
-def _take(candidates, rows, pairs, used):
+def _take(candidates, rows, pairs, used) -> None:
     """Match the 1:1 pairs of ``{index: {row pks}}`` into ``pairs``."""
     reverse = defaultdict(set)
     for index, pks in candidates.items():
@@ -1186,7 +1186,7 @@ def _desired_word_count(row, item):
     return None if moved else row.word_count
 
 
-def _update_matched(pairs, incoming):
+def _update_matched(pairs, incoming) -> None:
     """Update only the matched rows that changed, one statement per set of changed fields."""
     groups = defaultdict(list)
     for index, row in pairs.items():
@@ -1200,7 +1200,7 @@ def _update_matched(pairs, incoming):
         bulk_update_chunked([row for row, _ in entries], list(names))
 
 
-def _repoint_stale(stale, incoming, written):
+def _repoint_stale(stale, incoming, written) -> None:
     """Move a stale row's user data to the chapter that took its position, then drop it.
 
     ``Comment.chapter`` is CASCADE and ``ReadingHistory.current_chapter`` SET_NULL, so deleting
@@ -1218,7 +1218,7 @@ def _repoint_stale(stale, incoming, written):
     Chapter.objects.filter(pk__in=[row.pk for row in stale]).delete()
 
 
-def _repoint_user_data(old, new):
+def _repoint_user_data(old, new) -> None:
     """Move the user data of ``old`` onto ``new`` (the two relations that cascade or nullify)."""
     from ..models import Comment, ReadingHistory
 
@@ -1226,7 +1226,7 @@ def _repoint_user_data(old, new):
     ReadingHistory.objects.filter(current_chapter=old).update(current_chapter=new)
 
 
-def _prune_orphans(orphans, key_of):
+def _prune_orphans(orphans, key_of) -> None:
     """Delete the orphans with no user data, keep the rest at their old position above N.
 
     The kept rows get their key filled from their URL but nothing else.
@@ -1273,7 +1273,7 @@ def _protected_by_user_data(pks):
     return protected
 
 
-def _write_fingerprints(novel_from_source, incoming, written):
+def _write_fingerprints(novel_from_source, incoming, written) -> None:
     """Insert, update or delete ``ChapterFingerprint`` rows.
 
     The trigger is the record's fingerprint against the stored one: a new chapter gets a row, a

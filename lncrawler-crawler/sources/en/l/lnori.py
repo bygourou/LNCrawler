@@ -72,7 +72,7 @@ class LnoriCrawler(Crawler):
             results.append(SearchResult(title=title, url=self.absolute_url(a["href"])))
         return results[offset : offset + limit]
 
-    def _add_chapters(self, book_url, data, soup, volume=None):
+    def _add_chapters(self, book_url, data, soup, volume=None) -> None:
         for part in data.get("hasPart") or []:
             fragment = (part.get("url") or "").lstrip("#")
             if not fragment:
@@ -89,7 +89,7 @@ class LnoriCrawler(Crawler):
                 chapter["volume"] = volume
             self.chapters.append(chapter)
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         data = self._ld_json(soup)
 

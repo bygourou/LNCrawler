@@ -31,11 +31,11 @@ class OverviewGenerator:
     CHAPTER_COUNT_FONT_SIZE = 32
     SOURCE_INFO_FONT_SIZE = 24
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._initialize_font_paths()
         self.loaded_font_objects = {}
 
-    def _initialize_font_paths(self):
+    def _initialize_font_paths(self) -> None:
         font_base_dir = Path(str(settings.STATIC_ROOT)) / self.FONT_DIR_NAME
         self.font_file_paths = {
             "default": font_base_dir / self.DEFAULT_FONT_FILE,
@@ -111,7 +111,7 @@ class OverviewGenerator:
             )
             return pillow_font
 
-    def generate_overview(self, source):
+    def generate_overview(self, source) -> bool | None:
         try:
             # The source folder must exist: a stale path fails the save below, it does not recreate the folder.
             output_dir = Path(settings.LNCRAWL_OUTPUT_PATH) / source.source_path
@@ -238,7 +238,7 @@ class OverviewGenerator:
 
     def add_text_content(
         self, draw: ImageDraw.Draw, source, width: int, height: int, has_cover: bool
-    ):
+    ) -> None:
         if has_cover:
             left_margin = 50
             text_width = width // 2
@@ -350,7 +350,7 @@ class OverviewGenerator:
             font=source_info_font,
         )
 
-    def add_cover_element(self, img: Image.Image, cover_img: Image.Image):
+    def add_cover_element(self, img: Image.Image, cover_img: Image.Image) -> None:
         img_width, img_height = img.size
 
         cover_height = int(img_height * 0.7)
@@ -387,7 +387,7 @@ class OverviewGenerator:
         img.paste(border, (x - 3, y - 3), border)
         img.paste(cover_resized, (x, y))
 
-    def draw_rounded_rectangle(self, draw, xy, radius, color):
+    def draw_rounded_rectangle(self, draw, xy, radius, color) -> None:
         upper_left_point = xy[0], xy[1]
         bottom_right_point = xy[2], xy[3]
 
@@ -448,7 +448,7 @@ class OverviewGenerator:
             fill=color,
         )
 
-    def text_has_cjk(self, text):
+    def text_has_cjk(self, text) -> bool:
         if not text:
             return False
         for char in text:

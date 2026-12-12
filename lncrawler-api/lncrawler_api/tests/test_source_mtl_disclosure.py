@@ -43,7 +43,7 @@ def load_source(relative):
 
 
 class MergedDisclosureTests(SimpleTestCase):
-    def test_the_three_copies_are_the_shared_regex(self):
+    def test_the_three_copies_are_the_shared_regex(self) -> None:
         for relative in ("en/d/drunkentls.py", "en/w/woctranslations.py"):
             with self.subTest(source=relative):
                 module = load_source(relative)
@@ -52,7 +52,7 @@ class MergedDisclosureTests(SimpleTestCase):
                 self.assertIsNot(module._MTL_DISCLOSURE_RE, FLAG_DISCLOSURE_RE)
         self.assertIs(wpcom_html._MTL_DISCLOSURE_RE, DISCLOSURE_RE)
 
-    def test_the_narrow_regex_is_the_widest_old_copy(self):
+    def test_the_narrow_regex_is_the_widest_old_copy(self) -> None:
         # The wpcom_html copy is the widest; it knew "will be", the drunkentls copy did not.
         for text in (
             "This will be an MTL after chapter 100.",
@@ -62,7 +62,7 @@ class MergedDisclosureTests(SimpleTestCase):
             with self.subTest(text=text):
                 self.assertTrue(DISCLOSURE_RE.search(text))
 
-    def test_the_flag_set_widens_it_where_the_old_copies_differed(self):
+    def test_the_flag_set_widens_it_where_the_old_copies_differed(self) -> None:
         # The bare acronym and the other catalogue languages are evidence too,
         # and they never reach a source's own verdict.
         for text in (
@@ -74,13 +74,13 @@ class MergedDisclosureTests(SimpleTestCase):
                 self.assertIsNone(DISCLOSURE_RE.search(text))
                 self.assertIsNotNone(FLAG_DISCLOSURE_RE.search(text))
 
-    def test_the_guards_of_the_old_copies_survive(self):
+    def test_the_guards_of_the_old_copies_survive(self) -> None:
         for text in ("Better than MTL.", "No MTL here.", "This is not an MTL."):
             with self.subTest(text=text):
                 self.assertFalse(DISCLOSURE_RE.search(text))
                 self.assertFalse(FLAG_DISCLOSURE_RE.search(text))
 
-    def test_the_drunkentls_capture(self):
+    def test_the_drunkentls_capture(self) -> None:
         payload = json.loads(
             (DATA / "drunkentls_disclosure.json").read_text(encoding="utf-8")
         )
@@ -118,18 +118,18 @@ class TruyenyyCreditTests(SimpleTestCase):
     """The converter rule is the site's credit line, not the word in prose."""
 
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         super().setUpClass()
         cls.module = load_source("vi/t/truyenyy.py")
 
-    def test_a_credit_line_is_a_disclosure(self):
+    def test_a_credit_line_is_a_disclosure(self) -> None:
         block = "Tác giả: Ai Đó\nThể loại: Tiên Hiệp\nConvert: Một Người\nVăn án\nTruyện kể về..."
         for line in ("Convert: Bob", "Converter: Bob", "CV: Bob", "  convert : Bob"):
             with self.subTest(line=line):
                 self.assertIsNotNone(self.module._CONVERT_CREDIT_RE.search(line))
         self.assertIsNotNone(self.module._CONVERT_CREDIT_RE.search(block))
 
-    def test_ordinary_prose_is_not_a_disclosure(self):
+    def test_ordinary_prose_is_not_a_disclosure(self) -> None:
         for text in (
             "Nửa sau là convert, mong bạn thông cảm.",  # the note the old rule also caught
             "The converter did a good job on this chapter.",

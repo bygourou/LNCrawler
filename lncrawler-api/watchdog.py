@@ -34,7 +34,7 @@ CHECK_EVERY_SECONDS = 5
 HOOK_TIMEOUT_SECONDS = 10
 
 
-def die(message):
+def die(message) -> None:
     """Write one line to stderr and leave without unwinding; a test seam."""
     try:
         os.write(2, message.encode("utf-8", "replace"))
@@ -52,7 +52,7 @@ class Watchdog:
         on_fire=None,
         clock=time.monotonic,
         hook_timeout=HOOK_TIMEOUT_SECONDS,
-    ):
+    ) -> None:
         self.name = name
         # Called in a thread of its own before the exit, with the expired (key, description)
         # pairs: the scheduler's chance to release the task lock its worker cannot release.
@@ -64,12 +64,12 @@ class Watchdog:
         self._deadlines = {}  # key -> (deadline, description)
         self._thread = None
 
-    def watch(self, key, seconds, description=""):
+    def watch(self, key, seconds, description="") -> None:
         """Require ``key`` to be refreshed within ``seconds`` (re-arms it from now)."""
         with self._lock:
             self._deadlines[key] = (self.clock() + seconds, description or key)
 
-    def release(self, key):
+    def release(self, key) -> None:
         """Stop watching ``key`` (a task that finished is not hung)."""
         with self._lock:
             self._deadlines.pop(key, None)
@@ -91,7 +91,7 @@ class Watchdog:
             self._fire(late)
         return late
 
-    def _fire(self, late):
+    def _fire(self, late) -> None:
         # The snapshot is up to CHECK_EVERY_SECONDS old: a task that finished (or a loop
         # that ticked again) in that window must not cost a restart.
         late = self.expired()
@@ -109,7 +109,7 @@ class Watchdog:
             # leave the process unwatched: this is the last statement that runs.
             die(message)
 
-    def _call_hook(self, late):
+    def _call_hook(self, late) -> None:
         """Run the hook in its own thread, bounded in time.
 
         A hook stuck on a dead database must not keep the process alive: the point of the
@@ -124,14 +124,14 @@ class Watchdog:
         worker.start()
         worker.join(self.hook_timeout)
 
-    def _hook(self, late):
+    def _hook(self, late) -> None:
         try:
             self.on_fire(late)
         except Exception:
             # The exit must happen even when the cleanup fails.
             pass
 
-    def _run(self, every):
+    def _run(self, every) -> None:
         while not self.stopped.wait(every):
             self.check()
 
@@ -146,7 +146,7 @@ class Watchdog:
         self._thread.start()
         return self
 
-    def stop(self, timeout=5):
+    def stop(self, timeout=5) -> None:
         """Stop checking (a restart of the process starts a fresh watchdog)."""
         self.stopped.set()
         thread, self._thread = self._thread, None

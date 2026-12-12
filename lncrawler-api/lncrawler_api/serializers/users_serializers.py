@@ -234,7 +234,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     def _viewer(self):
         return getattr(self.context.get("request"), "user", None)
 
-    def get_friendship_status(self, obj):
+    def get_friendship_status(self, obj) -> str:
         viewer = self._viewer()
         if (
             viewer is not None

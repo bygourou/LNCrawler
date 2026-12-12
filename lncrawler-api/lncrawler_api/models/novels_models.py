@@ -73,14 +73,14 @@ class Novel(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.canonical_source.title if self.canonical_source_id else self.slug
 
     @property
     def sources_count(self):
         return self.sources.count()
 
-    def increment_comment_count(self):
+    def increment_comment_count(self) -> None:
         """
         Increment the comment count for the novel
         """
@@ -110,7 +110,7 @@ class NovelAlias(models.Model):
         verbose_name_plural = "Novel aliases"
         ordering = ["slug"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.slug} -> {self.novel.slug}"
 
 
@@ -122,7 +122,7 @@ class Person(models.Model):
     class Meta:
         abstract = True
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
 
@@ -156,7 +156,7 @@ class Author(Person):
             ),
         ]
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         self.normalized = normalize_author(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -255,10 +255,10 @@ class Tag(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         self.normalized = normalize_tag(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -319,10 +319,10 @@ class TagAlias(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.name} -> {self.tag.name}"
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         self.normalized = normalize_tag(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -349,10 +349,10 @@ class AuthorAlias(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.name} -> {self.author.name}"
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         self.normalized = normalize_author(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -383,7 +383,7 @@ class AlternativeTitle(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
 
@@ -428,7 +428,7 @@ class NovelRating(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         who = self.user.username if self.user_id else self.ip_address
         return f"Rating {self.rating} for {self.novel} by {who}"
 
@@ -477,7 +477,7 @@ class WeeklySourceView(models.Model):
             models.Index(fields=["source", "granularity", "day"]),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         period = self.day if self.granularity == self.DAY else f"week of {self.day}"
         return f"{self.source.title}: {self.views} views ({period})"
 
@@ -489,7 +489,7 @@ class WeeklySourceView(models.Model):
         return date.today() - timedelta(days=cls.WINDOW_DAYS - 1)
 
     @classmethod
-    def increment_for_source(cls, source, is_bot=False):
+    def increment_for_source(cls, source, is_bot=False) -> None:
         """
         Increment today's view count for a source and its all-time projection.
 
@@ -543,5 +543,5 @@ class NovelSimilarity(models.Model):
         unique_together = ("from_novel", "to_novel")
         verbose_name_plural = "Novel Similarities"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.from_novel} → {self.to_novel}: {self.similarity}"

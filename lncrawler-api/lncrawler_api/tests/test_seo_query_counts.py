@@ -8,7 +8,7 @@ from .helpers import LanguageAwareSourceTestCase
 
 
 class SeoQueryCountTests(LanguageAwareSourceTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.en_source.source_slug = "src-en"
         self.en_source.save(update_fields=["source_slug"])
@@ -21,13 +21,13 @@ class SeoQueryCountTests(LanguageAwareSourceTestCase):
         self.assertEqual(response.status_code, 200)
         return len(ctx.captured_queries)
 
-    def test_seo_novel_query_count(self):
+    def test_seo_novel_query_count(self) -> None:
         # The JSON-LD `genre` reads the tags prefetch (`is_genre` flags), so there is
         # no separate genres prefetch any more: 6 base queries.
         self.assertEqual(self._count("seo_novel", self.novel.slug), 6)
 
-    def test_seo_source_query_count(self):
+    def test_seo_source_query_count(self) -> None:
         self.assertEqual(self._count("seo_source", self.novel.slug, "src-en"), 6)
 
-    def test_seo_chapterlist_query_count(self):
+    def test_seo_chapterlist_query_count(self) -> None:
         self.assertEqual(self._count("seo_chapterlist", self.novel.slug, "src-en"), 3)

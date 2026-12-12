@@ -159,7 +159,7 @@ def sweep_stale_quarantine(now=None):
     return removed
 
 
-def _remove_if_stale(path, cutoff):
+def _remove_if_stale(path, cutoff) -> int:
     try:
         stat = os.stat(path, follow_symlinks=False)
     except OSError:

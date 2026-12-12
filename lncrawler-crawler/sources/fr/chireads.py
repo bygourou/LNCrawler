@@ -59,7 +59,7 @@ class Chireads(Crawler):
                 break
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         # Site redesigned: the container is now <main class="conteiner"> using
         # refresh-detail-* classes instead of the old div/inform-* markup.

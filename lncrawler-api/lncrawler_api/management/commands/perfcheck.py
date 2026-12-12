@@ -37,7 +37,7 @@ class Command(BaseCommand):
         "real data."
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--repeat",
             type=int,
@@ -95,7 +95,7 @@ class Command(BaseCommand):
             help="Only endpoints whose best ms reaches this get --sql output",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         chosen = [
             flag for flag in ("username", "as_user", "heaviest_user") if options[flag]
         ]
@@ -500,7 +500,7 @@ class Command(BaseCommand):
             rows.append((label, best["ms"]))
         return rows
 
-    def _summary(self, anonymous_rows, auth_rows, width):
+    def _summary(self, anonymous_rows, auth_rows, width) -> None:
         self.stdout.write("")
         self.stdout.write(
             f"total best ms, anonymous: {sum(ms for _, ms in anonymous_rows):.1f}"

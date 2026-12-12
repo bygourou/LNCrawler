@@ -75,7 +75,7 @@ class Shuku52Crawler(Crawler):
             results.append(SearchResult(title=title, url=url, info=info))
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         """Title, author, status, synopsis, cover and the reader-page chapter list."""
         # Normalize any reader-page URL (book_N.html) to the book page (book.html).
         self.novel_url = re.sub(r"_\d+\.html$", ".html", self.novel_url)

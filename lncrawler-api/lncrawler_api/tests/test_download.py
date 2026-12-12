@@ -6,13 +6,14 @@ import time
 from django.test import TestCase, TransactionTestCase, override_settings
 
 from ..models import Job
+from typing import Never
 
 
 class ChapterFailureReportingTests(TestCase):
     """Unexpected chapter-download errors are escalated to ERROR to reach the
     issue reporter; expected transient network/IO failures stay at WARNING."""
 
-    def _run(self, exc):
+    def _run(self, exc) -> None:
         from lncrawler_api.services.downloader_service import _load_app
 
         _load_app()
@@ -22,7 +23,7 @@ class ChapterFailureReportingTests(TestCase):
             base_url = "http://example.invalid"
             source_name = "example.invalid"
 
-            def download_chapter_body(self, chapter):
+            def download_chapter_body(self, chapter) -> Never:
                 raise exc
 
         class FakeChapter:
@@ -32,19 +33,19 @@ class ChapterFailureReportingTests(TestCase):
 
         list(Boom().download_chapters([FakeChapter()]))
 
-    def test_unicode_error_logs_error_with_fingerprint(self):
+    def test_unicode_error_logs_error_with_fingerprint(self) -> None:
         with self.assertLogs("lncrawl.core.crawler", level="ERROR") as cm:
             self._run(UnicodeDecodeError("ascii", b"\xe7", 0, 1, "boom"))
         record = cm.records[-1]
         self.assertEqual(record.levelname, "ERROR")
         self.assertTrue(getattr(record, "github_fingerprint", None))
 
-    def test_unexpected_error_logs_error(self):
+    def test_unexpected_error_logs_error(self) -> None:
         with self.assertLogs("lncrawl.core.crawler", level="ERROR") as cm:
             self._run(RuntimeError("boom"))
         self.assertEqual(cm.records[-1].levelname, "ERROR")
 
-    def test_transient_error_stays_warning(self):
+    def test_transient_error_stays_warning(self) -> None:
         from urllib.error import URLError
 
         with self.assertLogs("lncrawl.core.crawler", level="WARNING") as cm:
@@ -55,7 +56,7 @@ class ChapterFailureReportingTests(TestCase):
 class DownloadImportFailureTests(TransactionTestCase):
     """A download whose meta.json cannot be imported must fail the job."""
 
-    def test_failed_import_fails_job(self):
+    def test_failed_import_fails_job(self) -> None:
         from unittest import mock
 
         from ..services import downloader_service as ds
@@ -72,18 +73,18 @@ class DownloadImportFailureTests(TransactionTestCase):
             chapters = []
 
         class FakeApp:
-            def __init__(self):
+            def __init__(self) -> None:
                 self.crawler = FakeCrawler()
                 self.chapters = []
                 self.output_path = ""
 
-            def prepare_search(self):
+            def prepare_search(self) -> None:
                 pass
 
-            def get_novel_info(self):
+            def get_novel_info(self) -> None:
                 pass
 
-            def start_download(self):
+            def start_download(self) -> None:
                 pass
 
         with (
@@ -130,10 +131,10 @@ class DownloadExpectedErrorTests(TransactionTestCase):
         class FakeApp:
             crawler = object()
 
-            def prepare_search(self):
+            def prepare_search(self) -> None:
                 pass
 
-            def get_novel_info(self):
+            def get_novel_info(self) -> Never:
                 raise exc
 
         # _setup_django runs django.setup(), which re-applies LOGGING and would
@@ -152,7 +153,7 @@ class DownloadExpectedErrorTests(TransactionTestCase):
             )
         return job
 
-    def test_source_error_fails_job_without_error_log(self):
+    def test_source_error_fails_job_without_error_log(self) -> None:
         from ..services.downloader_service import _load_app
 
         _load_app()
@@ -168,7 +169,7 @@ class DownloadExpectedErrorTests(TransactionTestCase):
         self.assertIn("No EPUB downloads found", job.error_message)
         self.assertFalse(any(r.levelname == "ERROR" for r in cm.records))
 
-    def test_transport_error_fails_job_without_error_log(self):
+    def test_transport_error_fails_job_without_error_log(self) -> None:
         from urllib.error import URLError
 
         with self.assertLogs("lncrawler_api", level="WARNING") as cm:
@@ -178,7 +179,7 @@ class DownloadExpectedErrorTests(TransactionTestCase):
         self.assertEqual(job.status, Job.STATUS_FAILED)
         self.assertFalse(any(r.levelname == "ERROR" for r in cm.records))
 
-    def test_unexpected_error_carries_url_in_github_details(self):
+    def test_unexpected_error_carries_url_in_github_details(self) -> None:
         with self.assertLogs("lncrawler_api", level="ERROR") as cm:
             self._run_with(RuntimeError("boom"))
 
@@ -190,7 +191,7 @@ class DownloadExpectedErrorTests(TransactionTestCase):
 class DownloadCancelTests(TransactionTestCase):
     """A download cancelled while running must not be imported."""
 
-    def test_cancelled_download_is_not_imported(self):
+    def test_cancelled_download_is_not_imported(self) -> None:
         from unittest import mock
 
         from ..services import downloader_service as ds
@@ -207,21 +208,21 @@ class DownloadCancelTests(TransactionTestCase):
             chapters = []
 
         class FakeApp:
-            def __init__(self):
+            def __init__(self) -> None:
                 self.crawler = FakeCrawler()
                 self.chapters = []
                 self.output_path = ""
 
-            def prepare_search(self):
+            def prepare_search(self) -> None:
                 pass
 
-            def get_novel_info(self):
+            def get_novel_info(self) -> None:
                 pass
 
-            def cancel(self):
+            def cancel(self) -> None:
                 pass
 
-            def start_download(self):
+            def start_download(self) -> None:
                 # The user cancels while chapters are being fetched.
                 Job.objects.filter(pk=job.id).update(status=Job.STATUS_FAILED)
 
@@ -245,7 +246,7 @@ class DownloadCancelTests(TransactionTestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_FAILED)
 
-    def test_monitor_cancels_the_app_when_job_is_cancelled(self):
+    def test_monitor_cancels_the_app_when_job_is_cancelled(self) -> None:
         from unittest import mock
 
         from ..services import downloader_service as ds
@@ -263,21 +264,21 @@ class DownloadCancelTests(TransactionTestCase):
             chapters = []
 
         class FakeApp:
-            def __init__(self):
+            def __init__(self) -> None:
                 self.crawler = FakeCrawler()
                 self.chapters = []
                 self.output_path = ""
 
-            def prepare_search(self):
+            def prepare_search(self) -> None:
                 pass
 
-            def get_novel_info(self):
+            def get_novel_info(self) -> None:
                 pass
 
-            def cancel(self):
+            def cancel(self) -> None:
                 cancel_calls.append(True)
 
-            def start_download(self):
+            def start_download(self) -> None:
                 # The user cancels; the app itself does not notice, the monitor must.
                 Job.objects.filter(pk=job.id).update(status=Job.STATUS_FAILED)
                 deadline = time.monotonic() + 10

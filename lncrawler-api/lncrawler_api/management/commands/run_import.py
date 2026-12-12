@@ -134,7 +134,7 @@ def _ignore_junk(source_folder):
     return ignore
 
 
-def _clean(source_folder):
+def _clean(source_folder) -> None:
     for name in _junk(source_folder):
         path = os.path.join(source_folder, name)
         if os.path.isdir(path) and not os.path.islink(path):
@@ -223,7 +223,7 @@ class Command(BaseCommand):
         "Import novels from the import folder specified in settings.IMPORT_FOLDER_PATH"
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--action",
             choices=["copy", "move"],
@@ -241,7 +241,7 @@ class Command(BaseCommand):
             help="Report what would be imported and deleted; change nothing",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         import_folder = options.get("path") or settings.IMPORT_FOLDER_PATH
         if not import_folder:
             raise CommandError(

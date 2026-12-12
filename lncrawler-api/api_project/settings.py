@@ -407,10 +407,10 @@ HARVEST_LOG_FILE = os.path.join(LOGS_DIR, "harvest.log")
 
 # Define a custom UTF-8 stream handler
 class UTF8StreamHandler(logging.StreamHandler):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
-    def emit(self, record):
+    def emit(self, record) -> None:
         try:
             msg = self.format(record)
             stream = self.stream

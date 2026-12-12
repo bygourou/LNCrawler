@@ -9,7 +9,7 @@ def update_action(description, message, **updates):
     ``message`` is formatted with the number of rows updated.
     """
 
-    def action(modeladmin, request, queryset):
+    def action(modeladmin, request, queryset) -> None:
         updated = queryset.update(**updates)
         modeladmin.message_user(request, message.format(updated))
 

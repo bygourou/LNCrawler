@@ -38,7 +38,7 @@ class EsjZoneCrawler(Crawler):
         "https://www.esjzone.me/",
     ]
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.cleaner.bad_css.update(
             {
                 ".adsbygoogle",

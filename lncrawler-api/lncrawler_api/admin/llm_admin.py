@@ -97,10 +97,10 @@ class LLMCallAdmin(admin.ModelAdmin):
     )
     change_list_template = "admin/lncrawler_api/llmcall/change_list.html"
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request) -> bool:
         return False
 
-    def has_delete_permission(self, request, obj=None):
+    def has_delete_permission(self, request, obj=None) -> bool:
         # The log is the budget ledger and holds the raw replies review pages link to.
         return False
 

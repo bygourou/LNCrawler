@@ -68,7 +68,7 @@ class ChapterAdmin(admin.ModelAdmin):
 
     # The chapter stats live on the source row: refresh every source a chapter
     # leaves or joins (ModelAdmin has no hook for this, so these wrap the save/delete).
-    def save_model(self, request, obj, form, change):
+    def save_model(self, request, obj, form, change) -> None:
         old_source_id = None
         if obj.pk is not None:
             old_source_id = (
@@ -79,12 +79,12 @@ class ChapterAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         refresh_chapter_stats({old_source_id, obj.novel_from_source_id} - {None})
 
-    def delete_model(self, request, obj):
+    def delete_model(self, request, obj) -> None:
         source_id = obj.novel_from_source_id
         super().delete_model(request, obj)
         refresh_chapter_stats([source_id])
 
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(self, request, queryset) -> None:
         source_ids = set(queryset.values_list("novel_from_source_id", flat=True))
         super().delete_queryset(request, queryset)
         refresh_chapter_stats(source_ids)

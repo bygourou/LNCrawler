@@ -4,11 +4,11 @@ from html.parser import HTMLParser
 class HTMLTextExtractor(HTMLParser):
     """Strip HTML tags from a synopsis string."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.text = []
 
-    def handle_data(self, data):
+    def handle_data(self, data) -> None:
         self.text.append(data)
 
     def get_text(self):

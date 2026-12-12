@@ -9,7 +9,7 @@ def truncate(text, limit):
     return text[:limit] + "..." if len(text) > limit else text
 
 
-def comment_target(comment):
+def comment_target(comment) -> str:
     """The novel or chapter a comment is on, as a label."""
     if comment.novel:
         return f"Novel: {comment.novel}"

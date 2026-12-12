@@ -22,7 +22,7 @@ from ..services.source_registry import (
 )
 
 
-def _ensure_crawler_path():
+def _ensure_crawler_path() -> None:
     crawler_path = str(Path(settings.BASE_DIR).parent / "lncrawler-crawler")
     if crawler_path not in sys.path:
         sys.path.insert(0, crawler_path)
@@ -47,7 +47,7 @@ def _fake_crawler(name, hosts, is_disabled=False, disable_reason=None, key=None)
 class _StaleRows:
     """A ``values_list`` result frozen before the write that consumes it."""
 
-    def __init__(self, rows):
+    def __init__(self, rows) -> None:
         self._rows = rows
 
     def iterator(self):
@@ -73,7 +73,7 @@ def _disabled_row(domain, reason="blocked", text="blocked in a real browser", ho
 
 
 class LoadRegistryTests(TestCase):
-    def test_every_handle_of_a_crawler_names_it(self):
+    def test_every_handle_of_a_crawler_names_it(self) -> None:
         registry = _registry(
             [_fake_crawler("site.example", ["site.example", "mirror.example"])]
         )
@@ -83,7 +83,7 @@ class LoadRegistryTests(TestCase):
             registry["mirror.example"], RegistryEntry("site.example", True)
         )
 
-    def test_a_key_override_is_a_handle_of_its_own(self):
+    def test_a_key_override_is_a_handle_of_its_own(self) -> None:
         # With a `key` override, the site's identity is neither its name nor a host.
         crawler = _fake_crawler(
             "moved.example", ["moved.example"], key="original.example"
@@ -97,14 +97,14 @@ class LoadRegistryTests(TestCase):
             registry["moved.example"], RegistryEntry("original.example", True)
         )
 
-    def test_disabled_crawlers_are_marked(self):
+    def test_disabled_crawlers_are_marked(self) -> None:
         for flag in ({"is_disabled": True}, {"disable_reason": "cloudflare"}):
             registry = _registry(
                 [_fake_crawler("gone.example", ["gone.example"], **flag)]
             )
             self.assertFalse(registry["gone.example"].enabled, flag)
 
-    def test_a_host_shared_with_an_enabled_crawler_stays_enabled(self):
+    def test_a_host_shared_with_an_enabled_crawler_stays_enabled(self) -> None:
         # Either order: prune's rule, which this view replaces, resolved it the same way.
         disabled = _fake_crawler("old.example", ["shared.example"], is_disabled=True)
         enabled = _fake_crawler("new.example", ["shared.example"])
@@ -112,7 +112,7 @@ class LoadRegistryTests(TestCase):
             registry = _registry(order)
             self.assertTrue(registry["shared.example"].enabled, order)
 
-    def test_a_yaml_row_resolves_as_disabled_with_its_kind_and_text(self):
+    def test_a_yaml_row_resolves_as_disabled_with_its_kind_and_text(self) -> None:
         # No crawler class exists for the host; the row is the registry entry,
         # carrying the identity its deleted stub derived and every host it answered to.
         row = _disabled_row("gone.example", hosts=["m.gone.example"])
@@ -124,7 +124,7 @@ class LoadRegistryTests(TestCase):
         self.assertEqual(registry["gone.example"], expected)
         self.assertEqual(registry["m.gone.example"], expected)
 
-    def test_an_enabled_crawler_sharing_a_yaml_host_stays_enabled(self):
+    def test_an_enabled_crawler_sharing_a_yaml_host_stays_enabled(self) -> None:
         # The loader refuses this collision in the real registry; the view still applies
         # prune's rule if a fake (or a subdomain crawler) presents it.
         registry = _registry(
@@ -134,7 +134,7 @@ class LoadRegistryTests(TestCase):
 
         self.assertTrue(registry["shared.example"].enabled)
 
-    def test_a_registry_that_cannot_load_gives_nothing(self):
+    def test_a_registry_that_cannot_load_gives_nothing(self) -> None:
         _ensure_crawler_path()
         with (
             patch(
@@ -144,7 +144,7 @@ class LoadRegistryTests(TestCase):
         ):
             self.assertIsNone(load_registry())
 
-    def test_the_key_wins_over_the_name(self):
+    def test_the_key_wins_over_the_name(self) -> None:
         registry = _registry(
             [
                 _fake_crawler("old.example", ["old.example"], is_disabled=True),
@@ -163,7 +163,7 @@ class SyncDisabledStatusesTests(TestCase):
             source_name=source_name, status=status, key=key
         )
 
-    def test_sets_and_clears_disabled(self):
+    def test_sets_and_clears_disabled(self) -> None:
         registry = _registry(
             [
                 _fake_crawler("gone.example", ["gone.example"], is_disabled=True),
@@ -179,7 +179,7 @@ class SyncDisabledStatusesTests(TestCase):
         self.assertEqual(gone.status, "disabled")
         self.assertEqual(back.status, "alive")
 
-    def test_a_dead_row_is_left_alone_either_way(self):
+    def test_a_dead_row_is_left_alone_either_way(self) -> None:
         # `dead` is a person's decision and neither crawler state makes the site updatable.
         registry = _registry(
             [
@@ -196,7 +196,7 @@ class SyncDisabledStatusesTests(TestCase):
         self.assertEqual(on_gone.status, "dead")
         self.assertEqual(on_back.status, "dead")
 
-    def test_a_row_marked_dead_after_the_read_is_not_written(self):
+    def test_a_row_marked_dead_after_the_read_is_not_written(self) -> None:
         # The plan is a snapshot: `to_disable` was computed while the row was alive, and a
         # person marks it dead before the update can land. `dead` wins, and the write
         # reports nothing, since it wrote nothing.
@@ -227,7 +227,7 @@ class SyncDisabledStatusesTests(TestCase):
             logs.output,
         )
 
-    def test_a_row_no_crawler_serves_keeps_its_status(self):
+    def test_a_row_no_crawler_serves_keeps_its_status(self) -> None:
         # A removed crawler is prune's *dead*, not the registry's business; an already
         # disabled row stays disabled, since nothing can update it either.
         registry = _registry([])
@@ -237,7 +237,7 @@ class SyncDisabledStatusesTests(TestCase):
         removed.refresh_from_db()
         self.assertEqual(removed.status, "disabled")
 
-    def test_a_keyed_row_is_resolved_by_its_key(self):
+    def test_a_keyed_row_is_resolved_by_its_key(self) -> None:
         # The name names no crawler at all: only the key can say this row is disabled now.
         registry = _registry(
             [
@@ -255,7 +255,7 @@ class SyncDisabledStatusesTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.status, "disabled")
 
-    def test_a_keyed_row_whose_key_no_crawler_serves_keeps_its_status(self):
+    def test_a_keyed_row_whose_key_no_crawler_serves_keeps_its_status(self) -> None:
         # The key is the identity: a key nothing answers to leaves the row unresolved
         # even when its old name still names a live crawler. Re-resolving it by name is how the
         # old fallback resurrected a row whose site had moved away.
@@ -267,7 +267,7 @@ class SyncDisabledStatusesTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.status, "disabled")
 
-    def test_a_yaml_row_sets_disabled_and_reenabling_clears_it(self):
+    def test_a_yaml_row_sets_disabled_and_reenabling_clears_it(self) -> None:
         # The row sets `disabled`; removing the row and restoring
         # an enabled crawler (the only way a site becomes crawlable again) clears it.
         row = self._ext("gone.example")
@@ -284,7 +284,7 @@ class SyncDisabledStatusesTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.status, "alive")
 
-    def test_a_yaml_row_alone_removed_leaves_the_row_disabled(self):
+    def test_a_yaml_row_alone_removed_leaves_the_row_disabled(self) -> None:
         # Deleting the row without restoring a crawler makes the
         # site unresolved, not enabled — nothing can update it, so it stays disabled.
         row = self._ext("gone.example", status="disabled")
@@ -293,7 +293,7 @@ class SyncDisabledStatusesTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.status, "disabled")
 
-    def test_a_keyed_row_is_resolved_by_a_yaml_identity(self):
+    def test_a_keyed_row_is_resolved_by_a_yaml_identity(self) -> None:
         # A row keyed while the stub existed keeps resolving by that key, now the YAML
         # row's domain — the stub's derived key, carried over unchanged.
         registry = _registry([], [_disabled_row("gone.example")])
@@ -303,7 +303,7 @@ class SyncDisabledStatusesTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.status, "disabled")
 
-    def test_it_is_idempotent(self):
+    def test_it_is_idempotent(self) -> None:
         registry = _registry(
             [
                 _fake_crawler(
@@ -318,7 +318,7 @@ class SyncDisabledStatusesTests(TestCase):
         sync_disabled_statuses(registry)
         self.assertEqual(sync_disabled_statuses(registry), (0, 0))
 
-    def test_a_registry_that_cannot_load_writes_nothing(self):
+    def test_a_registry_that_cannot_load_writes_nothing(self) -> None:
         row = self._ext("site.example", status="disabled")
         with patch.object(source_registry, "load_registry", return_value=None):
             self.assertEqual(sync_disabled_statuses(), (0, 0))
@@ -330,7 +330,7 @@ class BackfillKeysTests(TestCase):
     def _ext(self, source_name, key=None):
         return ExternalSource.objects.create(source_name=source_name, key=key)
 
-    def test_fills_only_null_keys(self):
+    def test_fills_only_null_keys(self) -> None:
         registry = _registry(
             [
                 _fake_crawler("one.example", ["one.example"]),
@@ -347,7 +347,7 @@ class BackfillKeysTests(TestCase):
         # Never recomputed, even where the registry would now say something else.
         self.assertEqual(kept.key, "an-older-key")
 
-    def test_a_row_no_crawler_serves_stays_null(self):
+    def test_a_row_no_crawler_serves_stays_null(self) -> None:
         registry = _registry([])
         row = self._ext("removed.example")
 
@@ -355,7 +355,7 @@ class BackfillKeysTests(TestCase):
         row.refresh_from_db()
         self.assertIsNone(row.key)
 
-    def test_two_rows_of_one_crawler_take_one_key(self):
+    def test_two_rows_of_one_crawler_take_one_key(self) -> None:
         # One crawler, several crawled hosts -> several rows, but `key` is unique. The row
         # named like the key gets it; the other is reported and stays resolvable by name.
         registry = _registry(
@@ -373,7 +373,7 @@ class BackfillKeysTests(TestCase):
         self.assertIsNone(other.key)
         self.assertIn("other.example", conflicts[0])
 
-    def test_neither_row_named_like_the_key_the_oldest_takes_it(self):
+    def test_neither_row_named_like_the_key_the_oldest_takes_it(self) -> None:
         # Three rows for one crawler, none named exactly like the key: the tie-break is age,
         # not `source_name` order. They are created in reverse alphabetical order, so a
         # candidate list left in the model's `ordering = ['source_name']` would hand the key to
@@ -407,7 +407,7 @@ class BackfillKeysTests(TestCase):
             ],
         )
 
-    def test_a_rerun_reports_the_same_conflict_and_writes_nothing(self):
+    def test_a_rerun_reports_the_same_conflict_and_writes_nothing(self) -> None:
         registry = _registry(
             [_fake_crawler("main.example", ["main.example", "other.example"])]
         )
@@ -419,7 +419,7 @@ class BackfillKeysTests(TestCase):
             backfill_keys(registry), (0, ["other.example -> main.example"])
         )
 
-    def test_a_key_already_taken_is_never_overwritten(self):
+    def test_a_key_already_taken_is_never_overwritten(self) -> None:
         registry = _registry([_fake_crawler("main.example", ["main.example"])])
         self._ext("first.example", key="main.example")
         newcomer = self._ext("main.example")

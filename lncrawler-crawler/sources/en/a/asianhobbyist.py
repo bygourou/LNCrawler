@@ -85,7 +85,7 @@ class AsianHobbyistCrawler(Crawler):
             results.append(SearchResult(title=title, url=url))
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one(".entry-title") or soup.select_one("h1")

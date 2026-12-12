@@ -12,7 +12,7 @@ class CappedCountPaginatorTests(TestCase):
             paginator.count_cap = cap
         return paginator
 
-    def test_exact_count_below_cap(self):
+    def test_exact_count_below_cap(self) -> None:
         get_user_model().objects.bulk_create(
             [
                 get_user_model()(username=f"u{i}", email=f"u{i}@example.com")
@@ -21,7 +21,7 @@ class CappedCountPaginatorTests(TestCase):
         )
         self.assertEqual(self._paginator(cap=100).count, 3)
 
-    def test_count_clamped_at_cap(self):
+    def test_count_clamped_at_cap(self) -> None:
         get_user_model().objects.bulk_create(
             [
                 get_user_model()(username=f"u{i}", email=f"u{i}@example.com")
@@ -32,7 +32,7 @@ class CappedCountPaginatorTests(TestCase):
         self.assertEqual(paginator.count, 2)
         self.assertEqual(paginator.num_pages, 1)
 
-    def test_count_exactly_at_cap(self):
+    def test_count_exactly_at_cap(self) -> None:
         get_user_model().objects.bulk_create(
             [
                 get_user_model()(username=f"u{i}", email=f"u{i}@example.com")

@@ -153,7 +153,7 @@ class CommentVoteAdmin(admin.ModelAdmin):
     raw_id_fields = ("comment",)
 
     @admin.display(description="Comment")
-    def comment_preview(self, obj):
+    def comment_preview(self, obj) -> str:
         preview = truncate(obj.comment.message, 30)
         return f"{obj.comment.author_name}: {preview}"
 

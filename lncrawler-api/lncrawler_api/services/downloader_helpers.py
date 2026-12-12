@@ -9,7 +9,7 @@ from ..utils.title_signals import edition_label_from_title, same_work
 _ANY_EDITION = "any"
 
 
-def _folder_is_other_work(novel_rel, title):
+def _folder_is_other_work(novel_rel, title) -> bool:
     """Whether the novel folder ``novel_rel`` names a different work than ``title``.
 
     The novel is named by its canonical source. Only the work is compared, not the edition, so a

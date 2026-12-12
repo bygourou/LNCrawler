@@ -81,7 +81,7 @@ class ApplyTestCase(test_purge_v2.PurgeTestCase):
 class DeleteCoveredSourceTests(ApplyTestCase):
     """First row: the source goes, its user data moves, its folder goes to the trash."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("n")
         # 18 fingerprinted chapters, two short unfingerprinted ones (notices): 90 % of the 20
@@ -102,7 +102,7 @@ class DeleteCoveredSourceTests(ApplyTestCase):
         self.lost = [self.comment(self.dead, 19), self.comment(self.dead, 20)]
         self.reader = self.history(self.novel, self.dead, position=7)
 
-    def test_the_source_is_deleted_and_its_folder_moved_to_the_trash(self):
+    def test_the_source_is_deleted_and_its_folder_moved_to_the_trash(self) -> None:
         applied = self.apply(registry(enabled=["here.example"]))
 
         record = self.outcome(applied, self.dead)
@@ -132,7 +132,7 @@ class DeleteCoveredSourceTests(ApplyTestCase):
         )
         self.assertEqual(applied["summary"]["deleted"], 1)
 
-    def test_the_comments_move_through_step_one_only(self):
+    def test_the_comments_move_through_step_one_only(self) -> None:
         self.apply(registry(enabled=["here.example"]))
 
         self.moved.refresh_from_db()
@@ -145,7 +145,7 @@ class DeleteCoveredSourceTests(ApplyTestCase):
         self.novel.refresh_from_db()
         self.assertEqual(self.novel.comment_count, 1)
 
-    def test_the_reading_history_moves_through_step_one(self):
+    def test_the_reading_history_moves_through_step_one(self) -> None:
         self.apply(registry(enabled=["here.example"]))
 
         self.reader.refresh_from_db()
@@ -153,7 +153,7 @@ class DeleteCoveredSourceTests(ApplyTestCase):
         self.assertEqual(self.reader.current_chapter.novel_from_source_id, self.live.pk)
         self.assertEqual(self.reader.current_chapter.chapter_id, 7)
 
-    def test_the_target_stats_are_recomputed(self):
+    def test_the_target_stats_are_recomputed(self) -> None:
         # Corrupted on purpose: only a real refresh_chapter_stats writes them back.
         NovelFromSource.objects.filter(pk=self.live.pk).update(
             chapters_count=0,
@@ -176,7 +176,7 @@ class DeleteCoveredSourceTests(ApplyTestCase):
             self.live.chapters.get(chapter_id=20).pk,
         )
 
-    def test_the_applied_report_says_what_moved_and_what_was_lost(self):
+    def test_the_applied_report_says_what_moved_and_what_was_lost(self) -> None:
         applied = self.apply(registry(enabled=["here.example"]))
 
         record = self.outcome(applied, self.dead)
@@ -197,7 +197,7 @@ class DeleteCoveredSourceTests(ApplyTestCase):
         self.assertEqual(applied["summary"]["comments_lost"], 2)
         self.assertEqual(applied["summary"]["reading_history_moved"], 1)
 
-    def test_the_decisions_file_keeps_its_bytes(self):
+    def test_the_decisions_file_keeps_its_bytes(self) -> None:
         # The apply writes a second file: the table keeps the evaluator's bytes and claims.
         with patch.object(
             purge_v2,
@@ -220,7 +220,7 @@ class DeleteCoveredSourceTests(ApplyTestCase):
 class OffsetRuleTests(ApplyTestCase):
     """Position plus the most common offset over the fingerprint matches."""
 
-    def test_a_prepended_intro_shifts_the_history_by_one(self):
+    def test_a_prepended_intro_shifts_the_history_by_one(self) -> None:
         novel = bare_novel("n")
         # x prepends an intro (position 1, no fingerprint) and has a short unfingerprinted
         # chapter at position 3, so the rest sits one position above y's chapters.
@@ -256,7 +256,7 @@ class OffsetRuleTests(ApplyTestCase):
         self.assertEqual(record["moved"]["reading_history_without_chapter"], 1)
         self.assertEqual(record["moved"]["reading_history_moved"], 3)
 
-    def test_an_offset_that_does_not_cover_half_the_matches_is_zero(self):
+    def test_an_offset_that_does_not_cover_half_the_matches_is_zero(self) -> None:
         novel = bare_novel("n")
         # Ten texts match one position higher, ten match in place: no offset wins, so the rule says 0.
         dead = self.add_source(
@@ -293,7 +293,7 @@ class OffsetRuleTests(ApplyTestCase):
 class NumberStepTests(ApplyTestCase):
     """The chapter of y with the same (Volume.number, number)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("n")
         # 19 matching fingerprinted chapters (95 % of the 20 with content) plus one chapter the
@@ -326,7 +326,7 @@ class NumberStepTests(ApplyTestCase):
             Chapter.objects.filter(pk=chapter.pk).update(number=Decimal(20), volume=1)
         self.reader = self.history(self.novel, self.dead, position=20)
 
-    def test_the_number_step_wins_over_the_position(self):
+    def test_the_number_step_wins_over_the_position(self) -> None:
         applied = self.apply(registry(enabled=["here.example"]))
 
         record = self.outcome(applied, self.dead)
@@ -336,7 +336,7 @@ class NumberStepTests(ApplyTestCase):
         self.assertEqual(self.reader.current_chapter.chapter_id, 21)
         self.assertEqual(self.reader.current_chapter.number, Decimal("20.00"))
 
-    def test_a_chapter_without_both_numbers_falls_through_to_the_position(self):
+    def test_a_chapter_without_both_numbers_falls_through_to_the_position(self) -> None:
         # The volume number is half of the pair: unset it and step 2 cannot fire.
         Volume.objects.filter(novel_from_source=self.live).update(number=None)
 
@@ -351,7 +351,7 @@ class NumberStepTests(ApplyTestCase):
 class MTLTests(ApplyTestCase):
     """The MTL row: comments are lost, reading history moves by steps 2-3."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("n")
         self.mtl = self.add_source(
@@ -365,7 +365,7 @@ class MTLTests(ApplyTestCase):
         self.comments = [self.comment(self.mtl, 1), self.comment(self.mtl, 4)]
         self.reader = self.history(self.novel, self.mtl, position=3)
 
-    def test_every_comment_is_lost_and_the_history_lands_by_position(self):
+    def test_every_comment_is_lost_and_the_history_lands_by_position(self) -> None:
         applied = self.apply(registry(enabled=["here.example"]))
 
         record = self.outcome(applied, self.mtl)
@@ -379,7 +379,7 @@ class MTLTests(ApplyTestCase):
         self.assertEqual(self.reader.source_id, self.live.pk)
         self.assertEqual(self.reader.current_chapter.chapter_id, 3)
 
-    def test_the_last_source_takes_the_novel(self):
+    def test_the_last_source_takes_the_novel(self) -> None:
         self.live.delete()
 
         applied = self.apply(registry(mtl=["mtl.example"]))
@@ -413,7 +413,7 @@ class MTLStaleLastSourceTests(ApplyTestCase):
 
     def test_an_mtl_source_with_a_dead_sibling_moves_its_history_and_votes_onto_it(
         self,
-    ):
+    ) -> None:
         novel = bare_novel("n")
         mtl = self.add_source(
             novel,
@@ -479,7 +479,7 @@ class MTLStaleLastSourceTests(ApplyTestCase):
         self.assertIn("dead.example", source_entries[0]["reason"])
         self.assertEqual(record["votes_lost"], 0)
 
-    def test_a_truly_last_mtl_source_records_the_history_it_takes_with_it(self):
+    def test_a_truly_last_mtl_source_records_the_history_it_takes_with_it(self) -> None:
         novel = bare_novel("n")
         mtl = self.add_source(novel, "mtl.example", chapters=5, translation_type="mtl")
         self.comment(mtl, 1)
@@ -510,7 +510,7 @@ class PendingDeleteSiblingTests(ApplyTestCase):
 
     def test_both_mtl_sources_lose_all_history_instead_of_moving_onto_a_dying_source(
         self,
-    ):
+    ) -> None:
         novel = bare_novel("n")
         first = self.add_source(
             novel,
@@ -585,7 +585,9 @@ class PendingDeleteSiblingTests(ApplyTestCase):
 class LockedNovelGuardTests(ApplyTestCase):
     """The in-lock re-read: a source re-parented since the pre-lock check aborts the delete."""
 
-    def test_the_guard_passes_when_both_sources_are_still_on_the_locked_novel(self):
+    def test_the_guard_passes_when_both_sources_are_still_on_the_locked_novel(
+        self,
+    ) -> None:
         novel = bare_novel("n")
         source = self.add_source(novel, "gone.example", chapters=3)
         target = self.add_source(novel, "here.example", chapters=3)
@@ -595,7 +597,7 @@ class LockedNovelGuardTests(ApplyTestCase):
         NovelFromSource.objects.filter(pk=target.pk).delete()
         purge_apply._check_sources_on_locked_novel(source, None, novel.pk)
 
-    def test_the_guard_raises_when_the_source_moved_to_another_novel(self):
+    def test_the_guard_raises_when_the_source_moved_to_another_novel(self) -> None:
         novel = bare_novel("n")
         other = bare_novel("other")
         source = self.add_source(novel, "gone.example", chapters=3)
@@ -605,7 +607,7 @@ class LockedNovelGuardTests(ApplyTestCase):
         with self.assertRaises(deletion.StaleNovel):
             purge_apply._check_sources_on_locked_novel(source, target, novel.pk)
 
-    def test_the_guard_raises_when_the_target_moved_to_another_novel(self):
+    def test_the_guard_raises_when_the_target_moved_to_another_novel(self) -> None:
         novel = bare_novel("n")
         other = bare_novel("other")
         source = self.add_source(novel, "gone.example", chapters=3)
@@ -615,7 +617,7 @@ class LockedNovelGuardTests(ApplyTestCase):
         with self.assertRaises(deletion.StaleNovel):
             purge_apply._check_sources_on_locked_novel(source, target, novel.pk)
 
-    def test_the_guard_marks_a_gone_source_distinctly_from_a_gone_target(self):
+    def test_the_guard_marks_a_gone_source_distinctly_from_a_gone_target(self) -> None:
         novel = bare_novel("n")
         source = self.add_source(novel, "gone.example", chapters=3)
         target = self.add_source(novel, "here.example", chapters=3)
@@ -634,7 +636,9 @@ class LockedNovelGuardTests(ApplyTestCase):
         self.assertFalse(caught.exception.gone)
         self.assertEqual(caught.exception.side, "target")
 
-    def test_the_guard_with_no_target_raises_when_a_surviving_sibling_is_there(self):
+    def test_the_guard_with_no_target_raises_when_a_surviving_sibling_is_there(
+        self,
+    ) -> None:
         novel = bare_novel("n")
         source = self.add_source(novel, "gone.example", chapters=3)
         self.add_source(novel, "here.example", chapters=3)
@@ -643,7 +647,7 @@ class LockedNovelGuardTests(ApplyTestCase):
         self.assertEqual(caught.exception.side, "novel")
         self.assertFalse(caught.exception.gone)
 
-    def test_the_guard_with_no_target_allows_siblings_deleted_in_this_run(self):
+    def test_the_guard_with_no_target_allows_siblings_deleted_in_this_run(self) -> None:
         novel = bare_novel("n")
         source = self.add_source(novel, "gone.example", chapters=3)
         sibling = self.add_source(novel, "also-gone.example", chapters=3)
@@ -656,7 +660,9 @@ class LockedNovelGuardTests(ApplyTestCase):
             pending_delete_ids={source.pk, sibling.pk},
         )
 
-    def test_a_source_reparented_before_the_lock_fails_instead_of_moving_data(self):
+    def test_a_source_reparented_before_the_lock_fails_instead_of_moving_data(
+        self,
+    ) -> None:
         novel = bare_novel("n")
         other = bare_novel("other")
         dead = self.add_source(
@@ -700,7 +706,7 @@ class LockedNovelGuardTests(ApplyTestCase):
         )
         self.assertTrue(NovelFromSource.objects.filter(pk=live.pk).exists())
 
-    def test_a_last_source_reparented_before_the_lock_is_not_deleted(self):
+    def test_a_last_source_reparented_before_the_lock_is_not_deleted(self) -> None:
         # The target-None path used to pass prepare=None: no in-lock guard at all.
         novel = bare_novel("n")
         other = bare_novel("other")
@@ -735,7 +741,9 @@ class LockedNovelGuardTests(ApplyTestCase):
             os.path.isdir(os.path.join(self.library, novel.novel_path, "mtl.example"))
         )
 
-    def test_a_sibling_attached_during_the_window_aborts_the_last_source_delete(self):
+    def test_a_sibling_attached_during_the_window_aborts_the_last_source_delete(
+        self,
+    ) -> None:
         novel = bare_novel("n")
         other = bare_novel("other")
         mtl = self.add_source(
@@ -765,7 +773,7 @@ class LockedNovelGuardTests(ApplyTestCase):
         reader.refresh_from_db()
         self.assertEqual(reader.source_id, mtl.pk)
 
-    def test_a_source_deleted_under_the_lock_is_gone_not_failed(self):
+    def test_a_source_deleted_under_the_lock_is_gone_not_failed(self) -> None:
         novel = bare_novel("n")
         mtl = self.add_source(
             novel,
@@ -791,7 +799,9 @@ class LockedNovelGuardTests(ApplyTestCase):
         self.assertEqual(applied["summary"]["gone"], 1)
         self.assertEqual(applied["summary"]["failed"], 0)
 
-    def test_a_novel_and_source_deleted_before_the_lock_are_gone_not_failed(self):
+    def test_a_novel_and_source_deleted_before_the_lock_are_gone_not_failed(
+        self,
+    ) -> None:
         # Admin deletion cascades novel -> source between the apply's re-read and
         # the lock: a benign both-gone, never a retryable failure.
         novel = bare_novel("n")
@@ -826,7 +836,7 @@ class LockedNovelGuardTests(ApplyTestCase):
 
     def test_a_pending_sibling_attached_during_the_window_leaves_a_surviving_novel_noted(
         self,
-    ):
+    ) -> None:
         # The source looks truly last before the lock (actually_last), a sibling that
         # is also deleted in this run is attached during the window, and the in-lock
         # guard lets it through as pending — so the novel survives this deletion
@@ -896,7 +906,7 @@ class LockedNovelGuardTests(ApplyTestCase):
 class SafetyTests(ApplyTestCase):
     """The apply rules: a busy novel is retried, a crash rolls back, a second run is a no-op."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("n")
         self.dead = self.add_source(
@@ -914,7 +924,7 @@ class SafetyTests(ApplyTestCase):
         self.comment(self.dead, 3, "moves")
         self.history(self.novel, self.dead, position=3, username="reader")
 
-    def test_an_active_crawl_skips_the_novel_and_the_next_run_deletes_it(self):
+    def test_an_active_crawl_skips_the_novel_and_the_next_run_deletes_it(self) -> None:
         job = Job.objects.create(
             job_type=Job.JOB_TYPE_DOWNLOAD,
             status=Job.STATUS_DOWNLOADING,
@@ -942,7 +952,7 @@ class SafetyTests(ApplyTestCase):
         self.assertEqual(first["summary"]["votes_lost"], 0)
         self.assertEqual(second["summary"]["deleted"], 1)
 
-    def test_a_failure_after_the_moves_rolls_everything_back(self):
+    def test_a_failure_after_the_moves_rolls_everything_back(self) -> None:
         folder = os.path.join(self.library, self.novel.novel_path, "gone.example")
         # A wrong stat, so the refresh inside the transaction would be visible if it committed.
         NovelFromSource.objects.filter(pk=self.live.pk).update(chapters_count=999)
@@ -975,7 +985,7 @@ class SafetyTests(ApplyTestCase):
         self.live.refresh_from_db()
         self.assertEqual(self.live.chapters_count, 999)
 
-    def test_a_second_run_finds_nothing_and_changes_nothing(self):
+    def test_a_second_run_finds_nothing_and_changes_nothing(self) -> None:
         entries = registry(enabled=["here.example"])
         self.apply(entries)
         before = self.snapshot()
@@ -987,7 +997,7 @@ class SafetyTests(ApplyTestCase):
         self.assertEqual(applied["decided"], {"delete": 0, "nothing": 0})
         self.assertEqual(applied["summary"]["deleted"], 0)
 
-    def test_a_sibling_deleted_since_the_scan_refuses_the_decision(self):
+    def test_a_sibling_deleted_since_the_scan_refuses_the_decision(self) -> None:
         # The decision names a receiver that is gone: moving the user data onto nothing would
         # lose it, so the deletion waits for the next run's recomputed decision.
         report = purge_v2.evaluate(registry=registry(enabled=["here.example"]))
@@ -1004,7 +1014,7 @@ class SafetyTests(ApplyTestCase):
         self.assertTrue(NovelFromSource.objects.filter(pk=self.dead.pk).exists())
         self.assertEqual(Comment.objects.count(), 1)
 
-    def test_a_decision_naming_a_pending_delete_sibling_is_refused(self):
+    def test_a_decision_naming_a_pending_delete_sibling_is_refused(self) -> None:
         # Hand-crafted: the decision names a receiver that is itself deleted in this
         # run. The evaluator never does this today; this pins the apply step's own
         # enforcement, not that invariant — data must not move onto a dying source.
@@ -1044,7 +1054,7 @@ class SafetyTests(ApplyTestCase):
             [self.dead.pk],
         )
 
-    def test_apply_decisions_refuses_to_run_in_a_dry_run(self):
+    def test_apply_decisions_refuses_to_run_in_a_dry_run(self) -> None:
         # Without --apply prepare never runs, so apply_decisions would claim losses
         # that never happened; it must refuse instead of writing that report.
         report = purge_v2.evaluate(registry=registry(enabled=["here.example"]))
@@ -1070,7 +1080,7 @@ class SafetyTests(ApplyTestCase):
 class VoteTests(ApplyTestCase):
     """Votes from IPs that have not voted on y move, the rest are dropped."""
 
-    def test_the_ip_rule_and_the_counters(self):
+    def test_the_ip_rule_and_the_counters(self) -> None:
         novel = bare_novel("n")
         dead = self.add_source(
             novel, "gone.example", fingerprints=texts("t", 20), chapters=20
@@ -1100,7 +1110,7 @@ class VoteTests(ApplyTestCase):
         self.assertEqual(live.upvotes, 2)
         self.assertEqual(live.downvotes, 1)
 
-    def test_votes_die_with_the_last_source(self):
+    def test_votes_die_with_the_last_source(self) -> None:
         novel = bare_novel("n")
         mtl = self.add_source(novel, "mtl.example", chapters=3, translation_type="mtl")
         SourceVote.objects.create(source=mtl, ip_address="1.1.1.1", vote_type="up")
@@ -1113,7 +1123,7 @@ class VoteTests(ApplyTestCase):
 class KillSwitchTests(ApplyTestCase):
     """LNCRAWL_PRUNE_APPLY off: no deletion, no folder move, no applied report."""
 
-    def test_the_command_without_apply_changes_nothing(self):
+    def test_the_command_without_apply_changes_nothing(self) -> None:
         novel = bare_novel("n")
         dead = self.add_source(
             novel, "gone.example", fingerprints=texts("t", 20), chapters=20
@@ -1152,13 +1162,13 @@ class KillSwitchTests(ApplyTestCase):
         self.assertFalse(os.path.exists(purge_apply.applied_path()))
         self.assertIn("report only", stdout.getvalue())
 
-    def test_the_task_runs_the_purge_in_report_only_with_the_switch_off(self):
+    def test_the_task_runs_the_purge_in_report_only_with_the_switch_off(self) -> None:
         calls = self.task_calls("0")
 
         self.assertEqual([args[0] for args, _ in calls], ["purge_library"])
         self.assertEqual(calls[0][1], {})
 
-    def test_the_task_applies_both_prunes_with_the_switch_on(self):
+    def test_the_task_applies_both_prunes_with_the_switch_on(self) -> None:
         calls = self.task_calls("1")
 
         # One task, two commands: phases 0-2 keep their own, phase 3's job is Purge v2's.
@@ -1174,7 +1184,7 @@ class KillSwitchTests(ApplyTestCase):
 
         calls = []
 
-        def record(*args, **kwargs):
+        def record(*args, **kwargs) -> None:
             calls.append((args, kwargs))
 
         with (

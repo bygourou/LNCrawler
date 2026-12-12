@@ -43,7 +43,7 @@ class SourceLockTimeout(RuntimeError):
     """A source lock could not be taken before its deadline."""
 
 
-def _acquire_flock(fd, mode, lock_path, timeout):
+def _acquire_flock(fd, mode, lock_path, timeout) -> None:
     """Take ``flock`` ``mode`` without blocking, retrying until ``timeout`` seconds pass."""
     deadline = time.monotonic() + timeout
     while True:
@@ -100,7 +100,7 @@ def compress_folder_to_tar_7zip(
     json_folder: str,
     tarfile_path: Path,
     nice_level: int = 19,
-):
+) -> bool | None:
     """Compress ``<source>/<json_folder>`` into ``json.7z`` and delete the folder.
 
     The caller MUST hold ``source_lock(source_absolute_path)`` for the whole

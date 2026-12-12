@@ -17,7 +17,7 @@ class Command(BaseCommand):
         "long task never stalls it."
     )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         # Importing the module registers every @scheduler.register_task.
         import watchdog
 
@@ -27,12 +27,12 @@ class Command(BaseCommand):
         state = {"running": True}
         stop_harvest = threading.Event()
 
-        def _stop(signum, frame):
+        def _stop(signum, frame) -> None:
             logger.info("Scheduler received signal %s; stopping.", signum)
             state["running"] = False
             stop_harvest.set()
 
-        def _feeder_ticked():
+        def _feeder_ticked() -> None:
             scheduler.watchdog.watch(
                 "harvest", watchdog.MAX_SILENCE_SECONDS, "the harvest feeder"
             )

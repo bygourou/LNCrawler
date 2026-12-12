@@ -46,14 +46,14 @@ class Command(BaseCommand):
     help = "Build or refresh the catalog caches of sources that define warm_catalog()."
     requires_system_checks = []
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--source",
             default=None,
             help="Only warm this source (source name or hostname)",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         crawlers = _load_warmable_crawlers(options["source"])
         if not crawlers:
             self.stdout.write("No source to warm")

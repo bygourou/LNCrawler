@@ -37,6 +37,7 @@ from .helpers import MergeTestCase, bare_novel
 
 ensure_crawler_on_path()
 from lncrawl.core import downloader
+from typing import Never
 
 ACTIVE_STATUSES = (
     Job.STATUS_CREATED,
@@ -53,7 +54,7 @@ def make_job(status=Job.STATUS_DOWNLOADING, novel=None):
 
 
 class LockedMoveTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("lotm", "lotm")
         self.make_source(
@@ -66,7 +67,7 @@ class LockedMoveTests(MergeTestCase):
             1,
         )
 
-    def test_active_crawl_blocks_the_move(self):
+    def test_active_crawl_blocks_the_move(self) -> None:
         for status in ACTIVE_STATUSES:
             with self.subTest(status=status):
                 job = make_job(status, self.novel)
@@ -75,7 +76,7 @@ class LockedMoveTests(MergeTestCase):
                         self.fail("the block must not run while a crawl is active")
                 job.delete()
 
-    def test_finished_crawl_does_not_block(self):
+    def test_finished_crawl_does_not_block(self) -> None:
         for status in (Job.STATUS_DOWNLOAD_COMPLETED, Job.STATUS_FAILED):
             with self.subTest(status=status):
                 job = make_job(status, self.novel)
@@ -83,7 +84,7 @@ class LockedMoveTests(MergeTestCase):
                     pass
                 job.delete()
 
-    def test_register_crawl_sets_job_novel_and_then_blocks_moves(self):
+    def test_register_crawl_sets_job_novel_and_then_blocks_moves(self) -> None:
         job = make_job(novel=None)
         self.assertTrue(register_crawl(job, self.novel))
         job.refresh_from_db()
@@ -91,14 +92,14 @@ class LockedMoveTests(MergeTestCase):
         with self.assertRaises(FolderBusy), locked_move(self.novel):
             pass
 
-    def test_register_crawl_on_a_missing_novel_returns_false(self):
+    def test_register_crawl_on_a_missing_novel_returns_false(self) -> None:
         job = make_job(novel=None)
         ghost = Novel(pk=987654321, slug="ghost", novel_path="ghost")
         self.assertFalse(register_crawl(job, ghost))
         job.refresh_from_db()
         self.assertIsNone(job.novel_id)
 
-    def test_exception_inside_locked_move_undoes_disk_and_database(self):
+    def test_exception_inside_locked_move_undoes_disk_and_database(self) -> Never:
         old = os.path.join(self.tmp, "lotm")
         new = os.path.join(self.tmp, "renamed")
         with self.assertRaises(RuntimeError), locked_move(self.novel):
@@ -113,7 +114,7 @@ class LockedMoveTests(MergeTestCase):
         self.novel.refresh_from_db()
         self.assertEqual(self.novel.novel_path, "lotm")
 
-    def test_a_leased_crawl_without_a_novel_blocks_the_move(self):
+    def test_a_leased_crawl_without_a_novel_blocks_the_move(self) -> None:
         # A job only registers its novel once the crawl found the source, and a requeued
         # job has its novel back to NULL while its zombie still writes: the lease
         # and the target URL identify it in the meantime.
@@ -134,7 +135,7 @@ class LockedMoveTests(MergeTestCase):
                         )
                 job.delete()
 
-    def test_an_expired_lease_does_not_block_the_move(self):
+    def test_an_expired_lease_does_not_block_the_move(self) -> None:
         job = make_job(Job.STATUS_DOWNLOADING, None)
         Job.objects.filter(pk=job.pk).update(
             target_url="http://a/lotm",
@@ -143,7 +144,7 @@ class LockedMoveTests(MergeTestCase):
         with locked_move(self.novel):
             pass
 
-    def test_a_leased_crawl_of_another_site_does_not_block_the_move(self):
+    def test_a_leased_crawl_of_another_site_does_not_block_the_move(self) -> None:
         job = make_job(Job.STATUS_DOWNLOADING, None)
         Job.objects.filter(pk=job.pk).update(
             target_url="http://elsewhere/other",
@@ -152,7 +153,7 @@ class LockedMoveTests(MergeTestCase):
         with locked_move(self.novel):
             pass
 
-    def test_merge_is_refused_while_a_crawl_of_the_target_is_active(self):
+    def test_merge_is_refused_while_a_crawl_of_the_target_is_active(self) -> None:
         target = bare_novel("lom", "lom")
         self.make_source(
             target,
@@ -169,7 +170,9 @@ class LockedMoveTests(MergeTestCase):
         self.assertTrue(Novel.objects.filter(pk=self.novel.pk).exists())
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "lotm", "site-a")))
 
-    def test_consolidation_succeeds_while_another_crawl_of_the_novel_is_active(self):
+    def test_consolidation_succeeds_while_another_crawl_of_the_novel_is_active(
+        self,
+    ) -> None:
         # Consolidation adds a source folder inside the novel folder; it does not move the
         # novel folder, so a crawl of another source of the same novel must not block it.
         crawl_dir = os.path.join(self.tmp, "lotm", "site-b")
@@ -185,7 +188,7 @@ class LockedMoveTests(MergeTestCase):
         self.assertEqual(folder, "site-b")
         self.assertTrue(os.path.isdir(source_dir))
 
-    def test_locked_does_not_check_for_crawls(self):
+    def test_locked_does_not_check_for_crawls(self) -> None:
         crawl = make_job(novel=self.novel)
         with locked(self.novel):
             # The crawl is still active and still registered: locked() only holds the row.
@@ -195,21 +198,21 @@ class LockedMoveTests(MergeTestCase):
                 ).exists()
             )
 
-    def test_deleted_novel_makes_locked_move_busy_and_locked_raise(self):
+    def test_deleted_novel_makes_locked_move_busy_and_locked_raise(self) -> None:
         ghost = Novel(pk=987654321, slug="ghost", novel_path="ghost")
         with self.assertRaises(FolderBusy), locked_move(ghost):
             self.fail("the block must not run for a deleted novel")
         with self.assertRaises(Novel.DoesNotExist), locked(ghost):
             self.fail("the block must not run for a deleted novel")
 
-    def test_file_journal_move_does_not_create_a_missing_parent(self):
+    def test_file_journal_move_does_not_create_a_missing_parent(self) -> None:
         src = os.path.join(self.tmp, "lotm")
         with self.assertRaises(FileOperationError):
             FileJournal().move(src, os.path.join(self.tmp, "gone", "lotm"))
         self.assertTrue(os.path.isdir(src))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
-    def test_register_existing_source_registers_on_its_novel(self):
+    def test_register_existing_source_registers_on_its_novel(self) -> None:
         source = NovelFromSource.objects.get(novel=self.novel)
         job = make_job(novel=None)
         DownloaderService._register_existing_source(job, source.pk)
@@ -218,7 +221,7 @@ class LockedMoveTests(MergeTestCase):
 
 
 class CaseOnlyRenameTests(MergeTestCase):
-    def test_same_folder_case_only_rename_does_not_trash_the_destination(self):
+    def test_same_folder_case_only_rename_does_not_trash_the_destination(self) -> None:
         # On NTFS "Foo" and "foo" are one folder: the destination exists and is the source.
         # Linux is case-sensitive, so the same-folder answer is simulated with samefile.
         src = os.path.join(self.tmp, "Foo")
@@ -234,7 +237,7 @@ class CaseOnlyRenameTests(MergeTestCase):
 
 
 class WritersWithOutdatedPathTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("lotm", "lotm")
         self.source = self.make_source(
@@ -247,13 +250,13 @@ class WritersWithOutdatedPathTests(MergeTestCase):
             1,
         )
 
-    def test_source_lock_raises_and_does_not_recreate_the_folder(self):
+    def test_source_lock_raises_and_does_not_recreate_the_folder(self) -> None:
         missing = os.path.join(self.tmp, "gone", "site")
         with self.assertRaises(FileNotFoundError), source_lock(missing):
             self.fail("the lock must not be taken on a missing folder")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
-    def test_chapter_write_raises_and_does_not_recreate_the_folder(self):
+    def test_chapter_write_raises_and_does_not_recreate_the_folder(self) -> None:
         missing = os.path.join(self.tmp, "gone", "site")
         with self.assertRaises(FileNotFoundError):
             downloader._write_chapter_json(
@@ -263,19 +266,19 @@ class WritersWithOutdatedPathTests(MergeTestCase):
             )
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
-    def test_cover_overview_fails_and_does_not_recreate_the_folder(self):
+    def test_cover_overview_fails_and_does_not_recreate_the_folder(self) -> None:
         folder = os.path.join(self.tmp, "lotm", "site-a")
         shutil.rmtree(folder)
         self.assertFalse(overview.generate_overview(self.source))
         self.assertFalse(os.path.exists(folder))
 
-    def test_upload_folder_is_not_recreated_under_a_missing_source(self):
+    def test_upload_folder_is_not_recreated_under_a_missing_source(self) -> None:
         missing = os.path.join(self.tmp, "gone", "site")
         with self.assertRaises(FileNotFoundError):
             make_subfolders(missing, "audio", "part-001", "g1")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
-    def test_upload_folder_is_created_under_an_existing_source(self):
+    def test_upload_folder_is_created_under_an_existing_source(self) -> None:
         make_subfolders(self.source.absolute_source_path, "audio", "part-001", "g1")
         self.assertTrue(
             os.path.isdir(
@@ -285,7 +288,7 @@ class WritersWithOutdatedPathTests(MergeTestCase):
             )
         )
 
-    def test_epub_build_lock_raises_on_a_missing_cache_folder(self):
+    def test_epub_build_lock_raises_on_a_missing_cache_folder(self) -> None:
         dest = os.path.join(self.tmp, "gone", "site", "epub_cache", "book.epub")
         with self.assertRaises(FileNotFoundError), _build_lock(dest):
             self.fail("the lock must not be taken on a missing folder")
@@ -293,7 +296,7 @@ class WritersWithOutdatedPathTests(MergeTestCase):
 
 
 class LockFilesAreKeptTests(MergeTestCase):
-    def test_prune_epub_cache_never_deletes_a_lock_file(self):
+    def test_prune_epub_cache_never_deletes_a_lock_file(self) -> None:
         cache = os.path.join(self.tmp, "lotm", "site-a", "epub_cache")
         os.makedirs(cache)
         lock = os.path.join(cache, "book.epub.lock")
@@ -313,11 +316,11 @@ class LockedRowTests(TransactionTestCase):
     The holding thread waits on an event with a timeout, so a failing test cannot hang.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("held", "held")
 
     def _hold_row(self, holding, release):
-        def hold():
+        def hold() -> None:
             try:
                 with transaction.atomic():
                     Novel.objects.select_for_update().filter(pk=self.novel.pk).first()
@@ -330,7 +333,7 @@ class LockedRowTests(TransactionTestCase):
         thread.start()
         return thread
 
-    def test_row_held_by_another_transaction_raises_folder_busy_at_once(self):
+    def test_row_held_by_another_transaction_raises_folder_busy_at_once(self) -> None:
         holding, release = threading.Event(), threading.Event()
         thread = self._hold_row(holding, release)
         try:
@@ -345,7 +348,7 @@ class LockedRowTests(TransactionTestCase):
             release.set()
             thread.join(timeout=10)
 
-    def test_register_crawl_waits_for_a_running_move(self):
+    def test_register_crawl_waits_for_a_running_move(self) -> None:
         holding, release = threading.Event(), threading.Event()
         thread = self._hold_row(holding, release)
         timer = threading.Timer(0.5, release.set)
@@ -367,12 +370,12 @@ class LockedRowTests(TransactionTestCase):
 class MergeRetryTests(MergeTestCase):
     """A busy novel makes the LLM merge retry later: no attempt is spent, no review, no failure."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.first = bare_novel("alpha", "alpha")
         self.second = bare_novel("beta", "beta")
 
-    def test_folder_busy_is_released_for_a_later_run(self):
+    def test_folder_busy_is_released_for_a_later_run(self) -> None:
         token = timezone.now()
         candidate = Candidate.objects.create(
             kind=llm_tasks.NovelMergeTask.name,
@@ -404,7 +407,7 @@ class MergeRetryTests(MergeTestCase):
 class BusyMessageTests(MergeTestCase):
     """A busy novel reaches the people who asked for the change as a message, not a crash."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.duplicate = bare_novel("lom", "lom")
         self.make_source(
@@ -431,7 +434,7 @@ class BusyMessageTests(MergeTestCase):
         )
         self.client.force_login(self.admin)
 
-    def test_admin_merge_shows_the_busy_message_and_moves_nothing(self):
+    def test_admin_merge_shows_the_busy_message_and_moves_nothing(self) -> None:
         make_job(novel=self.target)
         url = reverse("admin:lncrawler_api_novel_merge")
         response = self.client.post(
@@ -448,7 +451,7 @@ class BusyMessageTests(MergeTestCase):
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "lom", "site-a")))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "lotm", "site-a")))
 
-    def test_candidate_apply_raises_candidate_error_with_the_busy_message(self):
+    def test_candidate_apply_raises_candidate_error_with_the_busy_message(self) -> None:
         token = timezone.now()
         candidate = Candidate.objects.create(
             kind=llm_tasks.NovelMergeTask.name,
@@ -475,7 +478,7 @@ class BusyMessageTests(MergeTestCase):
 class SplitAndMoveBusyTests(MergeTestCase):
     """A busy novel refuses a split or a move before anything changes on disk or in the rows."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = bare_novel("lotm", "lotm")
         self.first = self.make_source(
@@ -507,20 +510,20 @@ class SplitAndMoveBusyTests(MergeTestCase):
             1,
         )
 
-    def _assert_nothing_moved(self):
+    def _assert_nothing_moved(self) -> None:
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "lotm", "site-b")))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "moved-away")))
         self.assertFalse(Novel.objects.filter(slug="moved-away").exists())
         self.second.refresh_from_db()
         self.assertEqual(self.second.novel_id, self.novel.pk)
 
-    def test_split_refuses_while_the_novel_has_an_active_crawl(self):
+    def test_split_refuses_while_the_novel_has_an_active_crawl(self) -> None:
         make_job(novel=self.novel)
         with self.assertRaises(FolderBusy):
             split_novel(self.novel, [self.second], new_slug="moved-away")
         self._assert_nothing_moved()
 
-    def test_move_sources_refuses_while_the_target_has_an_active_crawl(self):
+    def test_move_sources_refuses_while_the_target_has_an_active_crawl(self) -> None:
         make_job(novel=self.target)
         with self.assertRaises(FolderBusy):
             move_sources(self.novel, [self.second], self.target)

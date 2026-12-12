@@ -63,7 +63,7 @@ class DisabledEntry:
 
     def __init__(
         self, domain, reason, disable_reason=None, hosts=(), date=None, tested=None
-    ):
+    ) -> None:
         self.domain = domain
         self.reason = reason
         self.disable_reason = disable_reason
@@ -81,7 +81,7 @@ class DisabledEntry:
             getattr(self, field) == getattr(other, field) for field in self.__slots__
         )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"DisabledEntry(domain={self.domain!r}, reason={self.reason!r})"
 
 

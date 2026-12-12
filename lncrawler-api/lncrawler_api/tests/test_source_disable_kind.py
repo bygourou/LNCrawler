@@ -306,7 +306,7 @@ MIGRATED_DOMAINS = frozenset(
 
 class DisableKindTests(SimpleTestCase):
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         super().setUpClass()
         cls.crawlers = load_sources()
         cls.rows = load_disabled(force=True)
@@ -315,7 +315,7 @@ class DisableKindTests(SimpleTestCase):
     def disabled_crawlers(self):
         return [c for c in self.crawlers if c.is_disabled or c.disable_reason]
 
-    def test_the_vocabulary_is_the_specs(self):
+    def test_the_vocabulary_is_the_specs(self) -> None:
         self.assertEqual(
             DISABLE_KINDS,
             ("mtl", "paywall", "dead", "blocked", "not_novel", "mirror", "other"),
@@ -323,7 +323,7 @@ class DisableKindTests(SimpleTestCase):
         # Django-free: the crawler package must not import the API.
         self.assertIsNone(Crawler.disable_kind)
 
-    def test_every_disabled_site_has_a_kind(self):
+    def test_every_disabled_site_has_a_kind(self) -> None:
         bad_rows = [row.domain for row in self.rows if row.reason not in DISABLE_KINDS]
         self.assertEqual(bad_rows, [])
         bad_classes = sorted(
@@ -333,7 +333,7 @@ class DisableKindTests(SimpleTestCase):
         )
         self.assertEqual(bad_classes, [])
 
-    def test_an_enabled_source_has_no_kind(self):
+    def test_an_enabled_source_has_no_kind(self) -> None:
         enabled = [
             c.file_path
             for c in self.crawlers
@@ -341,7 +341,7 @@ class DisableKindTests(SimpleTestCase):
         ]
         self.assertEqual(enabled, [])
 
-    def test_no_enabled_crawler_is_a_yaml_row(self):
+    def test_no_enabled_crawler_is_a_yaml_row(self) -> None:
         # The other half of the collision rule, stated exactly: a live crawler's own
         # normalized handles never appear in disabled.yaml (load_sources already
         # refuses the collision; this pins it against the API-side normalization too).
@@ -358,7 +358,7 @@ class DisableKindTests(SimpleTestCase):
             with self.subTest(source=crawler.file_path):
                 self.assertFalse(handles & set(disabled_map))
 
-    def test_bad_disable_kind_is_zero_across_both_representations(self):
+    def test_bad_disable_kind_is_zero_across_both_representations(self) -> None:
         bad = (
             sum(1 for row in self.rows if row.reason not in DISABLE_KINDS)
             + sum(
@@ -375,19 +375,19 @@ class DisableKindTests(SimpleTestCase):
         )
         self.assertEqual(bad, 0)
 
-    def test_a_site_without_a_recorded_reason_is_other(self):
+    def test_a_site_without_a_recorded_reason_is_other(self) -> None:
         for domain in NO_REASON_DOMAINS:
             with self.subTest(domain=domain):
                 row = self.by_domain[domain]
                 self.assertIsNone(row.disable_reason)
                 self.assertEqual(row.reason, "other")
 
-    def test_the_values_riddled_out_by_reading_the_reasons_again(self):
+    def test_the_values_riddled_out_by_reading_the_reasons_again(self) -> None:
         for domain, kind in REVIEWED.items():
             with self.subTest(domain=domain):
                 self.assertEqual(self.by_domain[domain].reason, kind)
 
-    def test_the_sites_disabled_for_mtl_say_so_in_their_reason(self):
+    def test_the_sites_disabled_for_mtl_say_so_in_their_reason(self) -> None:
         # `mtl` only when the reason says the site's content is machine-translated.
         for row in self.rows:
             if row.reason != "mtl":
@@ -402,7 +402,7 @@ class DisableKindTests(SimpleTestCase):
                     f"{row.domain} is `mtl` without saying so: {row.disable_reason!r}",
                 )
 
-    def test_the_classified_sites_cover_the_whole_catalogue(self):
+    def test_the_classified_sites_cover_the_whole_catalogue(self) -> None:
         counts = {}
         for row in self.rows:
             counts[row.reason] = counts.get(row.reason, 0) + 1
@@ -418,7 +418,7 @@ class DisableKindTests(SimpleTestCase):
         self.assertGreater(counts.get("paywall", 0), 20)
         self.assertGreater(counts.get("blocked", 0), 20)
 
-    def test_a_yaml_host_resolves_as_disabled_with_its_kind_and_text(self):
+    def test_a_yaml_host_resolves_as_disabled_with_its_kind_and_text(self) -> None:
         entry = get_disabled_entry("https://www.33bqg.com/book/1")
         self.assertIsNotNone(entry)
         self.assertEqual(entry.domain, "33bqg.com")
@@ -427,14 +427,14 @@ class DisableKindTests(SimpleTestCase):
         # An alias host resolves to the same row.
         self.assertIs(get_disabled_entry("m.33bqg.com"), entry)
 
-    def test_a_yaml_host_is_not_a_crawler(self):
+    def test_a_yaml_host_is_not_a_crawler(self) -> None:
         self.assertIsNone(get_crawler_by_url("https://inkitt.com/novel/x"))
         self.assertNotIn(
             "inkitt.com",
             {c.key for c in self.crawlers},
         )
 
-    def test_newly_disabled_rows_record_date_and_tested(self):
+    def test_newly_disabled_rows_record_date_and_tested(self) -> None:
         # `date`/`tested` are REQUIRED for a newly disabled site (file header,
         # SOURCE_GUIDE) but the 254 migrated rows recorded neither, so
         # MIGRATED_DOMAINS allowlists exactly those. The loader stays tolerant (it
@@ -463,7 +463,7 @@ class DisableKindTests(SimpleTestCase):
 class DisabledYamlValidationTests(SimpleTestCase):
     """`load_disabled`'s file rules, on throwaway text (the real file is covered above)."""
 
-    def assertRejected(self, text):
+    def assertRejected(self, text) -> None:
         # Resolve the class (and the parser) per call, never the module-level import:
         # `test_source_keys` reloads `lncrawl.core.sources` in place, after which the
         # parser raises the post-reload class while this module still binds the
@@ -475,37 +475,37 @@ class DisabledYamlValidationTests(SimpleTestCase):
         with self.assertRaises(Err):
             parse(text, "test.yaml")
 
-    def test_an_unknown_reason_fails(self):
+    def test_an_unknown_reason_fails(self) -> None:
         self.assertRejected('- domain: "x.example"\n  reason: "bogus"\n')
 
-    def test_a_missing_reason_fails(self):
+    def test_a_missing_reason_fails(self) -> None:
         self.assertRejected('- domain: "x.example"\n  disable_reason: "gone"\n')
 
-    def test_a_missing_domain_fails(self):
+    def test_a_missing_domain_fails(self) -> None:
         self.assertRejected('- reason: "dead"\n')
 
-    def test_a_duplicate_host_fails(self):
+    def test_a_duplicate_host_fails(self) -> None:
         self.assertRejected(
             '- domain: "x.example"\n  reason: "dead"\n'
             '- domain: "x.example"\n  reason: "blocked"\n'
         )
 
-    def test_an_alias_claimed_twice_fails(self):
+    def test_an_alias_claimed_twice_fails(self) -> None:
         self.assertRejected(
             '- domain: "x.example"\n  hosts: ["shared.example"]\n  reason: "dead"\n'
             '- domain: "y.example"\n  hosts: ["shared.example"]\n  reason: "dead"\n'
         )
 
-    def test_a_non_normalized_host_fails(self):
+    def test_a_non_normalized_host_fails(self) -> None:
         self.assertRejected('- domain: "WWW.X.example"\n  reason: "dead"\n')
         self.assertRejected('- domain: "https://x.example/"\n  reason: "dead"\n')
 
-    def test_an_unknown_key_fails(self):
+    def test_an_unknown_key_fails(self) -> None:
         self.assertRejected(
             '- domain: "x.example"\n  reason: "dead"\n  colour: "blue"\n'
         )
 
-    def test_bare_values_fail(self):
+    def test_bare_values_fail(self) -> None:
         # The file's own contract: double-quoted strings, `null`, or a flow list.
         # A bare token used to be kept verbatim, so a trailing ` # comment` became
         # part of a host (which then matched no host at all) and `none` read as text.
@@ -518,7 +518,7 @@ class DisabledYamlValidationTests(SimpleTestCase):
             with self.subTest(case=label):
                 self.assertRejected(text)
 
-    def test_a_bad_date_fails_and_a_real_one_passes(self):
+    def test_a_bad_date_fails_and_a_real_one_passes(self) -> None:
         self.assertRejected(
             '- domain: "x.example"\n  reason: "dead"\n  date: "yesterday"\n'
         )

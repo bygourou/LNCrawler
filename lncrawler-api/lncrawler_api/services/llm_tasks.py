@@ -103,7 +103,7 @@ class LLMTask:
         makes one call and returns the chat result. Raise ``LLMParseError`` when the reply is unusable."""
         return judged
 
-    def has_nothing_left(self, candidate, judgement):
+    def has_nothing_left(self, candidate, judgement) -> bool:
         """True when a "yes" has nothing left to change now: it is then a "no", rejected by the LLM."""
         return False
 
@@ -173,7 +173,7 @@ def _judge(task, candidate, judgement):
     )
 
 
-def _record(candidate, status, reason, judgement, decided_by, now):
+def _record(candidate, status, reason, judgement, decided_by, now) -> None:
     """Set the final status, reason and decider on ``candidate`` (not saved)."""
     candidate.status = status
     candidate.reason = "; ".join(
@@ -209,7 +209,7 @@ def settle(task, candidate, judgement, decided_by=Candidate.DECIDED_LLM):
     return status
 
 
-def _reset_stuck(task_name, now):
+def _reset_stuck(task_name, now) -> None:
     """Clear claims whose worker died, so the candidates are claimed again."""
     Candidate.objects.filter(
         kind=task_name,
@@ -249,7 +249,7 @@ def _claim(task, now, exclude=()):
     return batch
 
 
-def _drop(candidate, reason):
+def _drop(candidate, reason) -> None:
     """Delete a claimed candidate whose target is gone. It was not sent, so no decision is kept."""
     logger.info("Candidate %s (%s) dropped: %s", candidate.pk, candidate.kind, reason)
     candidate.delete()
@@ -286,7 +286,7 @@ def _release(task, pk, token, *, reason, attempt, not_before=None):
         return candidate.status
 
 
-def _fail_one(task, pk, token, reason, counts, stdout):
+def _fail_one(task, pk, token, reason, counts, stdout) -> None:
     status = _release(task, pk, token, reason=reason, attempt=True)
     if status is None:
         return
@@ -295,7 +295,7 @@ def _fail_one(task, pk, token, reason, counts, stdout):
         stdout.write(f"candidate {pk}: {status}: {reason[:200]}")
 
 
-def _fail_all(task, kept, token, exc, counts, stdout):
+def _fail_all(task, kept, token, exc, counts, stdout) -> None:
     reason = f"{type(exc).__name__}: {exc}"[:2000]
     if isinstance(exc, LLMError):
         logger.warning(
@@ -346,7 +346,7 @@ def _settle_one(task, pk, token, judgement, call, counts, stdout):
     counts["done"] += 1
 
 
-def _settle_two_phase(task, pk, token, judgement, call, counts, stdout):
+def _settle_two_phase(task, pk, token, judgement, call, counts, stdout) -> None:
     """Settle a candidate whose change must run outside any transaction.
 
     1. Under the lock, the verdict and the status are stored; the claim is kept, so
@@ -428,7 +428,7 @@ def _settle_two_phase(task, pk, token, judgement, call, counts, stdout):
     counts["done"] += 1
 
 
-def _rate_limited(task, kept, token, exc):
+def _rate_limited(task, kept, token, exc) -> str:
     """Give the batch back after a 429. Not the candidates' fault: no attempt is counted and the run stops."""
     reason = (
         f"no provider available: {exc.reason}"[:2000]
@@ -830,7 +830,7 @@ def _names_match(candidate, item):
     return len(parts) == 2 and {normalize_author(part) for part in parts} == names
 
 
-def _author_merge_refusal(candidate, item):
+def _author_merge_refusal(candidate, item) -> str | None:
     """Why a judged "yes" must not merge (the name checks), or None when it may."""
     first, second = candidate.target_names[:2]
     if item["relation"] == "bracketed_original" and not is_bracketed_original(
@@ -1249,7 +1249,7 @@ class TagMergeTask(LLMTask):
                 }
         return judged
 
-    def has_nothing_left(self, candidate, judgement):
+    def has_nothing_left(self, candidate, judgement) -> bool:
         plans, _usage = tms.plan_sets(judgement["sets"])
         return not plans
 

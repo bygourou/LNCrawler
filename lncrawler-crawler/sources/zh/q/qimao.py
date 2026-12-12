@@ -128,7 +128,7 @@ def _expand_key(key: bytes):
 def _decrypt_block(block: bytes, round_keys) -> bytes:
     state = [[block[c * 4 + r] for c in range(4)] for r in range(4)]
 
-    def add_round_key(rk):
+    def add_round_key(rk) -> None:
         for c in range(4):
             for r in range(4):
                 state[r][c] ^= rk[c * 4 + r]

@@ -36,7 +36,7 @@ NOVEL_IDS_CAP = 10
 class Command(BaseCommand):
     help = "Queue probable duplicate authors for LLM judging."
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         self.counts = defaultdict(int)
         self.blocked = blocked_pairs(Candidate.KIND_AUTHOR_MERGE)
 
@@ -50,7 +50,7 @@ class Command(BaseCommand):
             )
         )
 
-    def _store(self, a, b, rule, signals):
+    def _store(self, a, b, rule, signals) -> None:
         """Queue the pair as a pending candidate, or refresh the open one that names it."""
         first, second = ordered_pair(a, b, key=lambda author: author.pk)
         signature = sorted_pk_signature([first.pk, second.pk])
@@ -77,7 +77,7 @@ class Command(BaseCommand):
             row.signals = signals
             row.save(update_fields=["target_names", "signals", "updated_at"])
 
-    def _rule_a(self):
+    def _rule_a(self) -> None:
         keys = list(
             Author.objects.exclude(normalized="")
             .order_by()
@@ -92,7 +92,7 @@ class Command(BaseCommand):
             for other in authors[1:]:
                 self._store(survivor, other, "normalized", {"normalized": key})
 
-    def _rule_b(self):
+    def _rule_b(self) -> None:
         for author in list(Author.objects.order_by("pk")):
             runs = script_runs_with_kind(author.name)
             if len(runs) < 2:
@@ -115,7 +115,7 @@ class Command(BaseCommand):
                 first, second = resolved.values()
                 self._store(first, second, "mixed_script", signals)
 
-    def _rule_c(self):
+    def _rule_c(self) -> None:
         by_novel = defaultdict(lambda: defaultdict(set))
         rows = NovelFromSource.authors.through.objects.order_by().values_list(
             "novelfromsource__novel_id", "novelfromsource_id", "author_id"

@@ -141,7 +141,7 @@ def _pending_source_pks():
     return list(pending.values_list("pk", flat=True))
 
 
-def _record_read_failure(source, exc):
+def _record_read_failure(source, exc) -> None:
     """Count a failed read against the source; give up on it after a few."""
     with transaction.atomic():
         locked = NovelFromSource.objects.select_for_update().get(pk=source.pk)
@@ -160,7 +160,7 @@ def _record_read_failure(source, exc):
         locked.save(update_fields=fields)
 
 
-def _write_results(source, fingerprints, word_counts):
+def _write_results(source, fingerprints, word_counts) -> None:
     """Write one source's derived data and mark it done, in one transaction.
 
     The `NovelFromSource` row lock is the one the importer takes, taken per

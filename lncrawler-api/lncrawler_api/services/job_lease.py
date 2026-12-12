@@ -35,13 +35,13 @@ RUNNING_STATUSES = tuple(
 _claim_attempt = None
 
 
-def pin(attempt):
+def pin(attempt) -> None:
     """Remember the attempt this process was claimed with (None unpins)."""
     global _claim_attempt
     _claim_attempt = attempt
 
 
-def unpin():
+def unpin() -> None:
     pin(None)
 
 
@@ -62,7 +62,7 @@ def renew(job_id, attempt, seconds):
     return bool(extended)
 
 
-def _renew_loop(job_id, attempt, stop, every, seconds):
+def _renew_loop(job_id, attempt, stop, every, seconds) -> None:
     while not stop.wait(every):
         try:
             # A background thread gets no request-cycle cleanup: CONN_MAX_AGE and a DB

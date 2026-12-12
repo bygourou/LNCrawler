@@ -21,7 +21,7 @@ from .helpers import MergeTestCase, make_novel
 
 
 class RepointChapterDataTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.novel = make_novel(title="Foo", slug="foo", novel_path="foo")
         external = ExternalSource.objects.create(source_name="site")
@@ -37,7 +37,9 @@ class RepointChapterDataTests(MergeTestCase):
     def _chapter(self, source, number):
         return source.chapters.get(chapter_id=number)
 
-    def test_comments_and_reading_position_move_to_the_matching_winner_chapter(self):
+    def test_comments_and_reading_position_move_to_the_matching_winner_chapter(
+        self,
+    ) -> None:
         loser_ch1 = self._chapter(self.loser, 1)
         Comment.objects.create(chapter=loser_ch1, author_name="a", message="first")
         Comment.objects.create(chapter=loser_ch1, author_name="b", message="second")
@@ -55,7 +57,7 @@ class RepointChapterDataTests(MergeTestCase):
         history = ReadingHistory.objects.get(user=user, novel=self.novel)
         self.assertEqual(history.current_chapter, self._chapter(self.winner, 2))
 
-    def test_comment_on_an_unmatched_chapter_becomes_a_novel_comment(self):
+    def test_comment_on_an_unmatched_chapter_becomes_a_novel_comment(self) -> None:
         unmatched = Comment.objects.create(
             chapter=self._chapter(self.loser, 3),
             author_name="c",
@@ -68,7 +70,7 @@ class RepointChapterDataTests(MergeTestCase):
         self.assertIsNone(unmatched.chapter)
         self.assertEqual(unmatched.novel, self.novel)
 
-    def test_no_related_rows_leaves_the_winner_untouched(self):
+    def test_no_related_rows_leaves_the_winner_untouched(self) -> None:
         _repoint_chapter_data(self.loser, self.winner, self.novel)
 
         self.assertFalse(
@@ -79,7 +81,7 @@ class RepointChapterDataTests(MergeTestCase):
 class ImportRepointTestCase(TestCase):
     """A temp library; v3 records can be written into it."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.library = tempfile.mkdtemp(prefix="lncrawl-repoint-")
         self.addCleanup(shutil.rmtree, self.library, True)
         override = override_settings(LNCRAWL_OUTPUT_PATH=self.library)
@@ -137,7 +139,7 @@ class ImportRepointTestCase(TestCase):
 class ImportStaleRowTests(ImportRepointTestCase):
     """An unmatched row whose position an incoming chapter claims."""
 
-    def test_a_new_v3_chapter_taking_a_stale_rows_slot_gets_its_user_data(self):
+    def test_a_new_v3_chapter_taking_a_stale_rows_slot_gets_its_user_data(self) -> None:
         """The case: unreachable in the v2 importer, reachable once matching is by key."""
         source = self.import_v3(
             [
@@ -168,7 +170,7 @@ class ImportStaleRowTests(ImportRepointTestCase):
         self.assertEqual(history.current_chapter_id, target.pk)
         self.assertEqual(updated.chapters.count(), 3)
 
-    def test_a_replaced_chapter_hands_its_user_data_to_its_successor(self):
+    def test_a_replaced_chapter_hands_its_user_data_to_its_successor(self) -> None:
         """The chapter was replaced in place: a new key and URL, so nothing matches the old row."""
         source = self.import_v3(
             [
@@ -196,7 +198,7 @@ class ImportStaleRowTests(ImportRepointTestCase):
         self.assertEqual(comment.chapter_id, target.pk)
         self.assertEqual(history.current_chapter_id, target.pk)
 
-    def test_an_orphan_with_user_data_keeps_its_old_position_above_n(self):
+    def test_an_orphan_with_user_data_keeps_its_old_position_above_n(self) -> None:
         source = self.import_v3(
             [
                 self.v3_chapter(1, "/ch1"),
@@ -226,7 +228,7 @@ class ImportStaleRowTests(ImportRepointTestCase):
             sorted(updated.chapters.values_list("chapter_id", flat=True)), [1, 2, 3]
         )
 
-    def test_an_orphan_with_no_user_data_is_deleted(self):
+    def test_an_orphan_with_no_user_data_is_deleted(self) -> None:
         source = self.import_v3(
             [
                 self.v3_chapter(1, "/ch1"),
@@ -240,7 +242,7 @@ class ImportStaleRowTests(ImportRepointTestCase):
             list(source.chapters.values_list("chapter_id", flat=True)), [1]
         )
 
-    def test_a_renumbered_chapter_keeps_its_comment_without_a_repoint(self):
+    def test_a_renumbered_chapter_keeps_its_comment_without_a_repoint(self) -> None:
         """The row moves; its user data follows the row, so nothing is repointed."""
         source = self.import_v3(
             [

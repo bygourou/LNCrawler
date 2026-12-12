@@ -18,7 +18,7 @@ class sixnineshu(Crawler):
         "https://www.69shuba.pro/",
     ]
 
-    def initialize(self):
+    def initialize(self) -> None:
         # the default lxml parser cannot handle the huge gbk encoded sites (fails after 4.3k chapters)
         self.init_parser("html.parser")
         self.init_executor(ratelimit=20)
@@ -64,7 +64,7 @@ class sixnineshu(Crawler):
             )
         return results[offset : offset + limit]
 
-    def read_novel_info(self):
+    def read_novel_info(self) -> None:
         logger.debug("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url, encoding="gbk")
 

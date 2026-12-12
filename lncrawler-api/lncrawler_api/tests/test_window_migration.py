@@ -35,7 +35,7 @@ def _column(table, column):
 
 
 class ChapterPositionConstraintTests(TestCase):
-    def test_position_uniqueness_is_the_deferrable_window_constraint(self):
+    def test_position_uniqueness_is_the_deferrable_window_constraint(self) -> None:
         definition = _constraint("chapter_pos_uniq")
         self.assertIsNotNone(
             definition, "the window migration did not attach chapter_pos_uniq"
@@ -46,7 +46,7 @@ class ChapterPositionConstraintTests(TestCase):
         self.assertIn("UNIQUE (novel_from_source_id, chapter_id)", body)
         self.assertIn("DEFERRABLE INITIALLY DEFERRED", body)
 
-    def test_the_old_constraint_is_gone(self):
+    def test_the_old_constraint_is_gone(self) -> None:
         # Two constraints on the same columns would both be enforced, and the v2 index would
         # keep a second copy of every entry for nothing.
         self.assertIsNone(_constraint("chapter_source_chapter_uniq"))
@@ -56,7 +56,7 @@ class ChapterPositionConstraintTests(TestCase):
                 cur.fetchone()[0], "the old constraint index still exists"
             )
 
-    def test_positions_can_be_renumbered_with_a_plain_update(self):
+    def test_positions_can_be_renumbered_with_a_plain_update(self) -> None:
         # What the window buys the importer: an insertion in the middle can move
         # the whole tail with plain updates, no park step, because the unique constraint is
         # checked at COMMIT and the intermediate states are consistent by then.
@@ -78,7 +78,7 @@ class ChapterPositionConstraintTests(TestCase):
             list(source.chapters.values_list("chapter_id", flat=True)), [2, 3]
         )
 
-    def test_two_rows_at_one_position_still_fail_at_commit(self):
+    def test_two_rows_at_one_position_still_fail_at_commit(self) -> None:
         # More permissive, not weak: the deferral moves the check, it does not remove it.
         source = make_source(bare_novel("window-still-unique"))
         Chapter.objects.create(
@@ -97,7 +97,7 @@ class ChapterPositionConstraintTests(TestCase):
 class V3SchemaTests(TestCase):
     """The columns and tables the window migration adds, as the database has them."""
 
-    def test_the_new_tables_exist_and_start_empty(self):
+    def test_the_new_tables_exist_and_start_empty(self) -> None:
         self.assertEqual(ChapterFingerprint.objects.count(), 0)
         # Genres are tags now (G1): the Genre/GenreMapping tables are gone, and the
         # source's genres point at Tag through their own through table.
@@ -110,7 +110,7 @@ class V3SchemaTests(TestCase):
             with self.subTest(column=column):
                 self.assertIsNotNone(_column("lncrawler_api_tag", column))
 
-    def test_model_version_is_not_null_and_has_no_column_default(self):
+    def test_model_version_is_not_null_and_has_no_column_default(self) -> None:
         # Existing rows read 2 (the one-off default of the ADD COLUMN), new rows take Django's
         # 3: a database default would freeze one of the two, so there must be none.
         column = _column("lncrawler_api_novelfromsource", "model_version")
@@ -132,12 +132,12 @@ class V3SchemaTests(TestCase):
         self.assertEqual(_column("lncrawler_api_chapter", "body_ref")[1], "YES")
         self.assertEqual(_column("lncrawler_api_volume", "release_date")[0], "date")
 
-    def test_a_new_source_row_is_a_v3_row(self):
+    def test_a_new_source_row_is_a_v3_row(self) -> None:
         source = make_source(bare_novel("window-model-version"))
         source.refresh_from_db()
         self.assertEqual(source.model_version, 3)
 
-    def test_the_new_columns_default_through_django(self):
+    def test_the_new_columns_default_through_django(self) -> None:
         # No database default (see above), so the model's defaults are what a written row gets.
         source = make_source(bare_novel("window-defaults"))
         chapter = Chapter.objects.create(
@@ -149,7 +149,7 @@ class V3SchemaTests(TestCase):
         self.assertFalse(chapter.locked)
         self.assertIsNone(chapter.body_ref)
 
-    def test_source_genres_are_tags(self):
+    def test_source_genres_are_tags(self) -> None:
         # `genres` is the site's genre-box subset of `tags`, both pointing at Tag.
         source = make_source(bare_novel("window-genres-are-tags"))
         tag = Tag.objects.create(name="Xianxia")

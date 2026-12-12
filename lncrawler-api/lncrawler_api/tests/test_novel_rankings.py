@@ -13,7 +13,7 @@ from .helpers import make_novel, make_source
 
 
 class NovelRankingRefreshTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         cache.clear()
         self.today = date.today()
         self.external = ExternalSource.objects.create(source_name="rank-site")
@@ -69,7 +69,7 @@ class NovelRankingRefreshTests(TestCase):
         novel.refresh_from_db()
         return novel
 
-    def test_refresh_writes_sums_and_average(self):
+    def test_refresh_writes_sums_and_average(self) -> None:
         updated = refresh_novel_rankings()
         self.assertEqual(updated, 3)
 
@@ -88,13 +88,13 @@ class NovelRankingRefreshTests(TestCase):
         self.assertEqual(gamma.rank_week_views, 10)
         self.assertAlmostEqual(gamma.rank_avg_rating, 5.0)
 
-    def test_second_refresh_writes_nothing(self):
+    def test_second_refresh_writes_nothing(self) -> None:
         refresh_novel_rankings()
         self.assertEqual(refresh_novel_rankings(), 0)
 
 
 class NovelRankingSearchTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         cache.clear()
         today = date.today()
         external = ExternalSource.objects.create(source_name="rank-search-site")
@@ -138,29 +138,29 @@ class NovelRankingSearchTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in response.data["results"]]
 
-    def test_popularity_sort_uses_refreshed_order(self):
+    def test_popularity_sort_uses_refreshed_order(self) -> None:
         titles = self._titles(sort_by="popularity", sort_order="desc")
         self.assertEqual(titles, ["Gamma", "Alpha", "Beta"])
 
-    def test_default_search_sorts_most_viewed_first(self):
+    def test_default_search_sorts_most_viewed_first(self) -> None:
         titles = self._titles()
         self.assertEqual(titles, ["Gamma", "Alpha", "Beta"])
 
-    def test_title_sort_defaults_to_ascending(self):
+    def test_title_sort_defaults_to_ascending(self) -> None:
         titles = self._titles(sort_by="title")
         self.assertEqual(titles, ["Alpha", "Beta", "Gamma"])
 
-    def test_trending_sort_uses_refreshed_order(self):
+    def test_trending_sort_uses_refreshed_order(self) -> None:
         titles = self._titles(sort_by="trending", sort_order="desc")
         self.assertEqual(titles, ["Beta", "Alpha", "Gamma"])
 
-    def test_rating_sort_uses_refreshed_order(self):
+    def test_rating_sort_uses_refreshed_order(self) -> None:
         titles = self._titles(sort_by="rating", sort_order="desc")
         self.assertEqual(titles, ["Gamma", "Alpha", "Beta"])
 
 
 class LastUpdatedSortTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         cache.clear()
         now = timezone.now()
         external = ExternalSource.objects.create(source_name="rank-updated-site")
@@ -195,26 +195,26 @@ class LastUpdatedSortTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in response.data["results"]]
 
-    def test_desc_puts_most_recent_update_first_and_never_updated_last(self):
+    def test_desc_puts_most_recent_update_first_and_never_updated_last(self) -> None:
         self.assertEqual(
             self._titles(sort_by="last_updated", sort_order="desc"),
             ["Fresh", "Middle", "Old", "Bare", "Unupdated"],
         )
 
-    def test_asc_orders_by_most_recent_update_and_never_updated_last(self):
+    def test_asc_orders_by_most_recent_update_and_never_updated_last(self) -> None:
         # Asc uses the same most recent update as desc (not the oldest source): Fresh sits after Middle.
         self.assertEqual(
             self._titles(sort_by="last_updated", sort_order="asc"),
             ["Old", "Middle", "Fresh", "Bare", "Unupdated"],
         )
 
-    def test_default_direction_is_ascending(self):
+    def test_default_direction_is_ascending(self) -> None:
         self.assertEqual(
             self._titles(sort_by="last_updated"),
             ["Old", "Middle", "Fresh", "Bare", "Unupdated"],
         )
 
-    def test_projection_is_stale_until_next_refresh(self):
+    def test_projection_is_stale_until_next_refresh(self) -> None:
         NovelFromSource.objects.filter(source_slug="old-0").update(
             last_chapter_update=self.now
         )
@@ -226,5 +226,5 @@ class LastUpdatedSortTests(TestCase):
             self._titles(sort_by="last_updated", sort_order="desc")[0], "Old"
         )
 
-    def test_refresh_writes_nothing_when_last_update_unchanged(self):
+    def test_refresh_writes_nothing_when_last_update_unchanged(self) -> None:
         self.assertEqual(refresh_novel_rankings(), 0)

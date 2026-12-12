@@ -23,7 +23,7 @@ HTTP_MESSAGE = "HTTP Error 503: Service Unavailable"
 
 
 class HealthTestCase(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.external = ExternalSource.objects.create(
             source_name="site.example", key="site.example"
         )
@@ -54,7 +54,7 @@ class HealthTestCase(TestCase):
 
 
 class FailureCounterTests(HealthTestCase):
-    def test_the_first_failure_counts_and_starts_the_streak(self):
+    def test_the_first_failure_counts_and_starts_the_streak(self) -> None:
         source = self._finish()
         self.assertEqual(source.consecutive_failures, 1)
         self.assertEqual(source.last_failure_kind, "http")
@@ -63,13 +63,13 @@ class FailureCounterTests(HealthTestCase):
         self.assertIsNone(source.last_success_at)
         self.assertEqual(source.status, "alive")
 
-    def test_two_failures_do_not_pause(self):
+    def test_two_failures_do_not_pause(self) -> None:
         self._finish()
         source = self._finish()
         self.assertEqual(source.consecutive_failures, 2)
         self.assertIsNone(source.paused_until)
 
-    def test_the_third_failure_pauses_for_an_hour(self):
+    def test_the_third_failure_pauses_for_an_hour(self) -> None:
         self._finish()
         self._finish()
         before = timezone.now()
@@ -79,7 +79,7 @@ class FailureCounterTests(HealthTestCase):
             (source.paused_until - before).total_seconds(), 3600, delta=30
         )
 
-    def test_each_further_failure_doubles_the_pause(self):
+    def test_each_further_failure_doubles_the_pause(self) -> None:
         pauses = []
         for _ in range(5):
             before = timezone.now()
@@ -90,7 +90,7 @@ class FailureCounterTests(HealthTestCase):
                 pauses.append(round((source.paused_until - before).total_seconds()))
         self.assertEqual(pauses, [None, None, 3600, 7200, 14400])
 
-    def test_the_pause_is_capped_at_seven_days(self):
+    def test_the_pause_is_capped_at_seven_days(self) -> None:
         for _ in range(12):
             source = self._finish()
         a_week = timedelta(days=7).total_seconds()
@@ -101,13 +101,13 @@ class FailureCounterTests(HealthTestCase):
             (source.paused_until - timezone.now()).total_seconds(), a_week - 60
         )
 
-    def test_the_streak_keeps_its_first_failing_since(self):
+    def test_the_streak_keeps_its_first_failing_since(self) -> None:
         first = self._finish()
         failing_since = first.failing_since
         source = self._finish()
         self.assertEqual(source.failing_since, failing_since)
 
-    def test_kinds_are_the_five_of_the_spec(self):
+    def test_kinds_are_the_five_of_the_spec(self) -> None:
         self.assertEqual(
             set(source_health.FAILURE_KINDS),
             {"dns", "http", "zero_chapters", "anomaly", "other"},
@@ -115,7 +115,7 @@ class FailureCounterTests(HealthTestCase):
 
 
 class SuccessTests(HealthTestCase):
-    def test_a_success_resets_the_counters_and_the_pause(self):
+    def test_a_success_resets_the_counters_and_the_pause(self) -> None:
         for _ in range(4):
             self._finish()
         source = self._finish(status=Job.STATUS_DOWNLOAD_COMPLETED, message=None)
@@ -125,12 +125,12 @@ class SuccessTests(HealthTestCase):
         self.assertIsNotNone(source.last_success_at)
         self.assertEqual(source.status, "alive")
 
-    def test_a_success_revives_a_dead_site(self):
+    def test_a_success_revives_a_dead_site(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(status="dead")
         source = self._finish(status=Job.STATUS_DOWNLOAD_COMPLETED, message=None)
         self.assertEqual(source.status, "alive")
 
-    def test_a_success_does_not_clear_disabled(self):
+    def test_a_success_does_not_clear_disabled(self) -> None:
         # `disabled` comes only from the registry, never from health.
         ExternalSource.objects.filter(pk=self.external.pk).update(status="disabled")
         source = self._finish(status=Job.STATUS_DOWNLOAD_COMPLETED, message=None)
@@ -139,7 +139,7 @@ class SuccessTests(HealthTestCase):
 
 
 class FailureKindsTests(HealthTestCase):
-    def test_a_dns_message_is_kind_dns_and_logs_the_host(self):
+    def test_a_dns_message_is_kind_dns_and_logs_the_host(self) -> None:
         # The unresolved host is a log line, not a column on the source.
         with self.assertLogs("lncrawler_api", "INFO") as logs:
             source = self._finish(
@@ -154,30 +154,30 @@ class FailureKindsTests(HealthTestCase):
             logs.output,
         )
 
-    def test_an_http_message_is_kind_http(self):
+    def test_an_http_message_is_kind_http(self) -> None:
         source = self._finish(
             message="Download process error: HTTP Error 404: Not Found"
         )
         self.assertEqual(source.last_failure_kind, "http")
 
-    def test_an_empty_crawl_is_kind_zero_chapters(self):
+    def test_an_empty_crawl_is_kind_zero_chapters(self) -> None:
         source = self._finish(
             message="Download completed but import failed: nothing",
             selected_novel={"chapters": 0},
         )
         self.assertEqual(source.last_failure_kind, "zero_chapters")
 
-    def test_an_unrecognized_failure_is_kind_other(self):
+    def test_an_unrecognized_failure_is_kind_other(self) -> None:
         source = self._finish(message="Download process error: something odd")
         self.assertEqual(source.last_failure_kind, "other")
 
-    def test_a_status_code_from_a_report_is_kind_http(self):
+    def test_a_status_code_from_a_report_is_kind_http(self) -> None:
         source = self._finish(
             message="Download process error: status_code=503 for https://site.example/novel"
         )
         self.assertEqual(source.last_failure_kind, "http")
 
-    def test_a_number_in_a_chapter_url_is_not_kind_http(self):
+    def test_a_number_in_a_chapter_url_is_not_kind_http(self) -> None:
         # `\b[45]\d\d\b` read the `404` in this link as an HTTP 4xx and hid the real kind.
         source = self._finish(
             message=(
@@ -188,14 +188,14 @@ class FailureKindsTests(HealthTestCase):
         )
         self.assertEqual(source.last_failure_kind, "zero_chapters")
 
-    def test_curls_throughput_text_is_not_kind_http(self):
+    def test_curls_throughput_text_is_not_kind_http(self) -> None:
         # curl: (28) "Less than 400 bytes/sec" is a timeout, not a 4xx from the site.
         source = self._finish(
             message="Failed to perform, curl: (28) Operation too slow. Less than 400 bytes/sec"
         )
         self.assertEqual(source.last_failure_kind, "other")
 
-    def test_a_zero_chapter_import_that_completed_is_a_failure(self):
+    def test_a_zero_chapter_import_that_completed_is_a_failure(self) -> None:
         source = self._finish(
             status=Job.STATUS_DOWNLOAD_COMPLETED,
             message=None,
@@ -204,15 +204,15 @@ class FailureKindsTests(HealthTestCase):
         self.assertEqual(source.consecutive_failures, 1)
         self.assertEqual(source.last_failure_kind, "zero_chapters")
 
-    def test_a_cancelled_job_is_not_a_site_failure(self):
+    def test_a_cancelled_job_is_not_a_site_failure(self) -> None:
         self.assertIsNone(self._finish(message="Job cancelled by user"))
         self.assertEqual(self._reload().consecutive_failures, 0)
 
-    def test_a_busy_folder_is_not_a_site_failure(self):
+    def test_a_busy_folder_is_not_a_site_failure(self) -> None:
         self.assertIsNone(self._finish(message="This novel is busy, try again later."))
         self.assertEqual(self._reload().consecutive_failures, 0)
 
-    def test_an_unsupported_url_is_not_a_site_failure(self):
+    def test_an_unsupported_url_is_not_a_site_failure(self) -> None:
         self.assertIsNone(
             self._finish(message="No crawler available for host: x.example")
         )
@@ -220,7 +220,7 @@ class FailureKindsTests(HealthTestCase):
 
 
 class AnomalyTests(HealthTestCase):
-    def test_the_anomaly_writer_of_the_importer_is_the_one_that_counts(self):
+    def test_the_anomaly_writer_of_the_importer_is_the_one_that_counts(self) -> None:
         # 1.4's guard writes the counter itself (its write has to outlive the rolled-back
         # import); the end-of-job writer must not count the same crawl twice.
         _record_anomaly(self.external.pk)
@@ -233,7 +233,7 @@ class AnomalyTests(HealthTestCase):
         self.assertEqual(source.consecutive_failures, 1)
         self.assertEqual(source.last_failure_kind, "anomaly")
 
-    def test_three_anomalies_pause_the_site(self):
+    def test_three_anomalies_pause_the_site(self) -> None:
         for _ in range(3):
             _record_anomaly(self.external.pk)
             source = self._finish(
@@ -243,7 +243,7 @@ class AnomalyTests(HealthTestCase):
         self.assertEqual(source.last_failure_kind, "anomaly")
         self.assertIsNotNone(source.paused_until)
 
-    def test_a_zero_chapter_guard_failure_is_not_double_counted_either(self):
+    def test_a_zero_chapter_guard_failure_is_not_double_counted_either(self) -> None:
         _record_anomaly(self.external.pk)
         source = self._finish(
             message="import skipped by the anomaly guard: the table of contents came back empty",
@@ -252,7 +252,7 @@ class AnomalyTests(HealthTestCase):
         self.assertEqual(source.consecutive_failures, 1)
         self.assertEqual(source.last_failure_kind, "anomaly")
 
-    def test_an_anomaly_whose_counter_rolled_back_is_counted_once_here(self):
+    def test_an_anomaly_whose_counter_rolled_back_is_counted_once_here(self) -> None:
         # `run_import` wraps the import in a transaction, so the guard's write can roll back
         # with it: the end-of-job writer must then record the failure itself, not skip it.
         source = self._finish(
@@ -261,7 +261,9 @@ class AnomalyTests(HealthTestCase):
         self.assertEqual(source.consecutive_failures, 1)
         self.assertEqual(source.last_failure_kind, "anomaly")
 
-    def test_an_anomaly_after_http_failures_is_not_taken_for_the_guard_write(self):
+    def test_an_anomaly_after_http_failures_is_not_taken_for_the_guard_write(
+        self,
+    ) -> None:
         # A counter above zero is not proof the guard's write landed: two http failures then
         # an anomaly whose write rolled back used to freeze the streak at 2, and the site
         # never reached the pause the third failure earns.
@@ -276,7 +278,7 @@ class AnomalyTests(HealthTestCase):
 
 
 class DeadRuleTests(HealthTestCase):
-    def test_a_week_of_dns_failures_kills_the_site(self):
+    def test_a_week_of_dns_failures_kills_the_site(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(
             status="alive",
             consecutive_failures=1,
@@ -286,7 +288,7 @@ class DeadRuleTests(HealthTestCase):
         source = self._finish(message="Could not resolve host: site.example")
         self.assertEqual(source.status, "dead")
 
-    def test_six_days_of_dns_failure_is_not_yet_dead(self):
+    def test_six_days_of_dns_failure_is_not_yet_dead(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(
             consecutive_failures=1,
             failing_since=timezone.now() - timedelta(days=6),
@@ -295,7 +297,7 @@ class DeadRuleTests(HealthTestCase):
         source = self._finish(message="Could not resolve host: site.example")
         self.assertEqual(source.status, "alive")
 
-    def test_the_dns_rule_needs_dns_as_the_last_kind(self):
+    def test_the_dns_rule_needs_dns_as_the_last_kind(self) -> None:
         # Eight days into a dns streak: the rule has to look at the kind that just failed,
         # not at the one the streak started with, so this http failure keeps the site alive.
         ExternalSource.objects.filter(pk=self.external.pk).update(
@@ -307,7 +309,7 @@ class DeadRuleTests(HealthTestCase):
         self.assertEqual(source.last_failure_kind, "http")
         self.assertEqual(source.status, "alive")
 
-    def test_thirty_days_without_a_success_kills_the_site(self):
+    def test_thirty_days_without_a_success_kills_the_site(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(
             last_success_at=timezone.now() - timedelta(days=31)
         )
@@ -315,7 +317,7 @@ class DeadRuleTests(HealthTestCase):
             source = self._finish()
         self.assertEqual(source.status, "dead")
 
-    def test_twenty_nine_days_without_a_success_is_not_yet_dead(self):
+    def test_twenty_nine_days_without_a_success_is_not_yet_dead(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(
             last_success_at=timezone.now() - timedelta(days=29)
         )
@@ -323,7 +325,7 @@ class DeadRuleTests(HealthTestCase):
             source = self._finish()
         self.assertEqual(source.status, "alive")
 
-    def test_a_site_never_successful_uses_failing_since(self):
+    def test_a_site_never_successful_uses_failing_since(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(
             last_success_at=None,
             consecutive_failures=2,
@@ -333,7 +335,7 @@ class DeadRuleTests(HealthTestCase):
         self.assertEqual(source.consecutive_failures, 3)
         self.assertEqual(source.status, "dead")
 
-    def test_a_recent_success_keeps_a_failing_site_alive(self):
+    def test_a_recent_success_keeps_a_failing_site_alive(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(
             last_success_at=timezone.now() - timedelta(days=1)
         )
@@ -341,7 +343,7 @@ class DeadRuleTests(HealthTestCase):
             source = self._finish()
         self.assertEqual(source.status, "alive")
 
-    def test_a_disabled_site_is_never_marked_dead(self):
+    def test_a_disabled_site_is_never_marked_dead(self) -> None:
         ExternalSource.objects.filter(pk=self.external.pk).update(
             status="disabled",
             consecutive_failures=1,
@@ -353,20 +355,20 @@ class DeadRuleTests(HealthTestCase):
 
 
 class JobLookupTests(HealthTestCase):
-    def test_a_stale_attempt_writes_nothing(self):
+    def test_a_stale_attempt_writes_nothing(self) -> None:
         job = self._job(attempt=2)
         self.assertIsNone(source_health.finish_download_job(job.pk, attempt=1))
         self.assertEqual(self._reload().consecutive_failures, 0)
 
-    def test_a_running_job_writes_nothing(self):
+    def test_a_running_job_writes_nothing(self) -> None:
         job = self._job(status=Job.STATUS_DOWNLOADING)
         self.assertIsNone(source_health.finish_download_job(job.pk))
 
-    def test_a_non_download_job_writes_nothing(self):
+    def test_a_non_download_job_writes_nothing(self) -> None:
         job = self._job(job_type=Job.JOB_TYPE_EPUB)
         self.assertIsNone(source_health.finish_download_job(job.pk))
 
-    def test_a_job_of_no_known_site_writes_nothing(self):
+    def test_a_job_of_no_known_site_writes_nothing(self) -> None:
         job = Job.objects.create(
             job_type=Job.JOB_TYPE_DOWNLOAD,
             status=Job.STATUS_FAILED,
@@ -376,7 +378,7 @@ class JobLookupTests(HealthTestCase):
         )
         self.assertIsNone(source_health.finish_download_job(job.pk))
 
-    def test_the_source_is_found_through_the_imported_slug(self):
+    def test_the_source_is_found_through_the_imported_slug(self) -> None:
         # A crawl that redirected: target_url differs, but the job knows what it imported.
         job = Job.objects.create(
             job_type=Job.JOB_TYPE_DOWNLOAD,
@@ -391,7 +393,7 @@ class JobLookupTests(HealthTestCase):
 
 
 class HarvestPauseTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         from ..models import HarvestCandidate, HarvestConfig
 
         self.config = HarvestConfig.get_solo()
@@ -406,7 +408,7 @@ class HarvestPauseTests(TestCase):
             source_name=source, novel_url=url, title=url.rsplit("/", 1)[-1]
         )
 
-    def test_a_paused_site_gets_no_harvest_job(self):
+    def test_a_paused_site_gets_no_harvest_job(self) -> None:
         ExternalSource.objects.create(
             source_name="paused.example",
             paused_until=timezone.now() + timedelta(hours=1),
@@ -424,7 +426,7 @@ class HarvestPauseTests(TestCase):
             ["harvest:fine.example"],
         )
 
-    def test_a_pause_that_has_passed_lets_harvest_through(self):
+    def test_a_pause_that_has_passed_lets_harvest_through(self) -> None:
         ExternalSource.objects.create(
             source_name="was-paused.example",
             paused_until=timezone.now() - timedelta(minutes=1),
@@ -432,7 +434,7 @@ class HarvestPauseTests(TestCase):
         self._candidate("was-paused.example", "https://was-paused.example/1")
         self.assertEqual(harvest_service.enqueue_ready(self.config), 1)
 
-    def test_a_paused_site_is_matched_by_its_key_too(self):
+    def test_a_paused_site_is_matched_by_its_key_too(self) -> None:
         ExternalSource.objects.create(
             source_name="folder-name.example",
             key="paused.example",
@@ -441,7 +443,7 @@ class HarvestPauseTests(TestCase):
         self._candidate("paused.example", "https://paused.example/1")
         self.assertEqual(harvest_service.enqueue_ready(self.config), 0)
 
-    def test_a_user_job_still_runs_on_a_paused_site(self):
+    def test_a_user_job_still_runs_on_a_paused_site(self) -> None:
         # A user's own download does not come through the feeder and the claim ignores the
         # pause: only harvest respects it.
         from ..services.downloader_service import DownloaderService
@@ -460,12 +462,12 @@ class HarvestPauseTests(TestCase):
 
 
 class _DownHandler(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
+    def do_GET(self) -> None:
         self.send_response(503)
         self.end_headers()
         self.wfile.write(b"down")
 
-    def log_message(self, *args):  # keep the test output clean
+    def log_message(self, *args) -> None:  # keep the test output clean
         pass
 
 
@@ -478,7 +480,7 @@ class FailingSiteEndToEndTests(TestCase):
     source whose URLs point at it.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         from lncrawl.core import taskman
 
         from ..utils.crawler_path import ensure_crawler_on_path
@@ -519,7 +521,7 @@ class FailingSiteEndToEndTests(TestCase):
             novel=novel,
         )
 
-    def test_an_http_503_site_is_paused_and_a_dead_dns_site_is_dead(self):
+    def test_an_http_503_site_is_paused_and_a_dead_dns_site_is_dead(self) -> None:
         # 1. The site answers 503 to the novel page, three crawls in a row.
         message = self._failing_message(self.url)
         self.assertIn("503", message)

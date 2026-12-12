@@ -33,7 +33,7 @@ LOGGER = "lncrawl.core.downloader"
 class ColdSourceCase(CrawlCase):
     """A crawled source whose bodies are all inside ``json.7z``, as a cold source is."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         if not HAS_7Z:
             self.skipTest("7z not available")
@@ -42,7 +42,7 @@ class ColdSourceCase(CrawlCase):
         """A fresh TOC: a crawl mutates the chapters it is handed, so each one gets its own."""
         return [chapter(number) for number in range(1, count + 1)]
 
-    def archive(self, store=False):
+    def archive(self, store=False) -> None:
         """Pack ``json/`` into ``json.7z`` and drop the folder, as the compressor does.
 
         ``store=True`` keeps the payload verbatim (``-mx=0``) so a test can corrupt a
@@ -104,7 +104,7 @@ class ColdSourceCase(CrawlCase):
 
 
 class StreamedRestoreTests(ColdSourceCase):
-    def test_a_cold_source_is_read_with_one_stream(self):
+    def test_a_cold_source_is_read_with_one_stream(self) -> None:
         names, _bodies_by_name = self.cold_source(6)
 
         with mock.patch("subprocess.Popen", wraps=subprocess.Popen) as popen:
@@ -129,7 +129,7 @@ class StreamedRestoreTests(ColdSourceCase):
         self.assertFalse((self.source_dir / "json").exists())
         self.assertTrue(self.archive_path().is_file())
 
-    def test_the_restored_bodies_are_the_ones_the_loose_files_held(self):
+    def test_the_restored_bodies_are_the_ones_the_loose_files_held(self) -> None:
         names, bodies_by_name = self.cold_source(5)
 
         seen, app, calls = self.restored(self.toc(5), self.site_bodies(5))
@@ -140,7 +140,9 @@ class StreamedRestoreTests(ColdSourceCase):
             [bodies_by_name[names[url(number)]] for number in range(1, 6)],
         )
 
-    def test_member_order_differs_from_chapter_order_and_the_split_still_matches(self):
+    def test_member_order_differs_from_chapter_order_and_the_split_still_matches(
+        self,
+    ) -> None:
         # The members are named by key, so the archive's order (its listing order) is not the
         # chapter order: a split that assumed the chapter order would hand out other bodies.
         names, bodies_by_name = self.cold_source(6)
@@ -164,7 +166,7 @@ class StreamedRestoreTests(ColdSourceCase):
 class ArchiveIntegrityTests(ColdSourceCase):
     """Each way the split can slip: the pass yields nothing, and the chapters are fetched again."""
 
-    def assert_whole_pass_discarded(self, count, calls, names):
+    def assert_whole_pass_discarded(self, count, calls, names) -> None:
         # Every chapter of the pass had to be fetched: none of its bodies was accepted.
         self.assertEqual(sorted(calls), [url(number) for number in range(1, count + 1)])
         for number in range(1, count + 1):
@@ -188,7 +190,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
 
         return listing
 
-    def test_a_listing_that_under_reports_fails_the_whole_pass(self):
+    def test_a_listing_that_under_reports_fails_the_whole_pass(self) -> None:
         # 7z exits 0 when its reader goes away: only the bytes past the last member prove it.
         names, _bodies_by_name = self.cold_source(4)
 
@@ -205,7 +207,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
         self.assertIn("bytes past its last listed member", "\n".join(logs.output))
         self.assert_whole_pass_discarded(4, calls, names)
 
-    def test_a_listing_that_over_reports_fails_the_whole_pass(self):
+    def test_a_listing_that_over_reports_fails_the_whole_pass(self) -> None:
         # A signed-off name with a size that the archive does not hold: the stream ends inside
         # that member, and no body of the pass may be handed out.
         names, _bodies_by_name = self.cold_source(3)
@@ -224,13 +226,13 @@ class ArchiveIntegrityTests(ColdSourceCase):
         self.assertIn("bytes early", "\n".join(logs.output))
         self.assert_whole_pass_discarded(3, calls, names)
 
-    def corrupt_member(self, marker):
+    def corrupt_member(self, marker) -> None:
         """Flip one byte inside a stored member's payload, so its block CRC no longer matches."""
         data = self.archive_path().read_bytes()
         offset = data.index(marker.encode("utf-8"))
         self.archive_path().write_bytes(data[:offset] + b"X" + data[offset + 1 :])
 
-    def test_a_corrupt_block_fails_the_whole_pass(self):
+    def test_a_corrupt_block_fails_the_whole_pass(self) -> None:
         # The byte count is untouched, so the sizes cannot catch it: 7z hands out the full
         # length of garbage and only its exit code and stderr say the block failed.
         names, _bodies_by_name = self.cold_source(3, store=True)
@@ -242,7 +244,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
         self.assertIn("7z failed reading", "\n".join(logs.output))
         self.assert_whole_pass_discarded(3, calls, names)
 
-    def test_stderr_noise_with_a_zero_exit_fails_the_whole_pass(self):
+    def test_stderr_noise_with_a_zero_exit_fails_the_whole_pass(self) -> None:
         # A build that reports the failure on stderr and still exits 0: the bytes it wrote are
         # the ones to distrust, so the whole source is fetched again.
         names, _bodies_by_name = self.cold_source(3)
@@ -285,7 +287,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
         self.assertIn("Data Error", "\n".join(logs.output))
         self.assert_whole_pass_discarded(3, calls, names)
 
-    def test_a_member_the_listing_does_not_hold_is_fetched_alone(self):
+    def test_a_member_the_listing_does_not_hold_is_fetched_alone(self) -> None:
         # The record names a body the archive lost: that chapter is fetched and the rest of the
         # pass is still good (a member that is not there consumes no bytes to stay aligned).
         bodies = self.site_bodies(3)
@@ -305,7 +307,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
 
 
 class LoneChapterTests(ColdSourceCase):
-    def test_a_lone_chapter_uses_the_single_member_read(self):
+    def test_a_lone_chapter_uses_the_single_member_read(self) -> None:
         # One body is not worth a listing plus a whole-archive stream: it is read by name.
         names, bodies_by_name = self.cold_source(1)
 
@@ -321,7 +323,7 @@ class LoneChapterTests(ColdSourceCase):
 
 
 class LockedColdSourceTests(ColdSourceCase):
-    def test_a_lock_held_elsewhere_fails_the_crawl_before_any_7z_call(self):
+    def test_a_lock_held_elsewhere_fails_the_crawl_before_any_7z_call(self) -> None:
         self.cold_source(3)
         holder = os.open(
             self.source_dir / downloader.SOURCE_LOCK_FILE, os.O_CREAT | os.O_RDWR, 0o644
@@ -351,18 +353,18 @@ class ListingTests(SimpleTestCase):
         self.addCleanup(shutil.rmtree, folder, True)
         return folder
 
-    def test_an_archive_that_is_not_there_gives_no_listing(self):
+    def test_an_archive_that_is_not_there_gives_no_listing(self) -> None:
         self.assertIsNone(
             downloader._list_archive_members(self.temp_dir() / "absent.7z")
         )
 
-    def test_a_garbage_archive_gives_no_listing(self):
+    def test_a_garbage_archive_gives_no_listing(self) -> None:
         archive = self.temp_dir() / "json.7z"
         archive.write_bytes(b"not an archive")
 
         self.assertIsNone(downloader._list_archive_members(archive))
 
-    def test_a_member_name_is_the_folder_relative_body_name(self):
+    def test_a_member_name_is_the_folder_relative_body_name(self) -> None:
         self.assertEqual(downloader._member_name("json/00001.json"), "json/00001.json")
         self.assertEqual(downloader._member_name("00001.json"), "json/00001.json")
         self.assertEqual(downloader._member_name("json\\00001.json"), "json/00001.json")

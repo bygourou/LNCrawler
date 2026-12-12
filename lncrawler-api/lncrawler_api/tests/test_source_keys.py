@@ -67,7 +67,7 @@ def _base_urls(crawler):
 
 
 class ChapterKeyTests(SimpleTestCase):
-    def test_the_default_key_is_path_and_sorted_query_without_domain(self):
+    def test_the_default_key_is_path_and_sorted_query_without_domain(self) -> None:
         cases = [
             ("https://site.com/n/1/ch-2/", "/n/1/ch-2"),
             ("https://site.com/n/1/ch-2", "/n/1/ch-2"),
@@ -93,7 +93,7 @@ class ChapterKeyTests(SimpleTestCase):
             with self.subTest(url=url):
                 self.assertEqual(keys.chapter_key(url), expected)
 
-    def test_a_key_never_exceeds_the_column(self):
+    def test_a_key_never_exceeds_the_column(self) -> None:
         long_url = (
             "https://site.com/"
             + "a" * 400
@@ -105,7 +105,9 @@ class ChapterKeyTests(SimpleTestCase):
         self.assertTrue(key.startswith("/" + "a" * 100))
         self.assertNotIn("site.com", key)
 
-    def test_two_long_keys_that_share_their_first_500_characters_stay_distinct(self):
+    def test_two_long_keys_that_share_their_first_500_characters_stay_distinct(
+        self,
+    ) -> None:
         # A collision here is a `chapter_key_uniq` violation the import cannot repair: the
         # head alone would make these one chapter, so the tail is hashed into the key.
         prefix = "/" + "a" * 600
@@ -117,7 +119,7 @@ class ChapterKeyTests(SimpleTestCase):
             keys.chapter_key("https://site.com" + prefix + "b"),
         )
 
-    def test_a_long_path_does_not_swallow_the_query(self):
+    def test_a_long_path_does_not_swallow_the_query(self) -> None:
         # The truncation runs on the whole key, not on the path: `?id=1` and `?id=2` are two
         # different chapters and must not become one.
         path = "https://site.com/" + "a" * 600
@@ -125,7 +127,7 @@ class ChapterKeyTests(SimpleTestCase):
             keys.chapter_key(path + "?id=1"), keys.chapter_key(path + "?id=2")
         )
 
-    def test_a_key_is_stable_across_domains_and_tracking_visits(self):
+    def test_a_key_is_stable_across_domains_and_tracking_visits(self) -> None:
         # The two properties the whole item is about: no domain, no tracking parameters.
         self.assertEqual(
             keys.chapter_key("https://site.com/n/1/ch-2?utm_source=x"),
@@ -134,7 +136,7 @@ class ChapterKeyTests(SimpleTestCase):
 
 
 class SourceKeyTests(SimpleTestCase):
-    def test_the_crawler_copy_agrees_with_the_api(self):
+    def test_the_crawler_copy_agrees_with_the_api(self) -> None:
         # The crawler is Django-free, so `keys.normalize_source_name` repeats the API's
         # `sanitize()` + `.lower()`; these two must never drift.
         names = [
@@ -158,7 +160,7 @@ class SourceKeyTests(SimpleTestCase):
                     keys.normalize_source_name(name), api_normalize_source_name(name)
                 )
 
-    def test_a_source_key_is_the_first_host(self):
+    def test_a_source_key_is_the_first_host(self) -> None:
         self.assertEqual(keys.source_key("https://www.novelfull.com/"), "novelfull.com")
         self.assertEqual(
             keys.source_key(["https://novelfull.com", "https://novelfull.net"]),
@@ -166,12 +168,12 @@ class SourceKeyTests(SimpleTestCase):
         )
         self.assertEqual(keys.source_key(""), "")
 
-    def test_the_defaults_of_the_crawler_surface(self):
+    def test_the_defaults_of_the_crawler_surface(self) -> None:
         self.assertIs(Crawler.chapter_key, keys.chapter_key)
         self.assertEqual(Crawler.job_deadline, 21600)
         self.assertEqual(Crawler.key, "")
 
-    def test_a_source_overrides_them_by_defining_them(self):
+    def test_a_source_overrides_them_by_defining_them(self) -> None:
         class Rewritten(Crawler):
             base_url = "https://site.com"
             job_deadline = 3600
@@ -189,17 +191,17 @@ class SourceKeyTests(SimpleTestCase):
 class RegistrationTests(SimpleTestCase):
     """The `_register` rules, on throwaway classes (the registry is restored)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self._list = list(sources_module.crawler_list)
         self._map = dict(sources_module.crawler_map)
         self.addCleanup(self._restore)
 
-    def _restore(self):
+    def _restore(self) -> None:
         sources_module.crawler_list[:] = self._list
         sources_module.crawler_map.clear()
         sources_module.crawler_map.update(self._map)
 
-    def test_the_key_is_the_host_of_the_first_base_url(self):
+    def test_the_key_is_the_host_of_the_first_base_url(self) -> None:
         class Source(Crawler):
             base_url = ["https://WWW.Example.COM/", "https://example.net/"]
 
@@ -209,7 +211,7 @@ class RegistrationTests(SimpleTestCase):
             Source.base_url, ["https://www.example.com", "https://example.net"]
         )
 
-    def test_an_explicit_key_is_kept(self):
+    def test_an_explicit_key_is_kept(self) -> None:
         class Source(Crawler):
             base_url = "https://example.com"
             key = "the-real-name"
@@ -217,7 +219,7 @@ class RegistrationTests(SimpleTestCase):
         sources_module._register(Source)
         self.assertEqual(Source.key, "the-real-name")
 
-    def test_a_subclass_on_another_domain_gets_its_own_key(self):
+    def test_a_subclass_on_another_domain_gets_its_own_key(self) -> None:
         # `cls.__dict__` on purpose: inheriting the parent's key would merge two sites.
         class Parent(Crawler):
             base_url = "https://parent.example"
@@ -230,7 +232,7 @@ class RegistrationTests(SimpleTestCase):
         self.assertEqual(Parent.key, "parent.example")
         self.assertEqual(Child.key, "child.example")
 
-    def test_a_key_written_on_a_parent_class_is_not_inherited(self):
+    def test_a_key_written_on_a_parent_class_is_not_inherited(self) -> None:
         # The flip side, and the reason SOURCE_GUIDE says so: an override belongs on the
         # class that owns the site.
         class Parent(Crawler):
@@ -250,7 +252,7 @@ class RegistryLintTests(SimpleTestCase):
     """Duplicate host, the committed `keys.lock`, a statically indexed `base_url`, v2 count."""
 
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         super().setUpClass()
         cls.crawlers = load_sources()
         cls._trees = {}
@@ -284,7 +286,7 @@ class RegistryLintTests(SimpleTestCase):
         cls._trees[cache_key] = targets
         return targets
 
-    def test_every_key_is_derived_from_the_first_host(self):
+    def test_every_key_is_derived_from_the_first_host(self) -> None:
         # 450 crawlers: 449 enabled + wtrlab (disabled in code); the
         # other 254 disabled sites are disabled.yaml rows, not crawlers.
         self.assertGreater(len(self.crawlers), 400)
@@ -299,7 +301,7 @@ class RegistryLintTests(SimpleTestCase):
                         crawler.key, keys.source_key(_base_urls(crawler)[0])
                     )
 
-    def test_no_two_sources_share_a_key(self):
+    def test_no_two_sources_share_a_key(self) -> None:
         seen = defaultdict(list)
         for crawler in self.crawlers:
             seen[crawler.key].append(crawler.__name__)
@@ -310,7 +312,7 @@ class RegistryLintTests(SimpleTestCase):
             "two crawlers derived the same key: give one a `key` override",
         )
 
-    def test_the_crawler_copy_agrees_with_the_api_on_every_real_host(self):
+    def test_the_crawler_copy_agrees_with_the_api_on_every_real_host(self) -> None:
         # The fixed list above is the interesting shapes; this is the whole catalogue.
         for crawler in self.crawlers:
             if crawler.__name__ in self.overridden:
@@ -319,7 +321,7 @@ class RegistryLintTests(SimpleTestCase):
             with self.subTest(source=crawler.__name__):
                 self.assertEqual(api_normalize_source_name(host), crawler.key)
 
-    def test_no_two_sources_claim_the_same_host(self):
+    def test_no_two_sources_claim_the_same_host(self) -> None:
         hosts = defaultdict(set)
         for crawler in self.crawlers:
             for url in _base_urls(crawler):
@@ -329,7 +331,7 @@ class RegistryLintTests(SimpleTestCase):
             duplicates, {}, "one host, two crawlers: remove one or namespace it"
         )
 
-    def test_every_source_file_registers_a_crawler(self):
+    def test_every_source_file_registers_a_crawler(self) -> None:
         # A file the walk skips, or a class the walk does not see (a factory, a filtered
         # `__module__`), leaves a source that silently does nothing.
         self.assertEqual(
@@ -337,7 +339,7 @@ class RegistryLintTests(SimpleTestCase):
             set(sources_module._iter_source_files()),
         )
 
-    def test_every_source_is_reachable_through_the_static_index(self):
+    def test_every_source_is_reachable_through_the_static_index(self) -> None:
         # the literal `base_url`, as it is actually used: the lazy lookup imports a source
         # from a static scan alone. A `base_url` the scan cannot read leaves the source
         # unreachable (`prepare_crawler` raises "No crawler available for host") even though
@@ -423,7 +425,7 @@ class RegistryLintTests(SimpleTestCase):
             "added": sorted(set(after) - set(before)),
         }
 
-    def test_the_committed_key_lock_matches_the_registry(self):
+    def test_the_committed_key_lock_matches_the_registry(self) -> None:
         buckets = self._lock_buckets()
         if buckets["tombstone_missing"]:
             self.fail(TOMBSTONE_MISSING_ADVICE)
@@ -438,7 +440,7 @@ class RegistryLintTests(SimpleTestCase):
             f"{REGENERATE_ADVICE} Added: {buckets['added']}. Renamed: {buckets['renamed']}."
         )
 
-    def test_disabled_keys_are_tombstoned_not_removed(self):
+    def test_disabled_keys_are_tombstoned_not_removed(self) -> None:
         # Deleting a disabled stub removes its crawler but not its key. The key
         # moves to the lock's tombstone section in the same change as its disabled.yaml
         # row, so the section and the YAML name exactly the same set — a key that
@@ -462,7 +464,7 @@ class RegistryLintTests(SimpleTestCase):
         self.assertFalse(set(tombstoned) & main_keys)
         self.assertFalse(set(tombstoned) & {crawler.key for crawler in self.crawlers})
 
-    def test_no_disabled_yaml_host_is_also_a_crawler(self):
+    def test_no_disabled_yaml_host_is_also_a_crawler(self) -> None:
         # A host disabled in the YAML must not also be a live crawler,
         # and every YAML host must already be normalized (the API's copy included).
         from lncrawl.core.sources import load_disabled
@@ -479,7 +481,7 @@ class RegistryLintTests(SimpleTestCase):
                     self.assertEqual(handle, api_normalize_source_name(handle))
                     self.assertNotIn(handle, claimed)
 
-    def test_a_changed_host_fails_with_the_advice_not_the_lock_edit(self):
+    def test_a_changed_host_fails_with_the_advice_not_the_lock_edit(self) -> None:
         # The wording is explicit: a changed host is a new identity, so the message
         # must point at a `key` override. "Update keys.lock" is the one fix that breaks it.
         crawler = self.crawlers[0]
@@ -491,7 +493,7 @@ class RegistryLintTests(SimpleTestCase):
         finally:
             crawler.key = original
 
-    def test_a_moved_file_asks_for_a_regeneration_not_an_override(self):
+    def test_a_moved_file_asks_for_a_regeneration_not_an_override(self) -> None:
         # The same message for a rename would send an author to invent a key for a source
         # whose identity never changed.
         crawler = self.crawlers[0]
@@ -503,7 +505,7 @@ class RegistryLintTests(SimpleTestCase):
         finally:
             crawler.file_path = original
 
-    def test_a_lazy_lookup_then_the_full_walk_keeps_every_source(self):
+    def test_a_lazy_lookup_then_the_full_walk_keeps_every_source(self) -> None:
         # Both paths share one process: the walk must not lose the file the lazy path already
         # imported (`_loaded_files` is cleared for this), nor register anything twice.
         fresh = importlib.reload(sources_module)

@@ -15,7 +15,7 @@ from .helpers import bare_novel
 
 
 class GenreVoteTestCase(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.counter = itertools.count(1)
         self.fantasy = Tag.objects.create(name="Fantasy")
         self.drama = Tag.objects.create(name="Drama")
@@ -52,7 +52,7 @@ class GenreVoteTestCase(TestCase):
 
 
 class GenreVoteTests(GenreVoteTestCase):
-    def test_single_box_sites_do_not_vote(self):
+    def test_single_box_sites_do_not_vote(self) -> None:
         # Only-genres site: every tag link is also a genre link.
         self._source("only-genres", genres=[self.fantasy], plain=False)
         self._source("only-genres-2", genres=[self.fantasy], plain=False)
@@ -71,7 +71,7 @@ class GenreVoteTests(GenreVoteTestCase):
 
     def test_site_with_genre_on_one_novel_and_same_tag_only_on_another_does_not_vote(
         self,
-    ):
+    ) -> None:
         # Diverging case: Fantasy is a genre on src1 and tag-only on src2 of
         # the same site, with no other tags. Site-wide Fantasy is a genre
         # link, so the site has no tag link that is not a genre link and
@@ -97,7 +97,7 @@ class GenreVoteTests(GenreVoteTestCase):
         # Only the honest voter counts: the diverging site adds no genre vote.
         self.assertEqual(self._votes(self.fantasy), (1, 0, False))
 
-    def test_counting_is_per_site_not_per_novel(self):
+    def test_counting_is_per_site_not_per_novel(self) -> None:
         external = ExternalSource.objects.create(source_name="big-site")
         for i in range(50):
             n = next(self.counter)
@@ -117,7 +117,7 @@ class GenreVoteTests(GenreVoteTestCase):
         # Plain is linked only as a tag on that one voting site.
         self.assertEqual(self._votes(self.plain), (0, 1, False))
 
-    def test_site_linking_a_tag_both_ways_counts_it_as_genre_only(self):
+    def test_site_linking_a_tag_both_ways_counts_it_as_genre_only(self) -> None:
         # One voting site: Fantasy as genre on one novel, only as tag on another.
         external = ExternalSource.objects.create(source_name="both-ways")
         for i, (genres, tag_only) in enumerate(
@@ -138,7 +138,7 @@ class GenreVoteTests(GenreVoteTestCase):
 
         self.assertEqual(self._votes(self.fantasy), (1, 0, False))
 
-    def test_threshold_boundaries(self):
+    def test_threshold_boundaries(self) -> None:
         # Fantasy: genre on 3 voting sites, tag-only on 2 -> 3 >= 3 and 3 > 2.
         self._source("fv1", genres=[self.fantasy, self.western])
         self._source("fv2", genres=[self.fantasy, self.western])
@@ -158,7 +158,7 @@ class GenreVoteTests(GenreVoteTestCase):
 
         self.assertEqual(self._votes(self.fantasy), (3, 3, False))
 
-    def test_dropping_below_threshold_flips_is_genre_back(self):
+    def test_dropping_below_threshold_flips_is_genre_back(self) -> None:
         sources = [self._source(f"dv{i}", genres=[self.fantasy]) for i in range(3)]
         solo = Tag.objects.create(name="SoloTag")
         self._source("solo-site", genres=[], tag_only=[solo])
@@ -175,7 +175,7 @@ class GenreVoteTests(GenreVoteTestCase):
 
         self.assertEqual(self._votes(self.fantasy), (2, 0, False))
 
-    def test_second_refresh_updates_no_rows_once_settled(self):
+    def test_second_refresh_updates_no_rows_once_settled(self) -> None:
         for i in range(3):
             self._source(f"settled{i}", genres=[self.fantasy])
 
@@ -187,7 +187,7 @@ class GenreVoteTests(GenreVoteTestCase):
 
 
 class GenreTagMergeTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.novel = bare_novel("n", "n")
         self.external = ExternalSource.objects.create(source_name="s")
         self.target = Tag.objects.create(name="SciFi")
@@ -206,7 +206,7 @@ class GenreTagMergeTests(TestCase):
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
 
-    def test_fold_moves_genre_links_once_and_undo_restores_them(self):
+    def test_fold_moves_genre_links_once_and_undo_restores_them(self) -> None:
         entry = fold_tag(self.source_tag, self.target)
 
         # The source spelling's genre links moved to the target, once per source:
@@ -234,7 +234,7 @@ class GenreTagMergeTests(TestCase):
 
 
 class GenreAdminTests(TestCase):
-    def test_tag_admin_shows_and_filters_the_vote_columns(self):
+    def test_tag_admin_shows_and_filters_the_vote_columns(self) -> None:
         for field in ("genre_sites", "tag_sites", "is_genre"):
             self.assertIn(field, TagAdmin.list_display)
         self.assertIn("is_genre", TagAdmin.list_filter)

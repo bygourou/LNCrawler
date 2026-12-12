@@ -16,7 +16,7 @@ from .helpers import MergeTestCase, make_novel
 
 
 class PlaceholderCoverTests(MergeTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.external = ExternalSource.objects.create(source_name="placeholder-site")
 
@@ -56,7 +56,7 @@ class PlaceholderCoverTests(MergeTestCase):
         second = self._covered_source(self._novel("Theta"), "i1", seed=6)
         return first.cover_phash, [first, second]
 
-    def test_duplicate_groups_count_distinct_novels(self):
+    def test_duplicate_groups_count_distinct_novels(self) -> None:
         novel_a = self._novel("Alpha")
         same_novel_a = self._covered_source(novel_a, "a1", seed=1)
         self._covered_source(novel_a, "a2", seed=1)
@@ -76,7 +76,7 @@ class PlaceholderCoverTests(MergeTestCase):
         self.assertEqual(groups[0]["cover_phash"], triple.cover_phash)
         self.assertEqual(groups[1]["cover_phash"], pair_b.cover_phash)
 
-    def test_mark_placeholder_removes_covers_and_keeps_others(self):
+    def test_mark_placeholder_removes_covers_and_keeps_others(self) -> None:
         shared_a = self._covered_source(self._novel("Beta"), "b1", seed=2)
         shared_b = self._covered_source(self._novel("Gamma"), "c1", seed=2)
         other = self._covered_source(self._novel("Delta"), "d1", seed=4)
@@ -108,7 +108,7 @@ class PlaceholderCoverTests(MergeTestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, other.cover_path)))
         self.assertNotIn(phash, [g["cover_phash"] for g in duplicate_cover_groups()])
 
-    def test_generate_cover_min_drops_blocked_hash(self):
+    def test_generate_cover_min_drops_blocked_hash(self) -> None:
         reference = self._covered_source(self._novel("Eps"), "e1", seed=5)
         PlaceholderCover.objects.create(cover_phash=reference.cover_phash)
 
@@ -134,7 +134,7 @@ class PlaceholderCoverTests(MergeTestCase):
             os.path.exists(os.path.join(self.tmp, source.source_path, "cover.min.webp"))
         )
 
-    def test_duplicates_page_lists_shared_hash(self):
+    def test_duplicates_page_lists_shared_hash(self) -> None:
         phash, _ = self._shared_cover()
         self.client.force_login(self._superuser())
 
@@ -145,7 +145,7 @@ class PlaceholderCoverTests(MergeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, phash)
 
-    def test_duplicates_post_removes_covers_and_redirects(self):
+    def test_duplicates_post_removes_covers_and_redirects(self) -> None:
         phash, _ = self._shared_cover()
         self.client.force_login(self._superuser())
         url = reverse("admin:lncrawler_api_placeholdercover_duplicates")
@@ -156,7 +156,7 @@ class PlaceholderCoverTests(MergeTestCase):
         self.assertTrue(PlaceholderCover.objects.filter(cover_phash=phash).exists())
         self.assertFalse(NovelFromSource.objects.filter(cover_phash=phash).exists())
 
-    def test_duplicates_post_rejects_invalid_hash(self):
+    def test_duplicates_post_rejects_invalid_hash(self) -> None:
         phash, _ = self._shared_cover()
         self.client.force_login(self._superuser())
         url = reverse("admin:lncrawler_api_placeholdercover_duplicates")
@@ -170,7 +170,7 @@ class PlaceholderCoverTests(MergeTestCase):
         self.assertFalse(PlaceholderCover.objects.exists())
         self.assertTrue(NovelFromSource.objects.filter(cover_phash=phash).exists())
 
-    def test_duplicates_page_denies_non_staff(self):
+    def test_duplicates_page_denies_non_staff(self) -> None:
         phash, _ = self._shared_cover()
         user = get_user_model().objects.create_user(
             username="reader", email="reader@example.com", password="pw"

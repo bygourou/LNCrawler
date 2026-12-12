@@ -10,16 +10,16 @@ def _fast_source(title, url):
     class FastSource:
         source_name = url
 
-        def __init__(self):
+        def __init__(self) -> None:
             self.request_timeout = None
 
-        def initialize(self):
+        def initialize(self) -> None:
             pass
 
         def search_novel(self, query):
             return [{"title": title, "url": url, "info": None}]
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     return FastSource
@@ -44,7 +44,7 @@ def _slow_source(seconds):
 
 
 class RunSearchTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         from lncrawler_api.services.downloader_service import _load_app
 
         _load_app()
@@ -58,7 +58,7 @@ class RunSearchTests(SimpleTestCase):
         ):
             return self.search.run_search("solo leveling", **kwargs)
 
-    def test_on_results_receives_growing_ranked_lists(self):
+    def test_on_results_receives_growing_ranked_lists(self) -> None:
         crawlers = [
             _delayed_source(0.2, "Solo Leveling", "http://a/1"),
             _delayed_source(0.8, "Solo Leveling", "http://b/1"),
@@ -75,7 +75,7 @@ class RunSearchTests(SimpleTestCase):
         self.assertEqual(result[0]["title"], "Solo Leveling")
         self.assertEqual(len(result[0]["novels"]), 2)
 
-    def test_grace_window_stops_waiting_for_a_straggler(self):
+    def test_grace_window_stops_waiting_for_a_straggler(self) -> None:
         crawlers = [_fast_source(f"Novel {i}", f"http://n/{i}") for i in range(19)]
         crawlers.append(_slow_source(5))
 
@@ -92,7 +92,7 @@ class RunSearchTests(SimpleTestCase):
         self.assertEqual(len(titles), 19)
         self.assertNotIn("Slow Novel", titles)
 
-    def test_should_stop_ends_the_search_early(self):
+    def test_should_stop_ends_the_search_early(self) -> None:
         crawlers = [_slow_source(5)]
 
         with mock.patch.object(self.search, "SEARCH_TIMEOUT", 30):
@@ -103,7 +103,7 @@ class RunSearchTests(SimpleTestCase):
         self.assertEqual(result, [])
         self.assertLess(elapsed, 2)
 
-    def test_rank_results_builds_fresh_objects(self):
+    def test_rank_results_builds_fresh_objects(self) -> None:
         raw = [{"title": "Solo Leveling", "url": "http://a/1", "info": None}]
 
         first = self.search.rank_results("solo", raw)
@@ -113,7 +113,7 @@ class RunSearchTests(SimpleTestCase):
         self.assertIsNot(first[0]["novels"], second[0]["novels"])
         self.assertIsNot(first[0]["novels"][0], second[0]["novels"][0])
 
-    def test_results_per_source_are_capped(self):
+    def test_results_per_source_are_capped(self) -> None:
         class FloodSource(_fast_source("unused", "http://flood")):
             def search_novel(self, query):
                 return [
@@ -125,7 +125,7 @@ class RunSearchTests(SimpleTestCase):
 
         self.assertEqual(len(result), self.search.MAX_RESULTS_PER_SOURCE)
 
-    def test_cover_reaches_novels_from_dict_and_search_result(self):
+    def test_cover_reaches_novels_from_dict_and_search_result(self) -> None:
         from lncrawl.models import SearchResult
 
         class DictCover(_fast_source("unused", "http://dict")):
@@ -158,7 +158,7 @@ class RunSearchTests(SimpleTestCase):
             },
         )
 
-    def test_non_http_or_missing_cover_is_none(self):
+    def test_non_http_or_missing_cover_is_none(self) -> None:
         from lncrawl.models import SearchResult
 
         class BadCover(_fast_source("unused", "http://bad")):
@@ -182,7 +182,7 @@ class RunSearchTests(SimpleTestCase):
 
 
 class ImageUrlTests(SimpleTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         from lncrawler_api.services.downloader_service import _load_app
 
         _load_app()
@@ -196,7 +196,7 @@ class ImageUrlTests(SimpleTestCase):
 
         return BeautifulSoup(f"<img {attrs}>", "html.parser").img
 
-    def test_lazy_attributes_first_and_data_uris_skipped(self):
+    def test_lazy_attributes_first_and_data_uris_skipped(self) -> None:
         page = "https://example.com/list/"
 
         self.assertEqual(

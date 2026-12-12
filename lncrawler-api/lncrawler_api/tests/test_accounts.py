@@ -10,12 +10,12 @@ from django.urls import reverse
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class ForgotPasswordEmailTests(TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(
             username="resetuser", email="reset@example.com", password="pw12345!"
         )
 
-    def test_forgot_password_sends_reset_link(self):
+    def test_forgot_password_sends_reset_link(self) -> None:
         from django.core import mail
 
         from auth_app.models import PasswordResetToken
