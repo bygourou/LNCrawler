@@ -40,7 +40,7 @@ WORKDIR /app/lncrawler-api
 # pyproject.toml/uv.lock — the check after `uv sync` below fails the build otherwise
 # (this replaces the old `-c requirements-playwright.txt` constraint, which guaranteed
 # the browser matched the installed Playwright version).
-ARG PLAYWRIGHT_VERSION=1.63.0
+ARG PLAYWRIGHT_VERSION=1.66.0
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv venv --python 3.15 /opt/venv \
     && uv pip install "playwright==${PLAYWRIGHT_VERSION}" \
