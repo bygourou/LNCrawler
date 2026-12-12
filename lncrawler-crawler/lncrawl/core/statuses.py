@@ -37,7 +37,7 @@ COMMON_STATUSES = {
 }
 
 
-def parse_status(text):
+def parse_status(text: str | None) -> NovelStatus | None:
     """The ``NovelStatus`` of a status word, or None when the word is not a known one.
 
     ``None`` rather than ``NovelStatus.unknown`` so the caller can keep its own default

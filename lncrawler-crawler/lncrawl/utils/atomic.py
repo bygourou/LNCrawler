@@ -7,17 +7,16 @@ complete, synced write.
 
 import contextlib
 import os
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
-from typing import Union
 
 TMP_SUFFIX = ".tmp"
 
-PathLike = Union[str, Path]
+PathLike = str | Path
 
 
 @contextlib.contextmanager
-def atomic_temp(path: PathLike) -> Iterator[Path]:
+def atomic_temp(path: PathLike) -> Generator[Path]:
     """Yield ``<name>.tmp`` to write into; it replaces ``path`` only once written.
 
     The file is fsynced before the rename, so the rename cannot expose a write

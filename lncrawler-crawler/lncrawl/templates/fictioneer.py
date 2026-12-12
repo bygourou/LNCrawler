@@ -20,6 +20,7 @@ import copy
 import html
 import logging
 import re
+from typing import Any
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -51,16 +52,17 @@ class FictioneerTemplate(Crawler):
     is_template = True
 
     #: listing page of all stories (Fictioneer default)
-    stories_path = "stories/"
+    stories_path: str = "stories/"
     #: chapter text container
-    body_selector = (
+    body_selector: str = (
         "section.chapter__content .chapter-formatting, "
         "#chapter-content .chapter-formatting, section.chapter__content"
     )
     #: opt-in (default off): the story list is the WP REST ``fcn_story``
     #: collection (one request, all stories) and listing cards are
     #: ``li[id^='story-card-']``; for sites whose listing pages repeat or are empty
-    rest_story_catalog = False
+    rest_story_catalog: bool = False
+    summary_html: str = ""
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -79,7 +81,7 @@ class FictioneerTemplate(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def parse_card(self, card: Tag):
+    def parse_card(self, card: Tag) -> SearchResult | None:
         a = card.select_one(".card__title a[href]")
         if not a:
             return None
@@ -98,13 +100,13 @@ class FictioneerTemplate(Crawler):
             cover=self.image_url(img) if img else None,
         )
 
-    def parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
+    def parse_cards(self, soup: BeautifulSoup | Tag) -> list[SearchResult]:
         selector = (
             "li[id^='story-card-']"
             if self.rest_story_catalog
             else "li.card, .card-list > li"
         )
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select(selector):
             label = None if self.rest_story_catalog else card.select_one(".card__label")
             if label and label.get_text(strip=True).lower() not in (
@@ -140,7 +142,7 @@ class FictioneerTemplate(Crawler):
         return self.parse_cards(soup)
 
     def _browse_rest_catalog(self, offset: int, limit: int) -> list[SearchResult]:
-        recs: list = []
+        recs: list[dict[str, Any]] = []
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             batch = self.get_json(
                 f"{self.home_url}wp-json/wp/v2/fcn_story"
@@ -149,7 +151,7 @@ class FictioneerTemplate(Crawler):
             recs += batch or []
             if len(batch or []) < 100 or offset + limit <= len(recs):
                 break
-        results = []
+        results: list[SearchResult] = []
         for rec in recs:
             if rec.get("status") != "publish" or not rec.get("link"):
                 continue
@@ -185,7 +187,7 @@ class FictioneerTemplate(Crawler):
                         return []
                     logger.debug("browse page %d failed: %s", page, e)
                     break
-            new = []
+            new: list[SearchResult] = []
             for r in self._browse_cards(page_soup):
                 if r.url not in seen:
                     seen.add(r.url)
@@ -270,7 +272,7 @@ class FictioneerTemplate(Crawler):
         ):
             if (
                 {"_adult", "_mature"} & set(rating.get("class") or [])
-                or rating.get("data-tooltip", "").lower() in ("adult", "mature")
+                or str(rating.get("data-tooltip") or "").lower() in ("adult", "mature")
                 or rating.get_text(" ", strip=True).lower() in ("adult", "mature")
             ):
                 self.is_adult = True
@@ -282,7 +284,7 @@ class FictioneerTemplate(Crawler):
     def parse_chapter_groups(self, soup: BeautifulSoup) -> None:
         groups = soup.select(".chapter-group")
         multi = len(groups) > 1
-        seen = set()
+        seen: set[str] = set()
         locked = 0
         for group in groups or [soup]:
             vol_id = len(self.volumes) + 1
@@ -302,8 +304,12 @@ class FictioneerTemplate(Crawler):
                     continue
                 seen.add(url)
                 if not used:
-                    name = group.select_one(".chapter-group__name")
-                    name = name.get_text(" ", strip=True) if (name and multi) else ""
+                    name_tag = group.select_one(".chapter-group__name")
+                    name = (
+                        name_tag.get_text(" ", strip=True)
+                        if (name_tag and multi)
+                        else ""
+                    )
                     self.volumes.append(Volume(id=vol_id, title=name))
                     used = True
                 self.chapters.append(

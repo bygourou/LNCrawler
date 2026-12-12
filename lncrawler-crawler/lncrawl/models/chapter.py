@@ -1,3 +1,5 @@
+from typing import Any
+
 from .base import Model
 
 
@@ -12,7 +14,7 @@ class Chapter(Model):
         body: str | None = None,
         images: dict[str, str] | None = None,
         success: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self.id = id
         self.url = url
@@ -22,6 +24,15 @@ class Chapter(Model):
         self.body = body
         self.images = images if images is not None else {}
         self.success = success
+        # Bookkeeping attached by the downloader / engine, not source output.
+        self.locked: bool = False
+        self.word_count: int | None = None
+        self.fingerprint: int | None = None
+        self.norm_length: int | None = None
+        self.body_file: str | None = None
+        self.volume_cover: str | None = None
+        self.source_version: int | None = None
+        self.extra: dict[str, Any] = {}
         self.update(kwargs)
 
     @staticmethod

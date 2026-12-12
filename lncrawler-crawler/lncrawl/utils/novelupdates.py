@@ -67,7 +67,7 @@ def _lookup(title: str) -> str | None:
 def _fetch(title: str) -> str | None:
     try:
         from curl_cffi import requests as cffi
-    except Exception:
+    except Exception:  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
         logger.debug("curl_cffi unavailable; skipping NovelUpdates lookup")
         return None
 
@@ -109,7 +109,7 @@ def _match(html: str, key: str) -> str | None:
         anchors = soup.select("div.search_title a[href]") or soup.find_all(
             "a", href=True
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
         return None
 
     for anchor in anchors:
@@ -124,8 +124,8 @@ def _match(html: str, key: str) -> str | None:
 
 
 if __name__ == "__main__":
-    assert normalize_title("Mother of Learning!") == "motheroflearning"
-    assert (
+    assert normalize_title("Mother of Learning!") == "motheroflearning"  # noqa: S101 -- module self-check, run as python -m <module>
+    assert (  # noqa: S101 -- module self-check, run as python -m <module>
         normalize_title("Reincarnation Of The Strongest Sword God")
         == "reincarnationofthestrongestswordgod"
     )
@@ -133,8 +133,7 @@ if __name__ == "__main__":
         '<a href="/series/against-the-gods/">Against the Gods</a>'
         '<a href="/series/against-the-gods-transmigrated-with-a-system/">Other</a>'
     )
-    assert _match(sample, normalize_title("Against the Gods")).endswith(
-        "/series/against-the-gods/"
-    )
-    assert _match(sample, normalize_title("No Such Novel")) is None
-    print("self-check OK")
+    _hit = _match(sample, normalize_title("Against the Gods"))
+    assert _hit is not None and _hit.endswith("/series/against-the-gods/")  # noqa: S101 -- module self-check, run as python -m <module>
+    assert _match(sample, normalize_title("No Such Novel")) is None  # noqa: S101 -- module self-check, run as python -m <module>
+    print("self-check OK")  # noqa: T201 -- self-check output

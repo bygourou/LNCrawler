@@ -10,9 +10,16 @@ import asyncio
 import enum
 import logging
 import threading
-from typing import Any
+from collections.abc import Coroutine
+from typing import TYPE_CHECKING, Any, Literal, Self, TypeVar
 
 from bs4 import BeautifulSoup
+
+if TYPE_CHECKING:
+    from playwright.async_api import Browser as _PlaywrightBrowser
+    from playwright.async_api import BrowserContext, Cookie, Page, Playwright
+
+_T = TypeVar("_T")
 
 logger = logging.getLogger(__name__)
 
@@ -44,14 +51,14 @@ class Browser:
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
-        self._pw = None
-        self._browser = None
-        self._context = None
-        self._page = None
+        self._pw: Playwright | None = None
+        self._browser: _PlaywrightBrowser | None = None
+        self._context: BrowserContext | None = None
+        self._page: Page | None = None
         # Raw Playwright cookie list (name/value/domain/path/...) last seen.
         # Harvested by BasicBrowserTemplate during fallbacks so the native
         # curl_cffi session can reuse the challenge/JS cookies.
-        self.cookies_snapshot: list[dict[str, Any]] = []
+        self.cookies_snapshot: list[Cookie] = []
 
     # -- lifecycle ----------------------------------------------------- #
 
@@ -64,7 +71,7 @@ class Browser:
             # worker leaks descriptors on every browser-backed job.
             self._loop.close()
 
-    def _call(self, coro, timeout: float | None = None):
+    def _call(self, coro: Coroutine[Any, Any, _T], timeout: float | None = None) -> _T:
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
         return future.result((timeout or self.timeout) + 30)
 
@@ -115,19 +122,19 @@ class Browser:
         finally:
             try:
                 self._loop.call_soon_threadsafe(self._loop.stop)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
                 pass
 
     def __del__(self) -> None:
         try:
             self.close()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
             pass
 
-    def __enter__(self) -> Browser:
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.close()
 
     def _restore_cookies(self) -> None:
@@ -135,15 +142,26 @@ class Browser:
 
     # -- navigation ---------------------------------------------------- #
 
-    async def _visit(self, url: str, wait_until: str) -> None:
+    async def _visit(
+        self,
+        url: str,
+        wait_until: Literal["commit", "domcontentloaded", "load", "networkidle"] | None,
+    ) -> None:
         await self._ensure()
+        assert self._page is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         await self._page.goto(url, wait_until=wait_until)
         try:
+            assert self._context is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             self.cookies_snapshot = await self._context.cookies()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
             pass
 
-    def visit(self, url: str, wait_until: str = "domcontentloaded"):
+    def visit(
+        self,
+        url: str,
+        wait_until: Literal["commit", "domcontentloaded", "load", "networkidle"]
+        | None = "domcontentloaded",
+    ) -> Self:
         self._call(self._visit(url, wait_until))
         return self
 
@@ -152,9 +170,11 @@ class Browser:
         # Snapshot cookies on every read: a challenge page sets its clearance
         # cookie before the real content is returned, and we want it captured
         # even when the caller only reads html()/soup.
+        assert self._page is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         try:
+            assert self._context is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             self.cookies_snapshot = await self._context.cookies()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
             pass
         return await self._page.content()
 
@@ -167,22 +187,26 @@ class Browser:
 
     @property
     def current_url(self) -> str:
-        async def _url():
+        async def _url() -> str:
             await self._ensure()
+            assert self._page is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             return self._page.url
 
         try:
             return self._call(_url())
-        except Exception:
+        except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
             return ""
 
     async def _wait_for(self, selector: str) -> None:
         await self._ensure()
+        assert self._page is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         try:
             await self._page.wait_for_selector(selector)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
             logger.debug("Timed out waiting for %s", selector)
 
-    def wait(self, selector: str, by=None, timeout: float | None = None) -> None:
+    def wait(
+        self, selector: str, by: By | None = None, timeout: float | None = None
+    ) -> None:
         if by in (None, By.CSS_SELECTOR):
             self._call(self._wait_for(selector))

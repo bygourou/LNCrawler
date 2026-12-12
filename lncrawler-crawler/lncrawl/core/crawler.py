@@ -5,10 +5,12 @@ import re
 import threading
 import time
 from collections.abc import Generator
+from concurrent.futures import Future
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
-from ..models import Chapter, SearchResult, Volume
+from ..models import Chapter, NovelStatus, SearchResult, Volume
 from .cleaner import TextCleaner
 from .exeptions import JobDeadlineExceeded, LockedChapter, RetryErrorGroup
 from .keys import chapter_key as default_chapter_key
@@ -34,28 +36,30 @@ class Crawler(Scraper):
     # It is frozen by `sources/keys.lock`: a key may be added, never changed or removed
     # (a deleted disabled stub's key moves to that file's tombstone section).
     key: str = ""
+    # Set by the registry loader to the file this class was defined in.
+    file_path: str = ""
     # The chapter key builder, `lncrawl/core/keys.chapter_key`. A source overrides it
     # by defining `def chapter_key(self, url) -> str` when the site exposes an id.
     chapter_key = staticmethod(default_chapter_key)
     # The host the source is crawled on: the novel folder's name and the display name. As an
     # identity it is superseded by `key` above; it keeps whatever the site's own domain is.
     source_name: str = ""
-    has_manga = False
-    has_mtl = False
+    has_manga: bool = False
+    has_mtl: bool = False
     # Set True on sources whose content is adult (R18/NSFW). Written to
     # meta.json and loaded by the DB importer.
-    is_adult = False
+    is_adult: bool = False
     # Platform the novel was originally published on, when the site shows it.
     original_publisher: str | None = None
-    language = ""
+    language: str = ""
     # Bump when a fix changes what the source extracts: the next update of each
     # novel then redownloads its chapters instead of only the new ones.
-    version = 1
+    version: int = 1
     # Non-breaking versions: version -> name of a method that upgrades a stored
     # body from the previous version, so the chapter is fixed on disk instead of
     # refetched. The method takes (body, chapter) and returns the new body, or
     # None to refetch that chapter. A version missing here is breaking.
-    body_migrations: dict[int, str] = {}
+    body_migrations: ClassVar[dict[int, str]] = {}
     # An overall deadline per job in seconds: a crawl stuck on a host ends
     # as failed instead of holding it forever. Checked per HTTP attempt (Scraper) and per
     # chapter (download_chapters); a value of 0 disables it.
@@ -63,12 +67,12 @@ class Crawler(Scraper):
 
     # Set True on sources that must authenticate before crawling. When set,
     # prepare_crawler() logs in automatically using get_credentials().
-    login_required = False
+    login_required: bool = False
 
     # A source disabled in code. The normal way to disable a site is a row in
     # `sources/disabled.yaml` and no file at all; these stay for a disabled
     # source that still has code worth keeping.
-    is_disabled = False
+    is_disabled: bool = False
     disable_reason: str | None = None
     # One of DISABLE_KINDS; None while the source is enabled.
     disable_kind: str | None = None
@@ -96,6 +100,14 @@ class Crawler(Scraper):
         # Free-form edition label, e.g. 'Web Novel', 'Light Novel', 'Raw', 'Official translation'.
         # Sources serving several editions of a story set it in read_novel_info.
         self.novel_edition: str = ""
+        self.novelupdates_url: str | None = None
+        # Optional novel metadata the adapter reads when a source sets it
+        # (lncrawl/legacy_v2/adapter.py); declared here so sources assign freely.
+        self.status: NovelStatus | None = None
+        self.genres: list[str] = []
+        self.tags: list[str] = []
+        self.translators: list[str] = []
+        self.editors: list[str] = []
         self.volumes: list[Volume] = []
         self.chapters: list[Chapter] = []
 
@@ -110,8 +122,8 @@ class Crawler(Scraper):
         # caller (the API loads them from the DB). Sources whose table of
         # contents is expensive to rebuild (e.g. EPUB volumes) can reuse them
         # instead of re-fetching every archive on update.
-        self.existing_chapters: list = []
-        self.existing_meta: dict = {}
+        self.existing_chapters: list[Chapter] = []
+        self.existing_meta: dict[str, Any] = {}
 
         # Set by the caller to stop a download early; the default never fires.
         self.cancelled = threading.Event()
@@ -186,7 +198,9 @@ class Crawler(Scraper):
         """Download body of a single chapter and return clean html."""
         raise NotImplementedError()
 
-    def migrate_body(self, body: str, chapter: dict, from_version: int) -> str | None:
+    def migrate_body(
+        self, body: str, chapter: dict[str, Any], from_version: int
+    ) -> str | None:
         """Upgrade a body stored at ``from_version`` to ``version`` without refetching.
 
         Applies each step of ``body_migrations`` in order. Returns None when a
@@ -215,18 +229,18 @@ class Crawler(Scraper):
         soup = self.make_soup(chapter.body)
         for img in soup.select("img[src]"):
             src_url = img.get("src")
-            assert isinstance(src_url, str)
+            assert isinstance(src_url, str)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             full_url = self.absolute_url(src_url, page_url=chapter["url"])
             if not full_url.startswith("http"):
                 continue
-            filename = hashlib.md5(full_url.encode()).hexdigest() + ".jpg"
+            filename = hashlib.md5(full_url.encode()).hexdigest() + ".jpg"  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
             img.attrs = {"src": "images/" + filename, "alt": filename}
             chapter.images[filename] = full_url
             has_changes = True
 
         if has_changes:
             body = soup.find("body")
-            assert isinstance(body, Tag)
+            assert isinstance(body, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             chapter.body = body.decode_contents()
 
     def download_chapters(
@@ -240,7 +254,7 @@ class Crawler(Scraper):
         # in memory. The previous all-futures-upfront version could pin
         # 3000 x 100-500KB (~0.3-1.5GB) when an early chapter was slow.
         window = max(self.workers, 1) * 2
-        queue = deque()
+        queue: deque[tuple[Chapter, Future[str]]] = deque()
         next_index = 0
 
         def submit(index: int) -> None:
@@ -279,13 +293,11 @@ class Crawler(Scraper):
                         # Anything else is an unexpected parser/logic bug, so
                         # report it. Dedup per source+type so one report covers
                         # all chapters of a source.
-                        logger.error(
-                            "%s: %s",
+                        logger.exception(
+                            "%s",
                             type(e).__name__,
-                            e,
-                            exc_info=True,
                             extra={
-                                "github_fingerprint": hashlib.sha1(
+                                "github_fingerprint": hashlib.sha1(  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
                                     f"{self.source_name}:{type(e).__name__}".encode()
                                 ).hexdigest()[:12]
                             },

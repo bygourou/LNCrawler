@@ -26,8 +26,8 @@ class TextCleaner:
     def __init__(self) -> None:
         self.line_separator = "<br>"
 
-        self.bad_text_regex: set[str | re.Pattern] = set()
-        self.bad_tag_text_pairs: dict[str, str | re.Pattern | list] = {}
+        self.bad_text_regex: set[str | re.Pattern[str]] = set()
+        self.bad_tag_text_pairs: dict[str, str | re.Pattern[str] | list[str]] = {}
 
         self.bad_tags: set[str] = {
             "address",
@@ -122,10 +122,14 @@ class TextCleaner:
 
         # Compiled caches, each stored with the config it was built from.
         # (substitutions snapshot, compiled pattern), replaced in one assignment.
-        self._subs_cache: tuple | None = None
-        self._tag_pattern_cache: dict[str, tuple] = {}
-        self._blacklist_key: frozenset | None = None
-        self._blacklist_: list[re.Pattern] = []
+        self._subs_cache: tuple[tuple[tuple[str, str], ...], re.Pattern[str]] | None = (
+            None
+        )
+        self._tag_pattern_cache: dict[
+            str, tuple[tuple[str, ...] | str, re.Pattern[str]]
+        ] = {}
+        self._blacklist_key: frozenset[str | re.Pattern[str]] | None = None
+        self._blacklist_: list[re.Pattern[str]] = []
 
     # ------------------------------------------------------------------ #
 
@@ -137,7 +141,7 @@ class TextCleaner:
             if ch in _WHITESPACE_CONTROL or unicodedata.category(ch) not in ("Cf", "Cc")
         )
 
-        def join(m: re.Match) -> str:
+        def join(m: re.Match[str]) -> str:
             if not any(ch in _WHITESPACE_CONTROL for ch in m.group(0)):
                 return m.group(0)
             before = kept[m.start() - 1] if m.start() else ""
@@ -148,7 +152,9 @@ class TextCleaner:
 
         return _LINE_BREAK_RUN.sub(join, kept)
 
-    def _content_root(self, tag):
+    def _content_root(
+        self, tag: BeautifulSoup | Tag | str
+    ) -> BeautifulSoup | Tag | str:
         """Unwrap a parsed document or <html> to its <body>.
 
         Otherwise every paragraph comes out wrapped in <html><body> tags. The
@@ -162,16 +168,21 @@ class TextCleaner:
                 return body
         return tag
 
-    def extract_contents(self, tag) -> str:
-        tag = self._content_root(tag)
-        self.clean_contents(tag)
-        body = self.extract_paragraphs(tag)
+    def extract_contents(self, tag: Tag | BeautifulSoup | str) -> str:
+        root = self._content_root(tag)
+        if isinstance(root, Tag):
+            self.clean_contents(root)
+        body = (
+            self.extract_paragraphs(root)
+            if isinstance(root, (Tag, BeautifulSoup))
+            else []
+        )
         paragraphs = " ".join(body).split(self.line_separator)
         return "".join(
             f"<p>{p.strip()}</p>" for p in paragraphs if not self.contains_bad_texts(p)
         )
 
-    def clean_contents(self, div):
+    def clean_contents(self, div: Tag) -> Tag:
         if not isinstance(div, Tag):
             return div
 
@@ -202,7 +213,7 @@ class TextCleaner:
         self.clean_attributes(div)
         return div
 
-    def clean_text(self, text) -> str:
+    def clean_text(self, text: object) -> str:
         text = self._strip_nonprintable(str(text)).strip()
         # One snapshot per call: the key, the pattern and the lookup all come from it,
         # so a concurrent change to self.substitutions cannot split them.
@@ -284,10 +295,12 @@ class TextCleaner:
                 clean_css.append(f"{name}:{value}")
         return ";".join(clean_css)
 
-    def extract_paragraphs(self, tag) -> list:
+    def extract_paragraphs(self, tag: Tag | BeautifulSoup) -> list[str]:
         if not isinstance(tag, Tag):
             return []
-        tag = self._content_root(tag)
+        root = self._content_root(tag)
+        assert isinstance(root, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        tag = root
 
         body = []
         for elem in tag.contents:
@@ -319,7 +332,7 @@ class TextCleaner:
                 if not line:
                     continue
                 if not (is_plain or is_block):
-                    line = "<{}>{}</{}>".format(elem.name, line, elem.name)
+                    line = f"<{elem.name}>{line}</{elem.name}>"
                 body.append(line)
                 body.append(self.line_separator)
 
@@ -342,7 +355,5 @@ class TextCleaner:
                 p for p in self.bad_text_regex if isinstance(p, re.Pattern)
             ]
             if strings:
-                self._blacklist_.append(
-                    re.compile("|".join("({})".format(p) for p in strings))
-                )
+                self._blacklist_.append(re.compile("|".join(f"({p})" for p in strings)))
         return any(p.search(text) for p in self._blacklist_)

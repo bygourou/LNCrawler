@@ -18,6 +18,7 @@ to read a separate novel page for cover / author / status.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -31,7 +32,7 @@ _MAX_PAGES = 50
 class WPCategoryTemplate(Crawler):
     is_template = True
 
-    excluded_categories = {
+    excluded_categories: ClassVar[set[str]] = {
         "uncategorized",
         "announcements",
         "announcement",
@@ -39,10 +40,10 @@ class WPCategoryTemplate(Crawler):
         "teasers",
         "updates",
     }
-    locked_title_re: re.Pattern | None = re.compile(
+    locked_title_re: re.Pattern[str] | None = re.compile(
         r"^\s*(Protected|Private):", re.IGNORECASE
     )
-    locked_body_re: re.Pattern | None = re.compile(
+    locked_body_re: re.Pattern[str] | None = re.compile(
         r"Premium Chapter Locked|This chapter is locked|unlock this chapter",
         re.IGNORECASE,
     )
@@ -54,15 +55,15 @@ class WPCategoryTemplate(Crawler):
     def api(self) -> str:
         return f"{self.home_url}wp-json/wp/v2/"
 
-    def _cat_result(self, c: dict) -> SearchResult:
+    def _cat_result(self, c: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=unescape(c.get("name", "")).strip(),
             url=c.get("link") or f"{self.home_url}category/{c['slug']}/",
             info=f"{c.get('count', 0)} chapters",
         )
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
-        out = []
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
         for page in range(1, pages + 1):
             data = self.get_json(
                 f"{self.api}categories?per_page=100&page={page}&hide_empty=true"
@@ -90,16 +91,16 @@ class WPCategoryTemplate(Crawler):
 
     # -- novel --------------------------------------------------------- #
 
-    def novel_category(self) -> dict:
+    def novel_category(self) -> dict[str, Any]:
         slug = self.novel_url.rstrip("/").split("/")[-1]
         data = self.get_json(
             f"{self.api}categories?slug={quote_plus(slug)}&_fields=id,name,slug,link,count,description"
         )
         if not data:
             raise LNException(f"No category for {self.novel_url}")
-        return data[0]
+        return cast(dict[str, Any], data[0])
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         """Hook: cover / author / status / tags from a novel page."""
 
     def read_novel_info(self) -> None:
@@ -107,7 +108,7 @@ class WPCategoryTemplate(Crawler):
         self.novel_title = unescape(cat["name"]).strip()
         if cat.get("description"):
             self.novel_synopsis = cat["description"].strip()
-        posts = []
+        posts: list[Any] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=100&page={page}"
@@ -159,4 +160,5 @@ class WPCategoryTemplate(Crawler):
             html = data[0]["content"]["rendered"]
         if self.locked_body_re and self.locked_body_re.search(html[:3000]):
             raise LockedChapter(f"Locked chapter: {chapter.url}")
-        return self.cleaner.extract_contents(self.make_soup(html).body)
+        soup = self.make_soup(html)
+        return self.cleaner.extract_contents(soup.body or soup)

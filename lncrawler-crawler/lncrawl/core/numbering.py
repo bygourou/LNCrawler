@@ -218,7 +218,7 @@ MARKERS = {
 }
 
 
-def _marker_index():
+def _marker_index() -> dict[str, list[tuple[str, str]]]:
     """Markers grouped by their first character, longest first, so a lookup is cheap.
 
     The table has a couple of hundred entries and the structural upgrade parses millions of
@@ -227,7 +227,7 @@ def _marker_index():
     Markers are indexed in the same NFKC form the title arrives in: Thai `ำ` (U+0E33)
     decomposes under NFKC, so a table entry written precomposed never matched its own title.
     """
-    by_first = {}
+    by_first: dict[str, list[tuple[str, str]]] = {}
     for row in MARKERS.values():
         for marker_kind, markers in row.items():
             for marker in markers:
@@ -295,7 +295,7 @@ _CJK_UNITS = {"十": 10, "百": 100, "千": 1000, "万": 10000}
 _ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
 
-def _decimal(text):
+def _decimal(text: str) -> Decimal | None:
     """``12`` / ``12.5`` / ``12,5`` / ``1,000`` as a Decimal, or None.
 
     A comma followed by exactly three digits is a thousands separator: chapter numbers have no
@@ -312,7 +312,7 @@ def _decimal(text):
         return None
 
 
-def _roman(text):
+def _roman(text: str) -> int | None:
     """A Roman numeral as an int, or None when it is not one (``MCMXCIX`` = 1999).
 
     Any word spelled with i/v/x/l/c/d/m passes the regex, so the value is validated here:
@@ -334,7 +334,7 @@ def _roman(text):
     return total or None
 
 
-def _cjk_number(text):
+def _cjk_number(text: str) -> int | None:
     """A CJK numeral as an int (``十二`` = 12, ``一百零五`` = 105), or None."""
     total = section = number = 0
     for char in text:
@@ -354,7 +354,7 @@ def _cjk_number(text):
     return total + section + number
 
 
-def _number_of(text):
+def _number_of(text: str) -> Decimal | None:
     """The number a title states, or None when it states none or several without a marker."""
     if not text:
         return None
@@ -368,15 +368,17 @@ def _number_of(text):
     match = _CJK_RE.search(text) or _KOREAN_RE.search(text)
     if match:
         raw = match.group("num")
-        value = _decimal(raw) if raw.isdigit() else _cjk_number(raw)
-        return Decimal(value) if value else None
+        cjk_value: Decimal | int | None = (
+            _decimal(raw) if raw.isdigit() else _cjk_number(raw)
+        )
+        return Decimal(cjk_value) if cjk_value else None
     match = _LEADING_RE.match(text)
     if match:
         return _decimal(match.group("num"))
     return None
 
 
-def _matches(title, marker) -> bool:
+def _matches(title: str, marker: str) -> bool:
     """Whether ``title`` starts with ``marker`` as a word (``extra`` matches ``Extra 5``)."""
     if not title.startswith(marker):
         return False
@@ -406,7 +408,7 @@ _FRACTIONS = {
 _FRACTION_RE = re.compile(r"(?<=\d)\s*([" + "".join(_FRACTIONS) + "])")
 
 
-def parse_title(title):
+def parse_title(title: str | None) -> ParsedTitle:
     """The ``ParsedTitle`` of a chapter title: its kind, then its number from what is left."""
     title = _FRACTION_RE.sub(lambda match: _FRACTIONS[match.group(1)], title or "")
     text = unicodedata.normalize("NFKC", title).strip()

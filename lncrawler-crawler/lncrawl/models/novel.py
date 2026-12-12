@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Any
 
 from .base import Model
 from .chapter import Chapter
@@ -41,7 +42,7 @@ class Novel(Model):
         novelupdates_url: str | None = None,
         edition: str | None = None,
         source_version: int = 1,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self.url = url
         self.title = title

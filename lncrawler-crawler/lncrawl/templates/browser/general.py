@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Generator
+from collections.abc import Iterable
 
 from bs4 import BeautifulSoup, Tag
 
@@ -30,31 +30,31 @@ class GeneralBrowserTemplate(BasicBrowserTemplate, GeneralSoupTemplate):
 
         try:
             self.novel_title = self.parse_title_in_browser()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             raise LNException("Failed to parse novel title", e)
 
         try:
             self.novel_cover = self.parse_cover_in_browser()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel cover | %s", e)
 
         try:
             authors = set(self.parse_authors_in_browser())
             self.novel_author = ", ".join(authors)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel authors | %s", e)
 
         try:
             tags = set(self.parse_genres_in_browser())
-            self.novel_tags = ", ".join(tags)
-        except Exception as e:
+            self.novel_tags = list(tags)
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel tags | %s", e)
 
         try:
             self.novel_synopsis = self.parse_summary_in_browser() or meta_description(
                 self.browser.soup
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel synopsis | %s", e)
             self.novel_synopsis = meta_description(self.browser.soup)
 
@@ -67,13 +67,13 @@ class GeneralBrowserTemplate(BasicBrowserTemplate, GeneralSoupTemplate):
     def parse_title_in_browser(self) -> str:
         return self.parse_title(self.browser.soup)
 
-    def parse_cover_in_browser(self) -> str:
+    def parse_cover_in_browser(self) -> str | None:
         return self.parse_cover(self.browser.soup)
 
-    def parse_authors_in_browser(self) -> Generator[str]:
+    def parse_authors_in_browser(self) -> Iterable[str]:
         yield from self.parse_authors(self.browser.soup)
 
-    def parse_genres_in_browser(self) -> Generator[str]:
+    def parse_genres_in_browser(self) -> Iterable[str]:
         yield from self.parse_genres(self.browser.soup)
 
     def parse_summary_in_browser(self) -> str:
@@ -81,7 +81,7 @@ class GeneralBrowserTemplate(BasicBrowserTemplate, GeneralSoupTemplate):
 
     def parse_chapter_list_in_browser(
         self,
-    ) -> Generator[Chapter | Volume]:
+    ) -> Iterable[Chapter | Volume]:
         return self.parse_chapter_list(self.browser.soup)
 
     def download_chapter_body_in_soup(self, chapter: Chapter) -> str:

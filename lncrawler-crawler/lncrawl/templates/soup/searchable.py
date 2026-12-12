@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 
 from bs4 import Tag
 
@@ -8,11 +8,11 @@ from .general import GeneralSoupTemplate
 
 
 class SearchableSoupTemplate(GeneralSoupTemplate):
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         tags = self.select_search_items(query)
         return list(self.process_search_results(tags))
 
-    def process_search_results(self, tags: Generator[Tag]) -> Generator[Tag]:
+    def process_search_results(self, tags: Iterable[Tag]) -> Generator[SearchResult]:
         """Process novel item tag and generates search results"""
         count = 0
         for tag in tags:
@@ -24,7 +24,7 @@ class SearchableSoupTemplate(GeneralSoupTemplate):
                 break
 
     @abstractmethod
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str) -> Iterable[Tag]:
         """Select novel items found on the search page by the query"""
         raise NotImplementedError()
 

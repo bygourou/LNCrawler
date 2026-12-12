@@ -200,8 +200,8 @@ def guess_language(text: str) -> str:
     if len(words) < 8:
         return ""
     best, best_score = "", 0
-    for code, stop in _STOPWORDS.items():
-        stop = set(stop)
+    for code, stopwords in _STOPWORDS.items():
+        stop = set(stopwords)
         score = sum(1 for w in words if w in stop)
         if score > best_score:
             best, best_score = code, score

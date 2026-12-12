@@ -1,6 +1,6 @@
 import logging
 from abc import abstractmethod
-from collections.abc import Generator
+from collections.abc import Iterable
 
 from bs4 import BeautifulSoup, Tag
 
@@ -20,7 +20,7 @@ def meta_description(soup: BeautifulSoup) -> str:
     ):
         tag = soup.select_one(selector)
         if tag and tag.get("content"):
-            return tag["content"].strip()
+            return str(tag.get("content") or "").strip()
     return ""
 
 
@@ -30,29 +30,29 @@ class GeneralSoupTemplate(Crawler):
 
         try:
             self.novel_title = self.parse_title(soup)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             raise LNException("Failed to parse novel title", e)
 
         try:
             self.novel_cover = self.parse_cover(soup)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel cover | %s", e)
 
         try:
             authors = set(self.parse_authors(soup))
             self.novel_author = ", ".join(authors)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel authors | %s", e)
 
         try:
             tags = set(self.parse_genres(soup))
-            self.novel_tags = ", ".join(tags)
-        except Exception as e:
+            self.novel_tags = list(tags)
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel tags | %s", e)
 
         try:
             self.novel_synopsis = self.parse_summary(soup) or meta_description(soup)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- a source hook's parsing failure must not lose the other novel fields
             logger.warning("Failed to parse novel synopsis | %s", e)
             self.novel_synopsis = meta_description(soup)
 
@@ -71,15 +71,15 @@ class GeneralSoupTemplate(Crawler):
         raise NotImplementedError()
 
     @abstractmethod
-    def parse_cover(self, soup: BeautifulSoup) -> str:
+    def parse_cover(self, soup: BeautifulSoup) -> str | None:
         """Parse and return the novel cover image"""
         raise NotImplementedError()
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         """Parse and return the novel authors"""
         return []
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         """Parse and return the novel categories"""
         return []
 
@@ -88,7 +88,7 @@ class GeneralSoupTemplate(Crawler):
         return ""
 
     @abstractmethod
-    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Iterable[Chapter | Volume]:
         """Parse and set the volumes and chapters"""
         raise NotImplementedError()
 

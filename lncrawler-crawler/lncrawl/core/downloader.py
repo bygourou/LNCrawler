@@ -17,6 +17,7 @@ import html
 import itertools
 import json
 import logging
+import math
 import os
 import re
 import select
@@ -26,7 +27,10 @@ import tempfile
 import threading
 import time
 from collections import Counter, deque
+from collections.abc import Callable, Generator, Iterable
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 from PIL import Image
 
@@ -38,10 +42,14 @@ from .fingerprint import FAIL_MESSAGE, fingerprint
 from .keys import chapter_key as default_chapter_key
 from .record import RECORD_VERSION
 
+if TYPE_CHECKING:
+    from .app import App
+    from .crawler import Crawler
+
 logger = logging.getLogger(__name__)
 
 
-def _env_seconds(name, default: float) -> float:
+def _env_seconds(name: str, default: float) -> float:
     """A seconds budget from the environment; a value that is not a number keeps the default.
 
     A float, so a test or an operator can set a fraction of a second (``0.2``):
@@ -54,7 +62,7 @@ def _env_seconds(name, default: float) -> float:
         value = float(raw)
     except ValueError:
         value = None
-    if value is None or value != value or value < 0:
+    if value is None or math.isnan(value) or value < 0:
         logger.warning("Invalid %s=%r; using %s", name, raw, default)
         return default
     return value
@@ -120,7 +128,7 @@ def _lock_timeout() -> float:
     return _env_seconds("LNCRAWL_LOCK_TIMEOUT", SOURCE_LOCK_TIMEOUT)
 
 
-def _acquire_flock(lock_fd, mode, lock_path, timeout) -> None:
+def _acquire_flock(lock_fd: int, mode: int, lock_path: Path, timeout: float) -> None:
     """Take ``flock`` ``mode`` without blocking, retrying until ``timeout`` seconds pass."""
     deadline = time.monotonic() + timeout
     while True:
@@ -136,7 +144,7 @@ def _acquire_flock(lock_fd, mode, lock_path, timeout) -> None:
 
 
 @contextlib.contextmanager
-def _source_lock(source_dir, shared: bool = False):
+def _source_lock(source_dir: str | Path, shared: bool = False) -> Generator[None]:
     """Hold the per-source lock the API also takes: exclusive write, shared read.
 
     The acquire is bounded: the API's compress/extract may hold the lock for minutes,
@@ -162,7 +170,9 @@ def _source_lock(source_dir, shared: bool = False):
             os.close(lock_fd)
 
 
-def _write_chapter_json(output_path, file_name: Path, data: dict) -> None:
+def _write_chapter_json(
+    output_path: str | Path, file_name: Path, data: dict[str, Any]
+) -> None:
     """Write a chapter JSON, invalidating any stale solid archive.
 
     The source folder may be locked by the API for compression/extraction, so
@@ -180,9 +190,11 @@ def _write_chapter_json(output_path, file_name: Path, data: dict) -> None:
             if json_dir.exists() or _restore_archive(source_dir, archive):
                 archive.unlink()
         _make_subfolder(file_name.parent)
-        with atomic_temp(file_name) as tmp_file:
-            with tmp_file.open("w", encoding="utf-8") as fp:
-                json.dump(data, fp, ensure_ascii=False)
+        with (
+            atomic_temp(file_name) as tmp_file,
+            tmp_file.open("w", encoding="utf-8") as fp,
+        ):
+            json.dump(data, fp, ensure_ascii=False)
 
 
 def _is_unsafe_member(name: str) -> bool:
@@ -202,10 +214,11 @@ def _restore_archive(source_dir: Path, archive: Path) -> bool:
     """
     temp_dir = tempfile.mkdtemp(prefix="lncrawl_restore_", dir=str(source_dir))
     try:
-        listing = subprocess.run(
-            ["7z", "l", "-slt", str(archive), "-bso0"],
+        listing = subprocess.run(  # noqa: S603 -- fixed argv (no shell) invoking system 7z on the validated source archive
+            ["7z", "l", "-slt", str(archive), "-bso0"],  # noqa: S607 -- fixed argv (no shell) invoking system 7z on the validated source archive
             capture_output=True,
             text=True,
+            check=False,
         )
         if listing.returncode != 0:
             return False
@@ -214,14 +227,18 @@ def _restore_archive(source_dir: Path, archive: Path) -> bool:
             if line.startswith("----------"):
                 in_files = True
                 continue
-            if in_files and line.startswith("Path = "):
-                if _is_unsafe_member(line[len("Path = ") :]):
-                    logger.debug("Unsafe member in archive %s", archive)
-                    return False
+            if (
+                in_files
+                and line.startswith("Path = ")
+                and _is_unsafe_member(line[len("Path = ") :])
+            ):
+                logger.debug("Unsafe member in archive %s", archive)
+                return False
 
-        result = subprocess.run(
-            ["7z", "x", str(archive), f"-o{temp_dir}", "-bso0"],
+        result = subprocess.run(  # noqa: S603 -- fixed argv (no shell) invoking system 7z on the validated source archive
+            ["7z", "x", str(archive), f"-o{temp_dir}", "-bso0"],  # noqa: S607 -- fixed argv (no shell) invoking system 7z on the validated source archive
             capture_output=True,
+            check=False,
         )
         if result.returncode != 0:
             return False
@@ -237,19 +254,19 @@ def _restore_archive(source_dir: Path, archive: Path) -> bool:
                     os.remove(dst)
                 shutil.move(src, dst)
         return True
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort rewrite/restore: a failure here leaves the stored chapter as-is
         logger.debug("Failed to restore archive %s", archive)
         return False
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
-def _legacy_body_file(chapter_id) -> str:
+def _legacy_body_file(chapter_id: int) -> str:
     """The position-named body of a v2 folder: ``json/<id:05>.json``."""
     return f"{BODY_FOLDER}/{str(chapter_id).rjust(5, '0')}.json"
 
 
-def _key_body_file(key: str, chapter_id) -> str:
+def _key_body_file(key: str, chapter_id: int) -> str:
     """The body file of a new chapter: ``json/<sha1(key)[:16]>.json``.
 
     The name never depends on the position, so a chapter the site inserts mid-list renames
@@ -258,24 +275,28 @@ def _key_body_file(key: str, chapter_id) -> str:
     """
     if not key:
         return _legacy_body_file(chapter_id)
-    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
+    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
     return f"{BODY_FOLDER}/{digest}.json"
 
 
-def _is_safe_body_name(name) -> bool:
+def _is_safe_body_name(name: str | None) -> bool:
     """Whether a body name may be joined to the source folder and handed to ``7z``.
 
     The API's read side refuses the same names (``chapter_utils._is_safe_body_name``): a
     ``body_file`` comes from a record, and a hand-edited or transplanted ``meta.json`` must
     not let the writer clobber a path outside the source folder.
     """
-    return bool(name) and not name.startswith("-") and not _is_unsafe_member(name)
+    return (
+        bool(name)
+        and not (name or "").startswith("-")
+        and not _is_unsafe_member(name or "")
+    )
 
 
-def _chapter_key(crawler, url) -> str:
+def _chapter_key(crawler: Crawler | None, url: str | None) -> str:
     """The chapter's key: the source's own override, else the default builder."""
     builder = getattr(crawler, "chapter_key", None) or default_chapter_key
-    return builder(str(url or ""))
+    return cast(Callable[[str], str], builder)(str(url or ""))
 
 
 def _chapter_file(chapter: Chapter, output_path: str) -> Path:
@@ -294,12 +315,12 @@ class PreviousRecord:
     ``json/<id:05>.json`` that entry's ``id`` names today.
     """
 
-    def __init__(self, meta=None) -> None:
+    def __init__(self, meta: dict[str, Any] | None = None) -> None:
         meta = meta if isinstance(meta, dict) else {}
         # Only a record this crawler wrote carries word counts and fingerprints of a body.
         self.is_current = meta.get("record_version") == RECORD_VERSION
-        keys = {}
-        urls = {}
+        keys: dict[str, list[dict[str, Any]]] = {}
+        urls: dict[str, list[dict[str, Any]]] = {}
         for entry in _chapter_entries(meta):
             key = entry.get("key")
             if isinstance(key, str) and key:
@@ -316,9 +337,9 @@ class PreviousRecord:
         # Bodies read while the names were resolved, by the chapter's position (the
         # probe that adopts a position-named file has already read it). The body pass pops each
         # entry as it uses it, so one body is resident at a time.
-        self.adopted = {}
+        self.adopted: dict[int, dict[str, Any]] = {}
 
-    def knows(self, chapter, key: str) -> bool:
+    def knows(self, chapter: Chapter, key: str) -> bool:
         """Whether the record lists this chapter at all, ambiguous key or URL included.
 
         A source that lists one URL twice has no identity to match on, but a previous crawl
@@ -329,7 +350,7 @@ class PreviousRecord:
             return True
         return _url_key(chapter.get("url")) in self._urls
 
-    def match(self, chapter, key: str):
+    def match(self, chapter: Chapter, key: str) -> tuple[dict[str, Any] | None, bool]:
         """The previous entry of this chapter, and whether its key is what matched it.
 
         A v3 entry's key names the file the body was written to, so a key match is an
@@ -341,7 +362,7 @@ class PreviousRecord:
             return entry, True
         return self._by_url.get(_url_key(chapter.get("url"))), False
 
-    def body_file_of(self, entry: dict):
+    def body_file_of(self, entry: dict[str, Any]) -> str | None:
         """The body file a previous entry names, or None when it names none.
 
         A v3 entry without a ``body_file`` never had a body (a locked or a failed chapter).
@@ -355,7 +376,7 @@ class PreviousRecord:
         return None
 
 
-def _chapter_entries(meta: dict) -> list:
+def _chapter_entries(meta: dict[str, Any]) -> list[dict[str, Any]]:
     """The chapter entries of a meta.json, v3 or v2 (where they sit under ``novel``)."""
     chapters = meta.get("chapters")
     if chapters is None:
@@ -364,12 +385,12 @@ def _chapter_entries(meta: dict) -> list:
     return [entry for entry in chapters or () if isinstance(entry, dict)]
 
 
-def _url_key(url) -> str:
+def _url_key(url: object) -> str:
     """A URL as the previous record compares it, the way the cached-file guard does."""
     return str(url or "").strip().rstrip("/")
 
 
-def read_previous_record(output_path) -> PreviousRecord:
+def read_previous_record(output_path: str | Path) -> PreviousRecord:
     """The record the previous crawl left in the source folder, read once."""
     try:
         with (Path(output_path) / META_FILE_NAME).open("r", encoding="utf-8") as fp:
@@ -382,7 +403,7 @@ def read_previous_record(output_path) -> PreviousRecord:
 
 
 def _resolve_body_file(
-    app, chapter: Chapter, previous: PreviousRecord, key: str, claimed: set
+    app: App, chapter: Chapter, previous: PreviousRecord, key: str, claimed: set[str]
 ) -> str:
     """The body file of a chapter, decided once and before the record is written.
 
@@ -417,7 +438,9 @@ def _resolve_body_file(
     return _key_body_file(key, chapter.id)
 
 
-def _adopt_legacy_file(app, chapter: Chapter, previous: PreviousRecord):
+def _adopt_legacy_file(
+    app: App, chapter: Chapter, previous: PreviousRecord
+) -> str | None:
     """The loose body a folder with no record for this chapter keeps at its old position.
 
     The stored URL has to match: after a chapter was inserted every later position holds
@@ -441,7 +464,7 @@ def _adopt_legacy_file(app, chapter: Chapter, previous: PreviousRecord):
     return legacy
 
 
-def prepare_chapter_bodies(app) -> PreviousRecord:
+def prepare_chapter_bodies(app: App) -> PreviousRecord:
     """Name every chapter's body file, and return the previous record read once.
 
     Runs before the crawl's first ``save_metadata``, so the record it writes already names the
@@ -451,7 +474,7 @@ def prepare_chapter_bodies(app) -> PreviousRecord:
     write.
     """
     previous = read_previous_record(app.output_path)
-    claimed = set()
+    claimed: set[str] = set()
     for chapter in app.chapters:
         key = _chapter_key(app.crawler, chapter.get("url"))
         chapter.body_file = _resolve_body_file(app, chapter, previous, key, claimed)
@@ -460,7 +483,7 @@ def prepare_chapter_bodies(app) -> PreviousRecord:
     return previous
 
 
-def _read_json_file(path: Path):
+def _read_json_file(path: Path) -> dict[str, Any] | None:
     try:
         with path.open("r", encoding="utf-8") as fp:
             data = json.load(fp)
@@ -498,7 +521,7 @@ def _member_name(name: str) -> str:
     )
 
 
-def _parse_chapter_bytes(data: bytes):
+def _parse_chapter_bytes(data: bytes) -> dict[str, Any] | None:
     try:
         chapter = json.loads(data.decode("utf-8"))
     except UnicodeDecodeError, ValueError:
@@ -506,7 +529,7 @@ def _parse_chapter_bytes(data: bytes):
     return chapter if isinstance(chapter, dict) else None
 
 
-def _list_archive_members(archive: Path):
+def _list_archive_members(archive: Path) -> list[tuple[str, int, bool]] | None:
     """``[(path, size, is_folder)]`` of a 7z archive, or None when it cannot be listed.
 
     The stream is cut by these sizes, so one ``Size`` that does not parse makes the whole
@@ -514,20 +537,21 @@ def _list_archive_members(archive: Path):
     ``D`` of ``Attributes`` in others: either one counts.
     """
     try:
-        result = subprocess.run(
-            ["7z", "l", "-slt", str(archive), "-bso0"],
+        result = subprocess.run(  # noqa: S603 -- fixed argv (no shell) invoking system 7z on the validated source archive
+            ["7z", "l", "-slt", str(archive), "-bso0"],  # noqa: S607 -- fixed argv (no shell) invoking system 7z on the validated source archive
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
             timeout=ARCHIVE_READ_TIMEOUT,
+            check=False,
         )
     except OSError, subprocess.TimeoutExpired:
         return None
     if result.returncode != 0:
         return None
-    blocks = []
+    blocks: list[dict[str, Any]] = []
     in_files = False
-    current = None
+    current: dict[str, Any] | None = None
     for line in result.stdout.splitlines():
         if line.startswith("----------"):
             in_files, current = True, None
@@ -557,7 +581,7 @@ def _list_archive_members(archive: Path):
     return [(block["path"], block["size"], block["folder"]) for block in blocks]
 
 
-def _read_exact(fd, size: int, keep: bool, archive: Path) -> bytes:
+def _read_exact(fd: int, size: int, keep: bool, archive: Path) -> bytes:
     """Read exactly ``size`` bytes from the 7z stdout ``fd``; return them when ``keep``.
 
     Each wait is bounded by ``ARCHIVE_READ_TIMEOUT`` as an inactivity timeout. A stall, an
@@ -582,7 +606,9 @@ def _read_exact(fd, size: int, keep: bool, archive: Path) -> bytes:
     return b"".join(parts)
 
 
-def _stream_archive_members(archive: Path, members, keep):
+def _stream_archive_members(
+    archive: Path, members: list[tuple[str, int, bool]], keep: Callable[[str], bool]
+) -> Generator[tuple[str, bytes]]:
     """Yield ``(name, body_bytes)`` for each member ``keep(name)`` accepts.
 
     ``members`` is the ``_list_archive_members`` listing. ``7z x -so`` writes every member
@@ -592,18 +618,19 @@ def _stream_archive_members(archive: Path, members, keep):
     last member, and the stream must end exactly there: anything else raises
     ``ArchiveStreamError``, and the caller must then discard every body this stream gave it.
     """
-    stderr = tempfile.SpooledTemporaryFile(max_size=1 << 16)
+    stderr = tempfile.SpooledTemporaryFile(max_size=1 << 16)  # noqa: SIM115 -- the file is closed by the surrounding with/finally block
     proc = None
     try:
         try:
-            proc = subprocess.Popen(
-                ["7z", "x", "-so", "-bd", str(archive)],
+            proc = subprocess.Popen(  # noqa: S603 -- fixed argv (no shell) invoking system 7z on the validated source archive
+                ["7z", "x", "-so", "-bd", str(archive)],  # noqa: S607 -- fixed argv (no shell) invoking system 7z on the validated source archive
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=stderr,
             )
         except OSError as e:
             raise ArchiveStreamError(f"cannot run 7z on {archive}: {e}") from e
+        assert proc.stdout is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         fd = proc.stdout.fileno()
         for name, size, is_folder in members:
             if is_folder or size <= 0:
@@ -641,7 +668,7 @@ def _stream_archive_members(archive: Path, members, keep):
         if proc is not None:
             if proc.poll() is None:
                 proc.kill()
-            if proc.stdout and not proc.stdout.closed:
+            if proc.stdout is not None and not proc.stdout.closed:
                 proc.stdout.close()
             try:
                 proc.wait(timeout=ARCHIVE_READ_TIMEOUT)
@@ -650,7 +677,7 @@ def _stream_archive_members(archive: Path, members, keep):
         stderr.close()
 
 
-def _read_archive_chapter(source_dir: Path, body_file: str):
+def _read_archive_chapter(source_dir: Path, body_file: str) -> dict[str, Any] | None:
     """One ``json.7z`` member read to memory: the lone-chapter read of a pass.
 
     7z exits 0 with no output for a member that is not there, so an empty read means "no
@@ -664,11 +691,12 @@ def _read_archive_chapter(source_dir: Path, body_file: str):
     if not archive.is_file():
         return None
     try:
-        result = subprocess.run(
-            ["7z", "x", "-so", "-bd", str(archive), body_file],
+        result = subprocess.run(  # noqa: S603 -- fixed argv (no shell) invoking system 7z on the validated source archive
+            ["7z", "x", "-so", "-bd", str(archive), body_file],  # noqa: S607 -- fixed argv (no shell) invoking system 7z on the validated source archive
             capture_output=True,
             stdin=subprocess.DEVNULL,
             timeout=ARCHIVE_READ_TIMEOUT,
+            check=False,
         )
     except OSError, subprocess.TimeoutExpired:
         logger.debug("Cannot read %s from %s", body_file, archive)
@@ -681,7 +709,9 @@ def _read_archive_chapter(source_dir: Path, body_file: str):
     return chapter
 
 
-def _read_archive_chapters(source_dir: Path, names):
+def _read_archive_chapters(
+    source_dir: Path, names: Iterable[str]
+) -> dict[str, dict[str, Any]]:
     """Every named body of ``json.7z`` in **one** streamed pass, read to memory.
 
     ``7z x -so`` writes the members back to back in listing order, so the stream is cut by the
@@ -704,9 +734,9 @@ def _read_archive_chapters(source_dir: Path, names):
         raise ArchiveStreamError(f"cannot list {archive}")
     wanted = set(names)
     listed = set()
-    bodies = {}
+    bodies: dict[str, dict[str, Any]] = {}
 
-    def keep(name) -> bool:
+    def keep(name: str) -> bool:
         member = _member_name(name)
         if member not in wanted:
             return False
@@ -724,7 +754,9 @@ def _read_archive_chapters(source_dir: Path, names):
     return bodies
 
 
-def _read_stored_batch(output_path, wanted):
+def _read_stored_batch(
+    output_path: str | Path, wanted: Iterable[tuple[int, str] | tuple[int, str, bool]]
+) -> dict[int, dict[str, Any]]:
     """The stored bodies of a batch of chapters, each read once.
 
     ``wanted`` is ``[(chapter_id, body_file)]`` or ``[(chapter_id, body_file, may_be_archived)]``:
@@ -744,8 +776,8 @@ def _read_stored_batch(output_path, wanted):
     those chapters are fetched again instead of being handed a cut body.
     """
     source_dir = Path(output_path)
-    found = {}
-    missing = []
+    found: dict[int, dict[str, Any]] = {}
+    missing: list[tuple[int, str]] = []
     # Even an empty batch takes the lock: a source locked elsewhere must fail the crawl before
     # the first download. Swallowed here, the timeout would make the crawl read an unreadable
     # source as a fresh one and fetch every chapter over the network.
@@ -763,11 +795,15 @@ def _read_stored_batch(output_path, wanted):
                 missing.append((chapter_id, body_file))
         if missing:
             names = [body_file for _chapter_id, body_file in missing]
+            bodies: dict[str, dict[str, Any] | None]
             try:
                 if len(names) == 1:
                     bodies = {names[0]: _read_archive_chapter(source_dir, names[0])}
                 else:
-                    bodies = _read_archive_chapters(source_dir, names)
+                    bodies = cast(
+                        dict[str, dict[str, Any] | None],
+                        _read_archive_chapters(source_dir, names),
+                    )
             except ArchiveStreamError as e:
                 # Every body of the pass is dropped: a size slip or a corrupt block hands out
                 # one chapter's text cut at another's offset, and nothing downstream can tell.
@@ -824,7 +860,9 @@ def _save_chapter(file_name: Path, chapter: Chapter, output_path: str) -> None:
     _write_chapter_json(output_path, file_name, chapter.to_dict())
 
 
-def _carried_stats(previous):
+def _carried_stats(
+    previous: dict[str, Any] | None,
+) -> tuple[int, int | None, int | None] | None:
     """The word count, fingerprint and norm length a previous entry holds, when it holds them.
 
     A v3 record states all three for a complete body; a body too short to fingerprint has no
@@ -839,15 +877,21 @@ def _carried_stats(previous):
         or word_count < 0
     ):
         return None
-    hashed = (previous.get("fingerprint"), previous.get("norm_length"))
-    if not all(
-        isinstance(value, int) and not isinstance(value, bool) for value in hashed
+    fp_value = previous.get("fingerprint")
+    nl_value = previous.get("norm_length")
+    if (
+        not isinstance(fp_value, int)
+        or isinstance(fp_value, bool)
+        or not isinstance(nl_value, int)
+        or isinstance(nl_value, bool)
     ):
-        hashed = (None, None)
-    return (word_count,) + hashed
+        return (word_count, None, None)
+    return (word_count, fp_value, nl_value)
 
 
-def _set_chapter_stats(chapter: Chapter, previous=None) -> None:
+def _set_chapter_stats(
+    chapter: Chapter, previous: dict[str, Any] | None = None
+) -> None:
     """``word_count``, ``fingerprint`` and ``norm_length`` for the body in memory.
 
     Set only for a complete body, i.e. non-empty without the placeholder line: a placeholder
@@ -870,7 +914,7 @@ def _set_chapter_stats(chapter: Chapter, previous=None) -> None:
     )
 
 
-def _same_chapter(old_chapter: dict, chapter: Chapter) -> bool:
+def _same_chapter(old_chapter: dict[str, Any], chapter: Chapter) -> bool:
     """Guard for the positional fallback: is the file at this position this chapter's?
 
     The previous record names each chapter's body by key, so a shift of positions is
@@ -886,10 +930,10 @@ def _same_chapter(old_chapter: dict, chapter: Chapter) -> bool:
 
 def _restore_chapter(
     chapter: Chapter,
-    old_chapter: dict,
+    old_chapter: dict[str, Any],
     file_name: Path,
     output_path: str,
-    previous=None,
+    previous: dict[str, Any] | None = None,
 ) -> None:
     """Load a cached chapter without letting it override fresh TOC metadata.
 
@@ -924,11 +968,13 @@ def _restore_chapter(
         return
     try:
         _write_chapter_json(output_path, file_name, chapter.to_dict())
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort rewrite/restore: a failure here leaves the stored chapter as-is
         logger.debug("Failed to rewrite chapter %s", chapter.id)
 
 
-def _apply_volume_cover(app, chapter, current, target, url) -> None:
+def _apply_volume_cover(
+    app: App, chapter: Chapter, current: str | None, target: str | None, url: str | None
+) -> None:
     """Rewrite a saved chapter so it carries the wanted volume cover (or none)."""
     file_name = _chapter_file(chapter, app.output_path)
     with file_name.open("r", encoding="utf-8") as fp:
@@ -951,13 +997,14 @@ def _apply_volume_cover(app, chapter, current, target, url) -> None:
     chapter.volume_cover = target
 
 
-def _insert_volume_covers(app) -> None:
+def _insert_volume_covers(app: App) -> None:
     """Put each volume's cover at the start of its first chapter.
 
     Runs on every crawl, so chapters restored from disk get covers too, without
     re-downloading them. A novel with one volume needs none: its cover is the
     novel cover. A url shared by several volumes is a site placeholder.
     """
+    assert app.crawler is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
     volumes = [vol for vol in app.crawler.volumes if vol.chapter_count]
     if len(volumes) < 2:
         volumes = []
@@ -974,8 +1021,9 @@ def _insert_volume_covers(app) -> None:
             continue
         current = chapter.get("volume_cover")
         url = wanted.get(chapter.id)
+        target: str | None
         if url:
-            target = hashlib.md5(url.encode()).hexdigest() + ".jpg"
+            target = hashlib.md5(url.encode()).hexdigest() + ".jpg"  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
         else:
             # Not every crawl knows the covers (a reused EPUB volume is not
             # reopened), so only a chapter that stopped being first loses its own.
@@ -984,12 +1032,16 @@ def _insert_volume_covers(app) -> None:
             continue
         try:
             _apply_volume_cover(app, chapter, current, target, url)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- best-effort rewrite/restore: a failure here leaves the stored chapter as-is
             logger.debug("Failed to set the volume cover of chapter %s", chapter.id)
 
 
 def _migrate_chapter(
-    crawler, chapter: Chapter, old_chapter: dict, file_name: Path, output_path: str
+    crawler: Crawler,
+    chapter: Chapter,
+    old_chapter: dict[str, Any],
+    file_name: Path,
+    output_path: str,
 ) -> bool:
     """Upgrade a stale stored chapter with the source's body migrations.
 
@@ -1026,7 +1078,7 @@ def _migrate_chapter(
     return True
 
 
-def fetch_chapter_body(app, previous=None) -> None:
+def fetch_chapter_body(app: App, previous: PreviousRecord | None = None) -> None:
     """Download the bodies this crawl does not have yet, and reuse those it does.
 
     ``previous`` is the record the previous crawl left, read before ``save_metadata``
@@ -1043,16 +1095,16 @@ def fetch_chapter_body(app, previous=None) -> None:
     from .app import App
     from .crawler import Crawler
 
-    assert isinstance(app, App)
-    assert isinstance(app.crawler, Crawler)
+    assert isinstance(app, App)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+    assert isinstance(app.crawler, Crawler)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
     if previous is None:
         previous = read_previous_record(app.output_path)
     version = app.crawler.version
-    matches = {}
-    adopted = {}
-    wanted = []
-    claimed = set()
+    matches: dict[int, tuple[dict[str, Any] | None, bool]] = {}
+    adopted: dict[int, dict[str, Any]] = {}
+    wanted: list[tuple[int, str, bool]] = []
+    claimed: set[str] = set()
     for chapter in app.chapters:
         key = _chapter_key(app.crawler, chapter.get("url"))
         if not getattr(chapter, "body_file", None):
@@ -1070,12 +1122,13 @@ def fetch_chapter_body(app, previous=None) -> None:
             # on disk, and a refetch that fails would overwrite them with the placeholder.
             # ``_same_chapter`` below is the proof that decides the reuse; the third flag
             # only gates the archive pass, which a new chapter cannot benefit from.
+            assert chapter.body_file is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             wanted.append((chapter.id, chapter.body_file, previous.knows(chapter, key)))
     stored = _read_stored_batch(app.output_path, wanted)
     stored.update(adopted)
 
-    stale_chapters = set()
-    file_names = {}
+    stale_chapters: set[int] = set()
+    file_names: dict[int, Path] = {}
     for chapter in app.chapters:
         entry, matched_by_key = matches[chapter.id]
         # Popped as it is used, so the bodies of the batch are not all resident for the crawl.
@@ -1090,8 +1143,10 @@ def fetch_chapter_body(app, previous=None) -> None:
         # back to the position), and a v2 record, whose entries match by position, so a crawl
         # killed in its body phase leaves the record at the new positions and the files at the
         # old ones.
-        by_key_in_place = matched_by_key and chapter.body_file == previous.body_file_of(
-            entry
+        by_key_in_place = (
+            matched_by_key
+            and entry is not None
+            and chapter.body_file == previous.body_file_of(entry)
         )
         if not by_key_in_place and not _same_chapter(old_chapter, chapter):
             continue
@@ -1120,7 +1175,9 @@ def fetch_chapter_body(app, previous=None) -> None:
     collect_every = max(app.crawler.workers, 1)
     for done, chapter in enumerate(app.crawler.download_chapters(pending_chapters), 1):
         app.progress += 1
-        file_name = file_names.get(chapter.id)
+        resolved_file = file_names.get(chapter.id)
+        assert resolved_file is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        file_name = resolved_file
         if getattr(chapter, "locked", False):
             # Paywalled: nothing is written, and the chapter is dropped from the book below.
             chapter.body = None
@@ -1130,7 +1187,7 @@ def fetch_chapter_body(app, previous=None) -> None:
             # version, so the next update retries this chapter.
             try:
                 with file_name.open("r", encoding="utf-8") as fp:
-                    old_chapter = json.load(fp)
+                    old_chapter = cast(dict[str, Any], json.load(fp))
                 _restore_chapter(chapter, old_chapter, file_name, app.output_path)
                 logger.warning(
                     f"Keeping previous text of chapter {chapter.id}: refetch failed"
@@ -1191,14 +1248,17 @@ def _fit_to_budget(img: Image.Image) -> Image.Image:
     return img
 
 
-def _target_size(width: int, height: int) -> tuple:
+def _target_size(width: int, height: int) -> tuple[int, int]:
     scale = (MAX_IMAGE_PIXELS / (width * height)) ** 0.5
     return (max(1, int(width * scale)), max(1, int(height * scale)))
 
 
-def _fetch_content_image(app, url: str, image_file: Path, force: bool = False) -> None:
+def _fetch_content_image(
+    app: App, url: str, image_file: Path, force: bool = False
+) -> None:
     if url and (force or not (image_file.exists() and image_file.is_file())):
-        img = None
+        assert app.crawler is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        img: Image.Image | None = None
         # Encoded into a temp file and renamed on success, so a failed save
         # never truncates an existing file (e.g. the old cover.jpg).
         try:
@@ -1215,12 +1275,12 @@ def _fetch_content_image(app, url: str, image_file: Path, force: bool = False) -
             if img is not None:
                 try:
                     img.close()
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 -- best-effort rewrite/restore: a failure here leaves the stored chapter as-is
                     pass
 
 
-def _fetch_cover_image(app) -> None:
-    assert app.crawler is not None
+def _fetch_cover_image(app: App) -> None:
+    assert app.crawler is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
     cover_url = (app.crawler.novel_cover or "").strip()
     if not cover_url:
@@ -1241,7 +1301,7 @@ def _fetch_cover_image(app) -> None:
             cover_file,
             force=cover_file.exists() and cached_url != cover_url,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- best-effort rewrite/restore: a failure here leaves the stored chapter as-is
         logger.debug("Failed to download cover: %s", e)
         return
     if cached_url != cover_url:
@@ -1251,8 +1311,8 @@ def _fetch_cover_image(app) -> None:
             logger.debug("Failed to save cover source url: %s", e)
 
 
-def _discard_failed_images(app, chapter, failed) -> None:
-    assert app.crawler is not None
+def _discard_failed_images(app: App, chapter: Chapter, failed: set[str]) -> None:
+    assert app.crawler is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
     images = chapter.get("images") or {}
     current_failed = [filename for filename in images if filename in failed]
@@ -1264,7 +1324,7 @@ def _discard_failed_images(app, chapter, failed) -> None:
     try:
         with file_name.open("r", encoding="utf-8") as fp:
             data = json.load(fp)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort rewrite/restore: a failure here leaves the stored chapter as-is
         return
 
     for filename in current_failed:
@@ -1288,17 +1348,19 @@ def _discard_failed_images(app, chapter, failed) -> None:
     data["images"] = dict(images)
     try:
         _write_chapter_json(app.output_path, file_name, data)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort rewrite/restore: a failure here leaves the stored chapter as-is
         logger.debug("Failed to rewrite chapter %s", chapter.id)
 
 
-def _windowed_submit(executor, window, calls):
+def _windowed_submit(
+    executor: ThreadPoolExecutor, window: int, calls: Iterable[tuple[Any, ...]]
+) -> Generator[Future[Any]]:
     """Submit at most ``window`` calls ahead, yielding futures lazily.
 
     Images are as numerous as chapters; submitting all of them up front would
     queue thousands of decoded bodies in memory at once.
     """
-    queue = deque()
+    queue: deque[Future[Any]] = deque()
     for call in calls:
         queue.append(executor.submit(*call))
         if len(queue) >= window:
@@ -1307,8 +1369,8 @@ def _windowed_submit(executor, window, calls):
         yield queue.popleft()
 
 
-def fetch_chapter_images(app) -> None:
-    assert app.crawler is not None
+def fetch_chapter_images(app: App) -> None:
+    assert app.crawler is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
     image_folder = Path(app.output_path) / "images"
     images_to_download = {
@@ -1348,7 +1410,7 @@ def fetch_chapter_images(app) -> None:
             if not (image_folder / filename).is_file()
         ]
     finally:
-        logger.info("Processed %d images [%d failed]" % (app.progress, len(failed)))
+        logger.info("Processed %d images [%d failed]", app.progress, len(failed))
 
     failed_set = set(failed)
     for chapter in app.chapters:

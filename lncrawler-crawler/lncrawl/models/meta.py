@@ -1,3 +1,5 @@
+from typing import Any
+
 from .base import Model
 from .novel import Novel
 from .session import Session
@@ -8,7 +10,7 @@ class MetaInfo(Model):
         self,
         novel: Novel | None = None,
         session: Session | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self.novel = novel
         self.session = session

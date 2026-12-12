@@ -14,8 +14,10 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from hashlib import md5
+from types import ModuleType
+from typing import cast
 from urllib.parse import urlparse
 
 from ..constants import SOURCES_DIR
@@ -33,7 +35,7 @@ _loaded = False
 # whole `sources/` tree (~170 files, tens of MB of modules).
 _index_hosts: dict[str, str] = {}
 _index_built = False
-_loaded_files: set = set()
+_loaded_files: set[str] = set()
 
 # Disabled sites: `sources/disabled.yaml` carries one row per site that
 # must not be crawled, replacing the stub `.py` files (`is_disabled = True`). The file is
@@ -62,7 +64,13 @@ class DisabledEntry:
     __slots__ = ("date", "disable_reason", "domain", "hosts", "reason", "tested")
 
     def __init__(
-        self, domain, reason, disable_reason=None, hosts=(), date=None, tested=None
+        self,
+        domain: str,
+        reason: str,
+        disable_reason: str | None = None,
+        hosts: Iterable[str] = (),
+        date: str | None = None,
+        tested: str | None = None,
     ) -> None:
         self.domain = domain
         self.reason = reason
@@ -72,11 +80,11 @@ class DisabledEntry:
         self.tested = tested
 
     @property
-    def handles(self):
+    def handles(self) -> tuple[str, ...]:
         """Every normalized name this row answers to: its identity, then its alias hosts."""
         return (self.domain,) + self.hosts
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         return isinstance(other, DisabledEntry) and all(
             getattr(self, field) == getattr(other, field) for field in self.__slots__
         )
@@ -143,8 +151,8 @@ def _register(cls: type[Crawler]) -> None:
     crawler_list.append(cls)
 
 
-def _import_module_from_path(path: str):
-    name = "lncrawl_source_" + md5(path.encode()).hexdigest()
+def _import_module_from_path(path: str) -> ModuleType | None:
+    name = "lncrawl_source_" + md5(path.encode()).hexdigest()  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         return None
@@ -165,14 +173,14 @@ def _language_from_path(path: str) -> str | None:
     return None
 
 
-def _apply_module(path: str, module) -> list[type[Crawler]]:
+def _apply_module(path: str, module: ModuleType) -> list[type[Crawler]]:
     """Set language/file_path and register every Crawler subclass in a module.
 
     Shared by full discovery and lazy single-file loading so both produce
     identical registry state (host aliases and auto ``source_name``).
     """
     language = _language_from_path(path)
-    found = []
+    found: list[type[Crawler]] = []
     for value in vars(module).values():
         if (
             isinstance(value, type)
@@ -182,7 +190,7 @@ def _apply_module(path: str, module) -> list[type[Crawler]]:
         ):
             if language and not value.language:
                 value.language = language
-            value.file_path = path  # type: ignore[attr-defined]
+            value.file_path = path
             _register(value)
             found.append(value)
     return found
@@ -230,7 +238,7 @@ def load_sources(force: bool = False) -> list[type[Crawler]]:
     return crawler_list
 
 
-def _disabled_value(token: str, where: str):
+def _disabled_value(token: str, where: str) -> str | list[str] | None:
     """One value of the `disabled.yaml` subset: `null`, a double-quoted string, or a
     flow list of double-quoted strings. Quoted values are JSON strings, which is also
     valid YAML; anything else (a bare word, a trailing `# comment`, a single-quoted
@@ -239,7 +247,7 @@ def _disabled_value(token: str, where: str):
     token = token.strip()
     if token in ("", "null", "~", "Null", "NULL"):
         return None
-    if token.startswith('"') or token.startswith("["):
+    if token.startswith(('"', "[")):
         try:
             value = json.loads(token)
         except json.JSONDecodeError as exc:
@@ -259,7 +267,7 @@ def _disabled_value(token: str, where: str):
     )
 
 
-def _check_normalized_host(value, where: str) -> str:
+def _check_normalized_host(value: object, where: str) -> str:
     """A `disabled.yaml` host must already be in normalized form: exactly what
     `normalize_source_name` makes of its URL host — no scheme, no `www.`, lowercase.
     (A hyphen becomes a space under that normalization, as in `keys.lock`, so a space
@@ -332,7 +340,7 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> list[DisabledE
         domain = row.get("domain")
         if domain is None:
             raise DisabledRegistryError(f"{label}: no domain")
-        _check_normalized_host(domain, label)
+        domain_str = _check_normalized_host(domain, label)
         reason = row.get("reason")
         if reason is None:
             raise DisabledRegistryError(f"{label}: no reason (one of {DISABLE_KINDS})")
@@ -340,6 +348,8 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> list[DisabledE
             raise DisabledRegistryError(
                 f"{label}: reason {reason!r} is not one of {DISABLE_KINDS}"
             )
+        assert isinstance(reason, str)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        reason_str = reason
         disable_reason = row.get("disable_reason")
         if disable_reason is not None and (
             not isinstance(disable_reason, str) or not disable_reason
@@ -370,7 +380,12 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> list[DisabledE
         if tested is not None and (not isinstance(tested, str) or not tested):
             raise DisabledRegistryError(f"{label}: tested must be text or null")
         entry = DisabledEntry(
-            domain, reason, disable_reason, tuple(hosts), date, tested
+            domain_str,
+            reason_str,
+            disable_reason,
+            tuple(cast(list[str], hosts)),
+            date,
+            tested,
         )
         for handle in entry.handles:
             if handle in claimed:
@@ -408,7 +423,9 @@ def load_disabled(path: str | None = None, force: bool = False) -> list[Disabled
     return entries
 
 
-def disabled_collisions(entries, crawlers) -> list[str]:
+def disabled_collisions(
+    entries: Iterable[DisabledEntry], crawlers: Iterable[type[Crawler]]
+) -> list[str]:
     """`disabled.yaml` handles that a crawler also claims: a host cannot be both.
 
     A crawler claims its `key`, its `source_name` and every `base_url` host — the handles
@@ -429,7 +446,7 @@ def disabled_collisions(entries, crawlers) -> list[str]:
                 claimed.setdefault(
                     normalized, getattr(cls, "file_path", None) or cls.__name__
                 )
-    collisions = []
+    collisions: list[str] = []
     for entry in entries:
         for handle in entry.handles:
             owner = claimed.get(handle)
@@ -487,7 +504,7 @@ def get_browse_crawlers() -> list[type[Crawler]]:
     ]
 
 
-def _iter_source_files():
+def _iter_source_files() -> Iterator[str]:
     for root, _dirs, files in os.walk(SOURCES_DIR):
         if "__pycache__" in root:
             continue
@@ -496,7 +513,9 @@ def _iter_source_files():
                 yield os.path.join(root, file)
 
 
-def _literal_strings(node, constants: dict[str, str] | None = None) -> list[str]:
+def _literal_strings(
+    node: ast.expr, constants: dict[str, str] | None = None
+) -> list[str]:
     """The literal strings an expression yields, resolving the file's own string constants.
 
     ``[SITE + "/"]`` is as usable for the host index as ``["https://site.com/"]``: what the
@@ -522,9 +541,13 @@ def _literal_strings(node, constants: dict[str, str] | None = None) -> list[str]
     return []
 
 
-def _collect_constants(statements, constants: dict[str, str]) -> dict[str, str]:
+def _collect_constants(
+    statements: Iterable[ast.stmt], constants: dict[str, str]
+) -> dict[str, str]:
     """Add every ``NAME = "literal"`` of these statements to ``constants``, in order."""
     for node in statements:
+        targets: list[ast.Name]
+        value: ast.expr | None
         if isinstance(node, ast.Assign):
             targets = [
                 target for target in node.targets if isinstance(target, ast.Name)
@@ -570,6 +593,8 @@ def _literals_from_file(path: str) -> list[str]:
                 continue
             if not any(isinstance(t, ast.Name) and t.id == "base_url" for t in targets):
                 continue
+            if stmt.value is None:
+                continue
             values.extend(_literal_strings(stmt.value, constants))
     return values
 
@@ -608,7 +633,7 @@ def _load_source_file(path: str) -> None:
     _loaded_files.add(path)
     try:
         module = _import_module_from_path(path)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
         logger.warning("Failed to import source %s: %s", path, e)
         return
     if module is not None:

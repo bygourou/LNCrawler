@@ -50,11 +50,11 @@ Subclass example:
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 from urllib.parse import parse_qsl, unquote, urlencode, urlparse, urlunparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -65,21 +65,7 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 _CATALOG_TTL = timedelta(days=7)
 _BODY_FALLBACK = "article .entry-content"
-_CHROME_CSS = ", ".join(
-    [
-        "#jp-post-flair",
-        ".sharedaddy",
-        ".sd-sharing",
-        "#likes-widget-container",
-        ".jp-relatedposts",
-        ".post-navigation",
-        ".wp-post-navigation",
-        ".nav-links",
-        "nav.navigation",
-        ".post-author",
-        ".wp-block-post-author",
-    ]
-)
+_CHROME_CSS = "#jp-post-flair, .sharedaddy, .sd-sharing, #likes-widget-container, .jp-relatedposts, .post-navigation, .wp-post-navigation, .nav-links, nav.navigation, .post-author, .wp-block-post-author"
 _NAV_TEXT_RE = re.compile(r"^\W*(previous|next|prev)\b", re.IGNORECASE)
 _GENERIC_TEXT_RE = re.compile(
     r"^\W*(read|continue|more|previous|next|prev|click|here)\b"
@@ -89,7 +75,7 @@ _GENERIC_TEXT_RE = re.compile(
 _DATE_RE = re.compile(r"/(\d{4})/(\d{2})/(\d{2})/")
 
 
-def _date_key(url: str) -> tuple:
+def _date_key(url: str) -> tuple[int, ...]:
     m = _DATE_RE.search(url)
     return tuple(int(x) for x in m.groups()) if m else ()
 
@@ -99,7 +85,7 @@ def _slug_title(url: str) -> str:
     return slug.replace("-", " ").strip().title()
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split())
 
 
@@ -161,7 +147,7 @@ def _names(value: str) -> list[str]:
     return [n.strip() for n in _NAME_SPLIT_RE.split(value) if n.strip()]
 
 
-def _credit_lines(body) -> tuple[list[str], list[str]]:
+def _credit_lines(body: Tag) -> tuple[list[str], list[str]]:
     """Remove "Translator:" / "Editor:" blocks from body; return (translators, editors)."""
     tr: list[str] = []
     ed: list[str] = []
@@ -182,7 +168,7 @@ def _credit_lines(body) -> tuple[list[str], list[str]]:
     return tr, ed
 
 
-def _cut_comments(body) -> None:
+def _cut_comments(body: Tag) -> None:
     """Cut the comment thread: the first top-level block that starts it, and all after it."""
     for kid in [k for k in body.children if getattr(k, "name", None)]:
         if _COMMENTS_RE.search(kid.get_text(" ", strip=True)):
@@ -195,17 +181,17 @@ class WPComHTMLTemplate(Crawler):
     is_template = True
 
     # Set by subclasses.
-    novel_index: list[str] | Callable[[], list[str]] = []
+    novel_index: list[str] | Callable[[], list[str]] = []  # noqa: RUF012 -- shared empty default, replaced (never mutated) by subclasses
     novel_link_selector: str = "div.entry-content a[href]"
     chapter_link_re: str = r"/\d{4}/\d{2}/\d{2}/[^/]+/?$"
     body_selector: str = "div.entry-content"
     # Tried in order by read_novel_info; the first match gives the title.
-    title_selectors: tuple = ("h1.entry-title", "h1")
+    title_selectors: tuple[str, ...] = ("h1.entry-title", "h1")
     use_feed_fallback: bool = False
     max_pages: int = 50
     newest_first: bool | None = None
     # Tested against the novel page's tag links (a[rel~=tag]); a hit sets is_adult.
-    adult_re: re.Pattern | None = None
+    adult_re: re.Pattern[str] | None = None
     _novels: list[SearchResult] | None = None
 
     def initialize(self) -> None:
@@ -217,7 +203,9 @@ class WPComHTMLTemplate(Crawler):
 
     def _index_urls(self) -> list[str]:
         idx = self.novel_index
-        return list(idx() if callable(idx) else idx)
+        if isinstance(idx, list):
+            return list(idx)
+        return list(idx())
 
     # -- link extraction ----------------------------------------------- #
 
@@ -251,7 +239,7 @@ class WPComHTMLTemplate(Crawler):
                         "Stopped paging at page %d of %s: %s", page, first_url, e
                     )
                     break
-            new = []
+            new: list[tuple[str, str]] = []
             for item_url, title in extract(soup, url):
                 if item_url not in seen:
                     seen.add(item_url)
@@ -267,7 +255,9 @@ class WPComHTMLTemplate(Crawler):
             )
         return out
 
-    def _own_novel_href(self, href: str, page_url: str) -> str | None:
+    def _own_novel_href(
+        self, href: str | Sequence[str] | None, page_url: str
+    ) -> str | None:
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
         segs = [s for s in p.path.split("/") if s]
@@ -285,7 +275,7 @@ class WPComHTMLTemplate(Crawler):
         return url
 
     def _novel_links(self, soup: BeautifulSoup, page_url: str) -> list[tuple[str, str]]:
-        found = []
+        found: list[tuple[str, str]] = []
         for a in soup.select(self.novel_link_selector):
             url = self._own_novel_href(a.get("href", ""), page_url)
             if not url:
@@ -301,7 +291,9 @@ class WPComHTMLTemplate(Crawler):
             found.append((url, title or _slug_title(url)))
         return found
 
-    def _chapter_href(self, href: str, page_url: str) -> str | None:
+    def _chapter_href(
+        self, href: str | Sequence[str] | None, page_url: str
+    ) -> str | None:
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
         if p.netloc != self._host or not re.search(self.chapter_link_re, p.path):
@@ -317,7 +309,7 @@ class WPComHTMLTemplate(Crawler):
             or soup.select("main")
             or [soup]
         )
-        found = []
+        found: list[tuple[str, str]] = []
         for area in areas:
             for a in area.select("a[href]"):
                 url = self._chapter_href(a["href"], page_url)
@@ -351,12 +343,13 @@ class WPComHTMLTemplate(Crawler):
         for feed_url in feeds:
             try:
                 resp = self.get_response(feed_url)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
                 logger.info("No feed at %s: %s", feed_url, e)
                 continue
             feed = BeautifulSoup(resp.text, "xml")
             items = feed.find_all("item")
-            out, seen = [], set()
+            out: list[tuple[str, str]] = []
+            seen: set[str] = set()
             for item in items[:10]:
                 link = item.find("link")
                 raw = link.get_text(strip=True) if link else ""
@@ -380,9 +373,9 @@ class WPComHTMLTemplate(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _crawl_novels(self) -> list[dict]:
+    def _crawl_novels(self) -> list[dict[str, str]]:
         """Walk the index pages (network). Raises when no novel is found."""
-        found = {}
+        found: dict[str, str] = {}
         for index in self._index_urls():
             for url, title in self._paged(index, self._novel_links):
                 found.setdefault(url, title)
@@ -429,14 +422,16 @@ class WPComHTMLTemplate(Crawler):
                 break
         og_title = soup.select_one("meta[property='og:title']")
         self.novel_title = (
-            _text(h1) if h1 else (og_title.get("content", "") if og_title else "")
+            _text(h1)
+            if h1
+            else (str(og_title.get("content") or "") if og_title else "")
         )
         og_image = soup.select_one("meta[property='og:image']")
         if og_image and og_image.get("content"):
             self.novel_cover = self.absolute_url(og_image["content"], self.novel_url)
         desc = soup.select_one("meta[name='description']")
         if desc and desc.get("content"):
-            self.novel_synopsis = desc["content"].strip()
+            self.novel_synopsis = str(desc.get("content") or "").strip()
         if self.adult_re and any(
             self.adult_re.search(_text(a)) for a in soup.select("a[rel~=tag]")
         ):
@@ -472,21 +467,23 @@ class WPComHTMLTemplate(Crawler):
 
     # -- body ---------------------------------------------------------- #
 
-    def _strip_chrome(self, body) -> None:
+    def _strip_chrome(self, body: Tag) -> None:
         for el in body.select(_CHROME_CSS):
             el.decompose()
         pat = re.compile(self.chapter_link_re)
         for a in body.select("a[href]"):
             if a.decomposed or not _NAV_TEXT_RE.search(_text(a)):
                 continue
-            if not pat.search(urlparse(a["href"]).path):
+            if not pat.search(urlparse(str(a["href"])).path):
                 continue
             block = None
             for anc in a.parents:
                 if anc is body:
                     break
-                cls = anc.get("class") or []
-                cls = cls if isinstance(cls, str) else " ".join(cls)
+                raw_cls = anc.get("class") if isinstance(anc, Tag) else None
+                cls: str = (
+                    raw_cls if isinstance(raw_cls, str) else " ".join(raw_cls or [])
+                )
                 if re.search(r"\bwp-block-buttons?\b", cls):
                     block = anc
                     break

@@ -29,7 +29,10 @@ import json
 import logging
 import re
 from html import unescape
+from typing import Any
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -50,17 +53,20 @@ _STATUS = {
 class WPWebnovelTemplate(Crawler):
     is_template = True
 
-    catalog_embed = "_embed=wp:featuredmedia"
+    catalog_embed: str = "_embed=wp:featuredmedia"
     catalog_max_pages: int | None = 5
     empty_info: str | None = ""
-    credit_site = ""
-    extra_bad_css: frozenset = frozenset()
-    toc_max_pages = 40  # TOC pages per novel (50 rows each)
+    credit_site: str = ""
+    extra_bad_css: frozenset[str] = frozenset()
+    toc_max_pages: int = 40  # TOC pages per novel (50 rows each)
+    _term_cache: dict[str, dict[Any, str]]
+    _nonce: str | None = None
+    _credit_re: re.Pattern[str]
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self.cleaner.bad_css.update(self.extra_bad_css)
-        self._term_cache: dict[str, dict] = {}
+        self._term_cache = {}
         self._nonce: str | None = None
         self._credit_re = re.compile(
             rf"^\W*(read on {re.escape(self.credit_site)}|visit our site|"
@@ -78,7 +84,7 @@ class WPWebnovelTemplate(Crawler):
 
     # -- taxonomy helpers ---------------------------------------------- #
 
-    def _terms(self, taxonomy: str) -> dict:
+    def _terms(self, taxonomy: str) -> dict[Any, str]:
         if taxonomy not in self._term_cache:
             data = self.get_json(f"{self.api}{taxonomy}?per_page=100&_fields=id,name")
             self._term_cache[taxonomy] = (
@@ -92,11 +98,11 @@ class WPWebnovelTemplate(Crawler):
             )
         return self._term_cache[taxonomy]
 
-    def _names_of(self, taxonomy: str, ids) -> list[str]:
+    def _names_of(self, taxonomy: str, ids: Any) -> list[str]:
         names = self._terms(taxonomy)
         return [names[i] for i in ids or [] if i in names]
 
-    def _status_of(self, ids) -> NovelStatus:
+    def _status_of(self, ids: Any) -> NovelStatus:
         names = self._names_of("novel_status", ids)
         name = names[0].strip().lower() if names else ""
         return _STATUS.get(name, NovelStatus.unknown)
@@ -104,14 +110,14 @@ class WPWebnovelTemplate(Crawler):
     # -- catalog ------------------------------------------------------- #
 
     @staticmethod
-    def _embedded_cover(rec: dict) -> str | None:
+    def _embedded_cover(rec: dict[str, Any]) -> str | None:
         try:
             url = rec["_embedded"]["wp:featuredmedia"][0]["source_url"]
         except KeyError, IndexError, TypeError:
             return None
         return None if _PLACEHOLDER_RE.search(url) else url
 
-    def _result(self, rec: dict) -> SearchResult:
+    def _result(self, rec: dict[str, Any]) -> SearchResult:
         status = self._names_of("novel_status", rec.get("novel_status"))
         return SearchResult(
             title=unescape(rec.get("title", {}).get("rendered", "")).strip(),
@@ -120,8 +126,8 @@ class WPWebnovelTemplate(Crawler):
             cover=self._embedded_cover(rec),
         )
 
-    def _webnovels(self, query: str, pages: int) -> list[dict]:
-        out: list[dict] = []
+    def _webnovels(self, query: str, pages: int) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
         for page in range(1, pages + 1):
             data = self.get_json(
                 f"{self.api}webnovel?per_page=100&page={page}&{self.catalog_embed}{query}"
@@ -147,7 +153,7 @@ class WPWebnovelTemplate(Crawler):
     # -- novel page ---------------------------------------------------- #
 
     @staticmethod
-    def _book_ld(soup) -> dict:
+    def _book_ld(soup: BeautifulSoup) -> dict[str, Any]:
         for script in soup.select('script[type="application/ld+json"]'):
             try:
                 data = json.loads(script.get_text())
@@ -176,34 +182,34 @@ class WPWebnovelTemplate(Crawler):
             self._nonce = resp["data"]["nonce"]
         return self._nonce
 
-    def _ajax_headers(self) -> dict:
+    def _ajax_headers(self) -> dict[str, str]:
         return {"Referer": self.novel_url, "X-Requested-With": "XMLHttpRequest"}
 
     @staticmethod
-    def _is_locked(row) -> bool:
+    def _is_locked(row: Tag) -> bool:
         for el in row.find_all(True):
-            for cls in el.get("class", []):
+            for cls in el.get("class") or []:
                 if _LOCK_CLASS_RE.search(cls):
                     return True
         return False
 
-    def _row_chapter(self, row, href: str) -> Chapter | None:
+    def _row_chapter(self, row: Tag, href: str) -> Chapter | None:
         if self._is_locked(row):
             return None
         h4 = row.select_one("h4.jt-toc-title")
-        title = (h4.get("title") or h4.get_text(" ", strip=True)) if h4 else ""
+        title = str(h4.get("title") or h4.get_text(" ", strip=True)) if h4 else ""
         return Chapter(id=0, url=href, title=unescape(title).strip(), volume=1)
 
-    def _load_toc(self, novel_id) -> None:
+    def _load_toc(self, novel_id: Any) -> None:
         self.volumes = [Volume(id=1)]
         for chapter in self._toc_chapters(novel_id):
             chapter.id = len(self.chapters) + 1
             self.chapters.append(chapter)
 
-    def _toc_chapters(self, novel_id) -> list[Chapter]:
+    def _toc_chapters(self, novel_id: Any) -> list[Chapter]:
         nonce = self._get_nonce()
         chapters: list[Chapter] = []
-        seen = set()
+        seen: set[str] = set()
         locked = 0
         for page in range(1, self.toc_max_pages + 1):
             resp = self.post_response(
@@ -226,8 +232,8 @@ class WPWebnovelTemplate(Crawler):
                 a = row.select_one("a[href]")
                 if a is None or a["href"] in seen:
                     continue
-                seen.add(a["href"])
-                chapter = self._row_chapter(row, a["href"])
+                seen.add(str(a["href"]))
+                chapter = self._row_chapter(row, str(a["href"]))
                 if chapter is None:
                     locked += 1
                     continue
@@ -241,9 +247,11 @@ class WPWebnovelTemplate(Crawler):
 
     # -- body ---------------------------------------------------------- #
 
-    def _strip_credits(self, root) -> None:
+    def _strip_credits(self, root: Tag) -> None:
         for span in root.find_all("span"):
             text = span.get_text("", strip=True)
-            hidden_credit = "sr-only" in span.get("class", []) and text.startswith("[")
+            hidden_credit = "sr-only" in (span.get("class") or []) and text.startswith(
+                "["
+            )
             if hidden_credit or self._credit_re.match(text):
                 span.decompose()

@@ -31,7 +31,9 @@ import shutil
 import tempfile
 import threading
 import zipfile
+from collections.abc import Generator, MutableMapping
 from io import BytesIO
+from typing import Any, cast
 from urllib.parse import unquote
 
 import defusedxml.ElementTree as _DefusedET
@@ -80,7 +82,7 @@ _CONTENT_MEDIA = ("application/xhtml+xml", "text/html")
 _CONTENT_EXT = (".xhtml", ".html", ".htm")
 
 
-def _local_name(tag) -> str:
+def _local_name(tag: object) -> str:
     if not isinstance(tag, str):
         return ""
     return tag.rsplit("}", 1)[-1]
@@ -98,7 +100,7 @@ def _safe_read(zf: zipfile.ZipFile, path: str) -> bytes:
     return zf.read(path)
 
 
-def _xml_root(data: bytes):
+def _xml_root(data: bytes) -> Any:
     """Parse untrusted XML securely, tolerating sloppy documents.
 
     ``defusedxml`` handles well-formed input with entity/DTD expansion
@@ -110,7 +112,7 @@ def _xml_root(data: bytes):
     """
     try:
         return _DefusedET.fromstring(data)
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- untrusted EPUB content: any parser failure takes the documented fallback
         pass
     if _XML_ENTITY_RE.search(data):
         logger.debug("Rejected XML with DOCTYPE/ENTITY declarations")
@@ -129,12 +131,12 @@ def _xml_root(data: bytes):
         root = etree.fromstring(data, parser=parser)
         if root is not None:
             return root
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- untrusted EPUB content: any parser failure takes the documented fallback
         pass
     return None
 
 
-def _iter_local(root, name: str):
+def _iter_local(root: Any, name: str) -> Generator[Any]:
     if root is None:
         return
     for el in root.iter():
@@ -142,11 +144,11 @@ def _iter_local(root, name: str):
             yield el
 
 
-def _find_local(root, name: str):
+def _find_local(root: Any, name: str) -> Any:
     return next(_iter_local(root, name), None)
 
 
-def _text(el) -> str:
+def _text(el: Any) -> str:
     if el is None:
         return ""
     return (el.text or "").strip()
@@ -176,10 +178,10 @@ class _Epub:
         self.label = ""
         self.opf_path = ""
         self.opf_dir = ""
-        self.manifest: dict[str, dict] = {}
+        self.manifest: dict[str, dict[str, str]] = {}
         self.media_by_path: dict[str, str] = {}
         self.spine: list[tuple[str, str]] = []
-        self.metadata: dict = {}
+        self.metadata: dict[str, Any] = {}
         self.nav_titles: dict[str, str] = {}
         self.cover_id = ""
         self.cover_path: str | None = None
@@ -199,6 +201,13 @@ class _Epub:
 class EpubCrawler(Crawler):
     """Base class for sources that expose EPUB files."""
 
+    epub_url: str = ""
+    _books: dict[str, _Epub]
+    _book_locks: dict[str, threading.Lock]
+    _chapter_source: dict[int, tuple[str, str]]
+    _volume_urls_by_key: dict[str, str]
+    _epub_tmp: tempfile.TemporaryDirectory[str]
+
     def initialize(self) -> None:
         self._init_state()
 
@@ -214,7 +223,7 @@ class EpubCrawler(Crawler):
         if not hasattr(self, "_epub_tmp"):
             self._sweep_stale_epub_dirs()
             self._epub_tmp = tempfile.TemporaryDirectory(
-                prefix="lncrawl-epub-%d-" % os.getpid()
+                prefix=f"lncrawl-epub-{os.getpid()}-"
             )
 
     @staticmethod
@@ -250,13 +259,13 @@ class EpubCrawler(Crawler):
         for book in getattr(self, "_books", {}).values():
             try:
                 book.zip.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- untrusted EPUB content: any parser failure takes the documented fallback
                 pass
         tmp = getattr(self, "_epub_tmp", None)
         if tmp is not None:
             try:
                 tmp.cleanup()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- untrusted EPUB content: any parser failure takes the documented fallback
                 pass
             del self._epub_tmp
         super().close()
@@ -272,7 +281,7 @@ class EpubCrawler(Crawler):
         """Fetch one volume's raw EPUB. Only called when the archive is needed."""
         url = self._volume_urls_by_key.get(key)
         if url:
-            return self.get_response(url).content
+            return cast(bytes, self.get_response(url).content)
         return self.open_epub()
 
     def _ensure_book(self, key: str) -> _Epub | None:
@@ -291,7 +300,7 @@ class EpubCrawler(Crawler):
                 return book
             try:
                 return self.load_book(self.fetch_epub_bytes(key), key=key)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
                 logger.debug("Cannot load EPUB %s: %s", key, e)
                 return None
 
@@ -299,9 +308,9 @@ class EpubCrawler(Crawler):
         with self._book_locks_guard:
             return self._book_locks.setdefault(key, threading.Lock())
 
-    def _existing_by_volume(self) -> dict[str, list[dict]]:
+    def _existing_by_volume(self) -> dict[str, list[dict[str, Any]]]:
         """Group the caller-provided previous chapters by their volume key."""
-        grouped: dict[str, list[dict]] = {}
+        grouped: dict[str, list[dict[str, Any]]] = {}
         for raw in getattr(self, "existing_chapters", None) or []:
             data = (
                 raw
@@ -321,7 +330,7 @@ class EpubCrawler(Crawler):
         return grouped
 
     def _reused_chapters(
-        self, book_key: str, volume_id: int, existing: dict[str, list[dict]]
+        self, book_key: str, volume_id: int, existing: dict[str, list[dict[str, Any]]]
     ) -> list[Chapter]:
         """Rebuild a volume's chapters from the previous list (no archive fetch)."""
         entries = existing.get(book_key)
@@ -338,7 +347,7 @@ class EpubCrawler(Crawler):
                 Chapter(
                     id=cid,
                     title=data.get("title") or f"Chapter {cid}",
-                    url=data.get("url"),
+                    url=str(data.get("url") or ""),
                     volume=volume_id,
                 )
             )
@@ -367,7 +376,7 @@ class EpubCrawler(Crawler):
     def open_epub(self) -> bytes:
         """Return the raw bytes of a single EPUB. Override for custom auth."""
         url = getattr(self, "epub_url", "") or self.novel_url
-        return self.get_response(url).content
+        return cast(bytes, self.get_response(url).content)
 
     # -- parsing helpers ---------------------------------------------- #
 
@@ -379,7 +388,7 @@ class EpubCrawler(Crawler):
             for parser in (self._parser, "lxml", "html.parser"):
                 try:
                     return BeautifulSoup(data, features=parser)
-                except Exception:
+                except Exception:  # noqa: BLE001, S112 -- untrusted EPUB content: any parser failure takes the documented fallback
                     continue
         return BeautifulSoup(data, features="html.parser")
 
@@ -388,13 +397,14 @@ class EpubCrawler(Crawler):
         if container in book.entries:
             try:
                 root = _xml_root(_safe_read(book.zip, container))
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
                 logger.debug("Cannot read %s: %s", container, e)
                 root = None
             for rf in _iter_local(root, "rootfile"):
                 path = _normalize_zip_path("", rf.get("full-path") or "")
-                if path and book.find(path):
-                    return book.find(path)
+                found = book.find(path) if path else None
+                if found:
+                    return found
         for name in sorted(book.entries):
             if name.lower().endswith(".opf"):
                 return name
@@ -409,7 +419,7 @@ class EpubCrawler(Crawler):
         del data
         try:
             zf = zipfile.ZipFile(path)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
             raise LNException(f"Not a valid EPUB archive: {e}")
         book = _Epub(key, path, zf)
         try:
@@ -430,7 +440,7 @@ class EpubCrawler(Crawler):
     def _parse_opf(self, book: _Epub) -> None:
         try:
             root = _xml_root(_safe_read(book.zip, book.opf_path))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
             raise LNException(f"Unable to read OPF package: {e}")
         if root is None:
             raise LNException("Unable to parse OPF package")
@@ -499,17 +509,18 @@ class EpubCrawler(Crawler):
             if "nav" in item["properties"].split():
                 nav = item
                 break
-        if nav and book.find(nav["path"]):
+        nav_path = book.find(nav["path"]) if nav else None
+        if nav and nav_path:
             try:
-                self._titles_from_nav(book, book.find(nav["path"]))
-            except Exception as e:
+                self._titles_from_nav(book, nav_path)
+            except Exception as e:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
                 logger.debug("nav parse failed for %s: %s", book.key, e)
 
         ncx_path = self._find_ncx(book)
         if ncx_path:
             try:
                 self._titles_from_ncx(book, ncx_path)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
                 logger.debug("ncx parse failed for %s: %s", book.key, e)
 
     def _find_ncx(self, book: _Epub) -> str | None:
@@ -532,7 +543,7 @@ class EpubCrawler(Crawler):
         soup = self._doc_soup(_safe_read(book.zip, path))
         nav = None
         for node in soup.find_all("nav"):
-            kind = (node.get("epub:type") or node.get("role") or "").lower()
+            kind = str(node.get("epub:type") or node.get("role") or "").lower()
             if "toc" in kind:
                 nav = node
                 break
@@ -601,7 +612,7 @@ class EpubCrawler(Crawler):
                         )
                         if inner:
                             return inner
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- untrusted EPUB content: any parser failure takes the documented fallback
                 pass
         return None
 
@@ -625,7 +636,7 @@ class EpubCrawler(Crawler):
     def _doc_title(self, book: _Epub, path: str) -> str:
         try:
             soup = self._doc_soup(_safe_read(book.zip, path))
-        except Exception:
+        except Exception:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
             return ""
         for tag in ("h1", "h2", "h3", "h4"):
             el = soup.find(tag)
@@ -642,7 +653,7 @@ class EpubCrawler(Crawler):
         """True when a document has visible body text (not just images)."""
         try:
             soup = self._doc_soup(_safe_read(book.zip, path))
-        except Exception:
+        except Exception:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
             return False
         body = soup.find("body")
         node = body if isinstance(body, Tag) else soup
@@ -680,14 +691,17 @@ class EpubCrawler(Crawler):
                     seen.add(path)
                     items.append(item)
 
-        titled = [
-            (
-                item,
-                book.nav_titles.get(book.find(item["path"]), "")
-                or self._doc_title(book, book.find(item["path"])),
+        titled = []
+        for item in items:
+            found_path = book.find(item["path"])
+            titled.append(
+                (
+                    item,
+                    book.nav_titles.get(found_path, "")
+                    if found_path
+                    else self._doc_title(book, found_path or ""),
+                )
             )
-            for item in items
-        ]
 
         selected = titled
         if skip_matter and len(titled) > 1:
@@ -702,7 +716,7 @@ class EpubCrawler(Crawler):
                 (
                     index
                     for index, (item, _title) in enumerate(selected)
-                    if self._doc_has_text(book, book.find(item["path"]))
+                    if self._doc_has_text(book, book.find(item["path"]) or "")
                 ),
                 None,
             )
@@ -713,7 +727,7 @@ class EpubCrawler(Crawler):
         chapter_id = start_id
         for item, title in selected:
             path = book.find(item["path"])
-            self._chapter_source[chapter_id] = (book.key, path)
+            self._chapter_source[chapter_id] = (book.key, path or "")
             chapters.append(
                 Chapter(
                     id=chapter_id,
@@ -804,7 +818,7 @@ class EpubCrawler(Crawler):
             return ""
         try:
             data = _safe_read(book.zip, source[1])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- untrusted EPUB content: any parser failure takes the documented fallback
             logger.debug("Cannot read %s from %s: %s", source[1], source[0], e)
             return ""
         soup = self._doc_soup(data)
@@ -836,7 +850,7 @@ class EpubCrawler(Crawler):
             resolved = self._resolve_resource(book, base_dir, src)
             if not resolved:
                 continue
-            filename = hashlib.md5(resolved.encode("utf-8")).hexdigest() + ".jpg"
+            filename = hashlib.md5(resolved.encode("utf-8")).hexdigest() + ".jpg"  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
             img.attrs = {"src": "images/" + filename, "alt": filename}
             chapter.images[filename] = resolved
             changed = True
@@ -847,7 +861,9 @@ class EpubCrawler(Crawler):
                 body.decode_contents() if isinstance(body, Tag) else str(soup)
             )
 
-    def download_image(self, url: str, headers=None, **kwargs):
+    def download_image(
+        self, url: str, headers: MutableMapping[str, Any] | None = None, **kwargs: Any
+    ) -> Image.Image:
         source = self._split_epub_url(url)
         if source:
             book = self._ensure_book(source[0])

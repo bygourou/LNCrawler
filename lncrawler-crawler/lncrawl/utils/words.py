@@ -12,7 +12,7 @@ _CJK = "\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-
 _WORD_RE = re.compile(rf"[{_CJK}]|[^\W{_CJK}]+(?:['’][^\W{_CJK}]+)*")
 
 
-def count_words(html):
+def count_words(html: str | None) -> int:
     """Number of words in an HTML body, tags and entities left out."""
     text = _TAG_RE.sub(" ", html or "")
     return len(_WORD_RE.findall(unescape(text)))

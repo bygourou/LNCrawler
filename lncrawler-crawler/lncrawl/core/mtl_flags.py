@@ -31,6 +31,7 @@ Two regexes, and the difference is the whole point:
 """
 
 import re
+from collections.abc import Iterable
 
 # The guards the regex already carried: a plural noun after the acronym
 # ("MTL readers") is a mention, and a bare acronym is disclosure only where it is not compared
@@ -75,14 +76,14 @@ CJK_RESIDUE_SHARE = 0.01
 FLAGGED_CHAPTER_SHARE = 0.20
 
 
-def _letters(text):
+def _letters(text: str) -> int:
     return sum(1 for char in text if char.isalpha())
 
 
-def chapter_flags(body, language=None):
+def chapter_flags(body: str | None, language: str | None = None) -> set[str]:
     """The flags of one chapter body: a subset of ``{'disclosure', 'cjk_residue', 'llm_leftover'}``."""
     text = str(body or "")
-    flags = set()
+    flags: set[str] = set()
     if FLAG_DISCLOSURE_RE.search(text):
         flags.add("disclosure")
     if LLM_LEFTOVERS.search(text):
@@ -94,7 +95,9 @@ def chapter_flags(body, language=None):
     return flags
 
 
-def flags_report(bodies, language=None):
+def flags_report(
+    bodies: Iterable[str | None], language: str | None = None
+) -> dict[str, int]:
     """``{'chapters': n, 'cjk_residue': n, 'llm_leftover': n, 'disclosure': n}``.
 
     ``residue_or_leftover`` is the union the threshold is about: a chapter showing both is
@@ -118,7 +121,7 @@ def flags_report(bodies, language=None):
     return report
 
 
-def flagged(report):
+def flagged(report: dict[str, int]) -> bool:
     """Whether a report flags the site: a disclosure anywhere, or a fifth of the chapters."""
     if not report.get("chapters"):
         return False
