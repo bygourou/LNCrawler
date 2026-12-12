@@ -1,0 +1,56 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); file=$(printf '%s' \"$input\" | python3 -c 'import json,sys; print(json.load(sys.stdin).get(\"tool_input\", {}).get(\"file_path\", \"\"))' 2>/dev/null); [ -n \"$file\" ] || exit 0; script=\"${CLAUDE_PROJECT_DIR:-.}/scripts/agent-post-edit.sh\"; [ -x \"$script\" ] || exit 0; out=$(\"$script\" \"$file\" 2>&1); rc=$?; if [ \"$rc\" -eq 2 ]; then printf '%s' \"$out\" | python3 -c 'import json,sys; print(json.dumps({\"decision\": \"block\", \"reason\": \"post-edit check findings:\\n\" + sys.stdin.read()}))'; fi; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/lncrawler-api/pyproject.toml)",
+      "Edit(/lncrawler-api/uv.lock)",
+      "Edit(pyproject.toml)",
+      "Edit(uv.lock)",
+      "Edit(/.pre-commit-config.yaml)",
+      "Edit(/scripts/check.sh)",
+      "Edit(/scripts/agent-post-edit.sh)",
+      "Edit(/.pi/extensions/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/lncrawler-frontend/.oxlintrc.json)",
+      "Edit(/lncrawler-frontend/tsconfig*.json)",
+      "Edit(/.git-blame-ignore-revs)",
+      "Write(/lncrawler-api/pyproject.toml)",
+      "Write(/lncrawler-api/uv.lock)",
+      "Write(pyproject.toml)",
+      "Write(uv.lock)",
+      "Write(/.pre-commit-config.yaml)",
+      "Write(/scripts/check.sh)",
+      "Write(/scripts/agent-post-edit.sh)",
+      "Write(/.pi/extensions/**)",
+      "Write(/.claude/settings.json)",
+      "Write(/lncrawler-frontend/.oxlintrc.json)",
+      "Write(/lncrawler-frontend/tsconfig*.json)",
+      "Write(/.git-blame-ignore-revs)",
+      "MultiEdit(/lncrawler-api/pyproject.toml)",
+      "MultiEdit(/lncrawler-api/uv.lock)",
+      "MultiEdit(pyproject.toml)",
+      "MultiEdit(uv.lock)",
+      "MultiEdit(/.pre-commit-config.yaml)",
+      "MultiEdit(/scripts/check.sh)",
+      "MultiEdit(/scripts/agent-post-edit.sh)",
+      "MultiEdit(/.pi/extensions/**)",
+      "MultiEdit(/.claude/settings.json)",
+      "MultiEdit(/lncrawler-frontend/.oxlintrc.json)",
+      "MultiEdit(/lncrawler-frontend/tsconfig*.json)",
+      "MultiEdit(/.git-blame-ignore-revs)"
+    ]
+  }
+}

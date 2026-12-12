@@ -1,0 +1,53 @@
+# Git hooks, run by prek (pinned in lncrawler-api's dev group).
+# Install once per clone:  (cd lncrawler-api && uv run prek install)
+#
+# Commit stage = FAST checks only, by owner decision. Slow checks
+# (mypy, ty, tsc/typecheck, test suites) are manual: scripts/check.sh.
+# ruff and oxlint run from the project's own environments (the host venv
+# in lncrawler-api/.venv, frontend node_modules) so hook tool versions
+# always match the lockfiles -- `language: system` on purpose, no
+# separate hook environments for them.
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: lncrawler-api/.venv/bin/ruff format
+        language: system
+        types: [python]
+        exclude: migrations
+      - id: ruff-check
+        name: ruff check --fix
+        entry: lncrawler-api/.venv/bin/ruff check --fix
+        language: system
+        types: [python]
+        exclude: migrations
+      - id: oxlint
+        name: oxlint (staged ts/tsx, non-type-aware)
+        # Local binary when present (project .oxlintrc.json applies);
+        # otherwise fall back to npx with a minimal config (the project's
+        # type-aware rules need the local oxlint-tsgolint binary).
+        entry: "bash -c 'BIN=lncrawler-frontend/node_modules/.bin/oxlint; if [ -x \"$BIN\" ]; then exec \"$BIN\" \"$@\"; else CFG=$(mktemp); printf \"{}\" > \"$CFG\"; npx --yes oxlint --config \"$CFG\" \"$@\"; rc=$?; rm -f \"$CFG\"; exit $rc; fi' bash"
+        language: system
+        files: ^lncrawler-frontend/.*\.(ts|tsx)$
+      - id: no-env-files
+        name: reject .env files
+        entry: "bash -c 'echo \"error: .env files must never be committed (document variables in .env.example instead)\" >&2; exit 1'"
+        language: system
+        pass_filenames: false
+        files: (^|/)\.env$
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+        # tsconfig*.json / .oxlintrc.json are JSONC (comments allowed),
+        # not strict JSON -- check-json would always reject them.
+        exclude: ^lncrawler-frontend/(tsconfig[^/]*\.json|\.oxlintrc\.json)$
+      - id: check-toml
+      - id: check-added-large-files
+      - id: check-merge-conflict

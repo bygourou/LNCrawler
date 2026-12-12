@@ -1,0 +1,26 @@
+{
+  // Python: the project venv lives in lncrawler-api/ (uv, package=false).
+  // Ruff formats + fixes imports on save; ty is the Python language server
+  // (the ty extension sets python.languageServer to "None" by default --
+  // set it back to "Pylance" here only if you also want Pylance hover).
+  "python.defaultInterpreterPath": "${workspaceFolder}/lncrawler-api/.venv/bin/python",
+  "python.languageServer": "None",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+  // TypeScript/TSX: oxlint (fast, non-type-aware in the editor is fine --
+  // `npm run lint` runs the full type-aware config).
+  "[typescript]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  "[typescriptreact]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  }
+}

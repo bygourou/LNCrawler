@@ -50,3 +50,47 @@ docker exec lncrawler-api-1 python manage.py test lncrawler_api auth_app --paral
 - Prefix a management-command run with `-e LOG_LEVEL=INFO` (`docker exec -e LOG_LEVEL=INFO
   lncrawler-api-1 …`): the dev settings log every SQL statement at DEBUG, which buries the
   command's own output.
+
+## Quality checks
+
+All checks are local (no CI, by choice). Three layers, fastest first:
+
+- **Commit hook** (prek, fast only): `ruff format`, `ruff check --fix`,
+  oxlint on staged ts/tsx, whitespace/EOF, YAML/JSON/TOML sanity,
+  large-file and `.env` guards. Install once per clone:
+  `cd lncrawler-api && uv run prek install` (needs `uv sync` for the venv
+  binaries first). No mypy/tsc/tests in hooks -- those are manual.
+- **Agent hook**: after an agent edits a Python/TS file, ruff+ty (Python)
+  or oxlint (TS) run on just that file (`scripts/agent-post-edit.sh`) and
+  the findings come back in the tool result. Tool-config files
+  (pyproject/uv.lock, hook and check scripts, .oxlintrc/tsconfig, agent
+  settings, ...) are protected: agents must ask you before editing them.
+- **`scripts/check.sh`** (repo root): everything, prints a PASS/FAIL/SKIP
+  summary and runs all steps even if one fails. `--fast` skips the test
+  suites, `--only <step>` runs one step (names: `ruff-format`,
+  `ruff-check`, `mypy`, `ty`, `deptry`, `django`, `frontend-lint`,
+  `frontend-typecheck`, `frontend-test`, `backend-test`). Docker steps
+  SKIP when the `lncrawler-api-1` container is not running.
+
+Run `scripts/check.sh --fast` before declaring work done, and the full
+`scripts/check.sh` before a release. Expected today: the checks report
+the pre-existing backlog (ruff/mypy/ty/deptry findings) -- new code must
+not add findings beyond it.
+
+Rules:
+
+- **mypy strict (with django-stubs) is the reference type checker.**
+  ty must also pass, but ty never replaces mypy.
+- No blanket suppressions: `# noqa`/`# type: ignore`/`# ty: ignore`
+  always need a rule code **and** a reason comment
+  (`# noqa: F401 -- this import registers the handler`). Unused
+  suppressions are errors (RUF100, mypy `warn_unused_ignores`).
+- Never edit a tool config, weaken a check, or silence a rule to make
+  something pass -- fix the code, or ask the owner.
+- Config locations: ruff in repo-root `pyproject.toml` (explicit pinned
+  rule list), mypy/ty/deptry + dev pins in `lncrawler-api/pyproject.toml`,
+  hooks in `.pre-commit-config.yaml`, frontend oxlint in
+  `lncrawler-frontend/.oxlintrc.json`. Skills for uv/ruff/ty are in
+  `.agents/skills/`.
+- Blame across the upcoming repo-wide format commit:
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs`.

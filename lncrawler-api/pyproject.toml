@@ -31,7 +31,77 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = []
+dev = [
+    "deptry==0.25.1",
+    "django-stubs[compatible-mypy]==6.1.3",
+    "django-upgrade==1.33.0",
+    "djangorestframework-stubs==3.18.2",
+    "lxml-stubs==0.5.1",
+    "mypy==2.4.1",
+    "prek==0.6.1",
+    "ruff==0.17.7",
+    "scipy-stubs==1.18.1.1",
+    "ty==1.4.0",
+    "types-defusedxml==0.7.0.20260504",
+]
 
 [tool.uv]
 package = false
+
+# --- Quality tooling -------------------------------------------------------
+# Everything below is development-only ([dependency-groups] dev above):
+# `uv sync --no-dev` in the Dockerfile does not install any of it.
+# scripts/check.sh (repo root) is the entry point that runs these tools.
+
+[tool.mypy]
+strict = true
+# Parallel workers (`-n auto` is supported in config; mypy 2.4.1).
+num_workers = "auto"
+# lncrawl/ and sources/ do not form one package tree rooted at the cwd:
+# sources/ has no __init__.py files and is loaded dynamically from file
+# paths at runtime (many filenames are not even valid identifiers, e.g.
+# they start with digits). explicit_package_bases makes mypy derive
+# module names from MYPYPATH (mypy_path below) + the cwd instead, which
+# is what lets a single run cover sources/ as `sources.<lang>.<...>`
+# without duplicate-module errors.
+explicit_package_bases = true
+python_version = "3.15"
+# The crawler (lncrawl, sources/) is imported by the API via sys.path
+# (see lncrawler_api/utils/crawler_path.py), not installed, so mypy needs
+# the crawler tree on its search path to resolve `import lncrawl...`.
+# Relative to lncrawler-api/, where mypy is run from.
+mypy_path = "../lncrawler-crawler"
+# Files checked when mypy is run bare in this directory (scripts/check.sh
+# relies on this list). sources/ is included -- see explicit_package_bases
+# above for how that works despite the dynamic loading.
+files = [
+    "lncrawler_api",
+    "auth_app",
+    "api_project",
+    "crawler_supervisor.py",
+    "gunicorn.conf.py",
+    "job_lease.py",
+    "loop_backoff.py",
+    "manage.py",
+    "watchdog.py",
+    "../lncrawler-crawler/lncrawl",
+    "../lncrawler-crawler/sources",
+]
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "api_project.settings"
+
+[tool.ty.environment]
+python-version = "3.15"
+python = ".venv"
+extra-paths = ["../lncrawler-crawler"]
+
+[tool.deptry]
+known_first_party = ["lncrawl"]
+# DEP002 = declared in pyproject but not imported in code:
+# - django-cors-headers: enabled by the "corsheaders" string in
+#   INSTALLED_APPS/MIDDLEWARE in settings.py, never imported.
+# - gunicorn: launched as a CLI (see start.sh / gunicorn.conf.py).
+# - psycopg-binary: binary wheel wanted at runtime by psycopg, not imported.
+per_rule_ignores = { DEP002 = ["django-cors-headers", "gunicorn", "psycopg-binary"] }
