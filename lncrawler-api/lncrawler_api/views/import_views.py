@@ -9,13 +9,18 @@ Two phases, because matching is interactive:
 """
 
 import uuid
+from typing import Any, cast
+from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Max
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
+
+from auth_app.models import CustomUser
 
 from ..models.novels_models import Novel
 from ..models.sources_models import Chapter, Volume
@@ -33,14 +38,14 @@ from ..utils.query_helpers import novel_queryset
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def parse_novelupdates_import(request):
+def parse_novelupdates_import(request: Request) -> Response:
     """Parse an uploaded NU export and return entries with match candidates."""
     upload = request.FILES.get("file")
     if upload is None:
         return Response(
             {"error": "No file was uploaded."}, status=status.HTTP_400_BAD_REQUEST
         )
-    if upload.size > MAX_UPLOAD_BYTES:
+    if cast(int, upload.size) > MAX_UPLOAD_BYTES:
         return Response(
             {"error": "The uploaded file is too large (max 5 MB)."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -85,21 +90,21 @@ def parse_novelupdates_import(request):
     return Response({"count": len(payload), "entries": payload})
 
 
-def _as_int(value):
+def _as_int(value: object) -> int:
     try:
-        return min(max(0, int(value)), 2**31 - 1)
+        return min(max(0, int(cast(Any, value))), 2**31 - 1)
     except TypeError, ValueError:
         return 0
 
 
-def _as_uuid(value):
+def _as_uuid(value: object) -> UUID | None:
     try:
         return uuid.UUID(str(value))
     except TypeError, ValueError:
         return None
 
 
-def _resolve_chapter(novel, chapter_id, volume_id):
+def _resolve_chapter(novel: Novel, chapter_id: int, volume_id: int) -> Chapter | None:
     """Best-effort local Chapter for an NU progress marker, or ``None``."""
     if chapter_id > 0:
         chapter = (
@@ -140,21 +145,23 @@ def _resolve_chapter(novel, chapter_id, volume_id):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def apply_novelupdates_import(request):
+def apply_novelupdates_import(request: Request) -> Response:
     """Create bookmarks/folders/progress from the user's resolved entries."""
-    raw_entries = request.data.get("entries")
+    raw_entries = cast(dict[str, Any], request.data).get("entries")
     if not isinstance(raw_entries, list):
         return Response(
             {"error": "Expected an 'entries' list."}, status=status.HTTP_400_BAD_REQUEST
         )
 
-    wanted_ids = {
-        _as_uuid(item.get("novel_id")) for item in raw_entries if isinstance(item, dict)
-    }
-    wanted_ids.discard(None)
+    wanted_ids: set[UUID] = set()
+    for item in raw_entries:
+        if isinstance(item, dict):
+            uid = _as_uuid(item.get("novel_id"))
+            if uid is not None:
+                wanted_ids.add(uid)
     novels = {str(n.id): n for n in Novel.objects.filter(id__in=wanted_ids)}
 
-    counters = {
+    counters: dict[str, int] = {
         "bookmarked": 0,
         "already_bookmarked": 0,
         "skipped": 0,
@@ -163,14 +170,14 @@ def apply_novelupdates_import(request):
     }
 
     with transaction.atomic():
-        max_position = NovelBookmark.objects.filter(user=request.user).aggregate(
-            max_position=Max("position")
-        )["max_position"]
+        max_position = NovelBookmark.objects.filter(
+            user=cast(CustomUser, request.user)
+        ).aggregate(max_position=Max("position"))["max_position"]
         # ponytail: position is read once then handed out; concurrent applies by
         # the same user can duplicate positions (ordering only). Lock if it matters.
-        next_position = (max_position + 1) if max_position is not None else 0
+        next_position = int(max_position + 1) if max_position is not None else 0
 
-        folders = {}
+        folders: dict[str, LibraryFolder] = {}
         for item in raw_entries:
             if not isinstance(item, dict):
                 counters["skipped"] += 1
@@ -182,19 +189,19 @@ def apply_novelupdates_import(request):
                 continue
 
             folder = None
-            folder_name = (item.get("folder") or "").strip()[:255]
+            folder_name = cast(str, item.get("folder") or "").strip()[:255]
             if folder_name:
                 folder = folders.get(folder_name)
                 if folder is None:
                     folder, created = LibraryFolder.objects.get_or_create(
-                        user=request.user, name=folder_name
+                        user=cast(CustomUser, request.user), name=folder_name
                     )
                     if created:
                         counters["folders_created"] += 1
                     folders[folder_name] = folder
 
-            bookmark, created = NovelBookmark.objects.get_or_create(
-                user=request.user,
+            _, created = NovelBookmark.objects.get_or_create(
+                user=cast(CustomUser, request.user),
                 novel=novel,
                 defaults={"position": next_position, "folder": folder},
             )
@@ -211,12 +218,14 @@ def apply_novelupdates_import(request):
                 if chapter is not None:
                     # Best-effort: never move a user's progress backwards. Only a row that changed counts.
                     before = (
-                        ReadingHistory.objects.filter(user=request.user, novel=novel)
+                        ReadingHistory.objects.filter(
+                            user=cast(CustomUser, request.user), novel=novel
+                        )
                         .values_list("current_chapter_id", "position")
                         .first()
                     )
                     row = set_reading_position(
-                        request.user,
+                        cast(CustomUser, request.user),
                         novel,
                         chapter.novel_from_source,
                         chapter,

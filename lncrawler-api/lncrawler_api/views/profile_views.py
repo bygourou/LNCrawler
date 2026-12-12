@@ -1,4 +1,6 @@
 from functools import partial
+from typing import Any, cast
+from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Q
@@ -6,7 +8,10 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
+
+from auth_app.models import CustomUser
 
 from ..models.comments_models import Comment
 from ..models.novels_models import Novel
@@ -41,11 +46,11 @@ COMMENT_SELECT_RELATED = (
 )
 
 
-def _target(username):
-    return get_object_or_404(User, username=username)
+def _target(username: str) -> CustomUser:
+    return get_object_or_404(User, username=username)  # ty: ignore[invalid-explicit-return] -- ty resolves AUTH_USER_MODEL as AbstractBaseUser; django-stubs (mypy) resolves it to CustomUser
 
 
-def _comment_title_prefetches(viewer):
+def _comment_title_prefetches(viewer: Any) -> list[Any]:
     """What CommentSerializer.get_target_title needs for novel comments, in
     bulk: the viewer's reading history (its source title wins, like on novel cards).
     The novel's canonical source is selected by the caller.
@@ -57,14 +62,14 @@ def _comment_title_prefetches(viewer):
     ``replies`` would never be read — dead weight on every request."""
     from ..models import ReadingHistory
 
-    prefetches = []
+    prefetches: list[Any] = []
     if viewer.is_authenticated:
         prefetches.append(
             Prefetch(
                 "novel__reading_histories",
-                queryset=ReadingHistory.objects.filter(user=viewer).select_related(
-                    "source"
-                ),
+                queryset=ReadingHistory.objects.filter(
+                    user=cast(CustomUser, viewer)
+                ).select_related("source"),
                 to_attr="viewer_histories",
             )
         )
@@ -72,7 +77,7 @@ def _comment_title_prefetches(viewer):
 
 
 @api_view(["GET"])
-def user_public_profile(request, username):
+def user_public_profile(request: Request, username: str) -> Response:
     """Public profile header for a user (bio, banner, socials, pinned novels,
     plus stats/genres/recent reads when visibility allows)."""
     owner = _target(username)
@@ -81,7 +86,7 @@ def user_public_profile(request, username):
 
 
 @api_view(["GET"])
-def user_library(request, username):
+def user_library(request: Request, username: str) -> Response:
     owner = _target(username)
     viewer = request.user
     if not can_view(viewer, owner, "library"):
@@ -100,7 +105,7 @@ def user_library(request, username):
 
 
 @api_view(["GET"])
-def user_reviews(request, username):
+def user_reviews(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "reviews"):
         return _forbidden("This user's reviews are private.")
@@ -114,7 +119,7 @@ def user_reviews(request, username):
 
 
 @api_view(["GET"])
-def user_comments(request, username):
+def user_comments(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "comments"):
         return _forbidden("This user's comments are private.")
@@ -167,10 +172,10 @@ def user_comments(request, username):
 
 
 @api_view(["GET"])
-def user_reading_lists(request, username):
+def user_reading_lists(request: Request, username: str) -> Response:
     owner = _target(username)
     viewer = request.user
-    is_owner = viewer.is_authenticated and viewer.id == owner.id
+    is_owner = viewer.is_authenticated and viewer.pk == owner.pk
     if not is_owner and not can_view(viewer, owner, "reading_lists"):
         return _forbidden("This user's reading lists are private.")
     from ..utils.query_helpers import reading_lists_queryset
@@ -184,7 +189,7 @@ def user_reading_lists(request, username):
 
 
 @api_view(["GET"])
-def user_friends(request, username):
+def user_friends(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "friends"):
         return _forbidden("This user's friends are private.")
@@ -198,16 +203,18 @@ def user_friends(request, username):
 
 @api_view(["POST", "DELETE"])
 @permission_classes([IsAuthenticated])
-def pinned_novel(request, novel_id):
+def pinned_novel(request: Request, novel_id: UUID) -> Response:
     """Pin or unpin a novel on the authenticated user's own profile."""
     novel = get_object_or_404(Novel, id=novel_id)
     if request.method == "POST":
         pin, created = ProfilePinnedNovel.objects.get_or_create(
-            user=request.user, novel=novel
+            user=cast(CustomUser, request.user), novel=novel
         )
         if (
             created
-            and ProfilePinnedNovel.objects.filter(user=request.user).count()
+            and ProfilePinnedNovel.objects.filter(
+                user=cast(CustomUser, request.user)
+            ).count()
             > MAX_PINNED_NOVELS
         ):
             pin.delete()
@@ -219,5 +226,7 @@ def pinned_novel(request, novel_id):
             {"status": "pinned", "pin_id": pin.id},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
-    ProfilePinnedNovel.objects.filter(user=request.user, novel=novel).delete()
+    ProfilePinnedNovel.objects.filter(
+        user=cast(CustomUser, request.user), novel=novel
+    ).delete()
     return Response(status=status.HTTP_204_NO_CONTENT)

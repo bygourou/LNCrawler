@@ -1,5 +1,8 @@
 import math
 import uuid
+from collections.abc import Collection, Iterable
+from typing import Any, cast
+from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
@@ -11,6 +14,7 @@ from django.db.models import (
     Max,
     OuterRef,
     Q,
+    QuerySet,
     Subquery,
     When,
 )
@@ -18,7 +22,10 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
+
+from auth_app.models import CustomUser
 
 from ..languages import parse_languages
 from ..models.novels_models import Novel, NovelRating, NovelSimilarity
@@ -51,7 +58,7 @@ from ..utils.query_helpers import (
 ensure_crawler_on_path()
 
 
-def _folder_count_annotation(allow_adult):
+def _folder_count_annotation(allow_adult: bool) -> Count:
     """Count a folder's bookmarks, hiding adult novels unless allowed.
 
     Counts on the stored ``Novel.is_adult``, one novel per bookmark.
@@ -65,7 +72,12 @@ def _folder_count_annotation(allow_adult):
     )
 
 
-def _delete_owned(model, removed_message, not_found_message, **lookup):
+def _delete_owned(
+    model: type[Any],
+    removed_message: str,
+    not_found_message: str,
+    **lookup: Any,
+) -> Response:
     """Delete the ``model`` row matching ``lookup``, or answer 404 with ``not_found_message``."""
     try:
         model.objects.get(**lookup).delete()
@@ -76,22 +88,24 @@ def _delete_owned(model, removed_message, not_found_message, **lookup):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def add_novel_bookmark(request, novel_slug):
+def add_novel_bookmark(request: Request, novel_slug: str) -> Response:
     """
     Bookmark a novel for the authenticated user.
     """
     novel = resolve_novel_slug(novel_slug)
     try:
         bookmark, created = NovelBookmark.objects.get_or_create(
-            user=request.user, novel=novel
+            user=cast(CustomUser, request.user), novel=novel
         )
     except IntegrityError:
-        bookmark = NovelBookmark.objects.get(user=request.user, novel=novel)
+        bookmark = NovelBookmark.objects.get(
+            user=cast(CustomUser, request.user), novel=novel
+        )
         created = False
 
     if created:
         last_position = (
-            NovelBookmark.objects.filter(user=request.user)
+            NovelBookmark.objects.filter(user=cast(CustomUser, request.user))
             .exclude(pk=bookmark.pk)
             .aggregate(max_position=Max("position"))["max_position"]
         )
@@ -110,7 +124,7 @@ def add_novel_bookmark(request, novel_slug):
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
-def remove_novel_bookmark(request, novel_slug):
+def remove_novel_bookmark(request: Request, novel_slug: str) -> Response:
     """
     Remove a novel bookmark for the authenticated user.
     """
@@ -119,20 +133,20 @@ def remove_novel_bookmark(request, novel_slug):
         NovelBookmark,
         "bookmark removed",
         "Bookmark not found",
-        user=request.user,
+        user=cast(CustomUser, request.user),
         novel=novel,
     )
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def list_bookmarked_novels(request):
+def list_bookmarked_novels(request: Request) -> Response:
     """
     List the authenticated user's library (bookmarks) with folders, custom
     order, notes and the user's own ratings.
     """
     return _library_response(
-        request.user,
+        cast(CustomUser, request.user),
         request.user,
         request,
         show_notes=True,
@@ -142,7 +156,7 @@ def list_bookmarked_novels(request):
     )
 
 
-def _folder_data(folder):
+def _folder_data(folder: LibraryFolder) -> dict[str, Any]:
     return {
         "id": str(folder.id),
         "name": folder.name,
@@ -150,7 +164,9 @@ def _folder_data(folder):
     }
 
 
-def _folder_name_error(user, name, exclude_pk=None):
+def _folder_name_error(
+    user: CustomUser, name: str, exclude_pk: UUID | None = None
+) -> Response | None:
     """The 400 response for a blank or already taken folder name, or None when usable."""
     if not name:
         return Response(
@@ -168,14 +184,14 @@ def _folder_name_error(user, name, exclude_pk=None):
 
 
 def _library_response(
-    owner,
-    viewer,
-    request,
-    show_notes,
-    show_ratings,
-    with_progress,
-    include_recommendations=False,
-):
+    owner: CustomUser,
+    viewer: CustomUser | Any,
+    request: Request,
+    show_notes: bool,
+    show_ratings: bool,
+    with_progress: bool,
+    include_recommendations: bool = False,
+) -> Response:
     """
     Build the shared library payload for both the owner's library and the
     public profile mirror. `owner` owns the bookmarks; `viewer` is who is
@@ -231,7 +247,7 @@ def _library_response(
 
     # Resolve the viewer's own bookmark status up front so the serializer's
     # `is_bookmarked` never runs a query per row. The private list skips it: every item is bookmarked.
-    viewer_bookmarked_ids = set()
+    viewer_bookmarked_ids: set[UUID] = set()
     if not with_progress and getattr(viewer, "is_authenticated", False):
         viewer_bookmarked_ids = set(
             NovelBookmark.objects.filter(user=viewer).values_list("novel_id", flat=True)
@@ -261,10 +277,10 @@ def _library_response(
     novels = []
     for bookmark in page_items:
         novel = novels_by_id[bookmark.novel_id]
-        novel.library_bookmark = bookmark
+        cast(Any, novel).library_bookmark = bookmark
         # The private list is the owner's own bookmarks, so each item is bookmarked; the public
         # mirror shows the viewer's bookmark state.
-        novel.user_bookmarks = (
+        cast(Any, novel).user_bookmarks = (
             [True] if with_progress or novel.id in viewer_bookmarked_ids else []
         )
         novels.append(novel)
@@ -320,34 +336,40 @@ def _library_response(
 
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
-def library_folders(request):
+def library_folders(request: Request) -> Response:
     """List or create the authenticated user's library folders."""
     if request.method == "POST":
-        name = (request.data.get("name") or "").strip()
-        error = _folder_name_error(request.user, name)
+        name = cast(str, cast(dict[str, Any], request.data).get("name") or "").strip()
+        error = _folder_name_error(cast(CustomUser, request.user), name)
         if error is not None:
             return error
-        folder = LibraryFolder.objects.create(user=request.user, name=name)
+        folder = LibraryFolder.objects.create(
+            user=cast(CustomUser, request.user), name=name
+        )
         return Response(_folder_data(folder), status=status.HTTP_201_CREATED)
 
-    folders = LibraryFolder.objects.filter(user=request.user).annotate(
-        count=_folder_count_annotation(adult_allowed(request.user))
-    )
+    folders = LibraryFolder.objects.filter(
+        user=cast(CustomUser, request.user)
+    ).annotate(count=_folder_count_annotation(adult_allowed(request.user)))
     return Response([_folder_data(folder) for folder in folders])
 
 
 @api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
-def library_folder_detail(request, folder_id):
+def library_folder_detail(request: Request, folder_id: UUID) -> Response:
     """Rename or delete one of the authenticated user's library folders."""
-    folder = get_object_or_404(LibraryFolder, id=folder_id, user=request.user)
+    folder = get_object_or_404(
+        LibraryFolder, id=folder_id, user=cast(CustomUser, request.user)
+    )
 
     if request.method == "DELETE":
         folder.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    name = (request.data.get("name") or "").strip()
-    error = _folder_name_error(request.user, name, exclude_pk=folder.pk)
+    name = cast(str, cast(dict[str, Any], request.data).get("name") or "").strip()
+    error = _folder_name_error(
+        cast(CustomUser, request.user), name, exclude_pk=folder.pk
+    )
     if error is not None:
         return error
     folder.name = name
@@ -362,20 +384,23 @@ def library_folder_detail(request, folder_id):
 
 @api_view(["PATCH", "PUT"])
 @permission_classes([IsAuthenticated])
-def update_library_item(request, bookmark_id):
+def update_library_item(request: Request, bookmark_id: UUID) -> Response:
     """Update the note and/or folder of one of the user's library items."""
-    bookmark = get_object_or_404(NovelBookmark, id=bookmark_id, user=request.user)
+    bookmark = get_object_or_404(
+        NovelBookmark, id=bookmark_id, user=cast(CustomUser, request.user)
+    )
 
-    if "note" in request.data:
-        note = request.data.get("note")
+    data = cast(dict[str, Any], request.data)
+    if "note" in data:
+        note = data.get("note")
         bookmark.note = note if note else None
-    if "folder" in request.data:
-        folder_id = request.data.get("folder")
+    if "folder" in data:
+        folder_id = data.get("folder")
         if folder_id in (None, "", "null"):
             bookmark.folder = None
         else:
             bookmark.folder = get_object_or_404(
-                LibraryFolder, id=folder_id, user=request.user
+                LibraryFolder, id=folder_id, user=cast(CustomUser, request.user)
             )
     bookmark.save()
 
@@ -391,7 +416,7 @@ def update_library_item(request, bookmark_id):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def reorder_library(request):
+def reorder_library(request: Request) -> Response:
     """Persist a global custom order for the user's library items."""
     items = request.data
     if not isinstance(items, list):
@@ -402,7 +427,9 @@ def reorder_library(request):
 
     by_id = {
         str(bookmark.id): bookmark
-        for bookmark in NovelBookmark.objects.filter(user=request.user)
+        for bookmark in NovelBookmark.objects.filter(
+            user=cast(CustomUser, request.user)
+        )
     }
     updated = []
     for entry in items:
@@ -425,13 +452,13 @@ SEED_HALF_LIFE = 10
 
 
 def get_novel_recommendations(
-    user,
-    seed_novel_ids,
-    viewer=None,
-    max_recommendations=12,
-    exclude_ids=None,
-    languages=None,
-):
+    user: Any,
+    seed_novel_ids: Iterable[UUID],
+    viewer: Any = None,
+    max_recommendations: int = 12,
+    exclude_ids: Iterable[UUID] | None = None,
+    languages: Collection[str] | None = None,
+) -> QuerySet[Novel] | list[Novel]:
     """
     Generate novel recommendations from a set of seed novels.
 
@@ -481,8 +508,8 @@ def get_novel_recommendations(
         .filter(language_filter)
     )
     similar_qs = exclude_adult(similar_qs, viewer, "to_novel__")
-    score = {}
-    best = {}
+    score: dict[UUID, float] = {}
+    best: dict[UUID, float] = {}
     for from_id, to_id, similarity in similar_qs.values_list(
         "from_novel_id", "to_novel_id", "similarity"
     ):
@@ -529,14 +556,16 @@ def get_novel_recommendations(
     return recommendations
 
 
-def _history_rows(user):
+def _history_rows(user: CustomUser) -> QuerySet[ReadingHistory]:
     """The viewer's reading entries, newest first."""
     return exclude_adult(
         ReadingHistory.objects.filter(user=user), user, "novel__"
     ).order_by("-last_read_at", "pk")
 
 
-def _history_items(request, rows):
+def _history_items(
+    request: Request, rows: Iterable[ReadingHistory]
+) -> list[dict[str, Any]]:
     """The page's entries as novel cards with ``kind`` and ``at``, loaded in one query."""
     user = request.user
     novels = {
@@ -546,7 +575,7 @@ def _history_items(request, rows):
             user,
         )
     }
-    items = []
+    items: list[dict[str, Any]] = []
     for row in rows:
         novel = novels.get(str(row.novel_id))
         if novel is not None:
@@ -562,12 +591,14 @@ def _history_items(request, rows):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def list_reading_history(request):
+def list_reading_history(request: Request) -> Response:
     """
     The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
     An item is a novel card with ``kind`` and ``at`` (last read).
     """
-    paginator, page = paginate(request, _history_rows(request.user), 20, 50)
+    paginator, page = paginate(
+        request, _history_rows(cast(CustomUser, request.user)), 20, 50
+    )
     return Response(
         {
             "count": paginator.count,
@@ -580,7 +611,7 @@ def list_reading_history(request):
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
-def delete_reading_history(request, history_id):
+def delete_reading_history(request: Request, history_id: UUID) -> Response:
     """
     Delete a reading history entry for the authenticated user.
     """
@@ -589,11 +620,11 @@ def delete_reading_history(request, history_id):
         "history entry removed",
         "Reading history entry not found",
         id=history_id,
-        user=request.user,
+        user=cast(CustomUser, request.user),
     )
 
 
-def _finite_number(value):
+def _finite_number(value: object) -> float | None:
     """``value`` as a finite float, or None when it is not a number. Booleans are not numbers here."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -606,13 +637,15 @@ def _finite_number(value):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def save_reading_position(request, novel_slug, source_slug, chapter_number):
+def save_reading_position(
+    request: Request, novel_slug: str, source_slug: str, chapter_number: int
+) -> Response:
     """
     Save where the authenticated user is in a chapter: ``{"progress": 0 to 1}``, 0 the top and 1 the end.
     This can move back, so a reader may return to an earlier chapter.
     A chapter without content is 409.
     """
-    data = request.data if isinstance(request.data, dict) else {}
+    data: dict[str, Any] = request.data if isinstance(request.data, dict) else {}
     progress = _finite_number(data.get("progress"))
     if progress is None:
         return Response(
@@ -630,7 +663,7 @@ def save_reading_position(request, novel_slug, source_slug, chapter_number):
         )
 
     reading_history = set_reading_position(
-        request.user, novel, source, chapter, progress
+        cast(CustomUser, request.user), novel, source, chapter, progress
     )
     serializer = ReadingHistorySerializer(
         reading_history, profile="detail", context={"request": request}
@@ -640,7 +673,7 @@ def save_reading_position(request, novel_slug, source_slug, chapter_number):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def search_users(request):
+def search_users(request: Request) -> Response:
     """
     Search users by username (case-insensitive), for adding list collaborators.
     """
@@ -651,7 +684,7 @@ def search_users(request):
     users = (
         get_user_model()
         .objects.filter(username__icontains=query, discoverable=True)
-        .exclude(id=request.user.id)
+        .exclude(pk=cast(CustomUser, request.user).pk)
         .order_by("username")[:20]
     )
     serializer = UserSerializer(
@@ -665,11 +698,13 @@ READER_SETTINGS_SLOTS = {choice for choice, _ in ReaderSettingsSlot.SLOT_CHOICES
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def list_reader_settings(request):
+def list_reader_settings(request: Request) -> Response:
     """
     The device types the user has saved reader settings for, without the settings themselves.
     """
-    slots = ReaderSettingsSlot.objects.filter(user=request.user).order_by("slot")
+    slots = ReaderSettingsSlot.objects.filter(
+        user=cast(CustomUser, request.user)
+    ).order_by("slot")
     return Response(
         [
             {
@@ -684,7 +719,7 @@ def list_reader_settings(request):
 
 @api_view(["GET", "PUT"])
 @permission_classes([IsAuthenticated])
-def reader_settings_slot(request, slot):
+def reader_settings_slot(request: Request, slot: str) -> Response:
     """
     GET: the saved reader settings for one device type, or 404.
     PUT: saves them. The write must start from the current revision (`base_revision`),
@@ -697,7 +732,9 @@ def reader_settings_slot(request, slot):
         )
 
     if request.method == "GET":
-        saved = get_object_or_404(ReaderSettingsSlot, user=request.user, slot=slot)
+        saved = get_object_or_404(
+            ReaderSettingsSlot, user=cast(CustomUser, request.user), slot=slot
+        )
         return Response(reader_settings_slot_data(saved))
 
     serializer = ReaderSettingsWriteSerializer(data=request.data)
@@ -707,37 +744,40 @@ def reader_settings_slot(request, slot):
 
     try:
         with transaction.atomic():
-            saved = (
+            saved_slot = (
                 ReaderSettingsSlot.objects.select_for_update()
-                .filter(user=request.user, slot=slot)
+                .filter(user=cast(CustomUser, request.user), slot=slot)
                 .first()
             )
-            if saved is None:
+            if saved_slot is None:
                 if base_revision is not None:
                     return Response({"revision": None}, status=status.HTTP_409_CONFLICT)
-                saved = ReaderSettingsSlot.objects.create(
-                    user=request.user,
+                saved_slot = ReaderSettingsSlot.objects.create(
+                    user=cast(CustomUser, request.user),
                     slot=slot,
                     data=payload["data"],
                     schema_version=payload["schema_version"],
                     revision=1,
                 )
-            elif base_revision != saved.revision:
+            elif base_revision != saved_slot.revision:
                 return Response(
-                    reader_settings_slot_data(saved), status=status.HTTP_409_CONFLICT
+                    reader_settings_slot_data(saved_slot),
+                    status=status.HTTP_409_CONFLICT,
                 )
             else:
-                saved.data = payload["data"]
-                saved.schema_version = payload["schema_version"]
-                saved.revision += 1
-                saved.save(
+                saved_slot.data = payload["data"]
+                saved_slot.schema_version = payload["schema_version"]
+                saved_slot.revision += 1
+                saved_slot.save(
                     update_fields=["data", "schema_version", "revision", "updated_at"]
                 )
     except IntegrityError:
         # Another first save for this device type landed at the same time
-        current = ReaderSettingsSlot.objects.get(user=request.user, slot=slot)
+        current = ReaderSettingsSlot.objects.get(
+            user=cast(CustomUser, request.user), slot=slot
+        )
         return Response(
             reader_settings_slot_data(current), status=status.HTTP_409_CONFLICT
         )
 
-    return Response(reader_settings_slot_data(saved))
+    return Response(reader_settings_slot_data(saved_slot))

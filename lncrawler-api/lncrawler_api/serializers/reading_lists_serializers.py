@@ -1,6 +1,6 @@
 from typing import Any, ClassVar, cast
 
-from django.contrib.auth.models import AbstractUser, AnonymousUser
+from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
@@ -11,7 +11,8 @@ from .users_serializers import UserSerializer
 
 
 def get_reading_list_role(
-    reading_list: ReadingList, user: AbstractUser | AnonymousUser | None
+    reading_list: ReadingList,
+    user: AbstractUser | AnonymousUser | AbstractBaseUser | None,
 ) -> str | None:
     """Return owner/editor/reader for a user on a list, or None."""
     if not user or not user.is_authenticated:

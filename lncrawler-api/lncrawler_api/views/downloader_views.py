@@ -1,19 +1,25 @@
 # Create your views here.
 
 import json
+from collections.abc import Callable
 from functools import wraps
+from typing import cast
+from uuid import UUID
 
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.request import Request as DRFRequest
+
+from auth_app.models import CustomUser
 
 from ..models import Job
 from ..services import DownloaderService
 
 
-def _current_user(request):
+def _current_user(request: HttpRequest) -> CustomUser | None:
     """Resolve the authenticated user for this plain (non-DRF) view module.
 
     Every other view is DRF, so ``request.user`` is populated by DRF's
@@ -24,25 +30,25 @@ def _current_user(request):
     to its submitter. Returns None for anonymous or invalid-token requests.
     """
     if request.user.is_authenticated:
-        return request.user
+        return request.user  # ty: ignore[invalid-explicit-return] -- ty resolves AUTH_USER_MODEL as AbstractBaseUser; django-stubs (mypy) resolves it to CustomUser
     try:
-        authenticated = TokenAuthentication().authenticate(request)
+        authenticated = TokenAuthentication().authenticate(cast(DRFRequest, request))
     except AuthenticationFailed:
         return None
     if authenticated is None:
         return None
     user, _ = authenticated
-    return user if user.is_authenticated else None
+    return cast(CustomUser, user) if user.is_authenticated else None
 
 
-def _json_errors(view):
+def _json_errors[**P](view: Callable[P, JsonResponse]) -> Callable[P, JsonResponse]:
     """Answer any unexpected exception with the JSON 500 these endpoints return."""
 
     @wraps(view)
-    def wrapper(request, *args, **kwargs):
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> JsonResponse:
         try:
-            return view(request, *args, **kwargs)
-        except Exception as e:
+            return view(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001 -- endpoint contract: any failure becomes the JSON 500 below
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
 
     return wrapper
@@ -51,7 +57,7 @@ def _json_errors(view):
 @csrf_exempt
 @require_http_methods(["POST"])
 @_json_errors
-def start_search(request):
+def start_search(request: HttpRequest) -> JsonResponse:
     """Start a novel search"""
     try:
         data = json.loads(request.body)
@@ -79,7 +85,7 @@ def start_search(request):
 
 @require_http_methods(["GET"])
 @_json_errors
-def get_search_status(request, job_id):
+def get_search_status(request: HttpRequest, job_id: UUID) -> JsonResponse:
     """Get the status of a search job"""
     status = DownloaderService.get_search_status(job_id)
     return JsonResponse(status)
@@ -87,7 +93,7 @@ def get_search_status(request, job_id):
 
 @require_http_methods(["GET"])
 @_json_errors
-def get_search_results(request, job_id):
+def get_search_results(request: HttpRequest, job_id: UUID) -> JsonResponse:
     """Get the results of a search job"""
     results = DownloaderService.get_search_results(job_id)
     return JsonResponse(results)
@@ -96,7 +102,7 @@ def get_search_results(request, job_id):
 @csrf_exempt
 @require_http_methods(["POST"])
 @_json_errors
-def start_download(request, job_id):
+def start_download(request: HttpRequest, job_id: UUID) -> JsonResponse:
     """Start downloading a novel"""
     try:
         data = json.loads(request.body)
@@ -122,7 +128,7 @@ def start_download(request, job_id):
 
 @require_http_methods(["GET"])
 @_json_errors
-def get_download_status(request, job_id):
+def get_download_status(request: HttpRequest, job_id: UUID) -> JsonResponse:
     """Get the status of a download job"""
     status = DownloaderService.get_download_status(job_id)
     return JsonResponse(status)
@@ -130,7 +136,7 @@ def get_download_status(request, job_id):
 
 @require_http_methods(["GET"])
 @_json_errors
-def get_download_results(request, job_id):
+def get_download_results(request: HttpRequest, job_id: UUID) -> JsonResponse:
     """Get the results of a download job"""
     results = DownloaderService.get_download_results(job_id)
     return JsonResponse(results)
@@ -139,7 +145,7 @@ def get_download_results(request, job_id):
 @csrf_exempt
 @require_http_methods(["POST"])
 @_json_errors
-def cancel_job(request, job_id):
+def cancel_job(request: HttpRequest, job_id: UUID) -> JsonResponse:
     """Cancel a running job"""
     result = DownloaderService.cancel_job(job_id)
     return JsonResponse(result)
@@ -147,7 +153,7 @@ def cancel_job(request, job_id):
 
 @require_http_methods(["GET"])
 @_json_errors
-def list_jobs(request):
+def list_jobs(request: HttpRequest) -> JsonResponse:
     """List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads."""
     # EPUB builds are polled per book by the frontend, not listed here.
     jobs = Job.objects.exclude(job_type=Job.JOB_TYPE_EPUB)
@@ -167,7 +173,7 @@ def list_jobs(request):
 
 @require_http_methods(["GET"])
 @_json_errors
-def job_details(request, job_id):
+def job_details(request: HttpRequest, job_id: UUID) -> JsonResponse:
     """Get details of a specific job"""
     try:
         job = Job.objects.get(id=job_id)
@@ -182,7 +188,7 @@ def job_details(request, job_id):
 @csrf_exempt
 @require_http_methods(["POST"])
 @_json_errors
-def start_direct_download(request):
+def start_direct_download(request: HttpRequest) -> JsonResponse:
     """Start downloading a novel directly from URL"""
     try:
         data = json.loads(request.body)

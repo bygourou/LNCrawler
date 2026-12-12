@@ -1,4 +1,5 @@
 import os
+from typing import Any, cast
 
 from django.core.paginator import Paginator
 from django.db.models import Count, Func, IntegerField, Max, Min, Q, Sum
@@ -6,10 +7,13 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.request import Request
 from rest_framework.response import Response
 
+from auth_app.models import CustomUser
+
 from ..languages import parse_languages
-from ..models import Novel, SourceVote, WeeklySourceView
+from ..models import Novel, NovelFromSource, SourceVote, WeeklySourceView
 from ..models.source_helpers import resolve_output_path
 from ..serializers import ChapterSerializer, NovelSerializer, NovelSourceSerializer
 from ..serializers.sources_serializers import GalleryImageSerializer
@@ -32,30 +36,32 @@ class ArrayLength(Func):
 
     function = "CARDINALITY"
     arity = 1
-    output_field = IntegerField()
+    output_field = IntegerField()  # ty: ignore[incompatible-mutable-override] -- Django Func subclasses declare output_field as a class attribute (same pattern as db_functions)
 
 
-def _parse_int(raw):
+def _parse_int(raw: str | int | None) -> int | None:
     """The int of a query parameter, or None when it is missing or not a number."""
+    if raw is None:
+        return None
     try:
         return int(raw)
     except TypeError, ValueError:
         return None
 
 
-def _has_volumes(source):
+def _has_volumes(source: NovelFromSource) -> bool:
     """Whether the chapters span more than one volume or name one: the volume headings of the chapter list."""
     # Two volumes differ exactly when the lowest and the highest volume differ. One query for both checks.
-    counts = source.chapters.aggregate(
+    counts = source.chapters.aggregate(  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         first_volume=Min("volume"),
         last_volume=Max("volume"),
         named=Count("pk", filter=Q(volume_title__isnull=False) & ~Q(volume_title="")),
     )
-    return counts["first_volume"] != counts["last_volume"] or counts["named"] > 0
+    return bool(counts["first_volume"] != counts["last_volume"] or counts["named"] > 0)
 
 
 @api_view(["GET"])
-def source_detail(request, novel_slug, source_slug):
+def source_detail(request: Request, novel_slug: str, source_slug: str) -> Response:
     """
     Get details for a specific novel source
     """
@@ -105,11 +111,11 @@ def source_detail(request, novel_slug, source_slug):
 
 
 @api_view(["POST"])
-def vote_source(request, novel_slug, source_slug):
+def vote_source(request: Request, novel_slug: str, source_slug: str) -> Response:
     """
     Upvote or downvote a specific novel source
     """
-    vote_type = request.data.get("vote_type")
+    vote_type = cast(dict[str, Any], request.data).get("vote_type")
     if vote_type not in ["up", "down"]:
         return Response(
             {"error": 'Invalid vote type. Use "up" or "down".'},
@@ -127,7 +133,7 @@ def vote_source(request, novel_slug, source_slug):
         )
 
     # Create or update the vote
-    vote, created = SourceVote.objects.update_or_create(
+    SourceVote.objects.update_or_create(
         source=source, ip_address=client_ip, defaults={"vote_type": vote_type}
     )
 
@@ -146,14 +152,16 @@ def vote_source(request, novel_slug, source_slug):
 
 
 @api_view(["GET"])
-def novel_chapters_by_source(request, novel_slug, source_slug):
+def novel_chapters_by_source(
+    request: Request, novel_slug: str, source_slug: str
+) -> Response:
     """
     Get all chapters for a specific novel source using slugs with pagination
     """
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
 
-    chapters = source.chapters.order_by("chapter_id")
+    chapters = source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
 
     search = request.GET.get("search", "").strip()
     if search:
@@ -162,7 +170,7 @@ def novel_chapters_by_source(request, novel_slug, source_slug):
         )
 
     # Pagination parameters
-    page_number = request.GET.get("page", 1)
+    page_number: int | str = request.GET.get("page", 1)
     page_size = parse_page_size(request, 100, 500)  # Higher default for chapters
 
     paginator = Paginator(chapters, page_size)
@@ -175,11 +183,12 @@ def novel_chapters_by_source(request, novel_slug, source_slug):
         around = None
     if "page" not in request.GET and around is not None and not search:
         # One indexed count of the chapters up to `around`; the page is the one holding the last of them.
-        upto = source.chapters.filter(chapter_id__lte=around).count()
+        upto = source.chapters.filter(chapter_id__lte=around).count()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         page_number = max(1, -(-upto // page_size))
     page_obj = paginator.get_page(page_number)
 
     serializer = ChapterSerializer(page_obj, many=True)
+    overview_rel = source.overview_picture_path
 
     return Response(
         {
@@ -196,11 +205,9 @@ def novel_chapters_by_source(request, novel_slug, source_slug):
             "has_volumes": _has_volumes(source),
             "chapters": serializer.data,
             "source_overview_image_url": (
-                build_media_url(source.overview_picture_path)
-                if source.overview_picture_path
-                and os.path.exists(
-                    resolve_output_path(source.overview_picture_path) or ""
-                )
+                build_media_url(overview_rel)
+                if overview_rel is not None
+                and os.path.exists(resolve_output_path(overview_rel) or "")
                 else None
             ),
         }
@@ -208,7 +215,9 @@ def novel_chapters_by_source(request, novel_slug, source_slug):
 
 
 @api_view(["GET"])
-def chapter_content_by_number(request, novel_slug, source_slug, chapter_number):
+def chapter_content_by_number(
+    request: Request, novel_slug: str, source_slug: str, chapter_number: int
+) -> Response:
     """
     Get content for a specific chapter by its number
     """
@@ -239,7 +248,9 @@ def chapter_content_by_number(request, novel_slug, source_slug, chapter_number):
 
 
 @api_view(["GET"])
-def source_image_gallery(request, novel_slug, source_slug):
+def source_image_gallery(
+    request: Request, novel_slug: str, source_slug: str
+) -> Response:
     """
     Get all images from a specific source for gallery display
     """
@@ -248,7 +259,7 @@ def source_image_gallery(request, novel_slug, source_slug):
 
     # Get chapters with images
     chapters_with_images = (
-        source.chapters.exclude(images=[])
+        source.chapters.exclude(images=[])  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         .order_by("chapter_id")
         # Chapter rows rather than a values_list: the label shows the number readers see
         # ``only`` keeps the query to the four columns it needs.
@@ -256,12 +267,14 @@ def source_image_gallery(request, novel_slug, source_slug):
     )
 
     # Check if there are any images available
-    has_overview = source.overview_picture_path and os.path.exists(
-        resolve_output_path(source.overview_picture_path) or ""
+    overview_rel = source.overview_picture_path
+    has_overview = overview_rel is not None and os.path.exists(
+        resolve_output_path(overview_rel) or ""
     )
-    total_images = (
-        chapters_with_images.aggregate(total=Sum(ArrayLength("images")))["total"] or 0
-    )
+    total_raw = chapters_with_images.aggregate(total=Sum(ArrayLength("images")))[
+        "total"
+    ]
+    total_images = int(total_raw or 0)
     if has_overview:
         total_images += 1
     if total_images == 0:
@@ -281,7 +294,7 @@ def source_image_gallery(request, novel_slug, source_slug):
     end = start + page_size
 
     # Prepare image data for the requested page
-    image_data = []
+    image_data: list[dict[str, Any]] = []
     index = 0
 
     # Add the overview image if it exists
@@ -351,7 +364,9 @@ def source_image_gallery(request, novel_slug, source_slug):
     )
 
 
-def _resolve_epub_request(request, novel_slug, source_slug):
+def _resolve_epub_request(
+    request: Request, novel_slug: str, source_slug: str
+) -> tuple[NovelFromSource | None, int | None, Response | None]:
     """Validate an EPUB request. Returns (source, volume, error_response)."""
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
@@ -380,7 +395,7 @@ def _resolve_epub_request(request, novel_slug, source_slug):
                     {"error": "Invalid volume."}, status=status.HTTP_400_BAD_REQUEST
                 ),
             )
-        if not source.volumes.filter(volume_id=volume).exists():
+        if not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             return (
                 None,
                 None,
@@ -393,14 +408,20 @@ def _resolve_epub_request(request, novel_slug, source_slug):
     return source, volume, None
 
 
-def _epub_pending_response(source, volume, request):
+def _epub_pending_response(
+    source: NovelFromSource, volume: int | None, request: Request
+) -> Response:
     """Queue (or reuse) the epub build job and return the 202 payload."""
     if not has_downloadable_chapters(source, volume):
         return Response(
             {"error": "No downloadable chapters found for this selection."},
             status=status.HTTP_404_NOT_FOUND,
         )
-    user = request.user if request.user.is_authenticated else None
+    user = (
+        cast("CustomUser | None", request.user)
+        if request.user.is_authenticated
+        else None
+    )
     job = enqueue_epub_job(source, volume, user=user)
     return Response(
         {"status": "pending", "job": job.to_dict()},
@@ -409,7 +430,9 @@ def _epub_pending_response(source, volume, request):
 
 
 @api_view(["GET"])
-def download_source_epub(request, novel_slug, source_slug):
+def download_source_epub(
+    request: Request, novel_slug: str, source_slug: str
+) -> FileResponse | Response:
     """
     Download the source as an EPUB. Pass ?volume=N for a single volume,
     omit it for the full novel. If the cached book is fresh it is returned
@@ -419,6 +442,9 @@ def download_source_epub(request, novel_slug, source_slug):
     source, volume, error = _resolve_epub_request(request, novel_slug, source_slug)
     if error is not None:
         return error
+    assert (  # noqa: S101 -- invariant established by the caller/loader above
+        source is not None
+    )  # _resolve_epub_request sets source whenever error is None
 
     cached = cached_epub(source, volume)
     if cached is None:
@@ -426,14 +452,18 @@ def download_source_epub(request, novel_slug, source_slug):
 
     path, filename = cached
     response = FileResponse(
-        open(path, "rb"), content_type="application/epub+zip", as_attachment=True
+        open(path, "rb"),  # noqa: SIM115 -- FileResponse owns and closes the file handle
+        content_type="application/epub+zip",
+        as_attachment=True,
     )
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
 
 
 @api_view(["POST"])
-def prepare_source_epub(request, novel_slug, source_slug):
+def prepare_source_epub(
+    request: Request, novel_slug: str, source_slug: str
+) -> Response:
     """
     Make sure the EPUB for this source (or ?volume=N) is ready.
     200 {"status": "ready"} when the cache is fresh, otherwise
@@ -442,6 +472,9 @@ def prepare_source_epub(request, novel_slug, source_slug):
     source, volume, error = _resolve_epub_request(request, novel_slug, source_slug)
     if error is not None:
         return error
+    assert (  # noqa: S101 -- invariant established by the caller/loader above
+        source is not None
+    )  # _resolve_epub_request sets source whenever error is None
 
     if cached_epub(source, volume) is not None:
         return Response({"status": "ready"}, status=status.HTTP_200_OK)

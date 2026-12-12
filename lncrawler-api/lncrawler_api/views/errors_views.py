@@ -10,7 +10,7 @@ import logging
 import re
 
 from django.core.cache import cache
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -82,7 +82,7 @@ def _is_extension_error(stack: str) -> bool:
 
 @csrf_exempt
 @require_POST
-def report_error(request):
+def report_error(request: HttpRequest) -> JsonResponse:
     try:
         payload = json.loads(request.body or b"{}")
     except ValueError, TypeError:

@@ -1,14 +1,13 @@
 from collections.abc import Collection, Iterable
-from typing import TYPE_CHECKING, Any
+from typing import Any, cast
 from uuid import UUID
 
-from django.contrib.auth.models import AbstractUser, AnonymousUser
+from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
 from django.db.models import Avg, Count, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
 
-if TYPE_CHECKING:
-    from auth_app.models import CustomUser
+from auth_app.models import CustomUser
 
-UserLike = AbstractUser | AnonymousUser | None
+UserLike = AbstractUser | AnonymousUser | AbstractBaseUser | None
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import JSONObject
 
@@ -229,7 +228,7 @@ SOURCE_PROFILES = ("card", "library", "preview", "summary", "detail")
 
 
 def sources_queryset(
-    profile: str = "card", ip: str | None = None, user: CustomUser | None = None
+    profile: str = "card", ip: str | None = None, user: UserLike = None
 ) -> QuerySet[NovelFromSource]:
     """Sources with what the source serializer's ``profile`` reads (see
     ``NovelSourceSerializer.field_profiles``). Every profile joins the parent
@@ -299,7 +298,7 @@ def sources_queryset(
         qs = qs.prefetch_related(
             Prefetch(
                 "novel__reading_histories",
-                queryset=reading_history_queryset(user, "detail"),
+                queryset=reading_history_queryset(cast(CustomUser, user), "detail"),
                 to_attr="user_novel_history",
             )
         )
@@ -361,7 +360,7 @@ def reading_history_queryset(
 
 def novel_queryset(
     queryset: QuerySet[Novel] | None = None,
-    user: CustomUser | None = None,
+    user: UserLike = None,
     profile: str = "card",
     ip: str | None = None,
     languages: Collection[str] | None = None,
@@ -395,7 +394,7 @@ def novel_queryset(
             prefetches.append(
                 Prefetch(
                     "bookmarked_by_users",
-                    queryset=NovelBookmark.objects.filter(user=user),
+                    queryset=NovelBookmark.objects.filter(user=cast(CustomUser, user)),
                     to_attr="user_bookmarks",
                 )
             )
@@ -403,7 +402,9 @@ def novel_queryset(
             prefetches.append(
                 Prefetch(
                     "reading_histories",
-                    queryset=reading_history_queryset(user, flags["history"]),
+                    queryset=reading_history_queryset(
+                        cast(CustomUser, user), flags["history"]
+                    ),
                     to_attr="user_histories",
                 )
             )
@@ -411,7 +412,7 @@ def novel_queryset(
 
 
 def reading_lists_queryset(
-    user: CustomUser | None = None, full: bool = True
+    user: UserLike = None, full: bool = True
 ) -> QuerySet[ReadingList]:
     """
     Reading lists with their relations prefetched so serializing a page does

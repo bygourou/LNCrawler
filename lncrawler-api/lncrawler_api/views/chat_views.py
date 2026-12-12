@@ -1,7 +1,11 @@
+from typing import Any, cast
+from uuid import UUID
+
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from ..models.chat_models import ChatMessage
@@ -11,7 +15,7 @@ from ..utils.pagination import paginated_response
 
 
 @api_view(["GET"])
-def list_chat(request):
+def list_chat(request: Request) -> Response:
     """List chat messages, newest first. Envelope: {count, total_pages, current_page, results}."""
     messages = ChatMessage.objects.select_related("parent", "user")
     return paginated_response(
@@ -20,12 +24,13 @@ def list_chat(request):
 
 
 @api_view(["POST"])
-def add_chat_message(request):
+def add_chat_message(request: Request) -> Response:
     """Post a chat message, optionally as a reply to an existing one."""
-    parent_id = request.data.get("parent_id")
-    message = request.data.get("message")
-    author_name = request.data.get("author_name")
-    contains_spoiler = bool(request.data.get("contains_spoiler", False))
+    data = cast(dict[str, Any], request.data)
+    parent_id = data.get("parent_id")
+    message = data.get("message")
+    author_name = data.get("author_name")
+    contains_spoiler = bool(data.get("contains_spoiler", False))
 
     try:
         user_instance, author_name = resolve_author(request, author_name)
@@ -61,7 +66,7 @@ def add_chat_message(request):
 
 
 @api_view(["PUT"])
-def edit_chat_message(request, message_id):
+def edit_chat_message(request: Request, message_id: UUID) -> Response:
     """Edit the text of a chat message. Only the message's registered author can edit it."""
     if not request.user.is_authenticated:
         return Response(
@@ -71,14 +76,14 @@ def edit_chat_message(request, message_id):
 
     chat_message = get_object_or_404(ChatMessage, id=message_id)
 
-    if chat_message.user_id is None or chat_message.user_id != request.user.id:
+    if chat_message.user_id is None or chat_message.user_id != request.user.pk:
         return Response(
             {"error": "You can only edit your own messages"},
             status=status.HTTP_403_FORBIDDEN,
         )
 
     try:
-        message = validate_message(request.data.get("message"))
+        message = validate_message(cast(dict[str, Any], request.data).get("message"))
     except ValidationError as exc:
         return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 

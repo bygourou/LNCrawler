@@ -1,8 +1,14 @@
+from typing import cast
+from uuid import UUID
+
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
+
+from auth_app.models import CustomUser
 
 from ..models.reviews_models import Review, ReviewReaction
 from ..serializers.reviews_serializers import (
@@ -16,7 +22,7 @@ from ..utils.pagination import paginated_reviews_response
 
 
 @api_view(["GET"])
-def novel_reviews(request, novel_slug):
+def novel_reviews(request: Request, novel_slug: str) -> Response:
     """Get all reviews for a novel with pagination"""
     novel = resolve_novel_slug(novel_slug)
     reviews = (
@@ -31,12 +37,12 @@ def novel_reviews(request, novel_slug):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def add_review(request, novel_slug):
+def add_review(request: Request, novel_slug: str) -> Response:
     """Add a new review for a novel"""
     novel = resolve_novel_slug(novel_slug)
 
     # Check if user already reviewed this novel
-    if Review.objects.filter(novel=novel, user=request.user).exists():
+    if Review.objects.filter(novel=novel, user=cast(CustomUser, request.user)).exists():
         return Response(
             {
                 "error": "You have already reviewed this novel. Edit your existing review instead."
@@ -46,7 +52,7 @@ def add_review(request, novel_slug):
 
     serializer = ReviewCreateSerializer(data=request.data)
     if serializer.is_valid():
-        review = serializer.save(novel=novel, user=request.user)
+        review = serializer.save(novel=novel, user=cast(CustomUser, request.user))
         response_serializer = ReviewSerializer(review, context={"request": request})
         return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -55,7 +61,7 @@ def add_review(request, novel_slug):
 
 @api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
-def review_detail(request, review_id):
+def review_detail(request: Request, review_id: UUID) -> Response:
     """Update or delete a specific review"""
     review = get_object_or_404(Review, id=review_id)
 
@@ -77,10 +83,13 @@ def review_detail(request, review_id):
     elif request.method == "DELETE":
         review.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+    return Response(
+        status=status.HTTP_405_METHOD_NOT_ALLOWED
+    )  # unreachable: api_view restricts methods
 
 
 @api_view(["POST"])
-def add_reaction(request, review_id):
+def add_reaction(request: Request, review_id: UUID) -> Response:
     """Add or update a reaction to a review"""
     review = get_object_or_404(Review, id=review_id)
     ip_address = get_client_ip(request)
@@ -129,7 +138,7 @@ def add_reaction(request, review_id):
 
 
 @api_view(["DELETE"])
-def remove_reaction(request, review_id):
+def remove_reaction(request: Request, review_id: UUID) -> Response:
     """Remove a reaction from a review"""
     review = get_object_or_404(Review, id=review_id)
     ip_address = get_client_ip(request)

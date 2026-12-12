@@ -11,13 +11,17 @@ adult/R18 novels (matching the sitemap filters).
 
 import json
 import os
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Any
 
 from django.conf import settings
-from django.db.models import Q
-from django.http import Http404, HttpResponse
+from django.db.models import Q, QuerySet
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
 
 from ..models import Novel, NovelFromSource
+from ..models.chapter_models import Chapter
 from ..models.source_helpers import resolve_output_path
 from ..utils import build_media_url, resolve_novel_slug
 from ..utils.chapter_access import body_path, display_number
@@ -47,22 +51,28 @@ ORG = {
 PAGE_CACHE_SECONDS = 3600
 
 
-def _pick_default_source(novel, sources):
+def _pick_default_source(
+    novel: Novel, sources: list[NovelFromSource]
+) -> NovelFromSource:
     """The novel's canonical source among ``sources`` (see services/novel_naming.py), else the best ranked in NAMING_LANGUAGE."""
     canonical = next((s for s in sources if s.pk == novel.canonical_source_id), None)
-    return canonical or rank_sources(sources, [settings.NAMING_LANGUAGE])
+    picked = canonical or rank_sources(sources, [settings.NAMING_LANGUAGE])
+    assert picked is not None  # callers pass a non-empty source list  # noqa: S101 -- invariant established by the caller/loader above
+    return picked
 
 
-def _source_image(source):
+def _source_image(source: NovelFromSource) -> str:
     for path in (source.overview_picture_path, source.cover_path):
         if path and os.path.exists(resolve_output_path(path) or ""):
-            return build_media_url(path)
+            url = build_media_url(path)
+            if url:
+                return url
     if source.cover_url:
         return source.cover_url
     return DEFAULT_OG_IMAGE
 
 
-def _novel_image(sources):
+def _novel_image(sources: Iterable[NovelFromSource]) -> str:
     for source in sources:
         image = _source_image(source)
         if image != DEFAULT_OG_IMAGE:
@@ -70,11 +80,13 @@ def _novel_image(sources):
     return DEFAULT_OG_IMAGE
 
 
-def _chapter_label(chapter, source):
+def _chapter_label(chapter: Chapter, source: NovelFromSource) -> str:
     return get_labeler(source.language).label(chapter.title, display_number(chapter))
 
 
-def _book_genres(source, tag_names, limit=15):
+def _book_genres(
+    source: NovelFromSource, tag_names: list[str], limit: int = 15
+) -> list[str]:
     """The JSON-LD ``genre`` list of a source: its tags the vote flagged ``is_genre``, else its tags.
 
     ``tag_names`` is the caller's already-built tag-name list: the JSON-LD ``genre`` and the
@@ -85,13 +97,19 @@ def _book_genres(source, tag_names, limit=15):
     return names or tag_names[:limit]
 
 
-def _jsonld(*objects):
+def _jsonld(*objects: Any) -> str:
     payload = json.dumps((ORG, *objects), ensure_ascii=False)
     # Never let crawled text close the script tag.
     return payload.replace("<", "\\u003c")
 
 
-def _render(request, template, context, lastmod=None, status=200):
+def _render(
+    request: HttpRequest,
+    template: str,
+    context: dict[str, Any],
+    lastmod: datetime | None = None,
+    status: int = 200,
+) -> HttpResponse:
     response = render(request, template, context)
     response.status_code = status
     response["Content-Type"] = "text/html; charset=utf-8"
@@ -104,7 +122,7 @@ def _render(request, template, context, lastmod=None, status=200):
     return response
 
 
-def _gone(request, status, message):
+def _gone(request: HttpRequest, status: int, message: str) -> HttpResponse:
     body = (
         "<!doctype html><html><head><meta charset='utf-8'>"
         "<meta name='robots' content='noindex'></head><body>"
@@ -113,7 +131,12 @@ def _gone(request, status, message):
     return HttpResponse(body, status=status, content_type="text/html; charset=utf-8")
 
 
-def _load_page(request, novel_slug, source_slug=None, source_queryset=None):
+def _load_page(
+    request: HttpRequest,
+    novel_slug: str,
+    source_slug: str | None = None,
+    source_queryset: QuerySet[NovelFromSource] | None = None,
+) -> tuple[Novel, NovelFromSource | None] | HttpResponse:
     """The novel behind a page, and its source when source_slug is given.
 
     Returns (novel, source), with source None for novel pages, or an error
@@ -137,7 +160,7 @@ def _load_page(request, novel_slug, source_slug=None, source_queryset=None):
     return novel, source
 
 
-def seo_home(request):
+def seo_home(request: HttpRequest) -> HttpResponse:
     novels = (
         public_novels(Novel.objects.all())
         .order_by("-created_at")
@@ -180,14 +203,14 @@ def seo_home(request):
     )
 
 
-def seo_novel(request, novel_slug):
+def seo_novel(request: HttpRequest, novel_slug: str) -> HttpResponse:
     loaded = _load_page(request, novel_slug)
     if isinstance(loaded, HttpResponse):
         return loaded
     novel, _ = loaded
 
     sources = list(
-        novel.sources.select_related("external_source")
+        novel.sources.select_related("external_source")  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         .prefetch_related("authors", "tags", "alternative_titles")
         .exclude(Q(source_slug__isnull=True) | Q(source_slug=""))
     )
@@ -204,7 +227,7 @@ def seo_novel(request, novel_slug):
         f"Available in {len(sources)} source(s)."
     )
 
-    book = {
+    book: dict[str, Any] = {
         "@context": "https://schema.org",
         "@type": "Book",
         "name": str(novel),
@@ -222,7 +245,7 @@ def seo_novel(request, novel_slug):
     image = _novel_image(sources)
     if image:
         book["image"] = image
-    ratings = list(novel.ratings.values_list("rating", flat=True))
+    ratings = list(novel.ratings.values_list("rating", flat=True))  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
     if ratings:
         book["aggregateRating"] = {
             "@type": "AggregateRating",
@@ -288,7 +311,7 @@ def seo_novel(request, novel_slug):
     )
 
 
-def seo_source(request, novel_slug, source_slug):
+def seo_source(request: HttpRequest, novel_slug: str, source_slug: str) -> HttpResponse:
     loaded = _load_page(
         request,
         novel_slug,
@@ -300,6 +323,7 @@ def seo_source(request, novel_slug, source_slug):
     if isinstance(loaded, HttpResponse):
         return loaded
     novel, source = loaded
+    assert source is not None  # _load_page returns a source when source_slug is given  # noqa: S101 -- invariant established by the caller/loader above
 
     synopsis = _clean_text(source.synopsis, 320)
     source_name = source.external_source.source_name
@@ -314,7 +338,7 @@ def seo_source(request, novel_slug, source_slug):
         f"{SITE_URL}/novels/{novel.slug}/{source.source_slug}/chapterlist/"
     )
 
-    book = {
+    book: dict[str, Any] = {
         "@context": "https://schema.org",
         "@type": "Book",
         "name": source.title,
@@ -344,7 +368,7 @@ def seo_source(request, novel_slug, source_slug):
         book["dateModified"] = source.last_chapter_update.isoformat()
 
     # Aggregate ratings live on the novel, not the source.
-    ratings = list(novel.ratings.values_list("rating", flat=True))
+    ratings = list(novel.ratings.values_list("rating", flat=True))  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
     if ratings:
         book["aggregateRating"] = {
             "@type": "AggregateRating",
@@ -404,11 +428,14 @@ def seo_source(request, novel_slug, source_slug):
     )
 
 
-def seo_chapterlist(request, novel_slug, source_slug):
+def seo_chapterlist(
+    request: HttpRequest, novel_slug: str, source_slug: str
+) -> HttpResponse:
     loaded = _load_page(request, novel_slug, source_slug)
     if isinstance(loaded, HttpResponse):
         return loaded
     novel, source = loaded
+    assert source is not None  # _load_page returns a source when source_slug is given  # noqa: S101 -- invariant established by the caller/loader above
 
     labeler = get_labeler(source.language)
     chapters = [
@@ -419,7 +446,7 @@ def seo_chapterlist(request, novel_slug, source_slug):
         }
         # Chapter rows (not a values_list) so the label shows the number readers see
         # ``only`` keeps the query to the four columns it needs.
-        for chapter in source.chapters.order_by("chapter_id").only(
+        for chapter in source.chapters.order_by("chapter_id").only(  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             "chapter_id", "title", "has_content", "number"
         )
     ]
@@ -480,18 +507,24 @@ def seo_chapterlist(request, novel_slug, source_slug):
     )
 
 
-def seo_chapter(request, novel_slug, source_slug, chapter_number):
+def seo_chapter(
+    request: HttpRequest, novel_slug: str, source_slug: str, chapter_number: int
+) -> HttpResponse:
     loaded = _load_page(request, novel_slug, source_slug)
     if isinstance(loaded, HttpResponse):
         return loaded
     novel, source = loaded
-    chapter = get_object_or_404(source.chapters, chapter_id=chapter_number)
+    assert source is not None  # _load_page returns a source when source_slug is given  # noqa: S101 -- invariant established by the caller/loader above
+    chapter = get_object_or_404(source.chapters, chapter_id=chapter_number)  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
     if not chapter.has_content:
         raise Http404("Chapter content not available")
 
+    absolute_path = source.absolute_source_path
     parsed = (
-        get_chapter(source.absolute_source_path, body_path=body_path(chapter)) or {}
-    )
+        get_chapter(absolute_path, body_path=body_path(chapter))
+        if absolute_path
+        else None
+    ) or {}
     body = parsed.get("body") or ""
     if not body:
         raise Http404("Chapter content not available")
@@ -512,7 +545,7 @@ def seo_chapter(request, novel_slug, source_slug, chapter_number):
         f"chapter/{chapter.chapter_id}/"
     )
 
-    article = {
+    article: dict[str, Any] = {
         "@context": "https://schema.org",
         "@type": "Chapter",
         "name": label,

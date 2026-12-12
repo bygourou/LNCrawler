@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any
 
 from django.core.paginator import Page, Paginator
@@ -46,7 +47,7 @@ def paginate(
 def paginated_response(
     request: HttpRequest,
     queryset: QuerySet[Any, Any],
-    serializer_class: type[BaseSerializer[Any]],
+    serializer_class: Callable[..., BaseSerializer[Any]],
     *,
     default_size: int = 20,
     max_size: int = 100,
@@ -86,7 +87,7 @@ def paginated_response(
 def paginated_reviews_response(
     request: HttpRequest,
     queryset: QuerySet[Any, Any],
-    serializer_class: type[BaseSerializer[Any]],
+    serializer_class: Callable[..., BaseSerializer[Any]],
     *,
     default_size: int = 20,
     max_size: int = 50,

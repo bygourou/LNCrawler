@@ -1,10 +1,25 @@
+from collections.abc import Callable, Hashable, Iterable
+from typing import Any, Protocol, cast
+
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Case, Count, F, FloatField, Q, Sum, Value, When
+from django.db.models import (
+    Avg,
+    Case,
+    Count,
+    F,
+    FloatField,
+    Q,
+    QuerySet,
+    Sum,
+    Value,
+    When,
+)
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Coalesce
 from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from ..languages import parse_languages
@@ -43,7 +58,7 @@ from ..utils.search import title_rank
 
 
 @api_view(["GET"])
-def list_novels(request):
+def list_novels(request: Request) -> Response:
     """
     List all novels with pagination
     """
@@ -58,7 +73,7 @@ def list_novels(request):
 
 
 @api_view(["GET"])
-def novel_detail_by_slug(request, novel_slug):
+def novel_detail_by_slug(request: Request, novel_slug: str) -> Response:
     """
     Get details for a specific novel using its slug
     """
@@ -81,13 +96,13 @@ def novel_detail_by_slug(request, novel_slug):
 
 
 @api_view(["POST"])
-def rate_novel(request, novel_slug):
+def rate_novel(request: Request, novel_slug: str) -> Response:
     """
     Rate a novel from 1-5 stars
     """
-    rating_value = request.data.get("rating")
+    rating_value = cast(dict[str, Any], request.data).get("rating")
     try:
-        rating_value = int(rating_value)
+        rating_value = int(str(rating_value))
         if rating_value < 1 or rating_value > 5:
             raise ValueError("Rating must be between 1 and 5")
     except ValueError, TypeError:
@@ -101,7 +116,7 @@ def rate_novel(request, novel_slug):
     # Logged-in users are keyed by user; anonymous visitors fall back to IP
     # (same pattern as comments/reactions).
     if request.user.is_authenticated:
-        lookup = {"novel": novel, "user": request.user}
+        lookup: dict[str, Any] = {"novel": novel, "user": request.user}
     else:
         client_ip = get_client_ip(request)
         if not client_ip:
@@ -116,15 +131,16 @@ def rate_novel(request, novel_slug):
     # violation and fall back to updating the row the other request inserted.
     try:
         with transaction.atomic():
-            rating, created = NovelRating.objects.update_or_create(
-                defaults={"rating": rating_value}, **lookup
+            NovelRating.objects.update_or_create(
+                defaults={"rating": rating_value},
+                **lookup,  # ty: ignore[invalid-argument-type] -- ty infers the lookup dict value union more strictly than django-stubs (mypy accepts)
             )
     except IntegrityError:
         NovelRating.objects.filter(**lookup).update(rating=rating_value)
 
     # Get updated average rating
-    avg_rating = novel.ratings.aggregate(avg_rating=Avg("rating"))["avg_rating"]
-    rating_count = novel.ratings.count()
+    avg_rating = novel.ratings.aggregate(avg_rating=Avg("rating"))["avg_rating"]  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+    rating_count = novel.ratings.count()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
 
     return Response(
         {
@@ -136,7 +152,7 @@ def rate_novel(request, novel_slug):
 
 
 @api_view(["GET"])
-def search_novels(request):
+def search_novels(request: Request) -> Response:
     """
     Search novels with various filters
     """
@@ -271,7 +287,8 @@ def search_novels(request):
 
     # The _rank annotation is display-only, so the count skips it; the full
     # SELECT would evaluate it for every match just to page 20 rows.
-    count_queryset = novels_query.order_by().values("pk")
+    count_values = novels_query.order_by().values("pk")
+    count_queryset: QuerySet[Novel, Any] | None = count_values
 
     # Hidden adult matches: the ones the filters found that "hide" drops. Both
     # figures come from one aggregate over the same filtered set (before the hide
@@ -280,7 +297,7 @@ def search_novels(request):
     count = None
     hidden_adult = 0
     if adult == "hide":
-        totals = Novel.objects.filter(pk__in=count_queryset).aggregate(
+        totals = Novel.objects.filter(pk__in=count_values).aggregate(
             visible=Count("pk", filter=Q(is_adult=False)),
             hidden=Count("pk", filter=Q(is_adult=True)),
         )
@@ -315,15 +332,35 @@ def search_novels(request):
     )
 
 
-def _name_suggestions(names, aliases, canonical_of, key, limit):
+class _HasPk(Protocol):
+    pk: Any
+
+
+class _AliasRow(Protocol):
+    name: str
+
+
+class _NamedCountRow(Protocol):
+    name: str
+    novel_count: int
+
+
+def _name_suggestions[RowT: _NamedCountRow, AliasT: _AliasRow](
+    names: Iterable[RowT],
+    aliases: Iterable[AliasT],
+    canonical_of: Callable[[AliasT], RowT],
+    key: Callable[[RowT], Hashable],
+    limit: int,
+) -> list[dict[str, Any]]:
     """Autocomplete entries for the canonical ``names`` matching a query, merged with the canonical
     entries of the matching ``aliases`` (display-only: the canonical name stays the selected value and
     the alias that matched is reported as ``alias``). ``canonical_of`` maps an alias to its canonical
     row and ``key`` identifies a canonical row in the merge. Sorted by novel count, then name."""
-    suggestions = {
-        key(row): {"name": row.name, "count": row.novel_count} for row in names[:limit]
+    suggestions: dict[Hashable, dict[str, Any]] = {
+        key(row): {"name": row.name, "count": row.novel_count}
+        for row in list(names)[:limit]
     }
-    for alias in aliases[:limit]:
+    for alias in list(aliases)[:limit]:
         canonical = canonical_of(alias)
         entry = suggestions.get(key(canonical))
         if entry is None:
@@ -338,7 +375,7 @@ def _name_suggestions(names, aliases, canonical_of, key, limit):
 
 
 @api_view(["GET"])
-def autocomplete_suggestion(request):
+def autocomplete_suggestion(request: Request) -> Response:
     """
     Get autocomplete suggestions for tags, or authors with novel counts
     """
@@ -395,14 +432,14 @@ def autocomplete_suggestion(request):
 HOME_RANKING_CACHE_SECONDS = 120
 
 
-def _in_order(queryset, ids):
+def _in_order[ObjT: _HasPk](queryset: Iterable[ObjT], ids: Iterable[Any]) -> list[ObjT]:
     """Return the objects of ``queryset`` (a queryset or a list) in the order of ``ids``."""
     by_pk = {obj.pk: obj for obj in queryset}
     return [by_pk[pk] for pk in ids if pk in by_pk]
 
 
 @api_view(["GET"])
-def home_page(request):
+def home_page(request: Request) -> Response:
     """
     Get all data needed for the home page in a single request.
 
@@ -532,17 +569,19 @@ def home_page(request):
             languages=languages,
         )
     )
-    top_novels = _in_order(cards, rankings["top_novels"])
-    trending_novels = _in_order(cards, rankings["trending_novels"])
-    top_rated_novels = _in_order(cards, rankings["top_rated_novels"])
-    recently_added = _in_order(cards, rankings["recently_added"])
+    top_novel_cards = _in_order(cards, rankings["top_novels"])
+    trending_novel_cards = _in_order(cards, rankings["trending_novels"])
+    top_rated_novel_cards = _in_order(cards, rankings["top_rated_novels"])
+    recently_added_cards = _in_order(cards, rankings["recently_added"])
     recently_updated_fresh = sources_queryset().filter(
         pk__in=rankings["recently_updated"], novel__is_dmca=False
     )
     recently_updated_fresh = exclude_adult(
         recently_updated_fresh, request.user, "novel__"
     )
-    recently_updated = _in_order(recently_updated_fresh, rankings["recently_updated"])
+    recently_updated_cards = _in_order(
+        recently_updated_fresh, rankings["recently_updated"]
+    )
 
     # Get recent reviews (restricted to novels in the selected languages)
     recent_reviews_qs = Review.objects.select_related(
@@ -562,7 +601,7 @@ def home_page(request):
     # seed from the last five novels read, aggregate their similarities, and
     # exclude every novel the user already read. Anonymous visitors skip this
     # entirely, so the public home path is untouched.
-    recommended_novels = []
+    recommended_novels: list[Any] | QuerySet[Novel] = []
     if request.user.is_authenticated:
         from .users_views import get_novel_recommendations
 
@@ -585,19 +624,22 @@ def home_page(request):
     # Serialize all the data
     response_data = {
         "top_novels": NovelSerializer(
-            top_novels, many=True, context=serializer_context
+            top_novel_cards, many=True, context=serializer_context
         ).data,
         "trending_novels": NovelSerializer(
-            trending_novels, many=True, context=serializer_context
+            trending_novel_cards, many=True, context=serializer_context
         ).data,
         "top_rated_novels": NovelSerializer(
-            top_rated_novels, many=True, context=serializer_context
+            top_rated_novel_cards, many=True, context=serializer_context
         ).data,
         "recently_added": NovelSerializer(
-            recently_added, many=True, context=serializer_context
+            recently_added_cards, many=True, context=serializer_context
         ).data,
         "recently_updated": NovelSourceSerializer(
-            recently_updated, many=True, context=serializer_context, profile="card"
+            recently_updated_cards,
+            many=True,
+            context=serializer_context,
+            profile="card",
         ).data,
         "recent_reviews": ReviewSerializer(
             recent_reviews, many=True, context=serializer_context, profile="card"

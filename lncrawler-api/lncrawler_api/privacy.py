@@ -1,9 +1,9 @@
 from typing import TYPE_CHECKING
 
-from django.contrib.auth.models import AbstractUser, AnonymousUser
+from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
 from django.db.models import Q
 
-UserLike = AbstractUser | AnonymousUser | None
+UserLike = AbstractUser | AnonymousUser | AbstractBaseUser | None
 
 from .models.users_models import Friendship
 

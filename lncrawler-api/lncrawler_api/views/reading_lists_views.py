@@ -1,12 +1,19 @@
+from collections.abc import Collection
+from typing import Any, cast
+from uuid import UUID
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import F, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
+
+from auth_app.models import CustomUser
 
 from ..models.novels_models import Novel
 from ..models.users_models import ReadingList, ReadingListCollaborator, ReadingListItem
@@ -23,7 +30,13 @@ from ..utils.responses import forbidden as _forbidden
 User = get_user_model()
 
 
-def _load_list_for_role(request, list_id, roles, message, queryset=None):
+def _load_list_for_role(
+    request: Request,
+    list_id: UUID,
+    roles: Collection[str],
+    message: str,
+    queryset: QuerySet[ReadingList] | None = None,
+) -> tuple[ReadingList, str] | Response:
     """
     The reading list and the viewer's role on it, or a 403 response with
     ``message`` when that role is not one of ``roles``.
@@ -34,11 +47,11 @@ def _load_list_for_role(request, list_id, roles, message, queryset=None):
     role = get_reading_list_role(reading_list, request.user)
     if role not in roles:
         return _forbidden(message)
-    return reading_list, role
+    return reading_list, cast(str, role)
 
 
 @api_view(["GET"])
-def list_all_reading_lists(request):
+def list_all_reading_lists(request: Request) -> Response:
     """
     List all public reading lists, with optional title/description search.
     """
@@ -57,14 +70,17 @@ def list_all_reading_lists(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def get_user_reading_lists(request):
+def get_user_reading_lists(request: Request) -> Response:
     """
     Get all reading lists the current user can edit or read: their own lists
     plus lists shared with them as editor or reader.
     """
     query_set = (
         reading_lists_queryset(request.user, full=False)
-        .filter(Q(user=request.user) | Q(collaborators__user=request.user))
+        .filter(
+            Q(user=cast(CustomUser, request.user))
+            | Q(collaborators__user=cast(CustomUser, request.user))
+        )
         .distinct()
         .order_by("-updated_at")
     )
@@ -73,7 +89,7 @@ def get_user_reading_lists(request):
 
 
 @api_view(["GET"])
-def reading_list_detail(request, list_id):
+def reading_list_detail(request: Request, list_id: UUID) -> Response:
     """
     Get details of a specific reading list including all its items.
     Private lists are only visible to their owner and collaborators.
@@ -93,20 +109,20 @@ def reading_list_detail(request, list_id):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def create_reading_list(request):
+def create_reading_list(request: Request) -> Response:
     """
     Create a new reading list.
     """
     serializer = ReadingListSerializer(data=request.data, context={"request": request})
     if serializer.is_valid():
-        serializer.save(user=request.user)
+        serializer.save(user=cast(CustomUser, request.user))
         return Response(serializer.data, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
-def update_reading_list(request, list_id):
+def update_reading_list(request: Request, list_id: UUID) -> Response:
     """
     Update a reading list's title and description. Editors and the owner can
     edit metadata; only the owner can change visibility.
@@ -138,7 +154,7 @@ def update_reading_list(request, list_id):
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
-def delete_reading_list(request, list_id):
+def delete_reading_list(request: Request, list_id: UUID) -> Response:
     """
     Delete a reading list. Only the creator can delete the list.
     """
@@ -158,7 +174,7 @@ def delete_reading_list(request, list_id):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def add_novel_to_list(request, list_id):
+def add_novel_to_list(request: Request, list_id: UUID) -> Response:
     """
     Add a novel to a reading list. The owner and editors can add items.
     """
@@ -183,7 +199,7 @@ def add_novel_to_list(request, list_id):
             .first()
         )
         next_position = (highest_position.position + 1) if highest_position else 0
-        data = request.data.copy()
+        data = cast(dict[str, Any], request.data).copy()
         data["position"] = next_position
 
         serializer = ReadingListItemSerializer(data=data)
@@ -225,7 +241,7 @@ def add_novel_to_list(request, list_id):
 
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
-def update_list_item(request, list_id, item_id):
+def update_list_item(request: Request, list_id: UUID, item_id: UUID) -> Response:
     """
     Update a novel's note or position in a reading list.
     The owner and editors can edit items.
@@ -256,7 +272,7 @@ def update_list_item(request, list_id, item_id):
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
-def remove_novel_from_list(request, list_id, item_id):
+def remove_novel_from_list(request: Request, list_id: UUID, item_id: UUID) -> Response:
     """
     Remove a novel from a reading list. The owner and editors can remove items.
     """
@@ -285,7 +301,7 @@ def remove_novel_from_list(request, list_id, item_id):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def reorder_list_items(request, list_id):
+def reorder_list_items(request: Request, list_id: UUID) -> Response:
     """
     Reorder items in a reading list.
     Expects a list of {id: uuid, position: number} objects.
@@ -312,9 +328,9 @@ def reorder_list_items(request, list_id):
         str(item.id): item
         for item in ReadingListItem.objects.filter(reading_list=reading_list)
     }
-    seen_ids = set()
-    positions = set()
-    plan = []
+    seen_ids: set[str] = set()
+    positions: set[int] = set()
+    plan: list[tuple[ReadingListItem, int]] = []
     for item_data in request.data:
         if not isinstance(item_data, dict):
             return Response(
@@ -374,7 +390,7 @@ def reorder_list_items(request, list_id):
 
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
-def manage_collaborators(request, list_id):
+def manage_collaborators(request: Request, list_id: UUID) -> Response:
     """
     List collaborators (any user with read access) or add one (owner only).
     """
@@ -390,7 +406,9 @@ def manage_collaborators(request, list_id):
         if not allowed:
             return _forbidden("You do not have access to this reading list.")
         serializer = ReadingListCollaboratorSerializer(
-            reading_list.collaborators.all(), many=True, context={"request": request}
+            reading_list.collaborators.all(),
+            many=True,
+            context={"request": request},  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         )
         return Response(serializer.data)
 
@@ -398,15 +416,16 @@ def manage_collaborators(request, list_id):
     if role != "owner":
         return _forbidden("Only the owner can manage collaborators.")
 
-    target_role = request.data.get("role", ReadingListCollaborator.EDITOR)
+    data = cast(dict[str, Any], request.data)
+    target_role = data.get("role", ReadingListCollaborator.EDITOR)
     if target_role not in dict(ReadingListCollaborator.ROLE_CHOICES):
         return Response({"detail": "Invalid role."}, status=status.HTTP_400_BAD_REQUEST)
 
-    user_id = request.data.get("user_id")
-    username = request.data.get("username")
+    user_id = data.get("user_id")
+    username = data.get("username")
     if user_id:
         try:
-            user = User.objects.filter(id=int(user_id)).first()
+            user = User.objects.filter(pk=int(user_id)).first()
         except TypeError, ValueError:
             return Response(
                 {"detail": "Invalid user_id."}, status=status.HTTP_400_BAD_REQUEST
@@ -422,7 +441,7 @@ def manage_collaborators(request, list_id):
     if user is None:
         return Response({"detail": "User not found."}, status=status.HTTP_404_NOT_FOUND)
 
-    if user.id == reading_list.user_id:
+    if user.pk == reading_list.user_id:
         return Response(
             {"detail": "The owner already has full access."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -442,7 +461,9 @@ def manage_collaborators(request, list_id):
 
 @api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
-def collaborator_detail(request, list_id, collaborator_id):
+def collaborator_detail(
+    request: Request, list_id: UUID, collaborator_id: UUID
+) -> Response:
     """
     Change a collaborator's role or remove them. Owner only.
     """
@@ -461,7 +482,7 @@ def collaborator_detail(request, list_id, collaborator_id):
     )
 
     if request.method == "PUT":
-        target_role = request.data.get("role")
+        target_role = cast(dict[str, Any], request.data).get("role")
         if target_role not in dict(ReadingListCollaborator.ROLE_CHOICES):
             return Response(
                 {"detail": "Invalid role."}, status=status.HTTP_400_BAD_REQUEST
