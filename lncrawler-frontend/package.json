@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build --mode production",
     "lint": "node scripts/constants.mjs check && node scripts/i18n.mjs check && eslint .",
+    "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
     "test": "NODE_ENV=test vitest run",
     "constants:sync": "node scripts/constants.mjs sync",
