@@ -160,7 +160,9 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]
                 "prev_chapter_id": None,
                 "next_chapter_id": None,
             }
-        obj._neighbours = row  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+        cast(
+            Any, obj
+        )._neighbours = row  # memoized dynamic attribute, not a model field
         return cast(_NeighbourRow, row)
 
     def get_prev_chapter(self, obj: Chapter) -> int | None:

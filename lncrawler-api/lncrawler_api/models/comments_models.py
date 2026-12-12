@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 class CommentQuerySet(QuerySet["Comment"]):
     """Comment lookups shared by the thread views and the chapter summary."""
 
-    def for_novel(self, novel: Novel) -> QuerySet[Comment]:
+    def for_novel(self, novel: Novel) -> CommentQuerySet:
         """Comments on the novel itself and on any of its chapters, whatever the source."""
         # An OR across the chapter join cannot use an index: Postgres joins every
         # comment to its chapter first (seconds on a large table). A UNION ALL of
@@ -27,26 +27,43 @@ class CommentQuerySet(QuerySet["Comment"]):
 
     def for_chapter_number(
         self, novel_id: UUID, chapter_number: int
-    ) -> QuerySet[Comment]:
+    ) -> CommentQuerySet:
         """Comments on this chapter number of the novel, across all of its sources."""
         return self.filter(
             chapter__novel_from_source__novel_id=novel_id,
             chapter__chapter_id=chapter_number,
         )
 
-    def roots(self) -> QuerySet[Comment]:
+    def roots(self) -> CommentQuerySet:
         """Top-level comments only (no parent)."""
         return self.filter(parent=None)
 
-    def ranked(self) -> QuerySet[Comment]:
+    def ranked(self) -> CommentQuerySet:
         """Rank by vote score, highest first; newest first on ties."""
         return self.annotate(
             score=models.F("upvotes") - models.F("downvotes")
         ).order_by("-score", "-created_at", "-id")
 
 
-class CommentManager(CommentQuerySet, models.Manager["Comment"]):
-    """Manager exposing the CommentQuerySet lookups (django-stubs picks this up)."""
+class CommentManager(models.Manager["Comment"]):
+    """Manager exposing the CommentQuerySet lookups for chaining from serializers/views."""
+
+    def get_queryset(self) -> CommentQuerySet:
+        return CommentQuerySet(self.model, using=self._db)
+
+    def for_novel(self, novel: Novel) -> CommentQuerySet:
+        return self.get_queryset().for_novel(novel)
+
+    def for_chapter_number(
+        self, novel_id: UUID, chapter_number: int
+    ) -> CommentQuerySet:
+        return self.get_queryset().for_chapter_number(novel_id, chapter_number)
+
+    def roots(self) -> CommentQuerySet:
+        return self.get_queryset().roots()
+
+    def ranked(self) -> CommentQuerySet:
+        return self.get_queryset().ranked()
 
 
 class Comment(models.Model):
