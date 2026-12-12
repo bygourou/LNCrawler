@@ -1,5 +1,5 @@
 # Stage 1: Build the application
-FROM node:24-alpine as build
+FROM node:26-alpine as build
 
 # Set working directory
 WORKDIR /app
