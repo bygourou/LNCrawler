@@ -5,13 +5,17 @@ walk the candidates waiting in ``review`` for one kind, with the same layout for
 kind: the targets on the left, the LLM panel on the right.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Case, F, FloatField, IntegerField, Value, When
+from django.db.models import Case, F, FloatField, IntegerField, QuerySet, Value, When
 from django.db.models.functions import Coalesce
-from django.http import Http404
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 from django.utils.text import Truncator
 
@@ -36,7 +40,7 @@ NOVEL_UNDO_LOSSES = [
 
 
 @admin.register(Candidate)
-class CandidateAdmin(admin.ModelAdmin):
+class CandidateAdmin(admin.ModelAdmin[Candidate]):
     list_display = (
         "id",
         "kind",
@@ -84,15 +88,19 @@ class CandidateAdmin(admin.ModelAdmin):
     # Session key prefix holding the candidate ids deferred with "Skip for now", per kind.
     SESSION_SKIPPED = "candidate_review_skipped_{kind}"
 
-    def has_add_permission(self, request) -> bool:
+    def has_add_permission(self, request: HttpRequest) -> bool:
         return False
 
-    def has_delete_permission(self, request, obj=None) -> bool:
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Candidate | None = None
+    ) -> bool:
         # Rejected and undone rows are what keeps a refused pair from being proposed again,
         # and applied rows hold the undo data. Open rows are deleted by the code, not by hand.
         return False
 
-    def changelist_view(self, request, extra_context=None):
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
         extra_context = extra_context or {}
         if self.has_change_permission(request):
             extra_context["review_links"] = [
@@ -107,7 +115,7 @@ class CandidateAdmin(admin.ModelAdmin):
             ]
         return super().changelist_view(request, extra_context=extra_context)
 
-    def get_urls(self):
+    def get_urls(self) -> list[URLPattern]:
         # Inserted before the defaults so "review/<kind>/" is not swallowed by the
         # "<path:object_id>/" view.
         custom = [
@@ -122,23 +130,23 @@ class CandidateAdmin(admin.ModelAdmin):
     # List and detail columns
 
     @admin.display(description="Names")
-    def names(self, obj):
+    def names(self, obj: Candidate) -> str:
         return ", ".join(obj.target_names)
 
     @admin.display(description="Reason")
-    def short_reason(self, obj):
+    def short_reason(self, obj: Candidate) -> str:
         return Truncator(obj.reason or "").chars(80)
 
     @admin.display(description="Verdict")
-    def verdict_pretty(self, obj):
+    def verdict_pretty(self, obj: Candidate) -> str:
         return _pretty_json(obj.verdict)
 
     @admin.display(description="Undo")
-    def undo_pretty(self, obj):
+    def undo_pretty(self, obj: Candidate) -> str:
         return _pretty_json(obj.undo)
 
     @admin.display(description="LLM call")
-    def llm_call_link(self, obj):
+    def llm_call_link(self, obj: Candidate) -> str:
         if obj.llm_call_id is None:
             return "-"
         url = reverse("admin:lncrawler_api_llmcall_change", args=[obj.llm_call_id])
@@ -146,7 +154,9 @@ class CandidateAdmin(admin.ModelAdmin):
 
     # Actions
 
-    def _actionable(self, request, queryset, statuses):
+    def _actionable(
+        self, request: HttpRequest, queryset: QuerySet[Candidate], statuses: list[str]
+    ) -> list[Candidate]:
         """The selected candidates that may take an action: not in flight, and in one of ``statuses``.
 
         A candidate in flight is reported and left alone; so is one whose status the
@@ -172,7 +182,13 @@ class CandidateAdmin(admin.ModelAdmin):
             )
         return chosen
 
-    def _run_each(self, request, candidates, operation, verb) -> None:
+    def _run_each(
+        self,
+        request: HttpRequest,
+        candidates: list[Candidate],
+        operation: Callable[[Candidate], object],
+        verb: str,
+    ) -> None:
         """Run ``operation`` on each candidate, reporting every refusal and how many succeeded."""
         done = 0
         for candidate in candidates:
@@ -187,21 +203,27 @@ class CandidateAdmin(admin.ModelAdmin):
     @admin.action(
         description="Apply (overrides the safeguards)", permissions=["change"]
     )
-    def apply_candidates(self, request, queryset) -> None:
+    def apply_candidates(
+        self, request: HttpRequest, queryset: QuerySet[Candidate]
+    ) -> None:
         candidates = self._actionable(request, queryset, [Candidate.STATUS_REVIEW])
         self._run_each(
             request, candidates, candidate_service.apply_candidate, "Applied"
         )
 
     @admin.action(description="Reject", permissions=["change"])
-    def reject_candidates(self, request, queryset) -> None:
+    def reject_candidates(
+        self, request: HttpRequest, queryset: QuerySet[Candidate]
+    ) -> None:
         candidates = self._actionable(request, queryset, [Candidate.STATUS_REVIEW])
         self._run_each(
             request, candidates, candidate_service.reject_candidate, "Rejected"
         )
 
     @admin.action(description="Undo applied changes", permissions=["change"])
-    def undo_candidates(self, request, queryset):
+    def undo_candidates(
+        self, request: HttpRequest, queryset: QuerySet[Candidate]
+    ) -> HttpResponse | None:
         candidates = self._actionable(request, queryset, [Candidate.STATUS_APPLIED])
         if not candidates:
             return None
@@ -230,7 +252,9 @@ class CandidateAdmin(admin.ModelAdmin):
         return None
 
     @admin.action(description="Re-judge (send back to the LLM)", permissions=["change"])
-    def rejudge_candidates(self, request, queryset) -> None:
+    def rejudge_candidates(
+        self, request: HttpRequest, queryset: QuerySet[Candidate]
+    ) -> None:
         candidates = self._actionable(
             request,
             queryset,
@@ -248,7 +272,7 @@ class CandidateAdmin(admin.ModelAdmin):
         description="Re-decide (LLM decisions in review or rejected)",
         permissions=["change"],
     )
-    def redecide(self, request, queryset) -> None:
+    def redecide(self, request: HttpRequest, queryset: QuerySet[Candidate]) -> None:
         candidates = self._actionable(
             request,
             queryset,
@@ -260,7 +284,7 @@ class CandidateAdmin(admin.ModelAdmin):
 
     # Review pages
 
-    def _review_queue(self, kind):
+    def _review_queue(self, kind: str) -> QuerySet[Candidate]:
         """Candidates of ``kind`` waiting in review, in the order the reviewer works through them.
 
         LLM "yes" answers come first (most confident first, then certainty), then the
@@ -288,7 +312,7 @@ class CandidateAdmin(admin.ModelAdmin):
             .order_by("queue_bucket", "-yes_confidence", "-certainty", "pk")
         )
 
-    def review_view(self, request, kind):
+    def review_view(self, request: HttpRequest, kind: str) -> HttpResponse:
         if not self.has_change_permission(request):
             raise PermissionDenied
         if kind not in KIND_LABELS:
@@ -332,7 +356,14 @@ class CandidateAdmin(admin.ModelAdmin):
             context["targets_template"] = f"admin/lncrawler_api/candidate/_{kind}.html"
         return render(request, "admin/lncrawler_api/candidate/review.html", context)
 
-    def _review_action(self, request, candidate, action, skipped, skip_key) -> None:
+    def _review_action(
+        self,
+        request: HttpRequest,
+        candidate: Candidate,
+        action: str | None,
+        skipped: list[Any],
+        skip_key: str,
+    ) -> None:
         """Apply one reviewer button to ``candidate`` and keep the skip list in step."""
         if candidate.claimed_at is not None:
             self.message_user(
@@ -379,7 +410,13 @@ class CandidateAdmin(admin.ModelAdmin):
             )
         request.session[skip_key] = skipped
 
-    def _review_run(self, request, candidate, operation, success) -> None:
+    def _review_run(
+        self,
+        request: HttpRequest,
+        candidate: Candidate,
+        operation: Callable[[Candidate], object],
+        success: str,
+    ) -> None:
         try:
             operation(candidate)
         except MergeError as exc:
@@ -387,7 +424,7 @@ class CandidateAdmin(admin.ModelAdmin):
         else:
             self.message_user(request, success, messages.SUCCESS)
 
-    def _review_context(self, candidate):
+    def _review_context(self, candidate: Candidate) -> dict[str, Any]:
         """What the review page shows about one candidate: the targets and the LLM panel."""
         task = llm_tasks.REGISTRY[candidate.kind]
         # A verdict copied from a broken old answer can be a plain string.
@@ -426,7 +463,7 @@ class CandidateAdmin(admin.ModelAdmin):
 
     # Targets, one builder per kind (each returns the context the _<kind>.html include reads)
 
-    def _novel_targets(self, candidate):
+    def _novel_targets(self, candidate: Candidate) -> dict[str, Any]:
         found = {
             str(novel.pk): novel
             for novel in Novel.objects.filter(pk__in=candidate.target_ids)
@@ -434,19 +471,19 @@ class CandidateAdmin(admin.ModelAdmin):
         novels = [found.get(str(pk)) for pk in candidate.target_ids]
         return {"sides": [self._novel_side(novel) for novel in novels]}
 
-    def _novel_side(self, novel):
+    def _novel_side(self, novel: Novel | None) -> dict[str, Any] | None:
         """Everything the reviewer needs about one side of a novel_merge candidate."""
         if novel is None:
             return None
-        sources = novel.sources.select_related("external_source").prefetch_related(
-            "authors", "alternative_titles", "tags"
-        )
+        sources = novel.sources.select_related(  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+            "external_source"
+        ).prefetch_related("authors", "alternative_titles", "tags")
         return {
             "id": novel.pk,
             "title": str(novel),
             "slug": novel.slug,
             "admin_url": reverse("admin:lncrawler_api_novel_change", args=[novel.pk]),
-            "source_count": novel.sources.count(),
+            "source_count": novel.sources.count(),  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
             "sources": [
                 {
                     "name": s.external_source.source_name if s.external_source else "-",
@@ -464,7 +501,7 @@ class CandidateAdmin(admin.ModelAdmin):
             ],
         }
 
-    def _tag_r18_targets(self, candidate):
+    def _tag_r18_targets(self, candidate: Candidate) -> dict[str, Any]:
         tag = Tag.objects.filter(pk__in=candidate.target_ids).first()
         if tag is None:
             return {"tag": None}
@@ -482,7 +519,7 @@ class CandidateAdmin(admin.ModelAdmin):
                     "cover": next(
                         (
                             build_media_url(s.cover_min_path or s.cover_path)
-                            for s in novel.sources.all()
+                            for s in novel.sources.all()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
                             if s.cover_min_path or s.cover_path
                         ),
                         None,
@@ -492,7 +529,7 @@ class CandidateAdmin(admin.ModelAdmin):
             ],
         }
 
-    def _author_targets(self, candidate):
+    def _author_targets(self, candidate: Candidate) -> dict[str, Any]:
         authors = []
         for author in Author.objects.filter(pk__in=candidate.target_ids).order_by("pk"):
             novels = Novel.objects.filter(sources__authors=author).distinct()
@@ -511,7 +548,7 @@ class CandidateAdmin(admin.ModelAdmin):
             )
         return {"authors": authors}
 
-    def _tag_targets(self, candidate):
+    def _tag_targets(self, candidate: Candidate) -> dict[str, Any]:
         tags = {tag.pk: tag for tag in Tag.objects.filter(pk__in=candidate.target_ids)}
         usage = tag_usage(candidate.target_ids)
         # A set's members are tag pks (the judge's labels are mapped back when it is stored).
