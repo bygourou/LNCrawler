@@ -1,12 +1,16 @@
+from collections.abc import Iterable
+from typing import Any, cast
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AutocompleteSelect
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count
-from django.http import HttpResponseRedirect
+from django.db.models import Count, QuerySet
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 
 from ..models import (
@@ -45,10 +49,12 @@ class DeletedAuthorFilter(admin.SimpleListFilter):
     title = "Deleted"
     parameter_name = "is_blocked"
 
-    def lookups(self, request, model_admin):
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin[Any]
+    ) -> Iterable[tuple[str, str]]:
         return (("1", "Deleted"), ("0", "Active"))
 
-    def queryset(self, request, queryset):
+    def queryset(self, request: HttpRequest, queryset: QuerySet[Any]) -> QuerySet[Any]:
         if self.value() in ("0", "1"):
             return queryset.filter(is_blocked=self.value() == "1")
         return queryset
@@ -56,13 +62,13 @@ class DeletedAuthorFilter(admin.SimpleListFilter):
 
 # Register all novel-related models
 @admin.register(Author)
-class AuthorAdmin(admin.ModelAdmin):
+class AuthorAdmin(admin.ModelAdmin[Author]):
     list_display = ("name", "deleted")
     list_filter = (DeletedAuthorFilter,)
     search_fields = ("name",)
-    actions = ["soft_delete_selected", "restore_selected"]
+    actions = ("soft_delete_selected", "restore_selected")
 
-    def get_queryset(self, request):
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Author]:
         # The autocomplete of other forms only offers the visible authors, as their form fields accept.
         if request.resolver_match and request.resolver_match.url_name == "autocomplete":
             return super().get_queryset(request)
@@ -71,18 +77,22 @@ class AuthorAdmin(admin.ModelAdmin):
         ordering = self.get_ordering(request)
         if ordering:
             qs = qs.order_by(*ordering)
-        return qs
+        return cast(QuerySet[Author], qs)
 
-    def has_delete_permission(self, request, obj=None) -> bool:
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Author | None = None
+    ) -> bool:
         # Soft delete replaces deletion: a real delete lets the next import recreate the author.
         return False
 
     @admin.display(boolean=True, description="Deleted")
-    def deleted(self, obj):
+    def deleted(self, obj: Author) -> bool:
         return obj.is_blocked
 
     @admin.action(description="Soft delete selected authors")
-    def soft_delete_selected(self, request, queryset) -> None:
+    def soft_delete_selected(
+        self, request: HttpRequest, queryset: QuerySet[Author]
+    ) -> None:
         count = block_authors(list(queryset.values_list("pk", flat=True)))
         self.message_user(
             request,
@@ -91,7 +101,9 @@ class AuthorAdmin(admin.ModelAdmin):
         )
 
     @admin.action(description="Restore selected authors")
-    def restore_selected(self, request, queryset) -> None:
+    def restore_selected(
+        self, request: HttpRequest, queryset: QuerySet[Author]
+    ) -> None:
         count = unblock_authors(list(queryset.values_list("pk", flat=True)))
         self.message_user(
             request,
@@ -101,24 +113,24 @@ class AuthorAdmin(admin.ModelAdmin):
 
 
 @admin.register(Editor)
-class EditorAdmin(admin.ModelAdmin):
+class EditorAdmin(admin.ModelAdmin[Editor]):
     list_display = ("name",)
     search_fields = ("name",)
 
 
 @admin.register(Translator)
-class TranslatorAdmin(admin.ModelAdmin):
+class TranslatorAdmin(admin.ModelAdmin[Translator]):
     list_display = ("name",)
     search_fields = ("name",)
 
 
-class TagAdminForm(forms.ModelForm):
+class TagAdminForm(forms.ModelForm[Tag]):
     class Meta:
         model = Tag
         fields = ("name", "is_adult")
 
-    def clean_name(self):
-        name = self.cleaned_data["name"].strip()
+    def clean_name(self) -> str:
+        name = str(self.cleaned_data["name"]).strip()
         key = normalize_tag(name)
         clash = Tag.objects.filter(normalized=key).exclude(pk=self.instance.pk).first()
         if clash is not None:
@@ -139,7 +151,7 @@ class TagAdminForm(forms.ModelForm):
 
 
 @admin.register(Tag)
-class TagAdmin(admin.ModelAdmin):
+class TagAdmin(admin.ModelAdmin[Tag]):
     form = TagAdminForm
     list_display = (
         "name",
@@ -151,12 +163,14 @@ class TagAdmin(admin.ModelAdmin):
     )
     list_filter = ("is_adult", "is_genre")
     search_fields = ("name",)
-    actions = ["mark_r18", "unmark_r18"]
+    actions = ("mark_r18", "unmark_r18")
     ordering = ("name",)
     readonly_fields = ("normalized",)
     change_list_template = "admin/lncrawler_api/tag/change_list.html"
 
-    def save_model(self, request, obj, form, change) -> None:
+    def save_model(
+        self, request: HttpRequest, obj: Tag, form: TagAdminForm, change: bool
+    ) -> None:
         # Renames go through rename_tag so the old name becomes an alias.
         if change and "name" in form.changed_data:
             rename_tag(Tag.objects.get(pk=obj.pk), obj.name)
@@ -168,7 +182,13 @@ class TagAdmin(admin.ModelAdmin):
             # Both ways: unflagging clears the sources only this tag made adult.
             refresh_adult_for_tags([obj.pk])
 
-    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+    def changeform_view(
+        self,
+        request: HttpRequest,
+        object_id: str | None = None,
+        form_url: str = "",
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
         # changeform_view runs in a transaction, so a MergeError raised while saving
         # rolls the whole change back; report it instead of returning a 500.
         try:
@@ -177,13 +197,13 @@ class TagAdmin(admin.ModelAdmin):
             self.message_user(request, str(exc), messages.ERROR)
             return HttpResponseRedirect(request.path)
 
-    def delete_model(self, request, obj) -> None:
+    def delete_model(self, request: HttpRequest, obj: Tag) -> None:
         self._delete_tags([obj.pk])
 
-    def delete_queryset(self, request, queryset) -> None:
+    def delete_queryset(self, request: HttpRequest, queryset: QuerySet[Tag]) -> None:
         self._delete_tags(list(queryset.values_list("pk", flat=True)))
 
-    def _delete_tags(self, pks) -> None:
+    def _delete_tags(self, pks: list[int]) -> None:
         """Delete tags. Their sources lose the link (a cascade that bypasses the sources), so their adult
         flags, and the novels of those sources, are re-derived in the same transaction."""
         with transaction.atomic():
@@ -195,7 +215,9 @@ class TagAdmin(admin.ModelAdmin):
             Tag.objects.filter(pk__in=pks).delete()
             refresh_adult(NovelFromSource.objects.filter(pk__in=source_pks))
 
-    def _set_r18(self, request, queryset, is_adult) -> None:
+    def _set_r18(
+        self, request: HttpRequest, queryset: QuerySet[Tag], is_adult: bool
+    ) -> None:
         pks = list(queryset.values_list("pk", flat=True))
         with transaction.atomic():
             Tag.objects.filter(pk__in=pks).update(is_adult=is_adult)
@@ -210,24 +232,26 @@ class TagAdmin(admin.ModelAdmin):
         self.message_user(request, message, messages.SUCCESS)
 
     @admin.action(description="Mark selected tags as R18")
-    def mark_r18(self, request, queryset) -> None:
+    def mark_r18(self, request: HttpRequest, queryset: QuerySet[Tag]) -> None:
         self._set_r18(request, queryset, is_adult=True)
 
     @admin.action(description="Unmark selected tags as R18")
-    def unmark_r18(self, request, queryset) -> None:
+    def unmark_r18(self, request: HttpRequest, queryset: QuerySet[Tag]) -> None:
         self._set_r18(request, queryset, is_adult=False)
 
-    def get_queryset(self, request):
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Tag]:
         return super().get_queryset(request).annotate(source_count=Count("novels"))
 
     @admin.display(
         description="Novel From Source Count",
         ordering="source_count",
     )
-    def source_count(self, obj):
-        return obj.source_count
+    def source_count(self, obj: Tag) -> int:
+        return obj.source_count  # ty: ignore[missing-attribute]  # annotation added by get_queryset above
 
-    def changelist_view(self, request, extra_context=None):
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
         extra_context = extra_context or {}
         if self.has_change_permission(request):
             extra_context["merge_button"] = {
@@ -236,7 +260,7 @@ class TagAdmin(admin.ModelAdmin):
             }
         return super().changelist_view(request, extra_context=extra_context)
 
-    def get_urls(self):
+    def get_urls(self) -> list[URLPattern]:
         # Inserted before the defaults so "merge/" is not swallowed by the
         # "<path:object_id>/" change view.
         custom = [
@@ -248,7 +272,7 @@ class TagAdmin(admin.ModelAdmin):
         ]
         return custom + super().get_urls()
 
-    def merge_view(self, request):
+    def merge_view(self, request: HttpRequest) -> HttpResponse:
         if not self.has_change_permission(request):
             raise PermissionDenied
 
@@ -300,8 +324,8 @@ class MergeTagForm(forms.Form):
         widget=AutocompleteSelect(TAG_AUTOCOMPLETE_FIELD, admin.site),
     )
 
-    def clean(self):
-        cleaned = super().clean()
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean() or {}
         source = cleaned.get("source_tag")
         target = cleaned.get("target_tag")
         if source and target and source.pk == target.pk:
@@ -310,14 +334,14 @@ class MergeTagForm(forms.Form):
 
 
 @admin.register(TagAlias)
-class TagAliasAdmin(admin.ModelAdmin):
+class TagAliasAdmin(admin.ModelAdmin[TagAlias]):
     list_display = ("name", "tag", "created_at")
     search_fields = ("name", "tag__name")
     raw_id_fields = ("tag",)
 
 
 # Add inline for showing votes in NovelFromSource admin
-class SourceVoteInline(admin.TabularInline):
+class SourceVoteInline(admin.TabularInline[SourceVote, NovelFromSource]):
     model = SourceVote
     extra = 0
     fields = ("ip_address", "vote_type", "created_at")
@@ -327,7 +351,7 @@ class SourceVoteInline(admin.TabularInline):
 
 
 @admin.register(NovelFromSource)
-class NovelFromSourceAdmin(admin.ModelAdmin):
+class NovelFromSourceAdmin(admin.ModelAdmin[NovelFromSource]):
     list_display = (
         "title",
         "external_source__source_name",
@@ -368,12 +392,14 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
         "translators",
         "tags",
     )
-    inlines = [SourceVoteInline]  # Removed ChapterInline
+    inlines = (SourceVoteInline,)  # Removed ChapterInline
     paginator = CappedCountPaginator
     list_select_related = ("external_source", "novel")
     show_full_result_count = False
 
-    def save_model(self, request, obj, form, change) -> None:
+    def save_model(
+        self, request: HttpRequest, obj: NovelFromSource, form: Any, change: bool
+    ) -> None:
         # The novel field is editable: the novel the source leaves must be refreshed too.
         previous_novel_id = (
             NovelFromSource.objects.filter(pk=obj.pk)
@@ -391,18 +417,20 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
         refresh_chapter_stats([obj.pk])
 
     @admin.display(description="Novel")
-    def link_to_novel(self, obj):
+    def link_to_novel(self, obj: NovelFromSource) -> str:
         url = reverse("admin:lncrawler_api_novel_change", args=[obj.novel.id])
         return format_html('<a href="{}">{}</a>', url, obj.novel)
 
     @admin.display(description="Vote Score")
-    def vote_score_display(self, obj):
+    def vote_score_display(self, obj: NovelFromSource) -> int:
         return obj.vote_score
 
-    def delete_model(self, request, obj) -> None:
+    def delete_model(self, request: HttpRequest, obj: NovelFromSource) -> None:
         self._delete_source(obj)
 
-    def delete_queryset(self, request, queryset) -> None:
+    def delete_queryset(
+        self, request: HttpRequest, queryset: QuerySet[NovelFromSource]
+    ) -> None:
         """
         Override the default delete_queryset method to call delete() on each object
         This ensures the model's delete method runs for bulk deletions from the list page.
@@ -416,7 +444,12 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
             except FileOperationError as exc:
                 messages.error(request, str(exc))
 
-    def delete_view(self, request, object_id, extra_context=None):
+    def delete_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
         try:
             return super().delete_view(request, object_id, extra_context)
         except FolderBusy:
@@ -430,7 +463,7 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
                 reverse("admin:lncrawler_api_novelfromsource_changelist")
             )
 
-    def _delete_source(self, obj) -> None:
+    def _delete_source(self, obj: NovelFromSource) -> None:
         """Delete one source, then re-derive its novel: the source may have been the majority's.
 
         When it was the novel's last source, the novel is deleted too. ``FolderBusy`` propagates
@@ -443,7 +476,7 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
             after_source_deleted(novel_id, files=files)
 
     @admin.display(description="Chapters")
-    def view_chapters_link(self, obj):
+    def view_chapters_link(self, obj: NovelFromSource) -> str:
         if obj.pk:
             url = f"/admin/lncrawler_api/chapter/?novel_from_source__id__exact={obj.pk}"
             return format_html(
@@ -455,7 +488,7 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
 
 
 @admin.register(Volume)
-class VolumeAdmin(admin.ModelAdmin):
+class VolumeAdmin(admin.ModelAdmin[Volume]):
     list_display = ("title", "novel_from_source", "volume_id", "chapter_count")
     list_filter = ("novel_from_source__external_source__source_name",)
     search_fields = ("title", "novel_from_source__title")
@@ -467,7 +500,7 @@ class VolumeAdmin(admin.ModelAdmin):
 
 # Register new models
 @admin.register(SourceVote)
-class SourceVoteAdmin(admin.ModelAdmin):
+class SourceVoteAdmin(admin.ModelAdmin[SourceVote]):
     list_display = ("source", "ip_address", "vote_type", "created_at")
     list_filter = ("vote_type", "created_at")
     search_fields = ("source__title", "ip_address")
@@ -476,7 +509,7 @@ class SourceVoteAdmin(admin.ModelAdmin):
 
 
 @admin.register(ExternalSource)
-class ExternalSourceAdmin(admin.ModelAdmin):
+class ExternalSourceAdmin(admin.ModelAdmin[ExternalSource]):
     list_display = ("source_name", "status")
     search_fields = ("source_name",)
     list_filter = ("status",)
@@ -484,10 +517,12 @@ class ExternalSourceAdmin(admin.ModelAdmin):
     readonly_fields = ("key",)
 
     # Deleting a site deletes its sources (CASCADE), in whichever novels they are: refresh those novels.
-    def delete_model(self, request, obj) -> None:
+    def delete_model(self, request: HttpRequest, obj: ExternalSource) -> None:
         self._delete_with_sources(obj)
 
-    def delete_queryset(self, request, queryset) -> None:
+    def delete_queryset(
+        self, request: HttpRequest, queryset: QuerySet[ExternalSource]
+    ) -> None:
         for obj in queryset:
             try:
                 self._delete_with_sources(obj)
@@ -496,7 +531,12 @@ class ExternalSourceAdmin(admin.ModelAdmin):
             except FileOperationError as exc:
                 messages.error(request, str(exc))
 
-    def delete_view(self, request, object_id, extra_context=None):
+    def delete_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
         try:
             return super().delete_view(request, object_id, extra_context)
         except FolderBusy:
@@ -510,7 +550,7 @@ class ExternalSourceAdmin(admin.ModelAdmin):
                 reverse("admin:lncrawler_api_externalsource_changelist")
             )
 
-    def _delete_with_sources(self, obj) -> None:
+    def _delete_with_sources(self, obj: ExternalSource) -> None:
         """Delete the site's sources one by one, then the site.
 
         Each source goes through ``NovelFromSource.delete()`` (its folder is renamed aside and removed
@@ -518,8 +558,10 @@ class ExternalSourceAdmin(admin.ModelAdmin):
         (``FolderBusy``), the whole site is rolled back: the sources already deleted come back.
         """
         with file_journal() as files, transaction.atomic():
-            novel_ids = list(obj.novels.values_list("novel_id", flat=True).distinct())
-            for source in obj.novels.order_by("pk"):
+            novel_ids = list(
+                obj.novels.values_list("novel_id", flat=True).distinct()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+            )
+            for source in obj.novels.order_by("pk"):  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
                 novel_id = source.novel_id
                 source.delete(files=files)
                 after_source_deleted(novel_id, files=files)

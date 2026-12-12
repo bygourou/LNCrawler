@@ -1,11 +1,15 @@
+from typing import Any, cast
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AutocompleteSelect
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Sum
-from django.http import HttpResponseRedirect
+from django.db.models import QuerySet, Sum
+from django.forms.models import ModelMultipleChoiceField
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 
 from ..models import (
@@ -40,7 +44,7 @@ NOVEL_AUTOCOMPLETE_FIELD = NovelSimilarity._meta.get_field("from_novel")
 
 
 # Inline for showing sources in Novel admin
-class NovelFromSourceInline(admin.TabularInline):
+class NovelFromSourceInline(admin.TabularInline[NovelFromSource, Novel]):
     model = NovelFromSource
     extra = 0
     fields = (
@@ -60,17 +64,17 @@ class NovelFromSourceInline(admin.TabularInline):
     can_delete = False
 
     @admin.display(description="Title")
-    def link_to_source(self, obj):
+    def link_to_source(self, obj: NovelFromSource) -> str:
         url = reverse("admin:lncrawler_api_novelfromsource_change", args=[obj.id])
         return format_html('<a href="{}">{}</a>', url, obj.title)
 
     @admin.display(description="Source")
-    def source_name(self, obj):
+    def source_name(self, obj: NovelFromSource) -> str:
         return obj.external_source.source_name
 
 
 # Inline for showing comments in Novel admin
-class NovelCommentInline(admin.TabularInline):
+class NovelCommentInline(admin.TabularInline[Comment, Novel]):
     model = Comment
     extra = 0
     fields = (
@@ -86,16 +90,16 @@ class NovelCommentInline(admin.TabularInline):
     ordering = ("-created_at",)
 
     @admin.display(description="Message")
-    def message_preview(self, obj):
+    def message_preview(self, obj: Comment) -> str:
         return truncate(obj.message, 30)
 
     @admin.display(description="Vote Score")
-    def vote_score(self, obj):
+    def vote_score(self, obj: Comment) -> int:
         return obj.vote_score
 
 
 # Inline for showing reviews in Novel admin
-class NovelReviewInline(admin.TabularInline):
+class NovelReviewInline(admin.TabularInline[Review, Novel]):
     model = Review
     extra = 0
     fields = ("user", "content_preview", "created_at", "get_reaction_count")
@@ -105,7 +109,7 @@ class NovelReviewInline(admin.TabularInline):
     ordering = ("-created_at",)
 
     @admin.display(description="Content")
-    def content_preview(self, obj):
+    def content_preview(self, obj: Review) -> str:
         return truncate(obj.content, 50)
 
 
@@ -123,8 +127,8 @@ class MergeNovelForm(forms.Form):
         widget=AutocompleteSelect(NOVEL_AUTOCOMPLETE_FIELD, admin.site),
     )
 
-    def clean(self):
-        cleaned = super().clean()
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean() or {}
         source = cleaned.get("source_novel")
         target = cleaned.get("target_novel")
         if source and target and source.pk == target.pk:
@@ -175,14 +179,15 @@ class SplitNovelForm(forms.Form):
         widget=AutocompleteSelect(NOVEL_AUTOCOMPLETE_FIELD, admin.site),
     )
 
-    def __init__(self, *args, novel=None, **kwargs) -> None:
+    def __init__(self, *args: Any, novel: Novel | None = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.novel = novel
         if novel is not None:
-            self.fields["sources"].queryset = novel.sources.all()
+            sources_field = cast(ModelMultipleChoiceField, self.fields["sources"])
+            sources_field.queryset = novel.sources.all()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
 
-    def clean(self):
-        cleaned = super().clean()
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean() or {}
         sources = cleaned.get("sources")
         mode = cleaned.get("mode")
 
@@ -198,14 +203,14 @@ class SplitNovelForm(forms.Form):
 
         return cleaned
 
-    def _clean_sources(self, sources) -> str | None:
+    def _clean_sources(self, sources: Any) -> str | None:
         if not sources:
             return "Select at least one source to move."
-        if self.novel is not None and len(sources) >= self.novel.sources.count():
+        if self.novel is not None and len(sources) >= self.novel.sources.count():  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
             return "Leave at least one source on the original novel."
         return None
 
-    def _clean_new_novel(self, cleaned) -> str | None:
+    def _clean_new_novel(self, cleaned: dict[str, Any]) -> str | None:
         slug = slugify((cleaned.get("new_slug") or "").strip())
         if not slug:
             return "Give the new novel a slug that can form one."
@@ -216,7 +221,7 @@ class SplitNovelForm(forms.Form):
         cleaned["new_slug"] = slug
         return None
 
-    def _clean_existing_target(self, cleaned) -> str | None:
+    def _clean_existing_target(self, cleaned: dict[str, Any]) -> str | None:
         target = cleaned.get("target_novel")
         if target is None:
             return "Choose the existing novel to move the sources into."
@@ -226,7 +231,7 @@ class SplitNovelForm(forms.Form):
 
 
 @admin.register(Novel)
-class NovelAdmin(admin.ModelAdmin):
+class NovelAdmin(admin.ModelAdmin[Novel]):
     list_display = (
         "canonical_title",
         "slug",
@@ -253,20 +258,20 @@ class NovelAdmin(admin.ModelAdmin):
         "novel_path",
         "canonical_source",
     )
-    inlines = [NovelFromSourceInline, NovelCommentInline, NovelReviewInline]
+    inlines = (NovelFromSourceInline, NovelCommentInline, NovelReviewInline)
     change_list_template = "admin/lncrawler_api/novel/change_list.html"
     change_form_template = "admin/lncrawler_api/novel/change_form.html"
 
-    def has_add_permission(self, request) -> bool:
+    def has_add_permission(self, request: HttpRequest) -> bool:
         # Novels come only from import, merge and split: their slug and folder follow the canonical source.
         return False
 
     # Deleting a novel goes through delete_novel: its sources and its folder go with it.
-    def delete_model(self, request, obj) -> None:
+    def delete_model(self, request: HttpRequest, obj: Novel) -> None:
         with file_journal() as files:
             delete_novel(obj, files=files)
 
-    def delete_queryset(self, request, queryset) -> None:
+    def delete_queryset(self, request: HttpRequest, queryset: QuerySet[Novel]) -> None:
         for novel in queryset:
             try:
                 with file_journal() as files:
@@ -276,7 +281,12 @@ class NovelAdmin(admin.ModelAdmin):
             except FileOperationError as exc:
                 messages.error(request, str(exc))
 
-    def delete_view(self, request, object_id, extra_context=None):
+    def delete_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
         try:
             return super().delete_view(request, object_id, extra_context)
         except FolderBusy:
@@ -291,10 +301,12 @@ class NovelAdmin(admin.ModelAdmin):
             )
 
     @admin.display(description="Title", ordering="canonical_source__title")
-    def canonical_title(self, obj):
+    def canonical_title(self, obj: Novel) -> str | None:
         return obj.canonical_source.title if obj.canonical_source_id else None
 
-    def save_related(self, request, form, formsets, change) -> None:
+    def save_related(
+        self, request: HttpRequest, form: Any, formsets: Any, change: bool
+    ) -> None:
         super().save_related(request, form, formsets, change)
         # The inline sources were saved whole, with the flags they loaded: re-derive them and the novel.
         refresh_adult(NovelFromSource.objects.filter(novel=form.instance))
@@ -311,7 +323,9 @@ class NovelAdmin(admin.ModelAdmin):
         is_dmca=False,
     )
 
-    def changelist_view(self, request, extra_context=None):
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
         extra_context = extra_context or {}
         if self.has_change_permission(request):
             extra_context["merge_button"] = {
@@ -324,7 +338,7 @@ class NovelAdmin(admin.ModelAdmin):
             }
         return super().changelist_view(request, extra_context=extra_context)
 
-    def get_urls(self):
+    def get_urls(self) -> list[URLPattern]:
         # Inserted before the defaults so the "merge/"/"split/" paths are not
         # swallowed by the "<path:object_id>/" change view.
         custom = [
@@ -341,7 +355,7 @@ class NovelAdmin(admin.ModelAdmin):
         ]
         return custom + super().get_urls()
 
-    def merge_view(self, request):
+    def merge_view(self, request: HttpRequest) -> HttpResponse:
         if not self.has_change_permission(request):
             raise PermissionDenied
 
@@ -388,7 +402,7 @@ class NovelAdmin(admin.ModelAdmin):
         context["form"] = form
         return render(request, "admin/lncrawler_api/novel/merge.html", context)
 
-    def split_view(self, request):
+    def split_view(self, request: HttpRequest) -> HttpResponse:
         if not self.has_change_permission(request):
             raise PermissionDenied
 
@@ -478,10 +492,10 @@ class NovelAdmin(admin.ModelAdmin):
         )
 
     @admin.display(description="Views")
-    def view_count_display(self, obj) -> str:
+    def view_count_display(self, obj: Novel) -> str:
         # The total stays the total_views projection users see; only the bot
         # share comes from the buckets.
-        total = obj.sources.aggregate(total=Sum("total_views"))["total"] or 0
+        total = obj.sources.aggregate(total=Sum("total_views"))["total"] or 0  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
         bots = (
             WeeklySourceView.objects.filter(source__novel=obj, is_bot=True).aggregate(
                 bots=Sum("views")
@@ -492,7 +506,7 @@ class NovelAdmin(admin.ModelAdmin):
 
 
 @admin.register(NovelRating)
-class NovelRatingAdmin(admin.ModelAdmin):
+class NovelRatingAdmin(admin.ModelAdmin[NovelRating]):
     list_display = ("novel", "ip_address", "rating", "created_at")
     list_select_related = ("novel__canonical_source",)
     list_filter = ("rating", "created_at")
@@ -502,7 +516,7 @@ class NovelRatingAdmin(admin.ModelAdmin):
 
 
 @admin.register(WeeklySourceView)
-class WeeklySourceViewAdmin(admin.ModelAdmin):
+class WeeklySourceViewAdmin(admin.ModelAdmin[WeeklySourceView]):
     list_display = ("source", "granularity", "is_bot", "day", "views")
     list_filter = ("granularity", "is_bot", "day")
     search_fields = ("source__title", "source__novel__canonical_source__title", "day")
@@ -510,7 +524,7 @@ class WeeklySourceViewAdmin(admin.ModelAdmin):
 
 
 @admin.register(NovelSimilarity)
-class NovelSimilarityAdmin(admin.ModelAdmin):
+class NovelSimilarityAdmin(admin.ModelAdmin[NovelSimilarity]):
     list_display = ("from_novel", "to_novel", "similarity")
     list_select_related = ("from_novel__canonical_source", "to_novel__canonical_source")
     search_fields = (
@@ -528,7 +542,7 @@ class NovelSimilarityAdmin(admin.ModelAdmin):
 
 
 @admin.register(NovelAlias)
-class NovelAliasAdmin(admin.ModelAdmin):
+class NovelAliasAdmin(admin.ModelAdmin[NovelAlias]):
     list_display = ("slug", "novel", "created_at")
     list_select_related = ("novel__canonical_source",)
     search_fields = ("slug", "novel__canonical_source__title", "novel__slug")
