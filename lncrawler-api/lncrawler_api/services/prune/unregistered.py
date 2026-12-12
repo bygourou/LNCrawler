@@ -10,11 +10,11 @@ from lncrawler_api.services.folder_guard import ACTIVE_CRAWL_STATUSES
 from lncrawler_api.utils.lncrawler_paths import move_and_merge_directory
 from lncrawler_api.utils.slug import slugify
 
-from .common import PruneCommandState
+from .common import PruneCommand
 
 
-class UnregisteredFoldersMixin(PruneCommandState):
-    def _phase_unregistered_folders(self) -> None:
+class UnregisteredFoldersMixin:
+    def _phase_unregistered_folders(self: PruneCommand) -> None:
         """Move library folders the DB does not know about back to the import folder.
 
         ``run_import`` only ever moves into the library; nothing removes a folder

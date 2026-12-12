@@ -16,11 +16,10 @@ from lncrawler_api.models import (
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 from lncrawler_api.utils import chapter_access, chapter_utils
 
-from .cursor import CursorMixin
-from .deletion import DeletionMixin
+from .common import PruneCommand
 
 
-class EmptySourcesMixin(CursorMixin, DeletionMixin):
+class EmptySourcesMixin:
     @staticmethod
     def _source_has_user_data(source: NovelFromSource) -> bool:
         if Comment.objects.filter(chapter__novel_from_source=source).exists():
@@ -37,7 +36,9 @@ class EmptySourcesMixin(CursorMixin, DeletionMixin):
         json_dir = root / "json"
         return json_dir.is_dir() and any(json_dir.glob("*.json"))
 
-    def _repair_has_content(self, source: NovelFromSource, base: str) -> bool:
+    def _repair_has_content(
+        self: PruneCommand, source: NovelFromSource, base: str
+    ) -> bool:
         """Re-check the flagged chapters on disk; repair has_content only on --apply.
 
         The bodies are asked for by ``body_ref`` (``chapter_access.body_path``), not by
@@ -69,7 +70,7 @@ class EmptySourcesMixin(CursorMixin, DeletionMixin):
             refresh_chapter_stats([source.pk])
         return bool(repaired)
 
-    def _keep_reason(self, source: NovelFromSource) -> str | None:
+    def _keep_reason(self: PruneCommand, source: NovelFromSource) -> str | None:
         """Why a source flagged empty must be kept, or None when it may be deleted.
 
         ``has_content`` is a cached column written at import time, so an import
@@ -91,7 +92,7 @@ class EmptySourcesMixin(CursorMixin, DeletionMixin):
             return f"unreadable ({exc})"
         return "content present on disk" if found else None
 
-    def _phase_empty_sources(self) -> None:
+    def _phase_empty_sources(self: PruneCommand) -> None:
         self.stdout.write("Phase 2: empty sources")
         empties = self._sample(
             self._scope_sources(

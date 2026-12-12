@@ -75,8 +75,8 @@ from lncrawler_api.services.novel_operations import (
 )
 
 from . import purge_v2
-from .common import logger
-from .deletion import DeletionMixin, StaleNovel
+from .common import PruneCommand, logger
+from .deletion import StaleNovel
 
 APPLIED_FILENAME = "purge_applied.json"
 
@@ -474,7 +474,7 @@ def _outcome(outcome: dict[str, Any], name: str, note: str | None) -> dict[str, 
     return outcome
 
 
-class PurgeApplyMixin(DeletionMixin):
+class PurgeApplyMixin:
     """Applies Purge v2's ``delete`` decisions, one locked transaction per novel.
 
     Mixed into the ``purge_library`` command next to ``DeletionMixin`` (the deletion itself)
@@ -483,7 +483,7 @@ class PurgeApplyMixin(DeletionMixin):
     ``self._audit``.
     """
 
-    def apply_decisions(self, report: dict[str, Any]) -> dict[str, Any]:
+    def apply_decisions(self: PruneCommand, report: dict[str, Any]) -> dict[str, Any]:
         """Apply every ``delete`` decision of ``report``; return the applied report (a dict)."""
         # In a dry run prepare never runs, so no moves happen — yet the outcomes
         # below would claim losses that never occurred. Refuse outright instead
@@ -521,7 +521,7 @@ class PurgeApplyMixin(DeletionMixin):
         return applied
 
     def _apply_target(
-        self,
+        self: PruneCommand,
         decision: dict[str, Any],
         source: NovelFromSource,
         pending_delete_ids: Iterable[int] = (),
@@ -545,7 +545,9 @@ class PurgeApplyMixin(DeletionMixin):
         return target
 
     def _apply_decision(
-        self, decision: dict[str, Any], pending_delete_ids: Iterable[int] = ()
+        self: PruneCommand,
+        decision: dict[str, Any],
+        pending_delete_ids: Iterable[int] = (),
     ) -> dict[str, Any]:
         """One decision: re-read, move the user data, delete, and say what happened."""
         outcome: dict[str, Any] = {

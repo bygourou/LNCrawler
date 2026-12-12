@@ -11,8 +11,7 @@ from lncrawler_api.services.folder_guard import FolderBusy, locked_move
 from lncrawler_api.services.novel_deletion import after_source_deleted
 from lncrawler_api.services.novel_operations import FileJournal, file_journal
 
-from .common import logger
-from .trash import TrashMixin
+from .common import PruneCommand, logger
 
 
 class StaleNovel(Exception):
@@ -46,9 +45,9 @@ class StaleNovel(Exception):
         self.side = side
 
 
-class DeletionMixin(TrashMixin):
+class DeletionMixin:
     def _delete_source_named(
-        self,
+        self: PruneCommand,
         source: NovelFromSource,
         reason: str,
         prepare: Callable[[FileJournal], None] | None = None,
@@ -172,6 +171,6 @@ class DeletionMixin(TrashMixin):
         self._maybe_sleep()
         return True
 
-    def _maybe_sleep(self) -> None:
+    def _maybe_sleep(self: PruneCommand) -> None:
         if self.apply and self.sleep > 0:
             time.sleep(self.sleep)

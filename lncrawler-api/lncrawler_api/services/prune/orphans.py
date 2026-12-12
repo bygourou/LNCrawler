@@ -13,9 +13,7 @@ from lncrawler_api.services.merge_service import move_user_data
 from lncrawler_api.services.novel_deletion import delete_novel
 from lncrawler_api.services.novel_operations import file_journal
 
-from .common import logger
-from .cursor import CursorMixin
-from .deletion import DeletionMixin
+from .common import PruneCommand, logger
 
 
 def _user_data_counts(novel: Novel) -> dict[str, int]:
@@ -58,8 +56,8 @@ def _alias_target(novel: Novel, age_cutoff: datetime) -> Novel | None:
     return target
 
 
-class OrphanNovelsMixin(CursorMixin, DeletionMixin):
-    def _phase_orphan_novels(self) -> None:
+class OrphanNovelsMixin:
+    def _phase_orphan_novels(self: PruneCommand) -> None:
         """Delete novels that have no source, with their user data (bookmarks, reviews, lists, comments).
 
         A novel without a source is not readable anywhere: the same rule as deleting a novel's last

@@ -8,11 +8,13 @@ from typing import Any, cast
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.services.novel_operations import FileJournal
 
-from .common import PruneCommandState, logger
+from .common import PruneCommand, logger
 
 
-class TrashMixin(PruneCommandState):
-    def _move_to_trash(self, rel: str | None, files: FileJournal) -> str | None:
+class TrashMixin:
+    def _move_to_trash(
+        self: PruneCommand, rel: str | None, files: FileJournal
+    ) -> str | None:
         """Move a source folder under ``.prune_trash``; returns the new path or None.
 
         ``rel`` comes from the DB, so it is resolved the same way the model
@@ -53,7 +55,7 @@ class TrashMixin(PruneCommandState):
         files.move(abs_src, dest)
         return dest
 
-    def _audit(self, entry: dict[str, Any]) -> None:
+    def _audit(self: PruneCommand, entry: dict[str, Any]) -> None:
         os.makedirs(self.trash_root, exist_ok=True)
         entry = {"ts": datetime.now().isoformat(), **entry}  # noqa: DTZ005 -- audit timestamps are local wall-clock, by design
         with open(
