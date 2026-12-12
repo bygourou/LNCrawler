@@ -4,13 +4,15 @@ import logging
 import os
 import shutil
 import uuid
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
 from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 
-from lncrawler_api.models import NovelFromSource
+from lncrawler_api.models import Novel, NovelFromSource
 from lncrawler_api.models.source_helpers import truncate
 from lncrawler_api.services.folder_guard import locked_move
 from lncrawler_api.services.record import RECORD_VERSION
@@ -41,7 +43,7 @@ logger = logging.getLogger("lncrawler_api")
 KEPT_ENTRIES = {"meta.json", "cover.jpg", "json", "json.7z", "images"}
 
 
-def _read_meta(meta_path):
+def _read_meta(meta_path: str) -> dict[str, Any] | None:
     """The parsed meta.json object, or None when the file is not a readable JSON object."""
     try:
         with open(meta_path, encoding="utf-8") as handle:
@@ -51,7 +53,7 @@ def _read_meta(meta_path):
     return data if isinstance(data, dict) else None
 
 
-def _has_chapters(source_folder):
+def _has_chapters(source_folder: str) -> bool:
     """Whether the folder holds chapters: a json/ dir with a *.json file, or a non-empty json.7z.
 
     The body files are not necessarily named after a chapter's position: a v3 crawl names them
@@ -66,7 +68,7 @@ def _has_chapters(source_folder):
     return archive.is_file() and archive.stat().st_size > 0
 
 
-def _resolve_novel_dir(library_root, folder_name):
+def _resolve_novel_dir(library_root: str, folder_name: str) -> tuple[Novel | None, str]:
     """``(novel, novel_dir)``: the novel the folder name already maps to (None if none) and the folder it uses."""
     novel = NovelFromSource.resolve_existing_novel(folder_name)
     relative = (
@@ -75,7 +77,9 @@ def _resolve_novel_dir(library_root, folder_name):
     return novel, os.path.join(library_root, relative)
 
 
-def _check_source(source_folder, library_root):
+def _check_source(
+    source_folder: str, library_root: str
+) -> tuple[str | None, str | None, str | None]:
     """Return ``(title, target, skip_reason)``; ``skip_reason`` is None when the folder may be imported."""
     meta = _read_meta(os.path.join(source_folder, "meta.json"))
     if meta is None:
@@ -93,7 +97,8 @@ def _check_source(source_folder, library_root):
                 "— re-crawl the source so it writes a v3 record"
             ),
         )
-    novel_meta = meta.get("novel") if isinstance(meta.get("novel"), dict) else {}
+    raw_novel = meta.get("novel")
+    novel_meta: dict[str, Any] = raw_novel if isinstance(raw_novel, dict) else {}
     title, url = novel_meta.get("title"), novel_meta.get("url")
     if not title or not url:
         return None, None, "meta.json has no novel title or url"
@@ -108,7 +113,7 @@ def _check_source(source_folder, library_root):
     site = lncrawler_paths.site_name_from_folder(source_name)
     if (
         novel is not None
-        and novel.sources.filter(external_source__source_name=site).exists()
+        and novel.sources.filter(external_source__source_name=site).exists()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
     ):
         return title, target, f"novel already has a source from {site}"
     if os.path.lexists(target):
@@ -116,17 +121,17 @@ def _check_source(source_folder, library_root):
     return title, target, None
 
 
-def _junk(source_folder):
+def _junk(source_folder: str) -> list[str]:
     """The top-level entries of a source folder that the import does not keep."""
     return sorted(
         name for name in os.listdir(source_folder) if name not in KEPT_ENTRIES
     )
 
 
-def _ignore_junk(source_folder):
+def _ignore_junk(source_folder: str) -> Callable[[str, list[str]], list[str]]:
     """A copytree ``ignore`` that skips the top-level entries the import does not keep."""
 
-    def ignore(directory, names):
+    def ignore(directory: str, names: list[str]) -> list[str]:
         if directory != source_folder:
             return []
         return [name for name in names if name not in KEPT_ENTRIES]
@@ -134,7 +139,7 @@ def _ignore_junk(source_folder):
     return ignore
 
 
-def _clean(source_folder) -> None:
+def _clean(source_folder: str) -> None:
     for name in _junk(source_folder):
         path = os.path.join(source_folder, name)
         if os.path.isdir(path) and not os.path.islink(path):
@@ -143,13 +148,13 @@ def _clean(source_folder) -> None:
             os.remove(path)
 
 
-def _undo(source_folder, action, folder):
+def _undo(source_folder: str, action: str, folder: str | None) -> str | None:
     """Undo the import of ``folder`` (the staging or the renamed folder), logging errors.
 
     A copy is dropped. A move goes back to ``source_folder``, unless something is there already.
     Returns the path the folder is left at when it could not be put back, else None.
     """
-    if not os.path.lexists(folder):
+    if folder is None or not os.path.lexists(folder):
         return None
     try:
         if action == "copy":
@@ -172,7 +177,9 @@ def _undo(source_folder, action, folder):
     return None
 
 
-def _import_source(source_folder, library_root, title, action):
+def _import_source(
+    source_folder: str, library_root: str, title: str, action: str
+) -> NovelFromSource:
     """Copy or move a source folder into the library and import it; undo the work on failure.
 
     The folder is staged at the library root, then renamed into its novel folder under the
@@ -186,7 +193,9 @@ def _import_source(source_folder, library_root, title, action):
     source_name = os.path.basename(source_folder)
     staging = os.path.join(library_root, f".importing-{uuid.uuid4().hex}")
     novel, _ = _resolve_novel_dir(library_root, folder_name)
-    renamed, made_dir, novel_dir, target = False, False, None, None
+    renamed, made_dir = False, False
+    novel_dir: str | None = None
+    target: str | None = None
     try:
         if action == "copy":
             shutil.copytree(source_folder, staging, ignore=_ignore_junk(source_folder))
@@ -203,12 +212,13 @@ def _import_source(source_folder, library_root, title, action):
             os.rename(staging, target)
             renamed = True
         with transaction.atomic():
-            novel_from_source = NovelFromSource.from_meta_json(
-                os.path.join(target, "meta.json")
+            novel_from_source = cast(
+                NovelFromSource,
+                NovelFromSource.from_meta_json(os.path.join(target, "meta.json")),
             )
     except BaseException as exc:
         left = _undo(source_folder, action, target if renamed else staging)
-        if made_dir:
+        if made_dir and novel_dir is not None:
             lncrawler_paths.remove_empty_directory(novel_dir)
         if left:
             exc.add_note(f"folder left at {left}")
@@ -223,7 +233,7 @@ class Command(BaseCommand):
         "Import novels from the import folder specified in settings.IMPORT_FOLDER_PATH"
     )
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--action",
             choices=["copy", "move"],
@@ -241,7 +251,7 @@ class Command(BaseCommand):
             help="Report what would be imported and deleted; change nothing",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         import_folder = options.get("path") or settings.IMPORT_FOLDER_PATH
         if not import_folder:
             raise CommandError(
@@ -282,8 +292,9 @@ class Command(BaseCommand):
                         f"  {label}: {', '.join(_junk(source_folder)) or 'nothing'}"
                     )
                 else:
+                    # _check_source returns a reason whenever it returns no title.
                     novel_from_source = _import_source(
-                        source_folder, library_root, title, action
+                        source_folder, library_root, cast(str, title), action
                     )
                     imported += 1
                     self.stdout.write(
