@@ -15,7 +15,7 @@ from django.db.models import (
     Sum,
 )
 from rest_framework import serializers
-from rest_framework.utils.serializer_helpers import ReturnDict, ReturnList
+from rest_framework.utils.serializer_helpers import ReturnDict
 
 from auth_app.models import PRIVACY_CHOICES, PRIVACY_SECTIONS, CustomUser
 from auth_app.serializers import SOCIAL_LINK_KEYS, absolute_media_url
@@ -190,7 +190,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             )
         return codes
 
-    def get_pinned_novels(self, obj: CustomUser) -> ReturnList:
+    def get_pinned_novels(self, obj: CustomUser) -> Any:
         from ..utils.query_helpers import exclude_adult
         from .novels_serializers import NovelSerializer
 
@@ -380,7 +380,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             for history in histories
         ]
 
-    def _recent_novel(self, novel: Novel) -> ReturnDict:
+    def _recent_novel(self, novel: Novel) -> ReturnDict[str, Any]:
         from .novels_serializers import NovelSerializer
 
         return NovelSerializer(novel, context=self.context).data
@@ -409,14 +409,16 @@ def reader_settings_slot_data(slot: ReaderSettingsSlot) -> dict[str, Any]:
     }
 
 
-class ReaderSettingsWriteSerializer(serializers.Serializer):
+class ReaderSettingsWriteSerializer(serializers.Serializer[Any]):
     """
     A save of one device type's reader settings. `base_revision` is the revision the client
     started from, or null when it has never seen a copy. The keys inside `data` are not checked:
     the client cleans them on load.
     """
 
-    data = serializers.JSONField()
+    data: Any = (
+        serializers.JSONField()
+    )  # DRF declared field named data shadows the BaseSerializer.data property
     schema_version = serializers.IntegerField(min_value=1)
     base_revision = serializers.IntegerField(min_value=1, allow_null=True)
 

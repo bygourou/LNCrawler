@@ -159,7 +159,7 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]
             target, "viewer_histories", None
         )  # Novel branch: prefetched by the profile view
         if histories and histories[0].source.title:
-            return histories[0].source.title
+            return cast(str, histories[0].source.title)
         return str(target)
 
     def get_target_slug(self, obj: Comment) -> str | None:

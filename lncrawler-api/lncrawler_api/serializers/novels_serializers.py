@@ -3,7 +3,6 @@ from typing import Any, ClassVar, cast
 from django.core.cache import cache
 from django.db.models import Prefetch, Q
 from rest_framework import serializers
-from rest_framework.utils.serializer_helpers import ReturnList
 
 from ..models import Novel, NovelBookmark, NovelFromSource, ReadingHistory
 from ..utils import get_client_ip
@@ -25,6 +24,9 @@ class NovelAggregatesMixin(ProfileFieldsMixin):
     read from the ``card_*`` annotations that ``novel_queryset`` puts on every
     queryset a novel payload is built from, so a novel rendered without them
     fails loudly instead of paying a query per row."""
+
+    _context_sources_cache: dict[Any, list[NovelFromSource]]
+    _history_cache: dict[Any, ReadingHistory | None]
 
     @property
     def source_profile(self) -> str:
@@ -268,7 +270,7 @@ class NovelSerializer(
     def get_is_adult(self, obj: Novel) -> bool:
         return obj.is_adult
 
-    def get_sources(self, obj: Novel) -> ReturnList:
+    def get_sources(self, obj: Novel) -> Any:
         return NovelSourceSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
             obj.sources.all(),  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
             many=True,
@@ -370,7 +372,7 @@ class NovelSerializer(
                 similar_novels.append({"to_novel": novel, "similarity": 0.0})
 
         # Serialize the novels
-        result = []
+        result: list[dict[str, Any]] = []
         for item in similar_novels:
             if hasattr(item, "to_novel"):
                 # Regular NovelSimilarity object
@@ -387,7 +389,7 @@ class NovelSerializer(
 
         return result
 
-    def get_reading_lists(self, obj: Novel) -> ReturnList:
+    def get_reading_lists(self, obj: Novel) -> Any:
         from .reading_lists_serializers import ReadingListSerializer
 
         # Only expose public lists, plus private ones the caller owns or helps on.

@@ -1,8 +1,8 @@
-from typing import ClassVar, cast
+from typing import Any, ClassVar, cast
 
 from django.contrib.auth.models import AbstractUser, AnonymousUser
 from rest_framework import serializers
-from rest_framework.utils.serializer_helpers import ReturnDict, ReturnList
+from rest_framework.utils.serializer_helpers import ReturnDict
 
 from ..models.users_models import ReadingList, ReadingListCollaborator, ReadingListItem
 from .mixins import ProfileFieldsMixin
@@ -131,7 +131,7 @@ class ReadingListSerializer(
     def get_items_count(self, obj: ReadingList) -> int:
         return len(self._visible_items(obj))
 
-    def get_first_item(self, obj: ReadingList) -> ReturnDict | None:
+    def get_first_item(self, obj: ReadingList) -> ReturnDict[str, Any] | None:
         items = self._visible_items(obj)
         if not items:
             return None
@@ -142,7 +142,7 @@ class ReadingListSerializer(
             str(item.novel_id) for item in self._visible_items(obj) if item.novel_id
         ]
 
-    def get_items(self, obj: ReadingList) -> ReturnList:
+    def get_items(self, obj: ReadingList) -> Any:
         return ReadingListItemSerializer(  # ty: ignore[invalid-explicit-return] -- ty infers many=True .data as ReturnDict; DRF stubs (mypy) see ReturnList
             self._visible_items(obj), many=True, context=self.context
         ).data

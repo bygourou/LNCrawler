@@ -26,14 +26,18 @@ class NovelSourceSerializer(
     read; ``detail`` is everything the current source's page needs.
     """
 
-    authors = serializers.SlugRelatedField(many=True, read_only=True, slug_field="name")
+    authors: ClassVar[Any] = serializers.SlugRelatedField(
+        many=True, read_only=True, slug_field="name"
+    )
     genres = serializers.SerializerMethodField()
-    editors = serializers.SlugRelatedField(many=True, read_only=True, slug_field="name")
-    translators = serializers.SlugRelatedField(
+    editors: ClassVar[Any] = serializers.SlugRelatedField(
+        many=True, read_only=True, slug_field="name"
+    )
+    translators: ClassVar[Any] = serializers.SlugRelatedField(
         many=True, read_only=True, slug_field="name"
     )
     tags = serializers.SerializerMethodField()
-    alternative_titles = serializers.SlugRelatedField(
+    alternative_titles: ClassVar[Any] = serializers.SlugRelatedField(
         many=True, read_only=True, slug_field="name"
     )
     user_vote = serializers.SerializerMethodField()
@@ -268,7 +272,7 @@ class NovelSourceSerializer(
             return None
         return self._chapter_card(obj.first_available_chapter, obj)
 
-    def get_reading_history(self, obj: NovelFromSource) -> ReturnDict | None:
+    def get_reading_history(self, obj: NovelFromSource) -> ReturnDict[str, Any] | None:
         """Return the current user's reading position in this novel, whichever of its sources it was read from"""
         # Card views use the novel-level reading_source instead.
         if self.profile != "detail":
@@ -310,7 +314,7 @@ class NovelSourceSerializer(
         ]
 
 
-class GalleryImageSerializer(serializers.Serializer):
+class GalleryImageSerializer(serializers.Serializer[Any]):
     """
     Serializes image information for the gallery
     """

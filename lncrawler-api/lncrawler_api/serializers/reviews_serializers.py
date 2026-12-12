@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
@@ -73,7 +73,7 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Review]):
             return canonical.title
         return None
 
-    def get_current_user_reaction(self, obj: Review) -> ReturnDict | None:
+    def get_current_user_reaction(self, obj: Review) -> ReturnDict[str, Any] | None:
         """Get the current user's reaction to this review, if any"""
         request = self.context.get("request")
         if not request:

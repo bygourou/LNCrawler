@@ -7,9 +7,11 @@ This module imports nothing from the app: the model modules use it, and
 from collections.abc import Iterable
 from typing import Any, ClassVar, Protocol
 
+from django.db.models import Manager
+
 
 class _LockableModel(Protocol):
-    objects: ClassVar[Any]
+    objects: ClassVar[Manager[Any]]
 
 
 def lock_pks(
