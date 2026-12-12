@@ -94,9 +94,6 @@ class CustomUserAdmin(UserAdmin):
     )
 
 
-# Unregister the default User admin and register our custom one
-
-
 @admin.register(Friendship)
 class FriendshipAdmin(admin.ModelAdmin):
     list_display = ("requester", "addressee", "status", "created_at")
