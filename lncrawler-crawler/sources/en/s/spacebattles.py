@@ -32,7 +32,7 @@ class XenForoMixinSB:
         slug = match.group(1)
         if match.group(2):
             slug += "." + match.group(2)
-        return "%s/threads/%s/" % (self._forum_base(), slug)
+        return "{}/threads/{}/".format(self._forum_base(), slug)
 
     def _max_page(self, soup) -> int:
         pages = []
@@ -47,13 +47,14 @@ class XenForoMixinSB:
         # rejects the plain HTTP client, but tag pages are served openly.
         try:
             soup = self.get_soup(
-                "%s/search/search?keywords=%s" % (self._forum_base(), quote(query))
+                "{}/search/search?keywords={}".format(self._forum_base(), quote(query))
             )
         except Exception:
             try:
                 soup = self.get_soup(
-                    "%s/tags/%s/"
-                    % (self._forum_base(), quote(query).replace("%20", "-"))
+                    "{}/tags/{}/".format(
+                        self._forum_base(), quote(query).replace("%20", "-")
+                    )
                 )
             except Exception:
                 # No tag with that name: the site has no other search to fall back on.
@@ -174,7 +175,7 @@ class XenForoMixinSB:
         page = 1
         seen = set()
         while True:
-            url = "%sthreadmarks" % base
+            url = "{}threadmarks".format(base)
             if page > 1:
                 url += "?page=%d" % page
             try:
@@ -196,7 +197,7 @@ class XenForoMixinSB:
                     {
                         "id": len(self.chapters) + 1,
                         "title": a.get_text(strip=True) or ("Post " + post_id),
-                        "url": "%s/posts/%s/" % (self._forum_base(), post_id),
+                        "url": "{}/posts/{}/".format(self._forum_base(), post_id),
                     }
                 )
             if not found or page >= self._max_page(soup):
@@ -207,7 +208,7 @@ class XenForoMixinSB:
         page = 1
         seen = set()
         while True:
-            url = "%sreader/" % base
+            url = "{}reader/".format(base)
             if page > 1:
                 url += "?page=%d" % page
             try:
@@ -229,7 +230,7 @@ class XenForoMixinSB:
                         "id": len(self.chapters) + 1,
                         "title": (label.get_text(strip=True) if label else "")
                         or ("Post " + post_id),
-                        "url": "%s/posts/%s/" % (self._forum_base(), post_id),
+                        "url": "{}/posts/{}/".format(self._forum_base(), post_id),
                     }
                 )
             if page >= self._max_page(soup):
@@ -260,7 +261,7 @@ class XenForoMixinSB:
                     {
                         "id": len(self.chapters) + 1,
                         "title": "Post " + post_id,
-                        "url": "%s/posts/%s/" % (self._forum_base(), post_id),
+                        "url": "{}/posts/{}/".format(self._forum_base(), post_id),
                     }
                 )
             if page >= self._max_page(soup):
@@ -271,9 +272,11 @@ class XenForoMixinSB:
         post = self._post_re.search(chapter["url"])
         post_id = post.group(1)
         soup = self.get_soup(chapter["url"])
-        node = soup.select_one("article.message[data-content='post-%s']" % post_id)
+        node = soup.select_one(
+            "article.message[data-content='post-{}']".format(post_id)
+        )
         if node is None:
-            node = soup.select_one("#post-%s" % post_id)
+            node = soup.select_one("#post-{}".format(post_id))
         contents = node.select_one(".message-content .bbWrapper") if node else None
         if contents is not None:
             # [EXPAND] blocks keep their text; drop the "Click to expand/shrink" links.

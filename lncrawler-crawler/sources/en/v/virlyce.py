@@ -60,7 +60,7 @@ class Virlyce(Crawler):
             text = p.get_text(" ", strip=True)
             if text.startswith("Synopsis:"):
                 blurb = text[len("Synopsis:") :].strip()
-                self.novel_synopsis = "<p>%s</p>" % escape(blurb)
+                self.novel_synopsis = "<p>{}</p>".format(escape(blurb))
             if text.startswith("Categories:"):
                 self.novel_tags = [
                     tag.strip()

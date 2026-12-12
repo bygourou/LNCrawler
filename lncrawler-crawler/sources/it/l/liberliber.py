@@ -85,11 +85,13 @@ class LiberLiberCrawler(EpubCrawler):
             author_urls = []
             for a in index.select('a[href*="/autori/autori-"]'):
                 href = self.absolute_url(a.get("href") or "").rstrip("/") + "/"
-                if re.match(
-                    r"^https://liberliber\.it/autori/autori-[a-z]/[^/]+/$", href
+                if (
+                    re.match(
+                        r"^https://liberliber\.it/autori/autori-[a-z]/[^/]+/$", href
+                    )
+                    and href not in author_urls
                 ):
-                    if href not in author_urls:
-                        author_urls.append(href)
+                    author_urls.append(href)
             for author_url in author_urls:
                 if len(results) >= offset + limit:
                     break

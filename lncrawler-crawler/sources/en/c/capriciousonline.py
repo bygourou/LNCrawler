@@ -19,15 +19,15 @@ _STATUS = {
     "hiatus": NovelStatus.hiatus,
     "dropped": NovelStatus.cancelled,
 }
-_STATUS_RE = re.compile(r"\s*\((%s)\)\s*" % "|".join(_STATUS), re.IGNORECASE)
+_STATUS_RE = re.compile(r"\s*\(({})\)\s*".format("|".join(_STATUS)), re.IGNORECASE)
 # Label variants seen on the covers, including typos: "Authore", "A uthor".
 _AUTHOR_LABEL = r"(?:auth(?:or|ore)?|a\s?uth(?:or|ore)?)"
 # A removed chapter's body is a short notice; the phrase alone is also prose in some chapters.
 _DMCA_RE = re.compile(r"disabled on .{0,40} as a result of a DMCA takedown notice")
 _DMCA_MAX_LEN = 500
-_AUTHOR_RE = re.compile(r"^%s\s*:\s*(.+)$" % _AUTHOR_LABEL, re.IGNORECASE)
+_AUTHOR_RE = re.compile(r"^{}\s*:\s*(.+)$".format(_AUTHOR_LABEL), re.IGNORECASE)
 _META_RE = re.compile(
-    r"^(%s|artist|translator|illustrator)\s*:" % _AUTHOR_LABEL, re.IGNORECASE
+    r"^({}|artist|translator|illustrator)\s*:".format(_AUTHOR_LABEL), re.IGNORECASE
 )
 
 

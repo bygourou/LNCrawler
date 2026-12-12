@@ -39,9 +39,9 @@ class FingerprintTests(SimpleTestCase):
 
     def test_the_same_body_hashes_the_same_in_another_process(self):
         script = (
-            "import sys; sys.path.insert(0, %r)\n"
+            "import sys; sys.path.insert(0, {!r})\n"
             "from lncrawl.core.fingerprint import fingerprint\n"
-            "print(fingerprint(%r))\n" % (str(CRAWLER_DIR), PLAIN)
+            "print(fingerprint({!r}))\n".format(str(CRAWLER_DIR), PLAIN)
         )
         output = subprocess.run(
             [sys.executable, "-c", script], capture_output=True, text=True, check=True
@@ -70,7 +70,7 @@ class FingerprintTests(SimpleTestCase):
         self.assertEqual(fp.normalize("<p>Hello, world! 123</p>"), "hello world")
 
     def test_the_placeholder_body_has_no_tokens(self):
-        self.assertEqual(fp.normalize("<p><i>%s</i></p>" % fp.FAIL_MESSAGE), "")
+        self.assertEqual(fp.normalize("<p><i>{}</i></p>".format(fp.FAIL_MESSAGE)), "")
         self.assertIsNone(fp.fingerprint(fp.FAIL_MESSAGE * 40))
 
     def test_a_han_body_is_shingled_as_character_three_grams(self):
@@ -237,7 +237,9 @@ class PerturbedPositivesTests(SimpleTestCase):
         self.paragraphs = _templated_chapter(
             1, self.NAMES, self.PLACES, self.VERBS, self.OBJECTS
         )
-        self.base = "\n".join("<p>%s</p>" % paragraph for paragraph in self.paragraphs)
+        self.base = "\n".join(
+            "<p>{}</p>".format(paragraph) for paragraph in self.paragraphs
+        )
         self.base_fp = fp.fingerprint(self.base)
         self.assertIsNotNone(self.base_fp)
 

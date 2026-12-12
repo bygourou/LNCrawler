@@ -490,12 +490,10 @@ def _affordable(provider):
         and minute_requests >= provider.requests_per_minute
     ):
         return False
-    if (
+    return not (
         provider.tokens_per_minute is not None
         and minute_tokens + CALL_TOKENS > provider.tokens_per_minute
-    ):
-        return False
-    return True
+    )
 
 
 def cooldown_until(provider):

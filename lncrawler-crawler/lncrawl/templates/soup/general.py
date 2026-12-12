@@ -39,13 +39,13 @@ class GeneralSoupTemplate(Crawler):
             logger.warning("Failed to parse novel cover | %s", e)
 
         try:
-            authors = set(list(self.parse_authors(soup)))
+            authors = set(self.parse_authors(soup))
             self.novel_author = ", ".join(authors)
         except Exception as e:
             logger.warning("Failed to parse novel authors | %s", e)
 
         try:
-            tags = set(list(self.parse_genres(soup)))
+            tags = set(self.parse_genres(soup))
             self.novel_tags = ", ".join(tags)
         except Exception as e:
             logger.warning("Failed to parse novel tags | %s", e)

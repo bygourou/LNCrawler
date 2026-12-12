@@ -131,10 +131,12 @@ class CookiePastaCrawler(Crawler):
         first = body.find(True)
         if first is not None:
             text = " ".join(first.get_text(" ", strip=True).split())
-            if first.name in ("h2", "h3") or (
-                first.name == "p"
-                and (re.match(r"Chapter \d+:", text) or text == chapter.title)
-            ):
-                if len(text) < 150:
-                    first.decompose()
+            if (
+                first.name in ("h2", "h3")
+                or (
+                    first.name == "p"
+                    and (re.match(r"Chapter \d+:", text) or text == chapter.title)
+                )
+            ) and len(text) < 150:
+                first.decompose()
         return self.cleaner.extract_contents(body)

@@ -73,15 +73,15 @@ class StoriesRealmCrawler(MadaraTLTemplate):
     # -- discovery ----------------------------------------------------- #
 
     def select_search_items(self, query: str) -> Generator[Tag]:
-        params = dict(
-            s=query,
-            post_type="wp-manga",
-            op="",
-            author="",
-            artist="",
-            release="",
-            adult="",
-        )
+        params = {
+            "s": query,
+            "post_type": "wp-manga",
+            "op": "",
+            "author": "",
+            "artist": "",
+            "release": "",
+            "adult": "",
+        }
         soup = self.get_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select(_CARD)
 

@@ -123,7 +123,9 @@ class Chireads(Crawler):
                 title = ""
                 panel_id = segment.get("id")
                 if panel_id:
-                    button = content.select_one('button[aria-controls="%s"]' % panel_id)
+                    button = content.select_one(
+                        'button[aria-controls="{}"]'.format(panel_id)
+                    )
                     span = button.select_one("span") if button else None
                     if span:
                         title = span.get_text(" ", strip=True)

@@ -193,7 +193,7 @@ class DatabaseScheduler:
                     continue
 
                 # Check each registered task
-                for task_name in self.registered_tasks.keys():
+                for task_name in self.registered_tasks:
                     if not self.running:
                         break
 

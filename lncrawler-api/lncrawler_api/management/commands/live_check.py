@@ -528,9 +528,11 @@ def render_summary(day, outcomes, timeout) -> str:
     muted = sum(1 for outcome in outcomes if outcome.muted_by_na)
     lines = [
         f"Live check {day.isoformat()} — verify --live, per-source timeout {timeout}s",
-        f"ran: {len(outcomes)}  passed: {len(by_status[PASSED])}  "
-        f"info-only: {len(by_status[INFO_ONLY])}  gate-failed: {len(by_status[GATE_FAILED])}  "
-        f"could-not-run: {len(by_status[COULD_NOT_RUN])}  muted-by-n/a: {muted}",
+        (
+            f"ran: {len(outcomes)}  passed: {len(by_status[PASSED])}  "
+            f"info-only: {len(by_status[INFO_ONLY])}  gate-failed: {len(by_status[GATE_FAILED])}  "
+            f"could-not-run: {len(by_status[COULD_NOT_RUN])}  muted-by-n/a: {muted}"
+        ),
         "",
     ]
     for status, heading in (

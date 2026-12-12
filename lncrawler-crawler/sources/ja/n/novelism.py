@@ -114,5 +114,7 @@ class NovelismCrawler(Crawler):
         )
         text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
         return "".join(
-            "<p>%s</p>" % line.strip() for line in text.split("\n") if line.strip()
+            "<p>{}</p>".format(line.strip())
+            for line in text.split("\n")
+            if line.strip()
         )

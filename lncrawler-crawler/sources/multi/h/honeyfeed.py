@@ -13,7 +13,7 @@ class HoneyfeedCrawler(Crawler):
 
     def search_novel(self, query: str):
         soup = self.get_soup(
-            "%ssearch/novel_title?k=%s" % (self.home_url, quote_plus(query))
+            "{}search/novel_title?k={}".format(self.home_url, quote_plus(query))
         )
         results = []
         for item in soup.select(".novel-unit-type-h"):

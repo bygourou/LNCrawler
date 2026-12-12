@@ -39,13 +39,13 @@ class GeneralBrowserTemplate(BasicBrowserTemplate, GeneralSoupTemplate):
             logger.warning("Failed to parse novel cover | %s", e)
 
         try:
-            authors = set(list(self.parse_authors_in_browser()))
+            authors = set(self.parse_authors_in_browser())
             self.novel_author = ", ".join(authors)
         except Exception as e:
             logger.warning("Failed to parse novel authors | %s", e)
 
         try:
-            tags = set(list(self.parse_genres_in_browser()))
+            tags = set(self.parse_genres_in_browser())
             self.novel_tags = ", ".join(tags)
         except Exception as e:
             logger.warning("Failed to parse novel tags | %s", e)

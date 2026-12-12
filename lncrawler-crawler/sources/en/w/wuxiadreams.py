@@ -53,7 +53,9 @@ class WuxiaDreamsCrawler(Crawler):
         seen = set()
         page = 1
         while len(results) < offset + limit:
-            soup = self.get_soup("%snovels" % self.home_url, params={"page": page})
+            soup = self.get_soup(
+                "{}novels".format(self.home_url), params={"page": page}
+            )
             items = soup.select('a[href^="/novel/"]')
             if not items:
                 break
@@ -141,7 +143,7 @@ class WuxiaDreamsCrawler(Crawler):
                 self.chapters.append(
                     {
                         "id": len(self.chapters) + 1,
-                        "title": "Chapter %s" % match.group(1),
+                        "title": "Chapter {}".format(match.group(1)),
                         "url": self.absolute_url(a["href"]),
                     }
                 )

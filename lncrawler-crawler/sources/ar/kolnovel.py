@@ -97,12 +97,12 @@ class Kolnovel(MangaStreamTemplate):
     base_url = ["https://kolnovel.com/"]
 
     def select_search_items(self, query: str):
-        params = dict(s=query)
+        params = {"s": query}
         soup = self.get_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select("article.kol-search__item")
 
     def select_search_items_in_browser(self, query: str):
-        params = dict(s=query)
+        params = {"s": query}
         self.visit(f"{self.home_url}?{urlencode(params)}")
         yield from self.browser.soup.select("article.kol-search__item")
 

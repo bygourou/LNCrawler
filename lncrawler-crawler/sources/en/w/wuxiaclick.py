@@ -47,7 +47,7 @@ def _info(novel: dict) -> str:
         parts.append(novel["status"].capitalize())
     parts.append("%s chapters" % (novel.get("chapterCount") or 0))
     if novel.get("latestChapterTitle"):
-        parts.append("Latest: %s" % novel["latestChapterTitle"])
+        parts.append("Latest: {}".format(novel["latestChapterTitle"]))
     return ", ".join(parts)
 
 
@@ -212,7 +212,7 @@ class WuxiaClick(Crawler):
             "paragraphs"
         ) or []
         return "".join(
-            "<p>%s</p>" % escape(p.strip(), quote=False)
+            "<p>{}</p>".format(escape(p.strip(), quote=False))
             for p in paragraphs
             if p and p.strip()
         )

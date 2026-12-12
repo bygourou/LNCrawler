@@ -97,7 +97,7 @@ class Watchdog:
         late = self.expired()
         if not late:
             return
-        message = "%s watchdog: %s stopped ticking; exiting\n" % (
+        message = "{} watchdog: {} stopped ticking; exiting\n".format(
             self.name,
             ", ".join(description for _key, description in late),
         )

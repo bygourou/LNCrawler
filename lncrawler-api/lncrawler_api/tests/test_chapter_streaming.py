@@ -284,10 +284,12 @@ class CorruptArchiveTests(StreamingTestCase):
         child = [
             sys.executable,
             "-c",
-            "import sys, time\n"
-            "sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))\n"
-            "sys.stdout.flush()\n"
-            "time.sleep(30)\n",
+            (
+                "import sys, time\n"
+                "sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))\n"
+                "sys.stdout.flush()\n"
+                "time.sleep(30)\n"
+            ),
             payload.hex(),
         ]
 

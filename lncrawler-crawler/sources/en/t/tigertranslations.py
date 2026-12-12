@@ -91,7 +91,7 @@ class TigerTranslations(Crawler):
             if text.lower().startswith("chapter"):
                 break
             if text:
-                paragraphs.append("<p>%s</p>" % escape(text))
+                paragraphs.append("<p>{}</p>".format(escape(text)))
         return "".join(paragraphs)
 
     def download_chapter_body(self, chapter):

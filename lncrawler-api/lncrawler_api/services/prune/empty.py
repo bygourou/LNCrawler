@@ -22,9 +22,7 @@ class EmptySourcesMixin:
             return True
         if ReadingHistory.objects.filter(source=source).exists():
             return True
-        if SourceVote.objects.filter(source=source).exists():
-            return True
-        return False
+        return bool(SourceVote.objects.filter(source=source).exists())
 
     def _chapter_files_on_disk(self, base) -> bool:
         """Whether the source folder holds chapter files (loose json or archive)."""

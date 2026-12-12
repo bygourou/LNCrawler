@@ -25,7 +25,7 @@ class XenForoMixin:
         slug = match.group(1)
         if match.group(2):
             slug += "." + match.group(2)
-        return "%s/threads/%s/" % (self.home_url.rstrip("/"), slug)
+        return "{}/threads/{}/".format(self.home_url.rstrip("/"), slug)
 
     def _max_page(self, soup) -> int:
         pages = []
@@ -37,7 +37,9 @@ class XenForoMixin:
 
     def search_novel(self, query):
         soup = self.get_soup(
-            "%s/search/search?keywords=%s" % (self.home_url.rstrip("/"), quote(query))
+            "{}/search/search?keywords={}".format(
+                self.home_url.rstrip("/"), quote(query)
+            )
         )
         results = []
         seen = set()
@@ -132,7 +134,7 @@ class XenForoMixin:
         page = 1
         seen = set()
         while True:
-            url = "%sthreadmarks" % base
+            url = "{}threadmarks".format(base)
             if page > 1:
                 url += "?page=%d" % page
             soup = self.get_soup(url)
@@ -151,7 +153,9 @@ class XenForoMixin:
                     {
                         "id": len(self.chapters) + 1,
                         "title": a.get_text(strip=True) or ("Post " + post_id),
-                        "url": "%s/posts/%s/" % (self.home_url.rstrip("/"), post_id),
+                        "url": "{}/posts/{}/".format(
+                            self.home_url.rstrip("/"), post_id
+                        ),
                     }
                 )
             if not found or page >= self._max_page(soup):
@@ -162,7 +166,7 @@ class XenForoMixin:
         page = 1
         seen = set()
         while True:
-            url = "%sreader/" % base
+            url = "{}reader/".format(base)
             if page > 1:
                 url += "?page=%d" % page
             soup = self.get_soup(url)
@@ -180,7 +184,9 @@ class XenForoMixin:
                         "id": len(self.chapters) + 1,
                         "title": (label.get_text(strip=True) if label else "")
                         or ("Post " + post_id),
-                        "url": "%s/posts/%s/" % (self.home_url.rstrip("/"), post_id),
+                        "url": "{}/posts/{}/".format(
+                            self.home_url.rstrip("/"), post_id
+                        ),
                     }
                 )
             if page >= self._max_page(soup):
@@ -191,9 +197,11 @@ class XenForoMixin:
         post = self._post_re.search(chapter["url"])
         post_id = post.group(1)
         soup = self.get_soup(chapter["url"])
-        node = soup.select_one("article.message[data-content='post-%s']" % post_id)
+        node = soup.select_one(
+            "article.message[data-content='post-{}']".format(post_id)
+        )
         if node is None:
-            node = soup.select_one("#post-%s" % post_id)
+            node = soup.select_one("#post-{}".format(post_id))
         contents = node.select_one(".message-content .bbWrapper") if node else None
         if contents is not None:
             # [EXPAND] blocks keep their text; drop the "Click to expand/shrink" links.

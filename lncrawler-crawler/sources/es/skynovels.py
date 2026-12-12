@@ -30,8 +30,9 @@ class SkyNovelsCrawler(Crawler):
             SearchResult(
                 title=item["nvl_title"].strip(),
                 url=self.absolute_url(f"/novelas/{item['id']}/{item['nvl_name']}"),
-                info="Author: %s | Chapters: %s"
-                % (item.get("nvl_writer") or "", item.get("nvl_chapters") or ""),
+                info="Author: {} | Chapters: {}".format(
+                    item.get("nvl_writer") or "", item.get("nvl_chapters") or ""
+                ),
                 cover=(
                     f"{API_URL}/get-image/{item['image']}/novels/true"
                     if item.get("image")

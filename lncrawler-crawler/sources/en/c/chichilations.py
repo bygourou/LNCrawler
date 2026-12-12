@@ -24,7 +24,7 @@ _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 # Site-level: category names and slugs that hold no novel.
 _NON_NOVEL = re.compile(r"poem|notice|announcement|quick-links", re.IGNORECASE)
 _NOT_PAGE = {"category", "tag", "page", "feed"}
-_POST_LINK = re.compile(r'href="https?://%s/([^"?#]+)' % re.escape(_SITE))
+_POST_LINK = re.compile(r'href="https?://{}/([^"?#]+)'.format(re.escape(_SITE)))
 _EXCERPT_END = re.compile(r"\[…\]\s*$")
 # Site-level boilerplate paragraphs: stolen-copy notice, support and buy links, the nav bar.
 _BOILERPLATE = re.compile(
@@ -45,8 +45,9 @@ _LABELS = {
     "Wordcount",
 }
 _LABEL_LINE = re.compile(
-    r"^(%s):\s*(.+)$"
-    % "|".join(re.escape(x) for x in sorted(_LABELS, key=len, reverse=True))
+    r"^({}):\s*(.+)$".format(
+        "|".join(re.escape(x) for x in sorted(_LABELS, key=len, reverse=True))
+    )
 )
 _TOC = re.compile(r"^table of contents:?$", re.IGNORECASE)
 

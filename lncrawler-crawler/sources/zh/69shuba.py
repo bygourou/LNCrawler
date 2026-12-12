@@ -44,7 +44,7 @@ class sixnineshu(Crawler):
                 SearchResult(
                     title=title,
                     url=self.absolute_url(href),
-                    info="Latest: %s" % title,
+                    info="Latest: {}".format(title),
                 )
             )
             if len(results) >= 10:

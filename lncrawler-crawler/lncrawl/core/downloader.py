@@ -1311,11 +1311,11 @@ def fetch_chapter_images(app) -> None:
     assert app.crawler is not None
 
     image_folder = Path(app.output_path) / "images"
-    images_to_download = set(
+    images_to_download = {
         (filename, url)
         for chapter in app.chapters
         for filename, url in chapter.get("images", {}).items()
-    )
+    }
     if images_to_download:
         _make_subfolder(image_folder)
     app.progress = 0

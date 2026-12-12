@@ -36,7 +36,7 @@ class LightNovelHeaven(Crawler):
                 {
                     "title": a.text.strip(),
                     "url": self.absolute_url(a["href"]),
-                    "info": "%s | Rating: %s" % (latest, votes),
+                    "info": "{} | Rating: {}".format(latest, votes),
                     "cover": self.image_url(tab.select_one("img")),
                 }
             )

@@ -94,7 +94,7 @@ class AozoraCrawler(Crawler):
                     "card": (row.get("図書カードURL") or "").strip(),
                     "authors": [],
                 }
-            name = "{0} {1}".format(
+            name = "{} {}".format(
                 (row.get("姓") or "").strip(), (row.get("名") or "").strip()
             ).strip()
             if name and name not in entry["authors"]:

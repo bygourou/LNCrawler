@@ -98,7 +98,7 @@ def _chapter_count(path: Path) -> int:
     return len(chapters) if isinstance(chapters, list) else 0
 
 
-def build_crawler_class(source: str, name: str = None):
+def build_crawler_class(source: str, name: str | None = None):
     """The `Crawler` subclass a live run drives: a source file, a key or a URL."""
     path = Path(str(source)).expanduser()
     if path.is_file() and path.suffix == ".py":
@@ -137,7 +137,7 @@ def _load_class_from_file(path, name=None):
     return classes[0]
 
 
-def _class_from_file(path: Path, name: str = None):
+def _class_from_file(path: Path, name: str | None = None):
     """The first (or the named) `Crawler` subclass a source file defines.
 
     See `_load_class_from_file`: the file is imported as its own module and the
@@ -180,7 +180,7 @@ def _class_from_registry(source: str):
     return None
 
 
-def _instantiate(cls, url: str = None):
+def _instantiate(cls, url: str | None = None):
     """A crawler ready to fetch, with `novel_url` set when it is already known.
 
     Uses `lncrawl.core.sources.prepare_crawler` (the downloader's own instantiation:
@@ -248,10 +248,10 @@ class LiveCrawl:
 def run_live(
     source: str,
     *,
-    url: str = None,
-    query: str = None,
-    name: str = None,
-    job_deadline: int = None,
+    url: str | None = None,
+    query: str | None = None,
+    name: str | None = None,
+    job_deadline: int | None = None,
 ) -> LiveCrawl:
     """One novel of one source, read live: the record plus the samples asked for.
 

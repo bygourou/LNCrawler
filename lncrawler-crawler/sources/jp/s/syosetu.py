@@ -33,7 +33,7 @@ class SyosetuCrawler(Crawler):
                 {
                     "title": a.text.strip(),
                     "url": self.absolute_url(a["href"]),
-                    "info": "%s | %s" % (latest, votes),
+                    "info": "{} | {}".format(latest, votes),
                 }
             )
         return results

@@ -234,9 +234,8 @@ class OrchidTalesTranslationsCrawler(
                         t
                         and not t.lower().startswith(("by ", "custom"))
                         and " by " not in t.lower()
-                    ):
-                        if t.lower() != author.lower():
-                            tags.append(t)
+                    ) and t.lower() != author.lower():
+                        tags.append(t)
         if author:
             self.novel_author = author
         if synopsis:

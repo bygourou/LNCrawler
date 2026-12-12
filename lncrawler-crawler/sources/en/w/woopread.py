@@ -82,10 +82,7 @@ class WoopReadCrawler(Crawler):
             span = row.find("span")
             if not isinstance(span, Tag):
                 continue
-            if (
-                not span.get_text(strip=True).rstrip(":").strip().lower()
-                == label.lower()
-            ):
+            if span.get_text(strip=True).rstrip(":").strip().lower() != label.lower():
                 continue
             for node in row.find_all(["a", "span"]):
                 if node is span:

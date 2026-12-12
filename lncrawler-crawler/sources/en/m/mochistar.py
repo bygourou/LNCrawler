@@ -141,13 +141,13 @@ class MochistarCrawler(WPWebnovelTemplate):
                 break
             for e in data:
                 index.setdefault(e["novel_id"], []).append(
-                    dict(
-                        id=e["id"],
-                        link=e["link"],
-                        num=e.get("chapter_number") or 0,
-                        title=(e.get("title") or {}).get("rendered", ""),
-                        protected=bool((e.get("content") or {}).get("protected")),
-                    )
+                    {
+                        "id": e["id"],
+                        "link": e["link"],
+                        "num": e.get("chapter_number") or 0,
+                        "title": (e.get("title") or {}).get("rendered", ""),
+                        "protected": bool((e.get("content") or {}).get("protected")),
+                    }
                 )
             page += 1
         for recs in index.values():

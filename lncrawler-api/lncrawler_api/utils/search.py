@@ -55,9 +55,11 @@ def matching_novel_ids(nq, query):
     operators = (("LIKE %s", _like(nq)), ("%% %s", nq), ("%%> %s", nq))
     title_selects = (
         f"SELECT novel_id FROM {source_table} WHERE search_title",
-        f"SELECT s.novel_id FROM {alt_table} a"
-        f" JOIN {link_table} m ON m.alternativetitle_id = a.id"
-        f" JOIN {source_table} s ON s.id = m.novelfromsource_id WHERE a.search_name",
+        (
+            f"SELECT s.novel_id FROM {alt_table} a"
+            f" JOIN {link_table} m ON m.alternativetitle_id = a.id"
+            f" JOIN {source_table} s ON s.id = m.novelfromsource_id WHERE a.search_name"
+        ),
     )
     title_branches = [
         (f"{select} {op}", value) for select in title_selects for op, value in operators

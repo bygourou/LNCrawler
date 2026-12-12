@@ -84,7 +84,7 @@ def parse_date(value):
         return None
     if _ISO_RE.match(text):
         try:
-            return datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+            return datetime.fromisoformat(text).date()
         except ValueError:
             return None
     match = _CJK_RE.match(text)
@@ -114,7 +114,7 @@ def parse_datetime(value):
         return None
     if _ISO_RE.match(text):
         try:
-            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(text)
         except ValueError:
             return None
         return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)

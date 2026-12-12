@@ -193,7 +193,7 @@ def _decrypt_content(encoded: str) -> str:
 
 def _as_html(text: str) -> str:
     parts = [line.strip() for line in re.split(r"[\r\n]+", text or "")]
-    return "".join("<p>%s</p>" % p for p in parts if p)
+    return "".join("<p>{}</p>".format(p) for p in parts if p)
 
 
 def _sign(params: dict) -> dict:

@@ -17,7 +17,7 @@ decrypt_table = dict(zip(clear, crypt))
 
 
 def decrypt_string(crypted_string):
-    return "".join(map(lambda c: decrypt_table.get(c, c), list(crypted_string)))
+    return "".join((decrypt_table.get(c, c) for c in list(crypted_string)))
 
 
 class SecondLifeTransCrawler(Crawler):

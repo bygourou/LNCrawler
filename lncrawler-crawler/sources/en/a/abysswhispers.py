@@ -35,7 +35,7 @@ class AbyssWhispersCrawler(MangaStreamTLTemplate):
     browse_path = "novels/"
 
     def _search_url(self, query: str) -> str:
-        return f"{self.home_url}novels/?{urlencode(dict(s=query))}"
+        return f"{self.home_url}novels/?{urlencode({'s': query})}"
 
     def parse_summary(self, soup: BeautifulSoup) -> str:
         html = super().parse_summary(soup)

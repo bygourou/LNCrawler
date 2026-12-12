@@ -347,7 +347,7 @@ class WarmWorker:
                         self.jobs,
                         reason,
                         self.rss_mb(),
-                        None if threshold is None else "%.0f" % threshold,
+                        None if threshold is None else "{:.0f}".format(threshold),
                     )
                     return reason, self.jobs
                 conn = self._ensure_conn()

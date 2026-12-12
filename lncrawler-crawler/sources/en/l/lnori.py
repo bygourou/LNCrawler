@@ -77,13 +77,13 @@ class LnoriCrawler(Crawler):
             fragment = (part.get("url") or "").lstrip("#")
             if not fragment:
                 continue
-            section = soup.select_one('section.chapter[id="%s"]' % fragment)
+            section = soup.select_one('section.chapter[id="{}"]'.format(fragment))
             if section is None or len(section.get_text(strip=True)) < 200:
                 continue
             chapter = {
                 "id": len(self.chapters) + 1,
                 "title": (part.get("name") or "").strip(),
-                "url": "%s#%s" % (book_url, fragment),
+                "url": "{}#{}".format(book_url, fragment),
             }
             if volume is not None:
                 chapter["volume"] = volume
@@ -136,7 +136,9 @@ class LnoriCrawler(Crawler):
             soup = self.get_soup(base)
             self._book_cache[base] = soup
         section = (
-            soup.select_one('section.chapter[id="%s"]' % fragment) if fragment else None
+            soup.select_one('section.chapter[id="{}"]'.format(fragment))
+            if fragment
+            else None
         )
         if section is None:
             section = soup.select_one("section.body-rw")

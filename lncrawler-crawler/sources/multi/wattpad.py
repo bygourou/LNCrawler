@@ -82,7 +82,9 @@ class WattpadCrawler(Crawler):
         if email.lower() != data["username"].lower():
             raise Exception("Failed to login")
         print(
-            "Logged in as %s[%s]<%s>" % (data["name"], data["username"], data["email"])
+            "Logged in as {}[{}]<{}>".format(
+                data["name"], data["username"], data["email"]
+            )
         )
 
     def read_novel_info(self):

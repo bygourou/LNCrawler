@@ -27,7 +27,7 @@ class NovelHiCrawler(Crawler):
             SearchResult(
                 title=item["bookName"],
                 url=self.absolute_url(f"/book/{item['id']}.html"),
-                info="Latest: %s" % item.get("lastIndexName", ""),
+                info="Latest: {}".format(item.get("lastIndexName", "")),
                 cover=self.absolute_url(item.get("picUrl")),
             )
             for item in (data.get("data") or {}).get("list", [])
@@ -151,4 +151,4 @@ class NovelHiCrawler(Crawler):
         paragraphs = body.select("sent")
         if not paragraphs:
             return self.cleaner.extract_contents(body)
-        return "".join("<p>%s</p>" % p.get_text(strip=True) for p in paragraphs)
+        return "".join("<p>{}</p>".format(p.get_text(strip=True)) for p in paragraphs)

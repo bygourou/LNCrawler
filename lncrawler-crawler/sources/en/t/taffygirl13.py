@@ -29,7 +29,7 @@ _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 # one of the home page's series pages, so a category without a series page of its own is left out.
 _NON_NOVEL = re.compile(r"^(quick-links|teasers|announcements?)$", re.IGNORECASE)
 _NOT_SERIES = {"category", "tag", "page", "author", "wp-content", "feed"}
-_POST_LINK = re.compile(r'href="https?://%s/([^"?#]+)' % re.escape(_SITE))
+_POST_LINK = re.compile(r'href="https?://{}/([^"?#]+)'.format(re.escape(_SITE)))
 _CHAPTER_RE = re.compile(r"/20\d\d/\d\d/\d\d/")
 # A volume label is "Volume N" (ending the line or followed by a separator), "VN:" or "V N -".
 # "V2 is out now" in a synopsis is not a label.

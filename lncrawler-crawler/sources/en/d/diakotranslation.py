@@ -103,7 +103,7 @@ def _slot(title: str):
     )
     if not m or re.search(r"\b(?:epilogue|afterword)\b", title, re.IGNORECASE):
         return None
-    return float(m.group(1)), tuple(sorted(set(_norm(q) for q in _QUAL.findall(title))))
+    return float(m.group(1)), tuple(sorted({_norm(q) for q in _QUAL.findall(title)}))
 
 
 def _part(title: str) -> int:

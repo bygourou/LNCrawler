@@ -24,20 +24,21 @@ class WanderingInnCrawler(Crawler):
     def _ensure_category(self):
         if self._writing_category is None:
             cats = self.get_json(
-                "%swp-json/wp/v2/categories?slug=writing&_fields=id,name"
-                % self.home_url
+                "{}wp-json/wp/v2/categories?slug=writing&_fields=id,name".format(
+                    self.home_url
+                )
             )
             self._writing_category = cats[0]["id"] if cats else 349
 
     def _chapters_url(self, params: str = "") -> str:
         self._ensure_category()
-        base = "%swp-json/wp/v2/posts" % self.home_url
-        return "%s?categories=%s&%s" % (base, self._writing_category, params)
+        base = "{}wp-json/wp/v2/posts".format(self.home_url)
+        return "{}?categories={}&{}".format(base, self._writing_category, params)
 
     def search_novel(self, query) -> list[SearchResult]:
         posts = self.get_json(
             self._chapters_url(
-                "search=%s&per_page=10&_fields=id,title,link" % quote(query)
+                "search={}&per_page=10&_fields=id,title,link".format(quote(query))
             )
         )
         return [
@@ -68,8 +69,8 @@ class WanderingInnCrawler(Crawler):
         # The site tags its story posts; drop one-off noise tags.
         try:
             tags = self.get_json(
-                "%swp-json/wp/v2/tags?per_page=100&orderby=count&order=desc"
-                "&_fields=name,count" % self.home_url
+                "{}wp-json/wp/v2/tags?per_page=100&orderby=count&order=desc"
+                "&_fields=name,count".format(self.home_url)
             )
             self.novel_tags = [
                 tag["name"]
@@ -104,8 +105,9 @@ class WanderingInnCrawler(Crawler):
 
     def download_chapter_body(self, chapter):
         post = self.get_json(
-            "%swp-json/wp/v2/posts/%s?_fields=content"
-            % (self.home_url, chapter["wp_id"])
+            "{}wp-json/wp/v2/posts/{}?_fields=content".format(
+                self.home_url, chapter["wp_id"]
+            )
         )
         from bs4 import BeautifulSoup
 

@@ -91,7 +91,7 @@ class LeafStudioCrawler(Crawler):
         )
         for item in soup.select("a.free_chap").__reversed__():
             self.chapters.append(
-                dict(id=len(self.chapters) + 1, title=item.text, url=item["href"])
+                {"id": len(self.chapters) + 1, "title": item.text, "url": item["href"]}
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

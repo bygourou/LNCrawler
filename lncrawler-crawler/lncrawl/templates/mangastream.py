@@ -118,7 +118,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
     # -- search ---------------------------------------------------------- #
 
     def _search_url(self, query: str) -> str:
-        return f"{self.home_url}?{urlencode(dict(s=query))}"
+        return f"{self.home_url}?{urlencode({'s': query})}"
 
     @staticmethod
     def _cards(soup: BeautifulSoup):
@@ -130,7 +130,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             # plain default (.listupd > article).
             yield from self._cards(self.get_soup(self._search_url(query)))
             return
-        params = dict(s=query)
+        params = {"s": query}
         soup = self.get_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select(".listupd > article")
 
@@ -139,7 +139,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             self.visit(self._search_url(query))
             yield from self._cards(self.browser.soup)
             return
-        params = dict(s=query)
+        params = {"s": query}
         self.visit(f"{self.home_url}?{urlencode(params)}")
         yield from self.browser.soup.select(".listupd > article")
 

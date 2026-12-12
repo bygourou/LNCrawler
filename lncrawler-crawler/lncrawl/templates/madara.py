@@ -71,15 +71,15 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
             self.init_executor(ratelimit=1)
 
     def select_search_items(self, query: str):
-        params = dict(
-            s=query,
-            post_type="wp-manga",
-            op="",
-            author="",
-            artist="",
-            release="",
-            adult="",
-        )
+        params = {
+            "s": query,
+            "post_type": "wp-manga",
+            "op": "",
+            "author": "",
+            "artist": "",
+            "release": "",
+            "adult": "",
+        }
         soup = self.get_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select(".c-tabs-item__content")
 
@@ -99,7 +99,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         return SearchResult(
             title=a.text.strip(),
             url=self.absolute_url(a["href"]),
-            info="%s | Rating: %s" % (latest, votes),
+            info="{} | Rating: {}".format(latest, votes),
             cover=self.image_url(tag.select_one(".tab-thumb img")),
         )
 

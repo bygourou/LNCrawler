@@ -197,8 +197,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
         volume_ids = sorted({c.volume for c in chapters if c.volume})
         for vol_id in volume_ids:
             yield Volume(id=vol_id, title=titles.get(vol_id) or f"Том {vol_id}")
-        for chapter in chapters:
-            yield chapter
+        yield from chapters
 
     # -- chapter body -------------------------------------------------- #
 

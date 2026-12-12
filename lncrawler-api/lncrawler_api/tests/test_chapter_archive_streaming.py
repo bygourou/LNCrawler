@@ -255,11 +255,13 @@ class ArchiveIntegrityTests(ColdSourceCase):
         child = [
             sys.executable,
             "-c",
-            "import sys\n"
-            "sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))\n"
-            "sys.stdout.buffer.flush()\n"
-            "sys.stderr.write('ERROR: Data Error in json/00001.json\\n')\n"
-            "sys.stderr.flush()\n",
+            (
+                "import sys\n"
+                "sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))\n"
+                "sys.stdout.buffer.flush()\n"
+                "sys.stderr.write('ERROR: Data Error in json/00001.json\\n')\n"
+                "sys.stderr.flush()\n"
+            ),
             stream.hex(),
         ]
 

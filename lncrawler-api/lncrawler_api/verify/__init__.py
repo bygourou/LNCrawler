@@ -165,8 +165,10 @@ class Scorecard:
         """The scorecard as people read it: one line per check, then the verdict."""
         counts = self.counts()
         lines = [
-            f"{self.source} — {self.mode}, {self.chapters} chapters, "
-            f"{self.bodies_read} bodies, language {self.language or 'unknown'}",
+            (
+                f"{self.source} — {self.mode}, {self.chapters} chapters, "
+                f"{self.bodies_read} bodies, language {self.language or 'unknown'}"
+            ),
         ]
         for check in self.checks:
             lines.append(f"{check.verdict.upper():<5} {check.name:<17} {check.detail}")
@@ -211,10 +213,10 @@ def verify_offline(source: str) -> Scorecard:
 def verify_live(
     source: str,
     *,
-    url: str = None,
-    query: str = None,
-    name: str = None,
-    job_deadline: int = None,
+    url: str | None = None,
+    query: str | None = None,
+    name: str | None = None,
+    job_deadline: int | None = None,
 ) -> Scorecard:
     """The scorecard of one live crawl: the same checks, plus the live-only ones."""
     crawl = run_live(source, url=url, query=query, name=name, job_deadline=job_deadline)

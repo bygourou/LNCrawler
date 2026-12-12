@@ -40,7 +40,7 @@ def _iso(value: str | None) -> datetime | None:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("$D", "").replace("Z", "+00:00"))
+        return datetime.fromisoformat(value.replace("$D", ""))
     except ValueError:
         return None
 

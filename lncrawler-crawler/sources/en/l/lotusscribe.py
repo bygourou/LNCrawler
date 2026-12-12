@@ -57,7 +57,7 @@ def _int(value) -> int:
 
 def _is_future(value, now: datetime) -> bool:
     try:
-        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        when = datetime.fromisoformat(str(value))
     except ValueError:
         return False
     if when.tzinfo is None:

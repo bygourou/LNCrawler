@@ -50,8 +50,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
         soup = self.get_soup(
             f"{self.home_url}series-finder/?sf=1&sh={quote_plus(query)}"
         )
-        for a in soup.select(".search_main_box .search_title a[href]"):
-            yield a
+        yield from soup.select(".search_main_box .search_title a[href]")
 
     def parse_search_item(self, tag: Tag) -> SearchResult:
         card = tag.find_parent(class_="search_main_box")

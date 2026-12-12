@@ -313,7 +313,9 @@ def _is_safe_body_name(name) -> bool:
 
 
 def get_chapter(
-    source_absolute_path: str, chapter_number: int = None, body_path: str = None
+    source_absolute_path: str,
+    chapter_number: int | None = None,
+    body_path: str | None = None,
 ) -> dict:
     """
     Returns the chapter whose body is ``body_path`` — the folder-relative name

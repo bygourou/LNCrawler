@@ -319,7 +319,7 @@ class TextCleaner:
                 if not line:
                     continue
                 if not (is_plain or is_block):
-                    line = "<%s>%s</%s>" % (elem.name, line, elem.name)
+                    line = "<{}>{}</{}>".format(elem.name, line, elem.name)
                 body.append(line)
                 body.append(self.line_separator)
 
@@ -343,6 +343,6 @@ class TextCleaner:
             ]
             if strings:
                 self._blacklist_.append(
-                    re.compile("|".join("(%s)" % p for p in strings))
+                    re.compile("|".join("({})".format(p) for p in strings))
                 )
         return any(p.search(text) for p in self._blacklist_)
