@@ -1,5 +1,6 @@
 import hashlib
 from datetime import timedelta
+from typing import cast
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -48,18 +49,18 @@ class CustomUser(AbstractUser):
         default="blur",
     )
 
-    def visibility(self, section):
+    def __str__(self) -> str:
+        return self.username
+
+    def visibility(self, section: str) -> str:
         """Effective visibility of a profile section for this user."""
         stored = (
             self.privacy_settings if isinstance(self.privacy_settings, dict) else {}
         )
         value = stored.get(section)
         if value in PRIVACY_CHOICES:
-            return value
+            return cast(str, value)
         return DEFAULT_PRIVACY.get(section, "private")
-
-    def __str__(self) -> str:
-        return self.username
 
 
 class PasswordResetToken(models.Model):
@@ -70,12 +71,12 @@ class PasswordResetToken(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     used = models.BooleanField(default=False)
 
-    @staticmethod
-    def hash_token(raw_token):
-        return hashlib.sha256(raw_token.encode()).hexdigest()
-
-    def is_valid(self):
-        return not self.used and self.created_at > timezone.now() - timedelta(hours=24)
-
     def __str__(self) -> str:
         return f"Reset token for {self.user.username}"
+
+    @staticmethod
+    def hash_token(raw_token: str) -> str:
+        return hashlib.sha256(raw_token.encode()).hexdigest()
+
+    def is_valid(self) -> bool:
+        return not self.used and self.created_at > timezone.now() - timedelta(hours=24)

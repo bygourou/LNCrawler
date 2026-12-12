@@ -1,5 +1,6 @@
 import logging
 import secrets
+from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
@@ -8,13 +9,14 @@ from django.db import transaction
 from rest_framework import generics, permissions, status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from lncrawler_api.serializers.users_serializers import UserSerializer
 
-from .models import PasswordResetToken
+from .models import CustomUser, PasswordResetToken
 from .serializers import (
     ChangePasswordSerializer,
     ForgotPasswordSerializer,
@@ -43,7 +45,7 @@ class UserExistsRateThrottle(AnonRateThrottle):
     scope = "user_exists"
 
 
-def send_password_reset_email(user, reset_token):
+def send_password_reset_email(user: CustomUser, reset_token: str) -> bool:
     reset_url = f"{settings.SITE_URL}/reset-password?token={reset_token}"
     subject = "Password Reset Request - LN Crawler"
 
@@ -91,17 +93,17 @@ def send_password_reset_email(user, reset_token):
     return message.send() > 0
 
 
-class RegisterView(generics.CreateAPIView):
-    queryset = User.objects.all()
+class RegisterView(generics.CreateAPIView[CustomUser]):
+    queryset = User.objects.all()  # ty: ignore[invalid-assignment] -- AUTH_USER_MODEL resolves to CustomUser under django-stubs (mypy); ty sees AbstractBaseUser
     serializer_class = RegisterSerializer
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [RegisterRateThrottle]
+    permission_classes = (permissions.AllowAny,)
+    throttle_classes = (RegisterRateThrottle,)
 
-    def create(self, request, *args, **kwargs):
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        token, created = Token.objects.get_or_create(user=user)
+        token, _created = Token.objects.get_or_create(user=user)
         return Response(
             {
                 "token": token.key,
@@ -114,10 +116,10 @@ class RegisterView(generics.CreateAPIView):
 
 
 class LoginView(APIView):
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [LoginRateThrottle]
+    permission_classes = (permissions.AllowAny,)
+    throttle_classes = (LoginRateThrottle,)
 
-    def post(self, request):
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = LoginSerializer(data=request.data)
         if serializer.is_valid():
             username = serializer.validated_data["username"]
@@ -127,7 +129,7 @@ class LoginView(APIView):
             if user:
                 # Token-only API: no Django session is established, which avoids
                 # login CSRF / session fixation.
-                token, created = Token.objects.get_or_create(user=user)
+                token, _created = Token.objects.get_or_create(user=user)
                 return Response(
                     {"token": token.key, "user": UserSerializer(user).data},
                     status=status.HTTP_200_OK,
@@ -141,32 +143,31 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = (IsAuthenticated,)
 
-    def post(self, request):
-        try:
-            request.user.auth_token.delete()
-        except AttributeError:
-            pass
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        auth_token = getattr(request.user, "auth_token", None)
+        if auth_token is not None:
+            auth_token.delete()
 
         return Response(
             {"message": "Successfully logged out."}, status=status.HTTP_200_OK
         )
 
 
-class UserProfileView(generics.RetrieveUpdateAPIView):
-    permission_classes = [IsAuthenticated]
+class UserProfileView(generics.RetrieveUpdateAPIView[CustomUser]):
+    permission_classes = (IsAuthenticated,)
     serializer_class = UserSerializer
 
-    def get_object(self):
-        return self.request.user
+    def get_object(self) -> CustomUser:
+        return cast(CustomUser, self.request.user)
 
 
 class UserExistsView(APIView):
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [UserExistsRateThrottle]
+    permission_classes = (permissions.AllowAny,)
+    throttle_classes = (UserExistsRateThrottle,)
 
-    def get(self, request):
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         username = request.query_params.get("username", "")
         email = request.query_params.get("email", "")
 
@@ -181,22 +182,24 @@ class UserExistsView(APIView):
 
 
 class ChangePasswordView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = (IsAuthenticated,)
 
-    def post(self, request):
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ChangePasswordSerializer(
             data=request.data, context={"request": request}
         )
         if serializer.is_valid():
             # Set new password
-            request.user.set_password(serializer.validated_data["new_password"])
-            request.user.save()
+            cast(CustomUser, request.user).set_password(
+                serializer.validated_data["new_password"]
+            )
+            cast(CustomUser, request.user).save()
 
             # Invalidate all existing tokens for security
-            Token.objects.filter(user=request.user).delete()
+            Token.objects.filter(user=cast(CustomUser, request.user)).delete()
 
             # Create new token
-            new_token = Token.objects.create(user=request.user)
+            new_token = Token.objects.create(user=cast(CustomUser, request.user))
 
             return Response(
                 {
@@ -210,10 +213,10 @@ class ChangePasswordView(APIView):
 
 
 class ForgotPasswordView(APIView):
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [PasswordResetRateThrottle]
+    permission_classes = (permissions.AllowAny,)
+    throttle_classes = (PasswordResetRateThrottle,)
 
-    def post(self, request):
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ForgotPasswordSerializer(data=request.data)
         if serializer.is_valid():
             email = serializer.validated_data["email"]
@@ -230,8 +233,8 @@ class ForgotPasswordView(APIView):
                     user=user, token=PasswordResetToken.hash_token(raw_token)
                 )
                 try:
-                    send_password_reset_email(user, raw_token)
-                except Exception as e:
+                    send_password_reset_email(user, raw_token)  # ty: ignore[invalid-argument-type] -- user is a CustomUser under django-stubs (mypy); ty sees AbstractBaseUser
+                except Exception as e:  # noqa: BLE001 -- best-effort email; the endpoint must always answer generically
                     logger.error(f"Error sending password reset email: {e}")
 
             # Always return the same response so the endpoint cannot be used to
@@ -247,10 +250,10 @@ class ForgotPasswordView(APIView):
 
 
 class ResetPasswordView(APIView):
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [PasswordResetRateThrottle]
+    permission_classes = (permissions.AllowAny,)
+    throttle_classes = (PasswordResetRateThrottle,)
 
-    def post(self, request):
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ResetPasswordSerializer(data=request.data)
         if serializer.is_valid():
             token = serializer.validated_data["token"]

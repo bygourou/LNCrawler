@@ -1,9 +1,11 @@
+from typing import Any, cast
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import PasswordResetToken
+from .models import CustomUser, PasswordResetToken
 
 User = get_user_model()
 
@@ -12,26 +14,28 @@ User = get_user_model()
 SOCIAL_LINK_KEYS = ("mal", "anilist", "novelupdates", "discord", "x", "website")
 
 
-def absolute_media_url(url, context=None):
+def absolute_media_url(
+    url: str | None, context: dict[str, Any] | None = None
+) -> str | None:
     """Turn a stored MEDIA path into an absolute URL for API responses."""
     if not url or url.startswith("http"):
         return url
     request = (context or {}).get("request")
     if request:
-        return request.build_absolute_uri(url)
+        return cast(str, request.build_absolute_uri(url))
     formatted_url = url if url.startswith("/") else f"/{url}"
     return f"{settings.SITE_API_URL}{formatted_url}"
 
 
-class RegisterSerializer(serializers.ModelSerializer):
+class RegisterSerializer(serializers.ModelSerializer[CustomUser]):
     password = serializers.CharField(write_only=True, required=True)
     password2 = serializers.CharField(write_only=True, required=True)
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = User
         fields = ("username", "password", "password2", "email", "profile_pic")
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         # Give the similarity validator a user-like object so it can compare
         # the password against the chosen username/email.
         user = User(username=attrs.get("username", ""), email=attrs.get("email", ""))
@@ -42,23 +46,23 @@ class RegisterSerializer(serializers.ModelSerializer):
             )
         return attrs
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> CustomUser:
         validated_data.pop("password2")
-        user = User.objects.create_user(**validated_data)
+        user = User.objects.create_user(**validated_data)  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
         return user
 
 
-class LoginSerializer(serializers.Serializer):
+class LoginSerializer(serializers.Serializer[Any]):
     username = serializers.CharField(required=True)
     password = serializers.CharField(required=True, write_only=True)
 
 
-class ChangePasswordSerializer(serializers.Serializer):
+class ChangePasswordSerializer(serializers.Serializer[Any]):
     old_password = serializers.CharField(required=True, write_only=True)
     new_password = serializers.CharField(required=True, write_only=True)
     new_password2 = serializers.CharField(required=True, write_only=True)
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         # Pass the requesting user so the similarity validator can compare
         # against username/email.
         validate_password(attrs["new_password"], user=self.context["request"].user)
@@ -68,23 +72,23 @@ class ChangePasswordSerializer(serializers.Serializer):
             )
         return attrs
 
-    def validate_old_password(self, value):
+    def validate_old_password(self, value: str) -> str:
         user = self.context["request"].user
         if not user.check_password(value):
             raise serializers.ValidationError("Old password is incorrect.")
         return value
 
 
-class ForgotPasswordSerializer(serializers.Serializer):
+class ForgotPasswordSerializer(serializers.Serializer[Any]):
     email = serializers.EmailField(required=True)
 
 
-class ResetPasswordSerializer(serializers.Serializer):
+class ResetPasswordSerializer(serializers.Serializer[Any]):
     token = serializers.CharField(required=True)
     new_password = serializers.CharField(required=True, write_only=True)
     new_password2 = serializers.CharField(required=True, write_only=True)
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         # Resolve the token's user so the similarity validator has context.
         reset_token = PasswordResetToken.objects.filter(
             token=PasswordResetToken.hash_token(attrs["token"])
