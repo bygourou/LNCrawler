@@ -2,16 +2,18 @@ import logging
 import re
 import time
 import uuid
+from typing import Any, TypedDict, cast
 from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import connection
 from django.db.models import Count, Exists, OuterRef, Subquery
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
+from auth_app.models import CustomUser
 from lncrawler_api.models import (
     Chapter,
     LibraryFolder,
@@ -27,6 +29,14 @@ from lncrawler_api.models import (
 )
 
 
+class BestRun(TypedDict):
+    ms: float
+    status: int
+    queries: int
+    sql_ms: float
+    captured: list[dict[str, Any]]
+
+
 class Command(BaseCommand):
     help = (
         "Time the hot read endpoints and count their DB queries. Run before/after "
@@ -37,7 +47,7 @@ class Command(BaseCommand):
         "real data."
     )
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--repeat",
             type=int,
@@ -95,7 +105,7 @@ class Command(BaseCommand):
             help="Only endpoints whose best ms reaches this get --sql output",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         chosen = [
             flag for flag in ("username", "as_user", "heaviest_user") if options[flag]
         ]
@@ -116,19 +126,23 @@ class Command(BaseCommand):
             return
 
         novel = source.novel
-        content_chapters = source.chapters.filter(has_content=True).order_by(
+        content_chapters = source.chapters.filter(has_content=True).order_by(  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
             "chapter_id"
         )
-        chapter = content_chapters.select_related(
-            "novel_from_source__novel", "novel_from_source"
-        ).first()
+        # _largest_source only returns sources with content chapters.
+        chapter = cast(
+            Chapter,
+            content_chapters.select_related(
+                "novel_from_source__novel", "novel_from_source"
+            ).first(),
+        )
         last_chapter_id = (
             content_chapters.order_by("-chapter_id")
             .values_list("chapter_id", flat=True)
             .first()
         )
-        chapter_total = source.chapters.count()
-        mid_chapter_id = source.chapters.order_by("chapter_id").values_list(
+        chapter_total = source.chapters.count()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+        mid_chapter_id = source.chapters.order_by("chapter_id").values_list(  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
             "chapter_id", flat=True
         )[chapter_total // 2]
         first_chapter_id = chapter.chapter_id
@@ -151,7 +165,7 @@ class Command(BaseCommand):
         # The full read surface: home/rankings, list+search variants, the novel
         # and source pages, and the social reads. The more endpoints, the more
         # useful this is as a before/after profiling tool.
-        endpoints = [
+        endpoints: list[tuple[str, str]] = [
             ("home", "/novels/home/"),
             ("home?languages=en", "/novels/home/?languages=en"),
             ("list novels", "/novels/"),
@@ -235,22 +249,26 @@ class Command(BaseCommand):
         anonymous_client = Client(
             SERVER_NAME="localhost", raise_request_exception=False
         )
-        temp_user = None
-        auth_user = None
+        temp_user: CustomUser | None = None
+        auth_user: CustomUser | None = None
         authed_client = Client(SERVER_NAME="localhost", raise_request_exception=False)
         if options["username"]:
             if authed_client.login(
                 username=options["username"], password=options["password"]
             ):
-                auth_user = get_user_model().objects.get(username=options["username"])
+                auth_user = cast(
+                    CustomUser,
+                    get_user_model().objects.get(username=options["username"]),
+                )
             else:
                 self.stderr.write(
                     f"Login failed for {options['username']}; skipping the "
                     "authenticated pass."
                 )
         elif options["as_user"]:
-            auth_user = (
-                get_user_model().objects.filter(username=options["as_user"]).first()
+            auth_user = cast(
+                "CustomUser | None",
+                get_user_model().objects.filter(username=options["as_user"]).first(),
             )
             if auth_user is None:
                 raise CommandError(f"No user named {options['as_user']!r}.")
@@ -267,8 +285,11 @@ class Command(BaseCommand):
                     "No user has bookmarks; skipping the authenticated pass."
                 )
             else:
-                auth_user = get_user_model().objects.get(pk=heaviest["user_id"])
-                authed_client.force_login(auth_user)
+                heaviest_user = cast(
+                    CustomUser, get_user_model().objects.get(pk=heaviest["user_id"])
+                )
+                auth_user = heaviest_user
+                authed_client.force_login(heaviest_user)
         else:
             temp_user = self._seed_user(chapter)
             authed_client.force_login(temp_user)
@@ -287,7 +308,7 @@ class Command(BaseCommand):
                 ("reading list detail", f"/reading-lists/{busiest_list_id}/")
             )
 
-        auth_endpoints = []
+        auth_endpoints: list[tuple[str, str]] = []
         if auth_user is not None:
             username = auth_user.username
             user_endpoints = [
@@ -312,10 +333,10 @@ class Command(BaseCommand):
 
         # --only filters both passes on the label as it is printed ("auth ..." too).
         if options["only"]:
-            pattern = re.compile(options["only"], re.IGNORECASE)
-            endpoints = [item for item in endpoints if pattern.search(item[0])]
+            pattern: re.Pattern[str] = re.compile(str(options["only"]), re.IGNORECASE)
+            endpoints = [item for item in endpoints if pattern.search(str(item[0]))]
             auth_endpoints = [
-                item for item in auth_endpoints if pattern.search(item[0])
+                item for item in auth_endpoints if pattern.search(str(item[0]))
             ]
 
         width = max(
@@ -345,7 +366,7 @@ class Command(BaseCommand):
 
         self._summary(anonymous_rows, auth_rows, width)
 
-    def _largest_source(self):
+    def _largest_source(self) -> NovelFromSource | None:
         """The source with the most chapters that has content, found without
         counting the 20M-row chapter table.
 
@@ -376,10 +397,10 @@ class Command(BaseCommand):
             .first()
         )
 
-    def _largest_source_of(self, novel):
+    def _largest_source_of(self, novel: Novel) -> NovelFromSource | None:
         """The source of ``novel`` with the most chapters that has content."""
         return (
-            novel.sources.filter(
+            novel.sources.filter(  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
                 Exists(
                     Chapter.objects.filter(
                         novel_from_source=OuterRef("pk"), has_content=True
@@ -392,7 +413,7 @@ class Command(BaseCommand):
             .first()
         )
 
-    def _seed_user(self, chapter):
+    def _seed_user(self, chapter: Chapter) -> CustomUser:
         """Create a throwaway user with just enough rows for the authenticated
         pages to return data. Caller deletes it when done."""
         user_model = get_user_model()
@@ -440,11 +461,17 @@ class Command(BaseCommand):
         Review.objects.create(
             user=user, novel=novel, title="Perf review", content="perf", rating=5
         )
-        return user
+        return cast(CustomUser, user)
 
-    def _run(self, endpoints, client, options, width):
+    def _run(
+        self,
+        endpoints: list[tuple[str, str]],
+        client: Client,
+        options: dict[str, Any],
+        width: int,
+    ) -> list[tuple[str, float]]:
         """Time each endpoint and print its row. Returns (label, best ms) pairs."""
-        rows = []
+        rows: list[tuple[str, float]] = []
         runs = max(1, options["repeat"])
         for label, url in endpoints:
             # Clearing the cache before the first request makes that request a
@@ -452,8 +479,8 @@ class Command(BaseCommand):
             if not options["no_cold"]:
                 cache.clear()
 
-            best = None
-            cold_ms = None
+            best: BestRun | None = None
+            cold_ms: float | None = None
             for index in range(runs):
                 # The query log is a 9000-entry deque: once full, the capture
                 # counts 0 queries, so start every request from an empty log.
@@ -482,6 +509,9 @@ class Command(BaseCommand):
                         "captured": list(captured.captured_queries),
                     }
 
+            # runs >= 1, and the cold run only skips when a warm run follows.
+            best = cast(BestRun, best)
+            cold_ms = cast(float, cold_ms)
             self.stdout.write(
                 f"{label:<{width}} {best['status']:>6} {cold_ms:>8.1f} {best['ms']:>8.1f} "
                 f"{best['queries']:>8}  {best['sql_ms']:>6.1f}"
@@ -500,7 +530,12 @@ class Command(BaseCommand):
             rows.append((label, best["ms"]))
         return rows
 
-    def _summary(self, anonymous_rows, auth_rows, width) -> None:
+    def _summary(
+        self,
+        anonymous_rows: list[tuple[str, float]],
+        auth_rows: list[tuple[str, float]],
+        width: int,
+    ) -> None:
         self.stdout.write("")
         self.stdout.write(
             f"total best ms, anonymous: {sum(ms for _, ms in anonymous_rows):.1f}"
