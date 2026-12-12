@@ -35,7 +35,10 @@ _INTRO = re.compile(
 )
 _EDITION = re.compile(r"\b(light|web)\s+novel\b", re.I)
 _SYN_LABEL = re.compile(r"^synopsis\s*:?\s*(.*)$", re.I | re.S)
-_SYNOPSIS_STOP = re.compile(r"^(Index|Illustrations?|Chapters?|Volume\s*\d|Amazon|Ko-fi|Please|Previous|Next|Raw\s*:)", re.I)
+_SYNOPSIS_STOP = re.compile(
+    r"^(Index|Illustrations?|Chapters?|Volume\s*\d|Amazon|Ko-fi|Please|Previous|Next|Raw\s*:)",
+    re.I,
+)
 # Translator notes after a volume's synopsis (not part of the synopsis).
 _SYNOPSIS_NOTE = re.compile(r"^(?:I[’']m not\b|TLNOTE|Translator|Note\s*:)", re.I)
 _NOT_CHAPTER = re.compile(r"\bIllustrations?\b|\(LN\)|\(WN\)|^Index$", re.I)
@@ -71,7 +74,11 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
                 if len(data) < 100:
                     break
             self._parent_ids = parents
-        cats = [c for c in super()._categories(query, pages) if c["id"] not in self._parent_ids]
+        cats = [
+            c
+            for c in super()._categories(query, pages)
+            if c["id"] not in self._parent_ids
+        ]
         return [c for c in cats if self._has_chapter(c)]
 
     def _has_chapter(self, cat: dict) -> bool:
@@ -95,15 +102,19 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
         want = _EDITION.search(unescape(cat.get("name", "")))
         # Every intro post tagged here is not a chapter, whichever edition it is.
         self._intro_urls = frozenset(
-            post.get("link") for post in (data if isinstance(data, list) else [])
-            if "This page tracks our English translation" in (post.get("content") or {}).get("rendered", "")
+            post.get("link")
+            for post in (data if isinstance(data, list) else [])
+            if "This page tracks our English translation"
+            in (post.get("content") or {}).get("rendered", "")
         )
         intro = None
         for post in data if isinstance(data, list) else []:
             html = (post.get("content") or {}).get("rendered", "")
             if post.get("link") not in self._intro_urls:
                 continue
-            m = _INTRO.search(" ".join(self.make_soup(html).body.get_text(" ", strip=True).split()))
+            m = _INTRO.search(
+                " ".join(self.make_soup(html).body.get_text(" ", strip=True).split())
+            )
             if not m:
                 continue
             # A category's own edition only: a web-novel intro under a light-novel category is not used.
@@ -112,11 +123,16 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
             intro = (html, m)
             break
         if not intro:
-            logger.info("No intro post for %s: metadata left from the category.", cat.get("slug"))
+            logger.info(
+                "No intro post for %s: metadata left from the category.",
+                cat.get("slug"),
+            )
             return
         html, m = intro
         soup = self.make_soup(html).body
-        paras = [" ".join(p.get_text(" ", strip=True).split()) for p in soup.find_all("p")]
+        paras = [
+            " ".join(p.get_text(" ", strip=True).split()) for p in soup.find_all("p")
+        ]
         paras = [p for p in paras if p]
 
         self.novel_edition = f"{m.group(1).capitalize()} Novel"
@@ -137,7 +153,11 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
                     if label.group(1).strip():
                         synopsis.append(label.group(1).strip())
                 continue
-            if _SYN_LABEL.match(p) or _SYNOPSIS_STOP.match(p) or _SYNOPSIS_NOTE.match(p):
+            if (
+                _SYN_LABEL.match(p)
+                or _SYNOPSIS_STOP.match(p)
+                or _SYNOPSIS_NOTE.match(p)
+            ):
                 break
             synopsis.append(p)
         if synopsis:
@@ -162,18 +182,21 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
             if m:
                 current = int(m.group(1))
                 has_volumes = True
-                title = title[m.end():].strip()
+                title = title[m.end() :].strip()
             ch.title = title
             ch.volume = current
             kept.append(ch)
         if not kept:
-            raise LNException("No readable chapters: only the intro / illustration posts exist")
+            raise LNException(
+                "No readable chapters: only the intro / illustration posts exist"
+            )
         for idx, ch in enumerate(kept, 1):
             ch.id = idx
         self.chapters = kept
         if has_volumes:
             self.volumes = [
-                Volume(id=v, title=f"Volume {v}") for v in sorted({ch.volume for ch in kept})
+                Volume(id=v, title=f"Volume {v}")
+                for v in sorted({ch.volume for ch in kept})
             ]
         else:
             self.volumes = [Volume(id=1)]

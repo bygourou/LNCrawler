@@ -8,6 +8,7 @@
 - Per-novel locks were measured on 15 novels x 5 chapters: no lock marker in lists or
   bodies, all sampled bodies full. Locked rows (if any) are skipped and counted.
 """
+
 import logging
 import re
 import time
@@ -21,7 +22,11 @@ logger = logging.getLogger(__name__)
 _SITE = "https://www.nobadnovel.com"
 _MAX_PAGES = 40
 _SLUG = re.compile(r"/series/([^/?#]+)$")
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 
 
 class NobadNovelCrawler(Crawler):
@@ -87,11 +92,15 @@ class NobadNovelCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(intro)
         badge = h1.find_next("div") if h1 else None
         if badge:
-            self.status = _STATUS.get(badge.get_text(strip=True).lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                badge.get_text(strip=True).lower(), NovelStatus.unknown
+            )
 
         locked = 0
         for vol_index, block in enumerate(soup.select("#chapter-list #table > div"), 1):
-            vol_title = (block.find("h4").get_text(" ", strip=True) if block.find("h4") else "")
+            vol_title = (
+                block.find("h4").get_text(" ", strip=True) if block.find("h4") else ""
+            )
             for li in block.select("li"):
                 if li.select_one("svg, [class~=lock], [class*=locked]"):
                     locked += 1

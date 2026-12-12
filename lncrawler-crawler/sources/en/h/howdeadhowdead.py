@@ -57,11 +57,17 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         # Translator footers repeated under every chapter body.
-        self.cleaner.bad_text_regex.update({
-            r"Previous Chapter", r"Chapter Index", r"Subscribe to my YouTube",
-            r"Treat me to a Ko-?Fi", r"Your gift will give me the strength",
-            r"LDP9", r"I would be grateful for your support",
-        })
+        self.cleaner.bad_text_regex.update(
+            {
+                r"Previous Chapter",
+                r"Chapter Index",
+                r"Subscribe to my YouTube",
+                r"Treat me to a Ko-?Fi",
+                r"Your gift will give me the strength",
+                r"LDP9",
+                r"I would be grateful for your support",
+            }
+        )
 
     # -- catalog ------------------------------------------------------- #
 
@@ -74,9 +80,11 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
         for a in root.select("a[href]"):
             href = a.get("href", "")
             parts = urlsplit(href)
-            if parts.netloc.removeprefix("www.") != host or not parts.path.startswith("/p/"):
+            if parts.netloc.removeprefix("www.") != host or not parts.path.startswith(
+                "/p/"
+            ):
                 continue
-            slug = parts.path[len("/p/"):]
+            slug = parts.path[len("/p/") :]
             if not slug.endswith(".html") or "/" in slug:
                 continue
             text = " ".join(a.get_text(" ", strip=True).split())
@@ -106,7 +114,9 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
             if not batch or start > total:
                 break
         else:
-            logger.warning("Stopped after %d feed pages: later posts not read", _MAX_PAGES)
+            logger.warning(
+                "Stopped after %d feed pages: later posts not read", _MAX_PAGES
+            )
 
         indexes = []
         for e in posts:
@@ -132,7 +142,9 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         words = query.lower().split()
-        return [r for r in self._catalog() if all(w in r.title.lower() for w in words)][:50]
+        return [r for r in self._catalog() if all(w in r.title.lower() for w in words)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -148,7 +160,11 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
             count = len(self._chapter_links(self.make_soup(html)))
             labels = [c.get("term", "") for c in e.get("category", [])]
             status = self._status_of(labels)
-            info = f"{status.value} · {count} chapters" if status != NovelStatus.unknown else f"{count} chapters"
+            info = (
+                f"{status.value} · {count} chapters"
+                if status != NovelStatus.unknown
+                else f"{count} chapters"
+            )
             results.append(SearchResult(title=title, url=url, info=info))
         return results
 
@@ -161,14 +177,21 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
             raise LNException(f"No post body at {self.novel_url}")
 
         title = soup.select_one("h3.post-title, h1.post-title")
-        self.novel_title = " ".join((title.get_text(" ", strip=True) if title else "").split())
+        self.novel_title = " ".join(
+            (title.get_text(" ", strip=True) if title else "").split()
+        )
         if not self.novel_title:
             raise LNException(f"No title at {self.novel_url}")
 
-        labels = [a.get_text(" ", strip=True) for a in soup.select("a[href*='/search/label/']")]
+        labels = [
+            a.get_text(" ", strip=True)
+            for a in soup.select("a[href*='/search/label/']")
+        ]
         self.status = self._status_of(labels)
 
-        lines = [x.strip() for x in post.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in post.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         self.novel_author = self._line_after(lines, "Original Author") or ""
         self.novel_synopsis = self._synopsis(lines)
 
@@ -191,7 +214,9 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
             raise LNException(f"No chapter body at {chapter.url}")
         # The novel title is repeated as a line in many chapter bodies.
         title = " ".join(self.novel_title.split()).lower()
-        for el in body.find_all(["p", "div", "h1", "h2", "h3", "h4", "b", "strong", "span"]):
+        for el in body.find_all(
+            ["p", "div", "h1", "h2", "h3", "h4", "b", "strong", "span"]
+        ):
             if " ".join(el.get_text(" ", strip=True).split()).lower() == title:
                 el.decompose()
         return self.cleaner.extract_contents(body)
@@ -199,14 +224,18 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
     @staticmethod
     def _line_after(lines: List[str], head: str) -> Optional[str]:
         for i, line in enumerate(lines[:-1]):
-            if line.lower().rstrip(":") == head.lower() and not _SYNOPSIS_END.match(lines[i + 1]):
+            if line.lower().rstrip(":") == head.lower() and not _SYNOPSIS_END.match(
+                lines[i + 1]
+            ):
                 return lines[i + 1]
         return None
 
     @staticmethod
     def _synopsis(lines: List[str]) -> str:
         """Lines after the SYNOPSIS header, up to the first chapter list or ad."""
-        start = next((i + 1 for i, x in enumerate(lines) if x.lower() == "synopsis"), None)
+        start = next(
+            (i + 1 for i, x in enumerate(lines) if x.lower() == "synopsis"), None
+        )
         if start is None:
             return ""
         block: List[str] = []

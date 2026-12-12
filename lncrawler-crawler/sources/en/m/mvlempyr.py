@@ -61,7 +61,9 @@ class MvlempyrIoCrawler(Crawler):
             title=unescape(rec.get("name") or "").strip(),
             url=self._novel_url(rec["slug"]),
             info=f"{rec.get('total-chapters') or 0} chapters",
-            cover=_COVER.format(code=rec["novel-code"]) if rec.get("novel-code") else None,
+            cover=_COVER.format(code=rec["novel-code"])
+            if rec.get("novel-code")
+            else None,
         )
 
     def _fetch_all_novels(self, build: bool = False) -> List[dict]:
@@ -104,7 +106,9 @@ class MvlempyrIoCrawler(Crawler):
             raise LNException(f"Catalog exceeds {_MAX_PAGES} pages")
 
         if expected is not None and fetched != expected:
-            raise LNException(f"Catalog incomplete: fetched {fetched} of {expected} novels")
+            raise LNException(
+                f"Catalog incomplete: fetched {fetched} of {expected} novels"
+            )
         return novels
 
     def _fetch_novel_by_slug(self, slug: str) -> Optional[dict]:
@@ -119,8 +123,7 @@ class MvlempyrIoCrawler(Crawler):
         tag = _tag_id(novel_code)
         for page in range(1, _MAX_CHAPTER_PAGES + 1):
             resp = self.get_response(
-                f"{_API}/posts?tags={tag}&per_page=100&page={page}"
-                "&_fields=id,link,acf"
+                f"{_API}/posts?tags={tag}&per_page=100&page={page}&_fields=id,link,acf"
             )
             batch = resp.json()
             posts.extend(x for x in batch if isinstance(x, dict))
@@ -193,7 +196,7 @@ class MvlempyrIoCrawler(Crawler):
                 if int(acf.get("novel_code") or 0) != code:
                     continue
                 number = int(acf.get("chapter_number"))
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             numbered.setdefault(number, post)
 

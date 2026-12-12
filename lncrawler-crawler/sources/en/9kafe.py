@@ -200,7 +200,11 @@ class NineKafeCrawler(EpubCrawler):
                 )
             self.chapters.extend(chapters)
             self.volumes.append(
-                Volume(id=index, title=self._volume_title(label, index), cover_url=cover_url)
+                Volume(
+                    id=index,
+                    title=self._volume_title(label, index),
+                    cover_url=cover_url,
+                )
             )
             self.progress = index
 

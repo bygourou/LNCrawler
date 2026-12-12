@@ -91,9 +91,7 @@ def _safe_read(zf: zipfile.ZipFile, path: str) -> bytes:
     """Read a zip entry only after checking it cannot be a decompression bomb."""
     info = zf.getinfo(path)
     if info.file_size > MAX_EPUB_ENTRY_SIZE:
-        raise ValueError(
-            f"EPUB entry too large: {path} ({info.file_size} bytes)"
-        )
+        raise ValueError(f"EPUB entry too large: {path} ({info.file_size} bytes)")
     if info.compress_size > 0 and (
         info.file_size / info.compress_size > MAX_EPUB_COMPRESSION_RATIO
     ):
@@ -244,7 +242,7 @@ class EpubCrawler(Crawler):
                 os.kill(pid, 0)
             except ProcessLookupError:
                 shutil.rmtree(os.path.join(root, name), ignore_errors=True)
-            except (PermissionError, OSError):
+            except PermissionError, OSError:
                 pass
 
     def close(self) -> None:
@@ -306,11 +304,15 @@ class EpubCrawler(Crawler):
         """Group the caller-provided previous chapters by their volume key."""
         grouped: Dict[str, List[dict]] = {}
         for raw in getattr(self, "existing_chapters", None) or []:
-            data = raw if isinstance(raw, dict) else {
-                "id": getattr(raw, "id", None),
-                "url": getattr(raw, "url", ""),
-                "title": getattr(raw, "title", ""),
-            }
+            data = (
+                raw
+                if isinstance(raw, dict)
+                else {
+                    "id": getattr(raw, "id", None),
+                    "url": getattr(raw, "url", ""),
+                    "title": getattr(raw, "title", ""),
+                }
+            )
             parsed = self._split_epub_url(data.get("url") or "")
             if not parsed:
                 continue
@@ -438,8 +440,12 @@ class EpubCrawler(Crawler):
         if metadata is None:
             metadata = root
         titles = [t for t in (_text(e) for e in _iter_local(metadata, "title")) if t]
-        creators = [t for t in (_text(e) for e in _iter_local(metadata, "creator")) if t]
-        languages = [t for t in (_text(e) for e in _iter_local(metadata, "language")) if t]
+        creators = [
+            t for t in (_text(e) for e in _iter_local(metadata, "creator")) if t
+        ]
+        languages = [
+            t for t in (_text(e) for e in _iter_local(metadata, "language")) if t
+        ]
         description = _text(_find_local(metadata, "description"))
         if description and "<" in description:
             description = re.sub(r"<[^>]+>", " ", description)
@@ -667,13 +673,20 @@ class EpubCrawler(Crawler):
         if not items:
             for item in sorted(book.manifest.values(), key=lambda x: x["path"]):
                 path = book.find(item["path"])
-                if path and path not in seen and self._is_content_doc(path, item["media"]):
+                if (
+                    path
+                    and path not in seen
+                    and self._is_content_doc(path, item["media"])
+                ):
                     seen.add(path)
                     items.append(item)
 
         titled = [
-            (item, book.nav_titles.get(book.find(item["path"]), "") or
-             self._doc_title(book, book.find(item["path"])))
+            (
+                item,
+                book.nav_titles.get(book.find(item["path"]), "")
+                or self._doc_title(book, book.find(item["path"])),
+            )
             for item in items
         ]
 
@@ -761,7 +774,7 @@ class EpubCrawler(Crawler):
     def _split_epub_url(self, url: str) -> Optional[Tuple[str, str]]:
         if not isinstance(url, str) or not url.startswith(EPUB_SCHEME):
             return None
-        rest = url[len(EPUB_SCHEME):]
+        rest = url[len(EPUB_SCHEME) :]
         key, sep, path = rest.partition("/")
         if not sep or not key or not path:
             return None
@@ -782,7 +795,9 @@ class EpubCrawler(Crawler):
         return f"{EPUB_SCHEME}{book.key}/{actual}"
 
     def download_chapter_body(self, chapter: Chapter) -> str:
-        source = self._chapter_source.get(chapter.id) or self._split_epub_url(chapter.url)
+        source = self._chapter_source.get(chapter.id) or self._split_epub_url(
+            chapter.url
+        )
         if not source:
             return ""
         book = self._ensure_book(source[0])
@@ -802,7 +817,9 @@ class EpubCrawler(Crawler):
     def extract_chapter_images(self, chapter: Chapter) -> None:
         if not chapter.body or "<img" not in chapter.body:
             return
-        source = self._chapter_source.get(chapter.id) or self._split_epub_url(chapter.url)
+        source = self._chapter_source.get(chapter.id) or self._split_epub_url(
+            chapter.url
+        )
         if not source:
             return
         book = self._ensure_book(source[0])
@@ -827,7 +844,9 @@ class EpubCrawler(Crawler):
 
         if changed:
             body = soup.find("body")
-            chapter.body = body.decode_contents() if isinstance(body, Tag) else str(soup)
+            chapter.body = (
+                body.decode_contents() if isinstance(body, Tag) else str(soup)
+            )
 
     def download_image(self, url: str, headers=None, **kwargs):
         source = self._split_epub_url(url)

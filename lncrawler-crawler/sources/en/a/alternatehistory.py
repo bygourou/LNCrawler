@@ -82,7 +82,7 @@ class XenForoMixinAH:
 
         # The opening post is the story itself when it is chapter 1; only a
         # separate opening post can serve as the synopsis.
-        op_id = (first.get("data-content") or "")[len("post-"):] if first else ""
+        op_id = (first.get("data-content") or "")[len("post-") :] if first else ""
         opens_story = bool(op_id) and any(
             c["url"].rstrip("/").endswith("/posts/%s" % op_id) for c in self.chapters
         )

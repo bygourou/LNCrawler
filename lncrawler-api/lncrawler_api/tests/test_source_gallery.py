@@ -37,7 +37,10 @@ class SourceGalleryTests(MergeTestCase):
             handle.write(b"img")
 
     def get_gallery(self, **params):
-        url = reverse("source_image_gallery", kwargs={"novel_slug": "gallery", "source_slug": "site"})
+        url = reverse(
+            "source_image_gallery",
+            kwargs={"novel_slug": "gallery", "source_slug": "site"},
+        )
         return self.client.get(url, params)
 
     def test_lists_chapter_images_in_chapter_order(self):
@@ -48,7 +51,9 @@ class SourceGalleryTests(MergeTestCase):
             [image["image_name"] for image in response.data["images"]],
             ["a.jpg", "b.jpg", "c.jpg"],
         )
-        self.assertEqual(response.data["images"][0]["chapter_display_title"], "Chapter 1")
+        self.assertEqual(
+            response.data["images"][0]["chapter_display_title"], "Chapter 1"
+        )
 
     def test_overview_picture_is_listed_first(self):
         self.source.overview_picture_file = "overview.png"
@@ -71,7 +76,9 @@ class SourceGalleryTests(MergeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["total_pages"], 2)
         self.assertEqual(response.data["current_page"], 2)
-        self.assertEqual([image["image_name"] for image in response.data["images"]], ["c.jpg"])
+        self.assertEqual(
+            [image["image_name"] for image in response.data["images"]], ["c.jpg"]
+        )
 
     def test_non_numeric_page_is_the_first_page(self):
         response = self.get_gallery(page="abc")

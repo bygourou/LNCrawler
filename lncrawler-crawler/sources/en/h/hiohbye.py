@@ -6,11 +6,15 @@ Route: WordPress.com public API (wpcom_api). Each novel is a category with at le
 novels. Browse lists those categories; a novel is read at its ``category/<slug>/`` URL.
 The categories carry no description, so there is no synopsis to extract.
 """
+
 import re
 from html import unescape
 from urllib.parse import quote, unquote, urlparse
 
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 _NON_NOVEL = re.compile(r"^(?:uncategorized|no-category|short-stories)$")
 _MIN_POSTS = 5
@@ -24,10 +28,14 @@ class HioHbyeCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def initialize(self):
         super().initialize()
         # The navigation line closing each chapter body.
-        self.cleaner.bad_text_regex.add(r"^\s*Previous Chapter \| Table of Contents \| Next Chapter\s*$")
+        self.cleaner.bad_text_regex.add(
+            r"^\s*Previous Chapter \| Table of Contents \| Next Chapter\s*$"
+        )
 
     def _categories(self):
-        return [c for c in super()._categories() if c.get("post_count", 0) >= _MIN_POSTS]
+        return [
+            c for c in super()._categories() if c.get("post_count", 0) >= _MIN_POSTS
+        ]
 
     def _page_for(self, cat, pages):
         """Every novel category is listed at its category URL, which is what chapters are read by."""

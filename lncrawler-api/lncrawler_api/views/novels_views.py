@@ -40,6 +40,7 @@ from ..serializers import (
 )
 from ..serializers.reviews_serializers import ReviewSerializer
 
+
 @api_view(["GET"])
 def list_novels(request):
     """
@@ -62,17 +63,20 @@ def novel_detail_by_slug(request, novel_slug):
     """
     novel = resolve_novel_slug(novel_slug)
     novel = novel_queryset(
-        Novel.objects.filter(pk=novel.pk), request.user,
-        profile='detail', ip=get_client_ip(request),
+        Novel.objects.filter(pk=novel.pk),
+        request.user,
+        profile="detail",
+        ip=get_client_ip(request),
     ).get()
     serializer = NovelSerializer(
         novel,
-        context={"request": request, "languages": parse_languages(request.GET.getlist("languages"))},
-        profile='detail',
+        context={
+            "request": request,
+            "languages": parse_languages(request.GET.getlist("languages")),
+        },
+        profile="detail",
     )
     return Response(serializer.data)
-
-
 
 
 @api_view(["POST"])
@@ -85,7 +89,7 @@ def rate_novel(request, novel_slug):
         rating_value = int(rating_value)
         if rating_value < 1 or rating_value > 5:
             raise ValueError("Rating must be between 1 and 5")
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return Response(
             {"error": "Invalid rating. Must be an integer between 1 and 5."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -155,7 +159,9 @@ def search_novels(request):
     min_rating = request.GET.get("min_rating", None)
     sort_by = request.GET.get("sort_by", "popularity")
     # Most viewed first by default; every other sort keeps ascending.
-    sort_order = request.GET.get("sort_order", "desc" if sort_by == "popularity" else "asc")
+    sort_order = request.GET.get(
+        "sort_order", "desc" if sort_by == "popularity" else "asc"
+    )
     # Adult filter: hide (default), show (mixed in), only (adult only). Defaults
     # to show when the account allows adult content, else hide.
     adult = request.GET.get("adult", "")
@@ -180,7 +186,10 @@ def search_novels(request):
             # Title rank is only computed for title hits (its correlated subqueries are slow);
             # synopsis-only novels get 40, the same "no title match" value title_rank uses.
             _rank=Case(
-                When(id__in=RawSQL("SELECT unnest(%s::uuid[])", [title_ids]), then=title_rank(nq)),
+                When(
+                    id__in=RawSQL("SELECT unnest(%s::uuid[])", [title_ids]),
+                    then=title_rank(nq),
+                ),
                 default=Value(40.0),
                 output_field=FloatField(),
             ),
@@ -194,7 +203,7 @@ def search_novels(request):
     # Filter by status
     if status:
         novels_query = novels_query.filter(sources__status=status).distinct()
-        
+
     # Filter by language(s)
     if languages:
         novels_query = novels_query.filter(sources__language__in=languages).distinct()
@@ -203,13 +212,15 @@ def search_novels(request):
     if min_rating:
         try:
             min_rating_val = float(min_rating)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             min_rating_val = None
         if min_rating_val is not None:
             # Average rating >= min_rating, read from the scheduler-refreshed
             # projection. Unrated novels project to 0 and every real average is
             # >= 1, so the floor of 1 keeps them excluded as before.
-            novels_query = novels_query.filter(rank_avg_rating__gte=max(min_rating_val, 1))
+            novels_query = novels_query.filter(
+                rank_avg_rating__gte=max(min_rating_val, 1)
+            )
 
     # Apply sorting
     # The popularity, trending, rating and last_updated sorts read scheduler-refreshed projections
@@ -226,7 +237,9 @@ def search_novels(request):
         novels_query = novels_query.order_by(order_field)
     elif sort_by == "popularity":
         # Total view count for popularity, from the rank_total_views projection
-        order_field = "-rank_total_views" if sort_order == "desc" else "rank_total_views"
+        order_field = (
+            "-rank_total_views" if sort_order == "desc" else "rank_total_views"
+        )
         novels_query = novels_query.order_by(order_field, "slug")
     elif sort_by == "trending":
         # Rolling 7-day view count for trending, from the rank_week_views projection
@@ -279,7 +292,9 @@ def search_novels(request):
     novels_query = novel_queryset(novels_query, request.user, languages=languages)
 
     return paginated_response(
-        request, novels_query, NovelSerializer,
+        request,
+        novels_query,
+        NovelSerializer,
         max_size=50,
         context={"languages": languages},
         count_queryset=count_queryset,
@@ -287,7 +302,13 @@ def search_novels(request):
         extra={
             "hidden_adult": hidden_adult,
             "filters": {
-                "statuses": ["Ongoing", "Completed", "Unknown", "On Hiatus", "Cancelled"],
+                "statuses": [
+                    "Ongoing",
+                    "Completed",
+                    "Unknown",
+                    "On Hiatus",
+                    "Cancelled",
+                ],
             },
         },
     )
@@ -299,8 +320,7 @@ def _name_suggestions(names, aliases, canonical_of, key, limit):
     the alias that matched is reported as ``alias``). ``canonical_of`` maps an alias to its canonical
     row and ``key`` identifies a canonical row in the merge. Sorted by novel count, then name."""
     suggestions = {
-        key(row): {"name": row.name, "count": row.novel_count}
-        for row in names[:limit]
+        key(row): {"name": row.name, "count": row.novel_count} for row in names[:limit]
     }
     for alias in aliases[:limit]:
         canonical = canonical_of(alias)
@@ -325,7 +345,7 @@ def autocomplete_suggestion(request):
     query = request.GET.get("query", "").strip()
     try:
         limit = max(1, min(int(request.GET.get("limit", "10")), 50))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         limit = 10
 
     if len(query) < 1:
@@ -337,7 +357,9 @@ def autocomplete_suggestion(request):
         tag_filter = {"is_genre": True} if search_type == "genre" else {}
         alias_filter = {"tag__is_genre": True} if search_type == "genre" else {}
         suggestions = _name_suggestions(
-            Tag.objects.filter(name__icontains=query, **tag_filter).order_by("-novel_count", "name"),
+            Tag.objects.filter(name__icontains=query, **tag_filter).order_by(
+                "-novel_count", "name"
+            ),
             TagAlias.objects.filter(name__icontains=query, **alias_filter)
             .select_related("tag")
             .order_by("-tag__novel_count", "tag__name", "name"),
@@ -349,7 +371,9 @@ def autocomplete_suggestion(request):
     elif search_type == "author":
         # Merged-away names surface their author, so old searches still find it.
         suggestions = _name_suggestions(
-            Author.objects.filter(name__icontains=query).order_by("-novel_count", "name"),
+            Author.objects.filter(name__icontains=query).order_by(
+                "-novel_count", "name"
+            ),
             AuthorAlias.objects.filter(name__icontains=query, author__is_blocked=False)
             .select_related("author")
             .order_by("-author__novel_count", "author__name", "name"),
@@ -399,7 +423,9 @@ def home_page(request):
         # joining sources: a join forces DISTINCT, so every ranking subquery
         # runs over the deduplicated set before LIMIT instead of a top-N scan.
         base_queryset = base_queryset.filter(
-            pk__in=NovelFromSource.objects.filter(language__in=languages).values("novel")
+            pk__in=NovelFromSource.objects.filter(language__in=languages).values(
+                "novel"
+            )
         )
 
     # Rankings sum the already-stored per-source projections (total_views is
@@ -415,49 +441,40 @@ def home_page(request):
     )
 
     # Top novels (most popular), ranked by all-time views.
-    top_novels = (
-        base_queryset.annotate(
-            total_views=Coalesce(
-                Sum('sources__total_views', filter=language_filter), Value(0)
-            )
+    top_novels = base_queryset.annotate(
+        total_views=Coalesce(
+            Sum("sources__total_views", filter=language_filter), Value(0)
         )
-        .order_by('-total_views', 'slug')[:12]
-    )
+    ).order_by("-total_views", "slug")[:12]
 
     # Trending novels (rolling 7-day views).
-    trending_novels = (
-        base_queryset.annotate(
-            week_views=Coalesce(
-                Sum(
-                    'sources__weekly_views__views',
-                    filter=language_filter & week_filter,
-                ),
-                Value(0),
-            )
+    trending_novels = base_queryset.annotate(
+        week_views=Coalesce(
+            Sum(
+                "sources__weekly_views__views",
+                filter=language_filter & week_filter,
+            ),
+            Value(0),
         )
-        .order_by('-week_views', 'slug')[:12]
-    )
-    
+    ).order_by("-week_views", "slug")[:12]
+
     # Top rated novels
-    top_rated_novels = (
-        base_queryset.annotate(
-            avg_rating=Coalesce(Avg("ratings__rating"), Value(0.0))
-        )
-        .order_by('-avg_rating', 'slug')[:12]
-    )
-    
+    top_rated_novels = base_queryset.annotate(
+        avg_rating=Coalesce(Avg("ratings__rating"), Value(0.0))
+    ).order_by("-avg_rating", "slug")[:12]
+
     # Recently added novels, one entry per novel (by creation time). Distinct
     # from recently_updated below, which lists per-source chapter updates.
-    recently_added = base_queryset.order_by('-created_at')[:12]
-    
+    recently_added = base_queryset.order_by("-created_at")[:12]
+
     # for the recently updated it's a list of NovelFromSource insead of Novel that we want
     # NULLs sort first on PostgreSQL by default; never-updated sources would top
     # the strip, so push them to the end.
     recently_updated_qs = sources_queryset().filter(novel__is_dmca=False)
     # Novel-level: hide the whole novel if more than half of its sources are adult.
-    recently_updated_qs = exclude_adult(recently_updated_qs, request.user, 'novel__')
+    recently_updated_qs = exclude_adult(recently_updated_qs, request.user, "novel__")
     recently_updated_qs = recently_updated_qs.order_by(
-        F('last_chapter_update').desc(nulls_last=True)
+        F("last_chapter_update").desc(nulls_last=True)
     )
     if languages:
         recently_updated_qs = recently_updated_qs.filter(language__in=languages)
@@ -467,15 +484,27 @@ def home_page(request):
     # with the same language set and adult setting, so only those are cached.
     # The cards are re-fetched per request so per-viewer fields (bookmarks,
     # reading history) stay current.
-    rank_key = f"home:rank:v1:{','.join(sorted(languages))}:{int(adult_allowed(request.user))}"
+    rank_key = (
+        f"home:rank:v1:{','.join(sorted(languages))}:{int(adult_allowed(request.user))}"
+    )
     rankings = cache.get(rank_key)
     if rankings is None:
         rankings = {
-            'top_novels': list(top_novels.prefetch_related(None).values_list('pk', flat=True)),
-            'trending_novels': list(trending_novels.prefetch_related(None).values_list('pk', flat=True)),
-            'top_rated_novels': list(top_rated_novels.prefetch_related(None).values_list('pk', flat=True)),
-            'recently_added': list(recently_added.prefetch_related(None).values_list('pk', flat=True)),
-            'recently_updated': list(recently_updated.prefetch_related(None).values_list('pk', flat=True)),
+            "top_novels": list(
+                top_novels.prefetch_related(None).values_list("pk", flat=True)
+            ),
+            "trending_novels": list(
+                trending_novels.prefetch_related(None).values_list("pk", flat=True)
+            ),
+            "top_rated_novels": list(
+                top_rated_novels.prefetch_related(None).values_list("pk", flat=True)
+            ),
+            "recently_added": list(
+                recently_added.prefetch_related(None).values_list("pk", flat=True)
+            ),
+            "recently_updated": list(
+                recently_updated.prefetch_related(None).values_list("pk", flat=True)
+            ),
         }
         cache.set(rank_key, rankings, HOME_RANKING_CACHE_SECONDS)
 
@@ -486,37 +515,48 @@ def home_page(request):
     card_ids = {
         pk
         for ids in (
-            rankings['top_novels'], rankings['trending_novels'],
-            rankings['top_rated_novels'], rankings['recently_added'],
+            rankings["top_novels"],
+            rankings["trending_novels"],
+            rankings["top_rated_novels"],
+            rankings["recently_added"],
         )
         for pk in ids
     }
-    cards = list(novel_queryset(
-        exclude_adult(Novel.objects.filter(pk__in=card_ids, is_dmca=False), request.user),
-        request.user, languages=languages,
-    ))
-    top_novels = _in_order(cards, rankings['top_novels'])
-    trending_novels = _in_order(cards, rankings['trending_novels'])
-    top_rated_novels = _in_order(cards, rankings['top_rated_novels'])
-    recently_added = _in_order(cards, rankings['recently_added'])
-    recently_updated_fresh = sources_queryset().filter(
-        pk__in=rankings['recently_updated'], novel__is_dmca=False
+    cards = list(
+        novel_queryset(
+            exclude_adult(
+                Novel.objects.filter(pk__in=card_ids, is_dmca=False), request.user
+            ),
+            request.user,
+            languages=languages,
+        )
     )
-    recently_updated_fresh = exclude_adult(recently_updated_fresh, request.user, 'novel__')
-    recently_updated = _in_order(recently_updated_fresh, rankings['recently_updated'])
+    top_novels = _in_order(cards, rankings["top_novels"])
+    trending_novels = _in_order(cards, rankings["trending_novels"])
+    top_rated_novels = _in_order(cards, rankings["top_rated_novels"])
+    recently_added = _in_order(cards, rankings["recently_added"])
+    recently_updated_fresh = sources_queryset().filter(
+        pk__in=rankings["recently_updated"], novel__is_dmca=False
+    )
+    recently_updated_fresh = exclude_adult(
+        recently_updated_fresh, request.user, "novel__"
+    )
+    recently_updated = _in_order(recently_updated_fresh, rankings["recently_updated"])
 
     # Get recent reviews (restricted to novels in the selected languages)
-    recent_reviews_qs = Review.objects.select_related('user', 'novel__canonical_source').filter(
-        novel__is_dmca=False
-    )
-    recent_reviews_qs = exclude_adult(recent_reviews_qs, request.user, 'novel__')
-    recent_reviews_qs = recent_reviews_qs.order_by('-created_at')
+    recent_reviews_qs = Review.objects.select_related(
+        "user", "novel__canonical_source"
+    ).filter(novel__is_dmca=False)
+    recent_reviews_qs = exclude_adult(recent_reviews_qs, request.user, "novel__")
+    recent_reviews_qs = recent_reviews_qs.order_by("-created_at")
     if languages:
         recent_reviews_qs = recent_reviews_qs.filter(
-            novel__in=NovelFromSource.objects.filter(language__in=languages).values("novel")
+            novel__in=NovelFromSource.objects.filter(language__in=languages).values(
+                "novel"
+            )
         )
     recent_reviews = recent_reviews_qs[:4]
-    
+
     # "Recommended for you" (authenticated users with reading history only):
     # seed from the last five novels read, aggregate their similarities, and
     # exclude every novel the user already read. Anonymous visitors skip this
@@ -529,24 +569,41 @@ def home_page(request):
         # the exclusion set (every novel already read).
         read_ids = list(
             ReadingHistory.objects.filter(user=request.user)
-            .order_by('-last_read_at')
-            .values_list('novel_id', flat=True)
+            .order_by("-last_read_at")
+            .values_list("novel_id", flat=True)
         )
         if read_ids:
             recommended_novels = get_novel_recommendations(
-                request.user, read_ids[:5], viewer=request.user,
-                exclude_ids=read_ids, languages=languages,
+                request.user,
+                read_ids[:5],
+                viewer=request.user,
+                exclude_ids=read_ids,
+                languages=languages,
             )
 
     # Serialize all the data
     response_data = {
-        'top_novels': NovelSerializer(top_novels, many=True, context=serializer_context).data,
-        'trending_novels': NovelSerializer(trending_novels, many=True, context=serializer_context).data,
-        'top_rated_novels': NovelSerializer(top_rated_novels, many=True, context=serializer_context).data,
-        'recently_added': NovelSerializer(recently_added, many=True, context=serializer_context).data,
-        'recently_updated': NovelSourceSerializer(recently_updated, many=True, context=serializer_context, profile='card').data,
-        'recent_reviews': ReviewSerializer(recent_reviews, many=True, context=serializer_context, profile='card').data,
-        'recommended_novels': NovelSerializer(recommended_novels, many=True, context=serializer_context).data,
+        "top_novels": NovelSerializer(
+            top_novels, many=True, context=serializer_context
+        ).data,
+        "trending_novels": NovelSerializer(
+            trending_novels, many=True, context=serializer_context
+        ).data,
+        "top_rated_novels": NovelSerializer(
+            top_rated_novels, many=True, context=serializer_context
+        ).data,
+        "recently_added": NovelSerializer(
+            recently_added, many=True, context=serializer_context
+        ).data,
+        "recently_updated": NovelSourceSerializer(
+            recently_updated, many=True, context=serializer_context, profile="card"
+        ).data,
+        "recent_reviews": ReviewSerializer(
+            recent_reviews, many=True, context=serializer_context, profile="card"
+        ).data,
+        "recommended_novels": NovelSerializer(
+            recommended_novels, many=True, context=serializer_context
+        ).data,
     }
-    
+
     return Response(response_data)

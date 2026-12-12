@@ -8,6 +8,7 @@
 - Body: /api/chapters/<slug>/<chapterNumber> returns ``content`` (HTML). Chapter numbers
   may be fractional (36.1), so the number is used as is.
 """
+
 import html
 import logging
 import re
@@ -67,8 +68,10 @@ class StarlitTalesCrawler(Crawler):
         if not q:
             return []
         hits = [
-            n for n in self._catalog()
-            if q in (n.get("title") or "").lower() or q in (n.get("rawTitle") or "").lower()
+            n
+            for n in self._catalog()
+            if q in (n.get("title") or "").lower()
+            or q in (n.get("rawTitle") or "").lower()
         ]
         return [self._result(n) for n in hits[:50]]
 
@@ -86,17 +89,30 @@ class StarlitTalesCrawler(Crawler):
         self.novel_title = (d.get("title") or "").strip()
         self.novel_author = (d.get("author") or "").strip()
         self.translators = [
-            n for n in ((t.get("username") or "").strip() for t in d.get("translators") or []) if n
+            n
+            for n in (
+                (t.get("username") or "").strip() for t in d.get("translators") or []
+            )
+            if n
         ]
-        self.novel_cover = f"{_API[:-4]}{d['coverImage']}" if d.get("coverImage") else None
+        self.novel_cover = (
+            f"{_API[:-4]}{d['coverImage']}" if d.get("coverImage") else None
+        )
         self.novel_synopsis = "\n".join(
-            t for t in (re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", p))).strip()
-                        for p in re.findall(r"<p>(.*?)</p>", d.get("synopsis") or "", re.S))
+            t
+            for t in (
+                re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", p))).strip()
+                for p in re.findall(r"<p>(.*?)</p>", d.get("synopsis") or "", re.S)
+            )
             if t
         )
         self.alternative_titles = [d["rawTitle"].strip()] if d.get("rawTitle") else []
         self.status = _STATUS.get((d.get("status") or "").lower(), NovelStatus.unknown)
-        self.novel_tags = [t.strip() for t in (d.get("genres") or []) + (d.get("tags") or []) if t and t.strip()]
+        self.novel_tags = [
+            t.strip()
+            for t in (d.get("genres") or []) + (d.get("tags") or [])
+            if t and t.strip()
+        ]
         self.is_adult = bool(d.get("isAdult"))
         self.volumes = [Volume(id=1)]
 
@@ -116,7 +132,9 @@ class StarlitTalesCrawler(Crawler):
                     extra={"api": f"{_API}/chapters/{slug}/{num}"},
                 )
             )
-        logger.info("%s: %d free chapters, skipped %d locked", slug, len(self.chapters), locked)
+        logger.info(
+            "%s: %d free chapters, skipped %d locked", slug, len(self.chapters), locked
+        )
 
     # ---- body --------------------------------------------------------
 

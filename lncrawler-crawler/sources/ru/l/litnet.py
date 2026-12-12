@@ -99,9 +99,7 @@ class LitnetCrawler(Crawler):
             if g.get("name")
         ]
         self.tags = [
-            t.get("name", "").strip()
-            for t in (data.get("tags") or [])
-            if t.get("name")
+            t.get("name", "").strip() for t in (data.get("tags") or []) if t.get("name")
         ]
         cycle = data.get("cycle") or {}
         if cycle.get("title"):

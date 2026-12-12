@@ -8,8 +8,10 @@ from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from lncrawl.core.crawler import Crawler  # noqa: E402
-from lncrawl.core.exeptions import (FallbackToBrowser,  # noqa: E402
-                                    JobDeadlineExceeded)
+from lncrawl.core.exeptions import (
+    FallbackToBrowser,  # noqa: E402
+    JobDeadlineExceeded,
+)
 from lncrawl.core.scraper import Scraper  # noqa: E402
 from lncrawl.models import Chapter  # noqa: E402
 from lncrawl.templates.browser import shared  # noqa: E402
@@ -69,7 +71,10 @@ class JobDeadlineTests(SimpleTestCase):
         crawler.job_deadline = 30
         crawler.started_at -= 31
         self.assertTrue(crawler.deadline_exceeded())
-        chapters = [Chapter(1, url="https://example.test/1"), Chapter(2, url="https://example.test/2")]
+        chapters = [
+            Chapter(1, url="https://example.test/1"),
+            Chapter(2, url="https://example.test/2"),
+        ]
         collected = []
         with self.assertRaises(JobDeadlineExceeded):
             for chapter in crawler.download_chapters(chapters):
@@ -259,4 +264,3 @@ class BrowserTemplateDeadlineTests(SimpleTestCase):
             list(crawler.download_chapters([Chapter(1, url="https://example.test/1")]))
         # The browser never got the chapter the soup pass already paid for.
         self.assertEqual(crawler.browser_bodies, 0)
-

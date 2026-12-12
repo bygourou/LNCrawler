@@ -80,9 +80,7 @@ class NovelDekDCrawler(Crawler):
         results: List[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
-            soup = self.get_soup(
-                f"https://novel.dek-d.com/list/top/0_-1/?page={page}"
-            )
+            soup = self.get_soup(f"https://novel.dek-d.com/list/top/0_-1/?page={page}")
             items = self._cards(soup)
             if not items:
                 break
@@ -115,17 +113,18 @@ class NovelDekDCrawler(Crawler):
             )
         )
         # "นิยาย" is the generic "novel" type label, not a tag
-        self.tags = [
-            unescape(t) for t in (data.get("tags") or []) if t and t != "นิยาย"
-        ]
+        self.tags = [unescape(t) for t in (data.get("tags") or []) if t and t != "นิยาย"]
         self.genres: List[str] = []
 
         page = 1
         while page <= 2000:
-            payload = self.get_json(
-                f"{CHAPTER_API}/novel/{novel_id}/chapter/list?page={page}",
-                headers=REFERER,
-            ).get("data") or {}
+            payload = (
+                self.get_json(
+                    f"{CHAPTER_API}/novel/{novel_id}/chapter/list?page={page}",
+                    headers=REFERER,
+                ).get("data")
+                or {}
+            )
             for item in payload.get("list") or []:
                 chapter_id = item.get("id")
                 if chapter_id is None:
@@ -164,9 +163,12 @@ class NovelDekDCrawler(Crawler):
         if not (novel_id and chapter_id):
             return ""
 
-        payload = self.get_json(
-            f"{CHAPTER_API}/novel/{novel_id}/chapter/{chapter_id}", headers=REFERER
-        ).get("data") or {}
+        payload = (
+            self.get_json(
+                f"{CHAPTER_API}/novel/{novel_id}/chapter/{chapter_id}", headers=REFERER
+            ).get("data")
+            or {}
+        )
         return self._strip_promos(payload.get("body") or "")
 
     def _strip_promos(self, body: str) -> str:

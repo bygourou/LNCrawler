@@ -75,7 +75,9 @@ class ChooseCanonicalTests(SimpleTestCase):
 
     def test_two_more_net_votes_replace_current(self):
         challenger = source(2, upvotes=7, chapters=10, title="Challenger")
-        self.assertIs(choose_canonical([self.current, challenger], self.current), challenger)
+        self.assertIs(
+            choose_canonical([self.current, challenger], self.current), challenger
+        )
 
     def test_better_language_tier_replaces_current_with_fewer_votes(self):
         current = source(1, "ar", upvotes=50, title="Arabic")
@@ -105,7 +107,9 @@ class RefreshNamingTests(TestCase):
 
     def add_source(self, language="en", **fields):
         self.count += 1
-        external = ExternalSource.objects.create(source_name=f"naming-site-{self.count}")
+        external = ExternalSource.objects.create(
+            source_name=f"naming-site-{self.count}"
+        )
         return make_source(
             self.novel,
             language=language,
@@ -156,18 +160,21 @@ class FromMetaJsonNamingTests(TestCase):
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({
-                "record_version": 3,
-                "novel": {
-                    "title": "Lord of the Mysteries",
-                    "url": "http://site/lotm",
-                    "source_key": "site",
-                    "language": language,
+            json.dump(
+                {
+                    "record_version": 3,
+                    "novel": {
+                        "title": "Lord of the Mysteries",
+                        "url": "http://site/lotm",
+                        "source_key": "site",
+                        "language": language,
+                    },
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
                 },
-                "volumes": [],
-                "chapters": [],
-                "crawl": {"completed": True},
-            }, handle)
+                handle,
+            )
         return path
 
     def test_import_sets_canonical_and_a_blank_language_counts_as_english(self):
@@ -193,7 +200,9 @@ class MergeSplitNamingTests(MergeTestCase):
 
     def test_merge_keeps_canonical_within_the_margin(self):
         duplicate = Novel.objects.create(slug="lom", novel_path="lom")
-        self.make_source(duplicate, self.es_b, "lom", "http://b/lom", "lom", "novelbin", 3)
+        self.make_source(
+            duplicate, self.es_b, "lom", "http://b/lom", "lom", "novelbin", 3
+        )
 
         merge_novels(duplicate, self.target)
 
@@ -209,17 +218,31 @@ class MergeSplitNamingTests(MergeTestCase):
 
         merge_novels(duplicate, self.target)
 
-        self.assertFalse(NovelFromSource.objects.filter(pk=self.target_source.pk).exists())
+        self.assertFalse(
+            NovelFromSource.objects.filter(pk=self.target_source.pk).exists()
+        )
         self.target.refresh_from_db()
         self.assertEqual(self.target.canonical_source_id, incoming.pk)
 
     def _split_fixture(self):
         self.novel = Novel.objects.create(slug="rezero", novel_path="rezero")
         self.ln_source = self.make_source(
-            self.novel, self.es_a, "Re:Zero LN", "http://ln/rezero", "rezero", "lightnovel", 3
+            self.novel,
+            self.es_a,
+            "Re:Zero LN",
+            "http://ln/rezero",
+            "rezero",
+            "lightnovel",
+            3,
         )
         self.web_source = self.make_source(
-            self.novel, self.es_b, "Re:Zero WN", "http://web/rezero", "rezero", "webnovel", 2
+            self.novel,
+            self.es_b,
+            "Re:Zero WN",
+            "http://web/rezero",
+            "rezero",
+            "webnovel",
+            2,
         )
         refresh_naming(self.novel)
 
@@ -237,7 +260,9 @@ class MergeSplitNamingTests(MergeTestCase):
     def test_move_sources_sets_canonical_on_both_novels(self):
         self._split_fixture()
         other = Novel.objects.create(slug="other", novel_path="other")
-        other_source = self.make_source(other, self.es_a, "Other", "http://x/other", "other", "other", 0)
+        other_source = self.make_source(
+            other, self.es_a, "Other", "http://x/other", "other", "other", 0
+        )
         # Chapters with content are equal (none), so a downvote makes the moved source the better one.
         NovelFromSource.objects.filter(pk=other_source.pk).update(downvotes=5)
         refresh_naming(other)
@@ -253,7 +278,9 @@ class MergeSplitNamingTests(MergeTestCase):
 
 class NovelNamingRulesTests(SimpleTestCase):
     def test_whole_word_suffixes_are_kept(self):
-        self.assertEqual(novel_naming_rules("Tales of the Incomplete"), "Tales of the Incomplete")
+        self.assertEqual(
+            novel_naming_rules("Tales of the Incomplete"), "Tales of the Incomplete"
+        )
         self.assertEqual(novel_naming_rules("The Kiln"), "The Kiln")
         self.assertEqual(novel_naming_rules("Kiln"), "Kiln")
 
@@ -287,9 +314,13 @@ class NovelNamingRulesTests(SimpleTestCase):
         self.assertEqual(novel_folder_name("Foo-LN"), "foolightnovel")
 
     def test_folder_name_is_sanitized_lowercased_and_truncated(self):
-        self.assertEqual(novel_folder_name("Lord-of-the-Mysteries"), "lord of the mysteries")
+        self.assertEqual(
+            novel_folder_name("Lord-of-the-Mysteries"), "lord of the mysteries"
+        )
         self.assertEqual(novel_folder_name("Foo (Light Novel)"), "foolightnovel")
-        self.assertEqual(novel_folder_name("Tales of the Incomplete"), "tales of the incomplete")
+        self.assertEqual(
+            novel_folder_name("Tales of the Incomplete"), "tales of the incomplete"
+        )
         self.assertEqual(novel_folder_name(""), "unknown_novel")
         self.assertLessEqual(len(novel_folder_name("a" * 300).encode("utf-8")), 180)
 
@@ -308,17 +339,24 @@ class ExternalSourceDeleteNamingTests(TestCase):
     def test_deleting_an_external_source_moves_the_canonical_to_the_rest(self):
         novel = Novel.objects.create(slug="lotm", novel_path="lotm")
         gone = make_source(
-            novel, external=ExternalSource.objects.create(source_name="naming-gone"),
-            title="Gone", source_url="http://gone/1", upvotes=9,
+            novel,
+            external=ExternalSource.objects.create(source_name="naming-gone"),
+            title="Gone",
+            source_url="http://gone/1",
+            upvotes=9,
         )
         kept = make_source(
-            novel, external=ExternalSource.objects.create(source_name="naming-kept"),
-            title="Kept", source_url="http://kept/1",
+            novel,
+            external=ExternalSource.objects.create(source_name="naming-kept"),
+            title="Kept",
+            source_url="http://kept/1",
         )
         refresh_naming(novel)
         self.assertEqual(novel.canonical_source_id, gone.pk)
 
-        ExternalSourceAdmin(ExternalSource, admin.site)._delete_with_sources(gone.external_source)
+        ExternalSourceAdmin(ExternalSource, admin.site)._delete_with_sources(
+            gone.external_source
+        )
 
         novel.refresh_from_db()
         self.assertEqual(novel.canonical_source_id, kept.pk)
@@ -339,7 +377,9 @@ class CanonicalSourceMigrationTests(TransactionTestCase):
         NovelFromSource = old_apps.get_model("lncrawler_api", "NovelFromSource")
 
         Novel.objects.create(title="Empty", slug="empty-mig", novel_path="empty-mig")
-        novel = Novel.objects.create(title="Lord", slug="lord-mig", novel_path="lord-mig")
+        novel = Novel.objects.create(
+            title="Lord", slug="lord-mig", novel_path="lord-mig"
+        )
         english = NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(source_name="mig-en"),
@@ -357,7 +397,9 @@ class CanonicalSourceMigrationTests(TransactionTestCase):
             available_chapters_count=50,
         )
 
-        blank = Novel.objects.create(title="Blank", slug="blank-mig", novel_path="blank-mig")
+        blank = Novel.objects.create(
+            title="Blank", slug="blank-mig", novel_path="blank-mig"
+        )
         blank_source = NovelFromSource.objects.create(
             novel=blank,
             external_source=ExternalSource.objects.create(source_name="mig-blank"),
@@ -382,9 +424,14 @@ class CanonicalSourceMigrationTests(TransactionTestCase):
             NewNovel = new_apps.get_model("lncrawler_api", "Novel")
 
             self.assertFalse(NewNovel.objects.filter(slug="empty-mig").exists())
-            self.assertEqual(NewNovel.objects.get(slug="lord-mig").canonical_source_id, english.pk)
+            self.assertEqual(
+                NewNovel.objects.get(slug="lord-mig").canonical_source_id, english.pk
+            )
             # A blank language is English: it wins the tier and is stored as 'en'.
-            self.assertEqual(NewNovel.objects.get(slug="blank-mig").canonical_source_id, blank_source.pk)
+            self.assertEqual(
+                NewNovel.objects.get(slug="blank-mig").canonical_source_id,
+                blank_source.pk,
+            )
             NewSource = new_apps.get_model("lncrawler_api", "NovelFromSource")
             self.assertEqual(NewSource.objects.get(pk=blank_source.pk).language, "en")
         finally:

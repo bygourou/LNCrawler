@@ -10,6 +10,7 @@ dropped from chapter titles, and so is a leading "Volume N, ". Navigation lines
 and the repeated "Chapter N" heading are removed from bodies.
 Without a "Synopsis" line, the blurb is the prose after the page's header fields.
 """
+
 import re
 from typing import List, Optional
 
@@ -25,7 +26,10 @@ _FIELD = re.compile(
     re.I,
 )
 # Store and support notes between the header and the blurb.
-_NOTE = re.compile(r"official (?:release|translation)|available (?:now|physically|digitally)|^(?:link|read more)$", re.I)
+_NOTE = re.compile(
+    r"official (?:release|translation)|available (?:now|physically|digitally)|^(?:link|read more)$",
+    re.I,
+)
 _BLURB_STOP = {"Chapters", "Contents", "Table of Contents", "Translation Progress"}
 _NAV = re.compile(
     r"^\W*(Last Chapter\s*\|\s*TOC\s*\|\s*Next Chapter|Previous Chapter|Next Chapter|Table of Contents)\W*$",
@@ -42,7 +46,11 @@ def _blurb(lines: List[str]) -> str:
     start = fields[-1] + 1
     stop = min(len(lines), start + 60)
     end = next((k for k in range(start, stop) if lines[k] in _BLURB_STOP), stop)
-    keep = [x for x in lines[start:end] if len(x) >= 25 and not x.startswith("*") and not _NOTE.search(x)]
+    keep = [
+        x
+        for x in lines[start:end]
+        if len(x) >= 25 and not x.startswith("*") and not _NOTE.search(x)
+    ]
     return "\n".join(keep)
 
 
@@ -56,7 +64,9 @@ def _heading(title: str) -> re.Pattern:
 class BarnnnCrawler(BloggerLabelTemplate):
     base_url = ["https://barnnn.blogspot.com/"]
     language = "en"
-    excluded_label_re = re.compile(r"^(?:japanese|voice drama|short stor(?:y|ies))$", re.I)
+    excluded_label_re = re.compile(
+        r"^(?:japanese|voice drama|short stor(?:y|ies))$", re.I
+    )
 
     def _page(self, label: str) -> Optional[str]:
         """The label's novel page slug: the page its posts link, else the page
@@ -90,11 +100,21 @@ class BarnnnCrawler(BloggerLabelTemplate):
         if m:
             name = re.sub(r"\s*\(\s*", " (", re.sub(r"\s+\)", ")", m.group(1)))
             self.novel_author = name.strip()
-        st = re.search(r"\bStatus(?: in COO)?:?\s+(Ongoing|Completed|Complete|Hiatus)\b", flat, re.I)
+        st = re.search(
+            r"\bStatus(?: in COO)?:?\s+(Ongoing|Completed|Complete|Hiatus)\b",
+            flat,
+            re.I,
+        )
         if st:
-            self.status = NovelStatus.completed if st.group(1).lower().startswith("complet") else NovelStatus.ongoing
+            self.status = (
+                NovelStatus.completed
+                if st.group(1).lower().startswith("complet")
+                else NovelStatus.ongoing
+            )
         prog = re.search(
-            r"Translation Progress:?\s*(?:(\d+)\s*/\s*(\d+)|(Complete[d]?|Ongoing|Hiatus)\b)", flat, re.I
+            r"Translation Progress:?\s*(?:(\d+)\s*/\s*(\d+)|(Complete[d]?|Ongoing|Hiatus)\b)",
+            flat,
+            re.I,
         )
         if prog and prog.group(1):
             done = int(prog.group(1)) >= int(prog.group(2))
@@ -102,16 +122,29 @@ class BarnnnCrawler(BloggerLabelTemplate):
         elif prog:
             word = prog.group(3).lower()
             self.status = (
-                NovelStatus.completed if word.startswith("complet")
-                else NovelStatus.ongoing if word == "ongoing"
+                NovelStatus.completed
+                if word.startswith("complet")
+                else NovelStatus.ongoing
+                if word == "ongoing"
                 else NovelStatus.hiatus
             )
-        lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         if "Synopsis" in lines:
             start = lines.index("Synopsis") + 1
             stop = {"Chapters", "Contents", "Table of Contents", "Translation Progress"}
-            end = next((k for k in range(start, min(len(lines), start + 30)) if lines[k] in stop), None)
-            text = "\n".join(lines[start : end if end is not None else start + 30]).strip()
+            end = next(
+                (
+                    k
+                    for k in range(start, min(len(lines), start + 30))
+                    if lines[k] in stop
+                ),
+                None,
+            )
+            text = "\n".join(
+                lines[start : end if end is not None else start + 30]
+            ).strip()
             if text:
                 self.novel_synopsis = text
         else:

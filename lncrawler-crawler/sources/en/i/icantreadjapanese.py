@@ -7,6 +7,7 @@ lists the categories with at least _MIN_POSTS posts, minus _NON_NOVEL
 synopsis and cover come from the novel's info page: the home-menu link, or
 <home><slug>/, when that page has a "Synopsis:" label.
 """
+
 import logging
 import re
 from urllib.parse import unquote, urlparse
@@ -39,7 +40,11 @@ _AUTHOR = re.compile(r"\bAuthor:\s*(.+?)\s*(?:\||$)")
 
 def _same_name(a: str, b: str) -> bool:
     wa, wb = _words(a), _words(b)
-    return bool(wa) and (wa == wb or "".join(sorted(wa)) == "".join(sorted(wb)) or _letters(a) == _letters(b))
+    return bool(wa) and (
+        wa == wb
+        or "".join(sorted(wa)) == "".join(sorted(wb))
+        or _letters(a) == _letters(b)
+    )
 
 
 def _words(text: str) -> frozenset:
@@ -65,7 +70,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
             m = _VOL.search(ch.title)
             if m:
                 ch.volume = int(m.group(1))
-                ch.title = ch.title[m.end():].strip() or ch.title
+                ch.title = ch.title[m.end() :].strip() or ch.title
             volumes.add(ch.volume)
         self.volumes = [Volume(id=i) for i in sorted(volumes)]
         # Image-only posts (illustrations) have no text: they are dropped, not kept as empty chapters.
@@ -124,7 +129,11 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
             base = self.home_url.rstrip("/")
             for a in self.get_soup(self.home_url).select("a[href]"):
                 href = a["href"].split("?")[0].split("#")[0].rstrip("/")
-                if not href.startswith(base + "/") or "/category/" in href or "/tag/" in href:
+                if (
+                    not href.startswith(base + "/")
+                    or "/category/" in href
+                    or "/tag/" in href
+                ):
                     continue
                 self._menu_links.append((a.get_text(" ", strip=True), href + "/"))
         return self._menu_links
@@ -185,7 +194,8 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         rows = [
             c
             for c in self._categories()
-            if not _NON_NOVEL.search(c["name"]) and (c.get("post_count") or 0) >= _MIN_POSTS
+            if not _NON_NOVEL.search(c["name"])
+            and (c.get("post_count") or 0) >= _MIN_POSTS
         ]
         return [
             SearchResult(

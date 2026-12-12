@@ -49,7 +49,7 @@ class NovelBinCrawler(Crawler):
         for tag in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(tag.string or "")
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             if isinstance(data, dict) and data.get("@type") == "Book":
                 return data
@@ -103,9 +103,9 @@ class NovelBinCrawler(Crawler):
         )
         logger.info("Novel title: %s", self.novel_title)
 
-        self.novel_author = meta("og:novel:author") or (
-            book.get("author") or {}
-        ).get("name", "")
+        self.novel_author = meta("og:novel:author") or (book.get("author") or {}).get(
+            "name", ""
+        )
         logger.info("Novel author: %s", self.novel_author)
 
         self.novel_cover = meta("og:image")

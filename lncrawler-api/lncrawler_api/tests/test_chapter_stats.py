@@ -54,9 +54,27 @@ class RefreshChapterStatsTests(TestCase):
         )
 
     def test_first_and_latest_follow_chapter_id_not_insert_order(self):
-        ten = Chapter.objects.create(novel_from_source=self.source, chapter_id=10, url="u10", title="10", has_content=True)
-        two = Chapter.objects.create(novel_from_source=self.source, chapter_id=2, url="u2", title="2", has_content=True)
-        Chapter.objects.create(novel_from_source=self.source, chapter_id=7, url="u7", title="7", has_content=False)
+        ten = Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=10,
+            url="u10",
+            title="10",
+            has_content=True,
+        )
+        two = Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=2,
+            url="u2",
+            title="2",
+            has_content=True,
+        )
+        Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=7,
+            url="u7",
+            title="7",
+            has_content=False,
+        )
 
         refresh_chapter_stats([self.source.pk])
 
@@ -84,7 +102,9 @@ class RefreshChapterStatsTests(TestCase):
         self.assertEqual(refresh_chapter_stats(ids), 1)
 
     def test_batches_over_every_source_when_no_ids_are_given(self):
-        sources = [make_source(make_novel(f"Batch {i}", f"batch-{i}")) for i in range(5)]
+        sources = [
+            make_source(make_novel(f"Batch {i}", f"batch-{i}")) for i in range(5)
+        ]
         for count, source in enumerate(sources, start=1):
             add_chapters(source, [True] * count)
 
@@ -116,7 +136,9 @@ class RefreshChapterStatsTests(TestCase):
                 raise DatabaseError("simulated failure")
             return real(cursor, source_ids)
 
-        with patch.object(chapter_stats, "refresh_chapter_stats_sql", side_effect=flaky):
+        with patch.object(
+            chapter_stats, "refresh_chapter_stats_sql", side_effect=flaky
+        ):
             updated = refresh_chapter_stats([first.pk, second.pk], batch_size=1)
 
         self.assertEqual(len(calls), 2)
@@ -142,7 +164,13 @@ class ChapterAdminStatsTests(TestCase):
         self.assertEqual(stats(self.new), (1, 1, self.moved.pk, self.moved.pk))
 
     def test_adding_a_chapter_refreshes_its_source(self):
-        added = Chapter(novel_from_source=self.old, chapter_id=3, url="u3", title="3", has_content=True)
+        added = Chapter(
+            novel_from_source=self.old,
+            chapter_id=3,
+            url="u3",
+            title="3",
+            has_content=True,
+        )
         self.admin.save_model(self.request, added, form=None, change=False)
 
         self.assertEqual(stats(self.old), (3, 3, self.first.pk, added.pk))
@@ -157,7 +185,8 @@ class ChapterAdminStatsTests(TestCase):
         refresh_chapter_stats([self.new.pk])
 
         self.admin.delete_queryset(
-            self.request, Chapter.objects.filter(pk__in=[self.moved.pk, new_first.pk]),
+            self.request,
+            Chapter.objects.filter(pk__in=[self.moved.pk, new_first.pk]),
         )
 
         self.assertEqual(stats(self.old), (1, 1, self.first.pk, self.first.pk))

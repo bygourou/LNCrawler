@@ -39,4 +39,3 @@ class CkandawritesOnline(MangaStreamTemplate):
             if page > 200:
                 break
         return results[offset : offset + limit]
-

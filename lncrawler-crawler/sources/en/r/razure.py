@@ -6,6 +6,7 @@ excludes manga adaptations and avoids duplicate REST entries. Chapter rows on th
 (a.cn-chapter-row) with data-premium="1" are timer/coin locked: skipped and
 counted. Bodies are in article .cr-full-prose of each chapter page.
 """
+
 import logging
 import re
 from typing import List
@@ -79,8 +80,14 @@ class RazureCrawler(Crawler):
             label = item.select_one(".cn-meta-label")
             if not label:
                 continue
-            key = re.sub(r"[^A-Za-z ]", "", label.get_text(" ", strip=True)).strip().lower()
-            value = item.get_text(" ", strip=True)[len(label.get_text(" ", strip=True)) :].strip()
+            key = (
+                re.sub(r"[^A-Za-z ]", "", label.get_text(" ", strip=True))
+                .strip()
+                .lower()
+            )
+            value = item.get_text(" ", strip=True)[
+                len(label.get_text(" ", strip=True)) :
+            ].strip()
             if not value:
                 continue
             if key == "author":
@@ -93,9 +100,13 @@ class RazureCrawler(Crawler):
         syn = soup.select_one(".cn-synopsis-content")
         if syn:
             self.novel_synopsis = "\n".join(
-                p.get_text(" ", strip=True) for p in syn.select("p") if p.get_text(strip=True)
+                p.get_text(" ", strip=True)
+                for p in syn.select("p")
+                if p.get_text(strip=True)
             ) or syn.get_text(" ", strip=True)
-        self.novel_tags = [a.get_text(strip=True) for a in soup.select(".cn-genres-pills a")]
+        self.novel_tags = [
+            a.get_text(strip=True) for a in soup.select(".cn-genres-pills a")
+        ]
 
         locked = 0
         seen = set()

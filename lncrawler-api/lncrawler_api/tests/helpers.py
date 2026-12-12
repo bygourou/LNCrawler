@@ -57,7 +57,11 @@ def make_source(novel, language="en", external=None, **fields):
     tag = uuid.uuid4().hex[:8]
     if external is None:
         external = ExternalSource.objects.create(source_name=f"src-{novel.slug}-{tag}")
-    values = {"title": str(novel), "source_url": f"http://{novel.slug}-{tag}/1", **fields}
+    values = {
+        "title": str(novel),
+        "source_url": f"http://{novel.slug}-{tag}/1",
+        **fields,
+    }
     source = NovelFromSource.objects.create(
         novel=novel, external_source=external, language=language, **values
     )

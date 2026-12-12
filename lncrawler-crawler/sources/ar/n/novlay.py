@@ -87,9 +87,7 @@ class NovlayCrawler(Crawler):
             start += len(batch)
         return entries
 
-    def _load_chapters(
-        self, label_id: str, doc_id: str
-    ) -> List[Tuple[str, str]]:
+    def _load_chapters(self, label_id: str, doc_id: str) -> List[Tuple[str, str]]:
         entries: List[dict] = self._feed_entries(label_id) if label_id else []
         # A label can group several novels by the same author, so keep only the
         # posts that carry this novel's Firebase doc id.
@@ -127,7 +125,11 @@ class NovlayCrawler(Crawler):
                 paid += 1
                 continue
             alt = next(
-                (l["href"] for l in entry.get("link") or [] if l.get("rel") == "alternate"),
+                (
+                    l["href"]
+                    for l in entry.get("link") or []
+                    if l.get("rel") == "alternate"
+                ),
                 None,
             )
             if not alt or alt.rstrip("/") == novel_url:
@@ -156,9 +158,8 @@ class NovlayCrawler(Crawler):
 
         self.novel_cover = self._meta(soup, "og:image") or None
 
-        description = (
-            soup.select_one(".info-block h3")
-            or soup.select_one('[itemprop="description"]')
+        description = soup.select_one(".info-block h3") or soup.select_one(
+            '[itemprop="description"]'
         )
         if isinstance(description, Tag):
             self.novel_synopsis = self.cleaner.extract_contents(description)
@@ -243,14 +244,20 @@ class NovlayCrawler(Crawler):
             if "novel-text" in content or "detail-item" not in content:
                 continue
             alt = next(
-                (l["href"] for l in entry.get("link") or [] if l.get("rel") == "alternate"),
+                (
+                    l["href"]
+                    for l in entry.get("link") or []
+                    if l.get("rel") == "alternate"
+                ),
                 None,
             )
             title = ((entry.get("title") or {}).get("$t") or "").strip()
             if not alt or alt in seen:
                 continue
             seen.add(alt)
-            img = BeautifulSoup(content, "html.parser").select_one('img[itemprop="image"]')
+            img = BeautifulSoup(content, "html.parser").select_one(
+                'img[itemprop="image"]'
+            )
             cover = self.image_url(img)
             results.append(SearchResult(title=title, url=alt, cover=cover))
             if len(results) >= 10:

@@ -131,9 +131,7 @@ class ProjectMaduraiCrawler(Crawler):
         rows = [r for r in self._load_catalog() if _work_id(r["links"][0]) == work_id]
 
         if rows:
-            exact = next(
-                (r for r in rows if self.novel_url in r["links"]), rows[0]
-            )
+            exact = next((r for r in rows if self.novel_url in r["links"]), rows[0])
             self.novel_title = exact["title"]
             self.novel_author = exact["author"]
             if exact["genre"]:
@@ -153,7 +151,10 @@ class ProjectMaduraiCrawler(Crawler):
                         links.append(link)
             links.sort(key=_part_key)
         else:
-            logger.warning("Work %s not in the catalogue; treating the file as one chapter", work_id)
+            logger.warning(
+                "Work %s not in the catalogue; treating the file as one chapter",
+                work_id,
+            )
             links = [self.novel_url]
             self._fallback_title()
 
@@ -163,9 +164,7 @@ class ProjectMaduraiCrawler(Crawler):
         for index, link in enumerate(links, start=1):
             # One file is the whole work; a split work has no title per part.
             title = self.novel_title if len(links) == 1 else ""
-            self.chapters.append(
-                Chapter(id=index, volume=1, title=title, url=link)
-            )
+            self.chapters.append(Chapter(id=index, volume=1, title=title, url=link))
 
     def _fallback_title(self) -> None:
         soup = self.get_soup(self.novel_url)
@@ -230,10 +229,17 @@ class ProjectMaduraiCrawler(Crawler):
         texts = [body_migrations.block_text(b) for b in blocks]
         # The stored body has lost the "freely distribute" line (a boilerplate
         # marker), so the notice ends at the site link line that precedes it.
-        start = next((i for i, t in enumerate(texts) if "This webpage with Tamil Text" in t), None)
+        start = next(
+            (i for i, t in enumerate(texts) if "This webpage with Tamil Text" in t),
+            None,
+        )
         if start is not None:
             end = next(
-                (i for i in range(start, min(start + 15, len(blocks))) if "projectmadurai.org" in texts[i]),
+                (
+                    i
+                    for i in range(start, min(start + 15, len(blocks)))
+                    if "projectmadurai.org" in texts[i]
+                ),
                 None,
             )
             if end is None:

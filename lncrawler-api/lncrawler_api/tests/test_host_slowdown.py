@@ -30,7 +30,9 @@ class FakeTime:
 class HostSlowdownTests(SimpleTestCase):
     def setUp(self):
         self.time = FakeTime()
-        self.slowdown = taskman.HostSlowdown(clock=self.time.clock, sleep=self.time.sleep)
+        self.slowdown = taskman.HostSlowdown(
+            clock=self.time.clock, sleep=self.time.sleep
+        )
 
     def _throttle(self, times=1, host="a.example"):
         for _ in range(times):
@@ -133,7 +135,9 @@ class HostSlowdownTests(SimpleTestCase):
             self.slowdown.record(f"host{number}.example", 429)
         self.assertLessEqual(len(self.slowdown), taskman.MAX_HOST_SLOWDOWNS)
         # The most recent host is still there; the oldest was evicted first.
-        self.assertEqual(self.slowdown.interval(f"host{taskman.MAX_HOST_SLOWDOWNS + 19}.example"), 1)
+        self.assertEqual(
+            self.slowdown.interval(f"host{taskman.MAX_HOST_SLOWDOWNS + 19}.example"), 1
+        )
         self.assertEqual(self.slowdown.interval("host0.example"), 0.0)
 
     def test_gate_observes_a_throttle_and_a_clean_answer(self):

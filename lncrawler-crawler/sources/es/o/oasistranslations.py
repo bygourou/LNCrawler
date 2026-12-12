@@ -27,7 +27,9 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-API = "https://public-api.wordpress.com/wp/v2/sites/oasistranslations.wordpress.com/posts"
+API = (
+    "https://public-api.wordpress.com/wp/v2/sites/oasistranslations.wordpress.com/posts"
+)
 # "<Serie> [Volumen N[.M]] Capítulo ..." or "<Serie> [Volumen N] Parte ...".
 # Prólogo, Epílogo, Ilustraciones, Epub/PDF, Historia Corta, Interludio, Side Story
 # etc. do not start with Capítulo/Parte and are skipped.
@@ -264,7 +266,9 @@ class OasisTranslationsCrawler(Crawler):
         self.novel_synopsis = "\n".join(synopsis)
 
         self.novel_author = ficha.get("Autor", "")
-        self.novel_tags = [t.strip() for t in ficha.get("Género", "").split(",") if t.strip()]
+        self.novel_tags = [
+            t.strip() for t in ficha.get("Género", "").split(",") if t.strip()
+        ]
         self.alternative_titles = [
             ficha[k] for k in ("Título Alternativo", "Título Japonés") if ficha.get(k)
         ]

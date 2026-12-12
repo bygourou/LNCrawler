@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 _VOLUME_RE = re.compile(r"vol(?:ume)?\.?\s*(\d+)(?:\s*[-–]\s*(\d+))?", re.IGNORECASE)
 _BRACKET_RE = re.compile(r"\[[^\]]*\]")
 _EMOJI_RE = re.compile(
-    "[\U0001F000-\U0001FAFF\u2190-\u21FF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]+"
+    "[\U0001f000-\U0001faff\u2190-\u21ff\u2600-\u27bf\u2b00-\u2bff\ufe0f\u200d]+"
 )
 # Series type badge under the title (``<a class="skind skind-...">``).
 _EDITIONS = {"skind-ln": "Light Novel", "skind-webnovel": "Web Novel"}
@@ -70,7 +70,9 @@ class CyrisiaCrawler(EpubCrawler):
             raise LNException("Missing cyrisia credentials")
         csrf = ""
         try:
-            csrf = (self.get_json(f"{self.home_url}api/account/csrf") or {}).get("csrf", "")
+            csrf = (self.get_json(f"{self.home_url}api/account/csrf") or {}).get(
+                "csrf", ""
+            )
         except Exception as e:
             logger.debug("csrf fetch failed: %s", e)
         headers = {"x-csrf-token": csrf} if csrf else {}
@@ -82,7 +84,9 @@ class CyrisiaCrawler(EpubCrawler):
         if not data.get("ok"):
             raise LNException(f"cyrisia login failed: {data}")
         self._login_done = True
-        logger.info("Logged in to cyrisia as %s", (data.get("user") or {}).get("username"))
+        logger.info(
+            "Logged in to cyrisia as %s", (data.get("user") or {}).get("username")
+        )
 
     def logout(self) -> None:
         try:
@@ -272,12 +276,14 @@ class CyrisiaCrawler(EpubCrawler):
             if epub_url in seen:
                 continue
             seen.add(epub_url)
-            name = (node.get("data-volume-name") or node.get_text(" ", strip=True)).strip()
+            name = (
+                node.get("data-volume-name") or node.get_text(" ", strip=True)
+            ).strip()
             volumes.append((node.get("data-idx"), name, epub_url))
         # preserve the page's own ordering; data-idx is a stable hint
         try:
             volumes.sort(key=lambda v: int(v[0]))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             pass
         return [(name, url) for _idx, name, url in volumes]
 
@@ -326,7 +332,9 @@ class CyrisiaCrawler(EpubCrawler):
             if num not in chosen or rank < chosen[num][0]:
                 chosen[num] = (rank, index, name, url)
 
-        merged = unnumbered + [(index, name, url) for _r, index, name, url in chosen.values()]
+        merged = unnumbered + [
+            (index, name, url) for _r, index, name, url in chosen.values()
+        ]
         merged.sort(key=lambda item: item[0])
         return [(name, url) for _index, name, url in merged]
 
@@ -372,7 +380,9 @@ class CyrisiaCrawler(EpubCrawler):
 
         series_name = self._series_name()
         if not series_name:
-            raise LNException(f"Cannot determine cyrisia series from {self.novel_url!r}")
+            raise LNException(
+                f"Cannot determine cyrisia series from {self.novel_url!r}"
+            )
 
         soup = self.get_soup(f"{self.home_url}series/{quote(series_name, safe='')}")
         self._parse_series_meta(soup)
@@ -419,7 +429,9 @@ class CyrisiaCrawler(EpubCrawler):
                 )
                 self.chapters.extend(chapters)
             self.volumes.append(
-                Volume(id=index, title=self._volume_title(name, index), cover_url=cover_url)
+                Volume(
+                    id=index, title=self._volume_title(name, index), cover_url=cover_url
+                )
             )
             self.progress = index
 

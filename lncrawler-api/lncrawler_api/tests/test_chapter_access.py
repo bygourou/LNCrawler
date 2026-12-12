@@ -78,10 +78,15 @@ class ChapterBodyReadTests(MergeTestCase):
         self.write_body("0123456789abcdef.json", "this chapter's body")
         chapter = self.chapter(chapter_id=3, body_ref="json/0123456789abcdef.json")
 
-        self.assertEqual(chapter_access.body_path(chapter), "json/0123456789abcdef.json")
+        self.assertEqual(
+            chapter_access.body_path(chapter), "json/0123456789abcdef.json"
+        )
         self.assertEqual(chapter.body, "this chapter's body")
         self.assertEqual(
-            get_chapter(self.source.absolute_source_path, body_path=chapter_access.body_path(chapter)),
+            get_chapter(
+                self.source.absolute_source_path,
+                body_path=chapter_access.body_path(chapter),
+            ),
             {"title": "0123456789abcdef.json", "body": "this chapter's body"},
         )
 
@@ -94,7 +99,10 @@ class ChapterBodyReadTests(MergeTestCase):
 
         self.assertEqual(chapter.body, "the renumbered chapter")
         # The position-based read, still used by the v2 importer, is unchanged.
-        self.assertEqual(get_chapter(self.source.absolute_source_path, 3)["body"], "the chapter now at position 3")
+        self.assertEqual(
+            get_chapter(self.source.absolute_source_path, 3)["body"],
+            "the chapter now at position 3",
+        )
 
     def test_a_row_without_body_ref_reads_the_position_file(self):
         # A v2 row: body_ref NULL until an import writes it.
@@ -105,13 +113,18 @@ class ChapterBodyReadTests(MergeTestCase):
         self.assertEqual(chapter.body, "position 3 body")
 
     def test_display_title_shows_the_number_readers_see(self):
-        self.assertEqual(self.chapter(chapter_id=1, number=Decimal("5.50")).display_title, "5.5. The Fool")
+        self.assertEqual(
+            self.chapter(chapter_id=1, number=Decimal("5.50")).display_title,
+            "5.5. The Fool",
+        )
         self.assertEqual(self.chapter(chapter_id=12).display_title, "12. The Fool")
 
     def test_a_body_ref_that_leaves_the_source_folder_is_refused(self):
         # `body_ref` comes from a crawl record and `Chapter.body` feeds a public payload: a
         # name that leaves the folder, is absolute, or looks like a 7z option is not read.
-        outside = os.path.join(self.source.absolute_source_path, "..", "other", "meta.json")
+        outside = os.path.join(
+            self.source.absolute_source_path, "..", "other", "meta.json"
+        )
         os.makedirs(os.path.dirname(outside), exist_ok=True)
         with open(outside, "w", encoding="utf-8") as handle:
             json.dump({"title": "x", "body": "another source's body"}, handle)
@@ -120,7 +133,9 @@ class ChapterBodyReadTests(MergeTestCase):
 
         cases = {
             "traversal": "json/../../other/meta.json",
-            "absolute": os.path.join(self.source.absolute_source_path, "json", "00003.json"),
+            "absolute": os.path.join(
+                self.source.absolute_source_path, "json", "00003.json"
+            ),
             "7z option": "-oX.json",
             # A bare name has no folder: it reads nothing, rather than falling into json/.
             "no json folder": "00003.json",
@@ -129,11 +144,14 @@ class ChapterBodyReadTests(MergeTestCase):
             with self.subTest(label):
                 chapter.body_ref = name
                 with patch.object(
-                    chapter_utils, "_read_archive_member",
+                    chapter_utils,
+                    "_read_archive_member",
                     side_effect=AssertionError("an unsafe name must never reach 7z"),
                 ):
                     self.assertIsNone(chapter.body)
-                self.assertIsNone(get_chapter(self.source.absolute_source_path, body_path=name))
+                self.assertIsNone(
+                    get_chapter(self.source.absolute_source_path, body_path=name)
+                )
 
     def test_a_body_ref_inside_the_archive_is_read(self):
         # The name `body_path` gives is also the json.7z member: a cold source has no
@@ -145,14 +163,19 @@ class ChapterBodyReadTests(MergeTestCase):
         self.write_body("00003.json", "the position file")
         subprocess.run(
             ["7z", "a", "-bso0", "json.7z", "json"],
-            cwd=self.source.absolute_source_path, check=True, capture_output=True,
+            cwd=self.source.absolute_source_path,
+            check=True,
+            capture_output=True,
         )
         shutil.rmtree(os.path.join(self.source.absolute_source_path, "json"))
         chapter = self.chapter(chapter_id=3, body_ref=f"json/{name}")
 
         self.assertEqual(chapter.body, "archived body")
         self.assertEqual(
-            get_chapter(self.source.absolute_source_path, body_path=chapter_access.body_path(chapter)),
+            get_chapter(
+                self.source.absolute_source_path,
+                body_path=chapter_access.body_path(chapter),
+            ),
             {"title": name, "body": "archived body"},
         )
 
@@ -166,7 +189,10 @@ class ChapterNumberSerializerTests(TestCase):
 
     def chapter(self, **fields):
         return Chapter.objects.create(
-            novel_from_source=self.source, url="http://payloads/1", title="The Fool", **fields
+            novel_from_source=self.source,
+            url="http://payloads/1",
+            title="The Fool",
+            **fields,
         )
 
     def test_chapter_card_and_content_carry_the_number(self):
@@ -227,7 +253,9 @@ class ChapterNumberSerializerTests(TestCase):
         # `dead` (the site is gone) and `disabled` (its crawler is off) both dim.
         rows = {}
         for status in ("alive", "dead", "disabled"):
-            external = ExternalSource.objects.create(source_name=f"site-{status}", status=status)
+            external = ExternalSource.objects.create(
+                source_name=f"site-{status}", status=status
+            )
             rows[status] = make_source(self.novel, external=external)
 
         flags = {

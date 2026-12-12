@@ -37,7 +37,10 @@ class AozoraCrawler(Crawler):
         results: List[SearchResult] = []
         seen = set()
         for row in self._load_index():
-            if query not in row["title"].lower() and query not in row["reading"].lower():
+            if (
+                query not in row["title"].lower()
+                and query not in row["reading"].lower()
+            ):
                 continue
             if row["id"] in seen or not row["card"]:
                 continue

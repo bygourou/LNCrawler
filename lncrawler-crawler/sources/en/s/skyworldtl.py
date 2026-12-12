@@ -11,6 +11,7 @@
 - Body: ``div.post-body``; the "Previous / Index / Next" nav line and the
   "VIP membership ad-free" site notice are removed.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -22,8 +23,11 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 
 logger = logging.getLogger(__name__)
 
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed,
-           "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 
 
 def _norm(text: str) -> str:
@@ -38,10 +42,12 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self.cleaner.bad_text_regex.update({
-            r"^\s*Previous\s+Index\s+Next\s*$",
-            r"VIP membership ad-free",
-        })
+        self.cleaner.bad_text_regex.update(
+            {
+                r"^\s*Previous\s+Index\s+Next\s*$",
+                r"VIP membership ad-free",
+            }
+        )
         self._library: Optional[List[dict]] = None
 
     # -- catalog ------------------------------------------------------- #
@@ -53,7 +59,11 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
             except Exception as e:  # the blog labels still work without it
                 logger.warning("skyworld library unavailable: %s", e)
                 data = []
-            self._library = [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
+            self._library = (
+                [x for x in data if isinstance(x, dict)]
+                if isinstance(data, list)
+                else []
+            )
         return self._library
 
     def _library_for(self, label: str) -> Optional[dict]:
@@ -78,7 +88,9 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
         # The novel's label appears as a stand-alone line in the body; drop it.
         target = _norm(self.novel_label())
         soup = BeautifulSoup(html, "lxml")
-        for node in soup.find_all(["p", "span", "div", "h1", "h2", "h3", "strong", "b"]):
+        for node in soup.find_all(
+            ["p", "span", "div", "h1", "h2", "h3", "strong", "b"]
+        ):
             if target and _norm(node.get_text(" ", strip=True)) == target:
                 node.decompose()
         return str(soup.body.decode_contents() if soup.body else soup)
@@ -88,7 +100,9 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
     def read_novel_info(self) -> None:
         super().read_novel_info()
         title = self.novel_title
-        prefix = re.compile(rf"^{re.escape(title)}\s*[-–:,]?\s*", re.I) if title else None
+        prefix = (
+            re.compile(rf"^{re.escape(title)}\s*[-–:,]?\s*", re.I) if title else None
+        )
         if prefix:
             for chapter in self.chapters:
                 stripped = prefix.sub("", chapter.title, count=1).strip()
@@ -108,7 +122,9 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
 
         badge = soup.select_one(".nsw-badge-status")
         if badge:
-            self.status = _STATUS.get(badge.get_text(strip=True).lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                badge.get_text(strip=True).lower(), NovelStatus.unknown
+            )
 
         genres, tags = [], []
         for row in soup.select(".nsw-meta-tags > div"):
@@ -123,7 +139,11 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
 
         box = soup.select_one(".nsw-summary-box")
         if box:
-            paras = [x.strip() for x in box.get_text("\n", strip=True).split("\n") if x.strip()]
+            paras = [
+                x.strip()
+                for x in box.get_text("\n", strip=True).split("\n")
+                if x.strip()
+            ]
             if paras and paras[0].rstrip(":").lower() == "synopsis":
                 paras = paras[1:]
             self.novel_synopsis = "".join(f"<p>{p}</p>" for p in paras)

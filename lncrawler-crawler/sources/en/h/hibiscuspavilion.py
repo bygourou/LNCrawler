@@ -48,14 +48,17 @@ logger = logging.getLogger(__name__)
 
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 _DATED_RE = re.compile(r"/\d{4}/\d{2}/\d{2}/[^/]+/?$")
-_CHAPTER_RE = re.compile(r"\b(chapter|prologue|epilogue|extra|interlude|side[- ]story)\b|\bch\.?\s*\d", re.I)
+_CHAPTER_RE = re.compile(
+    r"\b(chapter|prologue|epilogue|extra|interlude|side[- ]story)\b|\bch\.?\s*\d", re.I
+)
 _STATUS_TEXT_RE = re.compile(r"^\W*(ongoing|completed|hiatus|dropped)\W*$", re.I)
 # The blog's default image, shared by five novels: a placeholder, not a cover.
 _PLACEHOLDER_COVER_RE = re.compile(r"/1fab7\.png(?:\?|$)")
 # The landing post's tag block follows the blurb, one label per line ("Content Tags:",
 # "Characters:", "Elements:"): the synopsis ends where it starts.
 _TAG_BLOCK_RE = re.compile(
-    r"\n\s*(?:Content Tags?|Search Keywords?|Tags|Characters|Elements|Protagonists?)\s*:", re.I
+    r"\n\s*(?:Content Tags?|Search Keywords?|Tags|Characters|Elements|Protagonists?)\s*:",
+    re.I,
 )
 
 
@@ -85,7 +88,12 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         # Landing posts are dated paths, unlike the template's single-segment novel pages.
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
-        if p.netloc != self._host or p.query or p.fragment or not _DATED_RE.search(p.path):
+        if (
+            p.netloc != self._host
+            or p.query
+            or p.fragment
+            or not _DATED_RE.search(p.path)
+        ):
             return None
         url = urlunparse((p.scheme, p.netloc, p.path.rstrip("/") + "/", "", "", ""))
         if any(url == idx.rstrip("/") + "/" for idx in self._index_urls()):
@@ -132,14 +140,19 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         if self._mtl_urls_cache is not None:
             return self._mtl_urls_cache
         host = urlparse(self.home_url).netloc
-        data = self.get_json(f"{_API}{host}/posts/?search=MTL&number=100&fields=ID,URL,content")
+        data = self.get_json(
+            f"{_API}{host}/posts/?search=MTL&number=100&fields=ID,URL,content"
+        )
         urls: Set[str] = set()
         for post in data.get("posts") or []:
             text = self.make_soup(post.get("content") or "").get_text(" ", strip=True)
             if _MTL_DISCLOSURE_RE.search(text):
                 urls.add(post["URL"].split("?")[0].rstrip("/"))
         if (data.get("meta") or {}).get("next_page"):
-            logger.warning("MTL search on %s has more than one page; later MTL posts not read", host)
+            logger.warning(
+                "MTL search on %s has more than one page; later MTL posts not read",
+                host,
+            )
         self._mtl_urls_cache = urls
         return urls
 
@@ -175,10 +188,13 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         self.novel_tags = [
             a.get_text(" ", strip=True)
             for a in soup.select("a[rel~=tag]")
-            if a.get_text(strip=True) and not _STATUS_TEXT_RE.match(a.get_text(strip=True))
+            if a.get_text(strip=True)
+            and not _STATUS_TEXT_RE.match(a.get_text(strip=True))
         ]
         # The synopsis runs to the chapter list (a line that is only "Chapter N").
-        syn = re.search(r"Synopsis\s*\n(.+?)(?=\n\s*Chapter\s+\d+\s*(?:\n|$)|\Z)", text, re.S)
+        syn = re.search(
+            r"Synopsis\s*\n(.+?)(?=\n\s*Chapter\s+\d+\s*(?:\n|$)|\Z)", text, re.S
+        )
         if syn:
             blurb = _TAG_BLOCK_RE.split(syn.group(1), 1)[0]
             self.novel_synopsis = blurb.strip() or None
@@ -191,7 +207,9 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         soup = self.get_soup(chapter.url)
         if soup.select_one("form.post-password-form"):
             raise LockedChapter(f"Locked chapter (password): {chapter.url}")
-        body = soup.select_one(self.body_selector) or soup.select_one("article .entry-content")
+        body = soup.select_one(self.body_selector) or soup.select_one(
+            "article .entry-content"
+        )
         if body is None:
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)

@@ -8,6 +8,7 @@ discriminants dropped that way are read back from the raw title here:
   distinct works and are crawled into distinct folders.
 * ``sequel_number``: "Foo 2", "Foo Season 2" or "Foo Volume 3" is not "Foo".
 """
+
 import re
 from difflib import SequenceMatcher
 
@@ -150,5 +151,5 @@ def _strip_article(value):
     # ("Worm" vs "Worm Redux").
     for article in ("the ", "a ", "an "):
         if value.startswith(article):
-            return value[len(article):]
+            return value[len(article) :]
     return value

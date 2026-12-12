@@ -18,6 +18,7 @@
 - Machine translation: none seen. Paywall: none seen; a body matching ``locked_re``
   is refused as locked.
 """
+
 import logging
 import re
 from datetime import timedelta
@@ -47,7 +48,9 @@ _SEG = (
 #: body breadcrumb: "Home / <Novel title> / ch 12"
 _CRUMB_RE = re.compile(r"^\s*Home\s*/\s*(.+?)\s*/\s*(?:" + _SEG + r")", re.I)
 #: a breadcrumb line without its "Home" link: "/ <Title> / ch 8"
-_CRUMB_LINE_RE = re.compile(r"^\s*(?:home\s*)?/?\s*.*?\s*/\s*(?:" + _SEG + r")\s*$", re.I)
+_CRUMB_LINE_RE = re.compile(
+    r"^\s*(?:home\s*)?/?\s*.*?\s*/\s*(?:" + _SEG + r")\s*$", re.I
+)
 #: the synopsis post's body starts with this label
 _SUMMARY_RE = re.compile(r"plot summary\s*:\s*", re.I)
 #: the synopsis runs on into a genre line and a chapter list: cut there
@@ -97,7 +100,9 @@ class SweetDreamsTranslationsCrawler(Crawler):
     base_url = ["https://sweetdreamstranslations.blogspot.com/"]
     language = "en"
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content"
-    locked_re = re.compile(r"Get instant access to all chapters|This chapter is locked", re.I)
+    locked_re = re.compile(
+        r"Get instant access to all chapters|This chapter is locked", re.I
+    )
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -139,7 +144,10 @@ class SweetDreamsTranslationsCrawler(Crawler):
                 m = _SUMMARY_RE.match(text)
                 if m:
                     synopsis.setdefault(
-                        _norm(e.get("title", {}).get("$t", "") or ""), _SYNOPSIS_END_RE.split(text[m.end():], maxsplit=1)[0].strip()[:3000]
+                        _norm(e.get("title", {}).get("$t", "") or ""),
+                        _SYNOPSIS_END_RE.split(text[m.end() :], maxsplit=1)[0].strip()[
+                            :3000
+                        ],
                     )
                 continue
             title = " ".join(crumb.group(1).split())
@@ -148,10 +156,16 @@ class SweetDreamsTranslationsCrawler(Crawler):
                 continue
             rank, number, label = _segment(crumb)
             g = groups.setdefault(key, {"key": key, "title": title, "posts": []})
-            g["posts"].append({
-                "r": rank, "n": number, "p": _publish(e), "l": label, "u": link,
-                "t": (e.get("title", {}).get("$t", "") or "").strip(),
-            })
+            g["posts"].append(
+                {
+                    "r": rank,
+                    "n": number,
+                    "p": _publish(e),
+                    "l": label,
+                    "u": link,
+                    "t": (e.get("title", {}).get("$t", "") or "").strip(),
+                }
+            )
         novels = [
             {
                 "key": g["key"],
@@ -164,7 +178,9 @@ class SweetDreamsTranslationsCrawler(Crawler):
         novels.sort(key=lambda n: (-len(n["posts"]), n["key"]))
         logger.info(
             "Catalog: %d novels, %d chapter posts, %d with a synopsis",
-            len(novels), sum(len(n["posts"]) for n in novels), sum(1 for n in novels if n["synopsis"]),
+            len(novels),
+            sum(len(n["posts"]) for n in novels),
+            sum(1 for n in novels if n["synopsis"]),
         )
         return novels
 
@@ -188,7 +204,9 @@ class SweetDreamsTranslationsCrawler(Crawler):
         results = []
         for n in self._catalog():
             if all(w in n["title"].lower() for w in words):
-                results.append(SearchResult(title=n["title"], url=self._novel_url(n["key"])))
+                results.append(
+                    SearchResult(title=n["title"], url=self._novel_url(n["key"]))
+                )
         return results[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -216,7 +234,12 @@ class SweetDreamsTranslationsCrawler(Crawler):
                 continue
             seen.add(p["u"])
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=p["t"] or p["l"], url=p["u"], volume=1)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=p["t"] or p["l"],
+                    url=p["u"],
+                    volume=1,
+                )
             )
         if not self.chapters:
             raise LNException(f"No chapter posts for {self.novel_title}")

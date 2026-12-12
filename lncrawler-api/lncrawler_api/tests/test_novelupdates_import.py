@@ -38,10 +38,10 @@ class NovelUpdatesImportTests(TestCase):
             username="importer", email="importer@example.com", password="pw12345!"
         )
         self.novel = make_novel(
-        title="D-Genesis",
-        slug="d-genesis",
-        novel_path="d-genesis",
-    )
+            title="D-Genesis",
+            slug="d-genesis",
+            novel_path="d-genesis",
+        )
         self.source = NovelFromSource.objects.create(
             novel=self.novel,
             external_source=ExternalSource.objects.create(source_name="Test"),
@@ -105,7 +105,9 @@ class NovelUpdatesImportTests(TestCase):
             reverse("parse_novelupdates_import"),
             data={
                 "file": SimpleUploadedFile(
-                    "nu.xml", self.SAMPLE.encode("utf-8"), content_type="application/xml"
+                    "nu.xml",
+                    self.SAMPLE.encode("utf-8"),
+                    content_type="application/xml",
                 )
             },
         )
@@ -200,7 +202,7 @@ class NovelUpdatesImportTests(TestCase):
         make_novel(title="D-Genesis", slug="d-genesis-2", novel_path="d-genesis-2")
         self.client.force_login(self.user)
         sample = (
-            b'<nu_readinglist><list>Reading<series><title>D-Genesis</title>'
+            b"<nu_readinglist><list>Reading<series><title>D-Genesis</title>"
             b"<chp/></series></list></nu_readinglist>"
         )
         response = self.client.post(

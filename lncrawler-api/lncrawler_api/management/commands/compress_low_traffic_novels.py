@@ -21,52 +21,52 @@ def _current_source_path(source_pk):
 
 
 class Command(BaseCommand):
-    help = 'Compresses novels with less than 10 views in the last 7 days to save disk space'
+    help = "Compresses novels with less than 10 views in the last 7 days to save disk space"
 
     def add_arguments(self, parser):
         parser.add_argument(
-            '--min-views',
+            "--min-views",
             type=int,
             default=10,
-            help='Minimum weekly views threshold (novels below this will be compressed)',
+            help="Minimum weekly views threshold (novels below this will be compressed)",
         )
         parser.add_argument(
-            '--dry-run',
-            action='store_true',
-            help='Show which novels would be compressed without actually compressing them',
+            "--dry-run",
+            action="store_true",
+            help="Show which novels would be compressed without actually compressing them",
         )
         parser.add_argument(
-            '--nice',
+            "--nice",
             type=int,
             default=19,
-            help='nice level for the 7z compressor (higher = lower priority, 0 disables)',
+            help="nice level for the 7z compressor (higher = lower priority, 0 disables)",
         )
         parser.add_argument(
-            '--sleep',
+            "--sleep",
             type=float,
             default=1.0,
-            help='Seconds to sleep between sources so compression stays low-impact',
+            help="Seconds to sleep between sources so compression stays low-impact",
         )
         parser.add_argument(
-            '--max-sources',
+            "--max-sources",
             type=int,
             default=0,
-            help='Stop after compressing this many sources (0 = no limit)',
+            help="Stop after compressing this many sources (0 = no limit)",
         )
 
     def handle(self, *args, **options):
-        min_views = options['min_views']
-        dry_run = options['dry_run']
-        nice_level = options['nice']
-        pause = max(options['sleep'], 0.0)
-        max_sources = options['max_sources']
+        min_views = options["min_views"]
+        dry_run = options["dry_run"]
+        nice_level = options["nice"]
+        pause = max(options["sleep"], 0.0)
+        max_sources = options["max_sources"]
 
         window_start = WeeklySourceView.window_start()
 
         self.stdout.write(
             self.style.SUCCESS(
-                f'Finding novels with less than {min_views} views in the last '
-                f'{WeeklySourceView.WINDOW_DAYS} days'
+                f"Finding novels with less than {min_views} views in the last "
+                f"{WeeklySourceView.WINDOW_DAYS} days"
             )
         )
 
@@ -77,22 +77,24 @@ class Command(BaseCommand):
             WeeklySourceView.objects.filter(
                 granularity=WeeklySourceView.DAY, day__gte=window_start
             )
-            .values('source__novel_id')
-            .annotate(total_views=Sum('views'))
+            .values("source__novel_id")
+            .annotate(total_views=Sum("views"))
             .filter(total_views__gte=min_views)
-            .values('source__novel_id')
+            .values("source__novel_id")
         )
 
         base_qs = (
             Novel.objects.filter(sources__isnull=False)
             .exclude(id__in=popular_ids)
             .distinct()
-            .select_related('canonical_source')
-            .order_by('id')
+            .select_related("canonical_source")
+            .order_by("id")
         )
 
         if dry_run:
-            self.stdout.write(self.style.WARNING('DRY RUN - No actual compression will be performed'))
+            self.stdout.write(
+                self.style.WARNING("DRY RUN - No actual compression will be performed")
+            )
 
         compressed_count = 0
         failed_count = 0
@@ -106,7 +108,7 @@ class Command(BaseCommand):
             qs = base_qs
             if last_id is not None:
                 qs = qs.filter(id__gt=last_id)
-            batch = list(qs.prefetch_related('sources__external_source')[:CHUNK_SIZE])
+            batch = list(qs.prefetch_related("sources__external_source")[:CHUNK_SIZE])
             if not batch:
                 break
 
@@ -115,10 +117,10 @@ class Command(BaseCommand):
                 seen_count += 1
 
                 if dry_run:
-                    self.stdout.write(f'Would compress: {novel}')
+                    self.stdout.write(f"Would compress: {novel}")
                     continue
 
-                self.stdout.write(f'Processing: {novel}')
+                self.stdout.write(f"Processing: {novel}")
 
                 for source in novel.sources.all():
                     if max_sources and compressed_count >= max_sources:
@@ -152,14 +154,18 @@ class Command(BaseCommand):
                                     outcome = "reclaimed"
                                 else:
                                     self.stdout.write(
-                                        f'  Compressing source: {source.external_source.source_name}'
+                                        f"  Compressing source: {source.external_source.source_name}"
                                     )
-                                    outcome = "compressed" if chapter_utils.compress_folder_to_tar_7zip(
-                                        source_absolute_path=source_path,
-                                        json_folder="json",
-                                        tarfile_path=compressed_file_path,
-                                        nice_level=nice_level,
-                                    ) else "failed"
+                                    outcome = (
+                                        "compressed"
+                                        if chapter_utils.compress_folder_to_tar_7zip(
+                                            source_absolute_path=source_path,
+                                            json_folder="json",
+                                            tarfile_path=compressed_file_path,
+                                            nice_level=nice_level,
+                                        )
+                                        else "failed"
+                                    )
                     except Exception as e:
                         outcome = "error"
                         error = e
@@ -168,24 +174,30 @@ class Command(BaseCommand):
                         continue
                     if outcome == "reclaimed":
                         compressed_count += 1
-                        self.stdout.write(self.style.SUCCESS(
-                            f'    Reclaimed extracted copy of {source.external_source.source_name}'
-                        ))
+                        self.stdout.write(
+                            self.style.SUCCESS(
+                                f"    Reclaimed extracted copy of {source.external_source.source_name}"
+                            )
+                        )
                     elif outcome == "compressed":
                         compressed_count += 1
                         self.stdout.write(
-                            self.style.SUCCESS(f'    Successfully compressed {source.external_source.source_name}')
+                            self.style.SUCCESS(
+                                f"    Successfully compressed {source.external_source.source_name}"
+                            )
                         )
                     elif outcome == "failed":
                         failed_count += 1
                         self.stdout.write(
-                            self.style.ERROR(f'    Failed to compress {source.external_source.source_name}')
+                            self.style.ERROR(
+                                f"    Failed to compress {source.external_source.source_name}"
+                            )
                         )
                     else:
                         failed_count += 1
                         self.stdout.write(
                             self.style.ERROR(
-                                f'    Error compressing {source.external_source.source_name}: {str(error)}'
+                                f"    Error compressing {source.external_source.source_name}: {str(error)}"
                             )
                         )
 
@@ -196,9 +208,9 @@ class Command(BaseCommand):
         elapsed = time.time() - start_time
         self.stdout.write(
             self.style.SUCCESS(
-                f'Compression completed in {elapsed:.1f} seconds.\n'
-                f'Successfully compressed: {compressed_count} sources\n'
-                f'Failed compressions: {failed_count} sources\n'
-                f'Scanned {seen_count} low-traffic novels (< {min_views} views in the last 7 days)'
+                f"Compression completed in {elapsed:.1f} seconds.\n"
+                f"Successfully compressed: {compressed_count} sources\n"
+                f"Failed compressions: {failed_count} sources\n"
+                f"Scanned {seen_count} low-traffic novels (< {min_views} views in the last 7 days)"
             )
         )

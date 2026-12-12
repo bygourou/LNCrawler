@@ -71,7 +71,9 @@ class BookriverCrawler(Crawler):
         payload = {"query": query, "variables": variables}
         data = self.post_response(GRAPHQL, json=payload, headers=HEADERS).json()
         if data.get("errors"):
-            raise LNException(f"bookriver GraphQL error: {data['errors'][0].get('message')}")
+            raise LNException(
+                f"bookriver GraphQL error: {data['errors'][0].get('message')}"
+            )
         return data.get("data") or {}
 
     # -- search / browse ----------------------------------------------- #
@@ -100,7 +102,12 @@ class BookriverCrawler(Crawler):
         for page in range(first_page, last_page + 1):
             data = self._books_page(
                 "/books",
-                {"free": "true", "sortingType": "bestseller", "page": page, "perPage": PAGE_SIZE},
+                {
+                    "free": "true",
+                    "sortingType": "bestseller",
+                    "page": page,
+                    "perPage": PAGE_SIZE,
+                },
             )
             books = data.get("data") or []
             collected.extend(books)
@@ -118,7 +125,9 @@ class BookriverCrawler(Crawler):
         tag = soup.select_one("script#__NEXT_DATA__")
         if tag is None:
             raise LNException("bookriver: __NEXT_DATA__ missing on the novel page")
-        page = json.loads(tag.get_text())["props"]["pageProps"]["state"]["book"]["bookPage"]
+        page = json.loads(tag.get_text())["props"]["pageProps"]["state"]["book"][
+            "bookPage"
+        ]
 
         self.novel_title = page.get("name") or ""
         self.novel_author = (page.get("author") or {}).get("name") or ""
@@ -166,5 +175,7 @@ class BookriverCrawler(Crawler):
         soup = self.make_soup(EMPTY_P_RE.sub("", content))
         body = self.cleaner.extract_contents(soup.body or soup)
         if not body.strip():
-            raise LNException(f"bookriver: no text left after cleaning chapter {chapter.chapter_id}")
+            raise LNException(
+                f"bookriver: no text left after cleaning chapter {chapter.chapter_id}"
+            )
         return body

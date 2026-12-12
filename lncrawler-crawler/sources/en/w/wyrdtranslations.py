@@ -8,6 +8,7 @@ the novel page states none, and a novel missing from those pages stays unknown (
 lists only some novels). Genre and non-novel labels are excluded by a site-level regex
 (BL is a genre, FYI and Amazon are not novels).
 """
+
 import logging
 import re
 from typing import Dict, Optional
@@ -23,9 +24,17 @@ logger = logging.getLogger(__name__)
 
 # Labels of a novel page: "Label" on its own line, or "Label: value".
 _INFO_LABELS = {
-    "author", "authors", "synopsis", "summary", "description", "status",
-    "original name", "original publisher", "publication date",
-    "table of contents", "table of content",
+    "author",
+    "authors",
+    "synopsis",
+    "summary",
+    "description",
+    "status",
+    "original name",
+    "original publisher",
+    "publication date",
+    "table of contents",
+    "table of content",
 }
 _TOC_LABELS = {"table of contents", "table of content"}
 _BLOCKS = ["p", "li", "div", "h1", "h2", "h3", "h4", "h5", "h6"]
@@ -44,7 +53,9 @@ def _info_fields(root) -> Dict[str, str]:
     table of contents. Blank separator lines and undecorated text are ignored."""
     parsed = []
     for el in root.find_all(_BLOCKS):
-        if el.find(_BLOCKS) is not None:  # a container: its leaf blocks are read instead
+        if (
+            el.find(_BLOCKS) is not None
+        ):  # a container: its leaf blocks are read instead
             continue
         text = el.get_text(" ", strip=True)
         if not text:
@@ -129,15 +140,24 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
             return cache[label]
         paths = []
         for e in self.label_posts(label):
-            href = next((l.get("href") for l in e.get("link", []) if l.get("rel") == "alternate"), "")
+            href = next(
+                (
+                    l.get("href")
+                    for l in e.get("link", [])
+                    if l.get("rel") == "alternate"
+                ),
+                "",
+            )
             if urlparse(href).path:
                 paths.append(urlparse(href).path)
         if not paths:  # an empty feed is not a verdict: do not cache it
             return None
         pages = self.pages()
         candidates = [
-            s for s in pages
-            if not _INDEX_RE.search(pages[s] or "") and not self.excluded_page_re.search(s[:-5])
+            s
+            for s in pages
+            if not _INDEX_RE.search(pages[s] or "")
+            and not self.excluded_page_re.search(s[:-5])
         ]
         candidates.sort(key=lambda s: slugify(pages[s] or "") != slugify(label))
         found = None
@@ -154,7 +174,10 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
         only when the novel page does not state one."""
         slug = self._novel_page_slug(label)
         if not slug:
-            logger.warning("No novel page for label %s; author, synopsis and cover unavailable", label)
+            logger.warning(
+                "No novel page for label %s; author, synopsis and cover unavailable",
+                label,
+            )
             return
         soup = self.get_soup(f"{self.home_url}p/{slug}")
         body = soup.select_one(self.body_selector)
@@ -169,7 +192,9 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
         if img is not None:
             self.novel_cover = self.image_url(img)
         if "status" in fields:
-            self.status = _STATUS.get(fields["status"].strip().lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                fields["status"].strip().lower(), NovelStatus.unknown
+            )
         else:
             self.status = self._index_status(slug)
 
@@ -181,7 +206,11 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
             m = _INDEX_RE.search(title or "")
             if not m:
                 continue
-            status = NovelStatus.ongoing if m.group(1).lower() == "ongoing" else NovelStatus.completed
+            status = (
+                NovelStatus.ongoing
+                if m.group(1).lower() == "ongoing"
+                else NovelStatus.completed
+            )
             soup = self.get_soup(f"{self.home_url}p/{page}")
             hrefs = (a.get("href", "").split("?")[0] for a in soup.select("a[href]"))
             if any(h.endswith(f"/p/{slug}") for h in hrefs):

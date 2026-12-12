@@ -34,7 +34,9 @@ _VOL_TITLE_RE = re.compile(
     r"^(?:.{1,40}?:\s*)?volume\s*(?P<vol>\d+(?:\.\d+)?)\s*[,:\-–—]?\s*(?P<rest>chapter\s*\d+.*)$",
     re.I,
 )
-_CHAPTER_TITLE_RE = re.compile(r"^(?:.{1,40}?:\s*)?(?P<rest>chapter\s*\d+(?:\.\d+)?.*)$", re.I)
+_CHAPTER_TITLE_RE = re.compile(
+    r"^(?:.{1,40}?:\s*)?(?P<rest>chapter\s*\d+(?:\.\d+)?.*)$", re.I
+)
 
 # "Brought to you by X from Y", "This chapter is translated by X" ...
 _CREDIT_RE = re.compile(
@@ -56,7 +58,9 @@ _SIGNOFF_RE = re.compile(
 _SITE_CREDIT_RE = re.compile(r"translat|group|team|staff|host|sincerely", re.I)
 _SITE_VOICE_RE = re.compile(r"\b(?:our|we)\b", re.I)
 # Previous/next links that the theme prints as text.
-_NAV_RE = re.compile(r"^\s*(?:<<|«)?\s*(?:previous|prev|next)\b.*\b(?:chapter|>>|»)", re.I)
+_NAV_RE = re.compile(
+    r"^\s*(?:<<|«)?\s*(?:previous|prev|next)\b.*\b(?:chapter|>>|»)", re.I
+)
 # Language tags in the category name: "[CN] X", "[X / KR] Y".
 _LANG_TAG_RE = re.compile(r"^\s*\[(?:[A-Z]{1,3}(?:\s*/\s*[A-Z]{1,3})*)\]\s*")
 _MAX_WATERMARK_LEN = 300
@@ -128,7 +132,10 @@ class JapTemCrawler(WPCategoryTemplate):
             self._toc_cache = []
             for url in urls:
                 soup = self.get_soup(url)
-                heads = {_norm_title(h.get_text(" ", strip=True)) for h in soup.find_all(["h1", "h2", "h3"])}
+                heads = {
+                    _norm_title(h.get_text(" ", strip=True))
+                    for h in soup.find_all(["h1", "h2", "h3"])
+                }
                 self._toc_cache.append((heads, soup))
         for heads, soup in self._toc_cache:
             if want in heads:
@@ -141,13 +148,18 @@ class JapTemCrawler(WPCategoryTemplate):
         if toc is None:
             return False
         return any(
-            len(" ".join(str(t).split())) <= _MAX_REMOVAL_LEN for t in toc.find_all(string=_REMOVAL_RE)
+            len(" ".join(str(t).split())) <= _MAX_REMOVAL_LEN
+            for t in toc.find_all(string=_REMOVAL_RE)
         )
 
     def _toc_blurb(self, soup) -> str:
         """The ToC page's og:description is the novel's blurb, led by its title line."""
         tag = soup.select_one('meta[property="og:description"]')
-        lines = [x.strip() for x in ((tag.get("content") if tag else "") or "").splitlines() if x.strip()]
+        lines = [
+            x.strip()
+            for x in ((tag.get("content") if tag else "") or "").splitlines()
+            if x.strip()
+        ]
         if lines and _norm_title(lines[0]) == _norm_title(self.novel_title):
             lines = lines[1:]
         return " ".join(lines)
@@ -175,7 +187,9 @@ class JapTemCrawler(WPCategoryTemplate):
                 content = p.get("content") or {}
                 if content.get("protected"):
                     continue
-                text = " ".join(re.sub(r"<[^>]+>", " ", content.get("rendered") or "").split())
+                text = " ".join(
+                    re.sub(r"<[^>]+>", " ", content.get("rendered") or "").split()
+                )
                 if len(text) <= _MAX_REMOVAL_LEN and _REMOVAL_RE.search(text):
                     removed.add(p["id"])
                 else:
@@ -186,7 +200,9 @@ class JapTemCrawler(WPCategoryTemplate):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         cats = self._categories(f"&search={quote_plus(query)}", 1)
-        return [self._cat_result(c) for c in cats if not self._is_removed(c.get("name"))][:50]
+        return [
+            self._cat_result(c) for c in cats if not self._is_removed(c.get("name"))
+        ][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         # A removed novel is not listed. A category whose posts are all removal
@@ -211,7 +227,9 @@ class JapTemCrawler(WPCategoryTemplate):
         removed, _ = self._scan_posts(self.novel_category()["id"])
         if removed:
             self.chapters = [
-                c for c in self.chapters if (getattr(c, "extra", None) or {}).get("post_id") not in removed
+                c
+                for c in self.chapters
+                if (getattr(c, "extra", None) or {}).get("post_id") not in removed
             ]
             for i, chapter in enumerate(self.chapters, 1):
                 chapter.id = i
@@ -254,7 +272,9 @@ class JapTemCrawler(WPCategoryTemplate):
     def _clean_body(self, root) -> None:
         blocks = [
             el
-            for el in root.find_all(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"])
+            for el in root.find_all(
+                ["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"]
+            )
             if el.find(["p", "div", "li", "blockquote"]) is None
         ]
         for el in blocks:
@@ -309,5 +329,5 @@ class JapTemCrawler(WPCategoryTemplate):
 def _as_int(value: str) -> Optional[int]:
     try:
         return int(float(value))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None

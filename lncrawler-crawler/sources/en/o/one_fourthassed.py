@@ -55,10 +55,15 @@ def _page_tail(link: str) -> str:
 def _index_link(crawler, label: str) -> Optional[str]:
     """Novel index page of a label: its slug holds the label, or its title is the label."""
     if crawler.home_url not in _PAGES:
-        data = crawler.get_json(f"{crawler.home_url}feeds/pages/default?alt=json&max-results=500")
+        data = crawler.get_json(
+            f"{crawler.home_url}feeds/pages/default?alt=json&max-results=500"
+        )
         pages = []
         for e in data.get("feed", {}).get("entry") or []:
-            link = next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), "")
+            link = next(
+                (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
+                "",
+            )
             if "/p/" in link:
                 pages.append((link, _key(e.get("title", {}).get("$t", ""))))
         _PAGES[crawler.home_url] = pages
@@ -109,7 +114,9 @@ def _genres(lines: List[str]) -> List[str]:
     if vol_idx is not None and stop is not None and vol_idx < stop:
         found = lines[vol_idx + 1 : stop]
     else:
-        toc = next((i for i, x in enumerate(lines) if x.startswith("Table of Contents")), 0)
+        toc = next(
+            (i for i, x in enumerate(lines) if x.startswith("Table of Contents")), 0
+        )
         line = lines[toc - 1].lstrip(":").strip() if toc > 0 else ""
         found = line.split(",") if "," in line and len(line) < 150 else []
     return [g.strip() for g in found if g.strip()]
@@ -132,7 +139,9 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
         Otherwise the template's cascade, which can read a post-title prefix such as "V4"."""
         link = _index_link(self, label)
         if link:
-            heads = [h.get_text(" ", strip=True) for h in self.get_soup(link).select("h1")]
+            heads = [
+                h.get_text(" ", strip=True) for h in self.get_soup(link).select("h1")
+            ]
             heads = [h for h in heads if h]
             if len(heads) >= 2:
                 return heads[-1]
@@ -154,7 +163,9 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
         self.novel_tags = [g for g in genres if g.upper() not in ("R-18", "R18")]
         # Synopsis: after "Novel Summary" or "Summary" (a ":" line may follow), up to the support
         # notice, the genre line or the table of contents.
-        head = next((i for i, x in enumerate(lines) if x in ("Novel Summary", "Summary")), None)
+        head = next(
+            (i for i, x in enumerate(lines) if x in ("Novel Summary", "Summary")), None
+        )
         if head is not None:
             start = head + 1
             if start < len(lines) and lines[start] == ":":
@@ -163,16 +174,30 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
                 (
                     i
                     for i, x in enumerate(lines)
-                    if i >= start and (x.startswith(("If you like the series", "Table of Contents")) or x == "Genre")
+                    if i >= start
+                    and (
+                        x.startswith(("If you like the series", "Table of Contents"))
+                        or x == "Genre"
+                    )
                 ),
                 None,
             )
             # The comma genre line can sit right above "Table of Contents": it is not blurb.
-            if end is not None and end - 1 > start and "," in lines[end - 1] and self.novel_tags and all(t in lines[end - 1] for t in self.novel_tags):
+            if (
+                end is not None
+                and end - 1 > start
+                and "," in lines[end - 1]
+                and self.novel_tags
+                and all(t in lines[end - 1] for t in self.novel_tags)
+            ):
                 end -= 1
             if end is None:
                 end = min(len(lines), start + _MAX_SYNOPSIS_LINES)
-                logger.warning("No synopsis end marker on %s; synopsis capped at %d lines", link, _MAX_SYNOPSIS_LINES)
+                logger.warning(
+                    "No synopsis end marker on %s; synopsis capped at %d lines",
+                    link,
+                    _MAX_SYNOPSIS_LINES,
+                )
             self.novel_synopsis = "\n".join(lines[start:end])
         else:
             # No summary heading: the header text is not a synopsis.
@@ -190,7 +215,12 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
             title = label_re.sub("", re.sub(r"\s+", " ", ch.title).strip(), count=1)
             m = _NUMBERED.match(title)
             if m:
-                row = [int(m.group(1)), int(m.group(2)), f"Chapter {int(m.group(2))}", ch]
+                row = [
+                    int(m.group(1)),
+                    int(m.group(2)),
+                    f"Chapter {int(m.group(2))}",
+                    ch,
+                ]
                 numbered.append(row)
             else:
                 row = [None, None, title, ch]
@@ -219,7 +249,9 @@ class OneFourthAssedCrawler(BloggerLabelTemplate):
             ch.title = title
             ch.volume = vol
             self.chapters.append(ch)
-        self.volumes = [Volume(id=v, title=f"Volume {v}") for v in sorted({r[0] for r in rows})]
+        self.volumes = [
+            Volume(id=v, title=f"Volume {v}") for v in sorted({r[0] for r in rows})
+        ]
 
     def download_chapter_body(self, chapter):
         return _clean_body(super().download_chapter_body(chapter))

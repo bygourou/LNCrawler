@@ -90,7 +90,9 @@ class NovelManiaCrawler(Crawler):
             title=(item.get("title") or "").strip(),
             url=f"{self.home_url}novels/{item['slug']}",
             cover=self.absolute_url(
-                self._first(item.get("cover") or {}, "original", "large", "small", "thumb")
+                self._first(
+                    item.get("cover") or {}, "original", "large", "small", "thumb"
+                )
             ),
             info=" | ".join(
                 str(x)
@@ -170,9 +172,7 @@ class NovelManiaCrawler(Crawler):
         translators: List[str] = []
         page = 1
         while True:
-            data = self._api(
-                f"/api/novels/{quote(slug)}/chapters", page=page, items=50
-            )
+            data = self._api(f"/api/novels/{quote(slug)}/chapters", page=page, items=50)
             items = data.get("data") or []
             if not items:
                 break
@@ -182,11 +182,7 @@ class NovelManiaCrawler(Crawler):
                 if unity_key not in volume_ids:
                     vol_id = len(volume_ids) + 1
                     volume_ids[unity_key] = vol_id
-                    name = (
-                        unity.get("name")
-                        or unity.get("title")
-                        or f"Volume {vol_id}"
-                    )
+                    name = unity.get("name") or unity.get("title") or f"Volume {vol_id}"
                     self.volumes.append(Volume(id=vol_id, title=name.strip()))
                 vol_id = volume_ids[unity_key]
 
@@ -232,7 +228,9 @@ class NovelManiaCrawler(Crawler):
             if _PROMO_TEXT not in promo.get_text():
                 continue
             link_p = promo.find_next_sibling("p")
-            if link_p is not None and link_p.find("a", href=lambda h: h and "/novels/" in h):
+            if link_p is not None and link_p.find(
+                "a", href=lambda h: h and "/novels/" in h
+            ):
                 link_p.decompose()
             promo.decompose()
         return self.cleaner.extract_contents(body)

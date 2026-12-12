@@ -5,6 +5,7 @@ retries, rate-limit handling and budget checks from ``run_queue``. The rule that
 an answer into a decision is ``decide``, shared by every kind. The change itself is
 made by the kind's ``apply_change`` and reverted by ``candidate_service``.
 """
+
 import json
 import logging
 from datetime import timedelta
@@ -17,7 +18,11 @@ from django.utils.html import strip_tags
 
 from ..models import Author, Candidate, Novel, Tag
 from ..models.sources_models import refresh_adult_for_tags
-from ..utils.author_names import is_bracketed_original, normalize_author, romanization_fits
+from ..utils.author_names import (
+    is_bracketed_original,
+    normalize_author,
+    romanization_fits,
+)
 from . import llm_service
 from . import tag_merge_service as tms
 from .author_merge_service import merge_authors, pick_target
@@ -69,7 +74,7 @@ class LLMTask:
     def pack(self, candidates):
         """Group the claimed candidates into calls. The runner sends the first group."""
         return [
-            candidates[start:start + self.batch_size]
+            candidates[start : start + self.batch_size]
             for start in range(0, len(candidates), self.batch_size)
         ]
 
@@ -156,9 +161,14 @@ def _judge(task, candidate, judgement):
     candidate.not_before = None
     if judgement["answer"] == "yes" and task.has_nothing_left(candidate, judgement):
         return Candidate.STATUS_REJECTED, "nothing left to change"
-    safeguards = task.safeguards(candidate, judgement) if judgement["answer"] == "yes" else []
+    safeguards = (
+        task.safeguards(candidate, judgement) if judgement["answer"] == "yes" else []
+    )
     return decide(
-        judgement["answer"], judgement.get("confidence"), task.threshold(), safeguards,
+        judgement["answer"],
+        judgement.get("confidence"),
+        task.threshold(),
+        safeguards,
         task.review_uncertain_no,
     )
 
@@ -166,7 +176,9 @@ def _judge(task, candidate, judgement):
 def _record(candidate, status, reason, judgement, decided_by, now):
     """Set the final status, reason and decider on ``candidate`` (not saved)."""
     candidate.status = status
-    candidate.reason = "; ".join(part for part in (reason, judgement.get("reason", "")) if part)
+    candidate.reason = "; ".join(
+        part for part in (reason, judgement.get("reason", "")) if part
+    )
     if status == Candidate.STATUS_REVIEW:
         candidate.decided_by, candidate.decided_at = "", None
     else:
@@ -216,7 +228,9 @@ def _claim(task, now, exclude=()):
     with transaction.atomic():
         rows = list(
             Candidate.objects.select_for_update(skip_locked=True)
-            .filter(kind=task.name, status=Candidate.STATUS_PENDING, claimed_at__isnull=True)
+            .filter(
+                kind=task.name, status=Candidate.STATUS_PENDING, claimed_at__isnull=True
+            )
             .filter(Q(not_before__isnull=True) | Q(not_before__lte=now))
             .exclude(pk__in=exclude)
             .order_by("attempts", "created_at", "pk")[: task.pack_window]
@@ -227,7 +241,9 @@ def _claim(task, now, exclude=()):
         batches = task.pack(fresh or rows[:1])
         batch = batches[0]
         # The claim token: a write only lands while the candidate still carries it.
-        Candidate.objects.filter(pk__in=[candidate.pk for candidate in batch]).update(claimed_at=now)
+        Candidate.objects.filter(pk__in=[candidate.pk for candidate in batch]).update(
+            claimed_at=now
+        )
     for candidate in batch:
         candidate.claimed_at = now
     return batch
@@ -263,7 +279,7 @@ def _release(task, pk, token, *, reason, attempt, not_before=None):
                 candidate.not_before = None
                 candidate.decided_at = now
             else:
-                candidate.not_before = now + timedelta(minutes=2 ** candidate.attempts)
+                candidate.not_before = now + timedelta(minutes=2**candidate.attempts)
         else:
             candidate.not_before = not_before
         candidate.save()
@@ -282,9 +298,13 @@ def _fail_one(task, pk, token, reason, counts, stdout):
 def _fail_all(task, kept, token, exc, counts, stdout):
     reason = f"{type(exc).__name__}: {exc}"[:2000]
     if isinstance(exc, LLMError):
-        logger.warning("LLM batch of %s (%s) failed: %s", [c.pk for c in kept], task.name, reason)
+        logger.warning(
+            "LLM batch of %s (%s) failed: %s", [c.pk for c in kept], task.name, reason
+        )
     else:
-        logger.exception("LLM batch of %s (%s) crashed", [c.pk for c in kept], task.name)
+        logger.exception(
+            "LLM batch of %s (%s) crashed", [c.pk for c in kept], task.name
+        )
     for candidate in kept:
         _fail_one(task, candidate.pk, token, reason, counts, stdout)
 
@@ -306,16 +326,22 @@ def _settle_one(task, pk, token, judgement, call, counts, stdout):
             candidate = _claimed(pk, token)
             if candidate is None:
                 # A human decided it, or a stuck reset took the claim, while the call ran.
-                logger.info("LLM answer for candidate %s dropped: the claim was lost", pk)
+                logger.info(
+                    "LLM answer for candidate %s dropped: the claim was lost", pk
+                )
                 return
             candidate.llm_call = call
             settle(task, candidate, judgement)
     except PlanChanged:
-        _fail_one(task, pk, token, "tags changed while the answer was pending", counts, stdout)
+        _fail_one(
+            task, pk, token, "tags changed while the answer was pending", counts, stdout
+        )
         return
     except Exception as exc:
         logger.exception("Candidate %s (%s) crashed while settling", pk, task.name)
-        _fail_one(task, pk, token, f"{type(exc).__name__}: {exc}"[:2000], counts, stdout)
+        _fail_one(
+            task, pk, token, f"{type(exc).__name__}: {exc}"[:2000], counts, stdout
+        )
         return
     counts["done"] += 1
 
@@ -333,14 +359,18 @@ def _settle_two_phase(task, pk, token, judgement, call, counts, stdout):
         with transaction.atomic():
             candidate = _claimed(pk, token)
             if candidate is None:
-                logger.info("LLM answer for candidate %s dropped: the claim was lost", pk)
+                logger.info(
+                    "LLM answer for candidate %s dropped: the claim was lost", pk
+                )
                 return
             candidate.llm_call = call
             status, reason = _judge(task, candidate, judgement)
             candidate.save()
     except Exception as exc:
         logger.exception("Candidate %s (%s) crashed while settling", pk, task.name)
-        _fail_one(task, pk, token, f"{type(exc).__name__}: {exc}"[:2000], counts, stdout)
+        _fail_one(
+            task, pk, token, f"{type(exc).__name__}: {exc}"[:2000], counts, stdout
+        )
         return
 
     entries = []
@@ -353,14 +383,21 @@ def _settle_two_phase(task, pk, token, judgement, call, counts, stdout):
             # Not a failure and not a review: the change never ran, so no attempt is spent.
             # The candidate is released and judged again after a short wait.
             _release(
-                task, pk, token, reason="novel busy: will retry", attempt=False,
-                not_before=timezone.now() + timedelta(minutes=FOLDER_BUSY_RETRY_MINUTES),
+                task,
+                pk,
+                token,
+                reason="novel busy: will retry",
+                attempt=False,
+                not_before=timezone.now()
+                + timedelta(minutes=FOLDER_BUSY_RETRY_MINUTES),
             )
             counts["retry"] += 1
             return
         except Exception as exc:
             logger.exception("Candidate %s (%s) crashed while applying", pk, task.name)
-            _fail_one(task, pk, token, f"{type(exc).__name__}: {exc}"[:2000], counts, stdout)
+            _fail_one(
+                task, pk, token, f"{type(exc).__name__}: {exc}"[:2000], counts, stdout
+            )
             return
 
     _record(candidate, status, reason, judgement, Candidate.DECIDED_LLM, now)
@@ -381,19 +418,35 @@ def _settle_two_phase(task, pk, token, judgement, call, counts, stdout):
     )
     if not written:
         if entries:
-            logger.error("Candidate %s (%s) vanished while applying; undo entries %s", pk, task.name, entries)
+            logger.error(
+                "Candidate %s (%s) vanished while applying; undo entries %s",
+                pk,
+                task.name,
+                entries,
+            )
         return
     counts["done"] += 1
 
 
 def _rate_limited(task, kept, token, exc):
     """Give the batch back after a 429. Not the candidates' fault: no attempt is counted and the run stops."""
-    reason = f"no provider available: {exc.reason}"[:2000] if getattr(exc, "reason", "") else ""
+    reason = (
+        f"no provider available: {exc.reason}"[:2000]
+        if getattr(exc, "reason", "")
+        else ""
+    )
     not_before = timezone.now() + timedelta(
         seconds=llm_service.retry_after_seconds(exc.retry_after, DEFAULT_RETRY_AFTER)
     )
     for candidate in kept:
-        _release(task, candidate.pk, token, reason=reason, attempt=False, not_before=not_before)
+        _release(
+            task,
+            candidate.pk,
+            token,
+            reason=reason,
+            attempt=False,
+            not_before=not_before,
+        )
     return "rate_limited"
 
 
@@ -411,6 +464,7 @@ def _process(task, batch, session, stdout, counts):
     except Exception as exc:  # a bug or a malformed row: release the batch instead of leaving it claimed
         _fail_all(task, batch, token, exc, counts, stdout)
         return "done"
+
     def send(messages, response_schema):
         return llm_service.chat(
             messages,
@@ -426,7 +480,9 @@ def _process(task, batch, session, stdout, counts):
         content, _tokens, _provider, call = send(messages, task.response_schema)
     except RateLimited as exc:
         return _rate_limited(task, kept, token, exc)
-    except Exception as exc:  # LLMError (non-JSON, truncated, no provider answered), network errors
+    except (
+        Exception
+    ) as exc:  # LLMError (non-JSON, truncated, no provider answered), network errors
         _fail_all(task, kept, token, exc, counts, stdout)
         return "done"
     try:
@@ -438,7 +494,9 @@ def _process(task, batch, session, stdout, counts):
         judged = task.verify(kept, context, judged, send)
     except RateLimited as exc:
         return _rate_limited(task, kept, token, exc)
-    except Exception as exc:  # LLMParseError from the verification reply, or a bug in verify
+    except (
+        Exception
+    ) as exc:  # LLMParseError from the verification reply, or a bug in verify
         _fail_all(task, kept, token, exc, counts, stdout)
         return "done"
     for candidate in kept:
@@ -475,7 +533,9 @@ def run_queue(task_names=None, limit=None, session=None, stdout=None):
     stop = False
     while active and not stop:
         for name in list(active):
-            if (limit is not None and processed >= limit) or not llm_service.can_afford():
+            if (
+                limit is not None and processed >= limit
+            ) or not llm_service.can_afford():
                 stop = True
                 break
             batch = _claim(REGISTRY[name], timezone.now(), exclude=seen)
@@ -496,8 +556,9 @@ def _pair_novels(candidate):
     """The two novels of a novel_merge candidate, in ``target_ids`` order. None for a gone one."""
     found = {
         str(novel.pk): novel
-        for novel in Novel.objects.filter(pk__in=candidate.target_ids)
-        .prefetch_related("sources__alternative_titles")
+        for novel in Novel.objects.filter(pk__in=candidate.target_ids).prefetch_related(
+            "sources__alternative_titles"
+        )
     }
     return [found.get(str(pk)) for pk in candidate.target_ids]
 
@@ -569,7 +630,9 @@ class TagR18Task(LLMTask):
         return kept, None
 
     def build_messages(self, kept, context):
-        tags = Tag.objects.filter(pk__in=[candidate.target_ids[0] for candidate in kept]).order_by("pk")
+        tags = Tag.objects.filter(
+            pk__in=[candidate.target_ids[0] for candidate in kept]
+        ).order_by("pk")
         payload = [{"id": tag.pk, "name": tag.name} for tag in tags]
         return [
             {"role": "system", "content": self.SYSTEM_PROMPT},
@@ -587,12 +650,19 @@ class TagR18Task(LLMTask):
         for item in items:
             if not isinstance(item, dict):
                 continue
-            tag_id, rating, confidence = item.get("id"), item.get("rating"), item.get("confidence")
+            tag_id, rating, confidence = (
+                item.get("id"),
+                item.get("rating"),
+                item.get("confidence"),
+            )
             if type(tag_id) is not int or tag_id not in by_tag:
                 continue
             if not isinstance(rating, str) or rating not in self.RATINGS:
                 continue
-            ratings[tag_id] = (rating, llm_service.parse_confidence(confidence, strict=True))
+            ratings[tag_id] = (
+                rating,
+                llm_service.parse_confidence(confidence, strict=True),
+            )
         if items and not ratings:
             raise LLMParseError("no valid tag entries in reply")
 
@@ -681,15 +751,19 @@ class NovelMergeTask(LLMTask):
 
     def build_messages(self, kept, context):
         novel_a, novel_b = _pair_novels(kept[0])
-        return llm_service.build_messages(_novel_profile(novel_a), _novel_profile(novel_b))
+        return llm_service.build_messages(
+            _novel_profile(novel_a), _novel_profile(novel_b)
+        )
 
     def parse(self, kept, context, content):
         result = llm_service._parse_content(content)
-        return {kept[0].pk: {
-            "answer": "yes" if result["same"] else "no",
-            "confidence": float(result.get("confidence") or 0.0),
-            "reason": result.get("reason", ""),
-        }}
+        return {
+            kept[0].pk: {
+                "answer": "yes" if result["same"] else "no",
+                "confidence": float(result.get("confidence") or 0.0),
+                "reason": result.get("reason", ""),
+            }
+        }
 
     def safeguards(self, candidate, judgement):
         # A novel that is also in another open pair may belong to a chain (A-B-C): the
@@ -699,13 +773,16 @@ class NovelMergeTask(LLMTask):
             shares |= Q(target_ids__contains=[str(pk)])
         in_chain = (
             Candidate.objects.filter(
-                kind=self.name, status__in=[Candidate.STATUS_PENDING, Candidate.STATUS_REVIEW],
+                kind=self.name,
+                status__in=[Candidate.STATUS_PENDING, Candidate.STATUS_REVIEW],
             )
             .filter(shares)
             .exclude(pk=candidate.pk)
             .exists()
         )
-        return ["pair in a chain (another open pair shares a novel)"] if in_chain else []
+        return (
+            ["pair in a chain (another open pair shares a novel)"] if in_chain else []
+        )
 
     def apply_change(self, candidate, judgement, by_human=False):
         novel_a, novel_b = _pair_novels(candidate)
@@ -720,20 +797,27 @@ class NovelMergeTask(LLMTask):
             "is_dmca": source.is_dmca,
             "added_by": source.added_by_id,
         }
-        _target, moves = merge_novels(source, target, return_moves=True, candidate=candidate)
-        return [{
-            "type": "novel_merge",
-            "source_id": source_id,
-            "target_id": str(target.pk),
-            "moved_source_ids": moves["moved_source_ids"],
-            **snapshot,
-        }]
+        _target, moves = merge_novels(
+            source, target, return_moves=True, candidate=candidate
+        )
+        return [
+            {
+                "type": "novel_merge",
+                "source_id": source_id,
+                "target_id": str(target.pk),
+                "moved_source_ids": moves["moved_source_ids"],
+                **snapshot,
+            }
+        ]
 
 
 def _author_payload(candidate, authors):
     """Names only, plus known aliases: the shared novel and the finder signals prove nothing."""
     entry = {"id": candidate.pk, "names": [author.name for author in authors]}
-    aliases = [list(author.aliases.order_by("name").values_list("name", flat=True)) for author in authors]
+    aliases = [
+        list(author.aliases.order_by("name").values_list("name", flat=True))
+        for author in authors
+    ]
     if any(aliases):
         entry["aliases"] = aliases
     return entry
@@ -749,9 +833,13 @@ def _names_match(candidate, item):
 def _author_merge_refusal(candidate, item):
     """Why a judged "yes" must not merge (the name checks), or None when it may."""
     first, second = candidate.target_names[:2]
-    if item["relation"] == "bracketed_original" and not is_bracketed_original(first, second):
+    if item["relation"] == "bracketed_original" and not is_bracketed_original(
+        first, second
+    ):
         return "not a bracketed original"
-    if item["relation"] in ("romanization", "same_name") and not romanization_fits(first, second):
+    if item["relation"] in ("romanization", "same_name") and not romanization_fits(
+        first, second
+    ):
         return "romanization does not match the character count"
     return None
 
@@ -768,8 +856,13 @@ class AuthorMergeTask(LLMTask):
     confidence_setting = "AUTHOR_MERGE_AUTO_CONFIDENCE"
 
     RELATIONS = (
-        "other_party", "bracketed_original", "romanization", "translation", "same_name",
-        "different", "unsure",
+        "other_party",
+        "bracketed_original",
+        "romanization",
+        "translation",
+        "same_name",
+        "different",
+        "unsure",
     )
     MERGE_RELATIONS = {"bracketed_original", "romanization", "translation", "same_name"}
     REJECT_RELATIONS = {"different", "other_party"}
@@ -835,7 +928,9 @@ class AuthorMergeTask(LLMTask):
         return kept, None
 
     def build_messages(self, kept, context):
-        payload = [_author_payload(candidate, _pair_authors(candidate)) for candidate in kept]
+        payload = [
+            _author_payload(candidate, _pair_authors(candidate)) for candidate in kept
+        ]
         return [
             {"role": "system", "content": self.SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
@@ -899,7 +994,9 @@ def _label_groups(tag_lists):
     groups, label_maps = [], []
     for tags in tag_lists:
         labelled = [(f"t{number}", tag) for number, tag in enumerate(tags, 1)]
-        groups.append([(label, tag.name, usage.get(tag.pk, 0)) for label, tag in labelled])
+        groups.append(
+            [(label, tag.name, usage.get(tag.pk, 0)) for label, tag in labelled]
+        )
         label_maps.append({label: tag.pk for label, tag in labelled})
     return groups, label_maps
 
@@ -937,7 +1034,10 @@ class TagMergeTask(LLMTask):
                             "items": {
                                 "type": "object",
                                 "properties": {
-                                    "members": {"type": "array", "items": {"type": "string"}},
+                                    "members": {
+                                        "type": "array",
+                                        "items": {"type": "string"},
+                                    },
                                     "canonical": {"type": "string"},
                                     "confidence": {"type": "number"},
                                 },
@@ -1002,7 +1102,9 @@ class TagMergeTask(LLMTask):
             if ids != candidate.target_ids or names != candidate.target_names:
                 candidate.target_ids = ids
                 candidate.target_names = names
-                candidate.save(update_fields=["target_ids", "target_names", "updated_at"])
+                candidate.save(
+                    update_fields=["target_ids", "target_names", "updated_at"]
+                )
             kept.append(candidate)
             tag_lists.append(tags)
         if not kept:
@@ -1020,7 +1122,11 @@ class TagMergeTask(LLMTask):
 
         _groups, label_maps = context
         results = tms.parse_judge_response(data, label_maps)
-        if any(proposed["confidence"] is None for raw_sets in results for proposed in raw_sets):
+        if any(
+            proposed["confidence"] is None
+            for raw_sets in results
+            for proposed in raw_sets
+        ):
             raise LLMParseError("a proposed set has no usable confidence")
         # A group the reply does not mention is a missing answer, not a "no set". So is a
         # group whose sets were all unusable (labels the prompt never sent): a "no" would
@@ -1030,7 +1136,7 @@ class TagMergeTask(LLMTask):
             if isinstance(item, dict):
                 try:
                     index = int(item.get("group")) - 1
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     continue
                 answered.add(index)
                 if isinstance(item.get("sets"), list) and item["sets"]:
@@ -1046,7 +1152,8 @@ class TagMergeTask(LLMTask):
                 continue
             # Sets below the confidence floor are dropped; a group left with none is a "no".
             sets = [
-                proposed for proposed in raw_sets
+                proposed
+                for proposed in raw_sets
                 if proposed["confidence"] >= settings.TAG_MERGE_MIN_CONFIDENCE
             ]
             if sets:
@@ -1086,7 +1193,9 @@ class TagMergeTask(LLMTask):
             glosses = tms.parse_glosses(judgement["glosses"])
             for proposed in judgement["sets"]:
                 labels = [label_of[pk] for pk in proposed["members"]]
-                members = [(label, names[label], glosses.get(label, "")) for label in labels]
+                members = [
+                    (label, names[label], glosses.get(label, "")) for label in labels
+                ]
                 proposals.append((candidate.pk, proposed, labels, members))
         if not proposals:
             return judged
@@ -1095,21 +1204,27 @@ class TagMergeTask(LLMTask):
         set_ids = [f"s{number}" for number in range(1, len(proposals) + 1)]
         answers = {}
         for start in range(0, len(proposals), self.verify_sets):
-            chunk_ids = set_ids[start:start + self.verify_sets]
+            chunk_ids = set_ids[start : start + self.verify_sets]
             sets = [
                 (set_id, proposed["canonical"], members)
-                for set_id, (_pk, proposed, _labels, members)
-                in zip(chunk_ids, proposals[start:start + self.verify_sets])
+                for set_id, (_pk, proposed, _labels, members) in zip(
+                    chunk_ids, proposals[start : start + self.verify_sets]
+                )
             ]
             content, _tokens, _provider, _call = send(
-                tms.build_verify_messages(sets), self.verify_schema,
+                tms.build_verify_messages(sets),
+                self.verify_schema,
             )
             answers.update(tms.parse_verify_response(content, chunk_ids))
 
         survivors = {}
         for set_id, (pk, proposed, labels, _members) in zip(set_ids, proposals):
             keep = answers[set_id]
-            members = [tag_pk for label, tag_pk in zip(labels, proposed["members"]) if label in keep]
+            members = [
+                tag_pk
+                for label, tag_pk in zip(labels, proposed["members"])
+                if label in keep
+            ]
             if len(members) >= 2:
                 survivors.setdefault(pk, []).append({**proposed, "members": members})
 
@@ -1144,4 +1259,3 @@ class TagMergeTask(LLMTask):
 
     def apply_change(self, candidate, judgement, by_human=False):
         return tms.apply_sets(candidate, check_safeguards=not by_human)
-

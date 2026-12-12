@@ -34,10 +34,10 @@ from ..languages import SUPPORTED_LANGUAGES
 from . import language as language_reader
 from .bodies import Bodies
 
-PASS = 'pass'
-FAIL = 'fail'
-NA = 'n/a'
-INFO = 'info'
+PASS = "pass"
+FAIL = "fail"
+NA = "n/a"
+INFO = "info"
 
 # Thresholds, in the order the checks are listed.
 MIN_VOLUMES = 1
@@ -60,25 +60,25 @@ MIN_FOOTER_BODIES = 2
 # Every check, in the order listed: the scorecard reports all of them,
 # on every run, whether or not there is anything to measure.
 CHECK_NAMES = (
-    'record',
-    'title',
-    'volumes',
-    'genres',
-    'groups',
-    'volume_covers',
-    'chapter_numbers',
-    'search',
-    'browse',
-    'order',
-    'number_parse',
-    'gaps',
-    'duplicate_bodies',
-    'footer_line',
-    'short_chapters',
-    'language',
-    'cover',
-    'locked',
-    'mtl_flags',
+    "record",
+    "title",
+    "volumes",
+    "genres",
+    "groups",
+    "volume_covers",
+    "chapter_numbers",
+    "search",
+    "browse",
+    "order",
+    "number_parse",
+    "gaps",
+    "duplicate_bodies",
+    "footer_line",
+    "short_chapters",
+    "language",
+    "cover",
+    "locked",
+    "mtl_flags",
 )
 
 # The gate, in `CHECK_NAMES` order: the six clauses (schema; title and ≥ 1
@@ -88,13 +88,13 @@ CHECK_NAMES = (
 # measured and reported on every run, but its verdict is `info` and it never fails a run.
 # `Scorecard.passes` is derived from this tuple alone (see `verify/__init__.py`).
 GATE_CHECKS = (
-    'record',
-    'title',
-    'duplicate_bodies',
-    'footer_line',
-    'short_chapters',
-    'language',
-    'cover',
+    "record",
+    "title",
+    "duplicate_bodies",
+    "footer_line",
+    "short_chapters",
+    "language",
+    "cover",
 )
 
 GATE_SET = frozenset(GATE_CHECKS)
@@ -119,11 +119,11 @@ class Check:
     verdict: str
     detail: str
     value: Optional[float] = None
-    threshold: str = ''
+    threshold: str = ""
 
     def __post_init__(self):
         if not self.threshold:
-            object.__setattr__(self, 'threshold', self.verdict)
+            object.__setattr__(self, "threshold", self.verdict)
 
 
 @dataclass(frozen=True)
@@ -133,8 +133,8 @@ class Cover:
     url: str
     width: int = 0
     height: int = 0
-    image_format: str = ''
-    error: str = ''
+    image_format: str = ""
+    error: str = ""
 
 
 def _check(name, verdict, detail, value=None):
@@ -158,19 +158,19 @@ def _share(passed, total):
 
 
 def _percent(share):
-    return f'{share:.1%}'
+    return f"{share:.1%}"
 
 
 def main_chapters(record) -> list:
     """The chapters the `kind = main` thresholds measure over."""
-    return [chapter for chapter in record.chapters if chapter.kind == 'main']
+    return [chapter for chapter in record.chapters if chapter.kind == "main"]
 
 
 def _no_bodies(bodies, reason):
     """The `n/a` detail of a body check: why there was nothing to measure."""
     if bodies.error:
-        return f'{reason}: {bodies.error}'
-    return f'{reason} ({bodies.read} of {bodies.chapters} bodies read)'
+        return f"{reason}: {bodies.error}"
+    return f"{reason} ({bodies.read} of {bodies.chapters} bodies read)"
 
 
 # -- the record itself --------------------------------------------------------
@@ -181,65 +181,65 @@ def record_check(adapted: bool) -> Check:
     the record from a source still on the v2 interface (``lncrawl/legacy_v2``)."""
     if adapted:
         return _check(
-            'record',
+            "record",
             PASS,
-            'a live record from the crawler adapter, mapped to a valid v3 record',
+            "a live record from the crawler adapter, mapped to a valid v3 record",
         )
-    return _check('record', PASS, 'a valid v3 record')
+    return _check("record", PASS, "a valid v3 record")
 
 
 def title(record) -> Check:
     """The record names the novel and lists at least one chapter."""
-    name = (record.novel.title or '').strip()
+    name = (record.novel.title or "").strip()
     count = len(record.chapters)
     if not name:
         verdict = FAIL
-        detail = f'no title, {count} chapter(s)'
+        detail = f"no title, {count} chapter(s)"
     elif not count:
         verdict = FAIL
-        detail = f'{name!r}, 0 chapters, need ≥ 1 chapter'
+        detail = f"{name!r}, 0 chapters, need ≥ 1 chapter"
     else:
         verdict = PASS
-        detail = f'{name!r}, {count} chapter(s)'
-    return _check('title', verdict, detail, count)
+        detail = f"{name!r}, {count} chapter(s)"
+    return _check("title", verdict, detail, count)
 
 
 def volumes(record) -> Check:
     count = len(record.volumes)
     verdict = PASS if count >= MIN_VOLUMES else FAIL
-    return _check('volumes', verdict, f'{count} volume(s), need {MIN_VOLUMES}', count)
+    return _check("volumes", verdict, f"{count} volume(s), need {MIN_VOLUMES}", count)
 
 
 # Live records come through the crawler adapter, which cannot represent these fields
 # of the v2 interface a source still uses: `n/a`, never a failure by construction.
-ADAPTED_NOT_REPRESENTABLE = 'v2 record — not representable'
+ADAPTED_NOT_REPRESENTABLE = "v2 record — not representable"
 
 
 def genres(record, adapted: bool = False) -> Check:
     if adapted:
-        return _n_a('genres', ADAPTED_NOT_REPRESENTABLE)
+        return _n_a("genres", ADAPTED_NOT_REPRESENTABLE)
     count = len(record.novel.genres)
     verdict = PASS if count >= MIN_GENRES else FAIL
-    return _check('genres', verdict, f'{count} genre(s), need {MIN_GENRES}', count)
+    return _check("genres", verdict, f"{count} genre(s), need {MIN_GENRES}", count)
 
 
 def groups(record, adapted: bool = False) -> Check:
     if adapted:
-        return _n_a('groups', ADAPTED_NOT_REPRESENTABLE)
+        return _n_a("groups", ADAPTED_NOT_REPRESENTABLE)
     count = len(record.novel.groups)
     verdict = PASS if count >= MIN_GROUPS else FAIL
-    return _check('groups', verdict, f'{count} group(s), need {MIN_GROUPS}', count)
+    return _check("groups", verdict, f"{count} group(s), need {MIN_GROUPS}", count)
 
 
 def volume_covers(record, adapted: bool = False) -> Check:
     if adapted:
-        return _n_a('volume_covers', ADAPTED_NOT_REPRESENTABLE)
+        return _n_a("volume_covers", ADAPTED_NOT_REPRESENTABLE)
     count = sum(1 for volume in record.volumes if volume.cover_url)
     verdict = PASS if count >= MIN_VOLUME_COVERS else FAIL
     return _check(
-        'volume_covers',
+        "volume_covers",
         verdict,
-        f'{count} of {len(record.volumes)} volume(s) have a cover_url, need {MIN_VOLUME_COVERS}',
+        f"{count} of {len(record.volumes)} volume(s) have a cover_url, need {MIN_VOLUME_COVERS}",
         count,
     )
 
@@ -247,18 +247,18 @@ def volume_covers(record, adapted: bool = False) -> Check:
 def chapter_numbers(record, adapted: bool = False) -> Check:
     """`number_source = site` on the main chapters: the site gave the number itself."""
     if adapted:
-        return _n_a('chapter_numbers', ADAPTED_NOT_REPRESENTABLE)
+        return _n_a("chapter_numbers", ADAPTED_NOT_REPRESENTABLE)
     chapters = main_chapters(record)
     if not chapters:
-        return _n_a('chapter_numbers', 'no kind = main chapter')
-    site = sum(1 for chapter in chapters if chapter.number_source == 'site')
+        return _n_a("chapter_numbers", "no kind = main chapter")
+    site = sum(1 for chapter in chapters if chapter.number_source == "site")
     share = _share(site, len(chapters))
     verdict = PASS if share >= MIN_SITE_NUMBER_SHARE else FAIL
     return _check(
-        'chapter_numbers',
+        "chapter_numbers",
         verdict,
-        f'{_percent(share)} of {len(chapters)} main chapters have a site number, '
-        f'need {MIN_SITE_NUMBER_SHARE:.0%}',
+        f"{_percent(share)} of {len(chapters)} main chapters have a site number, "
+        f"need {MIN_SITE_NUMBER_SHARE:.0%}",
         share,
     )
 
@@ -267,16 +267,16 @@ def number_parse(record) -> Check:
     """A number on ≥ 80 % of the main chapters; reported per language too."""
     chapters = main_chapters(record)
     if not chapters:
-        return _n_a('number_parse', 'no kind = main chapter')
+        return _n_a("number_parse", "no kind = main chapter")
     numbered = sum(1 for chapter in chapters if chapter.number is not None)
     share = _share(numbered, len(chapters))
     verdict = PASS if share >= MIN_NUMBER_SHARE else FAIL
-    language = record.novel.language or 'unknown language'
+    language = record.novel.language or "unknown language"
     return _check(
-        'number_parse',
+        "number_parse",
         verdict,
-        f'{_percent(share)} of {len(chapters)} main chapters have a number ({language}), '
-        f'need {MIN_NUMBER_SHARE:.0%}',
+        f"{_percent(share)} of {len(chapters)} main chapters have a number ({language}), "
+        f"need {MIN_NUMBER_SHARE:.0%}",
         share,
     )
 
@@ -311,7 +311,7 @@ def order(record) -> Check:
         numbers = [
             chapter.number
             for chapter in chapters
-            if chapter.kind == 'main' and chapter.number is not None
+            if chapter.kind == "main" and chapter.number is not None
         ]
         for previous, current in zip(numbers, numbers[1:]):
             pairs += 1
@@ -320,16 +320,16 @@ def order(record) -> Check:
                 if worst_volume is None:
                     worst_volume = volume
     if not pairs:
-        return _n_a('order', 'no adjacent numbered main chapters in one volume')
+        return _n_a("order", "no adjacent numbered main chapters in one volume")
     share = _share(pairs - decreasing, pairs)
     verdict = PASS if share >= MIN_ORDER_SHARE else FAIL
     detail = (
-        f'{_percent(share)} of {pairs} adjacent main pairs are non-decreasing, '
-        f'need {MIN_ORDER_SHARE:.0%} ({decreasing} decreasing'
+        f"{_percent(share)} of {pairs} adjacent main pairs are non-decreasing, "
+        f"need {MIN_ORDER_SHARE:.0%} ({decreasing} decreasing"
     )
     if worst_volume is not None:
-        detail += f', first in volume {worst_volume}'
-    return _check('order', verdict, detail + ')', share)
+        detail += f", first in volume {worst_volume}"
+    return _check("order", verdict, detail + ")", share)
 
 
 def _number_runs(numbers: Iterable[Decimal]) -> list:
@@ -372,7 +372,7 @@ def gaps(record) -> Check:
     volume_numbers = {volume.id: volume.number for volume in record.volumes}
     groups = {}
     for chapter in record.chapters:
-        if chapter.kind != 'main' or chapter.number is None:
+        if chapter.kind != "main" or chapter.number is None:
             continue
         if chapter.number != int(chapter.number):
             continue
@@ -388,14 +388,14 @@ def gaps(record) -> Check:
             expected += span
             missing += span - len(integers)
     if not expected:
-        return _n_a('gaps', 'no numbered main chapter')
+        return _n_a("gaps", "no numbered main chapter")
     share = _share(missing, expected)
     verdict = PASS if share < MAX_MISSING_GAP_SHARE else FAIL
     return _check(
-        'gaps',
+        "gaps",
         verdict,
-        f'{missing} of {expected} integers missing across {len(groups)} volume(s), '
-        f'need <{MAX_MISSING_GAP_SHARE:.0%}',
+        f"{missing} of {expected} integers missing across {len(groups)} volume(s), "
+        f"need <{MAX_MISSING_GAP_SHARE:.0%}",
         share,
     )
 
@@ -406,7 +406,7 @@ def gaps(record) -> Check:
 def _body_error(name, bodies: Bodies):
     """The `n/a` for a body check when the whole-source read was discarded."""
     if bodies.error:
-        return _n_a(name, f'bodies discarded: {bodies.error}')
+        return _n_a(name, f"bodies discarded: {bodies.error}")
     return None
 
 
@@ -418,24 +418,29 @@ def duplicate_bodies(bodies: Bodies) -> Check:
     a record whose fingerprints disagree with its bodies is exactly what this check exists
     to catch. A body under 200 tokens has no fingerprint and takes no part.
     """
-    if (error := _body_error('duplicate_bodies', bodies)) is not None:
+    if (error := _body_error("duplicate_bodies", bodies)) is not None:
         return error
     entries = bodies.fingerprints
     if not entries:
-        return _n_a('duplicate_bodies', _no_bodies(bodies, 'no body long enough to fingerprint'))
+        return _n_a(
+            "duplicate_bodies", _no_bodies(bodies, "no body long enough to fingerprint")
+        )
     duplicates = 0
     seen = []
     for _, value, length in entries:
-        if any(fp.near_duplicate(value, length, other, other_length) for other, other_length in seen):
+        if any(
+            fp.near_duplicate(value, length, other, other_length)
+            for other, other_length in seen
+        ):
             duplicates += 1
         seen.append((value, length))
     share = _share(duplicates, len(entries))
     verdict = PASS if share < MAX_DUPLICATE_SHARE else FAIL
     return _check(
-        'duplicate_bodies',
+        "duplicate_bodies",
         verdict,
-        f'{duplicates} of {len(entries)} fingerprinted bodies are near-duplicates, '
-        f'need <{MAX_DUPLICATE_SHARE:.0%}',
+        f"{duplicates} of {len(entries)} fingerprinted bodies are near-duplicates, "
+        f"need <{MAX_DUPLICATE_SHARE:.0%}",
         share,
     )
 
@@ -447,10 +452,10 @@ def footer_line(bodies: Bodies) -> Check:
     (``bodies.text_lines``); shorter ones are common words, not boilerplate. Fewer than two
     bodies say nothing: with one body every line is in 100 % of them.
     """
-    if (error := _body_error('footer_line', bodies)) is not None:
+    if (error := _body_error("footer_line", bodies)) is not None:
         return error
     if bodies.read < MIN_FOOTER_BODIES:
-        return _n_a('footer_line', _no_bodies(bodies, 'fewer than 2 bodies'))
+        return _n_a("footer_line", _no_bodies(bodies, "fewer than 2 bodies"))
     worst = [
         (count, line)
         for line, count in bodies.line_counts.items()
@@ -458,18 +463,18 @@ def footer_line(bodies: Bodies) -> Check:
     ]
     if not worst:
         return _check(
-            'footer_line',
+            "footer_line",
             PASS,
-            f'no line in ≥{FOOTER_LINE_SHARE:.0%} of {bodies.read} bodies',
+            f"no line in ≥{FOOTER_LINE_SHARE:.0%} of {bodies.read} bodies",
             0.0,
         )
     worst.sort(reverse=True)
     count, line = worst[0]
     return _check(
-        'footer_line',
+        "footer_line",
         FAIL,
-        f'{len(worst)} line(s) in ≥{FOOTER_LINE_SHARE:.0%} of {bodies.read} bodies, '
-        f'e.g. {line[:70]!r} ({count}/{bodies.read})',
+        f"{len(worst)} line(s) in ≥{FOOTER_LINE_SHARE:.0%} of {bodies.read} bodies, "
+        f"e.g. {line[:70]!r} ({count}/{bodies.read})",
         count / bodies.read,
     )
 
@@ -484,90 +489,100 @@ def short_chapters(record, bodies: Bodies) -> Check:
     files) counts as 0 words. A missing locked chapter is exempt. Chapters never attempted
     (live mode reads only its samples) take no part: their absence says nothing here.
     """
-    if (error := _body_error('short_chapters', bodies)) is not None:
+    if (error := _body_error("short_chapters", bodies)) is not None:
         return error
     counts = []
     for index, chapter in enumerate(record.chapters):
-        if chapter.kind != 'main':
+        if chapter.kind != "main":
             continue
         if index in bodies.word_counts:
             counts.append((chapter, bodies.word_counts[index]))
         elif index in bodies.attempted and not chapter.locked:
             counts.append((chapter, 0))
     if not counts:
-        return _n_a('short_chapters', _no_bodies(bodies, 'no main chapter body counted'))
+        return _n_a(
+            "short_chapters", _no_bodies(bodies, "no main chapter body counted")
+        )
     short = [(chapter, count) for chapter, count in counts if count < MIN_WORDS]
     if not short:
         return _check(
-            'short_chapters',
+            "short_chapters",
             PASS,
-            f'{len(counts)} main bodies, none under {MIN_WORDS} words',
+            f"{len(counts)} main bodies, none under {MIN_WORDS} words",
             0,
         )
     chapter, count = short[0]
     return _check(
-        'short_chapters',
+        "short_chapters",
         FAIL,
-        f'{len(short)} of {len(counts)} main bodies under {MIN_WORDS} words, '
-        f'e.g. {chapter.key!r} ({count} words)',
+        f"{len(short)} of {len(counts)} main bodies under {MIN_WORDS} words, "
+        f"e.g. {chapter.key!r} ({count} words)",
         len(short),
     )
 
 
 def language(bodies: Bodies, record) -> Check:
     """The declared language matches the detection in ≥ 2 of the 3 samples."""
-    if (error := _body_error('language', bodies)) is not None:
+    if (error := _body_error("language", bodies)) is not None:
         return error
-    declared = (record.novel.language or '').strip().lower()
+    declared = (record.novel.language or "").strip().lower()
     samples = [text for _, text in bodies.samples]
     if not declared:
-        return _n_a('language', 'the record declares no language')
+        return _n_a("language", "the record declares no language")
     if declared not in SUPPORTED_LANGUAGES:
         return _n_a(
-            'language',
-            f'{declared!r} is not one of shared_constants.json\'s languages',
+            "language",
+            f"{declared!r} is not one of shared_constants.json's languages",
         )
     if len(samples) < MIN_LANGUAGE_SAMPLES:
-        return _n_a('language', _no_bodies(bodies, f'{len(samples)} sample(s)'))
+        return _n_a("language", _no_bodies(bodies, f"{len(samples)} sample(s)"))
     reason = language_reader.unavailable()
     if reason:
-        return _n_a('language', reason)
+        return _n_a("language", reason)
     detected = [language_reader.detect(text) for text in samples]
     matches = sum(1 for found in detected if found == declared)
     needed = min(MIN_LANGUAGE_MATCHES, len(detected))
     verdict = PASS if matches >= needed else FAIL
-    found = ', '.join(found or '?' for found in detected)
+    found = ", ".join(found or "?" for found in detected)
     # `needed = min(2, len)` shrinks the requirement when fewer than 3 samples were read
     # (e.g. 2 samples need both to match is false — 1 of 2 passes): say so in the line.
-    need_note = f'need {needed}'
+    need_note = f"need {needed}"
     if len(detected) < MIN_LANGUAGE_MATCHES + 1:
-        need_note += f' (only {len(detected)} of {MIN_LANGUAGE_MATCHES + 1} samples available)'
+        need_note += (
+            f" (only {len(detected)} of {MIN_LANGUAGE_MATCHES + 1} samples available)"
+        )
     return _check(
-        'language',
+        "language",
         verdict,
-        f'{matches}/{len(detected)} samples read {declared} ({need_note}), detected: {found}',
+        f"{matches}/{len(detected)} samples read {declared} ({need_note}), detected: {found}",
         _share(matches, len(detected)),
     )
 
 
 def locked(record, bodies: Bodies) -> Check:
     """Every chapter with `locked = true` has no body, the count reported."""
-    if (error := _body_error('locked', bodies)) is not None:
+    if (error := _body_error("locked", bodies)) is not None:
         return error
     chapters = [
-        (index, chapter) for index, chapter in enumerate(record.chapters) if chapter.locked
+        (index, chapter)
+        for index, chapter in enumerate(record.chapters)
+        if chapter.locked
     ]
     if not chapters:
-        return _n_a('locked', 'no locked chapter')
-    read = [(index, chapter) for index, chapter in chapters if index in bodies.attempted]
+        return _n_a("locked", "no locked chapter")
+    read = [
+        (index, chapter) for index, chapter in chapters if index in bodies.attempted
+    ]
     if not read:
-        return _n_a('locked', f'{len(chapters)} locked chapter(s), none of them read')
-    leaked = [(index, chapter) for index, chapter in read if index in bodies.body_indexes]
+        return _n_a("locked", f"{len(chapters)} locked chapter(s), none of them read")
+    leaked = [
+        (index, chapter) for index, chapter in read if index in bodies.body_indexes
+    ]
     verdict = PASS if not leaked else FAIL
-    detail = f'{len(chapters)} locked chapter(s), {len(leaked)} with a body'
+    detail = f"{len(chapters)} locked chapter(s), {len(leaked)} with a body"
     if leaked:
-        detail += f', e.g. {leaked[0][1].key!r}'
-    return _check('locked', verdict, detail, len(leaked))
+        detail += f", e.g. {leaked[0][1].key!r}"
+    return _check("locked", verdict, detail, len(leaked))
 
 
 # -- live only ----------------------------------------------------------------
@@ -576,40 +591,52 @@ def locked(record, bodies: Bodies) -> Check:
 def search(results, live: bool = False) -> Check:
     """`search_novel` gives ≥ 1 result (live only)."""
     if not live:
-        return _n_a('search', 'live only')
+        return _n_a("search", "live only")
     if results is None:
-        return _n_a('search', 'no --query was given (or the source implements no search)')
+        return _n_a(
+            "search", "no --query was given (or the source implements no search)"
+        )
     count = len(results)
     verdict = PASS if count >= MIN_LISTING_RESULTS else FAIL
-    return _check('search', verdict, f'{count} search result(s), need {MIN_LISTING_RESULTS}', count)
+    return _check(
+        "search",
+        verdict,
+        f"{count} search result(s), need {MIN_LISTING_RESULTS}",
+        count,
+    )
 
 
 def browse(results, live: bool = False) -> Check:
     """`browse_novels` gives ≥ 1 result (live only)."""
     if not live:
-        return _n_a('browse', 'live only')
+        return _n_a("browse", "live only")
     if results is None:
-        return _n_a('browse', 'the source implements no browsing')
+        return _n_a("browse", "the source implements no browsing")
     count = len(results)
     verdict = PASS if count >= MIN_LISTING_RESULTS else FAIL
-    return _check('browse', verdict, f'{count} browse result(s), need {MIN_LISTING_RESULTS}', count)
+    return _check(
+        "browse",
+        verdict,
+        f"{count} browse result(s), need {MIN_LISTING_RESULTS}",
+        count,
+    )
 
 
 def cover(cover: Optional[Cover], live: bool = False) -> Check:
     """The cover downloads, Pillow opens it, and it is at least 100 × 100 (live only)."""
     if not live:
-        return _n_a('cover', 'live only')
+        return _n_a("cover", "live only")
     if cover is None or not cover.url:
-        return _n_a('cover', 'the record has no cover_url')
+        return _n_a("cover", "the record has no cover_url")
     if cover.error:
-        return _check('cover', FAIL, f'{cover.url}: {cover.error}', 0)
+        return _check("cover", FAIL, f"{cover.url}: {cover.error}", 0)
     small = cover.width < MIN_COVER_SIDE or cover.height < MIN_COVER_SIDE
     verdict = FAIL if small else PASS
     return _check(
-        'cover',
+        "cover",
         verdict,
-        f'{cover.width}x{cover.height} {cover.image_format} '
-        f'(need ≥{MIN_COVER_SIDE}x{MIN_COVER_SIDE})',
+        f"{cover.width}x{cover.height} {cover.image_format} "
+        f"(need ≥{MIN_COVER_SIDE}x{MIN_COVER_SIDE})",
         min(cover.width, cover.height),
     )
 
@@ -623,9 +650,11 @@ def rejected(reason: str) -> list:
     Nothing else can be measured from a record the schema refuses, and reporting the rest as
     `n/a` (rather than dropping the lines) keeps the scorecard's shape the same.
     """
-    checks = [_check('record', FAIL, reason)]
+    checks = [_check("record", FAIL, reason)]
     checks.extend(
-        _n_a(name, 'the record does not validate') for name in CHECK_NAMES if name != 'record'
+        _n_a(name, "the record does not validate")
+        for name in CHECK_NAMES
+        if name != "record"
     )
     return checks
 
@@ -678,13 +707,13 @@ def mtl_flags(record, bodies: Bodies) -> tuple:
     """
     if bodies.error:
         report = flags_report([], record.novel.language)
-        report['flagged'] = flagged(report)
-        return _n_a('mtl_flags', f'bodies discarded: {bodies.error}'), report
+        report["flagged"] = flagged(report)
+        return _n_a("mtl_flags", f"bodies discarded: {bodies.error}"), report
     report = flags_report([text for _, text in bodies.samples], record.novel.language)
-    report['flagged'] = flagged(report)
+    report["flagged"] = flagged(report)
     detail = (
         f"chapters={report['chapters']} disclosure={report['disclosure']} "
         f"cjk_residue={report['cjk_residue']} llm_leftover={report['llm_leftover']} "
         f"flagged={'yes' if report['flagged'] else 'no'}"
     )
-    return _check('mtl_flags', INFO, detail), report
+    return _check("mtl_flags", INFO, detail), report

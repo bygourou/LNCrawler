@@ -7,6 +7,7 @@ blurb and the cover. Non-novel buckets are dropped by name. Every other category
 <home>category/<slug>/. A project page whose slug names no category takes the category its chapter links point to;
 a page with no linked post, or a category of one post, is not used for that category.
 """
+
 import difflib
 import re
 from collections import Counter
@@ -16,7 +17,10 @@ from urllib.parse import urlparse
 from slugify import slugify
 
 from lncrawl.models import NovelStatus
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 _NON_NOVEL = re.compile(
     r"^(?:uncategorized|no-category|announcement|comics|random-stuff|short-stories|short-story|tutorials|teaser)$"
@@ -26,7 +30,10 @@ _NOT_CHAPTER = re.compile(r"^(?:new series|announcement|teaser|recruit|ebook)", 
 _PROJECT = re.compile(r"/projects/(?:dropped/)?[^/]+$")
 _AUTHOR = re.compile(r"(?:Written by|Author)\s*:\s*([^\n]+)", re.I)
 _SYN_LABEL = re.compile(r"^(?:Synopsis|Summary)\s*:\s*(.*)", re.I)
-_END = re.compile(r"^(?:Raws? |TOC|Table of Content|Characters|Chapter\s*\d|Links?:|Credits?:|Share this|[—–\-\s]+$)", re.I)
+_END = re.compile(
+    r"^(?:Raws? |TOC|Table of Content|Characters|Chapter\s*\d|Links?:|Credits?:|Share this|[—–\-\s]+$)",
+    re.I,
+)
 _PLACEHOLDER = re.compile(r"gravatar|blavatar", re.I)
 _SIMILAR = 0.85
 # The date path of a post URL, also on the old ensjtrans.com links: 2018/07/25/rmb-prologue
@@ -58,7 +65,11 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             cats = {c["slug"]: c for c in self._categories()}
             out, unmatched = {}, {}
             for slug, url in self._project_pages().items():
-                hit = [s for s, c in cats.items() if slug in (s, slugify(c.get("name", "")))]
+                hit = [
+                    s
+                    for s, c in cats.items()
+                    if slug in (s, slugify(c.get("name", "")))
+                ]
                 if hit:
                     out.setdefault(hit[0], url)
                 else:
@@ -113,7 +124,11 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return pages[slug]
         if slug in self._project_cats():
             return self._project_cats()[slug]
-        best = max(pages, key=lambda s: difflib.SequenceMatcher(None, slug, s).ratio(), default=None)
+        best = max(
+            pages,
+            key=lambda s: difflib.SequenceMatcher(None, slug, s).ratio(),
+            default=None,
+        )
         if best and difflib.SequenceMatcher(None, slug, best).ratio() >= _SIMILAR:
             return pages[best]
         return None
@@ -128,7 +143,11 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         body = soup.select_one("div.entry-content")
         if body is None:
             return
-        lines = [ln.strip() for ln in body.get_text("\n", strip=True).split("\n") if ln.strip()]
+        lines = [
+            ln.strip()
+            for ln in body.get_text("\n", strip=True).split("\n")
+            if ln.strip()
+        ]
         text = "\n".join(lines)
         author = _AUTHOR.search(text)
         self.novel_author = author.group(1).strip() if author else ""

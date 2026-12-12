@@ -12,6 +12,7 @@
   reincarnated-in-the-mastermind 86. Others are 47 to 72 percent free.
 - The REST ``kaystls-chapters/v1`` API answers 403 without credentials: not used.
 """
+
 import json
 import logging
 import re
@@ -23,7 +24,11 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 _LOCKED_TEXT = "This chapter is locked"
 _MAX_BROWSE_PAGES = 10
 
@@ -52,8 +57,13 @@ class KaysTLCrawler(Crawler):
         self.init_executor(ratelimit=1)
 
     def _ajax(self, data: dict) -> dict:
-        headers = {"Referer": f"{self.home_url}browse/", "X-Requested-With": "XMLHttpRequest"}
-        return self.post_response(f"{self.home_url}wp-admin/admin-ajax.php", data=data, headers=headers).json()
+        headers = {
+            "Referer": f"{self.home_url}browse/",
+            "X-Requested-With": "XMLHttpRequest",
+        }
+        return self.post_response(
+            f"{self.home_url}wp-admin/admin-ajax.php", data=data, headers=headers
+        ).json()
 
     def _cards(self, html: str) -> List[SearchResult]:
         out = []
@@ -81,11 +91,19 @@ class KaysTLCrawler(Crawler):
         ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        nonce = self.get_soup(f"{self.home_url}browse/").select_one("#kay-browse-grid")["data-nonce"]
+        nonce = self.get_soup(f"{self.home_url}browse/").select_one("#kay-browse-grid")[
+            "data-nonce"
+        ]
         items: List[SearchResult] = []
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             res = self._ajax(
-                {"status": "all", "sort": "popular", "page": page, "action": "kay_browse_query", "_wpnonce": nonce}
+                {
+                    "status": "all",
+                    "sort": "popular",
+                    "page": page,
+                    "action": "kay_browse_query",
+                    "_wpnonce": nonce,
+                }
             )
             cards = self._cards(res.get("html", ""))
             if not cards:
@@ -102,7 +120,9 @@ class KaysTLCrawler(Crawler):
         if not toc.get("chapters"):
             raise LNException(f"No chapter list on {self.novel_url}")
 
-        self.novel_title = soup.select_one(".wp-block-columns h1").get_text(" ", strip=True)
+        self.novel_title = soup.select_one(".wp-block-columns h1").get_text(
+            " ", strip=True
+        )
         cover = soup.select_one(".wp-block-cover__image-background")
         if cover is not None:
             self.novel_cover = self.image_url(cover)
@@ -117,7 +137,9 @@ class KaysTLCrawler(Crawler):
         self.novel_synopsis = "\n".join(s for s in synopsis if s)
 
         lock_input = soup.select_one("input.lockedChapters")
-        locked = set((lock_input.get("value") or "").split(",")) if lock_input else set()
+        locked = (
+            set((lock_input.get("value") or "").split(",")) if lock_input else set()
+        )
         locked.discard("")
         skipped = 0
         for ch in toc["chapters"]:
@@ -125,9 +147,19 @@ class KaysTLCrawler(Crawler):
                 skipped += 1
                 continue
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, url=ch["href"], title=ch.get("title", ""), volume=1)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=ch["href"],
+                    title=ch.get("title", ""),
+                    volume=1,
+                )
             )
-        logger.info("%s: %d free chapters, %d locked skipped", self.novel_title, len(self.chapters), skipped)
+        logger.info(
+            "%s: %d free chapters, %d locked skipped",
+            self.novel_title,
+            len(self.chapters),
+            skipped,
+        )
         self.volumes = [Volume(id=1)]
 
     def download_chapter_body(self, chapter) -> str:
@@ -139,12 +171,24 @@ class KaysTLCrawler(Crawler):
         for bad in ec.select(".donate, .ko-fi-button"):
             bad.decompose()
         for el in ec.find_all(True):
-            if re.sub(r"[\s|]+", " ", el.get_text(" ", strip=True)).strip() == "Previous chapter TOC Next chapter":
+            if (
+                re.sub(r"[\s|]+", " ", el.get_text(" ", strip=True)).strip()
+                == "Previous chapter TOC Next chapter"
+            ):
                 el.decompose()
         # Chapter 1 starts with a site banner (logo, tagline): drop what precedes the heading.
         key = re.split(r"[:：]", chapter.title or "")[0].strip()
         tags = ec.find_all(["p", "h1", "h2", "h3", "h4", "img"])
-        hit = next((i for i, el in enumerate(tags) if el.name != "img" and key and el.get_text(" ", strip=True).startswith(key)), None)
+        hit = next(
+            (
+                i
+                for i, el in enumerate(tags)
+                if el.name != "img"
+                and key
+                and el.get_text(" ", strip=True).startswith(key)
+            ),
+            None,
+        )
         for el in tags[:hit] if hit else []:
             el.decompose()
         return self.cleaner.extract_contents(ec)

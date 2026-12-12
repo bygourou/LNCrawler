@@ -44,14 +44,16 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
-            "--apply", action="store_true",
+            "--apply",
+            action="store_true",
             help=(
                 "Carry the delete decisions out. Without it the command only reports (dry run). "
                 "The scheduled task passes it when LNCRAWL_PRUNE_APPLY is on."
             ),
         )
         parser.add_argument(
-            "--output", default=None,
+            "--output",
+            default=None,
             help=(
                 "Where to write the table. Default: "
                 "<LNCRAWL_OUTPUT_PATH>/.prune_trash/purge_decisions.json. The applied report "
@@ -59,7 +61,9 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
             ),
         )
         parser.add_argument(
-            "--sleep", type=float, default=0.2,
+            "--sleep",
+            type=float,
+            default=0.2,
             help="Seconds to sleep between deletions.",
         )
 
@@ -86,7 +90,8 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
         )
         by_nothing = ", ".join(
             f"{reason} {summary['by_reason'][reason]}"
-            for reason in _NOTHING_REASONS if reason in summary["by_reason"]
+            for reason in _NOTHING_REASONS
+            if reason in summary["by_reason"]
         )
         self.stdout.write(
             f"  {summary['novels_scanned']} novel(s), {summary['sources_scanned']} source(s) "
@@ -98,7 +103,9 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
             f"novels only"
         )
         self.stdout.write(f"  delete: {summary['decisions']['delete']} ({by_case})")
-        self.stdout.write(f"  nothing: {summary['decisions']['nothing']} ({by_nothing or '-'})")
+        self.stdout.write(
+            f"  nothing: {summary['decisions']['nothing']} ({by_nothing or '-'})"
+        )
         if not self.apply:
             self.stdout.write(
                 f"  comments that would be lost: {summary['comments_lost']}; reading-history "
@@ -110,7 +117,8 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
 
         applied = self.apply_decisions(report)
         applied_path = purge_apply.write_applied(
-            applied, os.path.join(os.path.dirname(path), purge_apply.APPLIED_FILENAME),
+            applied,
+            os.path.join(os.path.dirname(path), purge_apply.APPLIED_FILENAME),
         )
         totals = applied["summary"]
         self.stdout.write(

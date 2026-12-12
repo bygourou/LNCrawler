@@ -17,6 +17,7 @@ A pair that already has a candidate in an open status only has its signals refre
 pair with a candidate that is decided (rejected, applied, undone) or blocked by a
 merge chain (``candidate_blocks``) is skipped. Re-running is safe.
 """
+
 from collections import defaultdict
 from itertools import combinations
 
@@ -43,16 +44,19 @@ class Command(BaseCommand):
         self._rule_b()
         self._rule_c()
 
-        self.stdout.write(self.style.SUCCESS(
-            f"queued {self.counts['queued']}; "
-            f"skipped {self.counts['known']} known"
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"queued {self.counts['queued']}; skipped {self.counts['known']} known"
+            )
+        )
 
     def _store(self, a, b, rule, signals):
         """Queue the pair as a pending candidate, or refresh the open one that names it."""
         first, second = ordered_pair(a, b, key=lambda author: author.pk)
         signature = sorted_pk_signature([first.pk, second.pk])
-        row = Candidate.objects.filter(kind=Candidate.KIND_AUTHOR_MERGE, signature=signature).first()
+        row = Candidate.objects.filter(
+            kind=Candidate.KIND_AUTHOR_MERGE, signature=signature
+        ).first()
         decided = row is not None and row.status not in Candidate.OPEN_STATUSES
         if decided or pair_key(first.pk, second.pk) in self.blocked:
             self.counts["known"] += 1
@@ -98,21 +102,23 @@ class Command(BaseCommand):
             if any(match is None for kind, match in found if kind == "latin"):
                 continue
             resolved = {
-                match.pk: match for _kind, match in found
+                match.pk: match
+                for _kind, match in found
                 if match is not None and match.pk != author.pk
             }
             signals = {"combined_name": author.name}
             if len(resolved) == 1:
-                self._store(author, next(iter(resolved.values())), "mixed_script", signals)
+                self._store(
+                    author, next(iter(resolved.values())), "mixed_script", signals
+                )
             elif len(resolved) == 2:
                 first, second = resolved.values()
                 self._store(first, second, "mixed_script", signals)
 
     def _rule_c(self):
         by_novel = defaultdict(lambda: defaultdict(set))
-        rows = (
-            NovelFromSource.authors.through.objects.order_by()
-            .values_list("novelfromsource__novel_id", "novelfromsource_id", "author_id")
+        rows = NovelFromSource.authors.through.objects.order_by().values_list(
+            "novelfromsource__novel_id", "novelfromsource_id", "author_id"
         )
         for novel_id, source_id, author_id in rows.iterator(chunk_size=20000):
             by_novel[novel_id][source_id].add(author_id)
@@ -130,6 +136,8 @@ class Command(BaseCommand):
                 continue  # blocked author
             ids = sorted(str(pk) for pk in novel_ids)  # novel pks are UUIDs, not JSON
             self._store(
-                authors[low], authors[high], "cross_source",
+                authors[low],
+                authors[high],
+                "cross_source",
                 {"novels": len(ids), "novel_ids": ids[:NOVEL_IDS_CAP]},
             )

@@ -39,19 +39,37 @@ class PaginationRobustnessTests(TestCase):
 
 class ReadingListVisibilityTests(TestCase):
     def setUp(self):
-        self.owner = get_user_model().objects.create_user(username="owner", email="owner@example.com", password="pw12345!")
-        self.editor = get_user_model().objects.create_user(username="editor", email="editor@example.com", password="pw12345!")
-        self.reader = get_user_model().objects.create_user(username="reader", email="reader@example.com", password="pw12345!")
-        self.stranger = get_user_model().objects.create_user(username="stranger", email="stranger@example.com", password="pw12345!")
+        self.owner = get_user_model().objects.create_user(
+            username="owner", email="owner@example.com", password="pw12345!"
+        )
+        self.editor = get_user_model().objects.create_user(
+            username="editor", email="editor@example.com", password="pw12345!"
+        )
+        self.reader = get_user_model().objects.create_user(
+            username="reader", email="reader@example.com", password="pw12345!"
+        )
+        self.stranger = get_user_model().objects.create_user(
+            username="stranger", email="stranger@example.com", password="pw12345!"
+        )
 
         self.novel = make_novel(title="Story", slug="story", novel_path="story")
-        self.private = ReadingList.objects.create(title="Private", user=self.owner, is_public=False)
-        self.public = ReadingList.objects.create(title="Public", user=self.owner, is_public=True)
+        self.private = ReadingList.objects.create(
+            title="Private", user=self.owner, is_public=False
+        )
+        self.public = ReadingList.objects.create(
+            title="Public", user=self.owner, is_public=True
+        )
 
         ReadingListCollaborator.objects.create(
-            reading_list=self.private, user=self.editor, role=ReadingListCollaborator.EDITOR)
+            reading_list=self.private,
+            user=self.editor,
+            role=ReadingListCollaborator.EDITOR,
+        )
         ReadingListCollaborator.objects.create(
-            reading_list=self.private, user=self.reader, role=ReadingListCollaborator.READER)
+            reading_list=self.private,
+            user=self.reader,
+            role=ReadingListCollaborator.READER,
+        )
 
     def detail_url(self, reading_list):
         return reverse("reading_list_detail", kwargs={"list_id": reading_list.id})
@@ -64,7 +82,9 @@ class ReadingListVisibilityTests(TestCase):
         self.assertNotIn("Private", titles)
 
     def test_anonymous_cannot_read_private(self):
-        self.assertEqual(self.client.get(self.detail_url(self.private)).status_code, 403)
+        self.assertEqual(
+            self.client.get(self.detail_url(self.private)).status_code, 403
+        )
 
     def test_anonymous_can_read_public(self):
         self.assertEqual(self.client.get(self.detail_url(self.public)).status_code, 200)
@@ -91,7 +111,9 @@ class ReadingListVisibilityTests(TestCase):
         )
         self.assertEqual(add.status_code, 201, add.data)
 
-        delete = self.client.delete(reverse("delete_reading_list", kwargs={"list_id": self.private.id}))
+        delete = self.client.delete(
+            reverse("delete_reading_list", kwargs={"list_id": self.private.id})
+        )
         self.assertEqual(delete.status_code, 403)
 
         toggle = self.client.put(
@@ -114,7 +136,9 @@ class ReadingListVisibilityTests(TestCase):
 
     def test_stranger_cannot_read_private(self):
         self.client.force_login(self.stranger)
-        self.assertEqual(self.client.get(self.detail_url(self.private)).status_code, 403)
+        self.assertEqual(
+            self.client.get(self.detail_url(self.private)).status_code, 403
+        )
 
     def test_user_lists_include_owned_and_shared(self):
         self.client.force_login(self.editor)
@@ -206,8 +230,13 @@ class LibraryReworkTests(TestCase):
         )
         self.assertEqual(assigned.status_code, 200, assigned.data)
 
-        filtered = self.client.get(reverse("list_bookmarked_novels"), {"folder": folder_id})
-        self.assertEqual([item["suggested_source"]["title"] for item in filtered.data["results"]], ["Alpha"])
+        filtered = self.client.get(
+            reverse("list_bookmarked_novels"), {"folder": folder_id}
+        )
+        self.assertEqual(
+            [item["suggested_source"]["title"] for item in filtered.data["results"]],
+            ["Alpha"],
+        )
         self.assertEqual(filtered.data["results"][0]["note"], "great read")
         self.assertEqual(filtered.data["folders"][0]["count"], 1)
 
@@ -250,16 +279,38 @@ class LibraryReworkTests(TestCase):
 
 
 LIBRARY_ITEM_KEYS = {
-    "id", "slug", "is_adult", "is_dmca", "is_bookmarked", "bookmark_id", "note", "folder",
-    "folder_name", "user_rating", "suggested_source", "reading_source", "reading_history",
+    "id",
+    "slug",
+    "is_adult",
+    "is_dmca",
+    "is_bookmarked",
+    "bookmark_id",
+    "note",
+    "folder",
+    "folder_name",
+    "user_rating",
+    "suggested_source",
+    "reading_source",
+    "reading_history",
 }
 LIBRARY_SOURCE_KEYS = {
-    "title", "source_slug", "novel_slug", "novel_id", "cover_min_url", "available_chapters_count",
-    "latest_available_chapter", "is_adult",
+    "title",
+    "source_slug",
+    "novel_slug",
+    "novel_id",
+    "cover_min_url",
+    "available_chapters_count",
+    "latest_available_chapter",
+    "is_adult",
 }
 LIBRARY_HISTORY_KEYS = {
-    "source_slug", "source_name", "current_chapter", "position", "unread_chapters",
-    "source_latest_chapter", "resume",
+    "source_slug",
+    "source_name",
+    "current_chapter",
+    "position",
+    "unread_chapters",
+    "source_latest_chapter",
+    "resume",
 }
 
 
@@ -273,13 +324,15 @@ class LibraryFixtures:
         self.novel_count += 1
         number = self.novel_count
         novel = make_novel(
-        title=f"Novel {number}",
-        slug=f"novel-{number}",
-        novel_path=f"novel-{number}",
-    )
+            title=f"Novel {number}",
+            slug=f"novel-{number}",
+            novel_path=f"novel-{number}",
+        )
         source = NovelFromSource.objects.create(
             novel=novel,
-            external_source=ExternalSource.objects.create(source_name=f"Source {number}"),
+            external_source=ExternalSource.objects.create(
+                source_name=f"Source {number}"
+            ),
             title=novel.canonical_source.title,
             source_url=f"http://source/{number}",
             source_slug=f"source-{number}",
@@ -302,7 +355,9 @@ class LibraryFixtures:
         NovelBookmark.objects.create(user=self.owner, novel=novel)
         if current is not None:
             ReadingHistory.objects.create(
-                user=reader or self.owner, novel=novel, source=source,
+                user=reader or self.owner,
+                novel=novel,
+                source=source,
                 current_chapter=chapters[current],
             )
         return chapters
@@ -310,7 +365,10 @@ class LibraryFixtures:
     def _library_by_title(self):
         response = self.client.get(reverse("list_bookmarked_novels"))
         self.assertEqual(response.status_code, 200, response.data)
-        return {item["suggested_source"]["title"]: item["reading_history"] for item in response.data["results"]}
+        return {
+            item["suggested_source"]["title"]: item["reading_history"]
+            for item in response.data["results"]
+        }
 
     def _query_count(self, url):
         with CaptureQueriesContext(connection) as context:
@@ -352,7 +410,8 @@ class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
 
         # The unread count only counts content chapters.
         self.assertEqual(
-            histories["Novel 1"]["source_latest_chapter"], dict(ChapterSerializer(chapters[5]).data)
+            histories["Novel 1"]["source_latest_chapter"],
+            dict(ChapterSerializer(chapters[5]).data),
         )
         self.assertEqual(histories["Novel 1"]["unread_chapters"], 3)
         self.assertIn("resume", histories["Novel 1"])
@@ -381,7 +440,10 @@ class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
 
         data = ReadingHistorySerializer(history, profile="detail").data
 
-        self.assertEqual(data["resume"], {"chapter": dict(ChapterSerializer(chapters[3]).data), "progress": 0})
+        self.assertEqual(
+            data["resume"],
+            {"chapter": dict(ChapterSerializer(chapters[3]).data), "progress": 0},
+        )
 
     def test_query_count_does_not_grow_with_bookmarks(self):
         self._bookmarked_novel(current=1, without=(2,))
@@ -412,7 +474,9 @@ class LibraryPayloadContractTests(LibraryFixtures, TestCase):
             username="contractlib", email="contractlib@example.com", password="pw12345!"
         )
         self.viewer = get_user_model().objects.create_user(
-            username="contractviewer", email="contractviewer@example.com", password="pw12345!"
+            username="contractviewer",
+            email="contractviewer@example.com",
+            password="pw12345!",
         )
         self.owner.privacy_settings = {"library": "public"}
         self.owner.save()
@@ -484,7 +548,10 @@ class LibraryProgressVisibilityTests(LibraryFixtures, TestCase):
         source = chapters[1].novel_from_source
         NovelBookmark.objects.create(user=self.viewer, novel=source.novel)
         ReadingHistory.objects.create(
-            user=self.viewer, novel=source.novel, source=source, current_chapter=chapters[3],
+            user=self.viewer,
+            novel=source.novel,
+            source=source,
+            current_chapter=chapters[3],
         )
 
         self.client.force_login(self.viewer)

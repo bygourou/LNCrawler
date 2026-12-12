@@ -7,16 +7,22 @@ announcement and manga buckets are skipped by name. A novel's series page (a hom
 gives the labelled lines Summary, Author and Status. The series page is found by slug, else
 by the menu page that links to one of the novel's chapters.
 """
+
 import difflib
 import re
 from html import unescape
 
 from lncrawl.core import body_migrations
 from lncrawl.models import NovelStatus, Volume
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # WordPress's default bucket, the site's announcement and teaser buckets, and manga/comic categories.
-_NON_NOVEL = re.compile(r"^(?:uncategorized|no-category|announcements?|teasers?|manga|manhwa|manhua|comics?)$")
+_NON_NOVEL = re.compile(
+    r"^(?:uncategorized|no-category|announcements?|teasers?|manga|manhwa|manhua|comics?)$"
+)
 # Volume of a chapter title: 'At the Northern Fort V2C17', 'V6Ex3' (extras).
 _VOL = re.compile(r"\bV(\d+)(?=C\d|Ex\d)")
 _STATUS = (
@@ -136,7 +142,11 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         """Menu page with the same slug, else the most similar menu slug."""
         if slug in pages:
             return pages[slug]
-        best = max(pages, key=lambda s: difflib.SequenceMatcher(None, slug, s).ratio(), default=None)
+        best = max(
+            pages,
+            key=lambda s: difflib.SequenceMatcher(None, slug, s).ratio(),
+            default=None,
+        )
         if best and difflib.SequenceMatcher(None, slug, best).ratio() >= _SIMILAR:
             return pages[best]
         return None
@@ -145,7 +155,8 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         if page not in _MENU_HREFS:
             soup = self.get_soup(page)
             _MENU_HREFS[page] = frozenset(
-                a["href"].split("?")[0].split("#")[0].rstrip("/") for a in soup.select("a[href]")
+                a["href"].split("?")[0].split("#")[0].rstrip("/")
+                for a in soup.select("a[href]")
             )
         return _MENU_HREFS[page]
 
@@ -175,8 +186,14 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         self.novel_synopsis = _label(texts, "Summary", block=True)
         self.novel_author = re.sub(r"\s*\(.*?\)", "", _label(texts, "Author")).strip()
         status = _label(texts, "Status").lower()
-        self.status = next((s for word, s in _STATUS if word in status), NovelStatus.unknown)
-        if not status and body and re.search(r"\bdropped\b", body.get_text(" ", strip=True), re.I):
+        self.status = next(
+            (s for word, s in _STATUS if word in status), NovelStatus.unknown
+        )
+        if (
+            not status
+            and body
+            and re.search(r"\bdropped\b", body.get_text(" ", strip=True), re.I)
+        ):
             self.status = NovelStatus.cancelled
         # The blog's own avatar is the page's og:image, so the cover is the series page's first image.
         img = body.select_one("img") if body else None
@@ -189,4 +206,6 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             if m:
                 vol = int(m.group(1))
             ch.volume = vol
-        self.volumes = [Volume(id=i) for i in sorted({ch.volume for ch in self.chapters})]
+        self.volumes = [
+            Volume(id=i) for i in sorted({ch.volume for ch in self.chapters})
+        ]

@@ -12,6 +12,7 @@
 - Chapters are not locked on this site (none were gated in sampling).
 - Arc ranges from ``novel_arcs`` become the volumes.
 """
+
 import logging
 import re
 from html import unescape
@@ -52,7 +53,11 @@ class VelicresRealmCrawler(Crawler):
 
     def _cover(self, n: dict) -> Optional[str]:
         covers = (n.get("meta_box") or {}).get("novel_cover") or []
-        if covers and covers[0].get("file") and not _PLACEHOLDER_COVER.search(covers[0]["file"]):
+        if (
+            covers
+            and covers[0].get("file")
+            and not _PLACEHOLDER_COVER.search(covers[0]["file"])
+        ):
             return _UPLOADS + covers[0]["file"]
         return None
 
@@ -112,20 +117,26 @@ class VelicresRealmCrawler(Crawler):
     # -- search / browse ----------------------------------------------- #
 
     def search_novel(self, query: str) -> List[SearchResult]:
-        data = self.get_json(
-            f"{self.api}novel?search={quote_plus(query)}&per_page=50"
-            f"&_fields={_LIST_FIELDS}"
-        ) or []
+        data = (
+            self.get_json(
+                f"{self.api}novel?search={quote_plus(query)}&per_page=50"
+                f"&_fields={_LIST_FIELDS}"
+            )
+            or []
+        )
         return [self._result(n) for n in data]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         out: List[SearchResult] = []
         page = 1
         while len(out) < offset + limit and page <= 20:
-            data = self.get_json(
-                f"{self.api}novel?per_page=100&page={page}"
-                f"&orderby=date&order=desc&_fields={_LIST_FIELDS}"
-            ) or []
+            data = (
+                self.get_json(
+                    f"{self.api}novel?per_page=100&page={page}"
+                    f"&orderby=date&order=desc&_fields={_LIST_FIELDS}"
+                )
+                or []
+            )
             out += [self._result(n) for n in data]
             if len(data) < 100:
                 break
@@ -143,7 +154,9 @@ class VelicresRealmCrawler(Crawler):
         n = self.get_json(f"{self.api}novel/{m.group(1)}?_fields={_NOVEL_FIELDS}") or {}
         mb = n.get("meta_box") or {}
 
-        self.novel_title = unescape((n.get("title") or {}).get("rendered") or "").strip()
+        self.novel_title = unescape(
+            (n.get("title") or {}).get("rendered") or ""
+        ).strip()
         self.novel_author = unescape(mb.get("original_author") or "").strip()
         self.novel_cover = self._cover(n)
         self.novel_synopsis = self._blurb(n)
@@ -160,7 +173,10 @@ class VelicresRealmCrawler(Crawler):
         if translator:
             self.translators = [translator]
 
-        self.status = parse_status((mb.get("status") or "").strip().lower()) or NovelStatus.unknown
+        self.status = (
+            parse_status((mb.get("status") or "").strip().lower())
+            or NovelStatus.unknown
+        )
 
         # Chapter list: the novel page index, in page order.
         rows = []
@@ -228,9 +244,12 @@ class VelicresRealmCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         slug = unquote(urlparse(chapter.url).path.rstrip("/").split("/")[-1])
-        data = self.get_json(
-            f"{self.api}chapter?slug={quote(slug)}&_fields=content.rendered"
-        ) or []
+        data = (
+            self.get_json(
+                f"{self.api}chapter?slug={quote(slug)}&_fields=content.rendered"
+            )
+            or []
+        )
         if not data:
             raise LNException(f"Chapter not found via REST: {chapter.url}")
         soup = self.make_soup(data[0]["content"]["rendered"])

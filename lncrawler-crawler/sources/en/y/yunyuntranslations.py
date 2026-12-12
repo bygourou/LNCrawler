@@ -7,6 +7,7 @@ and cover; it is not a chapter. Chapters are free except those that ask readers 
 translator on Ko-fi for the password (locked, skipped). The template's page_handle walk reads
 all posts (968 at review time).
 """
+
 import re
 from html import unescape
 from typing import Dict
@@ -14,7 +15,10 @@ from urllib.parse import unquote, urlparse
 
 from slugify import slugify
 
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # Support and navigation paragraphs of the translator's template.
 # Scoped flag: cleaner.bad_text_regex is matched case-sensitively.
@@ -24,8 +28,15 @@ _PROMO = (
 )
 # Labels of an info post: "Label: value", or a label line followed by its value lines.
 _INFO_LABELS = {
-    "author", "authors", "synopsis", "summary", "description",
-    "table of contents", "table of content", "total chapters", "raw link",
+    "author",
+    "authors",
+    "synopsis",
+    "summary",
+    "description",
+    "table of contents",
+    "table of content",
+    "total chapters",
+    "raw link",
 }
 _TOC_LABELS = {"table of contents", "table of content"}
 _BLOCKS = ["p", "li", "h1", "h2", "h3", "h4", "h5", "h6"]
@@ -89,7 +100,9 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
     base_url = ["https://yunyuntranslations.wordpress.com/"]
     language = "en"
     category_fallback = True
-    locked_re = re.compile(r"(?:contact|message) me (?:on|via) ko-?fi|to get the password", re.I)
+    locked_re = re.compile(
+        r"(?:contact|message) me (?:on|via) ko-?fi|to get the password", re.I
+    )
 
     def initialize(self) -> None:
         super().initialize()
@@ -103,7 +116,9 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                 continue
             if _is_info_post(post, name):
                 # Remember the info post of the novel being read (not a chapter).
-                if getattr(self, "_info_post", None) is None and _slug_of_url(self.novel_url) == slugify(unquote(cat_slug)):
+                if getattr(self, "_info_post", None) is None and _slug_of_url(
+                    self.novel_url
+                ) == slugify(unquote(cat_slug)):
                     self._info_post = post
                 return None
             return name

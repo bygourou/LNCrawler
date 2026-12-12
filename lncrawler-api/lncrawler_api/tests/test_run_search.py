@@ -79,8 +79,9 @@ class RunSearchTests(SimpleTestCase):
         crawlers = [_fast_source(f"Novel {i}", f"http://n/{i}") for i in range(19)]
         crawlers.append(_slow_source(5))
 
-        with mock.patch.object(self.search, "SEARCH_TIMEOUT", 30), mock.patch.object(
-            self.search, "STRAGGLER_GRACE", 0.5
+        with (
+            mock.patch.object(self.search, "SEARCH_TIMEOUT", 30),
+            mock.patch.object(self.search, "STRAGGLER_GRACE", 0.5),
         ):
             started = time.monotonic()
             result = self._run(crawlers)
@@ -216,6 +217,8 @@ class ImageUrlTests(SimpleTestCase):
             "https://example.com/d.jpg",
         )
         self.assertIsNone(
-            self.scraper.image_url(self._img('src="data:image/gif;base64,R0lGOD"'), page)
+            self.scraper.image_url(
+                self._img('src="data:image/gif;base64,R0lGOD"'), page
+            )
         )
         self.assertIsNone(self.scraper.image_url(None, page))

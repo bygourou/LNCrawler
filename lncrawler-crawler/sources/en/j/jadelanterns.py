@@ -16,7 +16,9 @@ from lncrawl.templates.fictioneer import FictioneerTemplate
 # the translator credit opens every chapter body; the reader already sees it in the novel info
 _CREDIT = re.compile(r"<p><i>Translator:[^<]*</i></p>")
 # supporter thank-you that opens some chapter bodies ("Thank you, <name>, for your support on Ko-fi!")
-_KOFI_THANKS = re.compile(r"<p>(?:(?!</p>).)*for your support on Ko-fi(?:(?!</p>).)*</p>", re.S)
+_KOFI_THANKS = re.compile(
+    r"<p>(?:(?!</p>).)*for your support on Ko-fi(?:(?!</p>).)*</p>", re.S
+)
 
 
 class JadeLanternsCrawler(FictioneerTemplate):

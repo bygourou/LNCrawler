@@ -16,7 +16,7 @@ from lncrawler_api.services.record import RECORD_VERSION
 from lncrawler_api.utils import lncrawler_paths
 from lncrawler_api.utils.lncrawler_paths import novel_folder_name
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 # Import novels downloaded outside the app into the library + DB.
 #
@@ -37,15 +37,15 @@ logger = logging.getLogger('lncrawler_api')
 # is for bulk-loading a pre-downloaded catalogue.
 
 # Top-level entries of a source folder that survive the import; the importer regenerates the rest.
-KEPT_ENTRIES = {'meta.json', 'cover.jpg', 'json', 'json.7z', 'images'}
+KEPT_ENTRIES = {"meta.json", "cover.jpg", "json", "json.7z", "images"}
 
 
 def _read_meta(meta_path):
     """The parsed meta.json object, or None when the file is not a readable JSON object."""
     try:
-        with open(meta_path, encoding='utf-8') as handle:
+        with open(meta_path, encoding="utf-8") as handle:
             data = json.load(handle)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     return data if isinstance(data, dict) else None
 
@@ -58,65 +58,78 @@ def _has_chapters(source_folder):
     same chapters in ``meta.json``; this only answers "were bodies written at all".
     """
     root = Path(source_folder)
-    json_dir = root / 'json'
-    if json_dir.is_dir() and any(path.is_file() for path in json_dir.glob('*.json')):
+    json_dir = root / "json"
+    if json_dir.is_dir() and any(path.is_file() for path in json_dir.glob("*.json")):
         return True
-    archive = root / 'json.7z'
+    archive = root / "json.7z"
     return archive.is_file() and archive.stat().st_size > 0
 
 
 def _resolve_novel_dir(library_root, folder_name):
     """``(novel, novel_dir)``: the novel the folder name already maps to (None if none) and the folder it uses."""
     novel = NovelFromSource.resolve_existing_novel(folder_name)
-    relative = novel.novel_path if novel is not None and novel.novel_path else folder_name
+    relative = (
+        novel.novel_path if novel is not None and novel.novel_path else folder_name
+    )
     return novel, os.path.join(library_root, relative)
 
 
 def _check_source(source_folder, library_root):
     """Return ``(title, target, skip_reason)``; ``skip_reason`` is None when the folder may be imported."""
-    meta = _read_meta(os.path.join(source_folder, 'meta.json'))
+    meta = _read_meta(os.path.join(source_folder, "meta.json"))
     if meta is None:
-        return None, None, 'meta.json is not a readable JSON object'
+        return None, None, "meta.json is not a readable JSON object"
     # Only a v3 record can be imported, and the refusal happens here, before the folder is
     # moved — the import itself would only fail later, with the folder already in the library.
-    version = meta.get('record_version')
+    version = meta.get("record_version")
     if version != RECORD_VERSION:
-        return None, None, (
-            f'unsupported record_version {version!r}: only a v3 record '
-            f'(record_version {RECORD_VERSION}) can be imported '
-            '— re-crawl the source so it writes a v3 record'
+        return (
+            None,
+            None,
+            (
+                f"unsupported record_version {version!r}: only a v3 record "
+                f"(record_version {RECORD_VERSION}) can be imported "
+                "— re-crawl the source so it writes a v3 record"
+            ),
         )
-    novel_meta = meta.get('novel') if isinstance(meta.get('novel'), dict) else {}
-    title, url = novel_meta.get('title'), novel_meta.get('url')
+    novel_meta = meta.get("novel") if isinstance(meta.get("novel"), dict) else {}
+    title, url = novel_meta.get("title"), novel_meta.get("url")
     if not title or not url:
-        return None, None, 'meta.json has no novel title or url'
+        return None, None, "meta.json has no novel title or url"
 
     source_name = os.path.basename(source_folder)
     novel, novel_dir = _resolve_novel_dir(library_root, novel_folder_name(title))
     target = os.path.join(novel_dir, source_name)
     if not _has_chapters(source_folder):
-        return title, target, 'no chapters on disk (json/*.json or json.7z)'
+        return title, target, "no chapters on disk (json/*.json or json.7z)"
     if NovelFromSource.objects.filter(source_url=truncate(url)).exists():
-        return title, target, 'already imported'
+        return title, target, "already imported"
     site = lncrawler_paths.site_name_from_folder(source_name)
-    if novel is not None and novel.sources.filter(external_source__source_name=site).exists():
+    if (
+        novel is not None
+        and novel.sources.filter(external_source__source_name=site).exists()
+    ):
         return title, target, f"novel already has a source from {site}"
     if os.path.lexists(target):
-        return title, target, 'library folder already exists'
+        return title, target, "library folder already exists"
     return title, target, None
 
 
 def _junk(source_folder):
     """The top-level entries of a source folder that the import does not keep."""
-    return sorted(name for name in os.listdir(source_folder) if name not in KEPT_ENTRIES)
+    return sorted(
+        name for name in os.listdir(source_folder) if name not in KEPT_ENTRIES
+    )
 
 
 def _ignore_junk(source_folder):
     """A copytree ``ignore`` that skips the top-level entries the import does not keep."""
+
     def ignore(directory, names):
         if directory != source_folder:
             return []
         return [name for name in names if name not in KEPT_ENTRIES]
+
     return ignore
 
 
@@ -138,15 +151,22 @@ def _undo(source_folder, action, folder):
     if not os.path.lexists(folder):
         return None
     try:
-        if action == 'copy':
+        if action == "copy":
             shutil.rmtree(folder)
         elif os.path.lexists(source_folder):
-            logger.error("Import of %s failed and %s exists, so %s is left in place", source_folder, source_folder, folder)
+            logger.error(
+                "Import of %s failed and %s exists, so %s is left in place",
+                source_folder,
+                source_folder,
+                folder,
+            )
             return folder
         else:
             shutil.move(folder, source_folder)
     except OSError:
-        logger.exception("Could not undo the import of %s, folder at %s", source_folder, folder)
+        logger.exception(
+            "Could not undo the import of %s, folder at %s", source_folder, folder
+        )
         return folder
     return None
 
@@ -167,7 +187,7 @@ def _import_source(source_folder, library_root, title, action):
     novel, _ = _resolve_novel_dir(library_root, folder_name)
     renamed, made_dir, novel_dir, target = False, False, None, None
     try:
-        if action == 'copy':
+        if action == "copy":
             shutil.copytree(source_folder, staging, ignore=_ignore_junk(source_folder))
         else:
             shutil.move(source_folder, staging)
@@ -182,7 +202,9 @@ def _import_source(source_folder, library_root, title, action):
             os.rename(staging, target)
             renamed = True
         with transaction.atomic():
-            novel_from_source = NovelFromSource.from_meta_json(os.path.join(target, 'meta.json'))
+            novel_from_source = NovelFromSource.from_meta_json(
+                os.path.join(target, "meta.json")
+            )
     except BaseException as exc:
         left = _undo(source_folder, action, target if renamed else staging)
         if made_dir:
@@ -190,48 +212,56 @@ def _import_source(source_folder, library_root, title, action):
         if left:
             exc.add_note(f"folder left at {left}")
         raise
-    if action == 'move':
+    if action == "move":
         lncrawler_paths.remove_empty_directory(os.path.dirname(source_folder))
     return novel_from_source
 
 
 class Command(BaseCommand):
-    help = 'Import novels from the import folder specified in settings.IMPORT_FOLDER_PATH'
+    help = (
+        "Import novels from the import folder specified in settings.IMPORT_FOLDER_PATH"
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
-            '--action',
-            choices=['copy', 'move'],
-            default='move',
-            help='Action to perform with source files: copy (copy to library), or move (move to library)'
+            "--action",
+            choices=["copy", "move"],
+            default="move",
+            help="Action to perform with source files: copy (copy to library), or move (move to library)",
         )
         parser.add_argument(
-            '--path',
+            "--path",
             type=str,
-            help='Override the import folder path defined in settings'
+            help="Override the import folder path defined in settings",
         )
         parser.add_argument(
-            '--dry-run',
-            action='store_true',
-            help='Report what would be imported and deleted; change nothing'
+            "--dry-run",
+            action="store_true",
+            help="Report what would be imported and deleted; change nothing",
         )
 
     def handle(self, *args, **options):
-        import_folder = options.get('path') or settings.IMPORT_FOLDER_PATH
+        import_folder = options.get("path") or settings.IMPORT_FOLDER_PATH
         if not import_folder:
-            raise CommandError("IMPORT_FOLDER_PATH is not defined in settings and no path was provided")
+            raise CommandError(
+                "IMPORT_FOLDER_PATH is not defined in settings and no path was provided"
+            )
         if not os.path.isdir(import_folder):
             raise CommandError(f"Directory not found: {import_folder}")
 
-        action = options['action']
-        dry_run = options['dry_run']
+        action = options["action"]
+        dry_run = options["dry_run"]
         library_root = settings.LNCRAWL_OUTPUT_PATH
         self.stdout.write(self.style.SUCCESS(f"Starting import from: {import_folder}"))
         self.stdout.write(f"Import action: {action}{' (dry run)' if dry_run else ''}")
 
-        meta_files = sorted(glob.glob(os.path.join(glob.escape(import_folder), '*', '*', 'meta.json')))
+        meta_files = sorted(
+            glob.glob(os.path.join(glob.escape(import_folder), "*", "*", "meta.json"))
+        )
         if not meta_files:
-            self.stdout.write(self.style.WARNING("No meta.json files found 2 folders deep"))
+            self.stdout.write(
+                self.style.WARNING("No meta.json files found 2 folders deep")
+            )
             return
         self.stdout.write(f"Found {len(meta_files)} source folder(s)")
 
@@ -246,23 +276,36 @@ class Command(BaseCommand):
                 elif dry_run:
                     imported += 1
                     self.stdout.write(f"would import {title} -> {target}")
-                    label = 'library copy omits' if action == 'copy' else 'would delete'
-                    self.stdout.write(f"  {label}: {', '.join(_junk(source_folder)) or 'nothing'}")
+                    label = "library copy omits" if action == "copy" else "would delete"
+                    self.stdout.write(
+                        f"  {label}: {', '.join(_junk(source_folder)) or 'nothing'}"
+                    )
                 else:
-                    novel_from_source = _import_source(source_folder, library_root, title, action)
+                    novel_from_source = _import_source(
+                        source_folder, library_root, title, action
+                    )
                     imported += 1
-                    self.stdout.write(self.style.SUCCESS(
-                        f"Imported '{title}' from {novel_from_source.external_source.source_name}"
-                    ))
+                    self.stdout.write(
+                        self.style.SUCCESS(
+                            f"Imported '{title}' from {novel_from_source.external_source.source_name}"
+                        )
+                    )
             except Exception as exc:
                 logger.exception("Import failed for %s", source_folder)
-                failed.append((source_folder, "; ".join([str(exc), *getattr(exc, '__notes__', [])])))
+                failed.append(
+                    (
+                        source_folder,
+                        "; ".join([str(exc), *getattr(exc, "__notes__", [])]),
+                    )
+                )
                 self.stdout.write(self.style.ERROR(f"Failed {source_folder}: {exc}"))
 
-        verb = 'would import' if dry_run else 'imported'
-        self.stdout.write(self.style.SUCCESS(
-            f"Import summary: {imported} {verb}, {len(skipped)} skipped, {len(failed)} failed"
-        ))
+        verb = "would import" if dry_run else "imported"
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Import summary: {imported} {verb}, {len(skipped)} skipped, {len(failed)} failed"
+            )
+        )
         for path, reason in skipped:
             self.stdout.write(f"  skipped {path}: {reason}")
         for path, error in failed:

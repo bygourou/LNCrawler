@@ -28,10 +28,12 @@ def when_ready(server):
     # the master, so forked workers inherit it instead of each paying ~0.5 s
     # (seconds on a slow disk) on their first source page after every restart.
     from lncrawler_api.utils.crawler_registry import has_crawler
+
     has_crawler("http://warmup.invalid/")
 
 
 def post_fork(server, worker):
     # A forked child must never reuse the master's DB connections.
     from django.db import connections
+
     connections.close_all()

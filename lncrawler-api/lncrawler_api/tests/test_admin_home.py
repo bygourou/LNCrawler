@@ -22,12 +22,16 @@ from .helpers import bare_novel
 
 class AdminHomeTests(TestCase):
     def setUp(self):
-        self.superuser = get_user_model().objects.create_superuser("home-admin", "home@example.com", "pw")
+        self.superuser = get_user_model().objects.create_superuser(
+            "home-admin", "home@example.com", "pw"
+        )
         self.client.force_login(self.superuser)
         ScheduledTask.objects.all().delete()
         LLMProviderCooldown.objects.all().delete()
 
-    def make_candidate(self, kind=Candidate.KIND_TAG_R18, status=Candidate.STATUS_REVIEW):
+    def make_candidate(
+        self, kind=Candidate.KIND_TAG_R18, status=Candidate.STATUS_REVIEW
+    ):
         n = Candidate.objects.count()
         return Candidate.objects.create(
             kind=kind,
@@ -59,9 +63,20 @@ class AdminHomeTests(TestCase):
         self.assertContains(response, reverse("admin:lncrawler_api_novel_merge"))
         self.assertContains(response, reverse("admin:lncrawler_api_novel_split"))
         self.assertContains(response, reverse("admin:lncrawler_api_tag_merge"))
-        self.assertContains(response, reverse("admin:lncrawler_api_placeholdercover_duplicates"))
-        self.assertContains(response, reverse("admin:lncrawler_api_scheduledtask_management"))
-        for group in ["Operations", "Review", "Library", "People &amp; Tags", "Community", "Stats"]:
+        self.assertContains(
+            response, reverse("admin:lncrawler_api_placeholdercover_duplicates")
+        )
+        self.assertContains(
+            response, reverse("admin:lncrawler_api_scheduledtask_management")
+        )
+        for group in [
+            "Operations",
+            "Review",
+            "Library",
+            "People &amp; Tags",
+            "Community",
+            "Stats",
+        ]:
             self.assertContains(response, f">{group}<")
         self.assertContains(response, "<h2>Harvest</h2>", html=False)
         self.assertContains(response, "<h2>Scheduled tasks</h2>", html=False)
@@ -74,7 +89,11 @@ class AdminHomeTests(TestCase):
         community = [model["object_name"] for model in groups["community"]["models"]]
         self.assertIn("CustomUser", community)
         self.assertEqual(
-            [m["name"] for m in groups["community"]["models"] if m["object_name"] == "CustomUser"],
+            [
+                m["name"]
+                for m in groups["community"]["models"]
+                if m["object_name"] == "CustomUser"
+            ],
             ["Users"],
         )
         operations = [model["object_name"] for model in groups["operations"]["models"]]
@@ -85,14 +104,38 @@ class AdminHomeTests(TestCase):
         self.make_candidate(Candidate.KIND_TAG_R18)
         self.make_candidate(Candidate.KIND_TAG_R18)
         self.make_candidate(Candidate.KIND_TAG_R18, status=Candidate.STATUS_APPLIED)
-        HarvestCandidate.objects.create(source_name="src", novel_url="https://example.test/a", status=HarvestCandidate.STATUS_FAILED)
-        HarvestCandidate.objects.create(source_name="src", novel_url="https://example.test/b", status=HarvestCandidate.STATUS_DONE)
+        HarvestCandidate.objects.create(
+            source_name="src",
+            novel_url="https://example.test/a",
+            status=HarvestCandidate.STATUS_FAILED,
+        )
+        HarvestCandidate.objects.create(
+            source_name="src",
+            novel_url="https://example.test/b",
+            status=HarvestCandidate.STATUS_DONE,
+        )
 
         response = self.get_home()
-        kinds = {item["url"]: item["count"] for item in response.context["home"]["review"]["kinds"]}
-        self.assertEqual(kinds[reverse("admin:lncrawler_api_candidate_review", args=[Candidate.KIND_TAG_R18])], 2)
+        kinds = {
+            item["url"]: item["count"]
+            for item in response.context["home"]["review"]["kinds"]
+        }
+        self.assertEqual(
+            kinds[
+                reverse(
+                    "admin:lncrawler_api_candidate_review",
+                    args=[Candidate.KIND_TAG_R18],
+                )
+            ],
+            2,
+        )
         self.assertEqual(len(kinds), len(Candidate.KIND_CHOICES))
-        self.assertContains(response, reverse("admin:lncrawler_api_candidate_review", args=[Candidate.KIND_TAG_R18]))
+        self.assertContains(
+            response,
+            reverse(
+                "admin:lncrawler_api_candidate_review", args=[Candidate.KIND_TAG_R18]
+            ),
+        )
 
         failed = response.context["home"]["review"]["failed_harvest"]
         self.assertEqual(failed["count"], 1)
@@ -100,11 +143,18 @@ class AdminHomeTests(TestCase):
         self.assertContains(response, "Failed harvest candidates")
 
     def test_failed_task_appears_under_needs_attention(self):
-        task = self.make_task("crawl-broken", status="failed", error_message="connection refused by upstream")
+        task = self.make_task(
+            "crawl-broken",
+            status="failed",
+            error_message="connection refused by upstream",
+        )
         response = self.get_home()
         self.assertContains(response, "Needs attention")
         self.assertContains(response, "connection refused by upstream")
-        self.assertContains(response, reverse("admin:lncrawler_api_scheduledtask_change", args=[task.pk]))
+        self.assertContains(
+            response,
+            reverse("admin:lncrawler_api_scheduledtask_change", args=[task.pk]),
+        )
 
     def test_error_message_is_truncated(self):
         self.make_task("crawl-long", status="failed", error_message="x" * 400)
@@ -119,11 +169,19 @@ class AdminHomeTests(TestCase):
             locked_until=timezone.now() - timedelta(minutes=5),
             worker_id="worker-1",
         )
-        self.make_task("fresh-lock", status="running", locked_until=timezone.now() + timedelta(minutes=5))
-        LLMProviderCooldown.objects.create(
-            name="openai", until=timezone.now() + timedelta(hours=1), reason="429 rate limited"
+        self.make_task(
+            "fresh-lock",
+            status="running",
+            locked_until=timezone.now() + timedelta(minutes=5),
         )
-        LLMProviderCooldown.objects.create(name="old", until=timezone.now() - timedelta(hours=1))
+        LLMProviderCooldown.objects.create(
+            name="openai",
+            until=timezone.now() + timedelta(hours=1),
+            reason="429 rate limited",
+        )
+        LLMProviderCooldown.objects.create(
+            name="old", until=timezone.now() - timedelta(hours=1)
+        )
 
         response = self.get_home()
         self.assertContains(response, "Running with an expired lock")
@@ -139,7 +197,9 @@ class AdminHomeTests(TestCase):
         self.assertContains(response, "All good")
 
     def test_staff_without_permissions_sees_no_sections(self):
-        staff = get_user_model().objects.create_user("plain-staff", "plain@example.com", "pw", is_staff=True)
+        staff = get_user_model().objects.create_user(
+            "plain-staff", "plain@example.com", "pw", is_staff=True
+        )
         self.make_candidate()
         self.make_task("crawl-broken", status="failed", error_message="boom")
         self.client.force_login(staff)
@@ -152,9 +212,13 @@ class AdminHomeTests(TestCase):
         self.assertNotContains(response, reverse("admin:lncrawler_api_novel_merge"))
 
     def test_staff_with_candidate_change_permission_sees_review_counts(self):
-        staff = get_user_model().objects.create_user("reviewer", "rev@example.com", "pw", is_staff=True)
+        staff = get_user_model().objects.create_user(
+            "reviewer", "rev@example.com", "pw", is_staff=True
+        )
         staff.user_permissions.add(
-            Permission.objects.get(codename="change_candidate", content_type__app_label="lncrawler_api")
+            Permission.objects.get(
+                codename="change_candidate", content_type__app_label="lncrawler_api"
+            )
         )
         self.make_candidate()
         self.client.force_login(staff)
@@ -167,7 +231,9 @@ class AdminHomeTests(TestCase):
 
 class CommentChangelistReplyCountTests(TestCase):
     def setUp(self):
-        user = get_user_model().objects.create_superuser("comment-admin", "comment@example.com", "pw")
+        user = get_user_model().objects.create_superuser(
+            "comment-admin", "comment@example.com", "pw"
+        )
         self.client.force_login(user)
         self.novel = bare_novel("reply-counts")
 
@@ -198,6 +264,8 @@ class CommentChangelistReplyCountTests(TestCase):
         self.make_comment("quiet thread")
 
         # Column 7 is reply_count (column 0 is the action checkbox); "-7" sorts it descending.
-        response = self.client.get(reverse("admin:lncrawler_api_comment_changelist"), {"o": "-7"})
+        response = self.client.get(
+            reverse("admin:lncrawler_api_comment_changelist"), {"o": "-7"}
+        )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["cl"].result_list[0].message, "busy thread")

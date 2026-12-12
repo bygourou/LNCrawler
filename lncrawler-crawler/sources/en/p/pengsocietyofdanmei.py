@@ -10,6 +10,7 @@ blog (Ko-fi, Substack, Google Docs, other sites) are not read. Password-protecte
 are skipped and counted. Navigation lines at the top and bottom of a chapter are removed.
 R18 novels are listed on the site's R18 page: they are marked as adult.
 """
+
 import logging
 import re
 from typing import List, Optional, Tuple
@@ -23,13 +24,19 @@ logger = logging.getLogger(__name__)
 
 _R18_PAGE = "high-h-r18"
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
-_ADULT_MARK = "\U0001F51E"  # the 18+ sign used in R18 novel titles
+_ADULT_MARK = "\U0001f51e"  # the 18+ sign used in R18 novel titles
 _SITE_SUFFIX = re.compile(r"\s+[–-]\s+[^–-]*$")
-_STATUS = re.compile(r"\bStatus\s*:\s*(Ongoing|Completed|Hiatus|Cancelled|Dropped)\b", re.I)
+_STATUS = re.compile(
+    r"\bStatus\s*:\s*(Ongoing|Completed|Hiatus|Cancelled|Dropped)\b", re.I
+)
 # 'Dropped' has no NovelStatus of its own: a dropped series is cancelled.
-_STATUS_MAP = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed,
-               "hiatus": NovelStatus.hiatus, "cancelled": NovelStatus.cancelled,
-               "dropped": NovelStatus.cancelled}
+_STATUS_MAP = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+    "cancelled": NovelStatus.cancelled,
+    "dropped": NovelStatus.cancelled,
+}
 # Header fields run together ('By Name Genre : ... Translators : A, B Status : ... Summary ...'):
 # each value ends at the next label.
 _LABEL = r"(?:Translators?|Editors?|Uploaders?|Genres?|Schedule|Status|Summary|Synopsis|Author|By|Raw|Tags?|Hit Like|Loading)"
@@ -37,7 +44,9 @@ _AUTHOR = re.compile(rf"\bBy\s*:?\s*(.+?)\s+(?={_LABEL}\b|$)")
 _AUTHOR_INLINE = re.compile(rf"\bAuthor\s*:\s*(.+?)\s+(?={_LABEL}\b|$)")
 # 'Author:' alone on its line: the value is the next block of the page.
 _AUTHOR_LINE = re.compile(r"^(?:author|by)\s*:?$", re.I)
-_NOT_VALUE = re.compile(r"^(?:Hit Like|Loading|Summary|Synopsis|Status|Translators?|Chapters)\b", re.I)
+_NOT_VALUE = re.compile(
+    r"^(?:Hit Like|Loading|Summary|Synopsis|Status|Translators?|Chapters)\b", re.I
+)
 _TRANSLATOR = re.compile(rf"\bTranslators?\s*:\s*(.+?)\s+(?={_LABEL}\b|$)")
 # The synopsis ends where the header's tag block, the chapter list or the comment form starts
 # ('★ Content Tags: ...', 'Tags : ...', 'Turn on JavaScript to leave a comment').
@@ -48,12 +57,18 @@ _SUMMARY = re.compile(
 )
 _NOISE = re.compile(r"Hit Like buttons for appreciation:?|Loading…?", re.I)
 # A navigation paragraph: arrows and the words Previous / Next / Chapters only.
-_NAV = re.compile(r"^[\s←→«»<>|]*(previous|prev|next|chapters?|table of contents|contents)?[\s←→«»<>|]*$", re.I)
+_NAV = re.compile(
+    r"^[\s←→«»<>|]*(previous|prev|next|chapters?|table of contents|contents)?[\s←→«»<>|]*$",
+    re.I,
+)
 _HEADING = ["h1", "h2", "h3", "h4", "h5", "h6"]
 _NON_CHAPTER = re.compile(r"/(category|tag|author|page|feed|comments?)/")
 # Comment links ('Reply') and donation appeals ('please support me by donating on ko-fi').
 _COMMENT_LABEL = re.compile(r"^(reply|leave a reply|comments?|edit)$", re.I)
-_SUPPORT = re.compile(r"\b(ko-?fi|patreon|buy me a coffee|paypal|donat(?:e|es|ing|ion|ions)|support (?:me|us)|you can support)\b", re.I)
+_SUPPORT = re.compile(
+    r"\b(ko-?fi|patreon|buy me a coffee|paypal|donat(?:e|es|ing|ion|ions)|support (?:me|us)|you can support)\b",
+    re.I,
+)
 
 
 def _clean_space(s: str) -> str:
@@ -120,8 +135,10 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
             self._r18 = set()
             try:
                 # The list is the page's content: the site menu and sidebar also link depth-1 pages.
-                root = self.get_soup(f"{base}/{_R18_PAGE}/").select_one("div.entry-content")
-                for a in (root.select("a[href]") if root else []):
+                root = self.get_soup(f"{base}/{_R18_PAGE}/").select_one(
+                    "div.entry-content"
+                )
+                for a in root.select("a[href]") if root else []:
                     href = a["href"].split("?")[0].split("#")[0].rstrip("/")
                     if href.startswith(base + "/") and href.count("/") == 3:
                         self._r18.add(href.rsplit("/", 1)[-1])
@@ -144,7 +161,11 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         seen = set()
         for a in anchors:
             href = a["href"].split("?")[0].split("#")[0].rstrip("/")
-            if not href.startswith(base + "/") or href.count("/") <= 3 or _NON_CHAPTER.search(href + "/"):
+            if (
+                not href.startswith(base + "/")
+                or href.count("/") <= 3
+                or _NON_CHAPTER.search(href + "/")
+            ):
                 continue
             label = _clean_space(a.get_text(" ", strip=True))
             if href in seen or _COMMENT_LABEL.match(label):
@@ -157,7 +178,9 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         soup = self.get_soup(url)
         meta = soup.select_one("meta[property='og:title']")
         title = _clean_space(meta["content"]) if meta and meta.get("content") else ""
-        title = _SITE_SUFFIX.sub("", title) or _clean_space(soup.title.get_text() if soup.title else "")
+        title = _SITE_SUFFIX.sub("", title) or _clean_space(
+            soup.title.get_text() if soup.title else ""
+        )
         return soup, title
 
     # -- catalog ------------------------------------------------------- #
@@ -184,7 +207,9 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -199,11 +224,21 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         self.novel_title = title
 
         root = soup.select_one("div.entry-content") or soup.body or soup
-        lines = [x for x in (_clean_space(s) for s in root.get_text("\n", strip=True).split("\n")) if x not in ("", ":")]
+        lines = [
+            x
+            for x in (
+                _clean_space(s) for s in root.get_text("\n", strip=True).split("\n")
+            )
+            if x not in ("", ":")
+        ]
         text = " ".join(lines)
         author = ""
         for prev, nxt in zip(lines, lines[1:]):
-            if _AUTHOR_LINE.match(prev) and len(nxt) <= 80 and not _NOT_VALUE.match(nxt):
+            if (
+                _AUTHOR_LINE.match(prev)
+                and len(nxt) <= 80
+                and not _NOT_VALUE.match(nxt)
+            ):
                 author = nxt.lstrip(": ")
                 break
         if not author:

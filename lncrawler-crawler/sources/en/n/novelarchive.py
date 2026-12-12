@@ -123,7 +123,9 @@ class NovelArchiveCrawler(Crawler):
         alt = novel.get("associated_names") or []
         if isinstance(alt, str):
             alt = [part.strip() for part in alt.split(",") if part.strip()]
-        self.alternative_titles = [str(name).strip() for name in alt if str(name).strip()]
+        self.alternative_titles = [
+            str(name).strip() for name in alt if str(name).strip()
+        ]
 
         status = str(novel.get("release_status") or novel.get("ongoing") or "").lower()
         self.status = _STATUSES.get(status, NovelStatus.unknown)
@@ -133,7 +135,7 @@ class NovelArchiveCrawler(Crawler):
             names = []
         try:
             total = int(novel.get("total_chapters") or 0)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             total = 0
 
         self.volumes.append(Volume(id=1, title="Volume 1"))

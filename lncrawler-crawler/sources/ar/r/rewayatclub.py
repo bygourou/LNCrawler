@@ -42,7 +42,11 @@ class RewayatClubCrawler(Crawler):
     @staticmethod
     def _slug(url: str) -> str:
         path = urlparse(url or "").path.strip("/").split("/")
-        return path[1] if len(path) >= 2 and path[0] == "novel" else (path[-1] if path else "")
+        return (
+            path[1]
+            if len(path) >= 2 and path[0] == "novel"
+            else (path[-1] if path else "")
+        )
 
     @staticmethod
     def _search_result(item: dict) -> SearchResult:
@@ -145,12 +149,9 @@ class RewayatClubCrawler(Crawler):
         if not (slug and number):
             return ""
 
-        data = self.get_json(
-            f"{API}/chapters/{slug}/{number}/", headers=HEADERS
-        )
+        data = self.get_json(f"{API}/chapters/{slug}/{number}/", headers=HEADERS)
         # The body is split into several HTML parts, in reading order.
         content = data.get("content") or []
         return "".join(
-            "".join(part) if isinstance(part, list) else str(part)
-            for part in content
+            "".join(part) if isinstance(part, list) else str(part) for part in content
         )

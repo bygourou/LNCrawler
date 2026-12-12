@@ -74,7 +74,7 @@ class UniversalNovelCrawler(WPCategoryTemplate):
         for chapter in self.chapters:
             m = re.match(r"^(.{1,40}?)\s+(?=Chapter\s*\d)", chapter.title or "")
             if m:
-                chapter.title = chapter.title[m.end():]
+                chapter.title = chapter.title[m.end() :]
 
     def parse_novel_extras(self, cat: dict) -> None:
         soup = self.get_soup(self.novel_url)
@@ -92,16 +92,24 @@ class UniversalNovelCrawler(WPCategoryTemplate):
             label, _, value = span.get_text(" ", strip=True).partition(":")
             label, value = label.strip().lower(), value.strip()
             if label == "status":
-                self.status = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed,
-                               "hiatus": NovelStatus.hiatus}.get(value.lower(), NovelStatus.unknown)
+                self.status = {
+                    "ongoing": NovelStatus.ongoing,
+                    "completed": NovelStatus.completed,
+                    "hiatus": NovelStatus.hiatus,
+                }.get(value.lower(), NovelStatus.unknown)
             elif label == "author" and value:
                 self.novel_author = value
             elif label == "posted by" and value:
                 self.translators = [value]
         self.alternative_titles = [
-            a.get_text(strip=True) for a in soup.select("span.alter") if a.get_text(strip=True)
+            a.get_text(strip=True)
+            for a in soup.select("span.alter")
+            if a.get_text(strip=True)
         ]
-        self.novel_tags = [a.get_text(strip=True) for a in soup.select("div.genxed a, div.bottom.tags a")]
+        self.novel_tags = [
+            a.get_text(strip=True)
+            for a in soup.select("div.genxed a, div.bottom.tags a")
+        ]
 
     def download_chapter_body(self, chapter) -> str:
         html = super().download_chapter_body(chapter)
@@ -109,5 +117,5 @@ class UniversalNovelCrawler(WPCategoryTemplate):
         m = _HEADING_RE.match(html)
         num = re.match(r"Chapter\s*(\d+)\b", chapter.title or "")
         if m and num and num.group(1) == m.group(1):
-            html = html[m.end():]
+            html = html[m.end() :]
         return html

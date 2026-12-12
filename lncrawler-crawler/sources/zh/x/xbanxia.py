@@ -7,6 +7,7 @@ Novel page /books/<id>.html carries the full chapter list; chapter pages
 Catalog is large and BL/danmei-heavy (耽美同人 is section 1). The site does
 not mark its content as adult, so is_adult stays False.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -97,7 +98,9 @@ class XbanxiaCrawler(Crawler):
                 if new_count == 0:
                     break
                 nxt = soup.select_one(".pagelink a.next[href]")
-                page_url = self.absolute_url(nxt["href"]) if isinstance(nxt, Tag) else None
+                page_url = (
+                    self.absolute_url(nxt["href"]) if isinstance(nxt, Tag) else None
+                )
             if len(results) >= need:
                 break
         return results[offset:need]
@@ -157,7 +160,9 @@ class XbanxiaCrawler(Crawler):
             self.chapters.append(
                 Chapter(
                     id=index,
-                    title=a.get("title") or a.get_text(strip=True) or f"Chapter {index}",
+                    title=a.get("title")
+                    or a.get_text(strip=True)
+                    or f"Chapter {index}",
                     url=url,
                 )
             )

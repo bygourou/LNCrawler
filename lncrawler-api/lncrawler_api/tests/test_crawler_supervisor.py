@@ -215,7 +215,9 @@ class RequeueTests(TestCase):
     def test_the_exit_of_a_reclaimed_zombie_is_ignored(self):
         # The row is the live attempt's now (attempt 2); the zombie exits with attempt 1.
         job = self._job(
-            Job.STATUS_DOWNLOADING, novel=self.novel, lease=timezone.now() + timedelta(seconds=120)
+            Job.STATUS_DOWNLOADING,
+            novel=self.novel,
+            lease=timezone.now() + timedelta(seconds=120),
         )
         Job.objects.filter(pk=job.pk).update(attempt=2)
         _run(self.sup.FAIL_JOB_SQL, (str(job.pk), 1))
@@ -252,9 +254,9 @@ class ConcurrentClaimTests(TransactionTestCase):
 class WorkerFailureTests(TransactionTestCase):
     """A job that raises is released and the worker takes the next one.
 
-The supervisor used to do this in ``_reap`` when a per-job process exited non-zero; a warm
-worker does it in-process, with the same ``FAIL_JOB_SQL`` and the same attempt fence.
-"""
+    The supervisor used to do this in ``_reap`` when a per-job process exited non-zero; a warm
+    worker does it in-process, with the same ``FAIL_JOB_SQL`` and the same attempt fence.
+    """
 
     def setUp(self):
         self.sup = _supervisor()
@@ -380,7 +382,9 @@ class HostClaimTests(TestCase):
         search = _job(status=Job.STATUS_CREATED, job_type=Job.JOB_TYPE_SEARCH)
 
         claimed = self._claim()
-        self.assertEqual(str(claimed[0]), str(epub.pk))  # oldest first, host NULL exempt
+        self.assertEqual(
+            str(claimed[0]), str(epub.pk)
+        )  # oldest first, host NULL exempt
         claimed = self._claim()
         self.assertEqual(str(claimed[0]), str(search.pk))
 
@@ -411,7 +415,9 @@ class HostClaimConcurrencyTests(TransactionTestCase):
         def worker():
             conn = _connect()
             try:
-                barrier.wait(10)  # both claims enter together; the advisory lock serializes
+                barrier.wait(
+                    10
+                )  # both claims enter together; the advisory lock serializes
                 results.append(self.sup.claim(conn))
             except Exception as error:  # surfaced below, not swallowed
                 errors.append(error)
@@ -429,7 +435,9 @@ class HostClaimConcurrencyTests(TransactionTestCase):
         claimed = [row for row in results if row is not None]
         self.assertEqual(len(claimed), 1, results)
         self.assertIn(str(claimed[0][0]), {str(job.pk) for job in jobs})
-        running = Job.objects.filter(status__in=(Job.STATUS_SEARCHING, Job.STATUS_DOWNLOADING))
+        running = Job.objects.filter(
+            status__in=(Job.STATUS_SEARCHING, Job.STATUS_DOWNLOADING)
+        )
         self.assertEqual(running.count(), 1)
         self.assertEqual(running.get().host, "one-host.example")
 
@@ -482,7 +490,9 @@ def _warm_worker(run_job, rows=(), **kwargs):
     kwargs.setdefault("sleep", lambda _delay: None)
     kwargs.setdefault("between_jobs", lambda: None)
     kwargs.setdefault("release_failed", mock.Mock(return_value="created"))
-    kwargs.setdefault("renewal", worker_pool.LeaseRenewal(renew=mock.Mock(return_value=True)))
+    kwargs.setdefault(
+        "renewal", worker_pool.LeaseRenewal(renew=mock.Mock(return_value=True))
+    )
     worker = worker_pool.WarmWorker(run_job, claim=claim, **kwargs)
     worker.claimed = claimed
     worker.pending = pending
@@ -508,10 +518,14 @@ class ExitRuleTests(SimpleTestCase):
         def run_job(job_id, job_type, payload, attempt):
             seen.append((os.getpid(), str(job_id)))
 
-        worker = _warm_worker(run_job, rows, cgroup_path=self._cgroup())  # no limit: no RSS rule
+        worker = _warm_worker(
+            run_job, rows, cgroup_path=self._cgroup()
+        )  # no limit: no RSS rule
         self.assertEqual(worker.run(), (worker_pool.EXIT_JOBS, 50))
         self.assertEqual(len(seen), 50)
-        self.assertEqual({pid for pid, _job in seen}, {os.getpid()})  # one process, 50 jobs
+        self.assertEqual(
+            {pid for pid, _job in seen}, {os.getpid()}
+        )  # one process, 50 jobs
         # The 51st job is never claimed: the exit rule is asked *before* every claim.
         self.assertEqual(len(worker.claimed), 50)
         self.assertEqual(len(worker.pending), 10)
@@ -519,12 +533,16 @@ class ExitRuleTests(SimpleTestCase):
     def test_the_rss_rule_divides_the_limit_minus_the_reserve(self):
         # (2 GB - 256 MB) / 2 workers = 896 MB each.
         path = self._cgroup("2147483648\n")
-        over = _warm_worker(mock.Mock(), cgroup_path=path, concurrency=2, rss_mb=lambda: 897)
+        over = _warm_worker(
+            mock.Mock(), cgroup_path=path, concurrency=2, rss_mb=lambda: 897
+        )
         self.assertEqual(over.memory_limit_mb(), 2048)
         self.assertEqual(over.threshold_mb(), 896.0)
         self.assertEqual(over.exit_reason(0), worker_pool.EXIT_MEMORY)
 
-        under = _warm_worker(mock.Mock(), cgroup_path=path, concurrency=2, rss_mb=lambda: 896)
+        under = _warm_worker(
+            mock.Mock(), cgroup_path=path, concurrency=2, rss_mb=lambda: 896
+        )
         self.assertIsNone(under.exit_reason(0))
 
     def test_the_job_cap_is_decided_before_the_rss(self):
@@ -532,8 +550,12 @@ class ExitRuleTests(SimpleTestCase):
         # the cap is checked first, so the log says which rule fired.
         path = self._cgroup("2147483648\n")
         worker = _warm_worker(mock.Mock(), cgroup_path=path, rss_mb=lambda: 10**6)
-        self.assertEqual(worker.exit_reason(worker_pool.MAX_JOBS), worker_pool.EXIT_JOBS)
-        self.assertEqual(worker.exit_reason(worker_pool.MAX_JOBS - 1), worker_pool.EXIT_MEMORY)
+        self.assertEqual(
+            worker.exit_reason(worker_pool.MAX_JOBS), worker_pool.EXIT_JOBS
+        )
+        self.assertEqual(
+            worker.exit_reason(worker_pool.MAX_JOBS - 1), worker_pool.EXIT_MEMORY
+        )
 
     def test_max_means_no_rss_rule(self):
         path = self._cgroup("max\n")
@@ -541,7 +563,9 @@ class ExitRuleTests(SimpleTestCase):
         self.assertIsNone(worker.memory_limit_mb())
         self.assertIsNone(worker.threshold_mb())
         self.assertIsNone(worker.exit_reason(0))
-        self.assertEqual(worker.exit_reason(50), worker_pool.EXIT_JOBS)  # the cap still ends it
+        self.assertEqual(
+            worker.exit_reason(50), worker_pool.EXIT_JOBS
+        )  # the cap still ends it
 
     def test_a_missing_cgroup_file_means_no_rss_rule(self):
         path = self._cgroup()  # the file is never written
@@ -551,7 +575,10 @@ class ExitRuleTests(SimpleTestCase):
 
     def test_the_fallback_is_logged_when_the_worker_starts(self):
         worker = _warm_worker(
-            mock.Mock(), cgroup_path=self._cgroup("max\n"), max_jobs=0, rss_mb=lambda: 10**6
+            mock.Mock(),
+            cgroup_path=self._cgroup("max\n"),
+            max_jobs=0,
+            rss_mb=lambda: 10**6,
         )
         with self.assertLogs("lncrawler_api", "WARNING") as logs:
             self.assertEqual(worker.run(), (worker_pool.EXIT_JOBS, 0))
@@ -652,7 +679,9 @@ class WarmWorkerClaimTests(TransactionTestCase):
         )
         self.assertEqual(worker.run(), (worker_pool.EXIT_MEMORY, 2))
 
-        self.assertEqual(Job.objects.filter(status=Job.STATUS_DOWNLOAD_COMPLETED).count(), 2)
+        self.assertEqual(
+            Job.objects.filter(status=Job.STATUS_DOWNLOAD_COMPLETED).count(), 2
+        )
         # Nothing claimed and then dropped: no row is running, and the job left in the queue
         # was never claimed (attempt still 0, no lease) -- the rule is checked before the claim.
         self.assertFalse(
@@ -678,9 +707,12 @@ class CrewTests(SimpleTestCase):
     def test_an_exited_worker_is_replaced_on_the_next_tick(self):
         sup = self.sup.Supervisor(concurrency=1)
         sup.workers[11] = self._proc(11, running=False)  # it reached its exit rule
-        with mock.patch.object(
-            self.sup.subprocess, "Popen", return_value=self._proc(12)
-        ) as popen, self.assertLogs("crawler_supervisor", "INFO") as logs:
+        with (
+            mock.patch.object(
+                self.sup.subprocess, "Popen", return_value=self._proc(12)
+            ) as popen,
+            self.assertLogs("crawler_supervisor", "INFO") as logs,
+        ):
             sup._reap_workers()
             self.assertEqual(sup.workers, {})
             self.assertTrue(sup._ensure_workers())
@@ -727,9 +759,12 @@ class CrewTests(SimpleTestCase):
 
     def test_a_worker_that_cannot_start_is_a_failed_turn(self):
         sup = self.sup.Supervisor(concurrency=1)
-        with mock.patch.object(
-            self.sup.subprocess, "Popen", side_effect=OSError("no fork for you")
-        ), self.assertLogs("crawler_supervisor", "ERROR"):
+        with (
+            mock.patch.object(
+                self.sup.subprocess, "Popen", side_effect=OSError("no fork for you")
+            ),
+            self.assertLogs("crawler_supervisor", "ERROR"),
+        ):
             self.assertFalse(sup._ensure_workers())
         self.assertEqual(sup.workers, {})
 
@@ -775,16 +810,20 @@ class CommandWorkerTests(TestCase):
             mock.patch("lncrawler_api.services.worker_pool.MAX_JOBS", 2),
             # Never the real container's limit in a unit test.
             mock.patch(
-                "lncrawler_api.services.worker_pool.read_memory_limit_mb", return_value=None
+                "lncrawler_api.services.worker_pool.read_memory_limit_mb",
+                return_value=None,
             ),
             mock.patch(
                 "lncrawler_api.services.worker_pool.close_job_connections",
                 lambda: order.append(("connections",)),
             ),
             mock.patch(
-                "lncrawler_api.services.downloader_service.DownloaderService.run_job", runner
+                "lncrawler_api.services.downloader_service.DownloaderService.run_job",
+                runner,
             ),
-            mock.patch("lncrawler_api.services.source_health.finish_download_job", health),
+            mock.patch(
+                "lncrawler_api.services.source_health.finish_download_job", health
+            ),
             mock.patch(
                 "lncrawl.templates.browser.shared.close_shared_browser",
                 lambda: order.append(("close",)),
@@ -827,7 +866,8 @@ class CommandWorkerTests(TestCase):
                 side_effect=lambda *_args: _FakeConn(),
             ),
             mock.patch(
-                "lncrawler_api.services.worker_pool.read_memory_limit_mb", return_value=None
+                "lncrawler_api.services.worker_pool.read_memory_limit_mb",
+                return_value=None,
             ),
             mock.patch(
                 "lncrawler_api.services.downloader_service.DownloaderService.run_job",
@@ -862,7 +902,9 @@ class InertWorkerTests(SimpleTestCase):
 
     def setUp(self):
         self._threads = {
-            thread for thread in threading.enumerate() if thread.name == "job-lease-renewal"
+            thread
+            for thread in threading.enumerate()
+            if thread.name == "job-lease-renewal"
         }
 
     def _new_renewal_threads(self):
@@ -873,9 +915,11 @@ class InertWorkerTests(SimpleTestCase):
         ]
 
     def test_importing_the_module_and_building_a_worker_opens_nothing(self):
-        with mock.patch("psycopg.connect") as connect, mock.patch.object(
-            worker_pool, "claim_connection"
-        ) as factory, mock.patch.object(worker_pool, "read_memory_limit_mb") as limit:
+        with (
+            mock.patch("psycopg.connect") as connect,
+            mock.patch.object(worker_pool, "claim_connection") as factory,
+            mock.patch.object(worker_pool, "read_memory_limit_mb") as limit,
+        ):
             worker = worker_pool.WarmWorker(mock.Mock())
             self.assertEqual(worker.jobs, 0)
             self.assertIsNone(worker.conn)
@@ -885,12 +929,15 @@ class InertWorkerTests(SimpleTestCase):
         limit.assert_not_called()
         self.assertEqual(self._new_renewal_threads(), [])
 
-    def test_the_command_without_a_job_or_the_worker_flag_refuses_and_opens_nothing(self):
-        with mock.patch("psycopg.connect") as connect, mock.patch(
-            "crawler_supervisor.connect"
-        ) as supervisor_connect, mock.patch("crawler_supervisor.claim") as claim, mock.patch.object(
-            worker_pool, "WarmWorker"
-        ) as warm:
+    def test_the_command_without_a_job_or_the_worker_flag_refuses_and_opens_nothing(
+        self,
+    ):
+        with (
+            mock.patch("psycopg.connect") as connect,
+            mock.patch("crawler_supervisor.connect") as supervisor_connect,
+            mock.patch("crawler_supervisor.claim") as claim,
+            mock.patch.object(worker_pool, "WarmWorker") as warm,
+        ):
             with self.assertRaises(CommandError):
                 call_command("run_crawler_job")
         warm.assert_not_called()
@@ -906,7 +953,9 @@ class InertWorkerTests(SimpleTestCase):
         warm.assert_not_called()
 
     def test_the_renewal_thread_is_a_daemon_and_stop_joins_it(self):
-        renewal = worker_pool.LeaseRenewal(renew=mock.Mock(return_value=True), every=0.01)
+        renewal = worker_pool.LeaseRenewal(
+            renew=mock.Mock(return_value=True), every=0.01
+        )
         renewal.start()
         thread = renewal._thread
         self.assertTrue(thread.daemon)  # a stuck beat cannot hold the process open
@@ -915,6 +964,8 @@ class InertWorkerTests(SimpleTestCase):
         self.assertEqual(self._new_renewal_threads(), [])
 
     def test_run_joins_the_renewal_thread_even_when_it_exits_at_once(self):
-        worker = _warm_worker(mock.Mock(), cgroup_path="/nonexistent/memory.max", max_jobs=0)
+        worker = _warm_worker(
+            mock.Mock(), cgroup_path="/nonexistent/memory.max", max_jobs=0
+        )
         self.assertEqual(worker.run(), (worker_pool.EXIT_JOBS, 0))
         self.assertEqual(self._new_renewal_threads(), [])

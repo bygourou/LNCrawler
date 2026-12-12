@@ -78,7 +78,9 @@ class LightNovelAsiaCrawler(SupabaseSPATemplate):
 
     def read_novel_info(self) -> None:
         slug = self.novel_slug()
-        rows = self.rest("novels", f"select={_NOVEL_COLS}&slug=eq.{quote(slug)}&{_VISIBLE}&limit=1")
+        rows = self.rest(
+            "novels", f"select={_NOVEL_COLS}&slug=eq.{quote(slug)}&{_VISIBLE}&limit=1"
+        )
         if not rows:
             raise LNException(f"Novel not found: {slug}")
         n = rows[0]
@@ -120,7 +122,12 @@ class LightNovelAsiaCrawler(SupabaseSPATemplate):
                 )
             )
         if ai or paid:
-            logger.info("Skipped %d AI-sponsored and %d coin-locked chapter(s) of %s", ai, paid, self.novel_url)
+            logger.info(
+                "Skipped %d AI-sponsored and %d coin-locked chapter(s) of %s",
+                ai,
+                paid,
+                self.novel_url,
+            )
         if not self.chapters:
             raise LNException("No free, non-AI chapters are available for this novel")
         self.volumes = [Volume(id=1)]

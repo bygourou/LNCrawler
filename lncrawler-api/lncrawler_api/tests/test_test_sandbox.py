@@ -36,9 +36,13 @@ class SandboxTests(SimpleTestCase):
         for name in _SANDBOXED:
             path = Path(getattr(settings, name)).resolve()
             self.assertTrue(path.is_relative_to(tempdir), name)
-            self.assertFalse(path.is_relative_to(Path(settings.BASE_DIR).resolve()), name)
+            self.assertFalse(
+                path.is_relative_to(Path(settings.BASE_DIR).resolve()), name
+            )
         # One sandbox for the whole run, not two unrelated temp folders.
-        self.assertEqual(len({Path(getattr(settings, name)).parent for name in _SANDBOXED}), 1)
+        self.assertEqual(
+            len({Path(getattr(settings, name)).parent for name in _SANDBOXED}), 1
+        )
 
     def test_the_sandbox_is_in_the_environment_for_the_parallel_workers(self):
         """A worker is a fresh interpreter that re-reads settings.py (forkserver on 3.14), so
@@ -54,7 +58,9 @@ class SandboxTests(SimpleTestCase):
         for name in settings.LOGGING["loggers"]:
             for filename in _file_handlers(logging.getLogger(name)):
                 found += 1
-                self.assertTrue(filename.is_relative_to(logs_dir), f"{name}: {filename}")
+                self.assertTrue(
+                    filename.is_relative_to(logs_dir), f"{name}: {filename}"
+                )
         self.assertGreaterEqual(found, 1)
 
     def test_a_record_lands_in_the_sandbox_log_files(self):
@@ -62,7 +68,9 @@ class SandboxTests(SimpleTestCase):
         the sandbox files. Handler.handle() skips the configured levels on purpose — this is
         about the destination, and the suite must pass whatever LOG_LEVEL says."""
         marker = f"sandbox-probe-{uuid4().hex}"
-        record = logging.LogRecord("lncrawler_api", logging.WARNING, __file__, 0, marker, None, None)
+        record = logging.LogRecord(
+            "lncrawler_api", logging.WARNING, __file__, 0, marker, None, None
+        )
         for logger_name in ("lncrawler_api", "lncrawler_api.harvest"):
             for handler in logging.getLogger(logger_name).handlers:
                 if hasattr(handler, "baseFilename"):
@@ -109,9 +117,10 @@ class SandboxTests(SimpleTestCase):
         # This nested runner re-configures logging for real, which closes handlers this worker
         # already had (a test module's basicConfig, say). Accepted: its teardown re-arms them
         # and nothing here asserts on a handler created by an import.
-        with mock.patch.object(
-            test_runner.DiscoverRunner, "setup_test_environment"
-        ), mock.patch.object(test_runner.DiscoverRunner, "teardown_test_environment"):
+        with (
+            mock.patch.object(test_runner.DiscoverRunner, "setup_test_environment"),
+            mock.patch.object(test_runner.DiscoverRunner, "teardown_test_environment"),
+        ):
             runner.setup_test_environment()
             folder = Path(runner._sandbox.name)
             try:
@@ -125,7 +134,9 @@ class SandboxTests(SimpleTestCase):
                 logs_dir = Path(settings.LOGS_DIR).resolve()
                 for name in settings.LOGGING["loggers"]:
                     for filename in _file_handlers(logging.getLogger(name)):
-                        self.assertTrue(filename.is_relative_to(logs_dir), f"{name}: {filename}")
+                        self.assertTrue(
+                            filename.is_relative_to(logs_dir), f"{name}: {filename}"
+                        )
             finally:
                 runner.teardown_test_environment()
             self.assertFalse(folder.exists())
@@ -147,6 +158,8 @@ class IssueReportTargetTests(SimpleTestCase):
         target = Path(settings.ISSUE_REPORTS_DIR) / "sandbox-test-fingerprint.md"
         target.unlink(missing_ok=True)
         with mock.patch.object(github_issues, "_disk_enabled", return_value=True):
-            github_issues.create_issue("Boom", "a test error", "sandbox-test-fingerprint")
+            github_issues.create_issue(
+                "Boom", "a test error", "sandbox-test-fingerprint"
+            )
         self.assertTrue(target.exists())
         target.unlink()

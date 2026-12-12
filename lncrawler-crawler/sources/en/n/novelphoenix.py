@@ -93,7 +93,9 @@ class NovelPhoenixCrawler(Crawler):
 
         cover = soup.select_one(".cover img") or soup.select_one(".novel-cover img")
         if cover:
-            self.novel_cover = self.absolute_url(cover.get("src") or cover.get("data-src"))
+            self.novel_cover = self.absolute_url(
+                cover.get("src") or cover.get("data-src")
+            )
         logger.info("Novel cover: %s", self.novel_cover)
 
         author = soup.select_one(".author")
@@ -130,8 +132,10 @@ class NovelPhoenixCrawler(Crawler):
 
         found = {}
         for page in range(1, last_page + 1):
-            page_soup = first if page == 1 else self.get_soup(
-                "{0}/chapters?page={1}".format(slug, page)
+            page_soup = (
+                first
+                if page == 1
+                else self.get_soup("{0}/chapters?page={1}".format(slug, page))
             )
             for a in page_soup.select("#chapter-list-page a[href*='/chapter-']"):
                 match = re.search(r"/chapter-(\d+)", a.get("href", ""))
@@ -146,9 +150,7 @@ class NovelPhoenixCrawler(Crawler):
 
         for index, number in enumerate(sorted(found)):
             title, url = found[number]
-            self.chapters.append(
-                {"id": index + 1, "title": title, "url": url}
-            )
+            self.chapters.append({"id": index + 1, "title": title, "url": url})
 
     def download_chapter_body(self, chapter):
         soup = self.get_soup(chapter["url"])

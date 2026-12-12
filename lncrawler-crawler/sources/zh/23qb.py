@@ -58,7 +58,11 @@ class Qb23Crawler(Crawler):
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,
-                    title=(a.get("title") or a.get_text(strip=True) or f"Chapter {len(self.chapters) + 1}").strip(),
+                    title=(
+                        a.get("title")
+                        or a.get_text(strip=True)
+                        or f"Chapter {len(self.chapters) + 1}"
+                    ).strip(),
                     url=self.absolute_url(href),
                 )
             )

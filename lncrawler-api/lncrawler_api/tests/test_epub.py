@@ -145,12 +145,17 @@ class EpubJobTests(MergeTestCase):
             self.skipTest("7z not available")
         root = self.source.absolute_source_path
         subprocess.run(
-            ["7z", "a", "-bso0", "json.7z", "json"], cwd=root, check=True, capture_output=True
+            ["7z", "a", "-bso0", "json.7z", "json"],
+            cwd=root,
+            check=True,
+            capture_output=True,
         )
         shutil.rmtree(os.path.join(root, "json"))
 
         with patch.object(
-            epub_service, "iter_source_chapters", wraps=chapter_utils.iter_source_chapters
+            epub_service,
+            "iter_source_chapters",
+            wraps=chapter_utils.iter_source_chapters,
         ) as stream:
             path, _ = enqueue_and_build(self.source)
 
@@ -175,7 +180,9 @@ class EpubJobTests(MergeTestCase):
 
         with self.assertNumQueries(1):
             chapters = epub_service._select_chapters(self.source, None)
-            labels = [epub_service._chapter_title(ch, self.source.language) for ch in chapters]
+            labels = [
+                epub_service._chapter_title(ch, self.source.language) for ch in chapters
+            ]
             names = [body_path(ch) for ch in chapters]
 
         self.assertEqual(len(chapters), 2)
@@ -196,7 +203,10 @@ class EpubJobTests(MergeTestCase):
             body_ref=f"json/{name}"
         )
         subprocess.run(
-            ["7z", "a", "-bso0", "json.7z", "json"], cwd=root, check=True, capture_output=True
+            ["7z", "a", "-bso0", "json.7z", "json"],
+            cwd=root,
+            check=True,
+            capture_output=True,
         )
         shutil.rmtree(os.path.join(root, "json"))
 
@@ -219,7 +229,9 @@ class EpubJobTests(MergeTestCase):
         self.source.language = "ar"
         self.source.save(update_fields=["synopsis", "language"])
         self.source.tags.add(Tag.objects.create(name="Fantasy"))
-        self.source.chapters.filter(chapter_id=2).update(volume=1, volume_title="Second")
+        self.source.chapters.filter(chapter_id=2).update(
+            volume=1, volume_title="Second"
+        )
 
         path, _ = enqueue_and_build(self.source)
         with zipfile.ZipFile(path) as zf:
@@ -237,7 +249,7 @@ class EpubJobTests(MergeTestCase):
         self.assertIn("Line &amp; two", parsed["OEBPS/titlepage.xhtml"])
         nav = parsed["OEBPS/nav.xhtml"]
         self.assertIn('epub:type="landmarks"', nav)
-        self.assertIn("<ol><li><a href=\"text/chapter_00002.xhtml\">Chapter 2", nav)
+        self.assertIn('<ol><li><a href="text/chapter_00002.xhtml">Chapter 2', nav)
         self.assertIn("<h1>Chapter 1</h1>", parsed["OEBPS/text/chapter_00001.xhtml"])
         self.assertIn('dir="rtl"', parsed["OEBPS/text/chapter_00001.xhtml"])
 
@@ -247,7 +259,9 @@ class EpubJobTests(MergeTestCase):
         root = self.source.absolute_source_path
         subprocess.run(
             ["7z", "a", "-mx=0", "-bso0", "json.7z", "json"],
-            cwd=root, check=True, capture_output=True,
+            cwd=root,
+            check=True,
+            capture_output=True,
         )
         shutil.rmtree(os.path.join(root, "json"))
         archive = os.path.join(root, "json.7z")
@@ -255,7 +269,7 @@ class EpubJobTests(MergeTestCase):
             data = handle.read()
         offset = data.index(b"word")
         with open(archive, "wb") as handle:
-            handle.write(data[:offset] + b"X" + data[offset + 1:])
+            handle.write(data[:offset] + b"X" + data[offset + 1 :])
         job = enqueue_epub_job(self.source)
 
         with self.assertLogs("lncrawler_api", "WARNING") as caught:

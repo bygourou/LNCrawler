@@ -1,4 +1,5 @@
 """Admin helpers shared by the candidate and LLM admins."""
+
 import json
 
 from django.contrib import messages

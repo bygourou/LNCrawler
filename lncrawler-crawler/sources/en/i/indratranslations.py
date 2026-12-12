@@ -9,6 +9,7 @@
 - Body: the chapter page's ``p.td-text-para`` paragraphs, ordered by ``data-order``
   (the theme shuffles them in the DOM). Translator noise paragraphs are dropped.
 """
+
 import json
 import logging
 import re
@@ -72,11 +73,18 @@ class IndraTranslationsCrawler(Crawler):
         q = query.strip().lower()
         if not q:
             return []
-        hits = [u for u in self._catalog() if q in u.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")]
+        hits = [
+            u
+            for u in self._catalog()
+            if q in u.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+        ]
         return [self._result(u) for u in hits[:50]]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        return [self._result(u) for u in self._catalog(limit=offset + limit)[offset : offset + limit]]
+        return [
+            self._result(u)
+            for u in self._catalog(limit=offset + limit)[offset : offset + limit]
+        ]
 
     # ---- novel page --------------------------------------------------
 
@@ -107,7 +115,11 @@ class IndraTranslationsCrawler(Crawler):
             container = label.find_parent("div", class_="d-flex")
             if container is None or text != "genres":
                 continue
-            self.novel_tags = [a.get_text(" ", strip=True) for a in container.find_all("a") if a.get_text(strip=True)]
+            self.novel_tags = [
+                a.get_text(" ", strip=True)
+                for a in container.find_all("a")
+                if a.get_text(strip=True)
+            ]
         status_link = soup.find("a", href=re.compile(r"/(ongoing|completed|hiatus)/?$"))
         if status_link is not None:
             word = status_link["href"].rstrip("/").rsplit("/", 1)[-1]
@@ -131,14 +143,21 @@ class IndraTranslationsCrawler(Crawler):
                     volume=1,
                 )
             )
-        logger.info("%s: %d free chapters, skipped %d locked", self.novel_url, len(self.chapters), locked)
+        logger.info(
+            "%s: %d free chapters, skipped %d locked",
+            self.novel_url,
+            len(self.chapters),
+            locked,
+        )
 
     # ---- body --------------------------------------------------------
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         # Hidden watermark spans (credit lines) are removed inline, before the text is read.
-        for junk in soup.select("span.td-hidden-watermark, span.td-s-noise, p.td-s-para-noise"):
+        for junk in soup.select(
+            "span.td-hidden-watermark, span.td-s-noise, p.td-s-para-noise"
+        ):
             junk.decompose()
         paras = soup.select("p.td-text-para")
         paras.sort(key=lambda p: float(p.get("data-order") or 0))

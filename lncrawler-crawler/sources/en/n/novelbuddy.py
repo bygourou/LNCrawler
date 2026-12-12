@@ -127,9 +127,7 @@ class NovelBuddyCrawler(Crawler):
         if not query:
             return []
         try:
-            data = self.__api_get(
-                f"/titles/search?q={quote_plus(query)}&limit=50"
-            )
+            data = self.__api_get(f"/titles/search?q={quote_plus(query)}&limit=50")
             return [
                 self.__search_result(item)
                 for item in data.get("items") or []
@@ -160,9 +158,7 @@ class NovelBuddyCrawler(Crawler):
             if len(items) >= wanted:
                 break
             batch = min(100, wanted - len(items))
-            data = self.__api_get(
-                f"/trending/titles?limit={batch}&offset={len(items)}"
-            )
+            data = self.__api_get(f"/trending/titles?limit={batch}&offset={len(items)}")
             page = data.get("items") or []
             if not page:
                 break

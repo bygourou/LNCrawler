@@ -106,7 +106,8 @@ class WanderingInnCrawler(Crawler):
 
     def download_chapter_body(self, chapter):
         post = self.get_json(
-            "%swp-json/wp/v2/posts/%s?_fields=content" % (self.home_url, chapter["wp_id"])
+            "%swp-json/wp/v2/posts/%s?_fields=content"
+            % (self.home_url, chapter["wp_id"])
         )
         from bs4 import BeautifulSoup
 

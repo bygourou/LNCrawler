@@ -36,9 +36,21 @@ _STATUS = {
 }
 _SEPARATOR = re.compile(r"^[-_*\s]{3,}$")
 _INVISIBLE = re.compile("[\u00ad\u200b\u200e\u200f\u2060\ufeff]")
-_LOOKALIKES = str.maketrans({"\u0421": "C", "\u0441": "c", "\u0456": "i", "\u0435": "e",
-                             "\u043e": "o", "\u0440": "p", "\u0422": "T", "\u0430": "a",
-                             "\u0443": "y", "\u0445": "x", "\u0455": "s"})
+_LOOKALIKES = str.maketrans(
+    {
+        "\u0421": "C",
+        "\u0441": "c",
+        "\u0456": "i",
+        "\u0435": "e",
+        "\u043e": "o",
+        "\u0440": "p",
+        "\u0422": "T",
+        "\u0430": "a",
+        "\u0443": "y",
+        "\u0445": "x",
+        "\u0455": "s",
+    }
+)
 # A watermark paragraph names the site AND carries a credit or visit cue, so prose such as
 # "Cinder translations of the old scrolls..." is kept. "(End of the Chapter)" is removed
 # wherever it appears (it can prefix a translator note in the same paragraph).
@@ -53,7 +65,9 @@ _END_MARK = re.compile(r"\(\s*end of (?:the )?chapter\s*\)\s*", re.I)
 
 
 def _is_watermark(text: str) -> bool:
-    folded = unicodedata.normalize("NFKC", _INVISIBLE.sub("", text)).translate(_LOOKALIKES)
+    folded = unicodedata.normalize("NFKC", _INVISIBLE.sub("", text)).translate(
+        _LOOKALIKES
+    )
     return (
         len(folded) <= 300
         and bool(_WATERMARK.search(folded))
@@ -82,7 +96,9 @@ class CinderTLCrawler(Crawler):
         return novels
 
     def _search_result(self, n: Dict[str, Any]) -> SearchResult:
-        info = f"{n.get('status') or 'unknown'} · {n.get('chapter_count') or 0} chapters"
+        info = (
+            f"{n.get('status') or 'unknown'} · {n.get('chapter_count') or 0} chapters"
+        )
         return SearchResult(
             title=(n.get("title") or "").strip(),
             url=f"{_SITE}/novel/{n['slug']}",
@@ -99,7 +115,8 @@ class CinderTLCrawler(Crawler):
         hits = [
             n
             for n in self._novels()
-            if q in (n.get("title") or "").lower() or q in (n.get("raw_title") or "").lower()
+            if q in (n.get("title") or "").lower()
+            or q in (n.get("raw_title") or "").lower()
         ]
         return [self._search_result(n) for n in hits[:50]]
 
@@ -118,10 +135,14 @@ class CinderTLCrawler(Crawler):
         self.novel_title = (meta.get("title") or "").strip()
         self.novel_author = (meta.get("author_name") or "").strip()
         self.novel_cover = meta.get("cover_image") or None
-        self.status = _STATUS.get((meta.get("status") or "").lower(), NovelStatus.unknown)
+        self.status = _STATUS.get(
+            (meta.get("status") or "").lower(), NovelStatus.unknown
+        )
 
         raw_title = (meta.get("raw_title") or "").strip()
-        self.alternative_titles = [raw_title] if raw_title and raw_title != self.novel_title else []
+        self.alternative_titles = (
+            [raw_title] if raw_title and raw_title != self.novel_title else []
+        )
 
         tags = [t.strip() for t in (meta.get("tags") or "").split(",") if t.strip()]
         synopsis = self._synopsis(meta.get("synopsis") or "")
@@ -196,5 +217,7 @@ class CinderTLCrawler(Crawler):
         if not any(paras):
             paras = [line.strip() for line in soup.get_text("\n").split("\n")]
         paras = [_END_MARK.sub("", _INVISIBLE.sub("", t)).strip() for t in paras]
-        paras = [t for t in paras if t and not _SEPARATOR.match(t) and not _is_watermark(t)]
+        paras = [
+            t for t in paras if t and not _SEPARATOR.match(t) and not _is_watermark(t)
+        ]
         return "".join(f"<p>{html.escape(t, quote=False)}</p>" for t in paras)

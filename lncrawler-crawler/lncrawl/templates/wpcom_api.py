@@ -21,6 +21,7 @@ the category and tag names of the novel's posts; a hit sets ``is_adult``.
 Sites whose novels are categories can opt in to search and browse with
 ``WordPressComCatalogMixin`` (see its docstring). Existing subclasses are unaffected.
 """
+
 import logging
 import re
 from html import unescape
@@ -94,7 +95,9 @@ class WordPressComBlogTemplate(Crawler):
             return True
         if self.locked_re is None or not content:
             return False
-        return bool(self.locked_re.search(self.make_soup(content).get_text(" ", strip=True)))
+        return bool(
+            self.locked_re.search(self.make_soup(content).get_text(" ", strip=True))
+        )
 
     def _posts(self) -> List[dict]:
         """Posts of the blog, or of the novel's category/tag, oldest first."""
@@ -118,7 +121,9 @@ class WordPressComBlogTemplate(Crawler):
                 break
             seen.add(handle)
         else:
-            logger.warning("Stopped after %d pages of %s: later posts not read", _MAX_PAGES, host)
+            logger.warning(
+                "Stopped after %d pages of %s: later posts not read", _MAX_PAGES, host
+            )
         return posts
 
     def read_novel_info(self) -> None:
@@ -132,7 +137,9 @@ class WordPressComBlogTemplate(Crawler):
             raise LNException(f"No posts for {self.novel_url}")
 
         self.novel_title = matches[0][0]
-        if self.adult_re and any(self.adult_re.search(n) for _, p in matches for n in _term_names(p)):
+        if self.adult_re and any(
+            self.adult_re.search(n) for _, p in matches for n in _term_names(p)
+        ):
             self.is_adult = True
 
         self._bodies: Dict[str, str] = {}
@@ -203,8 +210,10 @@ class WordPressComCatalogMixin:
         host = urlparse(self.home_url).netloc
         data = self.get_json(f"{_API}{host}/categories?number=100") or {}
         return [
-            c for c in data.get("categories") or []
-            if c.get("post_count", 0) > 0 and not self.non_novel_re.match(c.get("slug", ""))
+            c
+            for c in data.get("categories") or []
+            if c.get("post_count", 0) > 0
+            and not self.non_novel_re.match(c.get("slug", ""))
         ]
 
     def _menu_pages(self) -> Dict[str, str]:
@@ -237,7 +246,11 @@ class WordPressComCatalogMixin:
             url = self._page_for(c, pages)
             if url:
                 out.append(
-                    SearchResult(title=unescape(c["name"]).strip(), url=url, info=self.catalog_info)
+                    SearchResult(
+                        title=unescape(c["name"]).strip(),
+                        url=url,
+                        info=self.catalog_info,
+                    )
                 )
         self._catalog_cache = out
         return out
@@ -246,7 +259,9 @@ class WordPressComCatalogMixin:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]

@@ -104,9 +104,12 @@ class WatchdogTests(SimpleTestCase):
     def test_a_deadline_rearmed_during_the_check_does_not_fire(self):
         # The snapshot is up to five seconds old: a task that just finished must not cost
         # a restart.
-        with mock.patch.object(
-            self.dog, "expired", side_effect=[[("loop", "the loop")], []]
-        ), self._die() as die:
+        with (
+            mock.patch.object(
+                self.dog, "expired", side_effect=[[("loop", "the loop")], []]
+            ),
+            self._die() as die,
+        ):
             self.dog.check()
         die.assert_not_called()
 
@@ -169,7 +172,10 @@ class TaskBudgetTests(TestCase):
         self.assertEqual(DEFAULT_TASK_MAX_RUNTIME, 2 * HOUR)
         self.assertEqual(scheduler.task_max_runtime["prune_library"], 2 * HOUR)
         self.assertEqual(scheduler.task_max_runtime["refresh_novel_rankings"], 2 * HOUR)
-        self.assertEqual(scheduler.task_max_runtime["calculate_similarities"], WEEKLY_TASK_MAX_RUNTIME)
+        self.assertEqual(
+            scheduler.task_max_runtime["calculate_similarities"],
+            WEEKLY_TASK_MAX_RUNTIME,
+        )
 
     def test_an_explicit_budget_wins(self):
         name = "watchdog-budget-test"
@@ -210,14 +216,20 @@ class TaskBudgetTests(TestCase):
         try:
             dog.watch("loop", 600, "the scheduler loop")
             scheduler._execute_task(claimed)
-            self.assertNotIn("loop", seen["deadlines"])  # the loop is blocked on purpose
+            self.assertNotIn(
+                "loop", seen["deadlines"]
+            )  # the loop is blocked on purpose
             deadline, description = seen["deadlines"]["task"]
             self.assertEqual(description, "task 'prune_library'")
-            self.assertEqual(deadline - clock.now, 2 * HOUR + watchdog.MAX_SILENCE_SECONDS)
+            self.assertEqual(
+                deadline - clock.now, 2 * HOUR + watchdog.MAX_SILENCE_SECONDS
+            )
             self.assertEqual(seen["current_task"].pk, claimed.pk)
             # Back to the loop's own timeout once the task is over.
             self.assertNotIn("task", dog._deadlines)
-            self.assertEqual(dog._deadlines["loop"][0] - clock.now, watchdog.MAX_SILENCE_SECONDS)
+            self.assertEqual(
+                dog._deadlines["loop"][0] - clock.now, watchdog.MAX_SILENCE_SECONDS
+            )
             self.assertIsNone(scheduler.current_task)
         finally:
             scheduler.registered_tasks["prune_library"] = real_task
@@ -302,10 +314,14 @@ class TaskBudgetTests(TestCase):
             scheduler.running = False
 
         try:
-            with mock.patch("lncrawler_api.scheduler.scheduler_enabled", return_value=False), \
-                    mock.patch("lncrawler_api.scheduler.time.sleep", fake_sleep), \
-                    mock.patch("lncrawler_api.scheduler.close_old_connections"), \
-                    mock.patch.object(scheduler, "_remove_orphan_tasks"):
+            with (
+                mock.patch(
+                    "lncrawler_api.scheduler.scheduler_enabled", return_value=False
+                ),
+                mock.patch("lncrawler_api.scheduler.time.sleep", fake_sleep),
+                mock.patch("lncrawler_api.scheduler.close_old_connections"),
+                mock.patch.object(scheduler, "_remove_orphan_tasks"),
+            ):
                 scheduler._run_task_loop()
             self.assertIn("loop", dog._deadlines)
         finally:

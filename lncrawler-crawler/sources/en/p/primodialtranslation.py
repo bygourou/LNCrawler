@@ -6,6 +6,7 @@ English translation group, WordPress MangaStream theme. Novels are listed at
 novel name repeated in each chapter title. The Artist row credits the
 translator ("Renegade ( TL )"). No locked chapters seen in the list.
 """
+
 import re
 
 from bs4 import Tag
@@ -35,7 +36,9 @@ def _is_promo(block: Tag) -> bool:
     text = _text(block)
     if not text or len(text) > _PROMO_MAX_CHARS or _TRANSLATOR_NOTE_RE.match(text):
         return False
-    linked = any(_PROMO_LINK_RE.search(a.get("href", "")) for a in block.find_all("a", href=True))
+    linked = any(
+        _PROMO_LINK_RE.search(a.get("href", "")) for a in block.find_all("a", href=True)
+    )
     return linked or bool(_PROMO_TEXT_RE.search(text))
 
 

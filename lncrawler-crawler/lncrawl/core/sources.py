@@ -40,7 +40,9 @@ _loaded_files: set = set()
 # parsed by `load_disabled` below; there is no PyYAML in the crawler image and the format
 # needs none (see the file's header for the subset that is accepted).
 DISABLED_PATH = os.path.join(SOURCES_DIR, "disabled.yaml")
-_DISABLED_KEYS = frozenset(("domain", "hosts", "reason", "disable_reason", "date", "tested"))
+_DISABLED_KEYS = frozenset(
+    ("domain", "hosts", "reason", "disable_reason", "date", "tested")
+)
 _DATE_SHAPE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -59,7 +61,9 @@ class DisabledEntry:
 
     __slots__ = ("date", "disable_reason", "domain", "hosts", "reason", "tested")
 
-    def __init__(self, domain, reason, disable_reason=None, hosts=(), date=None, tested=None):
+    def __init__(
+        self, domain, reason, disable_reason=None, hosts=(), date=None, tested=None
+    ):
         self.domain = domain
         self.reason = reason
         self.disable_reason = disable_reason
@@ -129,7 +133,11 @@ def _register(cls: Type[Crawler]) -> None:
     marker = (getattr(cls, "file_path", None), cls.__name__)
     for index, existing in enumerate(crawler_list):
         if (getattr(existing, "file_path", None), existing.__name__) == marker:
-            logger.warning("Source %s (%s) registered twice; keeping the last one", marker[1], marker[0])
+            logger.warning(
+                "Source %s (%s) registered twice; keeping the last one",
+                marker[1],
+                marker[0],
+            )
             crawler_list[index] = cls
             return
     crawler_list.append(cls)
@@ -209,11 +217,16 @@ def load_sources(force: bool = False) -> List[Type[Crawler]]:
     collisions = disabled_collisions(disabled_list, crawler_list)
     if collisions:
         raise DisabledRegistryError(
-            "sources/disabled.yaml hosts also served by a crawler: " + "; ".join(collisions)
+            "sources/disabled.yaml hosts also served by a crawler: "
+            + "; ".join(collisions)
         )
 
     _loaded = True
-    logger.info("Loaded %d source(s), %d disabled site(s)", len(crawler_list), len(disabled_list))
+    logger.info(
+        "Loaded %d source(s), %d disabled site(s)",
+        len(crawler_list),
+        len(disabled_list),
+    )
     return crawler_list
 
 
@@ -230,12 +243,16 @@ def _disabled_value(token: str, where: str):
         try:
             value = json.loads(token)
         except json.JSONDecodeError as exc:
-            raise DisabledRegistryError(f"{where}: {token!r} is not a valid value ({exc})")
+            raise DisabledRegistryError(
+                f"{where}: {token!r} is not a valid value ({exc})"
+            )
         if isinstance(value, str) or (
             isinstance(value, list) and all(isinstance(item, str) for item in value)
         ):
             return value
-        raise DisabledRegistryError(f"{where}: {token!r} must be a string or a list of strings")
+        raise DisabledRegistryError(
+            f"{where}: {token!r} must be a string or a list of strings"
+        )
     raise DisabledRegistryError(
         f"{where}: {token!r} must be double-quoted, a flow list, or null "
         f"(bare values are not accepted; quote the value, and put the comment on its own line)"
@@ -249,7 +266,9 @@ def _check_normalized_host(value, where: str) -> str:
     inside is normal form, not a defect.) A row that needs normalizing is a row that
     would never match the registry."""
     if not isinstance(value, str) or not value:
-        raise DisabledRegistryError(f"{where}: host must be a non-empty string, got {value!r}")
+        raise DisabledRegistryError(
+            f"{where}: host must be a non-empty string, got {value!r}"
+        )
     if value != normalize_source_name(value) or "://" in value or "/" in value:
         raise DisabledRegistryError(
             f"{where}: {value!r} is not a normalized host "
@@ -301,7 +320,9 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledE
                 f"{where}:{lineno}: expected one of {sorted(_DISABLED_KEYS)}, got {raw!r}"
             )
         if key in current:
-            raise DisabledRegistryError(f"{where}:{lineno}: key {key!r} twice in one row")
+            raise DisabledRegistryError(
+                f"{where}:{lineno}: key {key!r} twice in one row"
+            )
         current[key] = _disabled_value(token, f"{where}:{lineno} {key}")
 
     entries: List[DisabledEntry] = []
@@ -316,9 +337,13 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledE
         if reason is None:
             raise DisabledRegistryError(f"{label}: no reason (one of {DISABLE_KINDS})")
         if reason not in DISABLE_KINDS:
-            raise DisabledRegistryError(f"{label}: reason {reason!r} is not one of {DISABLE_KINDS}")
+            raise DisabledRegistryError(
+                f"{label}: reason {reason!r} is not one of {DISABLE_KINDS}"
+            )
         disable_reason = row.get("disable_reason")
-        if disable_reason is not None and (not isinstance(disable_reason, str) or not disable_reason):
+        if disable_reason is not None and (
+            not isinstance(disable_reason, str) or not disable_reason
+        ):
             raise DisabledRegistryError(f"{label}: disable_reason must be text or null")
         hosts = row.get("hosts") or []
         if not isinstance(hosts, list):
@@ -332,15 +357,21 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledE
         date = row.get("date")
         if date is not None:
             if not isinstance(date, str) or not _DATE_SHAPE.match(date):
-                raise DisabledRegistryError(f"{label}: date {date!r} is not YYYY-MM-DD or null")
+                raise DisabledRegistryError(
+                    f"{label}: date {date!r} is not YYYY-MM-DD or null"
+                )
             try:
                 datetime.date.fromisoformat(date)
             except ValueError:
-                raise DisabledRegistryError(f"{label}: date {date!r} is not a real date")
+                raise DisabledRegistryError(
+                    f"{label}: date {date!r} is not a real date"
+                )
         tested = row.get("tested")
         if tested is not None and (not isinstance(tested, str) or not tested):
             raise DisabledRegistryError(f"{label}: tested must be text or null")
-        entry = DisabledEntry(domain, reason, disable_reason, tuple(hosts), date, tested)
+        entry = DisabledEntry(
+            domain, reason, disable_reason, tuple(hosts), date, tested
+        )
         for handle in entry.handles:
             if handle in claimed:
                 raise DisabledRegistryError(
@@ -351,7 +382,9 @@ def parse_disabled_text(text: str, where: str = DISABLED_PATH) -> List[DisabledE
     return entries
 
 
-def load_disabled(path: Optional[str] = None, force: bool = False) -> List[DisabledEntry]:
+def load_disabled(
+    path: Optional[str] = None, force: bool = False
+) -> List[DisabledEntry]:
     """Read `sources/disabled.yaml` (a missing file is an empty registry, for a checkout
     that predates it). Validated by `parse_disabled_text`; populates `disabled_list` and
     `disabled_map`. The default path is cached; pass `force` or an explicit path to reread.
@@ -395,13 +428,17 @@ def disabled_collisions(entries, crawlers) -> List[str]:
         for name in names:
             normalized = normalize_source_name(name)
             if normalized:
-                claimed.setdefault(normalized, getattr(cls, "file_path", None) or cls.__name__)
+                claimed.setdefault(
+                    normalized, getattr(cls, "file_path", None) or cls.__name__
+                )
     collisions = []
     for entry in entries:
         for handle in entry.handles:
             owner = claimed.get(handle)
             if owner is not None:
-                collisions.append(f"{handle!r} (disabled.yaml row {entry.domain!r}) is served by {owner}")
+                collisions.append(
+                    f"{handle!r} (disabled.yaml row {entry.domain!r}) is served by {owner}"
+                )
     return collisions
 
 
@@ -491,7 +528,9 @@ def _collect_constants(statements, constants: Dict[str, str]) -> Dict[str, str]:
     """Add every ``NAME = "literal"`` of these statements to ``constants``, in order."""
     for node in statements:
         if isinstance(node, ast.Assign):
-            targets = [target for target in node.targets if isinstance(target, ast.Name)]
+            targets = [
+                target for target in node.targets if isinstance(target, ast.Name)
+            ]
             value = node.value
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             targets, value = [node.target], node.value
@@ -516,7 +555,7 @@ def _literals_from_file(path: str) -> List[str]:
     try:
         with open(path, "r", encoding="utf-8") as fp:
             tree = ast.parse(fp.read(), path)
-    except (OSError, SyntaxError):
+    except OSError, SyntaxError:
         return []
     module_constants = _collect_constants(tree.body, {})
     values: List[str] = []
@@ -531,9 +570,7 @@ def _literals_from_file(path: str) -> List[str]:
                 targets = [stmt.target]
             else:
                 continue
-            if not any(
-                isinstance(t, ast.Name) and t.id == "base_url" for t in targets
-            ):
+            if not any(isinstance(t, ast.Name) and t.id == "base_url" for t in targets):
                 continue
             values.extend(_literal_strings(stmt.value, constants))
     return values
@@ -600,7 +637,9 @@ def _is_usable(cls: Type[Crawler]) -> bool:
     """A source disabled for a ``disable_reason`` (Cloudflare, closed, app-only…)
     has no working ``read_novel_info``; treating it as unresolved gives the user
     a clean "no crawler" error instead of an ``NotImplementedError`` crash."""
-    return not getattr(cls, "is_disabled", False) and not getattr(cls, "disable_reason", None)
+    return not getattr(cls, "is_disabled", False) and not getattr(
+        cls, "disable_reason", None
+    )
 
 
 def get_crawler_by_url(url: str) -> Optional[Type[Crawler]]:

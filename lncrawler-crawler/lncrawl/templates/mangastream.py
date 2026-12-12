@@ -27,6 +27,7 @@ behaviour:
 ``MangaStreamTLTemplate`` below is only the flag carrier, kept so a
 translation-group source changes nothing but its import line.
 """
+
 import logging
 import re
 from typing import Dict, Generator, List, Optional
@@ -274,7 +275,9 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             key = row.select_one(".sername")
             value = row.select_one(".serval")
             if key is not None and value is not None:
-                rows.setdefault(_label(key.get_text(" ", strip=True)), _cell_values(value))
+                rows.setdefault(
+                    _label(key.get_text(" ", strip=True)), _cell_values(value)
+                )
         for span in soup.select(".spe > span"):
             label = span.find("b")
             if label is None:
@@ -285,7 +288,11 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
                 values = links
             else:
                 text = span.get_text(" ", strip=True)
-                values = [text[len(label_text) :].strip()] if text.startswith(label_text) else []
+                values = (
+                    [text[len(label_text) :].strip()]
+                    if text.startswith(label_text)
+                    else []
+                )
             rows.setdefault(_label(label_text), [v for v in values if v])
         return rows
 
@@ -303,7 +310,9 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         if parsed is not None:
             self.status = parsed
 
-        alts = _rows_matching(rows, ("alternative", "other name", "alt name", "also known"))
+        alts = _rows_matching(
+            rows, ("alternative", "other name", "alt name", "also known")
+        )
         if not alts:
             # The title line under the h1 (e.g. "你怎么不修仙了"), kept whole:
             # some sites join several titles with commas inside one string.
@@ -372,7 +381,9 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
                 return
             first_li = items[0]
             li_class = first_li.get("class") or []
-            newest_first = first_li.get("data-num", 0) == 1 or "tseplsfrst" not in li_class
+            newest_first = (
+                first_li.get("data-num", 0) == 1 or "tseplsfrst" not in li_class
+            )
             ordered = reversed(items) if newest_first else items
 
             locked = 0
@@ -385,7 +396,9 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
                     continue
                 yield link
             if locked:
-                logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
+                logger.info(
+                    "Skipped %d locked chapter(s) of %s", locked, self.novel_url
+                )
             return
         chapters = tag.select(".eplister li a")
         first_li = tag.select_one(".eplister li")

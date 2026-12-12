@@ -74,9 +74,7 @@ class SmTamilNovelsCrawler(Crawler):
         return unquote(urlparse(url or "").path.strip("/").rsplit("/", 1)[-1])
 
     def _post(self, slug: str) -> Dict:
-        posts = self._api(
-            "/posts", slug=slug, per_page=1, _fields=_POST_FIELDS
-        )
+        posts = self._api("/posts", slug=slug, per_page=1, _fields=_POST_FIELDS)
         if not posts:
             raise LNException(f"No WordPress post found for slug: {slug}")
         return posts[0]
@@ -139,9 +137,7 @@ class SmTamilNovelsCrawler(Crawler):
         results: List[SearchResult] = []
         page = 1
         while len(results) < offset + limit and page <= 20:
-            posts = self._api(
-                "/posts", per_page=100, page=page, _fields=_POST_FIELDS
-            )
+            posts = self._api("/posts", per_page=100, page=page, _fields=_POST_FIELDS)
             if not posts:
                 break
             results.extend(self._dedupe(posts))

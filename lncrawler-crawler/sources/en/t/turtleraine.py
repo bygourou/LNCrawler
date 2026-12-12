@@ -164,7 +164,9 @@ class TurtleRaineCrawler(FictioneerTemplate):
     @staticmethod
     def _synopsis_only(summary):
         """Blurb only: no label block, heading, share widgets or translator notes."""
-        for el in summary.select(".sharedaddy, .sd-block, .jetpack-likes-widget-wrapper"):
+        for el in summary.select(
+            ".sharedaddy, .sd-block, .jetpack-likes-widget-wrapper"
+        ):
             el.decompose()
         kept, cut = False, False
         for el in list(summary.find_all(recursive=False)):

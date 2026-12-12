@@ -54,7 +54,8 @@ class PolterGlastCrawler(BloggerLabelTemplate):
     excluded_label_re = _NON_NOVEL
     # Teasers and schedule posts name a chapter without being one.
     skip_title_re = re.compile(
-        r"\b(?:teaser|schedule)\b|^\s*(?:announcement|notice|index|table of contents)\b", re.I
+        r"\b(?:teaser|schedule)\b|^\s*(?:announcement|notice|index|table of contents)\b",
+        re.I,
     )
 
     def initialize(self) -> None:
@@ -66,7 +67,9 @@ class PolterGlastCrawler(BloggerLabelTemplate):
     def _clean_page_title(self, title: Optional[str]) -> str:
         return super()._clean_page_title(_FORMAT_TAG.sub("", title or ""))
 
-    def novel_page_slug(self, label: str, entries: Optional[List[dict]] = None) -> Optional[str]:
+    def novel_page_slug(
+        self, label: str, entries: Optional[List[dict]] = None
+    ) -> Optional[str]:
         return self._named_page(label) or super().novel_page_slug(label, entries)
 
     def _named_page(self, label: str) -> Optional[str]:
@@ -75,7 +78,9 @@ class PolterGlastCrawler(BloggerLabelTemplate):
         want = _tokens(label)
         if not want:
             return None
-        posts = " ".join(e.get("content", {}).get("$t", "") for e in self.label_posts(label))
+        posts = " ".join(
+            e.get("content", {}).get("$t", "") for e in self.label_posts(label)
+        )
         best, best_key = None, None
         for slug, title in self.pages().items():
             if not slug.endswith(".html") or self.excluded_page_re.search(slug[:-5]):
@@ -110,34 +115,64 @@ class PolterGlastCrawler(BloggerLabelTemplate):
         body = self.get_soup(f"{self.home_url}p/{slug}").select_one("div.post-body")
         if body is None:
             return
-        lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         flat = " ".join(lines)
 
-        author = _field(flat, "Author", r"Illustrator\s*:|Genre\s*:|Status\s*:|Type\s*:|Translator\s*:|SUMMARY\b")
+        author = _field(
+            flat,
+            "Author",
+            r"Illustrator\s*:|Genre\s*:|Status\s*:|Type\s*:|Translator\s*:|SUMMARY\b",
+        )
         if author:
             self.novel_author = unicodedata.normalize("NFKC", author)
 
-        alt = _field(flat, "Alternative", r"Author\s*[:：]|Genre\s*:|Status\s*:|Type\s*:|SUMMARY\b")
+        alt = _field(
+            flat,
+            "Alternative",
+            r"Author\s*[:：]|Genre\s*:|Status\s*:|Type\s*:|SUMMARY\b",
+        )
         if alt:
             self.alternative_titles = [x.strip() for x in alt.split("/") if x.strip()]
 
-        status = _field(flat, "Status", r"Type\s*:|Translator\s*:|SUMMARY\b|Genre\s*:|Author\s*[:：]")
+        status = _field(
+            flat,
+            "Status",
+            r"Type\s*:|Translator\s*:|SUMMARY\b|Genre\s*:|Author\s*[:：]",
+        )
         if status:
             text = status.lower()
-            self.status = next((s for key, s in _STATUS if key in text), NovelStatus.unknown)
+            self.status = next(
+                (s for key, s in _STATUS if key in text), NovelStatus.unknown
+            )
 
-        kind = _field(flat, "Type", r"Translator\s*:|SUMMARY\b|Genre\s*:|Status\s*:|Author\s*[:：]")
+        kind = _field(
+            flat,
+            "Type",
+            r"Translator\s*:|SUMMARY\b|Genre\s*:|Status\s*:|Author\s*[:：]",
+        )
         if kind:
             self.novel_edition = kind
 
-        genre = _field(flat, "Genre", r"Status\s*:|Type\s*:|Translator\s*:|SUMMARY\b|Author\s*[:：]")
+        genre = _field(
+            flat,
+            "Genre",
+            r"Status\s*:|Type\s*:|Translator\s*:|SUMMARY\b|Author\s*[:：]",
+        )
         if genre:
             self.novel_tags = [x.strip() for x in genre.split(",") if x.strip()]
 
-        translator = _field(flat, "Translator", r"SUMMARY\b|Genre\s*:|Status\s*:|Type\s*:|Author\s*[:：]")
+        translator = _field(
+            flat,
+            "Translator",
+            r"SUMMARY\b|Genre\s*:|Status\s*:|Type\s*:|Author\s*[:：]",
+        )
         if translator:
             # The field runs on into the download links under it: keep the name.
-            name = re.split(r"\s+(?:Light Novel|Web Novel|Click|Download)\b", translator)[0]
+            name = re.split(
+                r"\s+(?:Light Novel|Web Novel|Click|Download)\b", translator
+            )[0]
             self.translators = [name.strip()]
 
         synopsis: List[str] = []
@@ -172,7 +207,7 @@ class PolterGlastCrawler(BloggerLabelTemplate):
 
 
 def _chapter_title(title: str) -> str:
-    """"[WN] Bocchi Dungeon : Chapter 91" -> "Chapter 91"."""
+    """ "[WN] Bocchi Dungeon : Chapter 91" -> "Chapter 91"."""
     title = " ".join(_FORMAT_TAG.sub("", title).split())
     _, sep, rest = title.partition(" : ")
     return rest.strip() if sep and rest.strip() else title
@@ -183,7 +218,8 @@ def _tokens(text: str) -> List[str]:
 
 
 _CHAPTER_NO = re.compile(
-    r"\b(?:volume\s*(\d+)\s*)?(?:chapter|ch\.?)\s*(\d+(?:\.\d+)?)(?:\s*part\s*(\d+))?", re.I
+    r"\b(?:volume\s*(\d+)\s*)?(?:chapter|ch\.?)\s*(\d+(?:\.\d+)?)(?:\s*part\s*(\d+))?",
+    re.I,
 )
 
 

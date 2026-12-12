@@ -1,4 +1,5 @@
 """Small JSON state files: read tolerantly, rewrite atomically."""
+
 import json
 import os
 
@@ -9,7 +10,7 @@ def load_json(path, default):
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return default
     return data if isinstance(data, type(default)) else default
 

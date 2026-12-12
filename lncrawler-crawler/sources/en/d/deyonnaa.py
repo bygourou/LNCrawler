@@ -32,7 +32,9 @@ _MAX_SYNOPSIS_LINES = 40
 # Translator's credit line (Weibo, reader group, entry password): not part of the blurb.
 _CREDIT = re.compile(r"Weibo|Reader Group|Entry password", re.I)
 # A whole element that is the translator credit ("Translator: Deyonna Tip me") or the blog's table-of-contents nav mark.
-_CREDIT_PARA = re.compile(r"^\s*(?:Translator:\s*Deyonna(?:\s+Tip me)?|Tip me|☰)\s*$", re.I)
+_CREDIT_PARA = re.compile(
+    r"^\s*(?:Translator:\s*Deyonna(?:\s+Tip me)?|Tip me|☰)\s*$", re.I
+)
 # Glossary markup "[term|gloss]" rendered as "term (gloss)".
 _GLOSSARY = re.compile(r"\[([^\[\]|\n]+)\|([^\[\]\n]+)\]")
 # Index status words (Translations page) -> NovelStatus; "Licensed" is not a NovelStatus.
@@ -62,7 +64,14 @@ def _norm(text: str) -> str:
 class DeyonnaaCrawler(BloggerLabelTemplate):
     base_url = ["https://deyonnaa.blogspot.com/"]
     language = "en"
-    _INDEX_STATUS = {"completed", "ongoing", "licensed", "dropped", "hiatus", "on hiatus"}
+    _INDEX_STATUS = {
+        "completed",
+        "ongoing",
+        "licensed",
+        "dropped",
+        "hiatus",
+        "on hiatus",
+    }
 
     def _index(self) -> Dict[str, Tuple[str, str, str]]:
         """The site's novel index: label -> (novel title, landing page URL, index status word).
@@ -76,18 +85,32 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
             soup = self.get_soup(f"{self.home_url}p/translations.html")
             novels: Dict[str, Tuple[str, str]] = {}
             for a in soup.select("a[href*='/p/']"):
-                lines = [x.strip() for x in a.get_text("\n", strip=True).split("\n") if x.strip()]
+                lines = [
+                    x.strip()
+                    for x in a.get_text("\n", strip=True).split("\n")
+                    if x.strip()
+                ]
                 if len(lines) < 2 or lines[0].lower() not in self._INDEX_STATUS:
                     continue
-                novels.setdefault(lines[-1], (urljoin(self.home_url, a["href"]), lines[0].lower()))
+                novels.setdefault(
+                    lines[-1], (urljoin(self.home_url, a["href"]), lines[0].lower())
+                )
             labels = super().list_labels()
             mapped: Dict[str, Tuple[str, str, str]] = {}
             for title, (url, status_word) in novels.items():
                 short = re.sub(r"\(.*?\)", " ", title)
-                initials = "".join(w[0] for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9']*", short)).upper()
-                hits = [x for x in labels if x.upper() == initials or _norm(x) == _norm(short)]
+                initials = "".join(
+                    w[0] for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9']*", short)
+                ).upper()
+                hits = [
+                    x
+                    for x in labels
+                    if x.upper() == initials or _norm(x) == _norm(short)
+                ]
                 if len(hits) != 1:
-                    logger.warning("No single label for novel %r (%d hits)", title, len(hits))
+                    logger.warning(
+                        "No single label for novel %r (%d hits)", title, len(hits)
+                    )
                     continue
                 mapped[hits[0]] = (title, url, status_word)
             cache["index"] = mapped
@@ -105,7 +128,9 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         keys = [_chapter_key(c.title) for c in self.chapters]
         # Numbered chapters are sorted by number. An unnumbered chapter follows the nearest
         # numbered chapter before it in feed order (publish order); with none before it, it goes first.
-        numbered = sorted((i for i, k in enumerate(keys) if k is not None), key=lambda i: keys[i])
+        numbered = sorted(
+            (i for i, k in enumerate(keys) if k is not None), key=lambda i: keys[i]
+        )
         front: List[int] = []
         after: Dict[int, List[int]] = {}
         anchor = None
@@ -122,7 +147,9 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         if unnumbered:
             logger.warning(
                 "%s: %d of %d chapter titles lack 'Chapter N'; each follows the nearest numbered chapter before it in feed order (first if none)",
-                self.novel_title, unnumbered, len(keys),
+                self.novel_title,
+                unnumbered,
+                len(keys),
             )
         for n, ch in enumerate(self.chapters, 1):
             ch.id = n
@@ -131,7 +158,9 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         label = self.novel_label()
         for ch in self.chapters:
             t = re.sub(rf"^\s*{re.escape(label)}\s+", "", ch.title)
-            t = re.sub(rf"^\s*{re.escape(self.novel_title)}\s*[-–—:|]\s*", "", t, flags=re.I)
+            t = re.sub(
+                rf"^\s*{re.escape(self.novel_title)}\s*[-–—:|]\s*", "", t, flags=re.I
+            )
             ch.title = re.sub(r"^[\s\-–—:|]+", "", t).strip()
 
     def parse_novel_extras(self, label: str) -> None:
@@ -145,7 +174,9 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         if body is None:
             logger.warning("No landing page body for %s", label)
             return
-        lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         if not lines or _norm(lines[0]) != _norm(self.novel_title):
             logger.warning("Landing page title mismatch for %s: %r", label, lines[:1])
             return
@@ -169,14 +200,23 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         if "Synopsis" in lines:
             start = lines.index("Synopsis") + 1
             end = next(
-                (k for k in range(start, len(lines))
-                 if lines[k] in ("Table of Contents", "Loading chapters...")),
+                (
+                    k
+                    for k in range(start, len(lines))
+                    if lines[k] in ("Table of Contents", "Loading chapters...")
+                ),
                 None,
             )
             if end is None:
                 end = min(len(lines), start + _MAX_SYNOPSIS_LINES)
-                logger.warning("%s: no end marker after Synopsis; capped at %d lines", label, _MAX_SYNOPSIS_LINES)
-            text = _glossary("\n".join(x for x in lines[start:end] if not _CREDIT.search(x)).strip())
+                logger.warning(
+                    "%s: no end marker after Synopsis; capped at %d lines",
+                    label,
+                    _MAX_SYNOPSIS_LINES,
+                )
+            text = _glossary(
+                "\n".join(x for x in lines[start:end] if not _CREDIT.search(x)).strip()
+            )
             if text:
                 self.novel_synopsis = text
 

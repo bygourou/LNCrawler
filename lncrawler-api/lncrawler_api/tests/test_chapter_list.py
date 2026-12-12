@@ -16,19 +16,28 @@ class ChapterListTests(TestCase):
         self.source = make_source(self.novel)
         self.source.source_slug = "site"
         self.source.save(update_fields=["source_slug"])
-        self.user = get_user_model().objects.create_user(username="reader", password="pw12345!")
+        self.user = get_user_model().objects.create_user(
+            username="reader", password="pw12345!"
+        )
 
     def add_chapters(self, numbers, volume=0, volume_title=None):
         for number in numbers:
             Chapter.objects.create(
-                novel_from_source=self.source, chapter_id=number, url=f"http://rising/{number}",
-                title=f"Chapter {number}", volume=volume, volume_title=volume_title,
+                novel_from_source=self.source,
+                chapter_id=number,
+                url=f"http://rising/{number}",
+                title=f"Chapter {number}",
+                volume=volume,
+                volume_title=volume_title,
             )
         # The list reads the stored chapter count of the source
         refresh_chapter_stats([self.source.pk])
 
     def get_chapters(self, **params):
-        url = reverse("novel_chapters_by_source", kwargs={"novel_slug": "rising", "source_slug": "site"})
+        url = reverse(
+            "novel_chapters_by_source",
+            kwargs={"novel_slug": "rising", "source_slug": "site"},
+        )
         return self.client.get(url, params)
 
     def test_around_returns_the_page_holding_the_chapter(self):
@@ -114,7 +123,12 @@ class ChapterListTests(TestCase):
 
     def test_count_is_the_chapters_of_the_source_not_only_the_ones_with_content(self):
         self.add_chapters(range(1, 4))
-        Chapter.objects.create(novel_from_source=self.source, chapter_id=4, url="http://rising/4", title="Gap")
+        Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=4,
+            url="http://rising/4",
+            title="Gap",
+        )
         refresh_chapter_stats([self.source.pk])
         self.assertEqual(self.get_chapters().data["count"], 4)
 
@@ -130,5 +144,7 @@ class ChapterListTests(TestCase):
 
     def test_empty_source_has_one_empty_page(self):
         data = self.get_chapters().data
-        self.assertEqual((data["count"], data["total_pages"], data["current_page"]), (0, 1, 1))
+        self.assertEqual(
+            (data["count"], data["total_pages"], data["current_page"]), (0, 1, 1)
+        )
         self.assertEqual(data["chapters"], [])

@@ -116,7 +116,9 @@ class Shuku52Crawler(Crawler):
         # Topic links in the "所属专题" line are the genres/tags of the novel.
         tags = []
         if container:
-            tags = [a.get_text(strip=True) for a in container.select("a[href*='/tuijian/']")]
+            tags = [
+                a.get_text(strip=True) for a in container.select("a[href*='/tuijian/']")
+            ]
         self.novel_tags = list(dict.fromkeys(t for t in tags if t))
 
         og = soup.select_one("meta[property='og:image']")
@@ -200,14 +202,20 @@ class Shuku52Crawler(Crawler):
         soup = body_migrations.parse(body)
         blocks = soup.find_all(recursive=False)
         start = next(
-            (i for i, b in enumerate(blocks) if b.name == "p" and b.get_text(strip=True).startswith("传送门")),
+            (
+                i
+                for i, b in enumerate(blocks)
+                if b.name == "p" and b.get_text(strip=True).startswith("传送门")
+            ),
             None,
         )
         if start is None:
             return body
         rest = blocks[start:]
         # Same marker test as download_chapter_body, on the block or the lines after it.
-        if not any("排行榜单" in t or "|" in t for t in (b.get_text(strip=True) for b in rest)):
+        if not any(
+            "排行榜单" in t or "|" in t for t in (b.get_text(strip=True) for b in rest)
+        ):
             return body
         if len(rest) > 40 or any(len(b.get_text(strip=True)) > 80 for b in rest):
             return None

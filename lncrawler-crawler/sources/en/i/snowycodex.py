@@ -52,9 +52,7 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
             if path == "/novels/oneshots/":
                 continue
             if query in title.lower():
-                results.append(
-                    {"title": title, "url": self.absolute_url(a["href"])}
-                )
+                results.append({"title": title, "url": self.absolute_url(a["href"])})
         return results[:10]
 
     def browse_novels(self, offset=0, limit=50):
@@ -94,7 +92,11 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
             return
         # The status is inside the "Status: 197 Chapters + 4 Extras (Complete)" line.
         content = soup.select_one(".entry-content")
-        label = content.find("strong", string=re.compile(r"^\s*Status:")) if content else None
+        label = (
+            content.find("strong", string=re.compile(r"^\s*Status:"))
+            if content
+            else None
+        )
         if not isinstance(label, Tag) or not isinstance(label.parent, Tag):
             return
         value = label.parent.get_text(" ", strip=True).split(":", 1)[-1].lower()
@@ -112,21 +114,22 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
 
     def parse_summary(self, soup: BeautifulSoup) -> str:
         # The blurb is the paragraphs after "Summary:" up to the next "Label:" line.
-        label = soup.find(
-            "strong", string=re.compile(r"^\s*Summary:")
-        )
+        label = soup.find("strong", string=re.compile(r"^\s*Summary:"))
         if not isinstance(label, Tag) or not isinstance(label.parent, Tag):
             return ""
         paragraphs = []
         inline = " ".join(
-            node.get_text(" ", strip=True) if isinstance(node, Tag) else str(node).strip()
+            node.get_text(" ", strip=True)
+            if isinstance(node, Tag)
+            else str(node).strip()
             for node in label.next_siblings
         ).strip()
         if inline:
             paragraphs.append(inline)
         for sibling in label.parent.find_next_siblings("p"):
             children = [
-                c for c in sibling.contents
+                c
+                for c in sibling.contents
                 if not (isinstance(c, NavigableString) and not c.strip())
             ]
             first = children[0] if children else None

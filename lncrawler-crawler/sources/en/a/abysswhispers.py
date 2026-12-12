@@ -10,6 +10,7 @@ icon and an empty body; they are dropped from the list, and a body that reads
 
 Synopses are returned as plain text, one paragraph per line.
 """
+
 import logging
 import re
 from typing import Generator
@@ -57,7 +58,9 @@ class AbyssWhispersCrawler(MangaStreamTLTemplate):
                 continue
             yield link
         if skipped:
-            logger.info("Skipped %d restricted chapter(s) of %s", skipped, self.novel_url)
+            logger.info(
+                "Skipped %d restricted chapter(s) of %s", skipped, self.novel_url
+            )
 
     def download_chapter_body_in_soup(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)

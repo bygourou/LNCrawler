@@ -14,6 +14,7 @@ page that links only its first chapter gets the rest by following each
 chapter's "Next" link. Bodies are full text; site chrome (dark-mode toggle,
 previous/next and table-of-contents links, patron and feed footers) is dropped.
 """
+
 import logging
 import re
 from typing import Dict, List, Optional, Tuple
@@ -27,7 +28,9 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-_HOST_RE = re.compile(r"^(?:https?://)?(?:www\.)?exploreandtry\.blogspot\.(?:com|ie)", re.I)
+_HOST_RE = re.compile(
+    r"^(?:https?://)?(?:www\.)?exploreandtry\.blogspot\.(?:com|ie)", re.I
+)
 _INDEX_PATH = "p/novel-translation.html"
 # A novel's static page under /p/ (the index itself is excluded).
 _NOVEL_PAGE_RE = re.compile(r"^/p/([^/]+)\.html$")
@@ -191,7 +194,11 @@ class ExploreAndTryCrawler(Crawler):
                 logger.warning("Chapter chain stops at %s: %s", url, e)
                 return out, True
             title_el = soup.select_one("h3.post-title, h1.post-title, .post-title")
-            title = re.sub(r"\s+", " ", title_el.get_text(" ", strip=True)).strip() if title_el else ""
+            title = (
+                re.sub(r"\s+", " ", title_el.get_text(" ", strip=True)).strip()
+                if title_el
+                else ""
+            )
             out.append((title, url))
             nxt = None
             for a in (soup.select_one("div.post-body") or soup).select("a[href]"):
@@ -220,17 +227,30 @@ class ExploreAndTryCrawler(Crawler):
             )
             entries = (data.get("feed", {}) or {}).get("entry") or []
             for e in entries:
-                href = next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), "")
+                href = next(
+                    (
+                        x["href"]
+                        for x in e.get("link", [])
+                        if x.get("rel") == "alternate"
+                    ),
+                    "",
+                )
                 url = _norm(href, self.home_url) if href else None
                 mm = pat.match(_chapter_path(url) or "") if url else None
                 if mm and int(mm.group(1)) > last_no:
-                    title = re.sub(r"\s+", " ", e.get("title", {}).get("$t", "")).strip()
+                    title = re.sub(
+                        r"\s+", " ", e.get("title", {}).get("$t", "")
+                    ).strip()
                     found[int(mm.group(1))] = (title, url)
             if not entries:
                 break
             start += len(entries)
         if found:
-            logger.info("Chain broke at %s: %d later post(s) from the feed", last_url, len(found))
+            logger.info(
+                "Chain broke at %s: %d later post(s) from the feed",
+                last_url,
+                len(found),
+            )
         return [found[k] for k in sorted(found)]
 
     def _read_fields(self, soup) -> None:
@@ -245,7 +265,9 @@ class ExploreAndTryCrawler(Crawler):
                 break
         fields: Dict[str, str] = {}
         synopsis: List[str] = []
-        for ln in [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]:
+        for ln in [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]:
             if _CHAPTER_LINE_RE.match(ln):
                 break
             m = _FIELD_RE.match(ln)

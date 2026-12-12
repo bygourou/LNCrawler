@@ -73,9 +73,7 @@ class NovelFireCrawler(Crawler):
         )
         logger.info("Novel author: %s", self.novel_author)
 
-        cover = soup.select_one("figure.cover img") or soup.select_one(
-            ".fixed-img img"
-        )
+        cover = soup.select_one("figure.cover img") or soup.select_one(".fixed-img img")
         if isinstance(cover, Tag):
             self.novel_cover = self.absolute_url(cover.get("src") or "")
         logger.info("Novel cover: %s", self.novel_cover)

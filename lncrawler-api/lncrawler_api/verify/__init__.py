@@ -47,14 +47,14 @@ from .checks import (  # noqa: E402
 from .sources import VerifyError, find_record, library, run_live  # noqa: E402
 
 __all__ = [
-    'GATE_CHECKS',
-    'Check',
-    'RecordError',
-    'Scorecard',
-    'VerifyError',
-    'load_record',
-    'verify_live',
-    'verify_offline',
+    "GATE_CHECKS",
+    "Check",
+    "RecordError",
+    "Scorecard",
+    "VerifyError",
+    "load_record",
+    "verify_live",
+    "verify_offline",
 ]
 
 
@@ -71,18 +71,18 @@ def load_record(path):
     check `n/a`.
     """
     try:
-        meta = json.loads(Path(path).read_text(encoding='utf-8'))
+        meta = json.loads(Path(path).read_text(encoding="utf-8"))
     except OSError as error:
-        raise VerifyError(f'cannot read {path}: {error}') from error
+        raise VerifyError(f"cannot read {path}: {error}") from error
     except ValueError as error:
-        raise RecordError(f'not JSON: {error}') from error
+        raise RecordError(f"not JSON: {error}") from error
     try:
         record = read_record(meta)
     except UnsupportedRecordVersion as error:
         raise RecordError(str(error)) from error
     except (ValueError, AttributeError, TypeError, KeyError) as error:
         # A pydantic ValidationError is a ValueError; a malformed record surfaces here too.
-        raise RecordError(f'{type(error).__name__}: {error}') from error
+        raise RecordError(f"{type(error).__name__}: {error}") from error
     return record
 
 
@@ -94,7 +94,7 @@ class Scorecard:
     mode: str
     checks: list
     # The meta.json a run read, or (live) the novel URL it crawled.
-    record: str = ''
+    record: str = ""
     language: str | None = None
     chapters: int = 0
     bodies_read: int = 0
@@ -131,51 +131,53 @@ class Scorecard:
 
     def to_json(self) -> dict:
         return {
-            'source': self.source,
-            'mode': self.mode,
-            'record': self.record,
-            'language': self.language,
-            'chapters': self.chapters,
-            'bodies_read': self.bodies_read,
-            'verdict': PASS if self.passes else FAIL,
-            'counts': self.counts(),
+            "source": self.source,
+            "mode": self.mode,
+            "record": self.record,
+            "language": self.language,
+            "chapters": self.chapters,
+            "bodies_read": self.bodies_read,
+            "verdict": PASS if self.passes else FAIL,
+            "counts": self.counts(),
             # Additive only: every key a reader already parses (`name`, `verdict`,
             # `detail`, `value`) is still there, `verdict` now also carrying `info` for
             # the checks that used to say `pass`/`fail`. Two new keys per check: `gate`
             # (this check decides pass/fail) and `threshold` (the pass/fail outcome the
             # check's own threshold produced, as `verdict` read before), so an old
             # consumer that listed failing checks can move to `threshold` unchanged.
-            'checks': [
+            "checks": [
                 {
-                    'name': check.name,
-                    'verdict': check.verdict,
-                    'gate': check.name in GATE_SET,
-                    'threshold': check.threshold,
-                    'detail': check.detail,
-                    'value': check.value if isinstance(check.value, (int, float)) else None,
+                    "name": check.name,
+                    "verdict": check.verdict,
+                    "gate": check.name in GATE_SET,
+                    "threshold": check.threshold,
+                    "detail": check.detail,
+                    "value": check.value
+                    if isinstance(check.value, (int, float))
+                    else None,
                 }
                 for check in self.checks
             ],
-            'mtl_flags': self.mtl_flags,
+            "mtl_flags": self.mtl_flags,
         }
 
     def to_text(self) -> str:
         """The scorecard as people read it: one line per check, then the verdict."""
         counts = self.counts()
         lines = [
-            f'{self.source} — {self.mode}, {self.chapters} chapters, '
-            f'{self.bodies_read} bodies, language {self.language or "unknown"}',
+            f"{self.source} — {self.mode}, {self.chapters} chapters, "
+            f"{self.bodies_read} bodies, language {self.language or 'unknown'}",
         ]
         for check in self.checks:
-            lines.append(f'{check.verdict.upper():<5} {check.name:<17} {check.detail}')
+            lines.append(f"{check.verdict.upper():<5} {check.name:<17} {check.detail}")
         gate_failures = len(self.failures)
         notes = len(self.notes)
         lines.append(
-            f'{self.source}: {gate_failures} gate failure{"s" if gate_failures != 1 else ""}, '
-            f'{notes} note{"s" if notes != 1 else ""}, {counts[NA]} n/a '
-            f'— {"PASS" if self.passes else "FAIL"}'
+            f"{self.source}: {gate_failures} gate failure{'s' if gate_failures != 1 else ''}, "
+            f"{notes} note{'s' if notes != 1 else ''}, {counts[NA]} n/a "
+            f"— {'PASS' if self.passes else 'FAIL'}"
         )
-        return '\n'.join(lines)
+        return "\n".join(lines)
 
 
 def verify_offline(source: str) -> Scorecard:
@@ -187,7 +189,7 @@ def verify_offline(source: str) -> Scorecard:
     except RecordError as error:
         return Scorecard(
             source=label,
-            mode='offline',
+            mode="offline",
             record=str(path),
             checks=rejected(str(error)),
         )
@@ -196,7 +198,7 @@ def verify_offline(source: str) -> Scorecard:
     checks, flags = run_checks(record, bodies, adapted=False)
     return Scorecard(
         source=label,
-        mode='offline',
+        mode="offline",
         record=str(path),
         language=record.novel.language,
         chapters=len(record.chapters),
@@ -206,8 +208,14 @@ def verify_offline(source: str) -> Scorecard:
     )
 
 
-def verify_live(source: str, *, url: str = None, query: str = None, name: str = None,
-                job_deadline: int = None) -> Scorecard:
+def verify_live(
+    source: str,
+    *,
+    url: str = None,
+    query: str = None,
+    name: str = None,
+    job_deadline: int = None,
+) -> Scorecard:
     """The scorecard of one live crawl: the same checks, plus the live-only ones."""
     crawl = run_live(source, url=url, query=query, name=name, job_deadline=job_deadline)
     checks, flags = run_checks(
@@ -220,8 +228,8 @@ def verify_live(source: str, *, url: str = None, query: str = None, name: str = 
         adapted=True,
     )
     return Scorecard(
-        source=getattr(crawl.crawler, 'key', '') or source,
-        mode='live',
+        source=getattr(crawl.crawler, "key", "") or source,
+        mode="live",
         record=crawl.record.novel.url,
         language=crawl.record.novel.language,
         chapters=len(crawl.record.chapters),

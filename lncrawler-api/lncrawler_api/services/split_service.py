@@ -10,6 +10,7 @@ The moved sources take their folders with them, which is what keeps the split
 stable: the import pipeline identifies a novel by its folder name, so an update
 of a moved source finds the new novel instead of re-joining the old one.
 """
+
 import logging
 import os
 from dataclasses import dataclass, field
@@ -33,7 +34,7 @@ from .novel_operations import (
 )
 
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 
 class SplitError(Exception):
@@ -71,9 +72,7 @@ def _validate_selection(novel, sources):
 
     remaining = [s for s in all_sources if s.pk not in selected_ids]
     if not remaining:
-        raise SplitError(
-            "At least one source must stay on the original novel."
-        )
+        raise SplitError("At least one source must stay on the original novel.")
     return remaining
 
 
@@ -199,13 +198,17 @@ def _run_target_moves(plan, files):
             move_source_to_novel(source, plan.target_novel, files=files)
         elif source_completeness(source) > source_completeness(duplicate):
             dedupe_source(
-                duplicate, source, files=files,
+                duplicate,
+                source,
+                files=files,
                 dest_novel=plan.target_novel,
             )
             move_source_to_novel(source, plan.target_novel, files=files)
         else:
             dedupe_source(
-                source, duplicate, files=files,
+                source,
+                duplicate,
+                files=files,
                 dest_novel=plan.target_novel,
             )
 
@@ -237,7 +240,10 @@ def split_novel(novel, sources, new_slug="", novel_id=None):
             # Re-read under the lock, so the plan and the folder names are current.
             novel.refresh_from_db(fields=["novel_path"])
             plan = build_split_plan(
-                novel, _reload_sources(sources), new_slug=new_slug, novel_id=novel_id,
+                novel,
+                _reload_sources(sources),
+                new_slug=new_slug,
+                novel_id=novel_id,
             )
             with file_journal() as files:
                 with transaction.atomic():
@@ -246,10 +252,13 @@ def split_novel(novel, sources, new_slug="", novel_id=None):
                     NovelAlias.objects.filter(slug=plan.new_slug).delete()
                     target = Novel.objects.create(
                         **({"pk": novel_id} if novel_id else {}),
-                        slug=plan.new_slug, novel_path=plan.new_slug,
+                        slug=plan.new_slug,
+                        novel_path=plan.new_slug,
                     )
                     # The new novel folder is created here, explicitly and undoably: moves never create parents.
-                    files.mkdir(os.path.join(settings.LNCRAWL_OUTPUT_PATH, plan.new_slug))
+                    files.mkdir(
+                        os.path.join(settings.LNCRAWL_OUTPUT_PATH, plan.new_slug)
+                    )
                     for source in plan.sources:
                         move_source_to_novel(source, target, files=files)
 
@@ -264,7 +273,11 @@ def split_novel(novel, sources, new_slug="", novel_id=None):
 
     logger.info(
         "Split %d source(s) from '%s' (%s) into new novel '%s' (%s)",
-        len(plan.sources), novel, novel.slug, target, target.slug,
+        len(plan.sources),
+        novel,
+        novel.slug,
+        target,
+        target.slug,
     )
     return target
 
@@ -278,7 +291,9 @@ def move_sources(novel, sources, target_novel):
             novel.refresh_from_db(fields=["novel_path"])
             target_novel.refresh_from_db(fields=["novel_path"])
             plan = build_split_plan(
-                novel, _reload_sources(sources), target_novel=target_novel,
+                novel,
+                _reload_sources(sources),
+                target_novel=target_novel,
             )
             with file_journal() as files:
                 with transaction.atomic():
@@ -294,7 +309,10 @@ def move_sources(novel, sources, target_novel):
 
     logger.info(
         "Moved %d source(s) from '%s' (%s) into '%s' (%s)",
-        len(plan.sources), novel, novel.slug,
-        target_novel, target_novel.slug,
+        len(plan.sources),
+        novel,
+        novel.slug,
+        target_novel,
+        target_novel.slug,
     )
     return target_novel

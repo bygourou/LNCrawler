@@ -8,6 +8,7 @@ stories, teasers, Chinese lessons). The novel title is the English part.
 Author, synopsis and cover come from the novel's page, linked from the site's
 index pages (home, novels, complete).
 """
+
 import logging
 import re
 from html import unescape
@@ -35,9 +36,13 @@ _CHINESE_TITLE = re.compile(r"\s*\|.*$")
 # Posts filed under a novel that are not chapters: the series overview and the translation call.
 _NOT_CHAPTER = re.compile(r"\b(Overview|Translation Project|Teaser)\b", re.I)
 # A body ends at the copyright line, the proofreader credit or the nav line, at any depth.
-_END = re.compile(r"^(©|Editor/?\s*Proofreader|\[\s*Previous Chapter|Previous\s*Chapter)", re.I)
+_END = re.compile(
+    r"^(©|Editor/?\s*Proofreader|\[\s*Previous Chapter|Previous\s*Chapter)", re.I
+)
 # Appeals inside a body: the Discord call, the translator call.
-_DROP = re.compile(r"^(Calling for translators|Join us on Discord|Don.t forget to join us)", re.I)
+_DROP = re.compile(
+    r"^(Calling for translators|Join us on Discord|Don.t forget to join us)", re.I
+)
 # Novel page: the "Author:" line, the credits and synopsis paragraphs after it, the chapter list.
 _AUTHOR_LABEL = re.compile(r"\bAuthor:")
 _AUTHOR = re.compile(r"\bAuthor:\s*(.+?)\s*(?:\||$)")
@@ -127,7 +132,9 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
                 for a in soup.select("a[href]"):
                     href = a["href"].split("?")[0].split("#")[0]
                     if href.startswith(self.home_url) and "/category/" not in href:
-                        self._links.append((a.get_text(" ", strip=True), href.rstrip("/") + "/"))
+                        self._links.append(
+                            (a.get_text(" ", strip=True), href.rstrip("/") + "/")
+                        )
         return self._links
 
     def _read_info(self):
@@ -139,7 +146,10 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
         page_re = re.compile(rf"(^|-){re.escape(want)}(-|$)")
         for text, url in self._index_links():
             label = slugify(_STATUS_TAG.sub(" ", text))
-            if not (page_re.search(label) or page_re.search(slugify(unquote(url.rstrip("/").split("/")[-1])))):
+            if not (
+                page_re.search(label)
+                or page_re.search(slugify(unquote(url.rstrip("/").split("/")[-1])))
+            ):
                 continue
             try:
                 soup = self.get_soup(url)
@@ -176,7 +186,8 @@ class TranzgeekCrawler(WordPressComBlogTemplate):
         rows = [
             c
             for c in self._categories()
-            if not _NON_NOVEL.search(c["name"].strip()) and (c.get("post_count") or 0) >= _MIN_POSTS
+            if not _NON_NOVEL.search(c["name"].strip())
+            and (c.get("post_count") or 0) >= _MIN_POSTS
         ]
         return [
             SearchResult(

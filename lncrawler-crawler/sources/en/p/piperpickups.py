@@ -29,6 +29,7 @@ Status is ``completed`` when the novel is on ``/completed/``, else unknown.
 Excluded categories: ``originals`` (a parent of ``ss``), ``teasers``, and
 ``uncategorized`` (template default).
 """
+
 import logging
 import random
 import re
@@ -46,7 +47,14 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 logger = logging.getLogger(__name__)
 
 _CATALOG_KEY = "piperpickups_novels_v2"
-_NOT_NOVEL = {"contact", "translations", "completed", "originals", "teasers", "wp-content"}
+_NOT_NOVEL = {
+    "contact",
+    "translations",
+    "completed",
+    "originals",
+    "teasers",
+    "wp-content",
+}
 _BOILERPLATE_RE = re.compile(r"novelupdate|support the author|^other languages", re.I)
 _STOP_RE = re.compile(r"^chapters?\s*:|:\s*\d+\s*-\s*\d+\s*$")
 _PREFIX_RE = re.compile(r"^([a-z0-9]+)[-_]ch(?:apter)?[-_]?\d", re.I)
@@ -56,7 +64,9 @@ _MAX_PAGES = 20
 _TRANSLATOR_RE = re.compile(r"^translators?\s*:\s*(.{1,60})$", re.I)
 # Post titles start with the abbreviation: "MGCH Chapter 20".
 _ABBR_RE = re.compile(r"^[A-Za-z0-9]{2,8}[\s\-]+(?=Chapter\b)", re.I)
-_CREDIT_RE = re.compile(r"^(translator|proofreader|proof-reader|editor|typesetter)\b[^:]{0,40}:", re.I)
+_CREDIT_RE = re.compile(
+    r"^(translator|proofreader|proof-reader|editor|typesetter)\b[^:]{0,40}:", re.I
+)
 _NAV_RE = re.compile(r"^[\s<>|«»\-~]+$")
 
 
@@ -67,7 +77,10 @@ def _text(tag) -> str:
 class PiperpickupsCrawler(WPCategoryTemplate):
     base_url = ["https://piperpickups.wpcomstaging.com/", "https://piperpickups.com/"]
     language = "en"
-    excluded_categories = WPCategoryTemplate.excluded_categories | {"originals", "teasers"}
+    excluded_categories = WPCategoryTemplate.excluded_categories | {
+        "originals",
+        "teasers",
+    }
 
     # -- catalog ------------------------------------------------------- #
 
@@ -91,7 +104,9 @@ class PiperpickupsCrawler(WPCategoryTemplate):
 
     def _build_catalog(self) -> Dict[str, dict]:
         home = self.home_url
-        cats = self.get_json(f"{self.api}categories?per_page=100&hide_empty=true&_fields=slug")
+        cats = self.get_json(
+            f"{self.api}categories?per_page=100&hide_empty=true&_fields=slug"
+        )
         slugs = {c["slug"] for c in cats if isinstance(c, dict) and c.get("slug")}
         if len(slugs) < _MIN_NOVELS:
             raise LNException("Piper Pickups category list is implausibly small")
@@ -162,7 +177,8 @@ class PiperpickupsCrawler(WPCategoryTemplate):
     def _read_uncategorized(self) -> None:
         page = "/" + urlparse(self.novel_url).path.strip("/") + "/"
         found = [
-            (k, r) for k, r in self._catalog().items()
+            (k, r)
+            for k, r in self._catalog().items()
             if r.get("page") == page and not r.get("category")
         ]
         if not found:
@@ -296,7 +312,9 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             try:
                 html = super().download_chapter_body(ch)
             except Exception as e:
-                logger.warning("Could not read the translator credit of %s: %s", ch.url, e)
+                logger.warning(
+                    "Could not read the translator credit of %s: %s", ch.url, e
+                )
                 return []
             for p in self.make_soup(html).find_all("p"):
                 t = _text(p)
@@ -311,7 +329,9 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         rec = self._lookup(cat.get("slug", ""))
         if rec.get("title"):
             self.novel_title = rec["title"]
-        self.status = NovelStatus.completed if rec.get("completed") else NovelStatus.unknown
+        self.status = (
+            NovelStatus.completed if rec.get("completed") else NovelStatus.unknown
+        )
         if not rec.get("page"):
             return
 
@@ -335,7 +355,9 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             if _STOP_RE.search(t):
                 break
             if re.match(r"^other languages", t, re.I):
-                in_langs = True  # the translation-list block that follows is not synopsis
+                in_langs = (
+                    True  # the translation-list block that follows is not synopsis
+                )
                 continue
             if p.name != "p" or in_langs or _BOILERPLATE_RE.search(t):
                 continue

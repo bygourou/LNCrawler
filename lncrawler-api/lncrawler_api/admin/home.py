@@ -4,6 +4,7 @@ The index shows these sections next to the regrouped sidebar (see app_groups.py)
 Each section is built only for users holding the permission behind its links, and
 every query is a count or a short list.
 """
+
 from django.contrib import admin
 from django.db.models import Count
 from django.urls import NoReverseMatch, reverse
@@ -28,7 +29,12 @@ TOOLS = [
     ("Novel merge", "admin:lncrawler_api_novel_merge", Novel, "change"),
     ("Novel split", "admin:lncrawler_api_novel_split", Novel, "change"),
     ("Tag merge", "admin:lncrawler_api_tag_merge", Tag, "change"),
-    ("Duplicate covers", "admin:lncrawler_api_placeholdercover_duplicates", PlaceholderCover, "change"),
+    (
+        "Duplicate covers",
+        "admin:lncrawler_api_placeholdercover_duplicates",
+        PlaceholderCover,
+        "change",
+    ),
 ]
 
 
@@ -68,7 +74,9 @@ def _review_section(request):
         failed_harvest = {
             "url": reverse("admin:lncrawler_api_harvestcandidate_changelist")
             + f"?status__exact={HarvestCandidate.STATUS_FAILED}",
-            "count": HarvestCandidate.objects.filter(status=HarvestCandidate.STATUS_FAILED).count(),
+            "count": HarvestCandidate.objects.filter(
+                status=HarvestCandidate.STATUS_FAILED
+            ).count(),
         }
 
     if not kinds and failed_harvest is None:
@@ -96,12 +104,18 @@ def _attention_section(request):
     now = timezone.now()
     failed_tasks, expired_locks, cooldowns = [], [], []
     if show_tasks:
-        failed_tasks = list(ScheduledTask.objects.filter(status="failed").order_by("name"))
+        failed_tasks = list(
+            ScheduledTask.objects.filter(status="failed").order_by("name")
+        )
         expired_locks = list(
-            ScheduledTask.objects.filter(status="running", locked_until__lt=now).order_by("locked_until")
+            ScheduledTask.objects.filter(
+                status="running", locked_until__lt=now
+            ).order_by("locked_until")
         )
     if show_cooldowns:
-        cooldowns = list(LLMProviderCooldown.objects.filter(until__gt=now).order_by("until"))
+        cooldowns = list(
+            LLMProviderCooldown.objects.filter(until__gt=now).order_by("until")
+        )
     return {
         "failed_tasks": failed_tasks,
         "expired_locks": expired_locks,

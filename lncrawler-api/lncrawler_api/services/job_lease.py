@@ -25,7 +25,9 @@ logger = logging.getLogger("lncrawler_api")
 # The statuses a lease can be renewed on: a finished job holds none. Derived from the model,
 # so a status that becomes terminal there stops being renewable here too.
 RUNNING_STATUSES = tuple(
-    status for status, _label in Job.STATUS_CHOICES if status not in Job.TERMINAL_STATUSES
+    status
+    for status, _label in Job.STATUS_CHOICES
+    if status not in Job.TERMINAL_STATUSES
 )
 
 
@@ -70,7 +72,8 @@ def _renew_loop(job_id, attempt, stop, every, seconds):
             if not renew(job_id, attempt, seconds):
                 logger.warning(
                     "Job %s is no longer attempt %s (it was reclaimed): stopping the lease renewal",
-                    job_id, attempt,
+                    job_id,
+                    attempt,
                 )
                 break
         except Exception:
@@ -87,7 +90,13 @@ def start_renewal(job_id, attempt, every=RENEW_EVERY_SECONDS, seconds=None):
     stop = threading.Event()
     threading.Thread(
         target=_renew_loop,
-        args=(job_id, attempt, stop, every, LEASE_SECONDS if seconds is None else seconds),
+        args=(
+            job_id,
+            attempt,
+            stop,
+            every,
+            LEASE_SECONDS if seconds is None else seconds,
+        ),
         name="job-lease-renewal",
         daemon=True,
     ).start()

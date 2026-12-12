@@ -23,13 +23,20 @@ class LongMetaTests(TestCase):
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({
-                "record_version": 3,
-                "novel": {"title": title, "url": "http://site/long", "source_key": "site"},
-                "volumes": [],
-                "chapters": [],
-                "crawl": {"completed": True},
-            }, handle)
+            json.dump(
+                {
+                    "record_version": 3,
+                    "novel": {
+                        "title": title,
+                        "url": "http://site/long",
+                        "source_key": "site",
+                    },
+                    "volumes": [],
+                    "chapters": [],
+                    "crawl": {"completed": True},
+                },
+                handle,
+            )
         return path
 
     def test_title_of_400_characters_does_not_raise(self):

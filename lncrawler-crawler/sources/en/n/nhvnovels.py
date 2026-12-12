@@ -5,6 +5,7 @@ Catalog: /novels/ (all novels on one page). Novel page lists every chapter as
 ``.chapter-item[data-type=free|premium]``. Bodies: ``wp/v2/chapter?slug=``.
 Paywall is per novel: premium chapters are skipped and counted; most novels are free.
 """
+
 import json
 import logging
 import re
@@ -53,7 +54,13 @@ class NHVNovelsCrawler(Crawler):
                 node = a
                 for _ in range(3):
                     node = node.parent
-                    if node is None or len({x.get("href") for x in node.select('a[href*="/novels/"]')}) > 1:
+                    if (
+                        node is None
+                        or len(
+                            {x.get("href") for x in node.select('a[href*="/novels/"]')}
+                        )
+                        > 1
+                    ):
                         break
                     h = node.select_one("h1, h2, h3, h4, .title")
                     if h and h.get_text(strip=True):
@@ -72,7 +79,11 @@ class NHVNovelsCrawler(Crawler):
             try:
                 soup = self.get_soup(url)
             except Exception as e:
-                if page > 1 and getattr(getattr(e, "response", None), "status_code", None) == 404:
+                if (
+                    page > 1
+                    and getattr(getattr(e, "response", None), "status_code", None)
+                    == 404
+                ):
                     break
                 raise
             for r in self._novel_cards(soup):
@@ -109,18 +120,28 @@ class NHVNovelsCrawler(Crawler):
 
         desc = soup.select_one(".novel-description")
         if desc is not None:
-            self.novel_synopsis = "\n".join(p.get_text(" ", strip=True) for p in desc.select("p") or [desc])
+            self.novel_synopsis = "\n".join(
+                p.get_text(" ", strip=True) for p in desc.select("p") or [desc]
+            )
 
         translator = soup.select_one("a.badge-author")
         if translator is not None:
             self.translators = [translator.get_text(" ", strip=True)]
 
-        self.status = _status(soup.select_one(".novel-details .badges > span.badge").get_text() if soup.select_one(".novel-details .badges > span.badge") else "")
+        self.status = _status(
+            soup.select_one(".novel-details .badges > span.badge").get_text()
+            if soup.select_one(".novel-details .badges > span.badge")
+            else ""
+        )
 
         btn = soup.select_one("button[data-novel-tags]")
         if btn is not None and btn.get("data-novel-tags"):
             try:
-                self.novel_tags = [str(t).strip() for t in json.loads(btn["data-novel-tags"]) if str(t).strip()]
+                self.novel_tags = [
+                    str(t).strip()
+                    for t in json.loads(btn["data-novel-tags"])
+                    if str(t).strip()
+                ]
             except ValueError:
                 self.novel_tags = []
 
@@ -150,7 +171,9 @@ class NHVNovelsCrawler(Crawler):
 
     def download_chapter_body(self, chapter) -> str:
         slug = chapter.url.rstrip("/").split("/")[-1]
-        data = self.get_json(f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content")
+        data = self.get_json(
+            f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content"
+        )
         if not data:
             raise LNException(f"Chapter not found: {chapter.url}")
         html = data[0]["content"]["rendered"]

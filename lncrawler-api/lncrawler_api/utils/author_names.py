@@ -6,6 +6,7 @@ names differ only by case, width, spacing or edge punctuation share one key.
 The key logic is copied into the migration that backfills ``Author.normalized``
 on purpose: a migration must not import app code that may change later.
 """
+
 import re
 import unicodedata
 

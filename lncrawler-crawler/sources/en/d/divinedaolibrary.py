@@ -19,14 +19,18 @@ class DivineDaoLibraryCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            if not re.match(r"^https?://www\.divinedaolibrary\.com/story/[^/]+/$", href):
+            if not re.match(
+                r"^https?://www\.divinedaolibrary\.com/story/[^/]+/$", href
+            ):
                 continue
             if href in seen:
                 continue
             seen.add(href)
             card = a.find_parent("li", class_="card")
             cover = self.image_url(card.select_one("img") if card else None)
-            results.append({"title": a.get_text(strip=True), "url": href, "cover": cover})
+            results.append(
+                {"title": a.get_text(strip=True), "url": href, "cover": cover}
+            )
         return results
 
     def browse_novels(self, offset=0, limit=50):
@@ -69,7 +73,9 @@ class DivineDaoLibraryCrawler(Crawler):
                 text = el.get_text(" ", strip=True)
                 if text:
                     paragraphs.append(text)
-        self.alternative_titles = [t.strip() for t in dict.fromkeys(alt_titles) if t.strip()]
+        self.alternative_titles = [
+            t.strip() for t in dict.fromkeys(alt_titles) if t.strip()
+        ]
         self.novel_synopsis = "\n".join(paragraphs)
 
     def read_novel_info(self):
@@ -85,7 +91,9 @@ class DivineDaoLibraryCrawler(Crawler):
 
         status = soup.select_one("span.story__status")
         if status:
-            self.status = parse_status(status.get_text(strip=True).lower()) or NovelStatus.unknown
+            self.status = (
+                parse_status(status.get_text(strip=True).lower()) or NovelStatus.unknown
+            )
 
         cover = soup.select_one("img.story__thumbnail-image")
         if cover:
@@ -125,7 +133,10 @@ class DivineDaoLibraryCrawler(Crawler):
                 name = group.select_one("button.chapter-group__name span")
                 title = name.get_text(" ", strip=True) if name else ""
                 title = re.sub(
-                    r"\s*\((?:complete|completed|ongoing|hiatus)\)$", "", title, flags=re.I
+                    r"\s*\((?:complete|completed|ongoing|hiatus)\)$",
+                    "",
+                    title,
+                    flags=re.I,
                 )
                 self.volumes.append(Volume(id=vol, title=title or f"Volume {vol}"))
             for a in links:
@@ -150,6 +161,8 @@ class DivineDaoLibraryCrawler(Crawler):
 
     def download_chapter_body(self, chapter):
         soup = self.get_soup(chapter["url"])
-        contents = soup.select_one(".chapter__content") or soup.select_one("article.chapter__article")
+        contents = soup.select_one(".chapter__content") or soup.select_one(
+            "article.chapter__article"
+        )
         self.cleaner.clean_contents(contents)
         return str(contents)

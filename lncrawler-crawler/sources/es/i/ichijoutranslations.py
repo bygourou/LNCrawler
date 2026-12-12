@@ -76,7 +76,9 @@ class IchijouTranslationsCrawler(Crawler):
         return f"{SITE}/obras/{work['id']}-{work['slug']}"
 
     def _is_novel(self, work: dict) -> bool:
-        return (work.get("type") or {}).get("code") in NOVEL_TYPES and not work.get("isPrivate")
+        return (work.get("type") or {}).get("code") in NOVEL_TYPES and not work.get(
+            "isPrivate"
+        )
 
     def _catalog_page(self, page: int, limit: int = 100, search: str = "") -> dict:
         q = f"&search={quote_plus(search)}" if search else ""
@@ -86,7 +88,9 @@ class IchijouTranslationsCrawler(Crawler):
         )["data"]
 
     def _volumes(self, work_id: int) -> List[dict]:
-        content = self._api(f"/home/getContentWork/work/{work_id}?mode=chapter&page=1&limit=100")["data"]
+        content = self._api(
+            f"/home/getContentWork/work/{work_id}?mode=chapter&page=1&limit=100"
+        )["data"]
         return content.get("volumes") or []
 
     def _record(self, rec: dict) -> SearchResult:
@@ -111,7 +115,9 @@ class IchijouTranslationsCrawler(Crawler):
             if not (data.get("meta") or {}).get("hasNext"):
                 break
             if page >= MAX_CATALOG_PAGES:
-                raise LNException("Ichijou works catalog has more pages than the cap; catalog not updated")
+                raise LNException(
+                    "Ichijou works catalog has more pages than the cap; catalog not updated"
+                )
             page += 1
             time.sleep(random.uniform(1.0, 2.5))
 
@@ -120,19 +126,27 @@ class IchijouTranslationsCrawler(Crawler):
         for work in works:
             time.sleep(random.uniform(1.0, 2.5))
             # A failed request raises: a partial catalog must not be cached.
-            chapters = sum(len(v.get("chapters") or []) for v in self._volumes(work["id"]))
+            chapters = sum(
+                len(v.get("chapters") or []) for v in self._volumes(work["id"])
+            )
             if chapters == 0:
                 skipped += 1
                 continue
             status = (work.get("publicationStatus") or {}).get("name")
-            novels.append({
-                "id": work["id"],
-                "title": (work.get("title") or "").strip(),
-                "url": self._work_url(work),
-                "status": status,
-                "chapters": chapters,
-            })
-        logger.info("Ichijou catalog: %d novels with chapters, %d without chapters left out", len(novels), skipped)
+            novels.append(
+                {
+                    "id": work["id"],
+                    "title": (work.get("title") or "").strip(),
+                    "url": self._work_url(work),
+                    "status": status,
+                    "chapters": chapters,
+                }
+            )
+        logger.info(
+            "Ichijou catalog: %d novels with chapters, %d without chapters left out",
+            len(novels),
+            skipped,
+        )
         if len(novels) < _MIN_NOVELS:
             raise LNException(
                 f"Only {len(novels)} novels with chapters found; catalog not updated"
@@ -200,7 +214,10 @@ class IchijouTranslationsCrawler(Crawler):
                 continue
             vol_no += 1
             self.volumes.append(
-                Volume(id=vol_no, title=(vol.get("title") or "").strip() or f"Volumen {vol_no}")
+                Volume(
+                    id=vol_no,
+                    title=(vol.get("title") or "").strip() or f"Volumen {vol_no}",
+                )
             )
             for c in sorted(chapters, key=lambda x: x.get("orderIndex") or 0):
                 chapter_id += 1

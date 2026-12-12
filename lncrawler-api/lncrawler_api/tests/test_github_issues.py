@@ -116,9 +116,7 @@ class ReportErrorEndpointTests(TestCase):
     def test_accepts_json_payload(self):
         resp = self.client.post(
             "/report-error/",
-            data=json.dumps(
-                {"message": "boom", "stack": "at x", "url": "/novels/1"}
-            ),
+            data=json.dumps({"message": "boom", "stack": "at x", "url": "/novels/1"}),
             content_type="application/json",
         )
         self.assertEqual(resp.status_code, 200)
@@ -200,9 +198,7 @@ class DiskReportDedupLogTests(TestCase):
                 github_issues.create_issue("t", "b", "abc123")
                 with self.assertLogs("lncrawler_api", level="INFO") as cm:
                     github_issues.create_issue("t", "b", "abc123")
-        self.assertTrue(
-            any("duplicate" in r.getMessage().lower() for r in cm.records)
-        )
+        self.assertTrue(any("duplicate" in r.getMessage().lower() for r in cm.records))
 
 
 class HandlerForkTests(TestCase):
@@ -259,7 +255,9 @@ class HandlerFlushTests(TestCase):
             time.sleep(0.05)
             sent.append(fp)
 
-        with mock.patch("api_project.logging_handlers.create_issue", side_effect=slow_create):
+        with mock.patch(
+            "api_project.logging_handlers.create_issue", side_effect=slow_create
+        ):
             for i in range(3):
                 handler.emit(_error_record(f"boom {i}"))
             handler.flush()
@@ -272,8 +270,12 @@ class HandlerFlushTests(TestCase):
         handler = GitHubIssueHandler()
         release = threading.Event()
 
-        with mock.patch("api_project.logging_handlers.create_issue", side_effect=lambda *a: release.wait(30)), mock.patch(
-            "api_project.logging_handlers._FLUSH_TIMEOUT", 0.3
+        with (
+            mock.patch(
+                "api_project.logging_handlers.create_issue",
+                side_effect=lambda *a: release.wait(30),
+            ),
+            mock.patch("api_project.logging_handlers._FLUSH_TIMEOUT", 0.3),
         ):
             handler.emit(_error_record("boom"))
             started = time.monotonic()
@@ -283,4 +285,3 @@ class HandlerFlushTests(TestCase):
 
         self.assertGreaterEqual(elapsed, 0.3)
         self.assertLess(elapsed, 2)
-

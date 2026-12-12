@@ -75,7 +75,13 @@ class MoonWhaleCoveCrawler(Crawler):
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= PAGE_CAP:
-            cards = [c for c in self._cards(self.get_soup(f"{self.home_url}stories?page={page}")) if c.url not in seen]
+            cards = [
+                c
+                for c in self._cards(
+                    self.get_soup(f"{self.home_url}stories?page={page}")
+                )
+                if c.url not in seen
+            ]
             if not cards:
                 break
             for c in cards:
@@ -106,11 +112,18 @@ class MoonWhaleCoveCrawler(Crawler):
         self.status = _STATUS.get(word, NovelStatus.unknown)
 
         rating = soup.select_one(".story-age-rating")
-        self.is_adult = bool(rating) and rating.get_text(strip=True).lower() in ("mature", "adult")
+        self.is_adult = bool(rating) and rating.get_text(strip=True).lower() in (
+            "mature",
+            "adult",
+        )
 
-        self.novel_tags = [a.get_text(strip=True) for a in soup.select(".story-info__genres a")]
+        self.novel_tags = [
+            a.get_text(strip=True) for a in soup.select(".story-info__genres a")
+        ]
         self.novel_synopsis = "\n\n".join(
-            p.get_text(" ", strip=True) for p in soup.select(".synopsis-body p") if p.get_text(strip=True)
+            p.get_text(" ", strip=True)
+            for p in soup.select(".synopsis-body p")
+            if p.get_text(strip=True)
         )
 
         chapters: List[Chapter] = []
@@ -135,7 +148,11 @@ class MoonWhaleCoveCrawler(Crawler):
                     title=name.get_text(" ", strip=True) if name else "",
                 )
             )
-        logger.info("moonwhalecove: %d free chapters, %d locked advance chapters skipped", len(chapters), locked)
+        logger.info(
+            "moonwhalecove: %d free chapters, %d locked advance chapters skipped",
+            len(chapters),
+            locked,
+        )
         self.chapters = chapters
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -143,5 +160,9 @@ class MoonWhaleCoveCrawler(Crawler):
         article = soup.select_one("article.rv-sheet")
         if not isinstance(article, Tag):
             return ""
-        paras = [p for p in article.find_all("p") if not p.find_parent(class_="ad-native-banner")]
+        paras = [
+            p
+            for p in article.find_all("p")
+            if not p.find_parent(class_="ad-native-banner")
+        ]
         return "".join(str(p) for p in paras)

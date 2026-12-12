@@ -8,6 +8,7 @@ Novel page: metadata block (Judul/Title, Penulis/Author, Genre, Sinopsis/Descrip
 table of contents of chapter posts, grouped under "Jilid N" / "Arc N" headings when present.
 Indonesian and English share one host (one class per host), so the source is ``multi``.
 """
+
 import re
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
@@ -19,7 +20,11 @@ from lncrawl.models import Chapter, SearchResult, Volume
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 #: the site's own novel lists (index URL, language of its novels; the lists hold no novel themselves)
-INDEX_PAGES = (("p/daftar-novel.html", "id"), ("p/daftar-novel-fantasi.html", "id"), ("p/novels-list.html", "en"))
+INDEX_PAGES = (
+    ("p/daftar-novel.html", "id"),
+    ("p/daftar-novel-fantasi.html", "id"),
+    ("p/novels-list.html", "en"),
+)
 #: a novel page path inside an index list
 _NOVEL_PAGE = re.compile(r"^/p/[^/?#]+\.html$")
 #: a dated Blogger post permalink (a chapter)
@@ -30,20 +35,34 @@ _VOLUME = re.compile(r"^(?:jilid|volume|vol\.?|arc)\s+\S+$", re.I)
 _NOT_CHAPTER = re.compile(r"^(?:ilustrasi|illustration)$", re.I)
 #: novel page labels (lowercase, colon removed) -> field
 _FIELDS = {
-    "judul": "title", "title": "title",
-    "judul alternatif": "alt", "alternative title": "alt", "alternative titles": "alt",
-    "tipe": "type", "type": "type",
+    "judul": "title",
+    "title": "title",
+    "judul alternatif": "alt",
+    "alternative title": "alt",
+    "alternative titles": "alt",
+    "tipe": "type",
+    "type": "type",
     "genre": "genre",
-    "penulis": "author", "author": "author",
+    "penulis": "author",
+    "author": "author",
     # translation group credits; "sember" is the site's own spelling of "Sumber Inggris"
-    "sumber": "source", "source": "source", "sumber inggris": "source", "sember inggris": "source",
-    "penerbit": "publisher", "publisher": "publisher",
-    "sinopsis": "synopsis", "synopsis": "synopsis", "description": "synopsis",
-    "ilustrator": "skip", "illustrator": "skip",
+    "sumber": "source",
+    "source": "source",
+    "sumber inggris": "source",
+    "sember inggris": "source",
+    "penerbit": "publisher",
+    "publisher": "publisher",
+    "sinopsis": "synopsis",
+    "synopsis": "synopsis",
+    "description": "synopsis",
+    "ilustrator": "skip",
+    "illustrator": "skip",
 }
 #: the table of contents starts here: the end of the metadata block
 _TOC_START = {"index", "daftar isi"}
-_TOC_LINE = re.compile(r"^(?:volume|vol\.?|jilid|arc)\s+\S+$|^(?:prolog(?:ue)?|chapter|bab)\b", re.I)
+_TOC_LINE = re.compile(
+    r"^(?:volume|vol\.?|jilid|arc)\s+\S+$|^(?:prolog(?:ue)?|chapter|bab)\b", re.I
+)
 #: a "Sumber" value that names a translation group (not a raw site)
 _TRANSLATOR = re.compile(r"translat|scanlat|\bmtl\b", re.I)
 #: a line that reads as prose (a sentence), not a name
@@ -79,7 +98,11 @@ class FufuzoneCrawler(BloggerLabelTemplate):
             for a in body.find_all("a", href=True):
                 url = urljoin(self.home_url, a["href"]).split("#")[0]
                 parts = urlparse(url)
-                if parts.netloc != host or not _NOVEL_PAGE.match(parts.path) or url in found:
+                if (
+                    parts.netloc != host
+                    or not _NOVEL_PAGE.match(parts.path)
+                    or url in found
+                ):
                     continue
                 title = _line(a.get_text(" ", strip=True))
                 if not title:
@@ -97,7 +120,9 @@ class FufuzoneCrawler(BloggerLabelTemplate):
     def search_novel(self, query: str) -> List[SearchResult]:
         """The site has no search: the lists are filtered on the query words."""
         words = query.lower().split()
-        results = [r for r in self._catalog() if all(w in r.title.lower() for w in words)]
+        results = [
+            r for r in self._catalog() if all(w in r.title.lower() for w in words)
+        ]
         return results[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -120,9 +145,13 @@ class FufuzoneCrawler(BloggerLabelTemplate):
         if fields.get("author"):
             self.novel_author = ", ".join(fields["author"])
         if fields.get("alt"):
-            self.alternative_titles = [x.rstrip(",").strip() for x in fields["alt"] if x.strip(",").strip()]
+            self.alternative_titles = [
+                x.rstrip(",").strip() for x in fields["alt"] if x.strip(",").strip()
+            ]
         if fields.get("genre"):
-            self.novel_tags = [x.strip() for x in ", ".join(fields["genre"]).split(",") if x.strip()]
+            self.novel_tags = [
+                x.strip() for x in ", ".join(fields["genre"]).split(",") if x.strip()
+            ]
         if fields.get("type"):
             self.novel_edition = " ".join(fields["type"])
         if fields.get("publisher"):
@@ -179,7 +208,12 @@ class FufuzoneCrawler(BloggerLabelTemplate):
         for p in list(body.find_all("p")):
             text = _line(p.get_text(" ", strip=True))
             # The downloader adds the chapter heading; the body repeats it as its first line.
-            if first and text and _line(chapter.title) and text.startswith(_line(chapter.title)):
+            if (
+                first
+                and text
+                and _line(chapter.title)
+                and text.startswith(_line(chapter.title))
+            ):
                 p.decompose()
             elif _CREDIT.match(text) and len(text) < 200:
                 p.decompose()
@@ -219,7 +253,12 @@ class FufuzoneCrawler(BloggerLabelTemplate):
             self.volumes.append(volume)
             for title, url in items:
                 self.chapters.append(
-                    Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=volume.id)
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=title,
+                        url=url,
+                        volume=volume.id,
+                    )
                 )
         if not self.chapters:
             raise LNException(f"No chapter links at {self.novel_url}")

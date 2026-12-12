@@ -14,6 +14,7 @@ A post with no chapter marker ("The Evil Cub ...", "It Turns out ... [Quick Wear
 known novel whose name its title starts with, when its body is long enough to be a chapter, and is
 placed by date among the numbered chapters. Off-site chapters are not read.
 """
+
 import logging
 import random
 import re
@@ -42,20 +43,35 @@ _LOOSE_MIN = 300
 
 # The novel name is the text before a chapter marker, or before a trailing " - <number>".
 _MARKER = re.compile(
-    r"^(?P<name>.+?)\s*[—–:|-]?\s*(?:Chapter|Ch\.|Episode|Volume|Vol\.|Part|Prologue|Epilogue)\b", re.I
+    r"^(?P<name>.+?)\s*[—–:|-]?\s*(?:Chapter|Ch\.|Episode|Volume|Vol\.|Part|Prologue|Epilogue)\b",
+    re.I,
 )
 _NUMBERED = re.compile(r"^(?P<name>.+?)\s*[-–—]\s*(?P<num>\d+(?:\.\d+)?)\s*$")
 _NUMBER = re.compile(r"(\d+(?:\.\d+)?)")
 _ROLES = r"TLC?|PR|Translators?|Editors?|Proofreaders?|Cleaners?"
 _CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:\s*[^.!?]{{1,60}}$", re.I)
-_CREDIT_PAIR = re.compile(rf"\b({_ROLES})\s*:\s*([^.!?]{{1,60}}?)(?=\s+(?:{_ROLES})\s*:|$)", re.I)
-_NAV_WORDS = {"previous", "prev", "next", "toc", "index", "chapter", "post", "back", "home"}
+_CREDIT_PAIR = re.compile(
+    rf"\b({_ROLES})\s*:\s*([^.!?]{{1,60}}?)(?=\s+(?:{_ROLES})\s*:|$)", re.I
+)
+_NAV_WORDS = {
+    "previous",
+    "prev",
+    "next",
+    "toc",
+    "index",
+    "chapter",
+    "post",
+    "back",
+    "home",
+}
 _NAV_JUNK = re.compile(r"[\[\]|•·/→←»«<>]+")
 
 
 def _is_nav(t: str) -> bool:
     words = _NAV_JUNK.sub(" ", t or "").lower().split()
     return bool(words) and len(words) <= 6 and all(w in _NAV_WORDS for w in words)
+
+
 _NAME = re.compile(r"^[A-Z][\w'’.\-]*(?:\s+[A-Z][\w'’.\-]*){0,2}$")
 
 
@@ -78,7 +94,7 @@ def _name_and_number(title: str) -> tuple:
     m = _MARKER.match(t)
     if m:
         name = m.group("name").strip(" -–—:|~")
-        rest = t[m.end():]
+        rest = t[m.end() :]
         n = _NUMBER.search(rest)
         return (name or None), (n.group(1) if n else "")
     m = _NUMBERED.match(t)
@@ -100,7 +116,9 @@ def _text(el) -> str:
 
 
 def _alt_link(entry: dict) -> Optional[str]:
-    return next((x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"), None)
+    return next(
+        (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"), None
+    )
 
 
 def _order(ch: dict) -> tuple:
@@ -189,13 +207,17 @@ class MaroonCloudCrawler(Crawler):
                 continue
             content = e.get("content", {}).get("$t", "")
             post = {
-                "t": unescape(raw).strip(), "u": link,
-                "n": number, "p": e.get("published", {}).get("$t", ""),
+                "t": unescape(raw).strip(),
+                "u": link,
+                "n": number,
+                "p": e.get("published", {}).get("$t", ""),
             }
             if not name:
                 loose.append((post, content))
                 continue
-            g = groups.setdefault(name, {"name": name, "chapters": [], "loose": [], "tl": [], "ed": []})
+            g = groups.setdefault(
+                name, {"name": name, "chapters": [], "loose": [], "tl": [], "ed": []}
+            )
             self._add_credits(g, content)
             g["chapters"].append(post)
         for post, content in loose:
@@ -244,7 +266,11 @@ class MaroonCloudCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        out = [self._result(g) for g in self._catalog() if all(t in g["name"].lower() for t in terms)]
+        out = [
+            self._result(g)
+            for g in self._catalog()
+            if all(t in g["name"].lower() for t in terms)
+        ]
         return out[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:

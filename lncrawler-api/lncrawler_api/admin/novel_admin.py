@@ -50,45 +50,46 @@ class NovelFromSourceInline(admin.TabularInline):
         "chapters_count",
         "last_chapter_update",
     )
-    readonly_fields = ("link_to_source", "source_name", "chapters_count", "last_chapter_update")
+    readonly_fields = (
+        "link_to_source",
+        "source_name",
+        "chapters_count",
+        "last_chapter_update",
+    )
     show_change_link = True
     can_delete = False
 
-    @admin.display(
-        description="Title"
-    )
+    @admin.display(description="Title")
     def link_to_source(self, obj):
         url = reverse("admin:lncrawler_api_novelfromsource_change", args=[obj.id])
         return format_html('<a href="{}">{}</a>', url, obj.title)
 
-
-    @admin.display(
-        description="Source"
-    )
+    @admin.display(description="Source")
     def source_name(self, obj):
         return obj.external_source.source_name
-
 
 
 # Inline for showing comments in Novel admin
 class NovelCommentInline(admin.TabularInline):
     model = Comment
     extra = 0
-    fields = ("author_name", "message_preview", "contains_spoiler", "created_at", "vote_score")
+    fields = (
+        "author_name",
+        "message_preview",
+        "contains_spoiler",
+        "created_at",
+        "vote_score",
+    )
     readonly_fields = ("created_at", "vote_score", "message_preview")
     can_delete = True
     max_num = 50  # Limit displayed comments
     ordering = ("-created_at",)
 
-    @admin.display(
-        description="Message"
-    )
+    @admin.display(description="Message")
     def message_preview(self, obj):
         return truncate(obj.message, 30)
 
-    @admin.display(
-        description="Vote Score"
-    )
+    @admin.display(description="Vote Score")
     def vote_score(self, obj):
         return obj.vote_score
 
@@ -98,14 +99,12 @@ class NovelReviewInline(admin.TabularInline):
     model = Review
     extra = 0
     fields = ("user", "content_preview", "created_at", "get_reaction_count")
-    readonly_fields = ("content_preview","created_at", "get_reaction_count")
+    readonly_fields = ("content_preview", "created_at", "get_reaction_count")
     can_delete = True
     max_num = 20  # Limit displayed reviews
     ordering = ("-created_at",)
 
-    @admin.display(
-        description="Content"
-    )
+    @admin.display(description="Content")
     def content_preview(self, obj):
         return truncate(obj.content, 50)
 
@@ -123,6 +122,7 @@ class MergeNovelForm(forms.Form):
         label="Canonical novel (kept)",
         widget=AutocompleteSelect(NOVEL_AUTOCOMPLETE_FIELD, admin.site),
     )
+
     def clean(self):
         cleaned = super().clean()
         source = cleaned.get("source_novel")
@@ -281,10 +281,14 @@ class NovelAdmin(admin.ModelAdmin):
             return super().delete_view(request, object_id, extra_context)
         except FolderBusy:
             messages.error(request, BUSY_MESSAGE)
-            return HttpResponseRedirect(reverse("admin:lncrawler_api_novel_change", args=[object_id]))
+            return HttpResponseRedirect(
+                reverse("admin:lncrawler_api_novel_change", args=[object_id])
+            )
         except FileOperationError as exc:
             messages.error(request, str(exc))
-            return HttpResponseRedirect(reverse("admin:lncrawler_api_novel_change", args=[object_id]))
+            return HttpResponseRedirect(
+                reverse("admin:lncrawler_api_novel_change", args=[object_id])
+            )
 
     @admin.display(description="Title", ordering="canonical_source__title")
     def canonical_title(self, obj):
@@ -297,10 +301,14 @@ class NovelAdmin(admin.ModelAdmin):
         refresh_novel_adult([form.instance.pk])
 
     mark_dmca = update_action(
-        "Mark selected novels as DMCA takedown", "{} novel(s) marked as DMCA.", is_dmca=True,
+        "Mark selected novels as DMCA takedown",
+        "{} novel(s) marked as DMCA.",
+        is_dmca=True,
     )
     unmark_dmca = update_action(
-        "Unmark selected novels as DMCA takedown", "{} novel(s) unmarked as DMCA.", is_dmca=False,
+        "Unmark selected novels as DMCA takedown",
+        "{} novel(s) unmarked as DMCA.",
+        is_dmca=False,
     )
 
     def changelist_view(self, request, extra_context=None):
@@ -352,7 +360,9 @@ class NovelAdmin(admin.ModelAdmin):
                 # Folders always move: a merge that kept them in place would
                 # leave the crawler's novel identity out of step with the database.
                 if "confirm" in request.POST:
-                    source_name = str(source)  # the source novel is gone after the merge
+                    source_name = str(
+                        source
+                    )  # the source novel is gone after the merge
                     try:
                         merge_novels(source, target)
                     except MergeError as e:
@@ -403,7 +413,7 @@ class NovelAdmin(admin.ModelAdmin):
 
         try:
             novel = Novel.objects.get(pk=novel_id)
-        except (Novel.DoesNotExist, ValidationError, ValueError):
+        except Novel.DoesNotExist, ValidationError, ValueError:
             messages.error(request, "That novel could not be found.")
             context["choose_form"] = NovelChoiceForm()
             return render(request, "admin/lncrawler_api/novel/split.html", context)
@@ -467,18 +477,18 @@ class NovelAdmin(admin.ModelAdmin):
             reverse("admin:lncrawler_api_novel_change", args=[destination.pk])
         )
 
-    @admin.display(
-        description="Views"
-    )
+    @admin.display(description="Views")
     def view_count_display(self, obj):
         # The total stays the total_views projection users see; only the bot
         # share comes from the buckets.
-        total = obj.sources.aggregate(total=Sum('total_views'))['total'] or 0
-        bots = WeeklySourceView.objects.filter(source__novel=obj, is_bot=True).aggregate(
-            bots=Sum('views')
-        )['bots'] or 0
+        total = obj.sources.aggregate(total=Sum("total_views"))["total"] or 0
+        bots = (
+            WeeklySourceView.objects.filter(source__novel=obj, is_bot=True).aggregate(
+                bots=Sum("views")
+            )["bots"]
+            or 0
+        )
         return f"{total - bots:,} users · {bots:,} bots"
-
 
 
 @admin.register(NovelRating)
@@ -503,7 +513,10 @@ class WeeklySourceViewAdmin(admin.ModelAdmin):
 class NovelSimilarityAdmin(admin.ModelAdmin):
     list_display = ("from_novel", "to_novel", "similarity")
     list_select_related = ("from_novel__canonical_source", "to_novel__canonical_source")
-    search_fields = ("from_novel__canonical_source__title", "to_novel__canonical_source__title")
+    search_fields = (
+        "from_novel__canonical_source__title",
+        "to_novel__canonical_source__title",
+    )
     raw_id_fields = ("from_novel", "to_novel")
     readonly_fields = ("similarity",)
     fieldsets = (

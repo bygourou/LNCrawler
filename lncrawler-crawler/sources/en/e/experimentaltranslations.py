@@ -35,8 +35,14 @@ from lncrawl.models import Chapter, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 _CATALOG_KEY = "experimentaltranslations_novels"
-_INDEX_PAGES = ['ongoing/', 'finished/', 'oneshots/']  # defaults; the home nav is read too
-_INDEX_SLUG_RE = re.compile(r"^(ongoing|finished|oneshots?|one-?shots?|completed|hiatus)$", re.I)
+_INDEX_PAGES = [
+    "ongoing/",
+    "finished/",
+    "oneshots/",
+]  # defaults; the home nav is read too
+_INDEX_SLUG_RE = re.compile(
+    r"^(ongoing|finished|oneshots?|one-?shots?|completed|hiatus)$", re.I
+)
 # A landing page with fewer chapter links is not a novel: short series (1-4
 # chapters) are left out of the catalog on purpose.
 _MIN_CHAPTERS = 5
@@ -50,15 +56,29 @@ _CHAPTER_LIKE_RE = re.compile(
     r"|(prologue|interlude|epilogue)\b)",
     re.I,
 )
-_CHAPTER_SLUG_RE = re.compile(r"ch(apter)?-?\d|episode|interlude|epilogue|prologue", re.I)
+_CHAPTER_SLUG_RE = re.compile(
+    r"ch(apter)?-?\d|episode|interlude|epilogue|prologue", re.I
+)
 _NAV_RE = re.compile(
     r"^((previous|next)( (chapter|episode|post))?"
     r"|(chapter|episode)\s*\d+\s*[⊥|]\s*(chapter|episode)\s*\d+)$",
     re.I,
 )
 _NOT_NOVEL_FIRST = {
-    "category", "tag", "author", "page", "feed", "wp-content", "wp-json",
-    "wp-login.php", "comments", "contact", "about", "cart", "shop", "share",
+    "category",
+    "tag",
+    "author",
+    "page",
+    "feed",
+    "wp-content",
+    "wp-json",
+    "wp-login.php",
+    "comments",
+    "contact",
+    "about",
+    "cart",
+    "shop",
+    "share",
     "will-work-for-food",
 }
 _REMOVE_CSS = (
@@ -156,8 +176,11 @@ class ExperimentalTranslationsCrawler(Crawler):
         cover = None
         for el in root.find_all(["p", "h1", "h2", "h3", "h4", "img"]):
             if el.name == "img":
-                if cover is None and "/wp-content/uploads/" in (el.get("src") or "") \
-                        and "gravatar" not in (el.get("src") or ""):
+                if (
+                    cover is None
+                    and "/wp-content/uploads/" in (el.get("src") or "")
+                    and "gravatar" not in (el.get("src") or "")
+                ):
                     cover = self.image_url(el)
                 continue
             text = _clean_space(el.get_text(" "))
@@ -173,15 +196,19 @@ class ExperimentalTranslationsCrawler(Crawler):
                 value = m.group(2)
                 value = re.split(
                     r"\s+(?:twitter|website|patreon|ko-fi|blog)\s*:|https?://",
-                    value, flags=re.I,
+                    value,
+                    flags=re.I,
                 )[0]
                 author = author or value.strip()
                 continue
             if el.name == "p":
                 synopsis.append(text)
             # Alternative titles are headings with letters (a ★ or ✦ divider is not a title).
-            elif el.name != "h1" and not re.match(r"^[\x00-\x7f]*$", text) \
-                    and re.search(r"[^\W\d_]", text):
+            elif (
+                el.name != "h1"
+                and not re.match(r"^[\x00-\x7f]*$", text)
+                and re.search(r"[^\W\d_]", text)
+            ):
                 alt_titles.append(text)
         return title, author, alt_titles, "\n\n".join(synopsis), cover
 
@@ -240,7 +267,9 @@ class ExperimentalTranslationsCrawler(Crawler):
             except Exception as e:
                 # A missing section would silently shrink the catalog: keep the last good copy.
                 raise LNException(f"Index page {index_url} failed: {e}") from e
-            candidates += [u for u in self._candidates(soup, index_url) if u not in candidates]
+            candidates += [
+                u for u in self._candidates(soup, index_url) if u not in candidates
+            ]
             time.sleep(random.uniform(1.0, 2.5))
 
         novels: List[dict] = []
@@ -262,13 +291,15 @@ class ExperimentalTranslationsCrawler(Crawler):
             title, author, alt, _, _ = self._landing_info(root, soup, url)
             if not title:
                 continue
-            novels.append({
-                "title": title,
-                "url": url,
-                "author": author,
-                "alt": alt,
-                "chapters": len(entries),
-            })
+            novels.append(
+                {
+                    "title": title,
+                    "url": url,
+                    "author": author,
+                    "alt": alt,
+                    "chapters": len(entries),
+                }
+            )
         if failed:
             # A partial list must not be cached for a week: raise so cached_catalog keeps the last good copy.
             raise LNException(f"{failed} landing page(s) failed; catalog not updated")
@@ -303,13 +334,15 @@ class ExperimentalTranslationsCrawler(Crawler):
             return []
         results = []
         for rec in self._catalog():
-            hay = " ".join([rec["title"], rec.get("author") or ""] + rec.get("alt", [])).lower()
+            hay = " ".join(
+                [rec["title"], rec.get("author") or ""] + rec.get("alt", [])
+            ).lower()
             if all(t in hay for t in terms):
                 results.append(self._record(rec))
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        return [self._record(r) for r in self._catalog()[offset:offset + limit]]
+        return [self._record(r) for r in self._catalog()[offset : offset + limit]]
 
     # -- novel and chapters -------------------------------------------- #
 
@@ -319,7 +352,9 @@ class ExperimentalTranslationsCrawler(Crawler):
         if root is None:
             raise LNException(f"No landing content at {self.novel_url}")
 
-        title, author, alt, synopsis, cover = self._landing_info(root, soup, self.novel_url)
+        title, author, alt, synopsis, cover = self._landing_info(
+            root, soup, self.novel_url
+        )
         if not title:
             raise LNException(f"No novel title at {self.novel_url}")
         self.novel_title = title

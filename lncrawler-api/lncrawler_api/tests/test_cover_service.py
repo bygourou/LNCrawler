@@ -15,7 +15,9 @@ class CoverServiceTests(MergeTestCase):
     def _make_covered_source(self):
         novel = make_novel(title="Covered", slug="covered", novel_path="covered")
         external = ExternalSource.objects.create(source_name="cover-site")
-        source = self.make_source(novel, external, "Covered", "http://x/1", "covered", "site")
+        source = self.make_source(
+            novel, external, "Covered", "http://x/1", "covered", "site"
+        )
         cover_rel = os.path.join(source.source_path, "cover.jpg")
         Image.new("RGB", (400, 600), (10, 60, 120)).save(
             os.path.join(self.tmp, cover_rel), "JPEG"

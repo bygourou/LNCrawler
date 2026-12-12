@@ -6,6 +6,7 @@ novel, with the linked posts as chapters (link text = chapter title, "Volume N" 
 = volumes). A page whose posts are already claimed by a larger page (a grab-bag or a
 shared page) is dropped. Labels are not used: a novel is spread over several labels.
 """
+
 import re
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
@@ -17,7 +18,9 @@ from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult, Volume
 
 #: early-access teasers of Ko-fi / membership posts
-_LOCKED_RE = re.compile(r"Get instant access to all chapters|This chapter is locked", re.I)
+_LOCKED_RE = re.compile(
+    r"Get instant access to all chapters|This chapter is locked", re.I
+)
 #: credit and notice lines the blog adds under chapters ("Translation: X", "Reposts are ...")
 _CREDIT = r"(?i:^\s*(translation|scans provided by|editor)\s*:|^\s*reposts are prohibited|^\s*support the official release|^\s*-{3,}\s*$)"
 #: blurb-free text blocks: notices, author/illustrator/store lines, "All translations ..."
@@ -37,7 +40,9 @@ class KaedeCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         # previous/next navigation line under each chapter
-        self.cleaner.bad_text_regex.add(r"(?i:^[\s←→]*((previous|next) chapter[\s←→]*)+$)")
+        self.cleaner.bad_text_regex.add(
+            r"(?i:^[\s←→]*((previous|next) chapter[\s←→]*)+$)"
+        )
         self.cleaner.bad_text_regex.add(_CREDIT)
 
     # -- catalog ------------------------------------------------------- #
@@ -47,7 +52,9 @@ class KaedeCrawler(Crawler):
         host = urlparse(self.home_url).netloc
         return re.compile(r"^https?://" + re.escape(host) + r"/\d{4}/\d{2}/")
 
-    def _chapters(self, root: BeautifulSoup) -> Tuple[List[Tuple[int, str, str]], Dict[int, str]]:
+    def _chapters(
+        self, root: BeautifulSoup
+    ) -> Tuple[List[Tuple[int, str, str]], Dict[int, str]]:
         """((volume, title, url) of the chapter posts in page order, {volume: cover url})."""
         post = self._post_re()
         seen, out, covers = set(), [], {}
@@ -68,15 +75,28 @@ class KaedeCrawler(Crawler):
     def _novels(self) -> List[dict]:
         """Pages that link to chapter posts, in feed order. Largest page first claims its posts;
         a smaller page sharing any of them is dropped."""
-        data = self.get_json(f"{self.home_url}feeds/pages/default?alt=json&max-results=500")
+        data = self.get_json(
+            f"{self.home_url}feeds/pages/default?alt=json&max-results=500"
+        )
         pages = []
         for e in data.get("feed", {}).get("entry") or []:
-            link = next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), None)
+            link = next(
+                (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
+                None,
+            )
             title = e.get("title", {}).get("$t", "").strip()
             root = self.make_soup(e.get("content", {}).get("$t", ""))
             chapters, covers = self._chapters(root)
             if link and title and chapters:
-                pages.append({"title": title, "url": link, "root": root, "chapters": chapters, "covers": covers})
+                pages.append(
+                    {
+                        "title": title,
+                        "url": link,
+                        "root": root,
+                        "chapters": chapters,
+                        "covers": covers,
+                    }
+                )
         keep, claimed = set(), set()
         for i in sorted(range(len(pages)), key=lambda i: -len(pages[i]["chapters"])):
             urls = {c[2] for c in pages[i]["chapters"]}
@@ -88,14 +108,18 @@ class KaedeCrawler(Crawler):
     def search_novel(self, query: str) -> List[SearchResult]:
         words = query.lower().split()
         return [
-            SearchResult(title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters")
+            SearchResult(
+                title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters"
+            )
             for n in self._novels()
             if all(w in n["title"].lower() for w in words)
         ][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return [
-            SearchResult(title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters")
+            SearchResult(
+                title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters"
+            )
             for n in self._novels()[offset : offset + limit]
         ]
 
@@ -105,20 +129,26 @@ class KaedeCrawler(Crawler):
         """(author, synopsis) from the text blocks above the first chapter link."""
         post = re.compile(r"/\d{4}/\d{2}/")
         author, synopsis, skip = "", "", False
-        for el in (root.body or root).children:  # top-level blocks; some blurbs are bare text
+        for el in (
+            root.body or root
+        ).children:  # top-level blocks; some blurbs are bare text
             if isinstance(el, Tag):
                 if el.find("a", href=post):
                     break
                 if el.name in ("h3", "h4"):
                     continue
-            text = el.get_text(" ", strip=True) if isinstance(el, Tag) else str(el).strip()
+            text = (
+                el.get_text(" ", strip=True) if isinstance(el, Tag) else str(el).strip()
+            )
             if skip or not text:
                 skip = False
                 continue
             if text.lower() == "notice:":
                 skip = True  # the notice paragraph after it is not the synopsis
                 continue
-            m = re.search(r"\bAuthor:\s*(.+?)(?=\s*(?:Illustrator:|Where to Buy:|\"|$))", text)
+            m = re.search(
+                r"\bAuthor:\s*(.+?)(?=\s*(?:Illustrator:|Where to Buy:|\"|$))", text
+            )
             if m and not author:
                 author = m.group(1).strip()
             if _LABEL_RE.search(text):
@@ -139,16 +169,28 @@ class KaedeCrawler(Crawler):
         self.novel_title = novel["title"]
         self.novel_author, self.novel_synopsis = self._info(novel["root"])
         img = novel["root"].find("img", src=True)
-        self.novel_cover = re.sub(r"/s\d+(?:-c)?/", "/s1600/", img["src"]) if img else None
+        self.novel_cover = (
+            re.sub(r"/s\d+(?:-c)?/", "/s1600/", img["src"]) if img else None
+        )
         for vol, text, url in novel["chapters"]:
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=text, url=url, volume=vol))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, title=text, url=url, volume=vol)
+            )
         self.volumes = [
             Volume(id=v, cover_url=novel["covers"].get(v))
             for v in sorted({c[0] for c in novel["chapters"]})
         ]
         # the translator's credit is only in the chapter tails, so read it from the first chapter
-        first = self.get_soup(self.chapters[0].url).select_one(self.body_selector) if self.chapters else None
-        m = re.search(r"^\s*Translation:\s*(\S.*?)\s*$", first.get_text("\n") if first else "", re.M)
+        first = (
+            self.get_soup(self.chapters[0].url).select_one(self.body_selector)
+            if self.chapters
+            else None
+        )
+        m = re.search(
+            r"^\s*Translation:\s*(\S.*?)\s*$",
+            first.get_text("\n") if first else "",
+            re.M,
+        )
         if m:
             self.translators = [m.group(1)]
 

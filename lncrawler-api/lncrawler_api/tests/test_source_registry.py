@@ -56,9 +56,11 @@ class _StaleRows:
 
 def _registry(classes, disabled_rows=()):
     _ensure_crawler_path()
-    with patch("lncrawl.core.sources.crawler_list", classes), \
-            patch("lncrawl.core.sources.load_sources"), \
-            patch("lncrawl.core.sources.load_disabled", return_value=list(disabled_rows)):
+    with (
+        patch("lncrawl.core.sources.crawler_list", classes),
+        patch("lncrawl.core.sources.load_sources"),
+        patch("lncrawl.core.sources.load_disabled", return_value=list(disabled_rows)),
+    ):
         return load_registry()
 
 
@@ -72,22 +74,34 @@ def _disabled_row(domain, reason="blocked", text="blocked in a real browser", ho
 
 class LoadRegistryTests(TestCase):
     def test_every_handle_of_a_crawler_names_it(self):
-        registry = _registry([_fake_crawler("site.example", ["site.example", "mirror.example"])])
+        registry = _registry(
+            [_fake_crawler("site.example", ["site.example", "mirror.example"])]
+        )
 
         self.assertEqual(registry["site.example"], RegistryEntry("site.example", True))
-        self.assertEqual(registry["mirror.example"], RegistryEntry("site.example", True))
+        self.assertEqual(
+            registry["mirror.example"], RegistryEntry("site.example", True)
+        )
 
     def test_a_key_override_is_a_handle_of_its_own(self):
         # With a `key` override, the site's identity is neither its name nor a host.
-        crawler = _fake_crawler("moved.example", ["moved.example"], key="original.example")
+        crawler = _fake_crawler(
+            "moved.example", ["moved.example"], key="original.example"
+        )
         registry = _registry([crawler])
 
-        self.assertEqual(registry["original.example"], RegistryEntry("original.example", True))
-        self.assertEqual(registry["moved.example"], RegistryEntry("original.example", True))
+        self.assertEqual(
+            registry["original.example"], RegistryEntry("original.example", True)
+        )
+        self.assertEqual(
+            registry["moved.example"], RegistryEntry("original.example", True)
+        )
 
     def test_disabled_crawlers_are_marked(self):
         for flag in ({"is_disabled": True}, {"disable_reason": "cloudflare"}):
-            registry = _registry([_fake_crawler("gone.example", ["gone.example"], **flag)])
+            registry = _registry(
+                [_fake_crawler("gone.example", ["gone.example"], **flag)]
+            )
             self.assertFalse(registry["gone.example"].enabled, flag)
 
     def test_a_host_shared_with_an_enabled_crawler_stays_enabled(self):
@@ -104,7 +118,9 @@ class LoadRegistryTests(TestCase):
         row = _disabled_row("gone.example", hosts=["m.gone.example"])
         registry = _registry([], [row])
 
-        expected = RegistryEntry("gone.example", False, "blocked", "blocked in a real browser")
+        expected = RegistryEntry(
+            "gone.example", False, "blocked", "blocked in a real browser"
+        )
         self.assertEqual(registry["gone.example"], expected)
         self.assertEqual(registry["m.gone.example"], expected)
 
@@ -120,15 +136,19 @@ class LoadRegistryTests(TestCase):
 
     def test_a_registry_that_cannot_load_gives_nothing(self):
         _ensure_crawler_path()
-        with patch("lncrawl.core.sources.load_sources", side_effect=RuntimeError("boom")):
+        with patch(
+            "lncrawl.core.sources.load_sources", side_effect=RuntimeError("boom")
+        ):
             with self.assertLogs("lncrawler_api", level="WARNING"):
                 self.assertIsNone(load_registry())
 
     def test_the_key_wins_over_the_name(self):
-        registry = _registry([
-            _fake_crawler("old.example", ["old.example"], is_disabled=True),
-            _fake_crawler("new.example", ["new.example"], key="moved.example"),
-        ])
+        registry = _registry(
+            [
+                _fake_crawler("old.example", ["old.example"], is_disabled=True),
+                _fake_crawler("new.example", ["new.example"], key="moved.example"),
+            ]
+        )
         # A row whose stale name still names the disabled crawler, but whose key is the live one.
         entry = entry_for(registry, "old.example", "moved.example")
 
@@ -137,13 +157,17 @@ class LoadRegistryTests(TestCase):
 
 class SyncDisabledStatusesTests(TestCase):
     def _ext(self, source_name, status="alive", key=None):
-        return ExternalSource.objects.create(source_name=source_name, status=status, key=key)
+        return ExternalSource.objects.create(
+            source_name=source_name, status=status, key=key
+        )
 
     def test_sets_and_clears_disabled(self):
-        registry = _registry([
-            _fake_crawler("gone.example", ["gone.example"], is_disabled=True),
-            _fake_crawler("back.example", ["back.example"]),
-        ])
+        registry = _registry(
+            [
+                _fake_crawler("gone.example", ["gone.example"], is_disabled=True),
+                _fake_crawler("back.example", ["back.example"]),
+            ]
+        )
         gone = self._ext("gone.example")
         back = self._ext("back.example", status="disabled")
 
@@ -155,10 +179,12 @@ class SyncDisabledStatusesTests(TestCase):
 
     def test_a_dead_row_is_left_alone_either_way(self):
         # `dead` is a person's decision and neither crawler state makes the site updatable.
-        registry = _registry([
-            _fake_crawler("gone.example", ["gone.example"], is_disabled=True),
-            _fake_crawler("back.example", ["back.example"]),
-        ])
+        registry = _registry(
+            [
+                _fake_crawler("gone.example", ["gone.example"], is_disabled=True),
+                _fake_crawler("back.example", ["back.example"]),
+            ]
+        )
         on_gone = self._ext("gone.example", status="dead")
         on_back = self._ext("back.example", status="dead")
 
@@ -172,7 +198,9 @@ class SyncDisabledStatusesTests(TestCase):
         # The plan is a snapshot: `to_disable` was computed while the row was alive, and a
         # person marks it dead before the update can land. `dead` wins, and the write
         # reports nothing, since it wrote nothing.
-        registry = _registry([_fake_crawler("gone.example", ["gone.example"], is_disabled=True)])
+        registry = _registry(
+            [_fake_crawler("gone.example", ["gone.example"], is_disabled=True)]
+        )
         row = self._ext("gone.example")
         read = ExternalSource.objects.values_list
 
@@ -181,8 +209,10 @@ class SyncDisabledStatusesTests(TestCase):
             ExternalSource.objects.filter(pk=row.pk).update(status="dead")
             return _StaleRows(plan)
 
-        with patch.object(ExternalSource.objects, "values_list", stale_plan), \
-                self.assertLogs("lncrawler_api", level="INFO") as logs:
+        with (
+            patch.object(ExternalSource.objects, "values_list", stale_plan),
+            self.assertLogs("lncrawler_api", level="INFO") as logs,
+        ):
             self.assertEqual(sync_disabled_statuses(registry), (0, 0))
 
         row.refresh_from_db()
@@ -207,9 +237,16 @@ class SyncDisabledStatusesTests(TestCase):
 
     def test_a_keyed_row_is_resolved_by_its_key(self):
         # The name names no crawler at all: only the key can say this row is disabled now.
-        registry = _registry([
-            _fake_crawler("new.example", ["new.example"], key="moved.example", is_disabled=True),
-        ])
+        registry = _registry(
+            [
+                _fake_crawler(
+                    "new.example",
+                    ["new.example"],
+                    key="moved.example",
+                    is_disabled=True,
+                ),
+            ]
+        )
         row = self._ext("old.example", key="moved.example")
 
         self.assertEqual(sync_disabled_statuses(registry), (1, 0))
@@ -232,7 +269,9 @@ class SyncDisabledStatusesTests(TestCase):
         # The row sets `disabled`; removing the row and restoring
         # an enabled crawler (the only way a site becomes crawlable again) clears it.
         row = self._ext("gone.example")
-        disabled_registry = _registry([], [_disabled_row("gone.example", "paywall", "coins only")])
+        disabled_registry = _registry(
+            [], [_disabled_row("gone.example", "paywall", "coins only")]
+        )
 
         self.assertEqual(sync_disabled_statuses(disabled_registry), (1, 0))
         row.refresh_from_db()
@@ -263,10 +302,14 @@ class SyncDisabledStatusesTests(TestCase):
         self.assertEqual(row.status, "disabled")
 
     def test_it_is_idempotent(self):
-        registry = _registry([
-            _fake_crawler("gone.example", ["gone.example"], disable_reason="closed"),
-            _fake_crawler("back.example", ["back.example"]),
-        ])
+        registry = _registry(
+            [
+                _fake_crawler(
+                    "gone.example", ["gone.example"], disable_reason="closed"
+                ),
+                _fake_crawler("back.example", ["back.example"]),
+            ]
+        )
         self._ext("gone.example")
         self._ext("back.example", status="disabled")
 
@@ -286,10 +329,12 @@ class BackfillKeysTests(TestCase):
         return ExternalSource.objects.create(source_name=source_name, key=key)
 
     def test_fills_only_null_keys(self):
-        registry = _registry([
-            _fake_crawler("one.example", ["one.example"]),
-            _fake_crawler("two.example", ["two.example"]),
-        ])
+        registry = _registry(
+            [
+                _fake_crawler("one.example", ["one.example"]),
+                _fake_crawler("two.example", ["two.example"]),
+            ]
+        )
         filled = self._ext("one.example")
         kept = self._ext("two.example", key="an-older-key")
 
@@ -311,7 +356,9 @@ class BackfillKeysTests(TestCase):
     def test_two_rows_of_one_crawler_take_one_key(self):
         # One crawler, several crawled hosts -> several rows, but `key` is unique. The row
         # named like the key gets it; the other is reported and stays resolvable by name.
-        registry = _registry([_fake_crawler("main.example", ["main.example", "other.example"])])
+        registry = _registry(
+            [_fake_crawler("main.example", ["main.example", "other.example"])]
+        )
         other = self._ext("other.example")
         main = self._ext("main.example")
 
@@ -329,9 +376,14 @@ class BackfillKeysTests(TestCase):
         # not `source_name` order. They are created in reverse alphabetical order, so a
         # candidate list left in the model's `ordering = ['source_name']` would hand the key to
         # `aaa.example`, the newest of the three.
-        registry = _registry([_fake_crawler(
-            "main.example", ["main.example", "zzz.example", "mmm.example", "aaa.example"],
-        )])
+        registry = _registry(
+            [
+                _fake_crawler(
+                    "main.example",
+                    ["main.example", "zzz.example", "mmm.example", "aaa.example"],
+                )
+            ]
+        )
         oldest = self._ext("zzz.example")
         middle = self._ext("mmm.example")
         newest = self._ext("aaa.example")
@@ -345,18 +397,25 @@ class BackfillKeysTests(TestCase):
         self.assertEqual(oldest.key, "main.example")
         self.assertIsNone(middle.key)
         self.assertIsNone(newest.key)
-        self.assertEqual(sorted(conflicts), [
-            "aaa.example -> main.example",
-            "mmm.example -> main.example",
-        ])
+        self.assertEqual(
+            sorted(conflicts),
+            [
+                "aaa.example -> main.example",
+                "mmm.example -> main.example",
+            ],
+        )
 
     def test_a_rerun_reports_the_same_conflict_and_writes_nothing(self):
-        registry = _registry([_fake_crawler("main.example", ["main.example", "other.example"])])
+        registry = _registry(
+            [_fake_crawler("main.example", ["main.example", "other.example"])]
+        )
         self._ext("other.example")
         self._ext("main.example")
 
         backfill_keys(registry)
-        self.assertEqual(backfill_keys(registry), (0, ["other.example -> main.example"]))
+        self.assertEqual(
+            backfill_keys(registry), (0, ["other.example -> main.example"])
+        )
 
     def test_a_key_already_taken_is_never_overwritten(self):
         registry = _registry([_fake_crawler("main.example", ["main.example"])])

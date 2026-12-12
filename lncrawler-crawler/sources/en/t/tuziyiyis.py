@@ -13,6 +13,7 @@ Aggregator footer paragraphs (uploader sponsor links, Discord plug, Prev/TOC/Nex
 navigation, dash dividers) are site-level boilerplate and are dropped from
 every body.
 """
+
 import logging
 import re
 
@@ -42,7 +43,9 @@ class TuziyiyisCrawler(BloggerLabelTemplate):
         self.status = NovelStatus.unknown  # the site states no status
         slug = self.novel_page_slug(label)
         if not slug:
-            logger.warning("No novel page for label %s; cover and synopsis unavailable", label)
+            logger.warning(
+                "No novel page for label %s; cover and synopsis unavailable", label
+            )
             return
         soup = self.get_soup(f"{self.home_url}p/{slug}")
         body = soup.select_one("div.post-body")

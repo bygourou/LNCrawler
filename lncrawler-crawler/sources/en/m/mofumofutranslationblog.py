@@ -18,6 +18,7 @@ Quirks handled here:
 - Navigation runs ("Previous Chapter Main Page Next Chapter") are removed from
   inside paragraphs as well as from whole paragraphs.
 """
+
 import logging
 import re
 from collections import Counter
@@ -33,13 +34,18 @@ logger = logging.getLogger(__name__)
 
 _CHAPTER_SLUG = re.compile(r"-volume-(\d+)-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$")
 _NAV_LINE = re.compile(
-    r"^\s*(?:Main Page|Next Chapter|Previous Chapter|Prev Chapter|Next|Previous|Prev|Table of Contents)\s*$", re.I
+    r"^\s*(?:Main Page|Next Chapter|Previous Chapter|Prev Chapter|Next|Previous|Prev|Table of Contents)\s*$",
+    re.I,
 )
 _NAV_PHRASE = r"(?:(?:Previous|Prev|Next)\s+Chapter|Main\s+Page|Table\s+of\s+Contents)"
-_NAV_RUN = re.compile(rf"{_NAV_PHRASE}(?:\s*[|/·•→>-]*\s*(?:{_NAV_PHRASE}|Previous|Prev|Next))*", re.I)
+_NAV_RUN = re.compile(
+    rf"{_NAV_PHRASE}(?:\s*[|/·•→>-]*\s*(?:{_NAV_PHRASE}|Previous|Prev|Next))*", re.I
+)
 _ARROW_LINE = re.compile(r"(?:->|→)\s*$")
 # whole path segments of WordPress system and archive pages (not novels)
-_SKIP_SEGMENT = re.compile(r"wp-[a-z.-]*|category|tag|author|page|feed|search|\d{4}", re.I)
+_SKIP_SEGMENT = re.compile(
+    r"wp-[a-z.-]*|category|tag|author|page|feed|search|\d{4}", re.I
+)
 
 
 def _part_title(part: str) -> str:
@@ -64,7 +70,7 @@ class MofuMofuTranslationCrawler(Crawler):
         href = (href or "").split("#")[0].split("?")[0]
         if not href.startswith(self.home_url):
             return None
-        return href[len(self.home_url):].strip("/")
+        return href[len(self.home_url) :].strip("/")
 
     def _slug_of(self, href: str) -> Optional[str]:
         """Slug of a top-level page on this site."""
@@ -103,7 +109,9 @@ class MofuMofuTranslationCrawler(Crawler):
 
         vol_names = {}
         for el in body.find_all(["h1", "h2", "h3", "h4", "h5", "p", "strong"]):
-            hm = re.match(r"\s*Volume\s+(\d+)\s*[:：]\s*(.+)", el.get_text(" ", strip=True))
+            hm = re.match(
+                r"\s*Volume\s+(\d+)\s*[:：]\s*(.+)", el.get_text(" ", strip=True)
+            )
             if hm and int(hm.group(1)) not in vol_names:
                 vol_names[int(hm.group(1))] = hm.group(2).strip()
 
@@ -115,7 +123,11 @@ class MofuMofuTranslationCrawler(Crawler):
             r"Synopsis\s*:?\s*(.+?)\s*(?=Volume \d|Contents|Characters introduction|Share this|$)",
             text,
         )
-        title = unescape(soup.title.string or "").split(" | ")[0].strip() if soup.title else slug
+        title = (
+            unescape(soup.title.string or "").split(" | ")[0].strip()
+            if soup.title
+            else slug
+        )
 
         return {
             "slug": slug,
@@ -149,14 +161,18 @@ class MofuMofuTranslationCrawler(Crawler):
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.lower()
         return [
-            SearchResult(title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters")
+            SearchResult(
+                title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters"
+            )
             for n in self._novels()
             if q in n["title"].lower()
         ][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return [
-            SearchResult(title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters")
+            SearchResult(
+                title=n["title"], url=n["url"], info=f"{len(n['chapters'])} chapters"
+            )
             for n in self._novels()
         ][offset : offset + limit]
 

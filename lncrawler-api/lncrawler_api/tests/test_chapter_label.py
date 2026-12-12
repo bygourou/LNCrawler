@@ -11,19 +11,34 @@ from ..utils.chapter_label import (
 
 class ChapterLabelTests(SimpleTestCase):
     def test_title_with_the_number_is_kept_as_is(self):
-        for title in ("Chapter 12 - The Fool", "Ch. 12: The Fool", "12. The Fool", "Capítulo 12", "第１２章 愚者"):
+        for title in (
+            "Chapter 12 - The Fool",
+            "Ch. 12: The Fool",
+            "12. The Fool",
+            "Capítulo 12",
+            "第１２章 愚者",
+        ):
             self.assertEqual(format_chapter_label(title, 12, "en"), title)
 
     def test_title_with_its_own_number_is_kept(self):
         for title in (
-            "CH 5.5 - the fool", "Ch.5 The Fool", "5.5 - The Fool", "Capítulo 5: El Loco",
-            "Глава 5. Дурак", "第5章 愚者", "5화 바보", "chapitre 5", "7",
+            "CH 5.5 - the fool",
+            "Ch.5 The Fool",
+            "5.5 - The Fool",
+            "Capítulo 5: El Loco",
+            "Глава 5. Дурак",
+            "第5章 愚者",
+            "5화 바보",
+            "chapitre 5",
+            "7",
         ):
             self.assertEqual(format_chapter_label(title, 12, "en"), title)
 
     def test_spelled_out_cjk_number_counts(self):
         self.assertTrue(has_chapter_number("第十二章 愚者", 12))
-        self.assertEqual(format_chapter_label("第十二章 愚者", 12, "zh"), "第十二章 愚者")
+        self.assertEqual(
+            format_chapter_label("第十二章 愚者", 12, "zh"), "第十二章 愚者"
+        )
 
     def test_title_without_the_number_is_prefixed(self):
         self.assertEqual(format_chapter_label("The Fool", 12, "en"), "12. The Fool")

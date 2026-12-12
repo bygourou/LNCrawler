@@ -45,7 +45,8 @@ _CODE_NUM_RE = re.compile(
 _BARE_NUM_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*$")
 # Markers of a side arc: "Side Story 01", "Special ...", "Bonus ...", "SS 2 – CH 3", "Season 2"
 _SIDE_RE = re.compile(
-    r"\b(?:side\s*story|special|bonus|extra|omake|season)\b|\bs{1,2}n?\s*\d+\b|\bsn\b", re.I
+    r"\b(?:side\s*story|special|bonus|extra|omake|season)\b|\bs{1,2}n?\s*\d+\b|\bsn\b",
+    re.I,
 )
 _SEASON_CODE_RE = re.compile(r"\bs{1,2}n?\s*(\d+)\b", re.I)
 _ARC_NOISE_RE = re.compile(r"\b(?:chapter|chap|ch|part|pt)\b\.?", re.I)
@@ -93,12 +94,16 @@ def _series(title: str) -> Tuple[str, str, Optional[float], int]:
     nums = list(_NUM_RE.finditer(title))
     if nums:
         marker = _SIDE_RE.search(title) or (
-            None if _CHAPTER_RE.search(title) else re.search(r"\bpart\s*\d", title, re.I)
+            None
+            if _CHAPTER_RE.search(title)
+            else re.search(r"\bpart\s*\d", title, re.I)
         )
         if marker and marker.start() < nums[-1].start():
             prefix = _SITE_CODE_RE.sub("", title[: nums[-1].start()])
             prefix = _SEASON_CODE_RE.sub(r"Season \1", prefix)
-            label = re.sub(r"\s+([:,])", r"\1", re.sub(r"\s+", " ", _ARC_NOISE_RE.sub(" ", prefix)))
+            label = re.sub(
+                r"\s+([:,])", r"\1", re.sub(r"\s+", " ", _ARC_NOISE_RE.sub(" ", prefix))
+            )
             label = label.strip(" -–—:|·.,")
             arc = " ".join(re.findall(r"\w+", label.lower())) or "side"
             return arc, label, float(nums[-1].group()), 0
@@ -157,7 +162,11 @@ def _own_link_text(link) -> str:
     for child in link.children:
         if getattr(child, "name", None) == "a":
             continue
-        text = child.get_text(" ", strip=True) if getattr(child, "get_text", None) else str(child)
+        text = (
+            child.get_text(" ", strip=True)
+            if getattr(child, "get_text", None)
+            else str(child)
+        )
         if text.strip():
             parts.append(text.strip())
     return " ".join(parts)
@@ -175,7 +184,10 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         best = {}
         for c in cats:
             key = _name_key(c.get("name", ""))
-            if key not in best or (c.get("count", 0), c["id"]) > (best[key].get("count", 0), best[key]["id"]):
+            if key not in best or (c.get("count", 0), c["id"]) > (
+                best[key].get("count", 0),
+                best[key]["id"],
+            ):
                 best[key] = c
         keep = {c["id"] for c in best.values()}
         return [c for c in cats if c["id"] in keep]
@@ -185,14 +197,20 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         return [self._cat_result(c) for c in cats][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        cats = self._one_per_name(self._categories("&orderby=count&order=desc", _MAX_PAGES))
+        cats = self._one_per_name(
+            self._categories("&orderby=count&order=desc", _MAX_PAGES)
+        )
         return [self._cat_result(c) for c in cats][offset : offset + limit]
 
     def _same_name_cats(self, cat: dict) -> List[dict]:
         """All categories holding this novel (a re-created category keeps the name)."""
         key = _name_key(cat.get("name", ""))
         found = self._categories(f"&search={quote_plus(unescape(cat['name']))}", 1)
-        out = [c for c in found if _name_key(c.get("name", "")) == key and c["id"] != cat["id"]]
+        out = [
+            c
+            for c in found
+            if _name_key(c.get("name", "")) == key and c["id"] != cat["id"]
+        ]
         return [cat] + out
 
     def read_novel_info(self) -> None:
@@ -238,9 +256,15 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
                 key = (it.arc, it.num, it.part)
                 if key not in newest or _newest(it.post) > _newest(newest[key].post):
                     newest[key] = it
-        kept = [it for it in items if it.num is None or newest[(it.arc, it.num, it.part)] is it]
+        kept = [
+            it
+            for it in items
+            if it.num is None or newest[(it.arc, it.num, it.part)] is it
+        ]
         if len(kept) < len(items):
-            logger.info("%s: dropped %d repost(s)", self.novel_title, len(items) - len(kept))
+            logger.info(
+                "%s: dropped %d repost(s)", self.novel_title, len(items) - len(kept)
+            )
 
         # Main story first, then each side arc in order of first appearance.
         labels = {}
@@ -287,17 +311,26 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
 
         syn = soup.select_one("#synopsis")
         if syn:
-            paras = [p.get_text(" ", strip=True) for p in syn.find_all("p", recursive=False)]
+            paras = [
+                p.get_text(" ", strip=True) for p in syn.find_all("p", recursive=False)
+            ]
             self.novel_synopsis = "\n".join(t for t in paras if t)
 
         tags = soup.select(".series-tags a[href]")
         genre_links = [a for a in tags if "/genre/" in a["href"]]
         genres = [_own_link_text(a) for a in genre_links]
-        self.is_adult = any(a["href"].rstrip("/").rsplit("/", 1)[-1] in _ADULT_GENRES for a in genre_links)
+        self.is_adult = any(
+            a["href"].rstrip("/").rsplit("/", 1)[-1] in _ADULT_GENRES
+            for a in genre_links
+        )
         labels = []
         for a in tags:
             if "/tag/" in a["href"]:
-                labels += [part.strip() for part in _own_link_text(a).split("#") if part.strip()]
+                labels += [
+                    part.strip()
+                    for part in _own_link_text(a).split("#")
+                    if part.strip()
+                ]
         self.novel_tags = list(dict.fromkeys(t for t in genres + labels if t))
 
         hero = soup.select_one(".series-hero-body")
@@ -310,12 +343,22 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
                     self.alternative_titles = [first]
             by = hero.select_one(".series-by")
             if by:
-                name = re.sub(r"^by\s+", "", by.get_text(" ", strip=True), flags=re.I).strip()
+                name = re.sub(
+                    r"^by\s+", "", by.get_text(" ", strip=True), flags=re.I
+                ).strip()
                 if name:
                     self.novel_author = name
             date = hero.select_one(".series-date")
-            m = re.search(r"·\s*([A-Za-z]+)\s*$", date.get_text(" ", strip=True)) if date else None
-            self.status = _STATUS.get(m.group(1).lower(), NovelStatus.unknown) if m else NovelStatus.unknown
+            m = (
+                re.search(r"·\s*([A-Za-z]+)\s*$", date.get_text(" ", strip=True))
+                if date
+                else None
+            )
+            self.status = (
+                _STATUS.get(m.group(1).lower(), NovelStatus.unknown)
+                if m
+                else NovelStatus.unknown
+            )
 
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content"):

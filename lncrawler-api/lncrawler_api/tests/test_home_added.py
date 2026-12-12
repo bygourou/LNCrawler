@@ -58,7 +58,7 @@ class DownloadViewAuthTests(TestCase):
             reverse(name),
             data=json.dumps(payload),
             content_type="application/json",
-            headers={"authorization": f"Token {self.token.key}"}
+            headers={"authorization": f"Token {self.token.key}"},
         )
 
     def test_start_search_attributes_token_user(self):
@@ -91,7 +91,7 @@ class DownloadViewAuthTests(TestCase):
             reverse("start_download", args=[job.id]),
             data=json.dumps({"novel_index": 0, "source_index": 0}),
             content_type="application/json",
-            headers={"authorization": f"Token {self.token.key}"}
+            headers={"authorization": f"Token {self.token.key}"},
         )
         self.assertEqual(response.status_code, 200, response.content)
         job.refresh_from_db()
@@ -106,7 +106,7 @@ class DownloadViewAuthTests(TestCase):
             reverse("start_download", args=[job.id]),
             data=json.dumps({"novel_index": 0, "source_index": 0}),
             content_type="application/json",
-            headers={"authorization": f"Token {self.token.key}"}
+            headers={"authorization": f"Token {self.token.key}"},
         )
         self.assertEqual(response.status_code, 200, response.content)
         job.refresh_from_db()
@@ -127,7 +127,7 @@ class DownloadViewAuthTests(TestCase):
             reverse("start_search"),
             data=json.dumps({"query": "some query"}),
             content_type="application/json",
-            headers={"authorization": "Token not-a-real-token"}
+            headers={"authorization": "Token not-a-real-token"},
         )
         self.assertEqual(response.status_code, 200, response.content)
         job = Job.objects.get(id=response.json()["job_id"])
@@ -201,17 +201,27 @@ class HomeAddedSectionsTests(TestCase):
             username="u2", email="u2@example.com", password="x"
         )
 
-        self.mine = Novel.objects.create(slug="mine", novel_path="mine", added_by=self.user)
-        self.theirs = Novel.objects.create(slug="theirs", novel_path="theirs", added_by=self.other)
+        self.mine = Novel.objects.create(
+            slug="mine", novel_path="mine", added_by=self.user
+        )
+        self.theirs = Novel.objects.create(
+            slug="theirs", novel_path="theirs", added_by=self.other
+        )
         self.plain = Novel.objects.create(slug="plain", novel_path="plain")
         now = timezone.now()
         Novel.objects.filter(pk=self.mine.pk).update(created_at=now - timedelta(days=3))
         Novel.objects.filter(pk=self.theirs.pk).update(
             created_at=now - timedelta(days=2)
         )
-        Novel.objects.filter(pk=self.plain.pk).update(created_at=now - timedelta(days=1))
+        Novel.objects.filter(pk=self.plain.pk).update(
+            created_at=now - timedelta(days=1)
+        )
 
-        for novel, title in ((self.mine, "Mine"), (self.theirs, "Theirs"), (self.plain, "Plain")):
+        for novel, title in (
+            (self.mine, "Mine"),
+            (self.theirs, "Theirs"),
+            (self.plain, "Plain"),
+        ):
             make_source(novel, title=title)
 
     def test_recently_added_lists_all_novels_newest_first(self):
@@ -256,15 +266,28 @@ class HomeAddedSectionsTests(TestCase):
         self.mine.save(update_fields=["is_dmca"])
         set_adult(NovelFromSource.objects.get(novel=self.theirs))
         response = self.client.get(reverse("home_page"))
-        for section in ("top_novels", "trending_novels", "top_rated_novels", "recently_added"):
+        for section in (
+            "top_novels",
+            "trending_novels",
+            "top_rated_novels",
+            "recently_added",
+        ):
             ids = [n["id"] for n in response.data[section]]
             self.assertEqual(ids, [str(self.plain.id)], section)
 
     def test_recently_added_excludes_dmca_and_adult(self):
         self.mine.is_dmca = True
         self.mine.save(update_fields=["is_dmca"])
-        adult = Novel.objects.create(slug="adult", novel_path="adult", added_by=self.user)
-        set_adult(make_source(adult, title="Adult", external=ExternalSource.objects.create(source_name="adult-src")))
+        adult = Novel.objects.create(
+            slug="adult", novel_path="adult", added_by=self.user
+        )
+        set_adult(
+            make_source(
+                adult,
+                title="Adult",
+                external=ExternalSource.objects.create(source_name="adult-src"),
+            )
+        )
 
         # A user who hides adult content (new accounts default to 'blur').
         self.user.show_r18 = "no"

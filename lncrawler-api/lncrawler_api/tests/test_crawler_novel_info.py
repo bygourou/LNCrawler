@@ -38,7 +38,9 @@ SHORT_BLURB_MENTIONING_READ = (
 )
 
 # 39 characters of Japanese, with no boilerplate.
-JAPANESE_BLURB = "最弱の狩人が隠されたシステムで成長していく物語。最強を目指す彼の道はまだ長い。"
+JAPANESE_BLURB = (
+    "最弱の狩人が隠されたシステムで成長していく物語。最強を目指す彼の道はまだ長い。"
+)
 
 
 def make_crawler(**fields):
@@ -76,7 +78,9 @@ def make_crawler(**fields):
 
 
 def make_meta_soup(*descriptions):
-    tags = "".join(f'<meta property="og:description" content="{text}"/>' for text in descriptions)
+    tags = "".join(
+        f'<meta property="og:description" content="{text}"/>' for text in descriptions
+    )
     return BeautifulSoup(f"<head>{tags}</head>", "html.parser")
 
 
@@ -106,7 +110,9 @@ class TitleCaseTests(SimpleTestCase):
                 self.assertEqual(self.format_title(title), title)
 
     def test_lowercase_title_is_capitalised(self):
-        self.assertEqual(self.format_title("the lord of mysteries"), "The Lord Of Mysteries")
+        self.assertEqual(
+            self.format_title("the lord of mysteries"), "The Lord Of Mysteries"
+        )
 
     def test_uppercase_title_is_capitalised_and_roman_numerals_kept(self):
         self.assertEqual(self.format_title("SHADOW SLAVE"), "Shadow Slave")
@@ -140,14 +146,18 @@ class TitleCaseTests(SimpleTestCase):
     def test_single_case_title_capitalises_after_separators(self):
         self.assertEqual(self.format_title("RE:ZERO"), "Re:Zero")
         self.assertEqual(self.format_title("solo-leveling"), "Solo-Leveling")
-        self.assertEqual(self.format_title("THE LORD (BOOK ONE)"), "The Lord (Book One)")
+        self.assertEqual(
+            self.format_title("THE LORD (BOOK ONE)"), "The Lord (Book One)"
+        )
         self.assertEqual(self.format_title("MOMO/BOOK II"), "Momo/Book II")
 
     def test_author_and_volume_titles_use_the_same_rule(self):
         crawler = make_crawler(
             novel_title="SHADOW SLAVE",
             novel_author="KIM CHIWOO, THE LORD OF MYSTERIES",
-            chapters=[Chapter(id=1, title="Start", url="https://site.example/1", volume=1)],
+            chapters=[
+                Chapter(id=1, title="Start", url="https://site.example/1", volume=1)
+            ],
             volumes=[Volume(id=1, title="BOOK II")],
         )
 
@@ -160,7 +170,9 @@ class TitleCaseTests(SimpleTestCase):
 
 class SynopsisFallbackTests(SimpleTestCase):
     def fill_synopsis(self, title, *descriptions):
-        crawler = make_crawler(novel_title=title, last_soup=make_meta_soup(*descriptions))
+        crawler = make_crawler(
+            novel_title=title, last_soup=make_meta_soup(*descriptions)
+        )
         novel_info.format_novel(crawler)
         return crawler.novel_synopsis
 
@@ -168,10 +180,20 @@ class SynopsisFallbackTests(SimpleTestCase):
         self.assertEqual(self.fill_synopsis(LONG_TITLE, LONG_TITLE), "")
 
     def test_meta_contained_in_title_is_rejected(self):
-        self.assertEqual(self.fill_synopsis(LONG_TITLE, "Shadow Slave: The Hunter Who Reads Ancient"), "")
+        self.assertEqual(
+            self.fill_synopsis(
+                LONG_TITLE, "Shadow Slave: The Hunter Who Reads Ancient"
+            ),
+            "",
+        )
 
     def test_short_read_online_boilerplate_is_rejected(self):
-        self.assertEqual(self.fill_synopsis(LONG_TITLE, "Read Shadow Slave Light Novel online for free today"), "")
+        self.assertEqual(
+            self.fill_synopsis(
+                LONG_TITLE, "Read Shadow Slave Light Novel online for free today"
+            ),
+            "",
+        )
 
     def test_long_boilerplate_is_rejected(self):
         text = (
@@ -251,7 +273,12 @@ class NovelFromCrawlerTests(SimpleTestCase):
             novel_url="https://site.example/novel",
             novel_title="The Storm",
             chapters=[
-                {"id": 1, "url": "https://site.example/1", "title": "One", "body": "<p>" + "x" * 5000},
+                {
+                    "id": 1,
+                    "url": "https://site.example/1",
+                    "title": "One",
+                    "body": "<p>" + "x" * 5000,
+                },
                 {"id": 2, "url": "https://site.example/2", "title": "Two"},
             ],
         )
@@ -262,7 +289,9 @@ class NovelFromCrawlerTests(SimpleTestCase):
     def test_a_model_chapter_loses_its_body_too(self):
         crawler = make_crawler(
             novel_title="The Storm",
-            chapters=[Chapter(id=1, url="https://site.example/1", title="One", body="text")],
+            chapters=[
+                Chapter(id=1, url="https://site.example/1", title="One", body="text")
+            ],
         )
         novel = novel_info.novel_from_crawler(crawler)
         self.assertIsNone(novel.chapters[0].body)
@@ -276,7 +305,9 @@ class DuplicateHeadingTests(SimpleTestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def save(self, title, body):
-        chapter = Chapter(id=1, title=title, url="https://site.example/1", body=body, success=True)
+        chapter = Chapter(
+            id=1, title=title, url="https://site.example/1", body=body, success=True
+        )
         file_name = downloader._chapter_file(chapter, self.tmp)
         file_name.parent.mkdir(parents=True, exist_ok=True)
         downloader._save_chapter(file_name, chapter, self.tmp)
@@ -287,12 +318,19 @@ class DuplicateHeadingTests(SimpleTestCase):
         self.assertEqual(body, "<h1>Chapter 1 – Start</h1><p>Text</p>")
 
     def test_bold_title_line_with_different_punctuation_is_dropped(self):
-        body = self.save("Chapter 1 - Start", "<p><strong>Chapter 1: Start</strong></p><p>Text</p>")
+        body = self.save(
+            "Chapter 1 - Start", "<p><strong>Chapter 1: Start</strong></p><p>Text</p>"
+        )
         self.assertEqual(body, "<h1>Chapter 1 - Start</h1><p>Text</p>")
 
     def test_first_paragraph_with_more_text_is_kept(self):
-        body = self.save("Chapter 1 - Start", "<p>Chapter 1 - Start. He walked in.</p><p>Text</p>")
-        self.assertEqual(body, "<h1>Chapter 1 - Start</h1><p>Chapter 1 - Start. He walked in.</p><p>Text</p>")
+        body = self.save(
+            "Chapter 1 - Start", "<p>Chapter 1 - Start. He walked in.</p><p>Text</p>"
+        )
+        self.assertEqual(
+            body,
+            "<h1>Chapter 1 - Start</h1><p>Chapter 1 - Start. He walked in.</p><p>Text</p>",
+        )
 
     def test_title_line_with_image_is_kept(self):
         original = '<p>Chapter 1 - Start<img src="images/a.jpg"/></p><p>Text</p>'

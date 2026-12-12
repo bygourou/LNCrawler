@@ -53,11 +53,9 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
                     r"”Search \(Freewebnovel\.com\(\) on google\”\?",
                     r"“Please reading on Freewebnovel\.com \:”",
                     r"”Please reading on Freewebnovel\.com\.”\?",
-                    r"“Please reading on Freewebnovel\.com\&gt\; ”"
+                    r"“Please reading on Freewebnovel\.com\&gt\; ”",
                 ],
-                "i": [
-                    r"\[ Follow current novels on Freewebnovel\.com \]"
-                ]
+                "i": [r"\[ Follow current novels on Freewebnovel\.com \]"],
             }
         )
 
@@ -159,7 +157,7 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
     def _parse_total_pages(value) -> int:
         try:
             return max(1, int(value or 1))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return 1
 
     def _more_chapter_tags(self) -> list:
@@ -189,7 +187,9 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         return tags
 
     def select_chapter_tags(self, soup: BeautifulSoup):
-        listed = [a for chapter in soup.select("#idData") for a in chapter.select("li > a")]
+        listed = [
+            a for chapter in soup.select("#idData") for a in chapter.select("li > a")
+        ]
         seen = set()
         for tag in listed + self._more_chapter_tags():
             if tag["href"] in seen:
@@ -216,7 +216,11 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             normalized_soup = BeautifulSoup(normalized_body, "html.parser")
             if has_promo:
                 # get index out of css selector and manually remove it via decompose
-                idx = int(re.match(re.compile(".+p:nth-last-child\\((\\d)\\).+"), has_promo.text)[1])
+                idx = int(
+                    re.match(
+                        re.compile(".+p:nth-last-child\\((\\d)\\).+"), has_promo.text
+                    )[1]
+                )
                 random_self_promo = normalized_soup.find_all("p")[-idx]
                 if isinstance(random_self_promo, Tag):
                     random_self_promo.decompose()

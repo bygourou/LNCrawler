@@ -37,14 +37,22 @@ class PathSplitMigrationTests(TransactionTestCase):
         return MigrationExecutor(connection).loader.project_state(targets).apps
 
     def _models(self, apps):
-        return {name: apps.get_model("lncrawler_api", name) for name in (
-            "Novel", "NovelFromSource", "ExternalSource", "Chapter",
-        )}
+        return {
+            name: apps.get_model("lncrawler_api", name)
+            for name in (
+                "Novel",
+                "NovelFromSource",
+                "ExternalSource",
+                "Chapter",
+            )
+        }
 
     def _source(self, m, novel, folder_name, **paths):
         return m["NovelFromSource"].objects.create(
             novel=novel,
-            external_source=m["ExternalSource"].objects.create(source_name=f"site-{folder_name}-{novel.pk}"),
+            external_source=m["ExternalSource"].objects.create(
+                source_name=f"site-{folder_name}-{novel.pk}"
+            ),
             title=folder_name,
             source_url=f"http://{folder_name}/{novel.pk}",
             **paths,
@@ -55,27 +63,40 @@ class PathSplitMigrationTests(TransactionTestCase):
         # A normal novel with no novel_path yet: the parent of its source path names the folder.
         lotm = m["Novel"].objects.create(slug="lotm", novel_path=None)
         site = self._source(
-            m, lotm, "site",
+            m,
+            lotm,
+            "site",
             source_path="lotm/site",
             cover_path="lotm/site/cover.jpg",
             cover_min_path="lotm/site/cover.min.webp",
             overview_picture_path="lotm/site/overview.jpg",
             meta_file_path="lotm/site/meta.json",
         )
-        self._source(m, lotm, "other", source_path="lotm/other", overview_picture_path="lotm/other/overview.jpg")
+        self._source(
+            m,
+            lotm,
+            "other",
+            source_path="lotm/other",
+            overview_picture_path="lotm/other/overview.jpg",
+        )
 
         # A novel path already set as an absolute path with backslashes, and a source path as an absolute path.
         win = m["Novel"].objects.create(
-            slug="win-novel", novel_path=os.path.join(self.root, "win-novel").replace("/", "\\"),
+            slug="win-novel",
+            novel_path=os.path.join(self.root, "win-novel").replace("/", "\\"),
         )
         self._source(
-            m, win, "site2",
+            m,
+            win,
+            "site2",
             source_path=os.path.join(self.root, "win-novel", "site2"),
             cover_path=os.path.join(self.root, "win-novel", "site2", "cover.jpg"),
         )
         # A source path with backslashes under a plain novel path.
         bs = m["Novel"].objects.create(slug="bs-novel", novel_path="bs")
-        self._source(m, bs, "site3", source_path="bs\\site3", cover_path="bs\\site3\\cover.jpg")
+        self._source(
+            m, bs, "site3", source_path="bs\\site3", cover_path="bs\\site3\\cover.jpg"
+        )
 
         # An empty novel path and no source path: the slug names the folder.
         m["Novel"].objects.create(slug="slug-only", novel_path=None)
@@ -88,23 +109,47 @@ class PathSplitMigrationTests(TransactionTestCase):
         m = self._models(new_apps)
 
         self.assertEqual(m["Novel"].objects.get(slug="lotm").novel_path, "lotm")
-        self.assertEqual(m["Novel"].objects.get(slug="slug-only").novel_path, "slug-only")
-        self.assertEqual(m["Novel"].objects.get(slug="win-novel").novel_path, "win-novel")
+        self.assertEqual(
+            m["Novel"].objects.get(slug="slug-only").novel_path, "slug-only"
+        )
+        self.assertEqual(
+            m["Novel"].objects.get(slug="win-novel").novel_path, "win-novel"
+        )
         self.assertEqual(m["Novel"].objects.get(slug="bs-novel").novel_path, "bs")
 
-        site = m["NovelFromSource"].objects.get(novel__slug="lotm", source_folder="site")
+        site = m["NovelFromSource"].objects.get(
+            novel__slug="lotm", source_folder="site"
+        )
         self.assertEqual(site.cover_file, "cover.jpg")
         self.assertEqual(site.cover_min_file, "cover.min.webp")
         self.assertEqual(site.overview_picture_file, "overview.jpg")
-        self.assertIsNone(m["NovelFromSource"].objects.get(novel__slug="lotm", source_folder="other").cover_file)
-        self.assertEqual(m["NovelFromSource"].objects.get(novel__slug="win-novel").source_folder, "site2")
-        self.assertEqual(m["NovelFromSource"].objects.get(novel__slug="win-novel").cover_file, "cover.jpg")
-        self.assertEqual(m["NovelFromSource"].objects.get(novel__slug="bs-novel").source_folder, "site3")
-        self.assertEqual(m["NovelFromSource"].objects.get(novel__slug="bs-novel").cover_file, "cover.jpg")
+        self.assertIsNone(
+            m["NovelFromSource"]
+            .objects.get(novel__slug="lotm", source_folder="other")
+            .cover_file
+        )
+        self.assertEqual(
+            m["NovelFromSource"].objects.get(novel__slug="win-novel").source_folder,
+            "site2",
+        )
+        self.assertEqual(
+            m["NovelFromSource"].objects.get(novel__slug="win-novel").cover_file,
+            "cover.jpg",
+        )
+        self.assertEqual(
+            m["NovelFromSource"].objects.get(novel__slug="bs-novel").source_folder,
+            "site3",
+        )
+        self.assertEqual(
+            m["NovelFromSource"].objects.get(novel__slug="bs-novel").cover_file,
+            "cover.jpg",
+        )
 
         # Reversing rebuilds the full paths from the new fields.
         back = self._models(self._migrate(BEFORE))
-        site = back["NovelFromSource"].objects.get(novel__slug="lotm", source_path="lotm/site")
+        site = back["NovelFromSource"].objects.get(
+            novel__slug="lotm", source_path="lotm/site"
+        )
         self.assertEqual(site.cover_path, "lotm/site/cover.jpg")
         self.assertEqual(site.overview_picture_path, "lotm/site/overview.jpg")
 
@@ -113,7 +158,9 @@ class PathSplitMigrationTests(TransactionTestCase):
         m = self._models(old_apps)
         novel = m["Novel"].objects.create(slug="solo", novel_path="Solo Leveling")
         self._source(
-            m, novel, "lnh",
+            m,
+            novel,
+            "lnh",
             source_path="solo leveling/lightnovelheaven-com",
             cover_path="solo leveling/lightnovelheaven-com/cover.jpg",
         )
@@ -132,10 +179,19 @@ class PathSplitMigrationTests(TransactionTestCase):
     def test_adoption_sets_novel_path_to_the_sources_folder(self):
         old_apps = self._migrate(BEFORE)
         m = self._models(old_apps)
-        novel = m["Novel"].objects.create(slug="maiden", novel_path="a maiden's unwanted heroic epic")
-        self._source(m, novel, "bln", source_path="a maidens unwanted heroic epic/bestlightnovel-com",
-                     cover_path="a maidens unwanted heroic epic/bestlightnovel-com/cover.jpg")
-        self._source(m, novel, "other", source_path="a maidens unwanted heroic epic/other-site")
+        novel = m["Novel"].objects.create(
+            slug="maiden", novel_path="a maiden's unwanted heroic epic"
+        )
+        self._source(
+            m,
+            novel,
+            "bln",
+            source_path="a maidens unwanted heroic epic/bestlightnovel-com",
+            cover_path="a maidens unwanted heroic epic/bestlightnovel-com/cover.jpg",
+        )
+        self._source(
+            m, novel, "other", source_path="a maidens unwanted heroic epic/other-site"
+        )
 
         with mock.patch("os.rename") as rename:
             new_apps = self._migrate(AFTER)
@@ -145,22 +201,37 @@ class PathSplitMigrationTests(TransactionTestCase):
         novel = m["Novel"].objects.get(slug="maiden")
         self.assertEqual(novel.novel_path, "a maidens unwanted heroic epic")
         self.assertEqual(
-            sorted(m["NovelFromSource"].objects.filter(novel=novel).values_list("source_folder", flat=True)),
+            sorted(
+                m["NovelFromSource"]
+                .objects.filter(novel=novel)
+                .values_list("source_folder", flat=True)
+            ),
             ["bestlightnovel-com", "other-site"],
         )
         self.assertEqual(
-            m["NovelFromSource"].objects.get(novel=novel, source_folder="bestlightnovel-com").cover_file,
+            m["NovelFromSource"]
+            .objects.get(novel=novel, source_folder="bestlightnovel-com")
+            .cover_file,
             "cover.jpg",
         )
 
     def test_stray_source_is_deleted_and_canonical_is_repicked(self):
         old_apps = self._migrate(BEFORE)
         m = self._models(old_apps)
-        novel = m["Novel"].objects.create(slug="evil", novel_path="evil emperor's wild consort")
-        own = self._source(m, novel, "own", source_path="evil emperor's wild consort/site1",
-                           cover_path="evil emperor's wild consort/site1/cover.jpg")
+        novel = m["Novel"].objects.create(
+            slug="evil", novel_path="evil emperor's wild consort"
+        )
+        own = self._source(
+            m,
+            novel,
+            "own",
+            source_path="evil emperor's wild consort/site1",
+            cover_path="evil emperor's wild consort/site1/cover.jpg",
+        )
         stray = self._source(
-            m, novel, "stray",
+            m,
+            novel,
+            "stray",
             source_path="evil emperors wild consort/bestlightnovel-com",
             cover_path="evil emperors wild consort/bestlightnovel-com/cover.jpg",
         )

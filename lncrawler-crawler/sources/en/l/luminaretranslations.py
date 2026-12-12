@@ -135,8 +135,7 @@ class LuminaretranslationsCrawler(Crawler):
         # The full blurb is in the synopsis block; the meta description is only
         # its first line (often a quote), so it is the fallback.
         blurb = [
-            (p.get_text(" ", strip=True))
-            for p in soup.select("div.synopsis > .text p")
+            (p.get_text(" ", strip=True)) for p in soup.select("div.synopsis > .text p")
         ]
         blurb = [b for b in blurb if b]
         if blurb:
@@ -176,7 +175,9 @@ class LuminaretranslationsCrawler(Crawler):
                     volumes.append(
                         Volume(
                             id=volume_id,
-                            title=vol_name if vol_name and vol_name.lower() != "all chapters" else f"Volume {volume_id}",
+                            title=vol_name
+                            if vol_name and vol_name.lower() != "all chapters"
+                            else f"Volume {volume_id}",
                         )
                     )
                     volume_used = True

@@ -61,7 +61,9 @@ class ExiledRebelsCrawler(Crawler):
         if h1:
             self.novel_title = h1.get_text(strip=True)
         else:
-            self.novel_title = (soup.title.get_text() if soup.title else "").split("–")[0]
+            self.novel_title = (soup.title.get_text() if soup.title else "").split("–")[
+                0
+            ]
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover:

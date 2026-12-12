@@ -54,10 +54,15 @@ def _index_link(crawler, label: str) -> Optional[str]:
     "Dragon Academy Tale". Without a match the metadata is left empty.
     """
     if crawler.home_url not in _PAGES:
-        data = crawler.get_json(f"{crawler.home_url}feeds/pages/default?alt=json&max-results=500")
+        data = crawler.get_json(
+            f"{crawler.home_url}feeds/pages/default?alt=json&max-results=500"
+        )
         pages = []
         for e in data.get("feed", {}).get("entry") or []:
-            link = next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), "")
+            link = next(
+                (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
+                "",
+            )
             if "/p/" in link:
                 pages.append((link, e.get("title", {}).get("$t", "")))
         _PAGES[crawler.home_url] = pages
@@ -67,9 +72,13 @@ def _index_link(crawler, label: str) -> Optional[str]:
         if _slug(_page_tail(link)) == want:
             return link
     for link, title in pages:
-        if title and _key(_TITLE_HEAD_RE.split(title.strip(), maxsplit=1)[0]) == _key(label):
+        if title and _key(_TITLE_HEAD_RE.split(title.strip(), maxsplit=1)[0]) == _key(
+            label
+        ):
             return link
-    logger.warning("No index page with slug or title matching %r; novel metadata left empty", label)
+    logger.warning(
+        "No index page with slug or title matching %r; novel metadata left empty", label
+    )
     return None
 
 
@@ -125,7 +134,9 @@ class AmaryTranslationsCrawler(BloggerLabelTemplate):
         if genre:
             self.novel_tags = [g.strip() for g in genre.split(",") if g.strip()]
         label_text = "Translation Status:"
-        status_idx = next((i for i, x in enumerate(lines) if x.startswith(label_text)), None)
+        status_idx = next(
+            (i for i, x in enumerate(lines) if x.startswith(label_text)), None
+        )
         if status_idx is not None:
             # Value on the same line, or on the next one.
             value = lines[status_idx][len(label_text) :].strip()
@@ -134,16 +145,30 @@ class AmaryTranslationsCrawler(BloggerLabelTemplate):
                 value = lines[body]
                 body += 1
             self.status = _STATUS.get(value.lower(), NovelStatus.unknown)
-            marker = next((i for i, x in enumerate(lines) if i >= body and x.startswith("Loading chapters")), None)
+            marker = next(
+                (
+                    i
+                    for i, x in enumerate(lines)
+                    if i >= body and x.startswith("Loading chapters")
+                ),
+                None,
+            )
             # Stop at the marker, or at the line cap when there is none.
             cap = min(len(lines), body + _MAX_SYNOPSIS_LINES)
             end = marker if marker is not None else cap
             # Cut at the first support line (Patreon/Ko-fi plus a call to action), marker or not.
-            support = next((i for i in range(body, end) if _SUPPORT_RE.search(lines[i])), None)
+            support = next(
+                (i for i in range(body, end) if _SUPPORT_RE.search(lines[i])), None
+            )
             if support is not None:
                 end = support
             if marker is None:
-                logger.warning("No 'Loading chapters' marker on %s; synopsis cut at line %d (support line or %d-line cap)", link, end - body, _MAX_SYNOPSIS_LINES)
+                logger.warning(
+                    "No 'Loading chapters' marker on %s; synopsis cut at line %d (support line or %d-line cap)",
+                    link,
+                    end - body,
+                    _MAX_SYNOPSIS_LINES,
+                )
             self.novel_synopsis = "\n".join(lines[body:end])
 
     def read_novel_info(self) -> None:

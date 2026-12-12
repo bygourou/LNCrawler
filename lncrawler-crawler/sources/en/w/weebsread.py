@@ -10,6 +10,7 @@
   "<Novel> - Chapter N"; the novel prefix is removed.
 - Body: ``.prose``. The "Translation by: Weebsread" credit line is removed.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -22,13 +23,36 @@ from lncrawl.templates.blogger import BloggerLabelTemplate
 logger = logging.getLogger(__name__)
 
 _GENERIC = {
-    "novel", "novels", "chapter", "chapters", "completed", "dropped", "featured",
-    "ongoing", "web novel", "light novel",
+    "novel",
+    "novels",
+    "chapter",
+    "chapters",
+    "completed",
+    "dropped",
+    "featured",
+    "ongoing",
+    "web novel",
+    "light novel",
 }
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed,
-           "hiatus": NovelStatus.hiatus, "dropped": NovelStatus.unknown}
-_INFO_HEADERS = {"Genres:", "Tags:", "Status:", "Released:", "Language:", "Type:",
-                 "Quick Info", "Start Reading", "Synopsis", "Chapters", "Reviews"}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+    "dropped": NovelStatus.unknown,
+}
+_INFO_HEADERS = {
+    "Genres:",
+    "Tags:",
+    "Status:",
+    "Released:",
+    "Language:",
+    "Type:",
+    "Quick Info",
+    "Start Reading",
+    "Synopsis",
+    "Chapters",
+    "Reviews",
+}
 
 
 class WeebsReadCrawler(BloggerLabelTemplate):
@@ -59,8 +83,14 @@ class WeebsReadCrawler(BloggerLabelTemplate):
                 info = {
                     "title": e.get("title", {}).get("$t", "").strip(),
                     "html": e.get("content", {}).get("$t", ""),
-                    "url": next((x["href"] for x in e.get("link", [])
-                                 if x.get("rel") == "alternate"), ""),
+                    "url": next(
+                        (
+                            x["href"]
+                            for x in e.get("link", [])
+                            if x.get("rel") == "alternate"
+                        ),
+                        "",
+                    ),
                 }
                 mapping[slugs[0]] = info
             self._info_cache = mapping
@@ -103,7 +133,9 @@ class WeebsReadCrawler(BloggerLabelTemplate):
         if img and "googleusercontent.com" in img["src"]:
             self.novel_cover = re.sub(r"/s\d+/", "/s0/", img["src"], count=1)
 
-        lines = [x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
 
         def after(header: str) -> Optional[str]:
             if header in lines:
@@ -119,7 +151,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
 
         genres = []
         if "Genres:" in lines:
-            for line in lines[lines.index("Genres:") + 1:]:
+            for line in lines[lines.index("Genres:") + 1 :]:
                 if line in _INFO_HEADERS or line == "Start Reading":
                     break
                 genres.append(line)
@@ -134,5 +166,5 @@ class WeebsReadCrawler(BloggerLabelTemplate):
             end = lines.index("Chapter List")
             starts = [i for i, x in enumerate(lines[:end]) if x == "Synopsis"]
             if starts:
-                body = lines[starts[-1] + 1:end]
+                body = lines[starts[-1] + 1 : end]
                 self.novel_synopsis = "".join(f"<p>{p}</p>" for p in body)

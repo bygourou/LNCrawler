@@ -8,6 +8,7 @@ Page named after the novel, sometimes with a ``-2`` suffix, so the Page is
 matched by slug tokens. Chapter titles are "<Novel> chapter N"; the novel
 name is trimmed. Body: ``.entry-content`` of the post via the REST API.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -20,11 +21,16 @@ logger = logging.getLogger(__name__)
 _STOP_WORDS = {"the", "a", "an", "of", "in", "to", "with", "is", "im", "my", "and"}
 _LABEL = re.compile(r"^\s*(Author|Raws|Chapters|Tags)\s*[:：]", re.I)
 _STOP_BLURB = re.compile(
-    r"^\s*(?:\d+|>>|<<|next|previous)?\s*$|^.{0,120}\bchapter\s*\d+\s*$|^question\s*[:：]", re.I
+    r"^\s*(?:\d+|>>|<<|next|previous)?\s*$|^.{0,120}\bchapter\s*\d+\s*$|^question\s*[:：]",
+    re.I,
 )
 _CHAPTER_TITLE = re.compile(r"(chapter\s*\d+(?:\.\d+)?)\s*$", re.I)
-_STATUS = {"completed": NovelStatus.completed, "complete": NovelStatus.completed,
-           "ongoing": NovelStatus.ongoing, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "completed": NovelStatus.completed,
+    "complete": NovelStatus.completed,
+    "ongoing": NovelStatus.ongoing,
+    "hiatus": NovelStatus.hiatus,
+}
 # Ko-fi / Patreon begging lines and prev/next nav that some posts carry.
 _WATERMARK = re.compile(
     r"(?:support|buy|join|follow)\b.{0,40}\b(?:ko-?fi|patreon)|ko-?fi\.com|patreon\.com"
@@ -76,7 +82,9 @@ class NovelVerseTranslationsCrawler(WPCategoryTemplate):
         for page in pages if isinstance(pages, list) else []:
             slug = page.get("slug", "")
             have = set(_tokens(slug))
-            if all(t in have for t in want) and (best is None or len(slug) < len(best["slug"])):
+            if all(t in have for t in want) and (
+                best is None or len(slug) < len(best["slug"])
+            ):
                 best = page
         return best["link"] if best else None
 

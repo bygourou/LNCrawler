@@ -48,7 +48,7 @@ DETAIL_FIELDS = [
 def _as_int(value: Any) -> Optional[int]:
     try:
         return int(float(str(value)))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -127,11 +127,15 @@ def _pm_block_html(node: Any) -> str:
     if kind == "horizontalRule":
         return "<hr>"
     if kind == "blockquote":
-        return "<blockquote>" + "".join(_pm_block_html(c) for c in inner) + "</blockquote>"
+        return (
+            "<blockquote>" + "".join(_pm_block_html(c) for c in inner) + "</blockquote>"
+        )
     if kind in ("bulletList", "orderedList"):
         tag = "ul" if kind == "bulletList" else "ol"
         items = "".join(
-            "<li>" + "".join(_pm_block_html(b) for b in (item or {}).get("content") or []) + "</li>"
+            "<li>"
+            + "".join(_pm_block_html(b) for b in (item or {}).get("content") or [])
+            + "</li>"
             for item in inner
         )
         return f"<{tag}>{items}</{tag}>"
@@ -245,9 +249,7 @@ class RanobeLibCrawler(Crawler):
             if t != title
         ]
         self.status = _status(detail.get("status"))
-        self.translators = _unique(
-            t.get("name") for t in detail.get("teams") or []
-        )
+        self.translators = _unique(t.get("name") for t in detail.get("teams") or [])
 
         canonical = detail.get("slug_url") or slug
         base = f"{self.home_url}ru/book/{canonical}"
@@ -299,9 +301,12 @@ class RanobeLibCrawler(Crawler):
         if branch_id:
             params.append(("branch_id", branch_id))
 
-        data = self._api_get(
-            f"/manga/{getattr(chapter, 'api_slug', '')}/chapter", params
-        ).get("data") or {}
+        data = (
+            self._api_get(
+                f"/manga/{getattr(chapter, 'api_slug', '')}/chapter", params
+            ).get("data")
+            or {}
+        )
         content = data.get("content")
         if isinstance(content, str):
             return content

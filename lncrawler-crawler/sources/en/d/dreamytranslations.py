@@ -44,7 +44,11 @@ class DreamyTranslationsCrawler(WPCategoryTemplate):
 
         blurb: List[str] = []
         for i, line in enumerate(lines):
-            if i == 0 and line.strip().lower() == unescape(cat.get("name", "")).strip().lower():
+            if (
+                i == 0
+                and line.strip().lower()
+                == unescape(cat.get("name", "")).strip().lower()
+            ):
                 continue  # the title line
             if _META_RE.match(line):
                 break

@@ -99,31 +99,31 @@ from ...utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
-PASSED = 'passed'
-INFO_ONLY = 'info-only'
-GATE_FAILED = 'gate-failed'
-COULD_NOT_RUN = 'could-not-run'
+PASSED = "passed"
+INFO_ONLY = "info-only"
+GATE_FAILED = "gate-failed"
+COULD_NOT_RUN = "could-not-run"
 
-FALLBACK_NOTE = 'no crawled novel; fell back to search/browse'
+FALLBACK_NOTE = "no crawled novel; fell back to search/browse"
 
-SUMMARY_NAME = 'summary.txt'
+SUMMARY_NAME = "summary.txt"
 LIVE_CHECK_HOUR = 6
 DEFAULT_TIMEOUT = 600
 DEFAULT_TOP = 100
 DEFAULT_PER_FAMILY = 2
 
-_FILE_SAFE = re.compile(r'[^A-Za-z0-9._-]+')
+_FILE_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 @dataclass
 class SourceOutcome:
     source: str
     status: str
-    reason: str = ''
+    reason: str = ""
     gate_failures: list = field(default_factory=list)
     muted_by_na: bool = False
-    json_path: str = ''
-    novel_url: str = ''
+    json_path: str = ""
+    novel_url: str = ""
     fell_back: bool = False
 
 
@@ -132,14 +132,19 @@ def default_list_path() -> Path:
     try:
         from lncrawl.constants import SOURCES_DIR
 
-        return Path(SOURCES_DIR) / 'live_check.txt'
+        return Path(SOURCES_DIR) / "live_check.txt"
     except Exception:
-        return Path(settings.BASE_DIR).parent / 'lncrawler-crawler' / 'sources' / 'live_check.txt'
+        return (
+            Path(settings.BASE_DIR).parent
+            / "lncrawler-crawler"
+            / "sources"
+            / "live_check.txt"
+        )
 
 
 def default_reports_dir() -> Path:
     """`lncrawler-api/reports/live-check/` (BASE_DIR is `lncrawler-api/`)."""
-    return Path(settings.BASE_DIR) / 'reports' / 'live-check'
+    return Path(settings.BASE_DIR) / "reports" / "live-check"
 
 
 def summary_path(reports_dir, day) -> Path:
@@ -155,7 +160,7 @@ def template_family(cls):
     first), and a source built only on a generic base names no family.
     """
     for klass in cls.__mro__[1:]:
-        if klass.__dict__.get('is_template'):
+        if klass.__dict__.get("is_template"):
             return klass.__module__
     return None
 
@@ -164,12 +169,12 @@ def registry_handles(cls) -> set:
     """The normalized names a crawler answers to: its key, its name, its base hosts."""
     from ...utils.lncrawler_paths import normalize_source_name
 
-    names = [getattr(cls, 'key', ''), getattr(cls, 'source_name', '')]
-    base_urls = getattr(cls, 'base_url', []) or []
+    names = [getattr(cls, "key", ""), getattr(cls, "source_name", "")]
+    base_urls = getattr(cls, "base_url", []) or []
     if isinstance(base_urls, str):
         base_urls = [base_urls]
     for url in base_urls:
-        names.append(urlsplit(str(url)).hostname or '')
+        names.append(urlsplit(str(url)).hostname or "")
     return {normalized for name in names if (normalized := normalize_source_name(name))}
 
 
@@ -207,26 +212,26 @@ def build_live_check_list(rows, top=DEFAULT_TOP, per_family=DEFAULT_PER_FAMILY) 
     identifier; the same rows in any input order give the same list.
     """
     ranked = sorted(
-        (row for row in rows if row['enabled']),
-        key=lambda row: (-row['count'], row['identifier']),
+        (row for row in rows if row["enabled"]),
+        key=lambda row: (-row["count"], row["identifier"]),
     )
     selected, seen = [], set()
 
     def take(row):
-        if row['identifier'] not in seen:
-            seen.add(row['identifier'])
-            selected.append(row['identifier'])
+        if row["identifier"] not in seen:
+            seen.add(row["identifier"])
+            selected.append(row["identifier"])
 
     for row in ranked:
         if len(selected) >= top:
             break
         take(row)
-    for family in sorted({row['family'] for row in ranked if row['family']}):
+    for family in sorted({row["family"] for row in ranked if row["family"]}):
         added = 0
         for row in ranked:
             if added >= per_family:
                 break
-            if row['family'] == family and row['identifier'] not in seen:
+            if row["family"] == family and row["identifier"] not in seen:
                 take(row)
                 added += 1
     return selected
@@ -241,12 +246,12 @@ def source_rows(enabled_families=None) -> list:
         enabled_families = load_enabled_families()
     rows = []
     queryset = (
-        ExternalSource.objects.annotate(novel_count=Count('novels'))
+        ExternalSource.objects.annotate(novel_count=Count("novels"))
         .filter(novel_count__gte=1)
-        .values('source_name', 'key', 'novel_count')
+        .values("source_name", "key", "novel_count")
     )
     for row in queryset:
-        identifier = (row['key'] or row['source_name'] or '').strip()
+        identifier = (row["key"] or row["source_name"] or "").strip()
         if not identifier:
             continue
         if enabled_families is None:
@@ -256,20 +261,27 @@ def source_rows(enabled_families=None) -> list:
             # handles get a chance to resolve it.
             handles = [
                 handle
-                for handle in (normalize_source_name(identifier), normalize_source_name(row['source_name']))
+                for handle in (
+                    normalize_source_name(identifier),
+                    normalize_source_name(row["source_name"]),
+                )
                 if handle
             ]
             enabled = any(handle in enabled_families for handle in handles)
             family = next(
-                (enabled_families[handle] for handle in handles if handle in enabled_families),
+                (
+                    enabled_families[handle]
+                    for handle in handles
+                    if handle in enabled_families
+                ),
                 None,
             )
         rows.append(
             {
-                'identifier': identifier,
-                'count': row['novel_count'],
-                'enabled': enabled,
-                'family': family if enabled else None,
+                "identifier": identifier,
+                "count": row["novel_count"],
+                "enabled": enabled,
+                "family": family if enabled else None,
             }
         )
     return rows
@@ -305,25 +317,25 @@ def best_crawled_novel(source):
     """
     from ...models import NovelFromSource
 
-    entry = (source or '').strip().lower()
+    entry = (source or "").strip().lower()
     if not entry:
         return None
-    bare = entry[4:] if entry.startswith('www.') else entry
+    bare = entry[4:] if entry.startswith("www.") else entry
     match = Q()
-    for variant in {entry, bare, f'www.{bare}'}:
+    for variant in {entry, bare, f"www.{bare}"}:
         match |= Q(external_source__key__iexact=variant)
         match |= Q(external_source__source_name__iexact=variant)
     return (
         NovelFromSource.objects.filter(match)
-        .exclude(source_url='')
+        .exclude(source_url="")
         .annotate(
             content_count=Count(
-                'chapters', filter=Q(chapters__has_content=True), distinct=True
+                "chapters", filter=Q(chapters__has_content=True), distinct=True
             ),
-            last_read_at=Max('read_by_users__last_read_at'),
+            last_read_at=Max("read_by_users__last_read_at"),
         )
         .filter(content_count__gte=1)
-        .order_by('-content_count', F('last_read_at').desc(nulls_last=True), 'pk')
+        .order_by("-content_count", F("last_read_at").desc(nulls_last=True), "pk")
         .first()
     )
 
@@ -333,32 +345,32 @@ def crawled_novel_url(source):
     novel = best_crawled_novel(source)
     if novel is None:
         return None
-    return (novel.source_url or '').strip() or None
+    return (novel.source_url or "").strip() or None
 
 
 def read_list(path) -> list:
     """The list file: one source per line, blanks and `#` comments ignored."""
     lines = []
-    for line in Path(path).read_text(encoding='utf-8').splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         entry = line.strip()
-        if entry and not entry.startswith('#'):
+        if entry and not entry.startswith("#"):
             lines.append(entry)
     return lines
 
 
 def _one_line(text, limit=240) -> str:
-    flattened = ' '.join(str(text or '').split())
-    return flattened if len(flattened) <= limit else flattened[: limit - 1] + '…'
+    flattened = " ".join(str(text or "").split())
+    return flattened if len(flattened) <= limit else flattened[: limit - 1] + "…"
 
 
 def _stderr_reason(stderr) -> str:
-    lines = [line.strip() for line in (stderr or '').splitlines() if line.strip()]
-    return _one_line(lines[-1]) if lines else 'no output from verify'
+    lines = [line.strip() for line in (stderr or "").splitlines() if line.strip()]
+    return _one_line(lines[-1]) if lines else "no output from verify"
 
 
 def _is_gate(check) -> bool:
     """The scorecard's `gate` flag, as `verify` writes it on every check."""
-    return bool(check.get('gate'))
+    return bool(check.get("gate"))
 
 
 def _threshold_failed(check) -> bool:
@@ -367,12 +379,12 @@ def _threshold_failed(check) -> bool:
     A non-gate check that misses its threshold reports verdict `info`, so `threshold`
     is the failure signal.
     """
-    return check.get('threshold') == 'fail'
+    return check.get("threshold") == "fail"
 
 
 def _gate_failed(check) -> bool:
     return _is_gate(check) and (
-        _threshold_failed(check) or check.get('verdict') == 'fail'
+        _threshold_failed(check) or check.get("verdict") == "fail"
     )
 
 
@@ -387,10 +399,10 @@ def classify_run(source, payload) -> SourceOutcome:
     threshold (equivalently its verdict) is `fail`; an informational finding is a
     non-gate check whose threshold failed while its verdict reads `info`.
     """
-    checks = payload.get('checks', [])
+    checks = payload.get("checks", [])
     muted = any(
         _is_gate(check)
-        and (check.get('verdict') == 'n/a' or check.get('threshold') == 'n/a')
+        and (check.get("verdict") == "n/a" or check.get("threshold") == "n/a")
         for check in checks
     )
     gate_failures = [
@@ -403,7 +415,7 @@ def classify_run(source, payload) -> SourceOutcome:
     # and `payload['chapters']` is that same record's chapter count.
     if gate_failures:
         return SourceOutcome(
-            source, GATE_FAILED, '; '.join(gate_failures), gate_failures, muted
+            source, GATE_FAILED, "; ".join(gate_failures), gate_failures, muted
         )
     info_failures = [
         f"{check.get('name')} — {_one_line(check.get('detail'))}"
@@ -411,8 +423,8 @@ def classify_run(source, payload) -> SourceOutcome:
         if _info_failed(check)
     ]
     if info_failures:
-        return SourceOutcome(source, INFO_ONLY, '; '.join(info_failures), [], muted)
-    return SourceOutcome(source, PASSED, '', [], muted)
+        return SourceOutcome(source, INFO_ONLY, "; ".join(info_failures), [], muted)
+    return SourceOutcome(source, PASSED, "", [], muted)
 
 
 def default_runner(source, json_path, timeout, novel_url=None):
@@ -423,10 +435,10 @@ def default_runner(source, json_path, timeout, novel_url=None):
     `CompletedProcess`; a timeout propagates as `subprocess.TimeoutExpired` with the
     child already killed.
     """
-    argv = [sys.executable, 'manage.py', 'verify', source, '--live']
+    argv = [sys.executable, "manage.py", "verify", source, "--live"]
     if novel_url:
-        argv += ['--url', novel_url]
-    argv += ['--json', str(json_path)]
+        argv += ["--url", novel_url]
+    argv += ["--json", str(json_path)]
     return subprocess.run(
         argv,
         cwd=str(settings.BASE_DIR),
@@ -436,8 +448,9 @@ def default_runner(source, json_path, timeout, novel_url=None):
     )
 
 
-def run_source(source, json_path, timeout, runner=default_runner, novel_url=None,
-               fell_back=False) -> SourceOutcome:
+def run_source(
+    source, json_path, timeout, runner=default_runner, novel_url=None, fell_back=False
+) -> SourceOutcome:
     """Run `verify --live` for one source and classify whatever it leaves behind.
 
     `verify`'s exit code is only a sanity signal here (0/1 made a scorecard, 2 did
@@ -448,34 +461,40 @@ def run_source(source, json_path, timeout, runner=default_runner, novel_url=None
     """
 
     def finish(outcome):
-        outcome.novel_url = novel_url or ''
+        outcome.novel_url = novel_url or ""
         outcome.fell_back = fell_back
         return outcome
 
     try:
         result = runner(source, json_path, timeout, novel_url=novel_url)
     except subprocess.TimeoutExpired:
-        return finish(SourceOutcome(
-            source, COULD_NOT_RUN, f'timed out after {timeout}s (verify was killed)'
-        ))
+        return finish(
+            SourceOutcome(
+                source, COULD_NOT_RUN, f"timed out after {timeout}s (verify was killed)"
+            )
+        )
     except OSError as error:
-        return finish(SourceOutcome(
-            source, COULD_NOT_RUN, f'could not start verify: {error}'
-        ))
+        return finish(
+            SourceOutcome(source, COULD_NOT_RUN, f"could not start verify: {error}")
+        )
     if result.returncode not in (0, 1):
-        return finish(SourceOutcome(
-            source,
-            COULD_NOT_RUN,
-            f'verify exited {result.returncode}: {_stderr_reason(getattr(result, "stderr", ""))}',
-        ))
+        return finish(
+            SourceOutcome(
+                source,
+                COULD_NOT_RUN,
+                f"verify exited {result.returncode}: {_stderr_reason(getattr(result, 'stderr', ''))}",
+            )
+        )
     try:
-        payload = json.loads(Path(json_path).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return finish(SourceOutcome(
-            source,
-            COULD_NOT_RUN,
-            f'verify exited {result.returncode} but wrote no readable scorecard',
-        ))
+        payload = json.loads(Path(json_path).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return finish(
+            SourceOutcome(
+                source,
+                COULD_NOT_RUN,
+                f"verify exited {result.returncode} but wrote no readable scorecard",
+            )
+        )
     outcome = classify_run(source, payload)
     outcome.json_path = str(json_path)
     return finish(outcome)
@@ -502,44 +521,49 @@ def render_summary(day, outcomes, timeout) -> str:
     verified by `verify`'s own selection (`fell_back`) carries FALLBACK_NOTE on its
     line — appended to its reason, or, for a pass, on its own line under the names.
     """
-    by_status = {status: [o for o in outcomes if o.status == status] for status in
-                 (PASSED, INFO_ONLY, GATE_FAILED, COULD_NOT_RUN)}
+    by_status = {
+        status: [o for o in outcomes if o.status == status]
+        for status in (PASSED, INFO_ONLY, GATE_FAILED, COULD_NOT_RUN)
+    }
     muted = sum(1 for outcome in outcomes if outcome.muted_by_na)
     lines = [
-        f'Live check {day.isoformat()} — verify --live, per-source timeout {timeout}s',
-        f'ran: {len(outcomes)}  passed: {len(by_status[PASSED])}  '
-        f'info-only: {len(by_status[INFO_ONLY])}  gate-failed: {len(by_status[GATE_FAILED])}  '
-        f'could-not-run: {len(by_status[COULD_NOT_RUN])}  muted-by-n/a: {muted}',
-        '',
+        f"Live check {day.isoformat()} — verify --live, per-source timeout {timeout}s",
+        f"ran: {len(outcomes)}  passed: {len(by_status[PASSED])}  "
+        f"info-only: {len(by_status[INFO_ONLY])}  gate-failed: {len(by_status[GATE_FAILED])}  "
+        f"could-not-run: {len(by_status[COULD_NOT_RUN])}  muted-by-n/a: {muted}",
+        "",
     ]
     for status, heading in (
-        (GATE_FAILED, 'gate-failed'),
-        (COULD_NOT_RUN, 'could-not-run'),
-        (INFO_ONLY, 'info-only'),
+        (GATE_FAILED, "gate-failed"),
+        (COULD_NOT_RUN, "could-not-run"),
+        (INFO_ONLY, "info-only"),
     ):
         group = by_status[status]
-        lines.append(f'{heading} ({len(group)}):')
+        lines.append(f"{heading} ({len(group)}):")
         for outcome in group:
-            line = f'  - {outcome.source}: {outcome.reason}' if outcome.reason \
-                else f'  - {outcome.source}'
+            line = (
+                f"  - {outcome.source}: {outcome.reason}"
+                if outcome.reason
+                else f"  - {outcome.source}"
+            )
             if outcome.fell_back:
-                line += f' ({FALLBACK_NOTE})'
+                line += f" ({FALLBACK_NOTE})"
             lines.append(line)
-    lines.append(f'passed ({len(by_status[PASSED])}):')
-    lines.append('  ' + ', '.join(outcome.source for outcome in by_status[PASSED]))
+    lines.append(f"passed ({len(by_status[PASSED])}):")
+    lines.append("  " + ", ".join(outcome.source for outcome in by_status[PASSED]))
     for outcome in by_status[PASSED]:
         if outcome.fell_back:
-            lines.append(f'  - {outcome.source}: {FALLBACK_NOTE}')
-    return '\n'.join(lines) + '\n'
+            lines.append(f"  - {outcome.source}: {FALLBACK_NOTE}")
+    return "\n".join(lines) + "\n"
 
 
 def scorecard_filename(source, taken) -> str:
     """`<source>.json`, made filesystem-safe and unique within the day's folder."""
-    stem = _FILE_SAFE.sub('_', source).strip('._') or 'source'
-    name = f'{stem}.json'
+    stem = _FILE_SAFE.sub("_", source).strip("._") or "source"
+    name = f"{stem}.json"
     counter = 2
     while name in taken:
-        name = f'{stem}_{counter}.json'
+        name = f"{stem}_{counter}.json"
         counter += 1
     taken.add(name)
     return name
@@ -553,46 +577,84 @@ def _write_atomic(path, payload):
 
 
 class Command(BaseCommand):
-    help = 'The daily live check: --write-list regenerates the list monthly; otherwise run it.'
+    help = "The daily live check: --write-list regenerates the list monthly; otherwise run it."
     requires_system_checks = []
 
     def add_arguments(self, parser):
-        parser.add_argument('--write-list', action='store_true',
-                            help='write the list (top 100 + 2 per template family) and exit')
-        parser.add_argument('--dry-run', action='store_true',
-                            help='with --write-list: print the list instead of writing it')
-        parser.add_argument('--list', dest='list_path', default=None,
-                            help='the list file (default: sources/live_check.txt)')
-        parser.add_argument('--reports-dir', default=None,
-                            help='report root (default: reports/live-check/)')
-        parser.add_argument('--date', default=None, help='report date YYYY-MM-DD (default: today)')
-        parser.add_argument('--top', type=int, default=DEFAULT_TOP,
-                            help='how many sources by novel count (default 100)')
-        parser.add_argument('--per-family', type=int, default=DEFAULT_PER_FAMILY,
-                            help='extra sources per template family (default 2)')
-        parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT,
-                            help='per-source timeout in seconds (default 600)')
-        parser.add_argument('--limit', type=int, default=None,
-                            help='run only the first N sources of the list')
-        parser.add_argument('--force', action='store_true',
-                            help='overwrite a completed report for the date')
+        parser.add_argument(
+            "--write-list",
+            action="store_true",
+            help="write the list (top 100 + 2 per template family) and exit",
+        )
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="with --write-list: print the list instead of writing it",
+        )
+        parser.add_argument(
+            "--list",
+            dest="list_path",
+            default=None,
+            help="the list file (default: sources/live_check.txt)",
+        )
+        parser.add_argument(
+            "--reports-dir",
+            default=None,
+            help="report root (default: reports/live-check/)",
+        )
+        parser.add_argument(
+            "--date", default=None, help="report date YYYY-MM-DD (default: today)"
+        )
+        parser.add_argument(
+            "--top",
+            type=int,
+            default=DEFAULT_TOP,
+            help="how many sources by novel count (default 100)",
+        )
+        parser.add_argument(
+            "--per-family",
+            type=int,
+            default=DEFAULT_PER_FAMILY,
+            help="extra sources per template family (default 2)",
+        )
+        parser.add_argument(
+            "--timeout",
+            type=int,
+            default=DEFAULT_TIMEOUT,
+            help="per-source timeout in seconds (default 600)",
+        )
+        parser.add_argument(
+            "--limit",
+            type=int,
+            default=None,
+            help="run only the first N sources of the list",
+        )
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help="overwrite a completed report for the date",
+        )
 
     def handle(self, *args, **options):
-        list_path = Path(options['list_path']) if options['list_path'] else default_list_path()
-        if options['write_list']:
+        list_path = (
+            Path(options["list_path"]) if options["list_path"] else default_list_path()
+        )
+        if options["write_list"]:
             sys.exit(self._write_list(list_path, options))
         sys.exit(self._run(list_path, options))
 
     def _write_list(self, list_path, options) -> int:
         entries = build_live_check_list(
-            source_rows(), top=options['top'], per_family=options['per_family']
+            source_rows(), top=options["top"], per_family=options["per_family"]
         )
-        payload = ''.join(f'{entry}\n' for entry in entries)
-        if options['dry_run']:
-            self.stdout.write(payload, ending='')
+        payload = "".join(f"{entry}\n" for entry in entries)
+        if options["dry_run"]:
+            self.stdout.write(payload, ending="")
         else:
             _write_atomic(list_path, payload)
-            self.stdout.write(f'live_check: wrote {len(entries)} source(s) to {list_path}')
+            self.stdout.write(
+                f"live_check: wrote {len(entries)} source(s) to {list_path}"
+            )
         return 0
 
     def _run(self, list_path, options, runner=None) -> int:
@@ -600,31 +662,35 @@ class Command(BaseCommand):
         try:
             sources = read_list(list_path)
         except OSError as error:
-            self.stderr.write(f'live_check: cannot read {list_path}: {error}')
+            self.stderr.write(f"live_check: cannot read {list_path}: {error}")
             return 2
         sources = dedupe_sources(sources)
-        if options['limit'] is not None:
-            sources = sources[: options['limit']]
+        if options["limit"] is not None:
+            sources = sources[: options["limit"]]
         if not sources:
-            self.stderr.write(f'live_check: {list_path} names no source')
+            self.stderr.write(f"live_check: {list_path} names no source")
             return 2
         try:
             day = (
-                datetime.strptime(options['date'], '%Y-%m-%d').date()
-                if options['date']
+                datetime.strptime(options["date"], "%Y-%m-%d").date()
+                if options["date"]
                 else timezone.localdate()
             )
         except ValueError:
-            self.stderr.write(f"live_check: --date must be YYYY-MM-DD, not {options['date']!r}")
+            self.stderr.write(
+                f"live_check: --date must be YYYY-MM-DD, not {options['date']!r}"
+            )
             return 2
         reports_dir = (
-            Path(options['reports_dir']) if options['reports_dir'] else default_reports_dir()
+            Path(options["reports_dir"])
+            if options["reports_dir"]
+            else default_reports_dir()
         )
         report_dir = reports_dir / day.isoformat()
         summary = report_dir / SUMMARY_NAME
-        if summary.exists() and not options['force']:
+        if summary.exists() and not options["force"]:
             self.stderr.write(
-                f'live_check: {summary} already exists; refusing to clobber it (use --force)'
+                f"live_check: {summary} already exists; refusing to clobber it (use --force)"
             )
             return 2
 
@@ -635,19 +701,27 @@ class Command(BaseCommand):
             json_path = report_dir / scorecard_filename(source, taken)
             novel_url = crawled_novel_url(source)
             outcome = run_source(
-                source, json_path, options['timeout'], runner=runner,
-                novel_url=novel_url, fell_back=novel_url is None,
+                source,
+                json_path,
+                options["timeout"],
+                runner=runner,
+                novel_url=novel_url,
+                fell_back=novel_url is None,
             )
             outcomes.append(outcome)
-            detail = f': {outcome.reason}' if outcome.reason else ''
+            detail = f": {outcome.reason}" if outcome.reason else ""
             if outcome.fell_back:
-                detail += f' ({FALLBACK_NOTE})'
-            self.stdout.write(f'live_check: {source} {outcome.status}{detail}')
+                detail += f" ({FALLBACK_NOTE})"
+            self.stdout.write(f"live_check: {source} {outcome.status}{detail}")
 
-        _write_atomic(summary, render_summary(day, outcomes, options['timeout']))
+        _write_atomic(summary, render_summary(day, outcomes, options["timeout"]))
         code = exit_code(outcomes)
-        verdict = {0: 'no gate failed', 1: 'a gate check failed', 2: 'something could not run'}[code]
-        self.stdout.write('')
-        self.stdout.write(render_summary(day, outcomes, options['timeout']), ending='')
-        self.stdout.write(f'live_check: {report_dir} — {verdict}, exit {code}')
+        verdict = {
+            0: "no gate failed",
+            1: "a gate check failed",
+            2: "something could not run",
+        }[code]
+        self.stdout.write("")
+        self.stdout.write(render_summary(day, outcomes, options["timeout"]), ending="")
+        self.stdout.write(f"live_check: {report_dir} — {verdict}, exit {code}")
         return code

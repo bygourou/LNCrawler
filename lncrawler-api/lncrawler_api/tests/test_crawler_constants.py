@@ -16,7 +16,9 @@ class CrawlerConstantsTests(SimpleTestCase):
         self.assertEqual(META_FILE_NAME, crawler_meta)
 
     def test_source_lock_file_matches_crawler(self):
-        source = (CRAWLER_DIR / "lncrawl" / "core" / "downloader.py").read_text(encoding="utf-8")
+        source = (CRAWLER_DIR / "lncrawl" / "core" / "downloader.py").read_text(
+            encoding="utf-8"
+        )
         match = re.search(r'^SOURCE_LOCK_FILE = "([^"]+)"', source, re.MULTILINE)
         self.assertIsNotNone(match)
         self.assertEqual(chapter_utils.SOURCE_LOCK_FILE, match.group(1))

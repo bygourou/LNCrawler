@@ -16,11 +16,16 @@ from lncrawler_api.services.candidate_blocks import blocked_pairs
 
 
 class Command(BaseCommand):
-    help = "Embed new tags and queue clusters of possibly-duplicate tags for LLM judging."
+    help = (
+        "Embed new tags and queue clusters of possibly-duplicate tags for LLM judging."
+    )
 
     def add_arguments(self, parser):
-        parser.add_argument("--skip-embed", action="store_true",
-                            help="Do not call the embeddings API; use stored vectors only.")
+        parser.add_argument(
+            "--skip-embed",
+            action="store_true",
+            help="Do not call the embeddings API; use stored vectors only.",
+        )
 
     def handle(self, *args, **options):
         if not options["skip_embed"]:
@@ -53,8 +58,10 @@ class Command(BaseCommand):
         )
 
         created = tms.store_clusters(clusters)
-        self.stdout.write(self.style.SUCCESS(
-            f"tag candidates: {len(edges)} pair(s) "
-            f"(embed {len(embed)}, cooc {len(cooc)}, trigram {len(trgm)}), "
-            f"{len(clusters)} cluster(s), {created} new"
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"tag candidates: {len(edges)} pair(s) "
+                f"(embed {len(embed)}, cooc {len(cooc)}, trigram {len(trgm)}), "
+                f"{len(clusters)} cluster(s), {created} new"
+            )
+        )

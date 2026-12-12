@@ -56,7 +56,10 @@ class NovelRankingRefreshTests(TestCase):
 
     def _daily(self, source, day, views):
         return WeeklySourceView.objects.create(
-            source=source, day=day, granularity=WeeklySourceView.DAY, views=views,
+            source=source,
+            day=day,
+            granularity=WeeklySourceView.DAY,
+            views=views,
         )
 
     def _rate(self, novel, rating, ip):
@@ -97,7 +100,9 @@ class NovelRankingSearchTests(TestCase):
         external = ExternalSource.objects.create(source_name="rank-search-site")
 
         def make(title, total_views, week_views, ratings):
-            novel = make_novel(title=title, slug=title.lower(), novel_path=title.lower())
+            novel = make_novel(
+                title=title, slug=title.lower(), novel_path=title.lower()
+            )
             source = NovelFromSource.objects.create(
                 novel=novel,
                 external_source=external,
@@ -108,11 +113,16 @@ class NovelRankingSearchTests(TestCase):
                 total_views=total_views,
             )
             WeeklySourceView.objects.create(
-                source=source, day=today, granularity=WeeklySourceView.DAY, views=week_views,
+                source=source,
+                day=today,
+                granularity=WeeklySourceView.DAY,
+                views=week_views,
             )
             for index, rating in enumerate(ratings):
                 NovelRating.objects.create(
-                    novel=novel, rating=rating, ip_address=f"10.2.{ord(title[0])}.{index + 1}",
+                    novel=novel,
+                    rating=rating,
+                    ip_address=f"10.2.{ord(title[0])}.{index + 1}",
                 )
             return novel
 
@@ -179,7 +189,9 @@ class LastUpdatedSortTests(TestCase):
         refresh_novel_rankings()
 
     def _titles(self, **params):
-        response = self.client.get(reverse("search_novels"), {"adult": "show", **params})
+        response = self.client.get(
+            reverse("search_novels"), {"adult": "show", **params}
+        )
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in response.data["results"]]
 
@@ -203,10 +215,16 @@ class LastUpdatedSortTests(TestCase):
         )
 
     def test_projection_is_stale_until_next_refresh(self):
-        NovelFromSource.objects.filter(source_slug="old-0").update(last_chapter_update=self.now)
-        self.assertEqual(self._titles(sort_by="last_updated", sort_order="desc")[0], "Fresh")
+        NovelFromSource.objects.filter(source_slug="old-0").update(
+            last_chapter_update=self.now
+        )
+        self.assertEqual(
+            self._titles(sort_by="last_updated", sort_order="desc")[0], "Fresh"
+        )
         refresh_novel_rankings()
-        self.assertEqual(self._titles(sort_by="last_updated", sort_order="desc")[0], "Old")
+        self.assertEqual(
+            self._titles(sort_by="last_updated", sort_order="desc")[0], "Old"
+        )
 
     def test_refresh_writes_nothing_when_last_update_unchanged(self):
         self.assertEqual(refresh_novel_rankings(), 0)

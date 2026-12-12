@@ -39,7 +39,9 @@ class NormalizeTests(MergeTestCase):
     def test_strips_parentheticals_case_and_punctuation(self):
         self.assertEqual(normalize_text("Worm (Parahumans #1)"), "worm")
         self.assertEqual(normalize_text("Worm"), "worm")
-        self.assertEqual(normalize_text("Lord of the Mysteries!"), "lord of the mysteries")
+        self.assertEqual(
+            normalize_text("Lord of the Mysteries!"), "lord of the mysteries"
+        )
 
     def test_certainty_grows_with_corroborating_signals(self):
         self.assertGreater(
@@ -97,7 +99,10 @@ class FindMergeCandidatesTests(MergeTestCase):
         b = bare_novel("brand-new-name")
         for novel, title in ((a, "Old Name"), (b, "Brand New Name")):
             NovelFromSource.objects.create(
-                novel=novel, external_source=self.es, title=title, source_url="http://x/1"
+                novel=novel,
+                external_source=self.es,
+                title=title,
+                source_url="http://x/1",
             )
 
         call_command("find_merge_candidates", trigram_min=-1)
@@ -129,7 +134,9 @@ class SurvivorPickTests(MergeTestCase):
 
         thin = bare_novel("thin", "thin")
         fat = bare_novel("fat", "fat")
-        self.make_source(thin, self.es, "Thin", "http://x/1", "thin", "site", chapters=1)
+        self.make_source(
+            thin, self.es, "Thin", "http://x/1", "thin", "site", chapters=1
+        )
         self.make_source(fat, self.es, "Fat", "http://x/2", "fat", "site", chapters=5)
 
         self.assertIs(pick_merge_survivor(thin, fat), fat)
@@ -144,10 +151,15 @@ class MergeCandidateReviewViewTests(MergeTestCase):
         self.es = ExternalSource.objects.create(source_name="site")
         self.a = bare_novel("worm-para", "worm-para")
         self.b = bare_novel("worm", "worm")
-        self.make_source(self.a, self.es, "Worm (Parahumans #1)", "http://x/a", "worm-para", "site")
+        self.make_source(
+            self.a, self.es, "Worm (Parahumans #1)", "http://x/a", "worm-para", "site"
+        )
         self.make_source(self.b, self.es, "Worm", "http://x/b", "worm", "site")
         self.candidate = pair_candidate(
-            self.a, self.b, status=Candidate.STATUS_REVIEW, certainty=0.9,
+            self.a,
+            self.b,
+            status=Candidate.STATUS_REVIEW,
+            certainty=0.9,
         )
 
     def review_url(self):
@@ -180,8 +192,24 @@ class MergeCandidateReviewViewTests(MergeTestCase):
         # survive the fuller copy and drop the thinner one.
         thin = bare_novel("fp-thin", "fp-thin")
         fat = bare_novel("fp-fat", "fp-fat")
-        self.make_source(thin, self.es, "Fate Points A", "http://rr/58682", "fp-thin", "site", chapters=1)
-        self.make_source(fat, self.es, "Fate Points B", "http://rr/58682", "fp-fat", "site", chapters=5)
+        self.make_source(
+            thin,
+            self.es,
+            "Fate Points A",
+            "http://rr/58682",
+            "fp-thin",
+            "site",
+            chapters=1,
+        )
+        self.make_source(
+            fat,
+            self.es,
+            "Fate Points B",
+            "http://rr/58682",
+            "fp-fat",
+            "site",
+            chapters=5,
+        )
         c = pair_candidate(thin, fat, status=Candidate.STATUS_REVIEW, certainty=0.99)
 
         self.client.post(self.review_url(), {"candidate": str(c.pk), "action": "apply"})
@@ -224,9 +252,7 @@ class MergeCandidateReviewViewTests(MergeTestCase):
         self.assertContains(response, "90.0%")
 
     def test_changelist_exposes_the_review_button(self):
-        response = self.client.get(
-            reverse("admin:lncrawler_api_candidate_changelist")
-        )
+        response = self.client.get(reverse("admin:lncrawler_api_candidate_changelist"))
         self.assertContains(response, self.review_url())
 
 
@@ -324,7 +350,10 @@ class DiscriminantTests(MergeTestCase):
             (b, "Silent Harbor", "http://x/silent"),
         ):
             NovelFromSource.objects.create(
-                novel=novel, external_source=self.es, title=title, source_url=url,
+                novel=novel,
+                external_source=self.es,
+                title=title,
+                source_url=url,
                 novelupdates_url="https://www.novelupdates.com/series/shared/",
             )
 
@@ -355,8 +384,11 @@ class DiscriminantTests(MergeTestCase):
 
     def _add_cover(self, novel, phash, url):
         NovelFromSource.objects.create(
-            novel=novel, external_source=self.es, title=novel.slug,
-            source_url=url, cover_phash=phash,
+            novel=novel,
+            external_source=self.es,
+            title=novel.slug,
+            source_url=url,
+            cover_phash=phash,
         )
 
     def test_near_identical_covers_are_queued(self):
@@ -426,7 +458,11 @@ class DiscriminantTests(MergeTestCase):
         a = bare_novel("alpha")
         b = bare_novel("beta")
         pair_candidate(
-            a, b, certainty=0.75, status=Candidate.STATUS_PENDING, signals={"phash": 1.0},
+            a,
+            b,
+            certainty=0.75,
+            status=Candidate.STATUS_PENDING,
+            signals={"phash": 1.0},
         )
 
         call_command("find_merge_candidates", trigram_min=-1)
@@ -440,7 +476,9 @@ class DiscriminantTests(MergeTestCase):
             bare_novel("beta"),
             bare_novel("gamma"),
         ]
-        for novel, phash in zip(novels, ("78d050524c5c3cb0", "78d050524c5c3cb1", "78d050524c5c3cb3")):
+        for novel, phash in zip(
+            novels, ("78d050524c5c3cb0", "78d050524c5c3cb1", "78d050524c5c3cb3")
+        ):
             self._add_cover(novel, phash, f"http://x/{novel.slug}")
 
         with override_settings(MERGE_PLACEHOLDER_MIN_NOVELS=3):
@@ -452,8 +490,17 @@ class DiscriminantTests(MergeTestCase):
         # Novel.title differs completely; only the source titles are similar.
         a = bare_novel("kingdom")
         b = bare_novel("wang-guo")
-        self.make_source(a, self.es, "Lord of the Mysteries", "http://x/lotm-a", "kingdom", "site")
-        self.make_source(b, self.other_es, "Lord of Mysteries", "http://x/lotm-b", "wang-guo", "other")
+        self.make_source(
+            a, self.es, "Lord of the Mysteries", "http://x/lotm-a", "kingdom", "site"
+        )
+        self.make_source(
+            b,
+            self.other_es,
+            "Lord of Mysteries",
+            "http://x/lotm-b",
+            "wang-guo",
+            "other",
+        )
 
         self._review_all()
 
@@ -463,8 +510,12 @@ class DiscriminantTests(MergeTestCase):
     def test_fuzzy_match_uses_alternative_titles(self):
         a = bare_novel("lotm")
         b = bare_novel("gmzz")
-        self.make_source(a, self.es, "Lord of the Mysteries", "http://x/lotm", "lotm", "site")
-        self.make_source(b, self.other_es, "Gui Mi Zhi Zhu", "http://x/gmzz", "gmzz", "other")
+        self.make_source(
+            a, self.es, "Lord of the Mysteries", "http://x/lotm", "lotm", "site"
+        )
+        self.make_source(
+            b, self.other_es, "Gui Mi Zhi Zhu", "http://x/gmzz", "gmzz", "other"
+        )
         NovelFromSource.objects.get(novel=b).alternative_titles.add(
             AlternativeTitle.objects.create(name="Lord of Mysteries")
         )
@@ -481,6 +532,7 @@ class DiscriminantTests(MergeTestCase):
             (bare_novel("kingdom"), self.es, "Kingdom", "http://x/k"),
             (bare_novel("wang-guo"), self.other_es, "Wang Guo", "http://x/w"),
         ):
-            self.make_source(novel, es, title, url, novel.slug, es.source_name, chapters=chapters)
+            self.make_source(
+                novel, es, title, url, novel.slug, es.source_name, chapters=chapters
+            )
             NovelFromSource.objects.get(novel=novel).authors.add(author)
-

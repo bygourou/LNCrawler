@@ -17,6 +17,7 @@ landing post that carries its label, title, synopsis, author and cover.
   Locked posts are not skipped at read time: they fail at body time.
 - Body: ``article.chapter-body``; hidden filler paragraphs (``nowrap`` style) removed.
 """
+
 import re
 from typing import Dict, List, Optional, Tuple
 
@@ -25,7 +26,14 @@ from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 # Labels of the landing post's block that follow the synopsis.
-_SERIES_STOP = {"Associated Names", "Author", "Year", "Raw Source", "Novel Updates", "List Chapters"}
+_SERIES_STOP = {
+    "Associated Names",
+    "Author",
+    "Year",
+    "Raw Source",
+    "Novel Updates",
+    "List Chapters",
+}
 # Landing titles read "<Title> (by <translator>) Chapter 5 - 32 End ❤️".
 _SERIES_BY = re.compile(r"\s*\(by\s[^)]*\)")
 _SERIES_END = re.compile(r"\s+Chapter\s+[\d\s-]+End\b.*$", re.I)
@@ -47,7 +55,9 @@ def _landing_info(soup, title: str) -> Optional[Tuple[List[str], str, str]]:
     body = soup.select_one("div.post-series-body")
     if body is None:
         return None
-    lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+    lines = [
+        x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+    ]
     stop = next((i for i, x in enumerate(lines) if x in _SERIES_STOP), len(lines))
     syn = [x for x in lines[:stop] if not x.startswith(title)]
 
@@ -81,7 +91,9 @@ class ZeusTranslationsCrawler(BloggerLabelTemplate):
                 terms = [c.get("term", "") for c in e.get("category", [])]
                 code = next((t for t in terms if re.fullmatch(r"\d+", t)), None)
                 if code:
-                    titles[code], authors[code] = _series_title(e.get("title", {}).get("$t", ""))
+                    titles[code], authors[code] = _series_title(
+                        e.get("title", {}).get("$t", "")
+                    )
                     if any(t.casefold() == "completed" for t in terms):
                         completed.add(code)
             cache["series"] = titles
@@ -105,7 +117,9 @@ class ZeusTranslationsCrawler(BloggerLabelTemplate):
 
     def parse_novel_extras(self, label: str) -> None:
         """Status from the Series label; synopsis, author and cover from the landing post."""
-        self.status = NovelStatus.completed if self._is_completed(label) else NovelStatus.ongoing
+        self.status = (
+            NovelStatus.completed if self._is_completed(label) else NovelStatus.ongoing
+        )
         cands = [c for c in self.chapters if not _CHAPTER.match(c.title)]
         info = None
         for c in cands[:3]:
@@ -122,7 +136,9 @@ class ZeusTranslationsCrawler(BloggerLabelTemplate):
             self.novel_synopsis = "\n".join(syn)
         if author:
             same = author.casefold() == romanized.casefold()
-            self.novel_author = f"{romanized} ({author})" if romanized and not same else author
+            self.novel_author = (
+                f"{romanized} ({author})" if romanized and not same else author
+            )
         if cover:
             self.novel_cover = cover
 
@@ -131,7 +147,9 @@ class ZeusTranslationsCrawler(BloggerLabelTemplate):
         body = soup.select_one(self.body_selector)
         if body is None:
             if soup.select_one("div.post-series-body"):
-                raise LockedChapter(f"Series landing post, not a chapter: {chapter.url}")
+                raise LockedChapter(
+                    f"Series landing post, not a chapter: {chapter.url}"
+                )
             raise LNException(f"No chapter body at {chapter.url}")
         for node in body.select("p[style*='nowrap']"):
             node.decompose()

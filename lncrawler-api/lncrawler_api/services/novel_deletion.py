@@ -28,7 +28,7 @@ from .folder_guard import locked_move
 from .novel_naming import refresh_naming_by_id
 from .novel_operations import file_journal
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 # What ``after_source_deleted`` returns when it deleted the novel: ``trash_path`` is where prune
 # moved the novel folder (None when the folder was not moved).
@@ -55,20 +55,29 @@ def _removable_novel_folder(folder, own_source_folders, novel_pk):
         if not target.startswith(base + os.sep) or not os.path.isdir(target):
             return None
         if Novel.objects.filter(novel_path=folder).exclude(pk=novel_pk).exists():
-            logger.warning("Novel folder '%s' is still claimed by another novel: kept on disk", folder)
+            logger.warning(
+                "Novel folder '%s' is still claimed by another novel: kept on disk",
+                folder,
+            )
             return None
         with os.scandir(target) as entries:
             for entry in entries:
                 if entry.name in own_source_folders:
                     continue
                 # A source of this novel already renamed aside by this deletion: removed on commit.
-                if entry.name.startswith(lncrawler_paths.DELETING_PREFIX) and entry.is_dir(follow_symlinks=False):
+                if entry.name.startswith(
+                    lncrawler_paths.DELETING_PREFIX
+                ) and entry.is_dir(follow_symlinks=False):
                     continue
-                if entry.name == SOURCE_LOCK_FILE and entry.is_file(follow_symlinks=False):
+                if entry.name == SOURCE_LOCK_FILE and entry.is_file(
+                    follow_symlinks=False
+                ):
                     continue
                 if entry.name == CACHE_DIRNAME and entry.is_dir(follow_symlinks=False):
                     continue
-                logger.warning("Novel folder '%s' holds more than leftovers: kept on disk", folder)
+                logger.warning(
+                    "Novel folder '%s' holds more than leftovers: kept on disk", folder
+                )
                 return None
     except OSError:
         logger.exception("Could not inspect novel folder '%s': kept on disk", folder)
@@ -88,11 +97,16 @@ def delete_novel(novel, trash=None, files=None):
     trash, under ``files``; it is used only for a folder without sources, and its result (the
     trash path) is returned. Without ``trash`` the renamed folder is removed on commit.
     """
-    with (nullcontext(files) if files is not None else file_journal()) as journal, locked_move(novel):
+    with (
+        nullcontext(files) if files is not None else file_journal() as journal,
+        locked_move(novel),
+    ):
         novel.refresh_from_db(fields=["novel_path"])
         folder, novel_pk = novel.novel_path, novel.pk
         sources = list(NovelFromSource.objects.filter(novel_id=novel_pk).order_by("pk"))
-        removable = _removable_novel_folder(folder, {s.source_folder for s in sources if s.source_folder}, novel_pk)
+        removable = _removable_novel_folder(
+            folder, {s.source_folder for s in sources if s.source_folder}, novel_pk
+        )
         for source in sources:
             source.delete(files=journal)
         novel.delete()
@@ -102,7 +116,9 @@ def delete_novel(novel, trash=None, files=None):
             return trash(folder)
         quarantine = lncrawler_paths.new_quarantine_path()
         journal.move(removable, quarantine)
-        transaction.on_commit(partial(lncrawler_paths.remove_quarantined, quarantine), robust=True)
+        transaction.on_commit(
+            partial(lncrawler_paths.remove_quarantined, quarantine), robust=True
+        )
         return None
 
 
@@ -134,7 +150,9 @@ def sweep_stale_quarantine(now=None):
     try:
         with os.scandir(settings.LNCRAWL_OUTPUT_PATH) as top:
             for entry in top:
-                if entry.name.startswith(lncrawler_paths.DELETING_PREFIX) and entry.is_dir(follow_symlinks=False):
+                if entry.name.startswith(
+                    lncrawler_paths.DELETING_PREFIX
+                ) and entry.is_dir(follow_symlinks=False):
                     removed += _remove_if_stale(entry.path, cutoff)
     except OSError:
         logger.exception("Could not scan the library root for quarantined folders")

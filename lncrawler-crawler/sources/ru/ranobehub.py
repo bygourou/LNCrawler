@@ -35,7 +35,9 @@ class RanobeHubCrawler(SearchableSoupTemplate):
         a = tag.select_one('a[href^="/ranobe/"]')
         assert isinstance(a, Tag)
         title_tag = tag.select_one("h3")
-        title = title_tag.get_text(strip=True) if title_tag else a.get_text(" ", strip=True)
+        title = (
+            title_tag.get_text(strip=True) if title_tag else a.get_text(" ", strip=True)
+        )
         cover = tag.select_one(".book-cover-image")
         return SearchResult(
             title=title,

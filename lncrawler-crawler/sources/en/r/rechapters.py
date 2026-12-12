@@ -40,9 +40,7 @@ _STATUSES = {
 }
 
 _BOOK_ID_RE = re.compile(r"-([a-z0-9]{12})$", re.IGNORECASE)
-_STATUS_TEXT_RE = re.compile(
-    r"\bonline free\s*[—–-]\s*([^.]*?)\s*\.", re.IGNORECASE
-)
+_STATUS_TEXT_RE = re.compile(r"\bonline free\s*[—–-]\s*([^.]*?)\s*\.", re.IGNORECASE)
 _CREDIT_RE = re.compile(
     r"translator\s*[:：]\s*([^|]+?)(?:\s*editor\s*[:：]\s*(.+))?$", re.IGNORECASE
 )
@@ -123,7 +121,11 @@ class ReChaptersCrawler(Crawler):
                 continue
             if isinstance(data, list):
                 data = next(
-                    (x for x in data if isinstance(x, dict) and x.get("@type") == "Book"),
+                    (
+                        x
+                        for x in data
+                        if isinstance(x, dict) and x.get("@type") == "Book"
+                    ),
                     None,
                 )
             if isinstance(data, dict) and data.get("@type") == "Book":
@@ -191,7 +193,9 @@ class ReChaptersCrawler(Crawler):
         if not self.novel_cover:
             og = soup.select_one('meta[property="og:image"]')
             if isinstance(og, Tag) and og.get("content"):
-                self.novel_cover = self.absolute_url(og["content"], page_url=self.novel_url)
+                self.novel_cover = self.absolute_url(
+                    og["content"], page_url=self.novel_url
+                )
 
         publisher = ld.get("publisher")
         if isinstance(publisher, dict) and publisher.get("name"):
@@ -270,7 +274,8 @@ class ReChaptersCrawler(Crawler):
                 self.chapters.append(
                     Chapter(
                         id=chapter_id,
-                        title=(item.get("title") or "").strip() or f"Chapter {chapter_id}",
+                        title=(item.get("title") or "").strip()
+                        or f"Chapter {chapter_id}",
                         url=f"{self.home_url}book/{slug}-{nano_id}/{cid}",
                         volume=1,
                         chapterNanoId=cid,
@@ -284,7 +289,11 @@ class ReChaptersCrawler(Crawler):
         if self.chapters and not (getattr(self, "translators", None)):
             try:
                 first_block = self._fetch_blocks(self.chapters[0])
-                credit = (first_block[0].get("block", {}).get("content") if first_block else "") or ""
+                credit = (
+                    first_block[0].get("block", {}).get("content")
+                    if first_block
+                    else ""
+                ) or ""
                 match = _CREDIT_RE.search(credit.strip())
                 if match:
                     translator = match.group(1).strip()
@@ -299,8 +308,10 @@ class ReChaptersCrawler(Crawler):
     # -- content ------------------------------------------------------- #
 
     def _fetch_blocks(self, chapter: Chapter) -> List[dict]:
-        provider = f"{self._api}/account/chapter/{quote(self._book_id())}/" \
-                   f"{quote(chapter.get('chapterNanoId') or '')}/content"
+        provider = (
+            f"{self._api}/account/chapter/{quote(self._book_id())}/"
+            f"{quote(chapter.get('chapterNanoId') or '')}/content"
+        )
         blocks: List[dict] = []
         page = 1
         while True:

@@ -42,7 +42,10 @@ class SearchSnapshotTests(TestCase):
         self.assertEqual(data["status"], "success")
         self.assertTrue(data["partial"])
         expected = [
-            {**group, "sources": [{**source, "added": False} for source in group["sources"]]}
+            {
+                **group,
+                "sources": [{**source, "added": False} for source in group["sources"]],
+            }
             for group in PARTIAL_RESULTS["results"]
         ]
         self.assertEqual(data["results"], expected)
@@ -90,7 +93,10 @@ class FlagExistingSourcesTests(TestCase):
     def setUp(self):
         novel = make_novel("Solo Leveling", "solo-leveling")
         external = ExternalSource.objects.create(source_name="flag-site")
-        for slug, url in (("a", "http://a.invalid/solo"), ("b", "http://b.invalid/solo")):
+        for slug, url in (
+            ("a", "http://a.invalid/solo"),
+            ("b", "http://b.invalid/solo"),
+        ):
             NovelFromSource.objects.create(
                 novel=novel,
                 external_source=external,
@@ -151,13 +157,16 @@ class FlagExistingSourcesTests(TestCase):
             query="bulk",
             search_results={
                 "status": "success",
-                "results": [{
-                    "index": 0,
-                    "title": "Bulk",
-                    "sources": [
-                        {"index": i, "url": f"http://bulk{i}.invalid/novel"} for i in range(50)
-                    ],
-                }],
+                "results": [
+                    {
+                        "index": 0,
+                        "title": "Bulk",
+                        "sources": [
+                            {"index": i, "url": f"http://bulk{i}.invalid/novel"}
+                            for i in range(50)
+                        ],
+                    }
+                ],
                 "partial": True,
             },
         )
@@ -174,15 +183,20 @@ class FlagExistingSourcesTests(TestCase):
 
 class FormatSearchResultsTests(TestCase):
     def test_cover_is_kept_only_when_present(self):
-        app = SimpleNamespace(search_results=[
-            {
-                "title": "Solo Leveling",
-                "novels": [
-                    {"url": "http://a.invalid/solo", "cover": "http://a.invalid/cover.jpg"},
-                    {"url": "http://b.invalid/solo", "cover": None},
-                ],
-            },
-        ])
+        app = SimpleNamespace(
+            search_results=[
+                {
+                    "title": "Solo Leveling",
+                    "novels": [
+                        {
+                            "url": "http://a.invalid/solo",
+                            "cover": "http://a.invalid/cover.jpg",
+                        },
+                        {"url": "http://b.invalid/solo", "cover": None},
+                    ],
+                },
+            ]
+        )
 
         results = _format_search_results(app)
 
@@ -274,7 +288,9 @@ class FakeApp:
     def search_novel(self):
         for step in range(1, len(FAKE_SOURCES) + 1):
             self.progress = step
-            self.search_results = [{"title": "Solo Leveling", "novels": FAKE_SOURCES[:step]}]
+            self.search_results = [
+                {"title": "Solo Leveling", "novels": FAKE_SOURCES[:step]}
+            ]
             if step < len(FAKE_SOURCES):
                 # The monitor writes the partial snapshot from its own thread; the deadline
                 # only keeps a broken monitor from hanging the run.
@@ -309,7 +325,10 @@ class SearchMonitorTests(TransactionTestCase):
                 app.partial_written.set()
             return original_update(job, results)
 
-        with patch("lncrawler_api.services.downloader_service._load_app", return_value=lambda: app):
+        with patch(
+            "lncrawler_api.services.downloader_service._load_app",
+            return_value=lambda: app,
+        ):
             with patch.object(DownloaderService, "_setup_django"):
                 with patch.object(Job, "update_search_results", record):
                     DownloaderService._run_search_process(self.job.id, "solo leveling")
@@ -321,7 +340,9 @@ class SearchMonitorTests(TransactionTestCase):
         self.assertEqual(self.job.status, Job.STATUS_SEARCH_COMPLETED)
         self.assertNotIn("partial", written[-1])
         self.assertNotIn("partial", self.job.search_results)
-        self.assertEqual(len(self.job.search_results["results"][0]["sources"]), len(FAKE_SOURCES))
+        self.assertEqual(
+            len(self.job.search_results["results"][0]["sources"]), len(FAKE_SOURCES)
+        )
 
 
 class SlowSearchApp:
@@ -347,7 +368,9 @@ class SlowSearchApp:
             if self._cancelled.wait(1.0):
                 return
             self.progress = step
-            self.search_results = [{"title": "Solo Leveling", "novels": FAKE_SOURCES[:step]}]
+            self.search_results = [
+                {"title": "Solo Leveling", "novels": FAKE_SOURCES[:step]}
+            ]
 
     def cancel(self):
         self.cancel_calls += 1
@@ -374,7 +397,10 @@ class SearchCancelTests(TransactionTestCase):
             written.append(results)
             return original_update(job, results)
 
-        with patch("lncrawler_api.services.downloader_service._load_app", return_value=lambda: app):
+        with patch(
+            "lncrawler_api.services.downloader_service._load_app",
+            return_value=lambda: app,
+        ):
             with patch.object(DownloaderService, "_setup_django"):
                 with patch.object(Job, "update_search_results", record):
                     worker = threading.Thread(
@@ -387,7 +413,8 @@ class SearchCancelTests(TransactionTestCase):
                     # The monitor is what cancels the app, one poll later; wait for it rather
                     # than hoping a fixed sleep outlasted it.
                     self.assertTrue(
-                        app._cancelled.wait(30), "the monitor never cancelled the search"
+                        app._cancelled.wait(30),
+                        "the monitor never cancelled the search",
                     )
                     worker.join(timeout=30)
 

@@ -14,6 +14,7 @@
 - Volumes: one Volume per volume slug, in number order; covers from the volume cards.
 - Body: ``.chapter-content``; the Mimicard ``<aside>`` study ads are removed.
 """
+
 import logging
 import re
 from typing import Dict, List, Optional
@@ -87,14 +88,28 @@ class DraconicTlsCrawler(Crawler):
             if not slugs:
                 continue
             claimed.update(slugs)
-            groups.append({"slug": slug, "slugs": slugs, "soup": info["soup"], "covers": info["vols"]})
+            groups.append(
+                {
+                    "slug": slug,
+                    "slugs": slugs,
+                    "soup": info["soup"],
+                    "covers": info["vols"],
+                }
+            )
 
         by_base: Dict[str, List[str]] = {}
         for slug in chapters:
             if slug not in claimed:
                 by_base.setdefault(_VOLUME_SUFFIX.sub("", slug), []).append(slug)
         for base, slugs in by_base.items():
-            groups.append({"slug": base if base in slugs else slugs[0], "slugs": slugs, "soup": None, "covers": {}})
+            groups.append(
+                {
+                    "slug": base if base in slugs else slugs[0],
+                    "slugs": slugs,
+                    "soup": None,
+                    "covers": {},
+                }
+            )
 
         # Order groups by their first chapter on the home page.
         order = {slug: i for i, slug in enumerate(chapters)}
@@ -108,7 +123,14 @@ class DraconicTlsCrawler(Crawler):
 
     def _available_volumes(self, page) -> Dict[str, str]:
         """Volume slug -> cover URL ('' when none) from the page's "Available Volumes" section."""
-        heading = next((h for h in page.find_all(["h2", "h3"]) if "available volumes" in h.get_text(" ", strip=True).lower()), None)
+        heading = next(
+            (
+                h
+                for h in page.find_all(["h2", "h3"])
+                if "available volumes" in h.get_text(" ", strip=True).lower()
+            ),
+            None,
+        )
         if heading is None:
             return {}
         section = heading.find_parent() or heading
@@ -190,7 +212,11 @@ class DraconicTlsCrawler(Crawler):
         volumes: List[tuple] = []  # (number, slug)
         for slug in group["slugs"]:
             m = _VOLUME_SUFFIX.search(slug)
-            num = (int(m.group(1)) + (int(m.group(2)) / 10 if m.group(2) else 0)) if m else 1
+            num = (
+                (int(m.group(1)) + (int(m.group(2)) / 10 if m.group(2) else 0))
+                if m
+                else 1
+            )
             volumes.append((num, slug))
         volumes.sort()
         standalone = len(volumes) == 1 and not _VOLUME_SUFFIX.search(volumes[0][1])
@@ -201,7 +227,9 @@ class DraconicTlsCrawler(Crawler):
                 self.volumes.append(Volume(id=vid))
             else:
                 label = f"{num:g}"
-                self.volumes.append(Volume(id=vid, title=f"Volume {label}", cover_url=cover))
+                self.volumes.append(
+                    Volume(id=vid, title=f"Volume {label}", cover_url=cover)
+                )
             for n, label in sorted(group["chapters"][slug].items()):
                 self.chapters.append(
                     Chapter(

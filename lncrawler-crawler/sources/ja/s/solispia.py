@@ -186,7 +186,9 @@ class SolispiaCrawler(Crawler):
             if url in seen_urls:
                 return
             seen_urls.add(url)
-            title = (anchor.get("data-subtitle") or anchor.get_text(" ", strip=True)).strip()
+            title = (
+                anchor.get("data-subtitle") or anchor.get_text(" ", strip=True)
+            ).strip()
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,
@@ -199,7 +201,11 @@ class SolispiaCrawler(Crawler):
         if groups:
             for index, group in enumerate(groups, 1):
                 title_tag = group.select_one(".chapter-title")
-                title = title_tag.get_text(" ", strip=True) if isinstance(title_tag, Tag) else ""
+                title = (
+                    title_tag.get_text(" ", strip=True)
+                    if isinstance(title_tag, Tag)
+                    else ""
+                )
                 self.volumes.append(Volume(id=index, title=title or f"Volume {index}"))
                 for anchor in group.select("a.row-link[data-novel-id]"):
                     add_chapter(anchor, index)

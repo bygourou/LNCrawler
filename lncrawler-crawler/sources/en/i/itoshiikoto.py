@@ -11,6 +11,7 @@ Volume: the "Vol N" of a chapter's title, else the "Volume N" entry of a table o
 links to it, else volume 1. Author and synopsis come from the "Author:" / "Synopsis:" block of the
 novel's post. The "Table of Content(s)" links of the site's navigation are removed from bodies.
 """
+
 import logging
 import random
 import re
@@ -98,10 +99,14 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
                 return posts
             # An empty page or a repeated handle means the list ended early.
             if not batch or handle in seen:
-                raise LNException(f"Post list of {host} ends early after {len(posts)} posts")
+                raise LNException(
+                    f"Post list of {host} ends early after {len(posts)} posts"
+                )
             seen.add(handle)
             time.sleep(random.uniform(1.0, 2.5))
-        raise LNException(f"More than {_MAX_PAGES} pages of posts on {host}: not read in full")
+        raise LNException(
+            f"More than {_MAX_PAGES} pages of posts on {host}: not read in full"
+        )
 
     def _posts(self) -> List[dict]:
         if self._posts_cache is None:
@@ -169,7 +174,9 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
 
         toc = self._toc_volumes()
         for chapter in self.chapters:
-            chapter.volume = _title_volume(chapter.title) or toc.get(_slug_of(chapter.url)) or 1
+            chapter.volume = (
+                _title_volume(chapter.title) or toc.get(_slug_of(chapter.url)) or 1
+            )
         self.volumes = [Volume(id=v) for v in sorted({c.volume for c in self.chapters})]
 
         for url, html in list(self._bodies.items()):
@@ -203,7 +210,9 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
                     if lst is None:
                         continue
                     for li in lst.find_all("li", recursive=False):
-                        label = " ".join(s for s in li.find_all(string=True, recursive=False))
+                        label = " ".join(
+                            s for s in li.find_all(string=True, recursive=False)
+                        )
                         m = _VOLUME_LABEL.match(" ".join(label.split()))
                         if not m:
                             continue
@@ -218,7 +227,9 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
         contents (heading and its list of chapter links)."""
         soup = self.make_soup(html)
         for p in soup.find_all("p"):
-            if p.find("a", href=True) and _NAV_LINK.fullmatch(" ".join(p.get_text(" ").split())):
+            if p.find("a", href=True) and _NAV_LINK.fullmatch(
+                " ".join(p.get_text(" ").split())
+            ):
                 p.decompose()
         for head in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p"]):
             if not _TOC_HEADING.fullmatch(" ".join(head.get_text(" ").split())):

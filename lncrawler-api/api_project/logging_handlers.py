@@ -77,10 +77,18 @@ class GitHubIssueHandler(logging.Handler):
         # and every API-side report would be silently lost. Start (or restart
         # after fork) exactly one live drain thread per process, lazily.
         pid = os.getpid()
-        if self._drain_pid == pid and self._drain_thread is not None and self._drain_thread.is_alive():
+        if (
+            self._drain_pid == pid
+            and self._drain_thread is not None
+            and self._drain_thread.is_alive()
+        ):
             return
         with self._lock:
-            if self._drain_pid != pid or self._drain_thread is None or not self._drain_thread.is_alive():
+            if (
+                self._drain_pid != pid
+                or self._drain_thread is None
+                or not self._drain_thread.is_alive()
+            ):
                 self._drain_thread = threading.Thread(
                     target=self._drain, daemon=True, name="github-issue-drain"
                 )

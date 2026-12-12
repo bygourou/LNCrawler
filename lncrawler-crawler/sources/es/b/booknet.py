@@ -30,9 +30,9 @@ class BooknetCrawler(Crawler):
         )
         results = []
         for item in soup.select(".bn_book-row__vert-item"):
-            a = item.select_one(".bn_book-row__vert-item-image-link") or item.select_one(
-                "a[href]"
-            )
+            a = item.select_one(
+                ".bn_book-row__vert-item-image-link"
+            ) or item.select_one("a[href]")
             if not a or "/book/" not in a.get("href", ""):
                 continue
             title = item.select_one(".bn_book-row__vert-item-title")
@@ -94,9 +94,9 @@ class BooknetCrawler(Crawler):
         logger.info("Novel cover: %s", self.novel_cover)
 
         # The name link is followed by a "· autor" role label inside the same node.
-        author = soup.select_one(".bn_book__header-author-item-name a") or soup.select_one(
-            ".bn_book__header-author-item-name"
-        )
+        author = soup.select_one(
+            ".bn_book__header-author-item-name a"
+        ) or soup.select_one(".bn_book__header-author-item-name")
         if author:
             self.novel_author = author.get_text(" ", strip=True)
         logger.info("Novel author: %s", self.novel_author)

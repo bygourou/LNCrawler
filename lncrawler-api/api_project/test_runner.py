@@ -81,7 +81,13 @@ class LncrawlerTestRunner(DiscoverRunner):
         # The two file names settings.py derives from LOGS_DIR are import-time constants; move
         # them too, or a log viewer reading them during a run names the dev's real files.
         for name in ("SERVICE_LOG_FILE", "HARVEST_LOG_FILE"):
-            setattr(settings, name, os.path.join(folders["LOGS_DIR"], os.path.basename(getattr(settings, name))))
+            setattr(
+                settings,
+                name,
+                os.path.join(
+                    folders["LOGS_DIR"], os.path.basename(getattr(settings, name))
+                ),
+            )
         # settings.py creates the real logs folder at import; the handlers need theirs to exist.
         os.makedirs(folders["LOGS_DIR"], exist_ok=True)
         # Both: apply now, and leave settings.LOGGING rebased so a mid-run django.setup()

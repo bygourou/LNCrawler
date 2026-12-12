@@ -12,7 +12,9 @@ from lncrawl.models import Chapter
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
 _TAGS = re.compile(r"\s*\[[^\]]*\]")
-_PREFIX = re.compile(r"^(?:translated_)|^[A-Za-z]{2,6}\s*[–—-]\s*(?=Chapter)|^[A-Za-z]{2,6}\s+(?=Chapter\s*\d)")
+_PREFIX = re.compile(
+    r"^(?:translated_)|^[A-Za-z]{2,6}\s*[–—-]\s*(?=Chapter)|^[A-Za-z]{2,6}\s+(?=Chapter\s*\d)"
+)
 _RATING = re.compile(r"^\d(?:\.\d)?/5\b")
 _RATE_PROMPT = re.compile(r"^Rate this Story\b", re.I)
 _CODE_SUFFIX = re.compile(r"\s+(?:C\d{3}|Ch\.\s*\d+)$")
@@ -33,13 +35,24 @@ class BLReadsCrawler(FictioneerTemplate):
             return html
         # aggregator domain-announcement paragraph
         for el in body.find_all(["p", "div", "span"]):
-            if not el.find(["p", "div"]) and _WATERMARK.match(el.get_text(" ", strip=True)):
+            if not el.find(["p", "div"]) and _WATERMARK.match(
+                el.get_text(" ", strip=True)
+            ):
                 el.decompose()
         # the body repeats the chapter title as its first line; the downloader adds its own heading
-        first = body.find(lambda t: t.name in ("p", "h1", "h2", "h3") and t.get_text(strip=True))
-        a, b = _norm(first.get_text(" ", strip=True)) if first else "", _norm(chapter.title or "")
+        first = body.find(
+            lambda t: t.name in ("p", "h1", "h2", "h3") and t.get_text(strip=True)
+        )
+        a, b = (
+            _norm(first.get_text(" ", strip=True)) if first else "",
+            _norm(chapter.title or ""),
+        )
         # a separator such as "***" normalises to "": only a real text line may match
-        if first is not None and a and (a == b or (len(a) >= 12 and b.startswith(a[:20]))):
+        if (
+            first is not None
+            and a
+            and (a == b or (len(a) >= 12 and b.startswith(a[:20])))
+        ):
             first.decompose()
         return self.cleaner.extract_contents(body)
 
@@ -56,7 +69,8 @@ class BLReadsCrawler(FictioneerTemplate):
             for el in soup.select("figure, img"):
                 el.decompose()
             self.novel_synopsis = "\n".join(
-                t for t in (p.get_text(" ", strip=True) for p in soup.select("p"))
+                t
+                for t in (p.get_text(" ", strip=True) for p in soup.select("p"))
                 if t and not _RATING.match(t) and not _RATE_PROMPT.match(t)
             )
         for ch in self.chapters:

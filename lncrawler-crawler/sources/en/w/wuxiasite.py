@@ -36,23 +36,26 @@ class WuxiaSiteCrawler(MadaraTemplate):
         self.cleaner.bad_text_regex.add(_SITE_LINE)
 
     def search_novel(self, query):
-        query = query.lower().replace(' ', '+')
+        query = query.lower().replace(" ", "+")
         soup = self.get_soup(search_url % query)
 
         results = []
-        for tab in soup.select('.c-tabs-item__content'):
-            a = tab.select_one('.post-title h3 a')
-            latest = tab.select_one('.latest-chap .chapter a').text
-            votes = tab.select_one('.rating .total_votes').text
-            results.append({
-                'title': a.text.strip(),
-                'url': self.absolute_url(a['href']),
-                'info': '%s | Rating: %s' % (latest, votes),
-                'cover': self.image_url(tab.select_one('.tab-thumb img')),
-            })
+        for tab in soup.select(".c-tabs-item__content"):
+            a = tab.select_one(".post-title h3 a")
+            latest = tab.select_one(".latest-chap .chapter a").text
+            votes = tab.select_one(".rating .total_votes").text
+            results.append(
+                {
+                    "title": a.text.strip(),
+                    "url": self.absolute_url(a["href"]),
+                    "info": "%s | Rating: %s" % (latest, votes),
+                    "cover": self.image_url(tab.select_one(".tab-thumb img")),
+                }
+            )
         # end for
 
         return results
+
     # end def
 
     def browse_novels(self, offset: int = 0, limit: int = 50):

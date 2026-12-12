@@ -13,6 +13,7 @@ Two site quirks handled here:
 - the synopsis carries the free-unlock schedule line, separator lines and a
   "Content Tags:" block (tags already in the info block) before the blurb.
 """
+
 import logging
 import re
 import re

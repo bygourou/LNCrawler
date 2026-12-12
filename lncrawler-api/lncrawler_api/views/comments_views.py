@@ -14,13 +14,16 @@ from ..utils import (
     resolve_author,
     validate_message,
 )
-from ..serializers.comments_serializers import CommentSerializer, chapter_comment_context
+from ..serializers.comments_serializers import (
+    CommentSerializer,
+    chapter_comment_context,
+)
 
 # How many reply levels are loaded under a page's roots. Deeper replies are not shown.
 MAX_REPLY_DEPTH = 50
 
 
-def _load_replies(root_ids, select_related=('user',), prefetches=()):
+def _load_replies(root_ids, select_related=("user",), prefetches=()):
     """Load the replies under ``root_ids`` one level at a time.
 
     Returns ``(children, reply_ids)``: a ``parent_id -> [replies]`` map (newest
@@ -39,7 +42,7 @@ def _load_replies(root_ids, select_related=('user',), prefetches=()):
             Comment.objects.filter(parent_id__in=frontier)
             .select_related(*select_related)
             .prefetch_related(*prefetches)
-            .order_by('-created_at')
+            .order_by("-created_at")
         )
         for reply in level:
             children.setdefault(reply.parent_id, []).append(reply)
@@ -61,7 +64,7 @@ def viewer_votes(request, comment_ids):
     return dict(
         CommentVote.objects.filter(
             comment_id__in=list(comment_ids), ip_address=client_ip
-        ).values_list('comment_id', 'vote_type')
+        ).values_list("comment_id", "vote_type")
     )
 
 
@@ -74,10 +77,10 @@ def _serialize_comment(request, comment, **extra_context):
     """
     if comment.chapter_id:
         context = chapter_comment_context(request, comment.chapter)
-        profile = 'chapter'
+        profile = "chapter"
     else:
-        context = {'request': request}
-        profile = 'novel'
+        context = {"request": request}
+        profile = "novel"
     return CommentSerializer(
         comment, context={**context, **extra_context}, profile=profile
     ).data
@@ -92,7 +95,7 @@ def _flag(value):
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
-        return value.lower() in ('true', '1')
+        return value.lower() in ("true", "1")
     return False
 
 
@@ -102,12 +105,21 @@ def _validated_comment_input(data, default_spoiler=False):
     The message is stripped, then must be non-empty and at most
     ``MAX_MESSAGE_LENGTH`` characters. Raises ``ValidationError`` otherwise.
     """
-    message = validate_message(data.get('message'))
-    return message, _flag(data.get('contains_spoiler', default_spoiler))
+    message = validate_message(data.get("message"))
+    return message, _flag(data.get("contains_spoiler", default_spoiler))
 
 
-def _create_comment(novel, *, user, author_name, message, contains_spoiler,
-                    ip_address, chapter=None, parent=None):
+def _create_comment(
+    novel,
+    *,
+    user,
+    author_name,
+    message,
+    contains_spoiler,
+    ip_address,
+    chapter=None,
+    parent=None,
+):
     """Save a comment on ``chapter`` (or on ``novel`` when there is no chapter)
     and count it on ``novel``."""
     comment = Comment.objects.create(
@@ -138,25 +150,28 @@ def _threaded_comments_response(request, comments):
     are always newest first.
     """
     roots = list(
-        comments.roots().ranked().select_related(
-            'user', 'chapter__novel_from_source__external_source'
-        )
+        comments.roots()
+        .ranked()
+        .select_related("user", "chapter__novel_from_source__external_source")
     )
     children, reply_ids = _load_replies([comment.id for comment in roots])
 
-    user_votes = viewer_votes(
-        request, [comment.id for comment in roots] + reply_ids
+    user_votes = viewer_votes(request, [comment.id for comment in roots] + reply_ids)
+
+    return Response(
+        [
+            _serialize_comment(
+                request,
+                comment,
+                comment_children=children,
+                comment_user_votes=user_votes,
+            )
+            for comment in roots
+        ]
     )
 
-    return Response([
-        _serialize_comment(
-            request, comment, comment_children=children, comment_user_votes=user_votes
-        )
-        for comment in roots
-    ])
 
-
-@api_view(['GET'])
+@api_view(["GET"])
 def novel_comments(request, novel_slug):
     """
     Get comments for a specific novel and its chapters
@@ -164,7 +179,8 @@ def novel_comments(request, novel_slug):
     novel = resolve_novel_slug(novel_slug)
     return _threaded_comments_response(request, Comment.objects.for_novel(novel))
 
-@api_view(['POST'])
+
+@api_view(["POST"])
 def add_comment(request, novel_slug, source_slug=None, chapter_number=None):
     """
     Add a comment to a novel or a chapter.
@@ -172,17 +188,14 @@ def add_comment(request, novel_slug, source_slug=None, chapter_number=None):
     Otherwise, it's a novel comment. A ``parent_id`` makes it a reply, which
     must belong to the same novel.
     """
-    parent_id = request.data.get('parent_id')
-    author_name = request.data.get('author_name')
+    parent_id = request.data.get("parent_id")
+    author_name = request.data.get("author_name")
 
     try:
         user_instance, author_name = resolve_author(request, author_name)
         message, contains_spoiler = _validated_comment_input(request.data)
     except ValidationError as exc:
-        return Response(
-            {'error': exc.messages[0]},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     client_ip = get_client_ip(request)
     novel = resolve_novel_slug(novel_slug)
@@ -195,27 +208,27 @@ def add_comment(request, novel_slug, source_slug=None, chapter_number=None):
             parent_uuid = uuid.UUID(str(parent_id))
         except ValueError:
             return Response(
-                {'error': 'Invalid parent_id'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Invalid parent_id"}, status=status.HTTP_400_BAD_REQUEST
             )
         # The parent's chapter (and its source) is loaded with it so a chapter
         # reply can be serialized with the chapter labels, without extra queries.
         parent = get_object_or_404(
-            Comment.objects.select_related('chapter__novel_from_source__external_source'),
+            Comment.objects.select_related(
+                "chapter__novel_from_source__external_source"
+            ),
             id=parent_uuid,
         )
-        parent_novel_id = (
-            parent.novel_id or parent.chapter.novel_from_source.novel_id
-        )
+        parent_novel_id = parent.novel_id or parent.chapter.novel_from_source.novel_id
         # A reply to a comment of another novel is not found on this novel. On
         # the chapter route the parent must also be a comment of this chapter number.
         on_chapter_route = bool(source_slug and chapter_number)
         if parent_novel_id != novel.id or (
-            on_chapter_route and (
+            on_chapter_route
+            and (
                 parent.chapter_id is None or parent.chapter.chapter_id != chapter_number
             )
         ):
-            raise Http404('No comment matches the given query.')
+            raise Http404("No comment matches the given query.")
         chapter = parent.chapter
     elif source_slug and chapter_number:
         source = get_source_or_404(novel, source_slug)
@@ -233,11 +246,14 @@ def add_comment(request, novel_slug, source_slug=None, chapter_number=None):
     )
     # A new comment has no replies and no votes yet, so the thread maps stay empty.
     return Response(
-        _serialize_comment(request, comment_obj, comment_children={}, comment_user_votes={}),
+        _serialize_comment(
+            request, comment_obj, comment_children={}, comment_user_votes={}
+        ),
         status=status.HTTP_201_CREATED,
     )
 
-@api_view(['GET'])
+
+@api_view(["GET"])
 def chapter_comments(request, novel_slug, source_slug, chapter_number):
     """
     Get comments for a specific chapter across all sources of the novel
@@ -252,71 +268,75 @@ def chapter_comments(request, novel_slug, source_slug, chapter_number):
         request, Comment.objects.for_chapter_number(novel.id, chapter_number)
     )
 
-@api_view(['POST'])
+
+@api_view(["POST"])
 def vote_comment(request, comment_id):
     """
     Vote on a comment (upvote or downvote).
     """
     comment = get_object_or_404(Comment, id=comment_id)
-    vote_type = request.data.get('vote_type')
+    vote_type = request.data.get("vote_type")
     client_ip = get_client_ip(request)
 
-    if vote_type not in ['up', 'down']:
+    if vote_type not in ["up", "down"]:
         return Response(
-            {'error': 'Invalid vote_type. Must be "up" or "down".'},
-            status=status.HTTP_400_BAD_REQUEST
+            {"error": 'Invalid vote_type. Must be "up" or "down".'},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
     if not client_ip:
         return Response(
-            {'error': 'Could not identify the voter.'},
-            status=status.HTTP_400_BAD_REQUEST
+            {"error": "Could not identify the voter."},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
     vote, created = CommentVote.objects.update_or_create(
-        comment=comment,
-        ip_address=client_ip,
-        defaults={'vote_type': vote_type}
+        comment=comment, ip_address=client_ip, defaults={"vote_type": vote_type}
     )
 
     # Re-fetch comment to get updated vote counts
     comment.refresh_from_db()
 
-    return Response({
-        'id': str(comment.id),
-        'upvotes': comment.upvotes,
-        'downvotes': comment.downvotes,
-        'vote_score': comment.vote_score
-    }, status=status.HTTP_200_OK)
+    return Response(
+        {
+            "id": str(comment.id),
+            "upvotes": comment.upvotes,
+            "downvotes": comment.downvotes,
+            "vote_score": comment.vote_score,
+        },
+        status=status.HTTP_200_OK,
+    )
 
-@api_view(['PUT'])
+
+@api_view(["PUT"])
 def edit_comment(request, comment_id):
     """
     Edit a comment. Only the comment owner can edit it.
     """
     comment = get_object_or_404(
-        Comment.objects.select_related('chapter__novel_from_source__external_source'),
+        Comment.objects.select_related("chapter__novel_from_source__external_source"),
         id=comment_id,
     )
 
     # Check if user is authenticated and is the comment owner
     if not request.user.is_authenticated:
-        return Response({'error': 'You must be logged in to edit a comment'},
-                       status=status.HTTP_401_UNAUTHORIZED)
+        return Response(
+            {"error": "You must be logged in to edit a comment"},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
 
     if comment.user != request.user:
-        return Response({'error': 'You can only edit your own comments'},
-                       status=status.HTTP_403_FORBIDDEN)
+        return Response(
+            {"error": "You can only edit your own comments"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     try:
         message, contains_spoiler = _validated_comment_input(
             request.data, default_spoiler=comment.contains_spoiler
         )
     except ValidationError as exc:
-        return Response(
-            {'error': exc.messages[0]},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     # Update comment fields
     comment.message = message
@@ -327,6 +347,8 @@ def edit_comment(request, comment_id):
     # Return the updated comment using the appropriate serializer. The thread maps
     # are empty so the subtree is not walked; the frontend keeps its cached replies.
     return Response(
-        _serialize_comment(request, comment, comment_children={}, comment_user_votes={}),
+        _serialize_comment(
+            request, comment, comment_children={}, comment_user_votes={}
+        ),
         status=status.HTTP_200_OK,
     )

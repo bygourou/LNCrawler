@@ -37,12 +37,14 @@ def _current_user(request):
 
 def _json_errors(view):
     """Answer any unexpected exception with the JSON 500 these endpoints return."""
+
     @wraps(view)
     def wrapper(request, *args, **kwargs):
         try:
             return view(request, *args, **kwargs)
         except Exception as e:
             return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
     return wrapper
 
 
@@ -152,13 +154,15 @@ def list_jobs(request):
     if request.GET.get("job_type"):
         jobs = jobs.filter(job_type=request.GET["job_type"])
     if request.GET.get("active"):
-        jobs = jobs.filter(status__in=[
-            Job.STATUS_CREATED, Job.STATUS_SEARCHING, Job.STATUS_DOWNLOADING,
-        ])
+        jobs = jobs.filter(
+            status__in=[
+                Job.STATUS_CREATED,
+                Job.STATUS_SEARCHING,
+                Job.STATUS_DOWNLOADING,
+            ]
+        )
     jobs = jobs.order_by("-created_at")
-    return JsonResponse(
-        {"status": "success", "jobs": [job.to_dict() for job in jobs]}
-    )
+    return JsonResponse({"status": "success", "jobs": [job.to_dict() for job in jobs]})
 
 
 @require_http_methods(["GET"])
@@ -184,7 +188,7 @@ def start_direct_download(request):
         data = json.loads(request.body)
         novel_url = data.get("novel_url")
 
-        if not novel_url or not novel_url.startswith('http'):
+        if not novel_url or not novel_url.startswith("http"):
             return JsonResponse(
                 {
                     "status": "error",

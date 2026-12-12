@@ -8,6 +8,7 @@
   counted in the log. A locked chapter page has no ``.reader-body``.
 - Single volume per novel (the site does not group chapters).
 """
+
 import logging
 import re
 from typing import List
@@ -21,11 +22,16 @@ logger = logging.getLogger(__name__)
 
 SITE = "https://nineheavens.org"
 _MAX_PAGES = 60
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 _STATUS_CHIPS = {"ongoing", "completed", "hiatus"}
 # Header/footer lines the site's translators paste into every chapter body.
 _WATERMARK_RE = re.compile(
-    r"^(=+|Translated by .*|Updated by .*|Read (more |it )?(only )?(at|on) nineheavens\.org\.?)$", re.I
+    r"^(=+|Translated by .*|Updated by .*|Read (more |it )?(only )?(at|on) nineheavens\.org\.?)$",
+    re.I,
 )
 
 
@@ -44,7 +50,10 @@ class NineHeavensCrawler(Crawler):
                 continue
             parts = [
                 el.get_text(strip=True)
-                for el in (card.select_one(".origin-chip"), card.select_one(".novel-card-genres"))
+                for el in (
+                    card.select_one(".origin-chip"),
+                    card.select_one(".novel-card-genres"),
+                )
                 if el is not None and el.get_text(strip=True)
             ]
             out.append(
@@ -79,7 +88,10 @@ class NineHeavensCrawler(Crawler):
         soup = self.get_soup(base)
 
         self.novel_title = soup.select_one("h1").get_text(strip=True)
-        kv = {dt.get_text(strip=True): dt.find_next_sibling("dd") for dt in soup.select(".key-values dt")}
+        kv = {
+            dt.get_text(strip=True): dt.find_next_sibling("dd")
+            for dt in soup.select(".key-values dt")
+        }
 
         def text(key: str) -> str:
             dd = kv.get(key)
@@ -96,7 +108,9 @@ class NineHeavensCrawler(Crawler):
         self.translators = names("Translator")
         self.editors = names("Editor")
         self.novel_edition = text("Type").split(",")[0].strip().title()
-        self.alternative_titles = [t for t in [text("Original title"), text("Also known as")] if t]
+        self.alternative_titles = [
+            t for t in [text("Original title"), text("Also known as")] if t
+        ]
         self.status = _STATUS.get(text("Translation").lower(), NovelStatus.unknown)
 
         cover = soup.select_one("img.cover-image")
@@ -105,10 +119,14 @@ class NineHeavensCrawler(Crawler):
         prose = soup.select_one(".prose")
         if prose is not None:
             paras = [p.get_text(" ", strip=True) for p in prose.find_all("p")]
-            self.novel_synopsis = "\n".join(p for p in paras if p) or prose.get_text(" ", strip=True)
+            self.novel_synopsis = "\n".join(p for p in paras if p) or prose.get_text(
+                " ", strip=True
+            )
 
         chips = [c.get_text(strip=True) for c in soup.select(".chip")]
-        self.novel_tags = list(dict.fromkeys(c for c in chips if c and c.lower() not in _STATUS_CHIPS))
+        self.novel_tags = list(
+            dict.fromkeys(c for c in chips if c and c.lower() not in _STATUS_CHIPS)
+        )
 
         rows, locked, seen = [], 0, set()
         for page in range(1, _MAX_PAGES + 1):
@@ -129,7 +147,9 @@ class NineHeavensCrawler(Crawler):
         # The list is newest first; reading order is the reverse.
         self.volumes = [Volume(id=1)]
         for url, title in reversed(rows):
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1)
+            )
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
 

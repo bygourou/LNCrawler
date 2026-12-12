@@ -32,7 +32,9 @@ class VoidBlueCrawler(FictioneerTemplate):
         summary = getattr(self, "summary_html", None) or ""
         text = BeautifulSoup(summary, "lxml").get_text("\n", strip=True)
         if self.novel_author and not _AUTHOR_LINE.search(text):
-            self.translators = [t.strip() for t in self.novel_author.split(",") if t.strip()]
+            self.translators = [
+                t.strip() for t in self.novel_author.split(",") if t.strip()
+            ]
             self.novel_author = ""
 
         for chapter in self.chapters:

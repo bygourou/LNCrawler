@@ -7,13 +7,14 @@ class ChatMessage(models.Model):
     """
     A message in the single global chat feed.
     """
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='chat_messages',
+        related_name="chat_messages",
     )
     author_name = models.CharField(max_length=100)
     message = models.TextField()
@@ -22,12 +23,14 @@ class ChatMessage(models.Model):
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     edited = models.BooleanField(default=False)
 
-    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
+    parent = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies"
+    )
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=['-created_at'], name='chatmessage_created_at_idx'),
+            models.Index(fields=["-created_at"], name="chatmessage_created_at_idx"),
         ]
 
     def __str__(self):

@@ -10,6 +10,7 @@ this content") or carry the lock emoji in the title are skipped and counted as l
 The translator and editor credit lines ("Translated by X", "Edited by Y") are
 removed from the body and recorded as the novel's translators and editors.
 """
+
 import re
 from html import unescape
 from typing import List
@@ -20,7 +21,8 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 #: a category that is not a novel: fan works, originals, recipes, notices, opinion
 _NON_NOVEL_RE = re.compile(
-    r"fanfic|recipe|announce|uncategorized|opinion|^(?:novel|translations|original(?: works?)?)$", re.I
+    r"fanfic|recipe|announce|uncategorized|opinion|^(?:novel|translations|original(?: works?)?)$",
+    re.I,
 )
 #: "Translated by X", "Edited by Y", "Proofread by Z" at the start of a paragraph
 _CREDIT_RE = re.compile(
@@ -45,7 +47,20 @@ _PROMO_PATTERNS = [
 #: previous/index/next navigation between chapters, as a link or a plain line
 _NAV_LINK_RE = re.compile(r"^\s*<?\s*(?:previous|index|next|toc)\s*>?\s*$", re.I)
 #: element tags that can hold a credit line
-_TEXT_TAGS = ["p", "div", "span", "h1", "h2", "h3", "h4", "strong", "em", "b", "i", "font"]
+_TEXT_TAGS = [
+    "p",
+    "div",
+    "span",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "strong",
+    "em",
+    "b",
+    "i",
+    "font",
+]
 
 
 class KitchenNovelCrawler(WPCategoryTemplate):
@@ -56,7 +71,8 @@ class KitchenNovelCrawler(WPCategoryTemplate):
     locked_title_re = re.compile(r"\U0001F512")
     #: the membership wall in a body: its plugin class, or its text (the wording varies per novel)
     locked_body_re = re.compile(
-        r"pmpro_content_message|You must be a (?:[\w ]+ )?member to access this content", re.I
+        r"pmpro_content_message|You must be a (?:[\w ]+ )?member to access this content",
+        re.I,
     )
 
     def initialize(self) -> None:
@@ -70,7 +86,10 @@ class KitchenNovelCrawler(WPCategoryTemplate):
         cats = super()._categories(query, pages)
 
         def is_non_novel(c: dict) -> bool:
-            return any(_NON_NOVEL_RE.search(unescape(str(c.get(k) or ""))) for k in ("slug", "name"))
+            return any(
+                _NON_NOVEL_RE.search(unescape(str(c.get(k) or "")))
+                for k in ("slug", "name")
+            )
 
         # a novel is a top-level category; sub-categories are side collections
         # (fan works, the translator's opinion column) and are not listed
@@ -91,8 +110,12 @@ class KitchenNovelCrawler(WPCategoryTemplate):
             slug = chapter.url.rstrip("/").split("/")[-1]
             data = self.get_json(f"{self.api}posts?_fields=content&slug={slug}")
         try:
-            html = data["content"]["rendered"] if isinstance(data, dict) else data[0]["content"]["rendered"]
-        except (KeyError, IndexError, TypeError):
+            html = (
+                data["content"]["rendered"]
+                if isinstance(data, dict)
+                else data[0]["content"]["rendered"]
+            )
+        except KeyError, IndexError, TypeError:
             raise LNException(f"No chapter body at {chapter.url}")
         if self.locked_body_re and self.locked_body_re.search(html[:3000]):
             raise LockedChapter(f"Locked chapter: {chapter.url}")
@@ -107,8 +130,12 @@ class KitchenNovelCrawler(WPCategoryTemplate):
             if not m:
                 continue
             role, names = m.group(1).lower(), m.group(2)
-            target = self.editors if role.startswith(("edit", "proof")) else self.translators
-            for name in re.split(r"\s*(?:&|,| and )\s*", re.split(r"\s+from\s+", names)[0].strip(" .")):
+            target = (
+                self.editors if role.startswith(("edit", "proof")) else self.translators
+            )
+            for name in re.split(
+                r"\s*(?:&|,| and )\s*", re.split(r"\s+from\s+", names)[0].strip(" .")
+            ):
                 name = name.strip()
                 if name and len(name) <= 80 and name not in target:
                     target.append(name)

@@ -20,7 +20,10 @@ class EditionBackfillTests(TestCase):
 
     def _row(self, title, url):
         return NovelFromSource.objects.create(
-            novel=self.novel, external_source=self.external, title=title, source_url=url,
+            novel=self.novel,
+            external_source=self.external,
+            title=title,
+            source_url=url,
         )
 
     def test_single_marker_titles_get_their_label(self):

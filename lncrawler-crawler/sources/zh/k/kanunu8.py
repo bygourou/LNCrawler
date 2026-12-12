@@ -39,6 +39,7 @@ def _normalize(text: str) -> str:
     text = (text or "").strip().lower()
     return _to_simplified(text)
 
+
 CATEGORY_PATHS = [
     "/files/chinese/",
     "/files/world/",
@@ -234,9 +235,7 @@ class Kanunu8Crawler(Crawler):
         m = re.search(r"作者[:：]\s*(.+?)\s*[^\s:：]{0,10}简介[:：]", text)
         self.novel_author = m.group(1).strip() if m else "Unknown"
 
-        m = re.search(
-            r"简介[:：]\s*(.+?)\s*(?:→|正文\s|查看图书全部分类)", text
-        )
+        m = re.search(r"简介[:：]\s*(.+?)\s*(?:→|正文\s|查看图书全部分类)", text)
         self.novel_synopsis = m.group(1).strip() if m else ""
 
         self.status = NovelStatus.unknown

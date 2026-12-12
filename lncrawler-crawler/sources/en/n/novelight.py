@@ -152,9 +152,7 @@ class NoveLightCrawler(Crawler):
             info = item.select_one(".info")
             value = info.get_text(" ", strip=True).lower() if info else ""
             if label == "genres":
-                self.genres = [
-                    a.get_text(strip=True) for a in item.select(".info a")
-                ]
+                self.genres = [a.get_text(strip=True) for a in item.select(".info a")]
             elif label == "alternative":
                 self.alternative_titles = [
                     d.get_text(strip=True)
@@ -247,6 +245,8 @@ class NoveLightCrawler(Crawler):
         return str(contents)
 
     def _migrate_v2(self, body, chapter):
-        body = body_migrations.sub_text(body, WATERMARK_RE, _strip_watermark, drop_empty=False)
+        body = body_migrations.sub_text(
+            body, WATERMARK_RE, _strip_watermark, drop_empty=False
+        )
         body = body_migrations.sub_text(body, STOLEN_RE, "", drop_empty=False)
         return re.sub(r"<div>\s*</div>", "", body)

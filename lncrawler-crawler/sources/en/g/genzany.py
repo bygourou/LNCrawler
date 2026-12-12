@@ -39,7 +39,9 @@ _CHAPTER_LIKE = re.compile(
     re.I,
 )
 _INDEX_LIKE = re.compile(r"\b(?:Summary|Index|Table of Contents|Chapter List)\b", re.I)
-_NUMBERED = re.compile(r"\bChapters?\s+(?!List\b|Summary\b|and\b|&)(?:\d+|[A-Z][a-z]+)\b")
+_NUMBERED = re.compile(
+    r"\bChapters?\s+(?!List\b|Summary\b|and\b|&)(?:\d+|[A-Z][a-z]+)\b"
+)
 _SPLIT = re.compile(
     r"\s*[–—:|]?\s*\b(?:Chapter\s*\d|Chapters?|Ch\.|Prologue|Epilogue|Volume|Vol\.|Part\s+\d+|Extra\s+\d+|Interlude"
     r"|Afterword|Preface|Side Story|Summary|Table of Contents|V\d+-S\d+-C\d+)\b.*$",
@@ -57,8 +59,13 @@ _SYNOPSIS = re.compile(
     r"|Glossary|Previous)\b|\s+Chapters?\s*[:：]?\s*(?:\d|Chapter\b)|\s+Status\s*[:：]|\s*$)",
     re.I,
 )
-_STATUS = re.compile(r"Status\s*[:：]\s*(.{1,60}?)(?=\s+(?:Summary|Author|Blurb|Genre)\b|\s*$)", re.I)
-_NOTE = re.compile(r"^\s*(?:[^\n]{0,80}\s)?(?:Author|Status|Summary)\s*[:：]|ko-?fi|patreon|early access|support this translation|brought to you by|^\s*(?:Previous Chapter|Next Chapter|Prev\s*\|\s*TOC\s*\|\s*Next|Chapter\s*\d+\s*\|\s*Table of Contents)|^\s*Next\s*$", re.I)
+_STATUS = re.compile(
+    r"Status\s*[:：]\s*(.{1,60}?)(?=\s+(?:Summary|Author|Blurb|Genre)\b|\s*$)", re.I
+)
+_NOTE = re.compile(
+    r"^\s*(?:[^\n]{0,80}\s)?(?:Author|Status|Summary)\s*[:：]|ko-?fi|patreon|early access|support this translation|brought to you by|^\s*(?:Previous Chapter|Next Chapter|Prev\s*\|\s*TOC\s*\|\s*Next|Chapter\s*\d+\s*\|\s*Table of Contents)|^\s*Next\s*$",
+    re.I,
+)
 _CJK = re.compile(r"[⺀-鿿＀-￯　-〿]+")
 
 
@@ -117,13 +124,19 @@ class GenzanyCrawler(WPCategoryTemplate):
     def _build_catalog(self) -> List[dict]:
         found = {}
         for cat in self._categories("", 5):
-            if _NON_NOVEL.search(f"{cat.get('name') or ''} {cat.get('description') or ''}"):
-                logger.info("Category %s is an announcement page: not a novel", cat.get("slug"))
+            if _NON_NOVEL.search(
+                f"{cat.get('name') or ''} {cat.get('description') or ''}"
+            ):
+                logger.info(
+                    "Category %s is an announcement page: not a novel", cat.get("slug")
+                )
                 continue
             posts = self._titled_posts(cat["id"])
             chapters = [t for _, t in posts if _is_chapter(t)]
             if not chapters and not self._is_story(posts):
-                logger.info("Category %s has no story text: not a novel", cat.get("slug"))
+                logger.info(
+                    "Category %s has no story text: not a novel", cat.get("slug")
+                )
                 continue
             name = self._title_for(cat, posts, chapters)
             key = re.sub(r"\W+", "", name.lower())
@@ -141,7 +154,9 @@ class GenzanyCrawler(WPCategoryTemplate):
         return sorted(found.values(), key=lambda r: (-r["chapters"], r["name"]))
 
     def _result(self, rec: dict) -> SearchResult:
-        return SearchResult(title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters")
+        return SearchResult(
+            title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters"
+        )
 
     def search_novel(self, query: str) -> List[SearchResult]:
         terms = [t for t in query.lower().split() if t]
@@ -180,18 +195,29 @@ class GenzanyCrawler(WPCategoryTemplate):
         return out
 
     def _post_text(self, post_id: int) -> Tuple[dict, str]:
-        data = self.get_json(f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media")
+        data = self.get_json(
+            f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media"
+        )
         if not isinstance(data, dict):
             return {}, ""
         html = (data.get("content") or {}).get("rendered", "")
         if not html:
             return data, ""
-        return data, " ".join(self.make_soup(html).body.get_text(" ", strip=True).split())
+        return data, " ".join(
+            self.make_soup(html).body.get_text(" ", strip=True).split()
+        )
 
-    def _title_for(self, cat: dict, posts: List[Tuple[int, str]], chapters: List[str]) -> str:
+    def _title_for(
+        self, cat: dict, posts: List[Tuple[int, str]], chapters: List[str]
+    ) -> str:
         # A non-chapter post titled with the novel name (e.g. "Dawn and Dusk").
         for _, title in posts[:3]:
-            if not _is_chapter(title) and not _is_index(title) and _has_latin(title) and not _CODE.fullmatch(title):
+            if (
+                not _is_chapter(title)
+                and not _is_index(title)
+                and _has_latin(title)
+                and not _CODE.fullmatch(title)
+            ):
                 return title
         counts = Counter(p for p in (_prefix(t) for t in chapters) if p)
         mode = counts.most_common(1)[0][0] if counts else ""
@@ -265,7 +291,9 @@ class GenzanyCrawler(WPCategoryTemplate):
     def read_novel_info(self) -> None:
         super().read_novel_info()
         kept = [c for c in self.chapters if _is_chapter(c.title or "")]
-        if not kept and len(self.chapters) == 1:  # single-story novel: its one post is the story
+        if (
+            not kept and len(self.chapters) == 1
+        ):  # single-story novel: its one post is the story
             kept = self.chapters
             kept[0].title = self.novel_title
         if not kept:

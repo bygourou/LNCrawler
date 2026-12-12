@@ -59,13 +59,15 @@ class ChikariCrawler(Crawler):
     def _number(value) -> str:
         try:
             number = float(value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return str(value)
         return str(int(number)) if number.is_integer() else str(number)
 
     def _search_result(self, item: dict) -> SearchResult:
         info = " | ".join(
-            str(value) for value in (item.get("status"), item.get("chapter_count")) if value
+            str(value)
+            for value in (item.get("status"), item.get("chapter_count"))
+            if value
         )
         return SearchResult(
             title=(item.get("title") or "").strip(),
@@ -80,7 +82,9 @@ class ChikariCrawler(Crawler):
         query = (query or "").strip()
         if not query:
             return []
-        data = self.get_json(f"{self._api}/novels/search?{urlencode({'q': query})}") or []
+        data = (
+            self.get_json(f"{self._api}/novels/search?{urlencode({'q': query})}") or []
+        )
         return [self._search_result(item) for item in data[:10]]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -135,7 +139,9 @@ class ChikariCrawler(Crawler):
         alt = data.get("alt_titles") or []
         if isinstance(alt, str):
             alt = [part.strip() for part in alt.split(",") if part.strip()]
-        self.alternative_titles = [str(name).strip() for name in alt if str(name).strip()]
+        self.alternative_titles = [
+            str(name).strip() for name in alt if str(name).strip()
+        ]
 
         self.status = _STATUSES.get(
             str(data.get("status") or "").lower(), NovelStatus.unknown
@@ -148,7 +154,8 @@ class ChikariCrawler(Crawler):
         while True:
             params = urlencode({"limit": limit, "offset": offset, "order": "asc"})
             page = (
-                self.get_json(f"{self._api}/novels/{quote(slug)}/chapters?{params}") or {}
+                self.get_json(f"{self._api}/novels/{quote(slug)}/chapters?{params}")
+                or {}
             )
             items = page.get("items") or []
             if not items:

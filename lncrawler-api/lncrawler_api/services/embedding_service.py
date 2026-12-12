@@ -56,9 +56,7 @@ def embed(texts, session=None):
         body["task"] = "text-matching"
 
     poster = (session or requests).post
-    resp = poster(
-        url, headers=headers, json=body, timeout=settings.EMBED_TIMEOUT
-    )
+    resp = poster(url, headers=headers, json=body, timeout=settings.EMBED_TIMEOUT)
     if resp.status_code == 429:
         raise llm_service.RateLimited(retry_after=resp.headers.get("Retry-After"))
     if resp.status_code >= 400:
@@ -68,7 +66,9 @@ def embed(texts, session=None):
         items = sorted(payload["data"], key=lambda item: item["index"])
         vectors = [item["embedding"] for item in items]
     except (ValueError, KeyError, TypeError) as exc:
-        raise llm_service.LLMError(f"unexpected embedding response: {resp.text[:300]}") from exc
+        raise llm_service.LLMError(
+            f"unexpected embedding response: {resp.text[:300]}"
+        ) from exc
     if len(vectors) != len(texts):
         raise llm_service.LLMError(
             f"embedding count mismatch: sent {len(texts)}, got {len(vectors)}"

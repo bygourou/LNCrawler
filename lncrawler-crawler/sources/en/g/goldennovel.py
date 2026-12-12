@@ -149,7 +149,9 @@ class GoldenNovelCrawler(Crawler):
             label_text = label.get_text(" ", strip=True)
             text = li.get_text(" ", strip=True)
             # The author and status values are plain text; genres are links.
-            value = text[len(label_text) :].strip() if text.startswith(label_text) else text
+            value = (
+                text[len(label_text) :].strip() if text.startswith(label_text) else text
+            )
             links = [a.get_text(" ", strip=True) for a in li.select("a")]
             if key == "author":
                 self.novel_author = ", ".join(x for x in (links or [value]) if x)
@@ -162,7 +164,9 @@ class GoldenNovelCrawler(Crawler):
         # The original-language title sits in the synopsis block, removed below.
         original_title = soup.select_one(".np-novel__original-title")
         if original_title and original_title.get_text(strip=True):
-            self.alternative_titles = [original_title.get_text(" ", strip=True).strip("《》")]
+            self.alternative_titles = [
+                original_title.get_text(" ", strip=True).strip("《》")
+            ]
 
         synopsis = soup.select_one("section.np-novel__synopsis .np-prose")
         if synopsis:

@@ -24,7 +24,9 @@ _ABBR_TITLE_RE = re.compile(r"^[A-Z][A-Z0-9]+:\s*(Chapter[\s-]*\d+(?:\.\d+)?)$")
 _FIELD_RE = re.compile(
     r"^(Alternate Title|Author|Genre|Translator|Total chapters)\s*:\s*(.+)$"
 )
-_NAV_RE = re.compile(r"^\s*(PREV|NEXT|CONTENT|\|)(\s*\|?\s*(PREV|NEXT|CONTENT))*\s*\|?\s*$", re.I)
+_NAV_RE = re.compile(
+    r"^\s*(PREV|NEXT|CONTENT|\|)(\s*\|?\s*(PREV|NEXT|CONTENT))*\s*\|?\s*$", re.I
+)
 _CREDIT_RE = re.compile(r"^\(?\s*Translated by Beauty Brute\.?\s*\)?$", re.I)
 _NAV_TEXT = (
     r"^\s*(PREV|Prev|NEXT|Next|CONTENT|Content|\|)"
@@ -65,7 +67,11 @@ class BeautyBruteCrawler(WPCategoryTemplate):
         # before the text, so drop it element-wise, not by paragraph text.
         for el in soup.find_all(["h3", "h4", "p", "div"]):
             text = el.get_text(" ", strip=True)
-            if text and len(text) < 60 and (_NAV_RE.match(text) or _CREDIT_RE.match(text)):
+            if (
+                text
+                and len(text) < 60
+                and (_NAV_RE.match(text) or _CREDIT_RE.match(text))
+            ):
                 el.decompose()
         return self.cleaner.extract_contents(soup.body)
 

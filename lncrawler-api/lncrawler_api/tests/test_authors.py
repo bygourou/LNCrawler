@@ -8,7 +8,11 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from ..models import source_links
-from ..models.source_links import AUTHOR_IMPORT_ATTEMPTS, AuthorImportError, _set_source_authors
+from ..models.source_links import (
+    AUTHOR_IMPORT_ATTEMPTS,
+    AuthorImportError,
+    _set_source_authors,
+)
 from ..models import (
     Author,
     AuthorAlias,
@@ -24,7 +28,11 @@ from ..services.llm_tasks import REGISTRY, settle
 from ..services.merge_common import sorted_pk_signature
 from ..services.merge_service import MergeError
 from ..services.novel_rankings import refresh_name_counts
-from ..utils.author_names import is_bracketed_original, normalize_author, romanization_fits
+from ..utils.author_names import (
+    is_bracketed_original,
+    normalize_author,
+    romanization_fits,
+)
 from ..utils.query_helpers import _author_ids
 from .helpers import make_novel
 
@@ -51,10 +59,19 @@ def judge_author(candidate, relation, names=None, confidence=0.99):
     """Settle ``candidate`` with one judge reply about it, as the runner does for one pair."""
     task = REGISTRY["author_merge"]
     names = names or " / ".join(candidate.target_names)
-    content = json.dumps({"results": [{
-        "id": candidate.pk, "names": names, "evidence": "", "relation": relation,
-        "confidence": confidence,
-    }]})
+    content = json.dumps(
+        {
+            "results": [
+                {
+                    "id": candidate.pk,
+                    "names": names,
+                    "evidence": "",
+                    "relation": relation,
+                    "confidence": confidence,
+                }
+            ]
+        }
+    )
     judged = task.parse([candidate], None, content)
     settle(task, candidate, judged[candidate.pk])
     candidate.refresh_from_db()
@@ -63,14 +80,19 @@ def judge_author(candidate, relation, names=None, confidence=0.99):
 
 def manual_merge(source, target):
     """Merge by hand, as the admin does. Returns the undo entry and the pair's applied candidate."""
-    pks = [source.pk, target.pk]  # read before the merge: delete() clears the instance pk
+    pks = [
+        source.pk,
+        target.pk,
+    ]  # read before the merge: delete() clears the instance pk
     entry = merge_authors(source, target)
     return entry, author_rows().get(signature=sorted_pk_signature(pks))
 
 
 class AuthorNameTests(SimpleTestCase):
     def test_normalize_folds_case_width_and_spaces(self):
-        self.assertEqual(normalize_author("I Eat Tomatoes"), normalize_author("i eat  tomatoes"))
+        self.assertEqual(
+            normalize_author("I Eat Tomatoes"), normalize_author("i eat  tomatoes")
+        )
         self.assertEqual(normalize_author("  Ｔｏｍ   Ｂｏｗ! "), "tom bow")
 
     def test_normalize_keeps_cjk_and_brackets(self):
@@ -78,8 +100,12 @@ class AuthorNameTests(SimpleTestCase):
         self.assertEqual(normalize_author("Pen (Real)"), "pen (real)")
 
     def test_bracketed_original(self):
-        self.assertTrue(is_bracketed_original("Lucky Old Cat", "Lucky Old Cat（天运老猫）"))
-        self.assertTrue(is_bracketed_original("Lucky Old Cat【天运老猫】", "Lucky Old Cat"))
+        self.assertTrue(
+            is_bracketed_original("Lucky Old Cat", "Lucky Old Cat（天运老猫）")
+        )
+        self.assertTrue(
+            is_bracketed_original("Lucky Old Cat【天运老猫】", "Lucky Old Cat")
+        )
         self.assertFalse(is_bracketed_original("Lucky Old Cat", "Old Cat (天运老猫)"))
         self.assertFalse(is_bracketed_original("・", "(一缕)"))
 
@@ -138,7 +164,9 @@ class AuthorMergeTests(TestCase):
             {self.s1.pk, self.s2.pk, self.s3.pk},
         )
         self.assertEqual(entry["added_source_ids"], [self.s3.pk])
-        self.assertTrue(AuthorAlias.objects.filter(name="Other Name", author=self.target).exists())
+        self.assertTrue(
+            AuthorAlias.objects.filter(name="Other Name", author=self.target).exists()
+        )
 
     def test_import_after_merge_reuses_the_target(self):
         merge_authors(self.source, self.target)
@@ -152,15 +180,22 @@ class AuthorMergeTests(TestCase):
         undo_candidate(candidate)
 
         restored = Author.objects.get(name="Other Name")
-        self.assertEqual(set(restored.novels.values_list("pk", flat=True)), {self.s2.pk, self.s3.pk})
-        self.assertEqual(set(self.target.novels.values_list("pk", flat=True)), {self.s1.pk, self.s2.pk})
+        self.assertEqual(
+            set(restored.novels.values_list("pk", flat=True)), {self.s2.pk, self.s3.pk}
+        )
+        self.assertEqual(
+            set(self.target.novels.values_list("pk", flat=True)),
+            {self.s1.pk, self.s2.pk},
+        )
         self.assertFalse(AuthorAlias.objects.filter(name="Other Name").exists())
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_UNDONE)
         self.assertIsNotNone(candidate.undone_at)
 
     def test_undo_restores_the_source_under_its_original_pk(self):
-        source_pk = self.source.pk  # read before the merge: delete() clears the instance pk
+        source_pk = (
+            self.source.pk
+        )  # read before the merge: delete() clears the instance pk
         _, candidate = manual_merge(self.source, self.target)
 
         undo_candidate(candidate)
@@ -186,7 +221,9 @@ class AuthorMergeTests(TestCase):
         undo_candidate(candidate)
 
         restored = Author.objects.get(pk=source_pk)
-        self.assertTrue(AuthorAlias.objects.filter(name="Other Name", author=restored).exists())
+        self.assertTrue(
+            AuthorAlias.objects.filter(name="Other Name", author=restored).exists()
+        )
 
     def test_merge_drops_other_open_candidates_that_name_the_source(self):
         third = Author.objects.create(name="Third Name")
@@ -230,9 +267,24 @@ class AuthorMergeChainTests(TestCase):
         undo_candidate(second)
         undo_candidate(first)
 
-        self.assertEqual(set(Author.objects.get(name="Author A").novels.values_list("pk", flat=True)), {self.sa.pk})
-        self.assertEqual(set(Author.objects.get(name="Author B").novels.values_list("pk", flat=True)), {self.sb.pk})
-        self.assertEqual(set(Author.objects.get(name="Author C").novels.values_list("pk", flat=True)), {self.sc.pk})
+        self.assertEqual(
+            set(
+                Author.objects.get(name="Author A").novels.values_list("pk", flat=True)
+            ),
+            {self.sa.pk},
+        )
+        self.assertEqual(
+            set(
+                Author.objects.get(name="Author B").novels.values_list("pk", flat=True)
+            ),
+            {self.sb.pk},
+        )
+        self.assertEqual(
+            set(
+                Author.objects.get(name="Author C").novels.values_list("pk", flat=True)
+            ),
+            {self.sc.pk},
+        )
         self.assertFalse(AuthorAlias.objects.exists())
 
 
@@ -245,7 +297,9 @@ class AuthorFinderTests(TestCase):
         source = NovelFromSource.objects.create(
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
-        source.authors.add(*[Author.objects.get_or_create(name=name)[0] for name in names])
+        source.authors.add(
+            *[Author.objects.get_or_create(name=name)[0] for name in names]
+        )
         return source
 
     def test_combined_name_pair_is_queued_once_for_the_llm(self):
@@ -259,7 +313,8 @@ class AuthorFinderTests(TestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(candidate.signals["rule"], "cross_source")
         self.assertEqual(
-            sorted(candidate.target_names), ["Okina Baba", "Okina Baba and Tsukasa Kiryu"]
+            sorted(candidate.target_names),
+            ["Okina Baba", "Okina Baba and Tsukasa Kiryu"],
         )
         self.assertEqual(Author.objects.count(), 3)
 
@@ -284,7 +339,9 @@ class AuthorFinderTests(TestCase):
     def test_mixed_script_name_is_queued_with_the_author_both_runs_resolve_to(self):
         cjk = Author.objects.create(name="爱潜水的乌贼")
         AuthorAlias.objects.create(name="Cuttlefish That Loves Diving", author=cjk)
-        combined = Author.objects.create(name="Cuttlefish That Loves Diving 爱潜水的乌贼")
+        combined = Author.objects.create(
+            name="Cuttlefish That Loves Diving 爱潜水的乌贼"
+        )
 
         call_command("find_author_candidates")
 
@@ -294,9 +351,13 @@ class AuthorFinderTests(TestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(sorted(candidate.target_ids), sorted([cjk.pk, combined.pk]))
 
-    def test_mixed_script_name_is_queued_with_its_latin_author_when_the_cjk_part_is_unknown(self):
+    def test_mixed_script_name_is_queued_with_its_latin_author_when_the_cjk_part_is_unknown(
+        self,
+    ):
         latin = Author.objects.create(name="A Wisp Of Netherworld Inferno")
-        combined = Author.objects.create(name="A Wisp Of Netherworld Inferno (一缕冥火)")
+        combined = Author.objects.create(
+            name="A Wisp Of Netherworld Inferno (一缕冥火)"
+        )
 
         call_command("find_author_candidates")
 
@@ -307,7 +368,9 @@ class AuthorFinderTests(TestCase):
 
     def test_mixed_script_name_is_skipped_when_only_its_cjk_part_resolves(self):
         Author.objects.create(name="一缕冥火")
-        combined = Author.objects.create(name="A Wisp Of Netherworld Inferno (一缕冥火)")
+        combined = Author.objects.create(
+            name="A Wisp Of Netherworld Inferno (一缕冥火)"
+        )
 
         call_command("find_author_candidates")
 
@@ -350,7 +413,9 @@ class AuthorFinderTests(TestCase):
         call_command("find_author_candidates")
 
         self.assertEqual(Author.objects.count(), 3)
-        candidate = author_rows().get(signature=sorted_pk_signature([first.pk, second.pk]))
+        candidate = author_rows().get(
+            signature=sorted_pk_signature([first.pk, second.pk])
+        )
         judge_author(candidate, "same_name")
         self.assertEqual(candidate.status, Candidate.STATUS_REVIEW)
         self.assertEqual(candidate.reason, "alias name already in use")
@@ -372,13 +437,17 @@ class AuthorUndoFinderTests(TestCase):
         call_command("find_author_candidates")
 
         self.assertEqual(Author.objects.count(), 2)
-        self.assertTrue(Author.objects.filter(pk=self.second.pk, name="i eat  tomatoes").exists())
+        self.assertTrue(
+            Author.objects.filter(pk=self.second.pk, name="i eat  tomatoes").exists()
+        )
         self.assertEqual(author_rows().count(), 1)
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_UNDONE)
 
     def test_undone_admin_merge_keeps_its_pk_and_is_not_merged_again(self):
-        second_pk = self.second.pk  # read before the merge: delete() clears the instance pk
+        second_pk = (
+            self.second.pk
+        )  # read before the merge: delete() clears the instance pk
         _, candidate = manual_merge(self.second, self.first)
         undo_candidate(candidate)
 
@@ -413,7 +482,10 @@ class AuthorMergeTaskTests(TestCase):
         for relation in ("different", "other_party"):
             with self.subTest(relation=relation):
                 Candidate.objects.filter(pk=self.candidate.pk).update(
-                    status=Candidate.STATUS_PENDING, verdict=None, decided_by="", decided_at=None,
+                    status=Candidate.STATUS_PENDING,
+                    verdict=None,
+                    decided_by="",
+                    decided_at=None,
                 )
                 judge_author(self.candidate, relation)
 
@@ -428,10 +500,19 @@ class AuthorMergeTaskTests(TestCase):
         self.assertEqual(Author.objects.count(), 2)
 
     def test_names_of_another_pair_are_not_judged(self):
-        content = json.dumps({"results": [{
-            "id": self.candidate.pk, "names": "Okina Baba / Tsukasa Kiryu",
-            "evidence": "", "relation": "translation", "confidence": 0.99,
-        }]})
+        content = json.dumps(
+            {
+                "results": [
+                    {
+                        "id": self.candidate.pk,
+                        "names": "Okina Baba / Tsukasa Kiryu",
+                        "evidence": "",
+                        "relation": "translation",
+                        "confidence": 0.99,
+                    }
+                ]
+            }
+        )
 
         self.assertEqual(self.task.parse([self.candidate], None, content), {})
         self.candidate.refresh_from_db()
@@ -444,7 +525,9 @@ class AuthorMergeTaskTests(TestCase):
         judge_author(candidate, "romanization")
 
         self.assertEqual(candidate.status, Candidate.STATUS_REVIEW)
-        self.assertEqual(candidate.reason, "romanization does not match the character count")
+        self.assertEqual(
+            candidate.reason, "romanization does not match the character count"
+        )
         self.assertEqual(Author.objects.count(), 4)
 
     def test_same_name_merges(self):
@@ -472,7 +555,9 @@ class AuthorMergeTaskTests(TestCase):
         self.assertEqual(Author.objects.count(), 3)
 
     def test_bracketed_original_merges(self):
-        candidate = self._pair("A Wisp Of Netherworld Inferno", "A Wisp Of Netherworld Inferno (一缕冥火)")
+        candidate = self._pair(
+            "A Wisp Of Netherworld Inferno", "A Wisp Of Netherworld Inferno (一缕冥火)"
+        )
 
         judge_author(candidate, "bracketed_original")
 
@@ -510,10 +595,19 @@ class AuthorMergeTaskTests(TestCase):
     def test_candidate_left_out_of_the_reply_is_not_judged(self):
         third = Author.objects.create(name="Third Name")
         left_out = pair_candidate(self.pen, third)
-        content = json.dumps({"results": [{
-            "id": self.candidate.pk, "names": "Pen Name / Real Name",
-            "evidence": "", "relation": "different", "confidence": 0.99,
-        }]})
+        content = json.dumps(
+            {
+                "results": [
+                    {
+                        "id": self.candidate.pk,
+                        "names": "Pen Name / Real Name",
+                        "evidence": "",
+                        "relation": "different",
+                        "confidence": 0.99,
+                    }
+                ]
+            }
+        )
 
         judged = self.task.parse([self.candidate, left_out], None, content)
 
@@ -533,7 +627,11 @@ class AuthorMergeTaskTests(TestCase):
         self.assertEqual(judged[self.candidate.pk]["answer"], "yes")
         self.assertEqual(judged[self.candidate.pk]["relation"], "translation")
         with self.assertRaises(LLMParseError):
-            self.task.parse([self.candidate], None, '{"results": [{"id": 999, "relation": "translation"}]}')
+            self.task.parse(
+                [self.candidate],
+                None,
+                '{"results": [{"id": 999, "relation": "translation"}]}',
+            )
 
 
 class ImportAuthorLockingTests(TestCase):
@@ -541,7 +639,10 @@ class ImportAuthorLockingTests(TestCase):
         novel = make_novel(title="N", slug="imp-a", novel_path="imp-a")
         external = ExternalSource.objects.create(source_name="imp-a")
         self.source = NovelFromSource.objects.create(
-            novel=novel, external_source=external, title="N", source_url="http://imp-a/1"
+            novel=novel,
+            external_source=external,
+            title="N",
+            source_url="http://imp-a/1",
         )
         self.cuttlefish = Author.objects.create(name="Cuttlefish That Loves Diving")
         self.okina = Author.objects.create(name="Okina Baba")
@@ -549,7 +650,8 @@ class ImportAuthorLockingTests(TestCase):
 
     def test_names_resolve_to_distinct_authors(self):
         _set_source_authors(
-            self.source, ["Cuttlefish That Loves Diving", "爱潜水的乌贼", "okina baba", ""]
+            self.source,
+            ["Cuttlefish That Loves Diving", "爱潜水的乌贼", "okina baba", ""],
         )
         self.assertEqual(set(self.source.authors.all()), {self.cuttlefish, self.okina})
 
@@ -566,7 +668,9 @@ class ImportAuthorLockingTests(TestCase):
             return result
 
         with mock.patch.object(source_links, "lock_pks", side_effect=racing_lock):
-            _set_source_authors(self.source, ["Cuttlefish That Loves Diving", "Okina Baba"])
+            _set_source_authors(
+                self.source, ["Cuttlefish That Loves Diving", "Okina Baba"]
+            )
 
         self.assertEqual(len(seen), 2)
         self.assertEqual(set(self.source.authors.all()), {self.cuttlefish, self.okina})
@@ -656,7 +760,9 @@ class BlockedAuthorTests(TestCase):
         self.assertEqual(list(self.s2.authors.all()), [])
         self.assertTrue(NovelFromSource.objects.filter(pk=self.s2.pk).exists())
         self.assertFalse(Author.objects.filter(pk=self.blocked.pk).exists())
-        self.assertTrue(Author.all_objects.filter(pk=self.blocked.pk, is_blocked=True).exists())
+        self.assertTrue(
+            Author.all_objects.filter(pk=self.blocked.pk, is_blocked=True).exists()
+        )
 
     def test_import_skips_a_blocked_name_and_creates_no_author(self):
         self._block()
@@ -758,7 +864,9 @@ class BlockedAuthorTests(TestCase):
         _, candidate = manual_merge(third, self.blocked)
         self._block()
 
-        with self.assertRaisesMessage(MergeError, "The target author no longer exists."):
+        with self.assertRaisesMessage(
+            MergeError, "The target author no longer exists."
+        ):
             undo_candidate(candidate)
         self.assertFalse(Author.all_objects.filter(name="Third Name").exists())
         candidate.refresh_from_db()

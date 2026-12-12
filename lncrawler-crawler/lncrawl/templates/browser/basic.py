@@ -5,8 +5,12 @@ from typing import Generator, List, Optional
 
 from ...core.browser import Browser, By  # noqa: F401  (By re-exported for sources)
 from ...core.crawler import Crawler
-from ...core.exeptions import (FallbackToBrowser, JobDeadlineExceeded,
-                               RetryErrorGroup, ScraperErrorGroup)
+from ...core.exeptions import (
+    FallbackToBrowser,
+    JobDeadlineExceeded,
+    RetryErrorGroup,
+    ScraperErrorGroup,
+)
 from ...models import Chapter
 from ...models.search_result import SearchResult
 from . import shared
@@ -183,7 +187,10 @@ class BasicBrowserTemplate(Crawler):
         for chapter in chapters:
             self.check_deadline()
             queue.append(
-                (chapter, self.executor.submit(self.download_chapter_body_in_soup, chapter))
+                (
+                    chapter,
+                    self.executor.submit(self.download_chapter_body_in_soup, chapter),
+                )
             )
             if len(queue) >= window:
                 yield _collect(*queue.popleft())
@@ -209,7 +216,7 @@ class BasicBrowserTemplate(Crawler):
                     chapter.body = self.download_chapter_body_in_browser(chapter)
                     self.extract_chapter_images(chapter)
                     chapter.success = True
-                except (JobDeadlineExceeded, BrowserLockTimeout):
+                except JobDeadlineExceeded, BrowserLockTimeout:
                     # Both outrank the per-chapter report: a crawl past its deadline
                     # fails, and a page whose holder wedged must fail this job too — one
                     # swallowed here would sit out the bound again for every later chapter.

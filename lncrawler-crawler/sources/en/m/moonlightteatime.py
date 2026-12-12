@@ -85,7 +85,11 @@ def _body_html(block: str) -> str:
 
 def _is_locked(chapter: dict) -> bool:
     price = chapter.get("coin_price") or 0
-    return price > 0 and not chapter.get("is_event_free") and not chapter.get("is_purchased")
+    return (
+        price > 0
+        and not chapter.get("is_event_free")
+        and not chapter.get("is_purchased")
+    )
 
 
 class MoonlightTeatimeCrawler(Crawler):
@@ -158,7 +162,9 @@ class MoonlightTeatimeCrawler(Crawler):
 
         self.novel_title = _clean(detail.get("title"))
         self.novel_author = _clean(detail.get("author"))
-        self.novel_synopsis = _strip_summary(detail.get("synopsis") or "", self.novel_title)
+        self.novel_synopsis = _strip_summary(
+            detail.get("synopsis") or "", self.novel_title
+        )
         self.novel_cover = detail.get("cover_url") or None
         self.novel_tags = [_clean(g) for g in detail.get("genres") or [] if _clean(g)]
         translator = _clean(detail.get("translator_username"))
@@ -167,7 +173,9 @@ class MoonlightTeatimeCrawler(Crawler):
         alt = _clean(detail.get("alt_name"))
         if alt:
             self.alternative_titles = [a.strip() for a in alt.split(",") if a.strip()]
-        self.status = parse_status(_clean(detail.get("status")).lower()) or NovelStatus.unknown
+        self.status = (
+            parse_status(_clean(detail.get("status")).lower()) or NovelStatus.unknown
+        )
 
         html = self.get_response(url).text
         chapters = {}
@@ -206,7 +214,9 @@ class MoonlightTeatimeCrawler(Crawler):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = self.get_response(chapter.url).text
         blocks = [
-            b for b in rsc_rows(rsc_payload(html)).values() if isinstance(b, str) and ("<span" in b or "<br" in b)
+            b
+            for b in rsc_rows(rsc_payload(html)).values()
+            if isinstance(b, str) and ("<span" in b or "<br" in b)
         ]
         if not blocks:
             raise ValueError(f"No chapter body in {chapter.url}")

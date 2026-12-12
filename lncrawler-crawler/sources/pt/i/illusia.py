@@ -57,7 +57,9 @@ class IllusiaCrawler(Crawler):
                 title=a.get_text(" ", strip=True),
                 url=self.absolute_url(a["href"]),
                 cover=self.image_url(
-                    (a.find_parent(class_="illusia-card") or a).select_one(".illusia-card__cover img")
+                    (a.find_parent(class_="illusia-card") or a).select_one(
+                        ".illusia-card__cover img"
+                    )
                 ),
             )
             for a in soup.select("a.illusia-card__title-link[href*='/story/']")
@@ -89,14 +91,18 @@ class IllusiaCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        title_tag = soup.select_one("h1.illusia-single-story__title") or soup.select_one("h1")
+        title_tag = soup.select_one(
+            "h1.illusia-single-story__title"
+        ) or soup.select_one("h1")
         self.novel_title = title_tag.get_text(" ", strip=True) if title_tag else ""
         logger.info("Novel title: %s", self.novel_title)
 
         cover_a = soup.select_one(".illusia-single-story__cover a[data-lightbox]")
         cover_img = soup.select_one("img.illusia-single-story__cover-img")
         if isinstance(cover_a, Tag) and cover_a.get("href"):
-            self.novel_cover = self.absolute_url(cover_a["href"], page_url=self.novel_url)
+            self.novel_cover = self.absolute_url(
+                cover_a["href"], page_url=self.novel_url
+            )
         elif isinstance(cover_img, Tag):
             self.novel_cover = self.absolute_url(
                 cover_img.get("data-src") or cover_img.get("src") or "",
@@ -151,7 +157,8 @@ class IllusiaCrawler(Crawler):
         status_tag = soup.select_one(".story__status")
         if status_tag:
             self.status = _STATUS_MAP.get(
-                status_tag.get_text(" ", strip=True).strip().lower(), NovelStatus.unknown
+                status_tag.get_text(" ", strip=True).strip().lower(),
+                NovelStatus.unknown,
             )
 
         synopsis = soup.select_one(".illusia-single-story__description")

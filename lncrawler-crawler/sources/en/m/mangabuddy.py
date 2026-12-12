@@ -87,7 +87,8 @@ class MangaBuddyCrawler(Crawler):
         )[0].strip()
 
         self.status = (
-            parse_status(str(manga.get("status") or "").strip().lower()) or NovelStatus.unknown
+            parse_status(str(manga.get("status") or "").strip().lower())
+            or NovelStatus.unknown
         )
         self.is_adult = bool(manga.get("isAdult"))
 

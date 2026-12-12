@@ -22,9 +22,13 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         registry = load_registry()
         if registry is None:
-            self.stdout.write(self.style.WARNING(
-                "registry failed to load: every source keeps its status"
-            ))
+            self.stdout.write(
+                self.style.WARNING(
+                    "registry failed to load: every source keeps its status"
+                )
+            )
             return
         disabled, cleared = sync_disabled_statuses(registry)
-        self.stdout.write(f"status -> disabled: {disabled}; disabled -> alive: {cleared}")
+        self.stdout.write(
+            f"status -> disabled: {disabled}; disabled -> alive: {cleared}"
+        )

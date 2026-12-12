@@ -33,7 +33,9 @@ def _is_junk(p: Tag) -> bool:
     text = p.get_text(" ", strip=True)
     if not text and not p.find("img"):
         return True
-    return bool(re.match(r"[\s>]*more chapters:", text, re.I) and "patreon" in text.lower())
+    return bool(
+        re.match(r"[\s>]*more chapters:", text, re.I) and "patreon" in text.lower()
+    )
 
 
 class WonderNovels(MadaraTemplate):
@@ -56,9 +58,7 @@ class WonderNovels(MadaraTemplate):
                 {
                     "title": a.text.strip(),
                     "url": self.absolute_url(a["href"]),
-                    "info": " | ".join(
-                        x.text.strip() for x in (latest, votes) if x
-                    ),
+                    "info": " | ".join(x.text.strip() for x in (latest, votes) if x),
                     "cover": self.image_url(tab.select_one(".tab-thumb img")),
                 }
             )
@@ -94,8 +94,7 @@ class WonderNovels(MadaraTemplate):
 
     def parse_authors(self, soup: BeautifulSoup):
         names = [
-            a.text.strip()
-            for a in soup.select('.author-content a[href*="translator"]')
+            a.text.strip() for a in soup.select('.author-content a[href*="translator"]')
         ]
         if names:
             yield ", ".join(names)
@@ -148,7 +147,9 @@ class WonderNovels(MadaraTemplate):
 
     def download_chapter_body(self, chapter):
         soup = self.get_soup(chapter["url"])
-        paragraphs = [str(p) for p in soup.select(".reading-content p") if not _is_junk(p)]
+        paragraphs = [
+            str(p) for p in soup.select(".reading-content p") if not _is_junk(p)
+        ]
         return WATERMARK_RE.sub("", "".join(paragraphs))
 
     def _migrate_v2(self, body, chapter):

@@ -45,9 +45,7 @@ class NovelismCrawler(Crawler):
                 if url in seen:
                     continue
                 seen.add(url)
-                results.append(
-                    SearchResult(title=a.get_text(" ", strip=True), url=url)
-                )
+                results.append(SearchResult(title=a.get_text(" ", strip=True), url=url))
                 added += 1
             if not added:
                 break
@@ -76,8 +74,7 @@ class NovelismCrawler(Crawler):
             self.novel_cover = cover["content"]
 
         genres = [
-            a.get_text(strip=True)
-            for a in soup.select("a[href*='/novel/genre/']")
+            a.get_text(strip=True) for a in soup.select("a[href*='/novel/genre/']")
         ]
         tags = [
             a.get_text(strip=True)
@@ -114,13 +111,9 @@ class NovelismCrawler(Crawler):
             logger.debug("Could not parse Novelism content", exc_info=True)
             return ""
         text = "".join(
-            op.get("insert", "")
-            for op in ops
-            if isinstance(op.get("insert"), str)
+            op.get("insert", "") for op in ops if isinstance(op.get("insert"), str)
         )
         text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
         return "".join(
-            "<p>%s</p>" % line.strip()
-            for line in text.split("\n")
-            if line.strip()
+            "<p>%s</p>" % line.strip() for line in text.split("\n") if line.strip()
         )

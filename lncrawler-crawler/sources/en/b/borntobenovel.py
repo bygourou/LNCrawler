@@ -48,13 +48,17 @@ class BornToBeNovelCrawler(Crawler):
                 continue
             seen.add(m.group(1))
             name = a.select_one(".novel-title") or a
-            title = " ".join(name.get_text(" ", strip=True).split()) or m.group(1).replace("-", " ")
+            title = " ".join(name.get_text(" ", strip=True).split()) or m.group(
+                1
+            ).replace("-", " ")
             out.append(SearchResult(title=title, url=f"{HOME}novel/{m.group(1)}/"))
         return out
 
     def search_novel(self, query: str):
         q = query.lower()
-        return [r for r in self._catalog() if q in r.title.lower() or q in r.url.lower()][:50]
+        return [
+            r for r in self._catalog() if q in r.title.lower() or q in r.url.lower()
+        ][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50):
         return self._catalog()[offset : offset + limit]
@@ -71,7 +75,9 @@ class BornToBeNovelCrawler(Crawler):
         cover = soup.select_one('meta[property="og:image"]')
         self.novel_cover = cover.get("content") if cover else None
         badge = soup.select_one(".status-tag")
-        label = " ".join(badge.get_text(" ", strip=True).split()).lower() if badge else ""
+        label = (
+            " ".join(badge.get_text(" ", strip=True).split()).lower() if badge else ""
+        )
         self.status = _STATUS.get(label, NovelStatus.unknown)
 
         text = self.get_response(self.novel_url).text
@@ -100,4 +106,6 @@ class BornToBeNovelCrawler(Crawler):
             return ""
         body = base64.b64decode(m.group(1)).decode("utf-8", "replace")
         paras = [line.strip() for line in body.splitlines() if line.strip()]
-        return "".join(f"<p>{EM_RE.sub(r'<em>\1</em>', html.escape(p))}</p>" for p in paras)
+        return "".join(
+            f"<p>{EM_RE.sub(r'<em>\1</em>', html.escape(p))}</p>" for p in paras
+        )

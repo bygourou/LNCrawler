@@ -10,6 +10,7 @@ Quirks:
   STUB, DROPPED).
 - Covers fall back to a placeholder image when the author has none.
 """
+
 import logging
 import math
 import re
@@ -50,7 +51,9 @@ class RoyalRoadCrawler(Crawler):
     def _parse_listing(self, soup: BeautifulSoup) -> List[SearchResult]:
         results = []
         for item in soup.select(".fiction-list-item"):
-            a = item.select_one(".fiction-title a[href]") or item.select_one("h2 a[href]")
+            a = item.select_one(".fiction-title a[href]") or item.select_one(
+                "h2 a[href]"
+            )
             if not a:
                 continue
             info_parts = []
@@ -150,10 +153,14 @@ class RoyalRoadCrawler(Crawler):
         # Authors declare AI-assisted fictions in a content warning list.
         warning = soup.find("strong", string=re.compile(r"^\s*Warning\s*$"))
         if isinstance(warning, Tag):
-            warnings = [li.get_text(strip=True) for li in warning.parent.select("ul li")]
+            warnings = [
+                li.get_text(strip=True) for li in warning.parent.select("ul li")
+            ]
             if any("ai-assisted" in w.lower() for w in warnings):
                 self.has_mtl = True
-                logger.info("'%s' declares AI-assisted content; has_mtl set", self.novel_title)
+                logger.info(
+                    "'%s' declares AI-assisted content; has_mtl set", self.novel_title
+                )
 
         self.volumes = [Volume(id=1, title="Volume 1")]
         rows = soup.select("#chapters tr.chapter-row")
@@ -194,7 +201,9 @@ class RoyalRoadCrawler(Crawler):
             selector = ",".join(f".{c}" for c in sorted(hidden_classes))
             for el in contents.select(selector):
                 el.decompose()
-            logger.debug("Removed hidden watermark elements (%d classes)", len(hidden_classes))
+            logger.debug(
+                "Removed hidden watermark elements (%d classes)", len(hidden_classes)
+            )
 
         for note in contents.select(".author-note-portlet"):
             note.decompose()

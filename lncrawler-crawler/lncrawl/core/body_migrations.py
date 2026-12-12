@@ -35,7 +35,12 @@ def drop_blocks(body: str, drop: Callable[[str, Tag], bool]) -> str:
     return str(soup) if changed else body
 
 
-def drop_matching(body: str, pattern: Union[str, Pattern], flags: int = 0, max_length: Optional[int] = None) -> str:
+def drop_matching(
+    body: str,
+    pattern: Union[str, Pattern],
+    flags: int = 0,
+    max_length: Optional[int] = None,
+) -> str:
     """Remove top-level elements whose text matches ``pattern`` (re.search).
 
     ``max_length`` skips longer blocks, so a story paragraph that quotes the
@@ -51,7 +56,13 @@ def drop_matching(body: str, pattern: Union[str, Pattern], flags: int = 0, max_l
     return drop_blocks(body, drop)
 
 
-def sub_text(body: str, pattern: Union[str, Pattern], repl, flags: int = 0, drop_empty: bool = True) -> str:
+def sub_text(
+    body: str,
+    pattern: Union[str, Pattern],
+    repl,
+    flags: int = 0,
+    drop_empty: bool = True,
+) -> str:
     """Apply a regex substitution to every text node, leaving tags alone.
 
     With ``drop_empty``, a top-level block the substitution left without text or
@@ -76,6 +87,10 @@ def sub_text(body: str, pattern: Union[str, Pattern], repl, flags: int = 0, drop
     if drop_empty:
         # Only blocks this substitution emptied: a spacer that was already empty stays.
         for tag in list(soup.find_all(recursive=False)):
-            if id(tag) in touched and not tag.get_text(strip=True) and not tag.find("img"):
+            if (
+                id(tag) in touched
+                and not tag.get_text(strip=True)
+                and not tag.find("img")
+            ):
                 tag.decompose()
     return str(soup)

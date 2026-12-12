@@ -56,12 +56,21 @@ GROUP_NAME_RE = re.compile(r"<td>Group Name</td>\s*<td>(.*?)</td>", re.S)
 HREF_RE = re.compile(r'href="([^"]+)"')
 EXTNU_RE = re.compile(r'href="((?:https?:)?//www\.novelupdates\.com/extnu/\d+/?)"')
 RELEASE_DATE_RE = re.compile(r'padding-left:5px;">(\d{2}/\d{2}/\d{2})</td>')
-GROUPLIST_RE = re.compile(r'<li><a href="https://www.novelupdates.com/group/([^/"]+)/">')
+GROUPLIST_RE = re.compile(
+    r'<li><a href="https://www.novelupdates.com/group/([^/"]+)/">'
+)
 URL_HOST_RE = re.compile(r"https?://([a-zA-Z0-9.-]+)")
 
 CSV_COLUMNS = [
-    "group", "nu_url", "series", "feed_releases", "last_release", "domain",
-    "already_supported", "url_field", "sample_chapter_url",
+    "group",
+    "nu_url",
+    "series",
+    "feed_releases",
+    "last_release",
+    "domain",
+    "already_supported",
+    "url_field",
+    "sample_chapter_url",
 ]
 
 
@@ -102,10 +111,17 @@ def supported_domains() -> set[str]:
 def make_session(cookies_path: Path) -> requests.Session:
     """Browser-like session carrying the logged-in NovelUpdates cookies."""
     if not cookies_path.exists():
-        sys.exit(f"{cookies_path} not found: export your NovelUpdates cookies first (see README.md)")
+        sys.exit(
+            f"{cookies_path} not found: export your NovelUpdates cookies first (see README.md)"
+        )
     session = requests.Session(impersonate="chrome")
     for cookie in json.loads(cookies_path.read_text()):
-        session.cookies.set(cookie["name"], cookie["value"], domain=cookie["domain"], path=cookie["path"])
+        session.cookies.set(
+            cookie["name"],
+            cookie["value"],
+            domain=cookie["domain"],
+            path=cookie["path"],
+        )
     return session
 
 
@@ -116,7 +132,10 @@ def get(session: requests.Session, url: str, **kwargs):
     for _ in range(8):
         try:
             response = session.get(url, timeout=30, **kwargs)
-            if response.status_code in OK_STATUSES and "Just a moment" not in response.text:
+            if (
+                response.status_code in OK_STATUSES
+                and "Just a moment" not in response.text
+            ):
                 return response
             print("status", response.status_code, url, flush=True)
         except Exception as error:  # network errors are retried like HTTP errors
@@ -178,7 +197,9 @@ def fetch_group_list(session: requests.Session, path: Path) -> None:
         if response is None:
             sys.exit(f"groupslist page {page} failed, rerun to retry")
         found = GROUPLIST_RE.findall(response.text)
-        if not found or (slugs and found[-1] == slugs[-1]):  # past the last page, or a repeat
+        if not found or (
+            slugs and found[-1] == slugs[-1]
+        ):  # past the last page, or a repeat
             break
         slugs += found
         print("groupslist page", page, len(slugs), flush=True)
@@ -187,21 +208,27 @@ def fetch_group_list(session: requests.Session, path: Path) -> None:
 
 def write_groups_csv(out: Path, cache: dict, feed: dict, supported: set[str]) -> None:
     """groups.csv: the groups above MIN_SERIES, biggest first."""
-    rows = [(slug, record) for slug, record in cache.items() if record["series"] > MIN_SERIES]
+    rows = [
+        (slug, record)
+        for slug, record in cache.items()
+        if record["series"] > MIN_SERIES
+    ]
     rows.sort(key=lambda item: -item[1]["series"])
     lines = [CSV_COLUMNS]
     for slug, record in rows:
-        lines.append([
-            record.get("name") or slug,
-            GROUP_URL.format(slug=slug),
-            record["series"],
-            feed.get(slug, {}).get("releases", ""),
-            record["last_release"],
-            record["domain"],
-            "yes" if record["domain"] in supported else "",
-            record["url_field"],
-            record["chapter_url"],
-        ])
+        lines.append(
+            [
+                record.get("name") or slug,
+                GROUP_URL.format(slug=slug),
+                record["series"],
+                feed.get(slug, {}).get("releases", ""),
+                record["last_release"],
+                record["domain"],
+                "yes" if record["domain"] in supported else "",
+                record["url_field"],
+                record["chapter_url"],
+            ]
+        )
     buffer = StringIO()
     csv.writer(buffer).writerows(lines)
     atomic_write(out / "groups.csv", buffer.getvalue())
@@ -221,7 +248,9 @@ def main() -> None:
     slugs_path = out / "all_groups.txt"
     if not slugs_path.exists():
         fetch_group_list(session, slugs_path)
-    all_slugs = [line.strip() for line in slugs_path.read_text().splitlines() if line.strip()]
+    all_slugs = [
+        line.strip() for line in slugs_path.read_text().splitlines() if line.strip()
+    ]
 
     # Feed groups first, most releases first; then the rest of the alphabetical list.
     order = sorted(feed, key=lambda slug: -feed[slug].get("releases", 0))
@@ -241,8 +270,15 @@ def main() -> None:
                 break
 
             if response.status_code == 404:
-                cache[slug] = {"series": 0, "url_field": "", "chapter_url": "", "domain": "",
-                               "last_release": "", "name": slug, "missing": True}
+                cache[slug] = {
+                    "series": 0,
+                    "url_field": "",
+                    "chapter_url": "",
+                    "domain": "",
+                    "last_release": "",
+                    "name": slug,
+                    "missing": True,
+                }
             else:
                 if "logout" not in response.text.lower():
                     print("not logged in any more, stopping", flush=True)
@@ -255,9 +291,14 @@ def main() -> None:
                 domain = host(chapter_url) if chapter_url else ""
                 if not domain and info["url_field"]:
                     domain = host(info["url_field"])
-                cache[slug] = {"series": info["series"], "url_field": info["url_field"],
-                               "chapter_url": chapter_url, "domain": domain,
-                               "last_release": info["last_release"], "name": info["name"]}
+                cache[slug] = {
+                    "series": info["series"],
+                    "url_field": info["url_field"],
+                    "chapter_url": chapter_url,
+                    "domain": domain,
+                    "last_release": info["last_release"],
+                    "name": info["name"],
+                }
 
             print(index, slug, cache[slug]["series"], cache[slug]["domain"], flush=True)
             processed += 1

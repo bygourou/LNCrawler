@@ -2,6 +2,7 @@
 
 Han and kana characters are counted one word each, since they are written without spaces.
 """
+
 import re
 from html import unescape
 

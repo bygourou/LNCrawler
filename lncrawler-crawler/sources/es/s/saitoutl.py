@@ -31,6 +31,8 @@ JSONLD_NAME_RE = re.compile(
 CHAPTER_HREF_RE = re.compile(r"^/novela/([a-z0-9-]+)/capitulo-(\d+)/?$")
 GROUP_HREF_RE = re.compile(r"^/a/([a-z0-9-]+)/?$")
 MAX_GROUPS = 20
+
+
 def _jsonld_names(html: str) -> Dict[str, str]:
     """slug -> full novel title, from the ItemList. Card alt text is often cut short."""
     names: Dict[str, str] = {}
@@ -42,7 +44,9 @@ def _jsonld_names(html: str) -> Dict[str, str]:
     return names
 
 
-FOOTER_RE = re.compile(r"Sígueme en|Visita mi página|saitoutl\.com|saitoutranslations", re.IGNORECASE)
+FOOTER_RE = re.compile(
+    r"Sígueme en|Visita mi página|saitoutl\.com|saitoutranslations", re.IGNORECASE
+)
 
 
 class SaitouTlCrawler(Crawler):

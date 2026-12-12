@@ -2,6 +2,7 @@
 
 Nothing is changed here: ``TagR18Task`` decides through the ``run_llm`` command. Re-running is safe: a tag that already has a candidate is skipped.
 """
+
 from django.core.management.base import BaseCommand
 
 from lncrawler_api.services.tag_r18_service import queue_r18_candidates
@@ -14,8 +15,12 @@ class Command(BaseCommand):
     help = "Queue tag_r18 candidates for non-adult tags that have none."
 
     def add_arguments(self, parser):
-        parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
-                            help="Queue at most this many tags per run (default %(default)s).")
+        parser.add_argument(
+            "--limit",
+            type=int,
+            default=DEFAULT_LIMIT,
+            help="Queue at most this many tags per run (default %(default)s).",
+        )
 
     def handle(self, *args, **options):
         created = queue_r18_candidates(limit=options["limit"])

@@ -16,6 +16,7 @@ page links are not read. Unnumbered posts (Prologue, Extra, Family Tree) are rea
 
 Each novel's page gives the author and synopsis.
 """
+
 import logging
 import re
 from html import unescape
@@ -131,14 +132,18 @@ class MothmantlCrawler(WordPressComBlogTemplate):
         m = _AUTHOR.search(text)
         if m:
             self.novel_author = m.group(1).strip()
-            rest = text[m.end():]
+            rest = text[m.end() :]
             self.novel_synopsis = rest.split("Chapter List:")[0].strip()
         og = soup.select_one("meta[property='og:image']")
         if og and og.get("content"):
             self.novel_cover = og["content"]
 
         # The chapter posts this page links; their prefixes name the novel's posts.
-        linked = {_norm(a["href"]) for a in main.select("a[href]") if _DATED.search(a.get("href", ""))}
+        linked = {
+            _norm(a["href"])
+            for a in main.select("a[href]")
+            if _DATED.search(a.get("href", ""))
+        }
         parsed = []
         for post in self._posts():
             parts = _parse(post.get("title") or "")
@@ -168,7 +173,11 @@ class MothmantlCrawler(WordPressComBlogTemplate):
             if not body:
                 raise LNException(f"Empty body in the API for {post['URL']}")
             self._bodies[post["URL"]] = body
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=post["URL"], title=rest, volume=1))
+            self.chapters.append(
+                Chapter(
+                    id=len(self.chapters) + 1, url=post["URL"], title=rest, volume=1
+                )
+            )
         if locked:
             logger.info("Skipped %d locked post(s) of %s", locked, self.novel_url)
         if not self.chapters:

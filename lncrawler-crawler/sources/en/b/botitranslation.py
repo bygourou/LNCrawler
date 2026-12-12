@@ -12,6 +12,7 @@
   paywallStatus is not "free" are skipped and counted in the log.
 - Bodies: content/chapters/<id>, the `content` field (HTML paragraphs).
 """
+
 import json
 import logging
 import re
@@ -57,7 +58,11 @@ class BotiTranslationCrawler(Crawler):
             data = self.get_json(url, headers=_HEADERS)
         else:
             data = self.post_json(url, data=json.dumps(body), headers=_HEADERS)
-        if not isinstance(data, dict) or data.get("code") != 0 or data.get("data") is None:
+        if (
+            not isinstance(data, dict)
+            or data.get("code") != 0
+            or data.get("data") is None
+        ):
             msg = data.get("message") if isinstance(data, dict) else data
             raise LNException(f"API error on {path}: {msg}")
         return data["data"]
@@ -127,10 +132,12 @@ class BotiTranslationCrawler(Crawler):
         tag_line = _TAG_LINE.match(synopsis)
         if tag_line:
             tags += [t.strip() for t in tag_line.group(1).split("+") if t.strip()]
-            synopsis = synopsis[tag_line.end():].strip()
+            synopsis = synopsis[tag_line.end() :].strip()
         if synopsis:
             self.novel_synopsis = "".join(
-                f"<p>{escape(line.strip())}</p>" for line in synopsis.splitlines() if line.strip()
+                f"<p>{escape(line.strip())}</p>"
+                for line in synopsis.splitlines()
+                if line.strip()
             )
         self.novel_tags = list(dict.fromkeys(tags))
         pseudonym = (book.get("authorPseudonym") or "").strip()

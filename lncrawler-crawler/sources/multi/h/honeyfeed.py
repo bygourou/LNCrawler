@@ -27,7 +27,9 @@ class HoneyfeedCrawler(Crawler):
                     title=(title or a).get_text(" ", strip=True),
                     url=self.absolute_url(a["href"]),
                     cover=self.image_url(
-                        item.select_one(".wrap-image-unit-novel:not(.cover-default) img")
+                        item.select_one(
+                            ".wrap-image-unit-novel:not(.cover-default) img"
+                        )
                     ),
                 )
             )
@@ -51,7 +53,9 @@ class HoneyfeedCrawler(Crawler):
                         title=(title or a).get_text(" ", strip=True),
                         url=self.absolute_url(a["href"]),
                         cover=self.image_url(
-                            item.select_one(".wrap-image-unit-novel:not(.cover-default) img")
+                            item.select_one(
+                                ".wrap-image-unit-novel:not(.cover-default) img"
+                            )
                         ),
                     )
                 )

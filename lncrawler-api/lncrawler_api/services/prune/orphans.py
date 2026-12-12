@@ -46,9 +46,10 @@ def _alias_target(novel, age_cutoff):
     if alias is None:
         return None
     target = alias.novel
-    if target.created_at < age_cutoff and not NovelFromSource.objects.filter(
-        novel_id=target.pk
-    ).exists():
+    if (
+        target.created_at < age_cutoff
+        and not NovelFromSource.objects.filter(novel_id=target.pk).exists()
+    ):
         return None
     return target
 
@@ -79,7 +80,9 @@ class OrphanNovelsMixin:
             summary = ", ".join(f"{name} {count}" for name, count in counts.items())
             target = _alias_target(novel, self.age_cutoff)
             moved = (
-                f"; user data to novel {target.pk} {str(target)!r}" if target is not None else ""
+                f"; user data to novel {target.pk} {str(target)!r}"
+                if target is not None
+                else ""
             )
             if not self.apply:
                 self.stdout.write(
@@ -94,25 +97,35 @@ class OrphanNovelsMixin:
                             if target is not None:
                                 move_user_data(novel, target)
                             trash_path = delete_novel(
-                                novel, trash=partial(self._move_to_trash, files=files), files=files
+                                novel,
+                                trash=partial(self._move_to_trash, files=files),
+                                files=files,
                             )
                 except FolderBusy:
-                    self.stdout.write(f"  busy, novel {nid} {ntitle!r} kept for a later run")
+                    self.stdout.write(
+                        f"  busy, novel {nid} {ntitle!r} kept for a later run"
+                    )
                     continue
                 except Exception as exc:
-                    logger.error("prune_library: failed deleting novel %s: %s", nid, exc)
+                    logger.error(
+                        "prune_library: failed deleting novel %s: %s", nid, exc
+                    )
                     continue
-                self._audit({
-                    "kind": "novel",
-                    "id": nid,
-                    "title": ntitle,
-                    "reason": "orphan",
-                    "user_data": counts,
-                    "moved_to": None if target is None else target.pk,
-                    "trash_path": trash_path,
-                })
+                self._audit(
+                    {
+                        "kind": "novel",
+                        "id": nid,
+                        "title": ntitle,
+                        "reason": "orphan",
+                        "user_data": counts,
+                        "moved_to": None if target is None else target.pk,
+                        "trash_path": trash_path,
+                    }
+                )
                 self.stdout.write(
-                    self.style.SUCCESS(f"  deleted novel {nid} {ntitle!r} ({summary}{moved})")
+                    self.style.SUCCESS(
+                        f"  deleted novel {nid} {ntitle!r} ({summary}{moved})"
+                    )
                 )
             self.deleted += 1
             self._maybe_sleep()

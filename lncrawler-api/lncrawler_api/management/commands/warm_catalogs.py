@@ -73,7 +73,9 @@ class Command(BaseCommand):
             except Exception as e:  # noqa: BLE001 - report and keep going
                 failed += 1
                 logger.warning("Catalog warm failed for %s: %s", name, e)
-                self.stdout.write(self.style.WARNING(f"{name}: failed ({type(e).__name__}: {e})"))
+                self.stdout.write(
+                    self.style.WARNING(f"{name}: failed ({type(e).__name__}: {e})")
+                )
             finally:
                 if crawler is not None:
                     try:
@@ -84,6 +86,6 @@ class Command(BaseCommand):
         total = len(crawlers)
         if failed == total and total > 0:
             raise CommandError(f"Catalog warm failed for all {total} source(s)")
-        self.stdout.write(self.style.SUCCESS(
-            f"Catalog warm: {total - failed} ok, {failed} failed"
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(f"Catalog warm: {total - failed} ok, {failed} failed")
+        )

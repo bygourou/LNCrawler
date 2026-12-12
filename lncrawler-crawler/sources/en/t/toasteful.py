@@ -11,6 +11,7 @@
 - Body: ``div.post-body``; the chapter nav, report link and begging block
   ("Please bookmark this series ...") are removed.
 """
+
 import difflib
 import logging
 import re
@@ -28,8 +29,14 @@ _STATUS_LABELS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.compl
 _VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)\s+(?=Chapter\b)", re.I)
 _ADULT_TAGS = {"r18", "r-18", "adult", "mature", "smut", "erotica"}
 _LABEL_FIELDS = {
-    "Alternative Title(s):", "Japanese Raw Title:", "Romaji Title:", "Author:",
-    "Genre:", "Tags:", "Raw Source:", "Synopsis:",
+    "Alternative Title(s):",
+    "Japanese Raw Title:",
+    "Romaji Title:",
+    "Author:",
+    "Genre:",
+    "Tags:",
+    "Raw Source:",
+    "Synopsis:",
 }
 
 
@@ -45,11 +52,13 @@ class ToastefulCrawler(BloggerLabelTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self.cleaner.bad_css.update({
-            ".ChapterNav",
-            "div.char-section",
-            "div[style*='text-align-last']",
-        })
+        self.cleaner.bad_css.update(
+            {
+                ".ChapterNav",
+                "div.char-section",
+                "div[style*='text-align-last']",
+            }
+        )
         self._info_cache: Optional[List[dict]] = None
         self._vocab_cache: Optional[set] = None
         self._labels_cache: Optional[List[str]] = None
@@ -67,8 +76,17 @@ class ToastefulCrawler(BloggerLabelTemplate):
                 {
                     "title": e.get("title", {}).get("$t", "").strip(),
                     "html": e.get("content", {}).get("$t", ""),
-                    "labels": {c.get("term", "").lower() for c in e.get("category", [])},
-                    "url": next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), ""),
+                    "labels": {
+                        c.get("term", "").lower() for c in e.get("category", [])
+                    },
+                    "url": next(
+                        (
+                            x["href"]
+                            for x in e.get("link", [])
+                            if x.get("rel") == "alternate"
+                        ),
+                        "",
+                    ),
                 }
                 for e in entries
             ]
@@ -112,8 +130,12 @@ class ToastefulCrawler(BloggerLabelTemplate):
 
     def list_labels(self) -> List[str]:
         if self._labels_cache is None:
-            data = self.get_json(f"{self.home_url}feeds/posts/summary?alt=json&max-results=0")
-            terms = [c.get("term", "") for c in data.get("feed", {}).get("category", [])]
+            data = self.get_json(
+                f"{self.home_url}feeds/posts/summary?alt=json&max-results=0"
+            )
+            terms = [
+                c.get("term", "") for c in data.get("feed", {}).get("category", [])
+            ]
             vocab = self._vocabulary()
             self._labels_cache = [t for t in terms if t and t.lower() not in vocab]
         return self._labels_cache
@@ -145,7 +167,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
             m = _VOLUME_RE.match(chapter.title)
             if m:
                 current = int(m.group(1))
-                chapter.title = chapter.title[m.end():].strip()
+                chapter.title = chapter.title[m.end() :].strip()
             chapter.volume = current
             volumes[current] = None
         if len(volumes) > 1:
@@ -164,7 +186,9 @@ class ToastefulCrawler(BloggerLabelTemplate):
         if img and "googleusercontent.com" in img["src"]:
             self.novel_cover = re.sub(r"/s\d+/", "/s0/", img["src"], count=1)
 
-        lines = [x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         fields: Dict[str, List[str]] = {}
         current = None
         for line in lines:
@@ -179,7 +203,8 @@ class ToastefulCrawler(BloggerLabelTemplate):
             self.novel_author = ", ".join(author)
 
         self.novel_tags = [
-            t for t in dict.fromkeys(fields.get("Genre:", []) + fields.get("Tags:", []))
+            t
+            for t in dict.fromkeys(fields.get("Genre:", []) + fields.get("Tags:", []))
             if t and t != ","
         ]
 

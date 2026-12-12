@@ -5,6 +5,7 @@ Catalog: /category/toc/ lists one TOC post per novel (cover, synopsis, dated lin
 to each chapter post). Bodies are plain ``.entry-content``. All free.
 Non-novel posts (glossaries, etc.) are excluded by title.
 """
+
 import logging
 import re
 from difflib import SequenceMatcher
@@ -19,7 +20,10 @@ logger = logging.getLogger(__name__)
 _NAV = re.compile(r"^\W*(Previous|Prev)\b.*\bNext\b", re.I)
 _DATED = re.compile(r"/\d{4}/\d{2}/\d{2}/[^/]+/?$")
 # Non-novel posts: a glossary, index, about or contact page, or a title that is only 'Characters' / 'Character List'.
-_NOT_NOVEL = re.compile(r"\b(?:glossary|index|about|contact)\b|^\W*characters?(?:\s+(?:list|guide|profiles?|introductions?))?\W*$", re.I)
+_NOT_NOVEL = re.compile(
+    r"\b(?:glossary|index|about|contact)\b|^\W*characters?(?:\s+(?:list|guide|profiles?|introductions?))?\W*$",
+    re.I,
+)
 # Labelled credit in a paragraph: 'Author: X Raws: Y', 'Translator: A Editor: B'. A value ends at the next 'Label:'.
 _FIELD = re.compile(r"(Author|Translator|Editor)\s*:\s*(.+?)(?=\s+[A-Z][\w /]*:|$)")
 # Chapter table pasted into a synopsis: "Chapter 21: ... Part 1 Part 2".
@@ -36,7 +40,11 @@ def _key(text: str) -> str:
 def _is_title(text: str, title: str) -> bool:
     """A heading or paragraph that is the novel's title: same letters, or a near-identical wording (one word off)."""
     a, b = _key(text), _key(title)
-    return bool(a and b) and len(a) <= len(b) * 1.5 and SequenceMatcher(None, a, b).ratio() >= 0.9
+    return (
+        bool(a and b)
+        and len(a) <= len(b) * 1.5
+        and SequenceMatcher(None, a, b).ratio() >= 0.9
+    )
 
 
 class BloomingTranslationCrawler(Crawler):
@@ -59,7 +67,14 @@ class BloomingTranslationCrawler(Crawler):
                     continue
                 title = a.get_text(" ", strip=True)
                 if not title:
-                    title = re.sub(r"^\d{4}/\d{2}/\d{2}/", "", url.split(self.home_url, 1)[1]).strip("/").replace("-", " ").title()
+                    title = (
+                        re.sub(
+                            r"^\d{4}/\d{2}/\d{2}/", "", url.split(self.home_url, 1)[1]
+                        )
+                        .strip("/")
+                        .replace("-", " ")
+                        .title()
+                    )
                 if _NOT_NOVEL.search(title) or _NOT_NOVEL.search(url):
                     continue
                 seen.setdefault(url, SearchResult(title=title, url=url))
@@ -89,7 +104,9 @@ class BloomingTranslationCrawler(Crawler):
         cover = body.select_one("img")
         if cover is not None and (cover.get("data-orig-file") or cover.get("src")):
             # src is a resized copy (?w=159&h=223); data-orig-file is the upload itself.
-            self.novel_cover = self.absolute_url(cover.get("data-orig-file") or cover["src"])
+            self.novel_cover = self.absolute_url(
+                cover.get("data-orig-file") or cover["src"]
+            )
 
         author, self.translators, self.editors = "", [], []
         paras = []
@@ -104,7 +121,12 @@ class BloomingTranslationCrawler(Crawler):
                         self.translators.append(name)
                     elif role == "Editor" and name not in self.editors:
                         self.editors.append(name)
-            if len(t) < 60 or p.select_one('a[href*="/20"]') or _TOC_ROW.search(t) or re.match(r"(Translator|Original|Author|Illustrator)", t, re.I):
+            if (
+                len(t) < 60
+                or p.select_one('a[href*="/20"]')
+                or _TOC_ROW.search(t)
+                or re.match(r"(Translator|Original|Author|Illustrator)", t, re.I)
+            ):
                 continue
             paras.append(t)
         self.novel_synopsis = "\n".join(paras[:6])
@@ -116,10 +138,19 @@ class BloomingTranslationCrawler(Crawler):
         for a in body.select("a[href]"):
             url = urljoin(self.home_url, a["href"]).split("#")[0]
             title = a.get_text(" ", strip=True)
-            if url in seen or not _DATED.search(url) or not url.startswith(self.home_url) or _NOT_NOVEL.search(title):
+            if (
+                url in seen
+                or not _DATED.search(url)
+                or not url.startswith(self.home_url)
+                or _NOT_NOVEL.search(title)
+            ):
                 continue
             seen.add(url)
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=title or url, url=url, volume=1))
+            self.chapters.append(
+                Chapter(
+                    id=len(self.chapters) + 1, title=title or url, url=url, volume=1
+                )
+            )
 
     def download_chapter_body(self, chapter) -> str:
         soup = self.get_soup(chapter.url)

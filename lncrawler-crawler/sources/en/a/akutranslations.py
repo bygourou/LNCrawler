@@ -40,7 +40,9 @@ logger = logging.getLogger(__name__)
 _MAX_PAGES = 50
 _NOVEL_ID_RE = re.compile(r"/novel/([^/?#]+)")
 _CHAPTER_IDS_RE = re.compile(r"/novel/([^/?#]+)/chapter/([^/?#]+)")
-_HTML_TAG_RE = re.compile(r"<(?:p|div|br|img|h[1-6]|span|strong|em|i|b|blockquote)\b", re.I)
+_HTML_TAG_RE = re.compile(
+    r"<(?:p|div|br|img|h[1-6]|span|strong|em|i|b|blockquote)\b", re.I
+)
 _DATA_IMG_RE = re.compile(r"^data:", re.I)
 
 # "Translated by X", "Editor: X", "TL: X", "Proofread by X" ...
@@ -260,7 +262,9 @@ class AkuTranslationsCrawler(Crawler):
 
         blocks = [
             el
-            for el in root.find_all(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"])
+            for el in root.find_all(
+                ["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"]
+            )
             if el.find(["p", "div", "li", "blockquote"]) is None
         ]
         # A leading heading that repeats the chapter title is dropped.
@@ -283,10 +287,19 @@ class AkuTranslationsCrawler(Crawler):
                 self._record_credit(role, credit.group("name"))
                 el.decompose()
                 continue
-            if _LINK_RE.search(text) or _REVIEW_RE.search(text) or _SIGNOFF_RE.search(text):
+            if (
+                _LINK_RE.search(text)
+                or _REVIEW_RE.search(text)
+                or _SIGNOFF_RE.search(text)
+            ):
                 el.decompose()
                 continue
-            if brand and len(text) <= 120 and brand in text.lower().replace(" ", "") and _SITE_CREDIT_RE.search(text):
+            if (
+                brand
+                and len(text) <= 120
+                and brand in text.lower().replace(" ", "")
+                and _SITE_CREDIT_RE.search(text)
+            ):
                 el.decompose()
 
     def _record_credit(self, role: str, name: str) -> None:

@@ -5,6 +5,7 @@ Catalog: REST /wp-json/wp/v2/series. Chapter rows on the series page
 (a.cn-chapter-row) with data-premium="1" are timer/coin locked: skipped and
 counted. Bodies are in article .cr-full-prose of each chapter page.
 """
+
 import logging
 import re
 from html import unescape
@@ -39,7 +40,9 @@ class HoxioniaCrawler(Crawler):
         return out
 
     def _result(self, s: dict) -> SearchResult:
-        return SearchResult(title=unescape(s["title"]["rendered"]).strip(), url=s["link"])
+        return SearchResult(
+            title=unescape(s["title"]["rendered"]).strip(), url=s["link"]
+        )
 
     def search_novel(self, query: str) -> List[SearchResult]:
         return [self._result(s) for s in self._series(f"&search={query}")][:50]
@@ -64,8 +67,14 @@ class HoxioniaCrawler(Crawler):
             label = item.select_one(".cn-meta-label")
             if not label:
                 continue
-            key = re.sub(r"[^A-Za-z ]", "", label.get_text(" ", strip=True)).strip().lower()
-            value = item.get_text(" ", strip=True)[len(label.get_text(" ", strip=True)) :].strip()
+            key = (
+                re.sub(r"[^A-Za-z ]", "", label.get_text(" ", strip=True))
+                .strip()
+                .lower()
+            )
+            value = item.get_text(" ", strip=True)[
+                len(label.get_text(" ", strip=True)) :
+            ].strip()
             if not value:
                 continue
             if key == "author":
@@ -78,9 +87,13 @@ class HoxioniaCrawler(Crawler):
         syn = soup.select_one(".cn-synopsis-content")
         if syn:
             self.novel_synopsis = "\n".join(
-                p.get_text(" ", strip=True) for p in syn.select("p") if p.get_text(strip=True)
+                p.get_text(" ", strip=True)
+                for p in syn.select("p")
+                if p.get_text(strip=True)
             ) or syn.get_text(" ", strip=True)
-        self.novel_tags = [a.get_text(strip=True) for a in soup.select(".cn-genres-pills a")]
+        self.novel_tags = [
+            a.get_text(strip=True) for a in soup.select(".cn-genres-pills a")
+        ]
 
         locked = 0
         seen = set()

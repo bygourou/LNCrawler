@@ -28,7 +28,8 @@ from ..services.epub_service import (
 
 class ArrayLength(Func):
     """Postgres array length (Django has no built-in array Length)."""
-    function = 'CARDINALITY'
+
+    function = "CARDINALITY"
     arity = 1
     output_field = IntegerField()
 
@@ -37,7 +38,7 @@ def _parse_int(raw):
     """The int of a query parameter, or None when it is missing or not a number."""
     try:
         return int(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -45,10 +46,11 @@ def _has_volumes(source):
     """Whether the chapters span more than one volume or name one: the volume headings of the chapter list."""
     # Two volumes differ exactly when the lowest and the highest volume differ. One query for both checks.
     counts = source.chapters.aggregate(
-        first_volume=Min('volume'), last_volume=Max('volume'),
-        named=Count('pk', filter=Q(volume_title__isnull=False) & ~Q(volume_title='')),
+        first_volume=Min("volume"),
+        last_volume=Max("volume"),
+        named=Count("pk", filter=Q(volume_title__isnull=False) & ~Q(volume_title="")),
     )
-    return counts['first_volume'] != counts['last_volume'] or counts['named'] > 0
+    return counts["first_volume"] != counts["last_volume"] or counts["named"] > 0
 
 
 @api_view(["GET"])
@@ -61,12 +63,15 @@ def source_detail(request, novel_slug, source_slug):
     # and reading history) in the initial queryset instead of one fallback
     # query per field.
     source = get_object_or_404(
-        sources_queryset('detail', ip=get_client_ip(request), user=request.user)
-        .filter(novel=novel),
+        sources_queryset("detail", ip=get_client_ip(request), user=request.user).filter(
+            novel=novel
+        ),
         source_slug=source_slug,
     )
 
-    serializer = NovelSourceSerializer(source, context={"request": request}, profile='detail')
+    serializer = NovelSourceSerializer(
+        source, context={"request": request}, profile="detail"
+    )
     # Add novel info to the response
     data = serializer.data
     data.update(
@@ -81,13 +86,18 @@ def source_detail(request, novel_slug, source_slug):
     # this one response instead of a second request. Nested sources use the
     # lightweight summary profile.
     novel = novel_queryset(
-        Novel.objects.filter(pk=novel.pk), request.user,
-        profile='detail', ip=get_client_ip(request),
+        Novel.objects.filter(pk=novel.pk),
+        request.user,
+        profile="detail",
+        ip=get_client_ip(request),
     ).get()
     data["novel"] = NovelSerializer(
         novel,
-        context={"request": request, "languages": parse_languages(request.GET.getlist("languages"))},
-        profile='detail',
+        context={
+            "request": request,
+            "languages": parse_languages(request.GET.getlist("languages")),
+        },
+        profile="detail",
     ).data
 
     return Response(data)
@@ -186,7 +196,8 @@ def novel_chapters_by_source(request, novel_slug, source_slug):
             "chapters": serializer.data,
             "source_overview_image_url": (
                 build_media_url(source.overview_picture_path)
-                if source.overview_picture_path and os.path.exists(
+                if source.overview_picture_path
+                and os.path.exists(
                     resolve_output_path(source.overview_picture_path) or ""
                 )
                 else None
@@ -222,7 +233,7 @@ def chapter_content_by_number(request, novel_slug, source_slug, chapter_number):
     # Increment views for the source (also updates its all-time projection)
     WeeklySourceView.increment_for_source(source, is_bot=is_bot_request(request))
 
-    serializer = ChapterSerializer(chapter, profile='content')
+    serializer = ChapterSerializer(chapter, profile="content")
     return Response(serializer.data)
 
 
@@ -244,12 +255,19 @@ def source_image_gallery(request, novel_slug, source_slug):
     )
 
     # Check if there are any images available
-    has_overview = source.overview_picture_path and os.path.exists(resolve_output_path(source.overview_picture_path) or "")
-    total_images = chapters_with_images.aggregate(total=Sum(ArrayLength("images")))["total"] or 0
+    has_overview = source.overview_picture_path and os.path.exists(
+        resolve_output_path(source.overview_picture_path) or ""
+    )
+    total_images = (
+        chapters_with_images.aggregate(total=Sum(ArrayLength("images")))["total"] or 0
+    )
     if has_overview:
         total_images += 1
     if total_images == 0:
-        return Response({"detail": "No images found for this source"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {"detail": "No images found for this source"},
+            status=status.HTTP_404_NOT_FOUND,
+        )
 
     # Pagination parameters
     page_size = parse_page_size(request, 20, 100)
@@ -268,17 +286,23 @@ def source_image_gallery(request, novel_slug, source_slug):
     # Add the overview image if it exists
     if has_overview:
         if start <= index < end:
-            image_data.append({
-                "chapter_id": 0,  # Special ID for overview
-                "chapter_display_title": "Novel Overview",
-                "image_url": build_media_url(source.overview_picture_path),
-                "image_name": "overview.png"
-            })
+            image_data.append(
+                {
+                    "chapter_id": 0,  # Special ID for overview
+                    "chapter_display_title": "Novel Overview",
+                    "image_url": build_media_url(source.overview_picture_path),
+                    "image_name": "overview.png",
+                }
+            )
         index += 1
 
     # Add chapter images, expanding only the slice for this page.
     # A source without a source_path has no folder on disk, so none of its images can be shown.
-    image_dir = resolve_output_path(source.source_path, "images") if source.source_path else None
+    image_dir = (
+        resolve_output_path(source.source_path, "images")
+        if source.source_path
+        else None
+    )
     labeler = get_labeler(source.language)
     for chapter in chapters_with_images.iterator(chunk_size=500):
         for image_name in chapter.images:
@@ -287,31 +311,43 @@ def source_image_gallery(request, novel_slug, source_slug):
             # Skip files removed from disk so the gallery never links to a 404.
             # ponytail: total_images stays DB-derived, so a page can show gaps;
             # scan the directory if an exact count ever matters.
-            if index >= start and image_dir and os.path.exists(os.path.join(image_dir, image_name)):
-                image_data.append({
-                    "chapter_id": chapter.chapter_id,
-                    "chapter_display_title": labeler.label(chapter.title, display_number(chapter)),
-                    "image_url": build_media_url(f"{source.source_path}/images/{image_name}"),
-                    "image_name": image_name
-                })
+            if (
+                index >= start
+                and image_dir
+                and os.path.exists(os.path.join(image_dir, image_name))
+            ):
+                image_data.append(
+                    {
+                        "chapter_id": chapter.chapter_id,
+                        "chapter_display_title": labeler.label(
+                            chapter.title, display_number(chapter)
+                        ),
+                        "image_url": build_media_url(
+                            f"{source.source_path}/images/{image_name}"
+                        ),
+                        "image_name": image_name,
+                    }
+                )
             index += 1
         if index >= end:
             break
 
     serializer = GalleryImageSerializer(image_data, many=True)
 
-    return Response({
-        "novel_id": str(novel.id),
-        "novel_title": source.title,
-        "novel_slug": novel.slug,
-        "source_id": str(source.id),
-        "source_name": source.external_source.source_name,
-        "source_slug": source.source_slug,
-        "count": paginator.count,
-        "total_pages": paginator.num_pages,
-        "current_page": page_obj.number,
-        "images": serializer.data
-    })
+    return Response(
+        {
+            "novel_id": str(novel.id),
+            "novel_title": source.title,
+            "novel_slug": novel.slug,
+            "source_id": str(source.id),
+            "source_name": source.external_source.source_name,
+            "source_slug": source.source_slug,
+            "count": paginator.count,
+            "total_pages": paginator.num_pages,
+            "current_page": page_obj.number,
+            "images": serializer.data,
+        }
+    )
 
 
 def _resolve_epub_request(request, novel_slug, source_slug):
@@ -335,7 +371,7 @@ def _resolve_epub_request(request, novel_slug, source_slug):
     else:
         try:
             volume = int(raw_volume)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return (
                 None,
                 None,

@@ -9,6 +9,7 @@ the adult flag is the "Adult" genre pill. The synopsis is the blurb only:
 the "Genre/Setting", "Keywords", character and "Read at" blocks that follow
 it in the same element are cut before the base extracts it.
 """
+
 import logging
 import re
 from typing import Optional
@@ -118,7 +119,9 @@ class NovelibCrawler(FictioneerTemplate):
         if summary is None:
             return
         # the keyword block (.custom-story-tags) repeats tags already taken from the pills
-        for junk in summary.select(".code-block, .wordads-tag, .jp-relatedposts, .custom-story-tags, .tag-group, script, style"):
+        for junk in summary.select(
+            ".code-block, .wordads-tag, .jp-relatedposts, .custom-story-tags, .tag-group, script, style"
+        ):
             junk.decompose()
         children = summary.find_all(True, recursive=False)
         for i, child in enumerate(children):

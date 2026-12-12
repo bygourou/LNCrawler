@@ -6,15 +6,21 @@ category name. DMCA takedown placeholders (the post's text replaced by the host'
 skipped. A category whose posts are all takedown placeholders has no readable chapter and is
 not listed.
 """
+
 import re
 from html import unescape
 
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # Blog buckets that are not novels.
 _NON_NOVEL_RE = re.compile(r"^(?:announcement|uncategorized|no-category)$")
 # Boilerplate a takedown placeholder carries in place of the chapter text.
-_TAKEDOWN_RE = re.compile(r"disabled on \d+\w* \w+ \d{4} as a result of a DMCA takedown notice")
+_TAKEDOWN_RE = re.compile(
+    r"disabled on \d+\w* \w+ \d{4} as a result of a DMCA takedown notice"
+)
 
 
 class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
@@ -37,7 +43,9 @@ class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         readable = set()
         for post in self._all_posts():
             if not self._is_locked(post):
-                readable.update(c["slug"] for c in (post.get("categories") or {}).values())
+                readable.update(
+                    c["slug"] for c in (post.get("categories") or {}).values()
+                )
         return [c for c in super()._categories() if c["slug"] in readable]
 
     def _page_for(self, cat: dict, pages: dict):

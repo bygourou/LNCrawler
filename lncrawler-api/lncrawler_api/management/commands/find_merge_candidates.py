@@ -17,6 +17,7 @@ Cheap deterministic funnel:
 Re-running is safe: pairs a human already decided are left untouched, pairs blocked
 by a rejected or undone candidate (``candidate_blocks``) are never proposed again.
 """
+
 from collections import defaultdict
 
 from django.conf import settings
@@ -93,13 +94,27 @@ class Command(BaseCommand):
     help = "Find probable duplicate novels and queue novel_merge candidates."
 
     def add_arguments(self, parser):
-        parser.add_argument("--review-low", type=float, default=None,
-                            help="certainty >= this is queued for review (default settings.MERGE_REVIEW_LOW).")
-        parser.add_argument("--max-block-size", type=int, default=None,
-                            help="Skip title/alt/author blocks larger than this.")
-        parser.add_argument("--trigram-min", type=float, default=None,
-                            help="Fuzzy title similarity floor; <0 disables the trigram pass.")
-        parser.add_argument("--limit", type=int, default=0, help="Only consider N novels (0 = all).")
+        parser.add_argument(
+            "--review-low",
+            type=float,
+            default=None,
+            help="certainty >= this is queued for review (default settings.MERGE_REVIEW_LOW).",
+        )
+        parser.add_argument(
+            "--max-block-size",
+            type=int,
+            default=None,
+            help="Skip title/alt/author blocks larger than this.",
+        )
+        parser.add_argument(
+            "--trigram-min",
+            type=float,
+            default=None,
+            help="Fuzzy title similarity floor; <0 disables the trigram pass.",
+        )
+        parser.add_argument(
+            "--limit", type=int, default=0, help="Only consider N novels (0 = all)."
+        )
 
     def handle(self, *args, **options):
         self.review_low = options["review_low"]
@@ -123,13 +138,15 @@ class Command(BaseCommand):
         self._add_discriminants(pair_signals, data)
 
         stats = self._store(pair_signals, allowed)
-        self.stdout.write(self.style.SUCCESS(
-            "merge candidates: {candidates} pair(s), "
-            "{blocked} blocked, {stale} stale removed, {gone} open row(s) of missing novels removed, "
-            "out of {novels} novel(s), {blocks} block key(s)".format(
-                novels=len(data["titles"]), blocks=len(data["blocks"]), **stats
+        self.stdout.write(
+            self.style.SUCCESS(
+                "merge candidates: {candidates} pair(s), "
+                "{blocked} blocked, {stale} stale removed, {gone} open row(s) of missing novels removed, "
+                "out of {novels} novel(s), {blocks} block key(s)".format(
+                    novels=len(data["titles"]), blocks=len(data["blocks"]), **stats
+                )
             )
-        ))
+        )
 
     # ------------------------------------------------------------------ load
     def _load(self, limit):
@@ -150,7 +167,9 @@ class Command(BaseCommand):
         paths = {}
 
         # Novel names come from their sources' titles, collected below.
-        for novel_id, novel_path in Novel.objects.filter(pk__in=allowed).values_list("id", "novel_path"):
+        for novel_id, novel_path in Novel.objects.filter(pk__in=allowed).values_list(
+            "id", "novel_path"
+        ):
             if novel_path and novel_path.strip():
                 paths[novel_id] = novel_path.strip()
 
@@ -285,7 +304,9 @@ class Command(BaseCommand):
             if a_id == b_id:
                 return
             pair = ordered_pair(a_id, b_id)
-            pair_signals[pair]["phash"] = max(pair_signals[pair].get("phash", 0.0), score)
+            pair_signals[pair]["phash"] = max(
+                pair_signals[pair].get("phash", 0.0), score
+            )
 
         for value, ids in hash_novels.items():
             if value in self.placeholder_hashes:
@@ -303,7 +324,11 @@ class Command(BaseCommand):
         # corroborating signal such as title or author.
         for value, others in near.items():
             for other, distance in others.items():
-                if value >= other or value in self.placeholder_hashes or other in self.placeholder_hashes:
+                if (
+                    value >= other
+                    or value in self.placeholder_hashes
+                    or other in self.placeholder_hashes
+                ):
                     continue
                 score = 1.0 - distance / 16
                 for a_id in hash_novels[value]:
@@ -316,14 +341,16 @@ class Command(BaseCommand):
         # than the raw title column they replaced. Every source and alternative title is
         # compared. For each row the lateral subquery keeps the 20 closest titles
         # under the trigram operator, so generic titles stay bounded.
-        rows = sorted({
-            (str(novel_id), title, kind)
-            for kind, source in (("title", data["titles"]), ("alt", data["alts"]))
-            for novel_id, titles in source.items()
-            if novel_id in allowed
-            for title in titles
-            if len(title) >= 4
-        })
+        rows = sorted(
+            {
+                (str(novel_id), title, kind)
+                for kind, source in (("title", data["titles"]), ("alt", data["alts"]))
+                for novel_id, titles in source.items()
+                if novel_id in allowed
+                for title in titles
+                if len(title) >= 4
+            }
+        )
         if not rows:
             return
         with transaction.atomic(), connection.cursor() as cursor:
@@ -348,7 +375,9 @@ class Command(BaseCommand):
                 "SELECT * FROM unnest(%s::uuid[], %s::text[], %s::text[])",
                 [[r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows]],
             )
-            cursor.execute("CREATE INDEX ON merge_titles USING gin (title gin_trgm_ops)")
+            cursor.execute(
+                "CREATE INDEX ON merge_titles USING gin (title gin_trgm_ops)"
+            )
             cursor.execute("ANALYZE merge_titles")
             cursor.execute(
                 """
@@ -373,7 +402,9 @@ class Command(BaseCommand):
             # alt). Alt-involved matches keep the lower alt weight.
             signal = "title" if kind == other_kind == "title" else "alt"
             pair = ordered_pair(novel_id, other_id)
-            pair_signals[pair][signal] = max(pair_signals[pair].get(signal, 0.0), float(sim))
+            pair_signals[pair][signal] = max(
+                pair_signals[pair].get(signal, 0.0), float(sim)
+            )
 
     def _add_novel_similarity(self, pair_signals, allowed):
         qs = NovelSimilarity.objects.filter(
@@ -423,9 +454,11 @@ class Command(BaseCommand):
         known = {str(pk) for pk in Novel.objects.values_list("pk", flat=True)}
         rows = list(Candidate.objects.filter(kind=Candidate.KIND_NOVEL_MERGE))
         gone = [
-            row for row in rows
+            row
+            for row in rows
             if row.status in Candidate.OPEN_STATUSES
-            and row.claimed_at is None  # in flight: the runner drops it when it finds the novel gone
+            and row.claimed_at
+            is None  # in flight: the runner drops it when it finds the novel gone
             and any(str(pk) not in known for pk in row.target_ids)
         ]
         stats["gone"] = len(gone)
@@ -436,7 +469,12 @@ class Command(BaseCommand):
         existing = {row.signature: row for row in rows if row.pk not in gone_pks}
 
         involved = {nid for pair in pair_signals for nid in pair}
-        novels = {n.pk: n for n in Novel.objects.filter(pk__in=involved).select_related('canonical_source')}
+        novels = {
+            n.pk: n
+            for n in Novel.objects.filter(pk__in=involved).select_related(
+                "canonical_source"
+            )
+        }
 
         to_create = []
         to_update = []
@@ -468,14 +506,16 @@ class Command(BaseCommand):
                 row.updated_at = now
                 to_update.append(row)
                 continue
-            to_create.append(Candidate(
-                kind=Candidate.KIND_NOVEL_MERGE,
-                signature=signature,
-                target_ids=[str(a_id), str(b_id)],
-                target_names=names,
-                certainty=certainty,
-                signals=signals,
-            ))
+            to_create.append(
+                Candidate(
+                    kind=Candidate.KIND_NOVEL_MERGE,
+                    signature=signature,
+                    target_ids=[str(a_id), str(b_id)],
+                    target_names=names,
+                    certainty=certainty,
+                    signals=signals,
+                )
+            )
 
         # Undecided rows the machine queued go stale once their pair no longer reaches
         # review_low. Only pairs this run looked at (both novels in ``allowed``) are judged,
@@ -483,7 +523,8 @@ class Command(BaseCommand):
         # A pair that comes back is re-created and re-judged by the LLM.
         allowed_str = {str(pk) for pk in allowed}
         stale = [
-            row.pk for row in existing.values()
+            row.pk
+            for row in existing.values()
             if row.status in (Candidate.STATUS_PENDING, Candidate.STATUS_REVIEW)
             and not row.decided_by
             and row.claimed_at is None

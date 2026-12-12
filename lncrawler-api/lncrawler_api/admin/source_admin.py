@@ -18,7 +18,11 @@ from ..models import (
     SourceVote,
     Volume,
 )
-from ..models.sources_models import refresh_adult, refresh_adult_for_tags, refresh_novel_adult
+from ..models.sources_models import (
+    refresh_adult,
+    refresh_adult_for_tags,
+    refresh_novel_adult,
+)
 from ..services.chapter_stats import refresh_chapter_stats
 from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
 from ..services.novel_deletion import after_source_deleted
@@ -118,7 +122,9 @@ class TagAdminForm(forms.ModelForm):
         key = normalize_tag(name)
         clash = Tag.objects.filter(normalized=key).exclude(pk=self.instance.pk).first()
         if clash is not None:
-            raise ValidationError(f"'{name}' duplicates the existing tag '{clash.name}'.")
+            raise ValidationError(
+                f"'{name}' duplicates the existing tag '{clash.name}'."
+            )
         alias = (
             TagAlias.objects.filter(normalized=key)
             .exclude(tag_id=self.instance.pk)
@@ -135,7 +141,14 @@ class TagAdminForm(forms.ModelForm):
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
     form = TagAdminForm
-    list_display = ("name", "is_adult", "source_count", "genre_sites", "tag_sites", "is_genre")
+    list_display = (
+        "name",
+        "is_adult",
+        "source_count",
+        "genre_sites",
+        "tag_sites",
+        "is_genre",
+    )
     list_filter = ("is_adult", "is_genre")
     search_fields = ("name",)
     actions = ["mark_r18", "unmark_r18"]
@@ -176,7 +189,8 @@ class TagAdmin(admin.ModelAdmin):
         with transaction.atomic():
             source_pks = list(
                 NovelFromSource.tags.through.objects.filter(tag_id__in=pks)
-                .values_list("novelfromsource_id", flat=True).distinct()
+                .values_list("novelfromsource_id", flat=True)
+                .distinct()
             )
             Tag.objects.filter(pk__in=pks).delete()
             refresh_adult(NovelFromSource.objects.filter(pk__in=source_pks))
@@ -212,7 +226,6 @@ class TagAdmin(admin.ModelAdmin):
     )
     def source_count(self, obj):
         return obj.source_count
-
 
     def changelist_view(self, request, extra_context=None):
         extra_context = extra_context or {}
@@ -261,9 +274,7 @@ class TagAdmin(admin.ModelAdmin):
                             request,
                             f"Merged tag '{source.name}' into '{target.name}'.",
                         )
-                        return redirect(
-                            reverse("admin:lncrawler_api_tag_changelist")
-                        )
+                        return redirect(reverse("admin:lncrawler_api_tag_changelist"))
                 else:
                     context["source"] = source
                     context["target"] = target
@@ -328,7 +339,11 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
         "id",
     )
     list_filter = ("external_source__source_name", "status", "language")
-    search_fields = ("title", "novel__canonical_source__title", "external_source__source_name")
+    search_fields = (
+        "title",
+        "novel__canonical_source__title",
+        "external_source__source_name",
+    )
     readonly_fields = (
         "id",
         "created_at",
@@ -346,7 +361,13 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
         "is_adult",
     )
     raw_id_fields = ("novel",)
-    autocomplete_fields = ("external_source", "authors", "editors", "translators", "tags")
+    autocomplete_fields = (
+        "external_source",
+        "authors",
+        "editors",
+        "translators",
+        "tags",
+    )
     inlines = [SourceVoteInline]  # Removed ChapterInline
     paginator = CappedCountPaginator
     list_select_related = ("external_source", "novel")
@@ -355,8 +376,11 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         # The novel field is editable: the novel the source leaves must be refreshed too.
         previous_novel_id = (
-            NovelFromSource.objects.filter(pk=obj.pk).values_list("novel_id", flat=True).first()
-            if change else None
+            NovelFromSource.objects.filter(pk=obj.pk)
+            .values_list("novel_id", flat=True)
+            .first()
+            if change
+            else None
         )
         super().save_model(request, obj, form, change)
         # adult_from_source may have changed: re-derive the effective flag, and its novels.
@@ -366,20 +390,14 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
         # The full save wrote the chapter stats this form loaded back to the row: refresh them.
         refresh_chapter_stats([obj.pk])
 
-    @admin.display(
-        description="Novel"
-    )
+    @admin.display(description="Novel")
     def link_to_novel(self, obj):
         url = reverse("admin:lncrawler_api_novel_change", args=[obj.novel.id])
         return format_html('<a href="{}">{}</a>', url, obj.novel)
 
-
-    @admin.display(
-        description="Vote Score"
-    )
+    @admin.display(description="Vote Score")
     def vote_score_display(self, obj):
         return obj.vote_score
-
 
     def delete_model(self, request, obj):
         self._delete_source(obj)
@@ -403,10 +421,14 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
             return super().delete_view(request, object_id, extra_context)
         except FolderBusy:
             messages.error(request, BUSY_MESSAGE)
-            return HttpResponseRedirect(reverse("admin:lncrawler_api_novelfromsource_changelist"))
+            return HttpResponseRedirect(
+                reverse("admin:lncrawler_api_novelfromsource_changelist")
+            )
         except FileOperationError as exc:
             messages.error(request, str(exc))
-            return HttpResponseRedirect(reverse("admin:lncrawler_api_novelfromsource_changelist"))
+            return HttpResponseRedirect(
+                reverse("admin:lncrawler_api_novelfromsource_changelist")
+            )
 
     def _delete_source(self, obj):
         """Delete one source, then re-derive its novel: the source may have been the majority's.
@@ -420,15 +442,16 @@ class NovelFromSourceAdmin(admin.ModelAdmin):
             refresh_novel_adult([novel_id])
             after_source_deleted(novel_id, files=files)
 
-    @admin.display(
-        description="Chapters"
-    )
+    @admin.display(description="Chapters")
     def view_chapters_link(self, obj):
         if obj.pk:
             url = f"/admin/lncrawler_api/chapter/?novel_from_source__id__exact={obj.pk}"
-            return format_html('<a href="{}" target="_blank">View Chapters ({})</a>', url, obj.chapters_count)
+            return format_html(
+                '<a href="{}" target="_blank">View Chapters ({})</a>',
+                url,
+                obj.chapters_count,
+            )
         return "Save first to view chapters"
-
 
 
 @admin.register(Volume)
@@ -450,6 +473,7 @@ class SourceVoteAdmin(admin.ModelAdmin):
     search_fields = ("source__title", "ip_address")
     readonly_fields = ("created_at", "updated_at")
     raw_id_fields = ("source",)
+
 
 @admin.register(ExternalSource)
 class ExternalSourceAdmin(admin.ModelAdmin):
@@ -477,10 +501,14 @@ class ExternalSourceAdmin(admin.ModelAdmin):
             return super().delete_view(request, object_id, extra_context)
         except FolderBusy:
             messages.error(request, BUSY_MESSAGE)
-            return HttpResponseRedirect(reverse("admin:lncrawler_api_externalsource_changelist"))
+            return HttpResponseRedirect(
+                reverse("admin:lncrawler_api_externalsource_changelist")
+            )
         except FileOperationError as exc:
             messages.error(request, str(exc))
-            return HttpResponseRedirect(reverse("admin:lncrawler_api_externalsource_changelist"))
+            return HttpResponseRedirect(
+                reverse("admin:lncrawler_api_externalsource_changelist")
+            )
 
     def _delete_with_sources(self, obj):
         """Delete the site's sources one by one, then the site.

@@ -12,6 +12,7 @@ Everything runs inside a single transaction, and folder changes go through a
 ``novel_operations`` file journal: a failure reverses the database writes and
 the folder moves together.
 """
+
 import logging
 import os
 from dataclasses import dataclass, field
@@ -52,7 +53,7 @@ from .novel_operations import (
     source_completeness,
 )
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 
 class MergeError(Exception):
@@ -83,10 +84,14 @@ def build_merge_plan(source_novel, target_novel):
         raise MergeError("A novel cannot be merged into itself.")
 
     plan = MergePlan(
-        source_novel=source_novel, target_novel=target_novel,
+        source_novel=source_novel,
+        target_novel=target_novel,
     )
 
-    for slug in {source_novel.slug, slugify(os.path.basename(source_novel.novel_path or ""))}:
+    for slug in {
+        source_novel.slug,
+        slugify(os.path.basename(source_novel.novel_path or "")),
+    }:
         if slug and slug != target_novel.slug:
             plan.alias_slugs.append(slug)
 
@@ -96,7 +101,11 @@ def build_merge_plan(source_novel, target_novel):
             plan.sources.append(SourceMergePlan(source=source, action="move"))
             continue
 
-        winner = source if source_completeness(source) > source_completeness(duplicate) else duplicate
+        winner = (
+            source
+            if source_completeness(source) > source_completeness(duplicate)
+            else duplicate
+        )
         plan.sources.append(
             SourceMergePlan(
                 source=source,
@@ -122,10 +131,10 @@ def build_merge_plan(source_novel, target_novel):
         "reviews": Review.objects.filter(novel=source_novel).count(),
         "bookmarks": NovelBookmark.objects.filter(novel=source_novel).count(),
         "reading_history": ReadingHistory.objects.filter(novel=source_novel).count(),
-        "reading_list_items": ReadingListItem.objects.filter(novel=source_novel).count(),
-        "similarities": NovelSimilarity.objects.filter(
-            from_novel=source_novel
-        ).count()
+        "reading_list_items": ReadingListItem.objects.filter(
+            novel=source_novel
+        ).count(),
+        "similarities": NovelSimilarity.objects.filter(from_novel=source_novel).count()
         + NovelSimilarity.objects.filter(to_novel=source_novel).count(),
     }
     return plan
@@ -165,7 +174,10 @@ def pick_merge_survivor(a, b):
 def _record_aliases(source_novel, target_novel):
     # Anything already redirecting to the discarded novel now points at target.
     NovelAlias.objects.filter(novel=source_novel).update(novel=target_novel)
-    slugs = {source_novel.slug, slugify(os.path.basename(source_novel.novel_path or ""))}
+    slugs = {
+        source_novel.slug,
+        slugify(os.path.basename(source_novel.novel_path or "")),
+    }
     for slug in slugs:
         if slug and slug != target_novel.slug:
             NovelAlias.objects.update_or_create(
@@ -229,8 +241,12 @@ def _merge_similarities(source, target):
         Q(from_novel=source) | Q(to_novel=source)
     ):
         remapped = (
-            target.pk if similarity.from_novel_id == source.pk else similarity.from_novel_id,
-            target.pk if similarity.to_novel_id == source.pk else similarity.to_novel_id,
+            target.pk
+            if similarity.from_novel_id == source.pk
+            else similarity.from_novel_id,
+            target.pk
+            if similarity.to_novel_id == source.pk
+            else similarity.to_novel_id,
         )
         if remapped[0] == remapped[1] or remapped in existing:
             similarity.delete()
@@ -347,12 +363,16 @@ def merge_novels(source_novel, target_novel, return_moves=False, candidate=None)
                         if duplicate is None:
                             move_source_to_novel(source, target_novel, files=files)
                             moved_ids.append(source.pk)
-                        elif source_completeness(source) > source_completeness(duplicate):
+                        elif source_completeness(source) > source_completeness(
+                            duplicate
+                        ):
                             # Keep the incoming copy: fold the target's weaker copy into it
                             # first, freeing the (novel, source_url) slot, then repoint.
                             deduped_ids.append(duplicate.pk)
                             dedupe_source(
-                                duplicate, source, files=files,
+                                duplicate,
+                                source,
+                                files=files,
                                 dest_novel=target_novel,
                             )
                             move_source_to_novel(source, target_novel, files=files)
@@ -361,7 +381,9 @@ def merge_novels(source_novel, target_novel, return_moves=False, candidate=None)
                             # Keep the existing target copy: drop the incoming one.
                             deduped_ids.append(source.pk)
                             dedupe_source(
-                                source, duplicate, files=files,
+                                source,
+                                duplicate,
+                                files=files,
                                 dest_novel=target_novel,
                             )
 
@@ -370,12 +392,15 @@ def merge_novels(source_novel, target_novel, return_moves=False, candidate=None)
                     _merge_similarities(source_novel, target_novel)
 
                     # Novel-level comments only; chapter comments follow their sources.
-                    Comment.objects.filter(novel=source_novel).update(novel=target_novel)
+                    Comment.objects.filter(novel=source_novel).update(
+                        novel=target_novel
+                    )
 
                     if candidate is None:
                         # Recorded before the drop below, so the pair's own open row is not deleted.
                         record_manual_merge(
-                            Candidate.KIND_NOVEL_MERGE, [source_pk, target_novel.pk],
+                            Candidate.KIND_NOVEL_MERGE,
+                            [source_pk, target_novel.pk],
                             [source_name, str(target_novel)],
                             {
                                 "type": "novel_merge",
@@ -384,11 +409,14 @@ def merge_novels(source_novel, target_novel, return_moves=False, candidate=None)
                                 "moved_source_ids": moved_ids,
                                 **snapshot,
                             },
-                            row=pair_candidate(Candidate.KIND_NOVEL_MERGE, [source_pk, target_novel.pk]),
+                            row=pair_candidate(
+                                Candidate.KIND_NOVEL_MERGE, [source_pk, target_novel.pk]
+                            ),
                         )
                     source_novel.delete()
                     Candidate.drop_open_naming(
-                        [source_pk], kinds=[Candidate.KIND_NOVEL_MERGE],
+                        [source_pk],
+                        kinds=[Candidate.KIND_NOVEL_MERGE],
                         exclude_pk=candidate.pk if candidate is not None else None,
                     )
                     recount_comment_count(target_novel)
@@ -398,10 +426,16 @@ def merge_novels(source_novel, target_novel, return_moves=False, candidate=None)
 
     logger.info(
         "Merged novel '%s' (%s) into '%s' (%s)",
-        source_name, source_novel.slug, str(target_novel), target_novel.slug,
+        source_name,
+        source_novel.slug,
+        str(target_novel),
+        target_novel.slug,
     )
     if return_moves:
-        return target_novel, {"moved_source_ids": moved_ids, "deduped_source_ids": deduped_ids}
+        return target_novel, {
+            "moved_source_ids": moved_ids,
+            "deduped_source_ids": deduped_ids,
+        }
     return target_novel
 
 
@@ -446,7 +480,8 @@ def fold_tag(source_tag, target_tag, candidate=None):
         refresh_adult_for_tags([target_tag.pk])
     source_tag.delete()
     Candidate.drop_open_naming(
-        [source_id], kinds=[Candidate.KIND_TAG_MERGE, Candidate.KIND_TAG_R18],
+        [source_id],
+        kinds=[Candidate.KIND_TAG_MERGE, Candidate.KIND_TAG_R18],
         exclude_pk=candidate.pk if candidate is not None else None,
     )
     TagAlias.objects.update_or_create(name=name, defaults={"tag": target_tag})
@@ -460,7 +495,9 @@ def fold_tag(source_tag, target_tag, candidate=None):
         "all_source_ids": source_ids,
         "added_source_ids": [pk for pk in source_ids if pk not in target_ids],
         "all_genre_source_ids": genre_source_ids,
-        "added_genre_source_ids": [pk for pk in genre_source_ids if pk not in target_genre_ids],
+        "added_genre_source_ids": [
+            pk for pk in genre_source_ids if pk not in target_genre_ids
+        ],
         "moved_alias_ids": moved_alias_ids,
         "source_was_adult": source_was_adult,
         "target_was_adult": target_was_adult,
@@ -479,7 +516,11 @@ def merge_tags(source_tag, target_tag):
         pair = pair_candidate(Candidate.KIND_TAG_MERGE, pks)
         entry = fold_tag(source_tag, target_tag, candidate=pair)
         record_manual_merge(
-            Candidate.KIND_TAG_MERGE, pks, [entry["source_name"], entry["target_name"]], entry, row=pair,
+            Candidate.KIND_TAG_MERGE,
+            pks,
+            [entry["source_name"], entry["target_name"]],
+            entry,
+            row=pair,
         )
     return target_tag
 
@@ -507,8 +548,15 @@ def apply_rename(tag, new_name):
 
     key = normalize_tag(new_name)
     if Tag.objects.filter(normalized=key).exclude(pk=tag.pk).exists():
-        raise MergeError(f"Another tag already matches '{new_name}'; merge into it instead.")
-    stray = TagAlias.objects.filter(normalized=key).exclude(tag_id=tag.pk).select_related("tag").first()
+        raise MergeError(
+            f"Another tag already matches '{new_name}'; merge into it instead."
+        )
+    stray = (
+        TagAlias.objects.filter(normalized=key)
+        .exclude(tag_id=tag.pk)
+        .select_related("tag")
+        .first()
+    )
     if stray is not None:
         raise MergeError(
             f"'{new_name}' is already an alias of '{stray.tag.name}'; merge into it instead."
@@ -523,7 +571,9 @@ def apply_rename(tag, new_name):
             with transaction.atomic():
                 # Same key (case/accent/plural only): the old name already resolves to this tag.
                 if key != tag.normalized:
-                    TagAlias.objects.update_or_create(name=old_name, defaults={"tag": tag})
+                    TagAlias.objects.update_or_create(
+                        name=old_name, defaults={"tag": tag}
+                    )
                 tag.name = new_name
                 # The stored vector described the old name; drop it so it is re-embedded.
                 tag.embedding = None
@@ -535,12 +585,25 @@ def apply_rename(tag, new_name):
             ) from exc
 
     logger.info("Renamed tag '%s' to '%s'", old_name, new_name)
-    return {"type": "tag_rename", "target_id": tag.pk, "target_name": new_name, "renamed_from": old_name}
+    return {
+        "type": "tag_rename",
+        "target_id": tag.pk,
+        "target_name": new_name,
+        "renamed_from": old_name,
+    }
 
 
-def _undo_merge(target, source_name, moved_alias_ids, all_source_ids, added_source_ids,
-                source_was_adult, target_was_adult, all_genre_source_ids=(),
-                added_genre_source_ids=()):
+def _undo_merge(
+    target,
+    source_name,
+    moved_alias_ids,
+    all_source_ids,
+    added_source_ids,
+    source_was_adult,
+    target_was_adult,
+    all_genre_source_ids=(),
+    added_genre_source_ids=(),
+):
     key = normalize_tag(source_name)
     if key == target.normalized:
         # Same key as the target: a separate row cannot coexist with it, and the
@@ -553,7 +616,9 @@ def _undo_merge(target, source_name, moved_alias_ids, all_source_ids, added_sour
     # Reuse a tag that already carries the key (created since the merge), else
     # recreate the merged-away one.
     try:
-        source, _ = Tag.objects.get_or_create(normalized=key, defaults={"name": source_name})
+        source, _ = Tag.objects.get_or_create(
+            normalized=key, defaults={"name": source_name}
+        )
     except IntegrityError as exc:
         raise MergeError(f"'{source_name}' could not be restored: {exc}") from exc
 
@@ -563,13 +628,17 @@ def _undo_merge(target, source_name, moved_alias_ids, all_source_ids, added_sour
     TagAlias.objects.filter(name=source_name, tag=target).delete()
 
     restored = list(
-        NovelFromSource.objects.filter(pk__in=all_source_ids).values_list("pk", flat=True)
+        NovelFromSource.objects.filter(pk__in=all_source_ids).values_list(
+            "pk", flat=True
+        )
     )
     source.novels.add(*restored)
     target.novels.remove(*added_source_ids)
 
     restored_genre = list(
-        NovelFromSource.objects.filter(pk__in=all_genre_source_ids).values_list("pk", flat=True)
+        NovelFromSource.objects.filter(pk__in=all_genre_source_ids).values_list(
+            "pk", flat=True
+        )
     )
     source.genre_sources.add(*restored_genre)
     target.genre_sources.remove(*added_genre_source_ids)
@@ -587,7 +656,9 @@ def _undo_merge(target, source_name, moved_alias_ids, all_source_ids, added_sour
 def _undo_rename(tag, old_name, target_name):
     key = normalize_tag(old_name)
     if Tag.objects.filter(normalized=key).exclude(pk=tag.pk).exists():
-        raise MergeError(f"Cannot restore '{old_name}': another tag already uses that name.")
+        raise MergeError(
+            f"Cannot restore '{old_name}': another tag already uses that name."
+        )
 
     if key != normalize_tag(target_name):
         TagAlias.objects.filter(name=old_name, tag=tag).delete()
@@ -617,7 +688,9 @@ def undo_tag_entry(entry):
         if target is None:
             target = next((tag for tag in locked if tag.normalized == target_key), None)
         if target is None:
-            raise MergeError("The target tag was merged away or deleted; reload and try again.")
+            raise MergeError(
+                "The target tag was merged away or deleted; reload and try again."
+            )
 
         if entry["type"] == "tag_rename":
             _undo_rename(target, entry["renamed_from"], entry["target_name"])

@@ -103,7 +103,9 @@ class JoyLadaCrawler(BasicBrowserTemplate):
             self.novel_synopsis = unescape(tag["content"]).strip()
 
         author_name = ""
-        author = soup.select_one('.storytitle a[href*="/profile/"] span:not(.talkborder)')
+        author = soup.select_one(
+            '.storytitle a[href*="/profile/"] span:not(.talkborder)'
+        )
         if isinstance(author, Tag) and author.get_text(strip=True):
             author_name = author.get_text(strip=True)
             self.novel_author = author_name

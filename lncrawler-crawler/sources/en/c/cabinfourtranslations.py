@@ -6,13 +6,17 @@ chapter posts, 5 per page. Chapter titles read "<Novel> — Chapter N"; the
 novel name is dropped. Pages are paged through ``/page/N/`` until one is
 missing. No synopsis, author or cover is published, so none is set.
 """
+
 import logging
 import re
 from html import unescape
 from urllib.parse import urlparse
 
 from lncrawl.templates.wpcom_html import WPComHTMLTemplate
-from lncrawl.templates.wpcom_html import page_base as archive_page1, page_url as archive_page
+from lncrawl.templates.wpcom_html import (
+    page_base as archive_page1,
+    page_url as archive_page,
+)
 
 logger = logging.getLogger(__name__)
 _SKIP_CATS = ("announcements", "uncategorised", "uncategorized")
@@ -38,7 +42,9 @@ _CHAPTER_RE = re.compile(
     r"(?:\s*\[[^\]]*\])?$",
     re.I,
 )
-_TITLE_RE = re.compile(r"\b(chapter|prologue|epilogue|(special )?side story|extra)\b.*", re.I)
+_TITLE_RE = re.compile(
+    r"\b(chapter|prologue|epilogue|(special )?side story|extra)\b.*", re.I
+)
 _CH1_RE = re.compile(r"chapter\s+1(?![\d.])", re.I)
 _PROLOGUE_RE = re.compile(r"prologue\b", re.I)
 _POST_DATE_RE = re.compile(r"/(\d{4})/(\d{2})/(\d{2})/")
@@ -53,7 +59,9 @@ def _drop_blurbs(body: str) -> str:
 
     def keep(m: re.Match) -> str:
         text = " ".join(unescape(_TAG_RE.sub("", m.group(0))).split())
-        if len(text) < _BLURB_MAX_LEN and (_CREDIT_RE.search(text) or _NAV_ONLY_RE.fullmatch(text)):
+        if len(text) < _BLURB_MAX_LEN and (
+            _CREDIT_RE.search(text) or _NAV_ONLY_RE.fullmatch(text)
+        ):
             return ""
         return m.group(0)
 
@@ -81,7 +89,10 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
             if (
                 len(text) < _BLURB_MAX_LEN
                 and _TIP_TEXT_RE.search(text)
-                and any(_TIP_HREF_RE.search(a.get("href", "")) for a in p.find_all("a", href=True))
+                and any(
+                    _TIP_HREF_RE.search(a.get("href", ""))
+                    for a in p.find_all("a", href=True)
+                )
             ):
                 p.decompose()
 
@@ -92,10 +103,17 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
         out = []
         for a in soup.select(self.novel_link_selector):
             url = self.absolute_url(a.get("href", ""), page_url).rstrip("/")
-            if urlparse(url).netloc != self._host or "/category/" not in url or url.endswith(_SKIP_CATS):
+            if (
+                urlparse(url).netloc != self._host
+                or "/category/" not in url
+                or url.endswith(_SKIP_CATS)
+            ):
                 continue
             if a.find_next_sibling("ul", class_="children"):
-                logger.warning("Parent category %s lists sub-categories; they are not crawled separately", url)
+                logger.warning(
+                    "Parent category %s lists sub-categories; they are not crawled separately",
+                    url,
+                )
             out.append((url, _text(a)))
         return out
 
@@ -126,12 +144,21 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
         for page in range(1, self.max_pages + 1):
             url = first_url if page == 1 else archive_page(first_url, page)
             try:
-                soup = first_soup if page == 1 and first_soup is not None else self.get_soup(url)
+                soup = (
+                    first_soup
+                    if page == 1 and first_soup is not None
+                    else self.get_soup(url)
+                )
             except Exception as e:
-                if page == 1 or getattr(getattr(e, "response", None), "status_code", None) not in (404, 410):
+                if page == 1 or getattr(
+                    getattr(e, "response", None), "status_code", None
+                ) not in (404, 410):
                     raise
                 break
-            posts = {self._post_key(a["href"], url) for a in soup.select("article h2 a[href]")}
+            posts = {
+                self._post_key(a["href"], url)
+                for a in soup.select("article h2 a[href]")
+            }
             if not posts or posts <= posts_seen:
                 break
             posts_seen |= posts
@@ -139,15 +166,21 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
             seen.update(u for u, _ in new)
             out += new
         else:
-            logger.warning("Stopped after %d pages of %s: later posts not read", self.max_pages, first_url)
+            logger.warning(
+                "Stopped after %d pages of %s: later posts not read",
+                self.max_pages,
+                first_url,
+            )
         return out
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
         self._prologue_first()
         self.novel_title = re.sub(r"^Category:\s*", "", self.novel_title)
-        self.novel_cover = None      # og:image is the blog's 2019 site icon
-        self.novel_synopsis = ""     # meta description is "Posts about ... written by <blogger>"
+        self.novel_cover = None  # og:image is the blog's 2019 site icon
+        self.novel_synopsis = (
+            ""  # meta description is "Posts about ... written by <blogger>"
+        )
         # core/novel_info.py __synopsis_fallback reads the meta description from last_soup
         # when the synopsis is empty; None stops it from taking the archive's text.
         self.last_soup = None

@@ -142,7 +142,9 @@ class FetchChapterBodyTests(SimpleTestCase):
 
         # First pass reads both files, then the reload after the failed fetch breaks.
         broken = json.JSONDecodeError("broken", "", 0)
-        with mock.patch.object(self.downloader.json, "load", side_effect=[first, second, broken]):
+        with mock.patch.object(
+            self.downloader.json, "load", side_effect=[first, second, broken]
+        ):
             self.downloader.fetch_chapter_body(app)
 
         self.assertEqual(self.calls, [1, 2])
@@ -154,7 +156,9 @@ class InjectExistingChaptersTests(TestCase):
     def setUp(self):
         self.App, self.Crawler = _load()
         novel = bare_novel("my-novel")
-        self.source = make_source(novel, title="My Novel", source_url="http://my-novel/1")
+        self.source = make_source(
+            novel, title="My Novel", source_url="http://my-novel/1"
+        )
         self.source.source_version = 2
         self.source.save(update_fields=["source_version"])
         ChapterRow.objects.create(
@@ -236,7 +240,11 @@ class FromMetaJsonSourceVersionTests(TestCase):
         source = NovelFromSource.from_meta_json(path)
         # A chapter written outside the importer leaves the stored count stale.
         ChapterRow.objects.create(
-            novel_from_source=source, chapter_id=1, url="http://s/1", title="One", has_content=True,
+            novel_from_source=source,
+            chapter_id=1,
+            url="http://s/1",
+            title="One",
+            has_content=True,
         )
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)

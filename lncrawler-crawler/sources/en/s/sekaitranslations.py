@@ -11,6 +11,7 @@ Locked chapters (paid with Stars) are left out of the table of contents and
 logged, never downloaded. getByNumber also returns the body of a locked chapter,
 so only chapters listed as free are requested.
 """
+
 import json
 import logging
 import re
@@ -96,7 +97,8 @@ class SekaiTranslationsCrawler(Crawler):
         cursor = None
         for _ in range(MAX_PAGES):
             page = self._query(
-                "novels:list", {"paginationOpts": {"numItems": PAGE_SIZE, "cursor": cursor}}
+                "novels:list",
+                {"paginationOpts": {"numItems": PAGE_SIZE, "cursor": cursor}},
             )
             found += [self._result(item) for item in page.get("page", [])]
             if page.get("isDone") or len(found) >= needed:
@@ -130,7 +132,9 @@ class SekaiTranslationsCrawler(Crawler):
         if name:
             self.translators = [name]
 
-        chapters = self._query("chapters:listByNovel", {"novelId": self._novel_id}) or []
+        chapters = (
+            self._query("chapters:listByNovel", {"novelId": self._novel_id}) or []
+        )
         free = sorted(
             (c for c in chapters if not c.get("isLocked")),
             key=lambda c: c["chapterNumber"],

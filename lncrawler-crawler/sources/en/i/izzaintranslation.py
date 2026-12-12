@@ -85,7 +85,9 @@ class IzzainTranslationCrawler(Crawler):
 
         alt = soup.select_one("p.alt")
         if alt:
-            alt_text = re.sub(r"^Alternative titles?:\s*", "", _clean(alt.get_text(" ")), flags=re.I)
+            alt_text = re.sub(
+                r"^Alternative titles?:\s*", "", _clean(alt.get_text(" ")), flags=re.I
+            )
             if alt_text:
                 self.alternative_titles = [alt_text]
 
@@ -97,7 +99,8 @@ class IzzainTranslationCrawler(Crawler):
             label = _clean(dt.get_text(" "))
             # Drop the Chinese name span so only the romanized name remains.
             value = " ".join(
-                _clean(s) for s in dd.find_all(string=True, recursive=True)
+                _clean(s)
+                for s in dd.find_all(string=True, recursive=True)
                 if not (s.parent and "cjk" in (s.parent.get("class") or []))
             )
             facts[label] = _clean(value)

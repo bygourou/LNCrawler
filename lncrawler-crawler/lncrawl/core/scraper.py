@@ -13,8 +13,12 @@ from urllib.parse import ParseResult, quote, urlparse, urlsplit, urlunsplit
 from bs4 import BeautifulSoup
 from curl_cffi import requests as cffi
 from PIL import Image, UnidentifiedImageError
-from tenacity import (retry, retry_if_exception, stop_after_attempt,
-                      wait_random_exponential)
+from tenacity import (
+    retry,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_random_exponential,
+)
 
 from ..assets.user_agents import user_agents
 from ..constants import RATE_LIMIT_STATUSES, TIMEOUT
@@ -37,6 +41,7 @@ def _resolve_impersonate() -> str:
     target = os.getenv("LNCRAWL_IMPERSONATE", "chrome")
     try:
         from curl_cffi.requests.impersonate import BrowserTypeLiteral
+
         supported = get_args(BrowserTypeLiteral)
     except Exception:  # pragma: no cover - curl_cffi layout changed
         logger.warning(
@@ -53,9 +58,10 @@ def _resolve_impersonate() -> str:
 # curl_cffi sentence about the browser TLS fingerprint to impersonate.
 DEFAULT_IMPERSONATE = _resolve_impersonate()
 
+
 def _status_code(error: BaseException):
     """The HTTP status a curl_cffi error carries, or None for a transport error."""
-    return getattr(getattr(error, 'response', None), 'status_code', None)
+    return getattr(getattr(error, "response", None), "status_code", None)
 
 
 @lru_cache(maxsize=2048)
@@ -106,13 +112,15 @@ def _header_url(url: str) -> str:
         else:
             host, port = hostport, ""
         host = host.encode("idna").decode("ascii")
-        return urlunsplit((
-            parts.scheme,
-            f"{quote(userinfo, safe=_HEADER_URL_SAFE)}{at}{host}{port}",
-            quote(parts.path, safe=_HEADER_URL_SAFE),
-            quote(parts.query, safe=_HEADER_URL_SAFE),
-            quote(parts.fragment, safe=_HEADER_URL_SAFE),
-        ))
+        return urlunsplit(
+            (
+                parts.scheme,
+                f"{quote(userinfo, safe=_HEADER_URL_SAFE)}{at}{host}{port}",
+                quote(parts.path, safe=_HEADER_URL_SAFE),
+                quote(parts.query, safe=_HEADER_URL_SAFE),
+                quote(parts.fragment, safe=_HEADER_URL_SAFE),
+            )
+        )
     except ValueError:  # UnicodeError is a ValueError; covers urlsplit too
         return quote(url, safe=_HEADER_URL_SAFE)
 
@@ -142,7 +150,7 @@ def _retry_wait(retry_state) -> float:
     if retry_after is not None:
         try:
             return min(float(retry_after), 120.0)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             pass  # HTTP-date form: fall back to exponential
     return wait_random_exponential(multiplier=0.5, max=60)(retry_state)
 
@@ -425,7 +433,9 @@ class Scraper(TaskManager, SoupMaker):
         )
         return self.post_response(url, data=data, headers=headers, **kwargs)
 
-    def download_image(self, url: str, headers: Optional[MutableMapping] = None, **kwargs):
+    def download_image(
+        self, url: str, headers: Optional[MutableMapping] = None, **kwargs
+    ):
         if url.startswith("data:"):
             content = base64.b64decode(url.split("base64,")[-1])
             return Image.open(BytesIO(content))
@@ -436,13 +446,17 @@ class Scraper(TaskManager, SoupMaker):
             return Image.open(BytesIO(response.content))
         except UnidentifiedImageError:
             headers = merge_headers(
-                {"Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.9"},
+                {
+                    "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.9"
+                },
                 headers,
             )
             response = self.__process_request("get", url, headers=headers, **kwargs)
             return Image.open(BytesIO(response.content))
 
-    def get_json(self, url: str, headers: Optional[MutableMapping] = None, **kwargs) -> Any:
+    def get_json(
+        self, url: str, headers: Optional[MutableMapping] = None, **kwargs
+    ) -> Any:
         headers = merge_headers({"Accept": "application/json,text/plain,*/*"}, headers)
         return self.get_response(url, headers=headers, **kwargs).json()
 
@@ -454,7 +468,10 @@ class Scraper(TaskManager, SoupMaker):
         **kwargs,
     ) -> Any:
         headers = merge_headers(
-            {"Content-Type": "application/json", "Accept": "application/json,text/plain,*/*"},
+            {
+                "Content-Type": "application/json",
+                "Accept": "application/json,text/plain,*/*",
+            },
             headers,
         )
         return self.post_response(url, data=data, headers=headers, **kwargs).json()

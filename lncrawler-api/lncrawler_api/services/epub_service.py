@@ -9,6 +9,7 @@ referenced by the selected chapters are copied in.
 Generated books are cached inside the source folder (`epub_cache/`) and reused
 until the source is updated (`last_chapter_update`) or the cache TTL expires.
 """
+
 import fcntl
 import html
 import logging
@@ -79,9 +80,11 @@ def _cached_book_path(source, volume):
 def _is_cache_fresh(path, source):
     if not os.path.exists(path):
         return False
-    if timezone.now() - timezone.make_aware(
-        timezone.datetime.fromtimestamp(os.path.getmtime(path))
-    ) > MAX_CACHE_AGE:
+    if (
+        timezone.now()
+        - timezone.make_aware(timezone.datetime.fromtimestamp(os.path.getmtime(path)))
+        > MAX_CACHE_AGE
+    ):
         return False
     if source.last_chapter_update:
         return os.path.getmtime(path) >= source.last_chapter_update.timestamp()
@@ -93,7 +96,15 @@ def _chapter_queryset(source, volume):
         source.chapters.filter(has_content=True)
         # Every column the build reads: the label needs `number` and the body read
         # needs `body_ref`, so a deferred one would be a query per chapter.
-        .only("chapter_id", "title", "images", "volume", "volume_title", "number", "body_ref")
+        .only(
+            "chapter_id",
+            "title",
+            "images",
+            "volume",
+            "volume_title",
+            "number",
+            "body_ref",
+        )
         .order_by("chapter_id")
     )
     if volume is not None:
@@ -130,12 +141,22 @@ def _escape(text):
     return html.escape(text or "")
 
 
-_AMP_RE = re.compile(
-    r"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)"
-)
+_AMP_RE = re.compile(r"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)")
 _VOID_TAGS = {
-    "area", "base", "br", "col", "embed", "hr", "img", "input",
-    "link", "meta", "param", "source", "track", "wbr",
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "param",
+    "source",
+    "track",
+    "wbr",
 }
 
 
@@ -154,8 +175,7 @@ class _XHTMLFragment(HTMLParser):
     @staticmethod
     def _tag(tag, attrs, self_closing):
         rendered = "".join(
-            f' {name}="{html.escape(value or "", quote=True)}"'
-            for name, value in attrs
+            f' {name}="{html.escape(value or "", quote=True)}"' for name, value in attrs
         )
         return f"<{tag}{rendered}{' /' if self_closing else ''}>"
 
@@ -207,7 +227,7 @@ def _html_open(source, extra=""):
     direction = ' dir="rtl"' if _is_rtl(source) else ""
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<!DOCTYPE html>\n'
+        "<!DOCTYPE html>\n"
         f'<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"'
         f' lang="{lang}" xml:lang="{lang}"{direction}{extra}>'
     )
@@ -258,8 +278,7 @@ def _write_chapter(zf, chapter, source, image_dir, seen_images, data):
     # Bodies carry no title of their own: add one so every chapter has a heading.
     heading = "" if _LEADING_HEADING_RE.match(body) else f"<h1>{title}</h1>"
     doc = (
-        _html_open(source)
-        + f"<head><title>{title}</title>"
+        _html_open(source) + f"<head><title>{title}</title>"
         '<meta charset="utf-8"/>'
         '<link rel="stylesheet" type="text/css" href="../style.css"/></head>'
         f'<body epub:type="bodymatter chapter">{heading}{_to_xhtml(body)}</body></html>'
@@ -270,8 +289,7 @@ def _write_chapter(zf, chapter, source, image_dir, seen_images, data):
 def _write_cover_page(zf, source, cover_name):
     title = _escape(source.title)
     doc = (
-        _html_open(source)
-        + f'<head><title>{title}</title><meta charset="utf-8"/>'
+        _html_open(source) + f'<head><title>{title}</title><meta charset="utf-8"/>'
         '<link rel="stylesheet" type="text/css" href="style.css"/></head>'
         f'<body class="cover"><section epub:type="cover"><img src="images/{cover_name}" alt="{title}"/></section></body></html>'
     )
@@ -291,7 +309,7 @@ def _write_title_page(zf, source, title):
     )
     doc = (
         _html_open(source)
-        + f"<head><title>{_escape(title)}</title><meta charset=\"utf-8\"/>"
+        + f'<head><title>{_escape(title)}</title><meta charset="utf-8"/>'
         '<link rel="stylesheet" type="text/css" href="style.css"/></head>'
         '<body class="titlepage"><section epub:type="titlepage">'
         f"<h1>{_escape(title)}</h1>"
@@ -355,7 +373,9 @@ def _write_container_opf(zf, source, chapters, cover_name, image_names, series=N
         )
     optional = ""
     if source.synopsis:
-        optional += f"<dc:description>{_escape(source.synopsis.strip())}</dc:description>"
+        optional += (
+            f"<dc:description>{_escape(source.synopsis.strip())}</dc:description>"
+        )
     for tag in source.tags.all():
         optional += f"<dc:subject>{_escape(tag.name)}</dc:subject>"
     publisher = source.english_publisher or source.original_publisher
@@ -364,7 +384,9 @@ def _write_container_opf(zf, source, chapters, cover_name, image_names, series=N
     for translator in source.translators.all():
         optional += f"<dc:contributor>{_escape(translator.name)}</dc:contributor>"
     if source.last_chapter_update:
-        optional += f"<dc:date>{source.last_chapter_update.strftime('%Y-%m-%d')}</dc:date>"
+        optional += (
+            f"<dc:date>{source.last_chapter_update.strftime('%Y-%m-%d')}</dc:date>"
+        )
     creators = "".join(f"<dc:creator>{_escape(a)}</dc:creator>" for a in authors)
     modified = timezone.now().strftime("%Y-%m-%dT%H:%M:%SZ")
     opf = (
@@ -389,6 +411,7 @@ def _write_container_opf(zf, source, chapters, cover_name, image_names, series=N
 
 def _toc_items(chapters, language):
     """Chapter list items, grouped under volume headings when volumes differ."""
+
     def link(c):
         return (
             f'<li><a href="text/chapter_{c.chapter_id:05}.xhtml">'
@@ -423,7 +446,9 @@ def _write_nav(zf, source, chapters, has_cover):
     landmarks = []
     if has_cover:
         landmarks.append('<li><a epub:type="cover" href="cover.xhtml">Cover</a></li>')
-    landmarks.append('<li><a epub:type="titlepage" href="titlepage.xhtml">Title page</a></li>')
+    landmarks.append(
+        '<li><a epub:type="titlepage" href="titlepage.xhtml">Title page</a></li>'
+    )
     if chapters:
         landmarks.append(
             f'<li><a epub:type="bodymatter" href="text/chapter_{chapters[0].chapter_id:05}.xhtml">'
@@ -450,9 +475,7 @@ def _build(source, chapters, volume, dest, progress=None, series=None):
     os.close(fd)
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr(
-                "mimetype", "application/epub+zip", zipfile.ZIP_STORED
-            )
+            zf.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)
             zf.writestr(
                 "META-INF/container.xml",
                 '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -463,7 +486,9 @@ def _build(source, chapters, volume, dest, progress=None, series=None):
             zf.writestr("OEBPS/style.css", STYLESHEET)
             if cover_path:
                 # Fixed name so a chapter image can't collide with the cover.
-                cover_name = "cover" + (os.path.splitext(cover_path)[1].lower() or ".jpg")
+                cover_name = "cover" + (
+                    os.path.splitext(cover_path)[1].lower() or ".jpg"
+                )
                 zf.write(cover_path, f"OEBPS/images/{cover_name}")
                 _write_cover_page(zf, source, cover_name)
                 seen_images.add(cover_name)
@@ -492,8 +517,12 @@ def _build(source, chapters, volume, dest, progress=None, series=None):
                 progress(total, total)
 
             _write_container_opf(
-                zf, source, chapters, cover_name,
-                sorted(seen_images - {cover_name}), series=series,
+                zf,
+                source,
+                chapters,
+                cover_name,
+                sorted(seen_images - {cover_name}),
+                series=series,
             )
             _write_title_page(zf, source, source.title)
             _write_nav(zf, source, chapters, bool(cover_name))
@@ -513,7 +542,9 @@ def _build_lock(dest):
     lock_path = dest + LOCK_SUFFIX
     # A missing folder is not a lock failure: it raises here instead of being swallowed below.
     if not os.path.isdir(os.path.dirname(lock_path)):
-        raise FileNotFoundError(f"Cache folder is missing: {os.path.dirname(lock_path)}")
+        raise FileNotFoundError(
+            f"Cache folder is missing: {os.path.dirname(lock_path)}"
+        )
     try:
         fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
     except OSError as e:
@@ -556,7 +587,9 @@ def get_or_build_epub(source, volume=None, progress=None):
 
         logger.info(
             "Building epub for source=%s volume=%s chapters=%s",
-            source.id, volume if volume is not None else "full", len(chapters),
+            source.id,
+            volume if volume is not None else "full",
+            len(chapters),
         )
         _build(source, chapters, volume, dest, progress=progress)
         os.utime(dest, (build_started, build_started))
@@ -609,9 +642,15 @@ def enqueue_job(job_type, key, user=None):
         # A concurrent request created the active job first; the partial
         # unique constraint rejected ours. If that job has already finished,
         # reuse the most recent job of this key instead.
-        existing = active_job(job_type, key) or Job.objects.filter(
-            job_type=job_type, query=key,
-        ).order_by('-created_at').first()
+        existing = (
+            active_job(job_type, key)
+            or Job.objects.filter(
+                job_type=job_type,
+                query=key,
+            )
+            .order_by("-created_at")
+            .first()
+        )
         if existing is None:
             raise
         return existing

@@ -11,8 +11,11 @@ from ..models import Job
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core.exeptions import (FallbackToBrowser,  # noqa: E402
-                                    JobDeadlineExceeded, LNException)
+from lncrawl.core.exeptions import (
+    FallbackToBrowser,  # noqa: E402
+    JobDeadlineExceeded,
+    LNException,
+)
 from lncrawl.core.scraper import Scraper  # noqa: E402
 from lncrawl.models import Chapter  # noqa: E402
 from lncrawl.templates.browser import shared
@@ -46,7 +49,9 @@ class ExampleTemplate(BasicBrowserTemplate):
 
 class FakeContext:
     def cookies(self):
-        return [{"name": "clearance", "value": "1", "domain": "example.test", "path": "/"}]
+        return [
+            {"name": "clearance", "value": "1", "domain": "example.test", "path": "/"}
+        ]
 
     def close(self):
         pass
@@ -120,7 +125,9 @@ class SharedBrowserTests(SimpleTestCase):
         thread = threading.Thread(target=borrow, daemon=True)
         thread.start()
         thread.join(10)
-        self.assertTrue(entered.is_set(), "the shared browser is still held by another thread")
+        self.assertTrue(
+            entered.is_set(), "the shared browser is still held by another thread"
+        )
         return outcome
 
     def test_two_acquisitions_launch_one_browser(self):
@@ -244,9 +251,16 @@ class SharedBrowserTests(SimpleTestCase):
 
         crawler = ExampleTemplate(workers=1)
         self.addCleanup(crawler.close)
-        first, second = Chapter(1, url="https://example.test/1"), Chapter(2, url="https://example.test/2")
-        crawler.download_chapter_body_in_soup = mock.Mock(side_effect=FallbackToBrowser())
-        crawler.download_chapter_body_in_browser = mock.Mock(side_effect=ValueError("browser"))
+        first, second = (
+            Chapter(1, url="https://example.test/1"),
+            Chapter(2, url="https://example.test/2"),
+        )
+        crawler.download_chapter_body_in_soup = mock.Mock(
+            side_effect=FallbackToBrowser()
+        )
+        crawler.download_chapter_body_in_browser = mock.Mock(
+            side_effect=ValueError("browser")
+        )
 
         started = time.monotonic()
         with mock.patch.object(shared, "USE_LOCK_TIMEOUT", 0.05):
@@ -330,7 +344,8 @@ class RunCrawlerJobExitTests(TestCase):
                 "lncrawler_api.services.downloader_service.DownloaderService.run_job"
             ),
             mock.patch(
-                "lncrawl.templates.browser.shared.close_shared_browser", side_effect=_close
+                "lncrawl.templates.browser.shared.close_shared_browser",
+                side_effect=_close,
             ),
             mock.patch("os._exit", side_effect=_exit),
             # The real ones would tear down the test runner's logging and connection.
@@ -352,6 +367,11 @@ class RunCrawlerJobExitTests(TestCase):
         with mock.patch(
             "lncrawler_api.services.source_health.finish_download_job"
         ) as finish:
-            call_command("run_crawler_job", str(job.pk), Job.JOB_TYPE_DOWNLOAD, "https://x.example/a")
+            call_command(
+                "run_crawler_job",
+                str(job.pk),
+                Job.JOB_TYPE_DOWNLOAD,
+                "https://x.example/a",
+            )
         finish.assert_called_once_with(str(job.pk), None)
         self.assertEqual(self.order, ["close"])  # no os._exit for a download job

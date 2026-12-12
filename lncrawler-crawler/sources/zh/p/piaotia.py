@@ -169,8 +169,7 @@ class PiaotiaCrawler(Crawler):
             else:
                 parts.append(str(node))
         lines = [
-            line.replace("\xa0", " ").strip()
-            for line in "".join(parts).split("\n")
+            line.replace("\xa0", " ").strip() for line in "".join(parts).split("\n")
         ]
         return "\n".join(line for line in lines if line)
 
@@ -198,8 +197,7 @@ class PiaotiaCrawler(Crawler):
             parts.append(str(node))
 
         lines = [
-            line.replace("\xa0", " ").strip()
-            for line in "".join(parts).split("\n")
+            line.replace("\xa0", " ").strip() for line in "".join(parts).split("\n")
         ]
         paragraphs = [line for line in lines if line]
         return "".join(f"<p>{html.escape(p)}</p>" for p in paragraphs)

@@ -14,18 +14,12 @@ logger = logging.getLogger(__name__)
 
 
 class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
-    base_url = [
-        "https://www.asianovel.net/",
-        "https://www.wuxiasky.net/"
-    ]
+    base_url = ["https://www.asianovel.net/", "https://www.wuxiasky.net/"]
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self.cleaner.bad_css.update(
-            [
-                "div.asian-ads-top-content",
-                "div.asian-ads-bottom-content"
-            ]
+            ["div.asian-ads-top-content", "div.asian-ads-bottom-content"]
         )
 
     def select_search_items(self, query: str) -> Generator[Tag, None, None]:
@@ -81,7 +75,9 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         super().read_novel_info()
         tag = self._novel_soup.select_one(".story__status")
         if isinstance(tag, Tag):
-            self.status = parse_status(tag.get_text(strip=True).lower()) or NovelStatus.unknown
+            self.status = (
+                parse_status(tag.get_text(strip=True).lower()) or NovelStatus.unknown
+            )
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one("div.story__identity h1.story__identity-title")

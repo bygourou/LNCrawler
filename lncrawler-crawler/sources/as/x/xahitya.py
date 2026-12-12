@@ -57,10 +57,36 @@ def _series_key(title: str) -> str:
 
 # Chapter labels ("নৱম অধ্যায়", "একবিংশ খণ্ড") carry no series name.
 _ORDINAL_STEMS = (
-    "প্ৰথম", "দ্বিতীয়", "তৃতীয়", "চতুৰ্থ", "পঞ্চম", "ষষ্ঠ", "সপ্তম", "অষ্টম",
-    "নৱম", "দশম", "একাদশ", "দ্বাদশ", "ত্ৰয়োদশ", "চতুৰ্দশ", "পঞ্চদশ", "ষোড়শ",
-    "সপ্তদশ", "অষ্টাদশ", "ঊনবিংশ", "বিংশ", "একবিংশ", "দ্বাবিংশ", "ত্ৰয়োবিংশ",
-    "চতুৰ্বিংশ", "পঞ্চবিংশ", "ষড়বিংশ", "সপ্তবিংশ", "অষ্টাবিংশ", "ঊনত্ৰিংশ", "ত্ৰিংশ",
+    "প্ৰথম",
+    "দ্বিতীয়",
+    "তৃতীয়",
+    "চতুৰ্থ",
+    "পঞ্চম",
+    "ষষ্ঠ",
+    "সপ্তম",
+    "অষ্টম",
+    "নৱম",
+    "দশম",
+    "একাদশ",
+    "দ্বাদশ",
+    "ত্ৰয়োদশ",
+    "চতুৰ্দশ",
+    "পঞ্চদশ",
+    "ষোড়শ",
+    "সপ্তদশ",
+    "অষ্টাদশ",
+    "ঊনবিংশ",
+    "বিংশ",
+    "একবিংশ",
+    "দ্বাবিংশ",
+    "ত্ৰয়োবিংশ",
+    "চতুৰ্বিংশ",
+    "পঞ্চবিংশ",
+    "ষড়বিংশ",
+    "সপ্তবিংশ",
+    "অষ্টাবিংশ",
+    "ঊনত্ৰিংশ",
+    "ত্ৰিংশ",
 )
 _LABELS = {"অধ্যায়", "খণ্ড", "ভাগ", "পৰ্ব"}
 
@@ -150,7 +176,11 @@ class XahityaCrawler(Crawler):
         names: List[str] = []
         for term in terms:
             name = _clean(term.get("name", ""))
-            if name and term.get("slug") not in _GENERIC_CATEGORIES and name not in names:
+            if (
+                name
+                and term.get("slug") not in _GENERIC_CATEGORIES
+                and name not in names
+            ):
                 names.append(name)
         return names
 
@@ -258,7 +288,9 @@ class XahityaCrawler(Crawler):
         if not media_id:
             return None
         try:
-            media = self.get_json(f"{API}/media/{media_id}", params={"_fields": "source_url"})
+            media = self.get_json(
+                f"{API}/media/{media_id}", params={"_fields": "source_url"}
+            )
         except Exception:
             return None
         return media.get("source_url") or None

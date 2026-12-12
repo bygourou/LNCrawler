@@ -8,6 +8,7 @@ novel page text before its table of contents. A chapter posted twice (same "[N]"
 once, the story post rather than the translator notice. A key with only notices is dropped.
 Locked posts (password forms) are skipped by the template.
 """
+
 import logging
 import random
 import re
@@ -60,14 +61,21 @@ def _bracket_key(title: str) -> Optional[str]:
     s = m.group(1).lower()
     s = re.sub(r"side\s*story", "ss", s)
     s = re.sub(r"\b(?:part|p)\s*(\d+)\s*(?:episode|ep|e)\s*(\d+)\b", r"p\1e\2", s)
-    return "_".join(str(int(t)) if t.isdigit() else t for t in re.findall(r"[a-z]+|\d+", s)) or None
+    return (
+        "_".join(
+            str(int(t)) if t.isdigit() else t for t in re.findall(r"[a-z]+|\d+", s)
+        )
+        or None
+    )
 
 
 def _strip_nav(body: str) -> str:
     """Drop the chapter-end Back/Next buttons and sponsor line; translator notes stay."""
     return body_migrations.drop_blocks(
         body,
-        lambda text, tag: bool(_NAV.match(text)) or (len(text) <= 200 and bool(_SPONSOR.search(text))),
+        lambda text, tag: (
+            bool(_NAV.match(text)) or (len(text) <= 200 and bool(_SPONSOR.search(text)))
+        ),
     )
 
 
@@ -122,10 +130,14 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
                 return posts
             # An empty page or a repeated handle means the list ended early: fail, do not cache part of it.
             if not batch or handle in seen:
-                raise LNException(f"Post list of {host} ends early after {len(posts)} posts")
+                raise LNException(
+                    f"Post list of {host} ends early after {len(posts)} posts"
+                )
             seen.add(handle)
             time.sleep(random.uniform(1.0, 2.5))
-        raise LNException(f"More than {_MAX_PAGES} pages of posts on {host}: not read in full")
+        raise LNException(
+            f"More than {_MAX_PAGES} pages of posts on {host}: not read in full"
+        )
 
     def _scan(self) -> List[dict]:
         """Metadata of every post (no bodies), oldest first."""
@@ -163,18 +175,29 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
         groups: Dict[str, dict] = {}
         for slug, cat_posts in by_cat.items():
             title = _title_of(cat_posts, names[slug])
-            group = groups.setdefault(title.lower(), {"title": title, "count": 0, "cats": []})
+            group = groups.setdefault(
+                title.lower(), {"title": title, "count": 0, "cats": []}
+            )
             group["count"] += len(cat_posts)
             group["cats"].append((len(cat_posts), slug))
         rows = []
         for group in groups.values():
             cats = [slug for _, slug in sorted(group["cats"], reverse=True)]
-            rows.append({"title": group["title"], "slug": cats[0], "cats": cats, "count": group["count"]})
+            rows.append(
+                {
+                    "title": group["title"],
+                    "slug": cats[0],
+                    "cats": cats,
+                    "count": group["count"],
+                }
+            )
         rows.sort(key=lambda r: -r["count"])
 
         # Chapter posts keyed by permalink slug (the date part changes on re-publish).
         url_cats = {
-            _slug_of(p["URL"]): [t["slug"] for t in (p.get("categories") or {}).values() if t.get("slug")]
+            _slug_of(p["URL"]): [
+                t["slug"] for t in (p.get("categories") or {}).values() if t.get("slug")
+            ]
             for p in posts
             if p.get("URL")
         }
@@ -201,7 +224,9 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
                 row["title"] = name
         listed = [r for r in rows if "page" in r]
         if len(listed) < 5:
-            raise LNException(f"Only {len(listed)} novels in the menu of {self.home_url}")
+            raise LNException(
+                f"Only {len(listed)} novels in the menu of {self.home_url}"
+            )
         return listed
 
     def _rows(self, build: bool = False) -> List[dict]:
@@ -234,7 +259,11 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
     # ---- template hooks ------------------------------------------------
 
     def _is_notice(self, post: dict) -> bool:
-        return bool(_NOTICE.search(self.make_soup(post.get("content") or "").get_text(" ", strip=True)))
+        return bool(
+            _NOTICE.search(
+                self.make_soup(post.get("content") or "").get_text(" ", strip=True)
+            )
+        )
 
     def _posts(self) -> List[dict]:
         """The novel's chapters: one post per chapter key, the story post. A key with only notices is dropped."""
@@ -242,9 +271,14 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
             row = self._row()
             found: Dict[str, dict] = {}
             for slug in row["cats"]:
-                for post in self._pages(f"category={quote(slug, safe='')}", "ID,title,URL,content,categories,tags,date"):
+                for post in self._pages(
+                    f"category={quote(slug, safe='')}",
+                    "ID,title,URL,content,categories,tags,date",
+                ):
                     found.setdefault(post.get("URL") or str(post.get("ID")), post)
-            self._posts_cache = sorted(found.values(), key=lambda p: p.get("date") or "")
+            self._posts_cache = sorted(
+                found.values(), key=lambda p: p.get("date") or ""
+            )
         story: Dict[str, dict] = {}
         for post in self._posts_cache:
             key = _bracket_key(post.get("title"))
@@ -262,7 +296,10 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
                 if key in story:
                     kept.append(story[key])
         if len(done) > len(story):
-            logger.info("Dropped %d chapter(s) that have only a translator notice", len(done) - len(story))
+            logger.info(
+                "Dropped %d chapter(s) that have only a translator notice",
+                len(done) - len(story),
+            )
         return kept
 
     def download_chapter_body(self, chapter) -> str:
@@ -292,9 +329,15 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
         if entry is None:
             return ""
         lines: List[str] = []
-        for el in entry.find_all(["p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol"]):
+        for el in entry.find_all(
+            ["p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol"]
+        ):
             text = " ".join(el.get_text(" ").split())
-            if _TOC.match(text) or _SEPARATOR.match(text) or el.find("a", href=_CHAPTER_LINK):
+            if (
+                _TOC.match(text)
+                or _SEPARATOR.match(text)
+                or el.find("a", href=_CHAPTER_LINK)
+            ):
                 break
             text = _LABEL.sub("", text).strip()
             if text:

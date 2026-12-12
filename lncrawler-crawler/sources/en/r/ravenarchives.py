@@ -12,6 +12,7 @@
   skipped before download and counted in the log. Free rows are read in full.
 - Body: ``div.chapter-content``.
 """
+
 import json
 import logging
 import re
@@ -37,7 +38,19 @@ def _drop_stray_cyrillic(text: str) -> str:
 
 # The body opens with a "Chapter N: Title" line that repeats the reader heading.
 _TITLE_HEAD_RE = re.compile(r"^(chapter\s+\d+)\s*[:.\-–—]?\s*(.*)$", re.I | re.S)
-_BLOCK_TAGS = {"p", "div", "section", "blockquote", "li", "h1", "h2", "h3", "h4", "h5", "h6"}
+_BLOCK_TAGS = {
+    "p",
+    "div",
+    "section",
+    "blockquote",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+}
 
 
 def _norm(text: str) -> str:
@@ -51,19 +64,29 @@ def _drop_title_heading(body: Tag, title: str) -> None:
     if not want:
         return
     first = next(
-        (s for s in body.find_all(string=True) if s.strip() and not isinstance(s, Comment)),
+        (
+            s
+            for s in body.find_all(string=True)
+            if s.strip() and not isinstance(s, Comment)
+        ),
         None,
     )
     if first is None:
         return
     block = first.parent
-    while block is not body and block.name not in _BLOCK_TAGS and block.parent is not None:
+    while (
+        block is not body and block.name not in _BLOCK_TAGS and block.parent is not None
+    ):
         block = block.parent
     if block is body:
         return
     text = " ".join(block.get_text(" ", strip=True).split())
     match = _TITLE_HEAD_RE.match(text)
-    if len(text) <= 160 and match and want in {_norm(match.group(1)), _norm(match.group(2)), _norm(text)}:
+    if (
+        len(text) <= 160
+        and match
+        and want in {_norm(match.group(1)), _norm(match.group(2)), _norm(text)}
+    ):
         block.decompose()
 
 
@@ -103,7 +126,9 @@ class RavenArchivesCrawler(Crawler):
         # The catalog is one page, so search filters it by title.
         words = [w for w in re.split(r"\s+", query.lower()) if w]
         soup = self.get_soup(f"{self.home_url}search")
-        hits = [r for r in self._cards(soup) if all(w in r.title.lower() for w in words)]
+        hits = [
+            r for r in self._cards(soup) if all(w in r.title.lower() for w in words)
+        ]
         return hits[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -133,12 +158,16 @@ class RavenArchivesCrawler(Crawler):
             self.novel_synopsis = _drop_stray_cyrillic(text)
 
         self.novel_tags = list(
-            dict.fromkeys(g.get_text(" ", strip=True) for g in soup.select(".genre-pill"))
+            dict.fromkeys(
+                g.get_text(" ", strip=True) for g in soup.select(".genre-pill")
+            )
         )
 
         status = soup.select_one("#book-status")
         if status:
-            self.status = _STATUS.get(status.get_text(" ", strip=True).lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                status.get_text(" ", strip=True).lower(), NovelStatus.unknown
+            )
 
         self._read_chapters(soup)
 
@@ -165,7 +194,11 @@ class RavenArchivesCrawler(Crawler):
                 continue
             seen.add(url)
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, url=url, title=title or f"Chapter {number}")
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=url,
+                    title=title or f"Chapter {number}",
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

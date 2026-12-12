@@ -64,7 +64,10 @@ from lncrawler_api.models import (
 )
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 from lncrawler_api.services.folder_guard import ACTIVE_CRAWL_STATUSES
-from lncrawler_api.services.novel_operations import recount_comment_count, recount_source_votes
+from lncrawler_api.services.novel_operations import (
+    recount_comment_count,
+    recount_source_votes,
+)
 
 from . import purge_v2
 from .common import logger
@@ -101,8 +104,12 @@ class Mapping:
             "fingerprint_matches": self.matched,
             "offset": self.offset,
             "offset_matches": self.agreeing,
-            "chapters_mapped": sum(1 for pk in self.by_chapter.values() if pk is not None),
-            "chapters_unmapped": sum(1 for pk in self.by_chapter.values() if pk is None),
+            "chapters_mapped": sum(
+                1 for pk in self.by_chapter.values() if pk is not None
+            ),
+            "chapters_unmapped": sum(
+                1 for pk in self.by_chapter.values() if pk is None
+            ),
         }
 
 
@@ -112,7 +119,9 @@ class Mapping:
 def _chapters(source):
     """The source's chapters in position order, with their volume's number."""
     volume_numbers = dict(
-        Volume.objects.filter(novel_from_source_id=source.pk).values_list("volume_id", "number")
+        Volume.objects.filter(novel_from_source_id=source.pk).values_list(
+            "volume_id", "number"
+        )
     )
     rows = (
         Chapter.objects.filter(novel_from_source_id=source.pk)
@@ -120,8 +129,12 @@ def _chapters(source):
         .values_list("pk", "chapter_id", "number", "volume")
     )
     return [
-        _Chapter(pk=pk, position=position, number=number,
-                 volume_number=volume_numbers.get(volume))
+        _Chapter(
+            pk=pk,
+            position=position,
+            number=number,
+            volume_number=volume_numbers.get(volume),
+        )
         for pk, position, number, volume in rows
     ]
 
@@ -140,7 +153,8 @@ def _fingerprinted(chapters):
     values = {
         chapter_pk: (from_signed(value), length)
         for chapter_pk, value, length in ChapterFingerprint.objects.filter(
-            chapter_id__in=pks, chapter__has_content=True,
+            chapter_id__in=pks,
+            chapter__has_content=True,
         ).values_list("chapter_id", "fingerprint", "norm_length")
     }
     return [(pk, *values[pk]) for pk in pks if pk in values]
@@ -215,7 +229,10 @@ def chapter_mapping(source, target, fingerprints=True):
             match = by_position.get(chapter.position + offset)
         by_chapter[chapter.pk] = match
     return Mapping(
-        step_one=step_one, by_chapter=by_chapter, offset=offset, agreeing=agreeing,
+        step_one=step_one,
+        by_chapter=by_chapter,
+        offset=offset,
+        agreeing=agreeing,
         matched=len(step_one),
     )
 
@@ -246,9 +263,9 @@ def _move_history(source, target, mapping):
     """Move x's reading-history rows onto y (steps 1-3); return (moved, without a chapter)."""
     by_target = defaultdict(list)
     without_chapter = 0
-    for pk, chapter_pk in ReadingHistory.objects.filter(source_id=source.pk).values_list(
-        "pk", "current_chapter_id"
-    ):
+    for pk, chapter_pk in ReadingHistory.objects.filter(
+        source_id=source.pk
+    ).values_list("pk", "current_chapter_id"):
         if chapter_pk is None or chapter_pk not in mapping.by_chapter:
             # Nothing to map, or a chapter of another source (which a move keeps as it is).
             target_chapter = chapter_pk
@@ -261,7 +278,8 @@ def _move_history(source, target, mapping):
     for target_chapter, pks in by_target.items():
         # update(), not save(): ``last_read_at`` is auto_now and must not be bumped by a move.
         moved += ReadingHistory.objects.filter(pk__in=pks).update(
-            source_id=target.pk, current_chapter_id=target_chapter,
+            source_id=target.pk,
+            current_chapter_id=target_chapter,
         )
     return moved, without_chapter
 
@@ -274,7 +292,11 @@ def _move_votes(source, target):
     ``update()`` replaces ``SourceVote.save``, which is what keeps y's counters, hence the
     recount.
     """
-    taken = set(SourceVote.objects.filter(source_id=target.pk).values_list("ip_address", flat=True))
+    taken = set(
+        SourceVote.objects.filter(source_id=target.pk).values_list(
+            "ip_address", flat=True
+        )
+    )
     votes = SourceVote.objects.filter(source_id=source.pk)
     moving = votes.exclude(ip_address__in=taken)
     moved = moving.count()
@@ -293,8 +315,14 @@ def move_user_data(source, target, mapping):
     logger.info(
         "purge_library: source %s -> %s: comments %s moved, %s lost; history %s moved "
         "(%s without a chapter); votes %s moved, %s dropped",
-        source.pk, target.pk, comments_moved, comments_lost, history_moved,
-        history_without_chapter, votes_moved, votes_dropped,
+        source.pk,
+        target.pk,
+        comments_moved,
+        comments_lost,
+        history_moved,
+        history_without_chapter,
+        votes_moved,
+        votes_dropped,
     )
     return {
         "comments_moved": comments_moved,
@@ -309,7 +337,9 @@ def move_user_data(source, target, mapping):
 # -- the apply step -----------------------------------------------------------
 
 
-def _check_sources_on_locked_novel(source, target, locked_novel_id, pending_delete_ids=()):
+def _check_sources_on_locked_novel(
+    source, target, locked_novel_id, pending_delete_ids=()
+):
     """Re-read, under the lock, the novels ``source`` (and ``target``) live on; raise if stale.
 
     ``_apply_target`` verified the pairing before ``locked_move`` took the novel's lock, but an
@@ -330,13 +360,16 @@ def _check_sources_on_locked_novel(source, target, locked_novel_id, pending_dele
     so it still aborts. ``pending_delete_ids`` includes ``source`` itself; it is excluded
     explicitly either way.
     """
-    fresh_source_novel = NovelFromSource.objects.filter(pk=source.pk).values_list(
-        "novel_id", flat=True
-    ).first()
+    fresh_source_novel = (
+        NovelFromSource.objects.filter(pk=source.pk)
+        .values_list("novel_id", flat=True)
+        .first()
+    )
     if fresh_source_novel is None:
         raise StaleNovel(
             f"source {source.pk} no longer exists on the locked novel {locked_novel_id}",
-            gone=True, side="source",
+            gone=True,
+            side="source",
         )
     if fresh_source_novel != locked_novel_id:
         raise StaleNovel(
@@ -345,9 +378,11 @@ def _check_sources_on_locked_novel(source, target, locked_novel_id, pending_dele
             side="source",
         )
     if target is not None:
-        fresh_target_novel = NovelFromSource.objects.filter(pk=target.pk).values_list(
-            "novel_id", flat=True
-        ).first()
+        fresh_target_novel = (
+            NovelFromSource.objects.filter(pk=target.pk)
+            .values_list("novel_id", flat=True)
+            .first()
+        )
         if fresh_target_novel is None:
             raise StaleNovel(
                 f"target {target.pk} no longer exists on the locked novel {locked_novel_id}",
@@ -393,7 +428,8 @@ def _lowest_pk_sibling(source, exclude_ids=()):
 def _has_active_crawl(novel_id):
     """Whether a crawl of this novel is running now: skip it, retry next run."""
     return Job.objects.filter(
-        novel_id=novel_id, status__in=ACTIVE_CRAWL_STATUSES,
+        novel_id=novel_id,
+        status__in=ACTIVE_CRAWL_STATUSES,
     ).exists()
 
 
@@ -492,12 +528,16 @@ class PurgeApplyMixin:
             "votes_lost": None,
             "novel_deleted": False,
         }
-        source = NovelFromSource.objects.select_related("novel").filter(
-            pk=decision["source"]["id"]
-        ).first()
+        source = (
+            NovelFromSource.objects.select_related("novel")
+            .filter(pk=decision["source"]["id"])
+            .first()
+        )
         if source is None:
             # Deleted by an earlier decision of the same run, or by an admin since the scan.
-            return _outcome(outcome, "gone", "the source no longer exists: nothing to delete")
+            return _outcome(
+                outcome, "gone", "the source no longer exists: nothing to delete"
+            )
 
         # The last-source row: the source is the novel's last one, so nothing receives its user data.
         # The flag is not trusted for that: the evaluator derives it from the *live* siblings
@@ -537,13 +577,16 @@ class PurgeApplyMixin:
             target = self._apply_target(decision, source, pending_delete_ids)
             if target is None:
                 return _outcome(
-                    outcome, "refused",
+                    outcome,
+                    "refused",
                     "the sibling that would receive the user data is gone: "
                     "retried on the next run",
                 )
         if _has_active_crawl(source.novel_id):
             return _outcome(
-                outcome, "skipped", "a crawl of this novel is active: retried on the next run",
+                outcome,
+                "skipped",
+                "a crawl of this novel is active: retried on the next run",
             )
 
         moved = {}
@@ -561,7 +604,10 @@ class PurgeApplyMixin:
             # with the moves) and is recorded below. The last-source re-assert allows
             # only this run's pending deletes beside the source (see the guard).
             _check_sources_on_locked_novel(
-                source, target, locked_novel_id, pending_delete_ids=pending_delete_ids,
+                source,
+                target,
+                locked_novel_id,
+                pending_delete_ids=pending_delete_ids,
             )
             if target is None:
                 # Truly-last path: count the votes the cascade is about to take, inside
@@ -569,33 +615,36 @@ class PurgeApplyMixin:
                 votes_lost = SourceVote.objects.filter(source_id=source.pk).count()
                 return
             mapping = chapter_mapping(
-                source, target, fingerprints=decision["case"] != "mtl",
+                source,
+                target,
+                fingerprints=decision["case"] != "mtl",
             )
             moved.update(move_user_data(source, target, mapping))
             refresh_chapter_stats([target.pk])
 
         try:
             deleted = self._delete_source_named(
-                source, _audit_reason(decision, sibling=outcome["sibling"]),
+                source,
+                _audit_reason(decision, sibling=outcome["sibling"]),
                 prepare=prepare,
             )
         except StaleNovel as exc:
             logger.warning(
                 "purge_library: stale novel applying source %s (target %s): %s",
-                source.pk, target.pk if target is not None else None, exc,
+                source.pk,
+                target.pk if target is not None else None,
+                exc,
             )
             if exc.gone:
                 # Gone on any side (source row, or novel+source by cascade) is a
                 # benign event, not a failure to retry.
                 if exc.side == "novel":
                     note = (
-                        "the novel no longer exists under the lock: "
-                        "nothing to delete"
+                        "the novel no longer exists under the lock: nothing to delete"
                     )
                 else:
                     note = (
-                        "the source no longer exists under the lock: "
-                        "nothing to delete"
+                        "the source no longer exists under the lock: nothing to delete"
                     )
                 return _outcome(outcome, "gone", note)
             side = exc.side or "source"
@@ -613,11 +662,13 @@ class PurgeApplyMixin:
         if not deleted:
             if _has_active_crawl(source.novel_id):
                 return _outcome(
-                    outcome, "skipped",
+                    outcome,
+                    "skipped",
                     "a crawl of this novel is active: retried on the next run",
                 )
             return _outcome(
-                outcome, "failed",
+                outcome,
+                "failed",
                 "the deletion raised or the novel was locked by another move: logged, "
                 "retried on the next run",
             )
@@ -684,11 +735,20 @@ def _audit_reason(decision, sibling=None):
 def _summary(outcomes):
     """The counts the applied report opens with, all derived from the outcomes."""
     totals = {
-        "deleted": 0, "skipped": 0, "refused": 0, "failed": 0, "gone": 0,
-        "novels_deleted": 0, "comments_moved": 0, "comments_lost": 0,
-        "reading_history_moved": 0, "reading_history_without_chapter": 0,
+        "deleted": 0,
+        "skipped": 0,
+        "refused": 0,
+        "failed": 0,
+        "gone": 0,
+        "novels_deleted": 0,
+        "comments_moved": 0,
+        "comments_lost": 0,
+        "reading_history_moved": 0,
+        "reading_history_without_chapter": 0,
         "reading_history_lost": 0,
-        "votes_moved": 0, "votes_dropped": 0, "votes_lost": 0,
+        "votes_moved": 0,
+        "votes_dropped": 0,
+        "votes_lost": 0,
     }
     for outcome in outcomes:
         totals[outcome["outcome"]] = totals.get(outcome["outcome"], 0) + 1
@@ -707,7 +767,9 @@ def _summary(outcomes):
 
 def applied_path():
     """Where the applied report lives: next to the decisions, in the trash root."""
-    return os.path.join(settings.LNCRAWL_OUTPUT_PATH, purge_v2.TRASH_DIRNAME, APPLIED_FILENAME)
+    return os.path.join(
+        settings.LNCRAWL_OUTPUT_PATH, purge_v2.TRASH_DIRNAME, APPLIED_FILENAME
+    )
 
 
 def write_applied(applied, path=None):
@@ -723,5 +785,7 @@ def write_applied(applied, path=None):
         os.makedirs(parent, exist_ok=True)
     from lncrawl.utils.atomic import atomic_write
 
-    atomic_write(path, json.dumps(applied, ensure_ascii=False, indent=2, sort_keys=True))
+    atomic_write(
+        path, json.dumps(applied, ensure_ascii=False, indent=2, sort_keys=True)
+    )
     return path

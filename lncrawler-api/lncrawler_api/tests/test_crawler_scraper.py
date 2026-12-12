@@ -51,11 +51,11 @@ class FakeResponse:
     def __init__(self, status_code, headers=None):
         self.status_code = status_code
         self.headers = headers or {}
-        self.encoding = 'utf8'
+        self.encoding = "utf8"
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise HTTPError(f'HTTP {self.status_code}', response=self)
+            raise HTTPError(f"HTTP {self.status_code}", response=self)
 
 
 class FakeSession:
@@ -70,7 +70,7 @@ class FakeSession:
         self.calls += 1
         status = self.statuses.pop(0) if self.statuses else 200
         # A Retry-After of 0 keeps a retried request instant.
-        return FakeResponse(status, {'Retry-After': '0'})
+        return FakeResponse(status, {"Retry-After": "0"})
 
     def close(self):
         pass
@@ -84,14 +84,14 @@ class RateLimitedTests(SimpleTestCase):
         # to the host; each test starts from a host with no learnt delay.
         taskman.reset_slowdown()
         self.addCleanup(taskman.reset_slowdown)
-        scraper = Scraper('https://example.test/')
+        scraper = Scraper("https://example.test/")
         self.addCleanup(scraper.close)
         scraper.scraper = FakeSession(statuses)
         return scraper
 
     def fetch(self, scraper, **kwargs):
-        with mock.patch('lncrawl.core.scraper._host_is_public', return_value=True):
-            return scraper.get_response('https://example.test/novel', **kwargs)
+        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
+            return scraper.get_response("https://example.test/novel", **kwargs)
 
     def test_a_429_that_ends_the_request_is_recorded(self):
         scraper = self.make_scraper(429)
@@ -130,8 +130,8 @@ class RateLimitedTests(SimpleTestCase):
         # The gate the request went through: the next request to this host waits.
         scraper = self.make_scraper(429, 200)
         self.fetch(scraper, max_retries=1)
-        self.assertEqual(taskman._SLOWDOWN.interval('example.test'), 1)
+        self.assertEqual(taskman._SLOWDOWN.interval("example.test"), 1)
         # Ten clean answers halve it back down to nothing.
         for _ in range(10):
-            taskman._SLOWDOWN.record('example.test', 200)
-        self.assertEqual(taskman._SLOWDOWN.interval('example.test'), 0)
+            taskman._SLOWDOWN.record("example.test", 200)
+        self.assertEqual(taskman._SLOWDOWN.interval("example.test"), 0)

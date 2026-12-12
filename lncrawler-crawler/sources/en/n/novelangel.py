@@ -53,7 +53,7 @@ def _unwrap(payload: Any) -> Dict[str, Any]:
 def _as_int(value: Any) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 
@@ -153,7 +153,9 @@ class NovelAngelCrawler(Crawler):
         self.novel_cover = book.get("bookImage") or None
         self.novel_synopsis = _paragraphs(book.get("description") or "")
         self.novel_tags = _tags(book.get("tags"))
-        self.status = _STATUS.get(str(book.get("status") or "").lower(), NovelStatus.unknown)
+        self.status = _STATUS.get(
+            str(book.get("status") or "").lower(), NovelStatus.unknown
+        )
 
         chapters = [c for c in book.get("chapters") or [] if isinstance(c, dict)]
         chapters.sort(key=lambda c: _as_int(c.get("chapterNo")))
@@ -176,7 +178,9 @@ class NovelAngelCrawler(Crawler):
                 )
             )
         if locked:
-            logger.info("%s: skipped %d locked (coin) chapter(s)", self.novel_url, locked)
+            logger.info(
+                "%s: skipped %d locked (coin) chapter(s)", self.novel_url, locked
+            )
 
     # -- body ---------------------------------------------------------- #
 

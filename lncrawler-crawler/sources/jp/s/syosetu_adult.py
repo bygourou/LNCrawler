@@ -87,7 +87,9 @@ class SyosetuAdultCrawler(Crawler):
         pager_last = soup.select_one(".c-pager__item--last")
         if pager_last and "href" in pager_last.attrs:
             page_num = int(pager_last["href"].split("=")[-1])
-            soups += [self.get_soup(f"{self.novel_url}?p={x}") for x in range(2, page_num + 1)]
+            soups += [
+                self.get_soup(f"{self.novel_url}?p={x}") for x in range(2, page_num + 1)
+            ]
 
         volume_id = 0
         chapter_id = 0
@@ -143,9 +145,7 @@ class SyosetuAdultCrawler(Crawler):
         match = re.search(r"/(n[a-z0-9]+)/?$", self.novel_url.rstrip("/"))
         if not match:
             return
-        info_url = self.absolute_url(
-            f"/novelview/infotop/ncode/{match.group(1)}/"
-        )
+        info_url = self.absolute_url(f"/novelview/infotop/ncode/{match.group(1)}/")
         info = self.get_soup(info_url)
         status_tag = info.select_one(".p-infotop-type__type")
         if status_tag:

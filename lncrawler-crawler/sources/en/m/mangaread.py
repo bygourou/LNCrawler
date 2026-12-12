@@ -42,9 +42,7 @@ class MangaReadCrawler(Crawler):
         results = []
         page = 1
         while len(results) < offset + limit:
-            soup = self.get_soup(
-                f"{self.home_url}manga/page/{page}/?m_orderby=views"
-            )
+            soup = self.get_soup(f"{self.home_url}manga/page/{page}/?m_orderby=views")
             items = soup.select(".page-listing-item")
             if not items:
                 break
@@ -80,10 +78,7 @@ class MangaReadCrawler(Crawler):
         logger.info("Novel cover: %s", self.novel_cover)
 
         self.novel_author = " ".join(
-            [
-                a.text.strip()
-                for a in soup.select('.author-content a[href*="m-author"]')
-            ]
+            [a.text.strip() for a in soup.select('.author-content a[href*="m-author"]')]
         )
         logger.info("%s", self.novel_author)
 

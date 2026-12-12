@@ -48,7 +48,10 @@ _ADULT_TAG_RE = re.compile(r"^\s*(?:r-?18|18\+)\s*$", re.I)
 _LABELS = ["Korean Title", "Author", "Translator", "Status", "Total Volumes"]
 _LABEL_ALT = "|".join(re.escape(x) for x in _LABELS)
 _FIELD_RE = {
-    lab: re.compile(rf"{re.escape(lab)}:\s*(.*?)\s*(?=(?:⋆\s*)?(?:{_LABEL_ALT})\s*:|Support the author|Table of Contents|$)", re.I)
+    lab: re.compile(
+        rf"{re.escape(lab)}:\s*(.*?)\s*(?=(?:⋆\s*)?(?:{_LABEL_ALT})\s*:|Support the author|Table of Contents|$)",
+        re.I,
+    )
     for lab in _LABELS
 }
 _STATUS = {
@@ -93,12 +96,19 @@ class ZzzNovelsCrawler(Crawler):
         cat_links = {}
         for a in foot.select("a[href]"):
             if a["href"].startswith(_CATEGORY_PREFIX):
-                cat_links.setdefault(a["href"].split(_CATEGORY_PREFIX, 1)[1].split("?")[0].strip("/"), _strip_text(a))
+                cat_links.setdefault(
+                    a["href"].split(_CATEGORY_PREFIX, 1)[1].split("?")[0].strip("/"),
+                    _strip_text(a),
+                )
         if len(cat_links) != 1:
             logger.warning("Post without a single novel category: %s", url)
             return None
         cat, name = next(iter(cat_links.items()))
-        tags = [_strip_text(a) for a in foot.select("a[href]") if a["href"].startswith(_TAG_PREFIX)]
+        tags = [
+            _strip_text(a)
+            for a in foot.select("a[href]")
+            if a["href"].startswith(_TAG_PREFIX)
+        ]
         ld = None
         for s in soup.select("script[type='application/ld+json']"):
             try:
@@ -107,12 +117,20 @@ class ZzzNovelsCrawler(Crawler):
             except ValueError:
                 continue
         date = (ld or {}).get("datePublished") or ""
-        return cat, name, {
-            "url": url,
-            "title": _strip_text(soup.select_one("[data-hook='post-title']") or soup.select_one("h1") or soup.title),
-            "date": date,
-            "tags": tags,
-        }
+        return (
+            cat,
+            name,
+            {
+                "url": url,
+                "title": _strip_text(
+                    soup.select_one("[data-hook='post-title']")
+                    or soup.select_one("h1")
+                    or soup.title
+                ),
+                "date": date,
+                "tags": tags,
+            },
+        )
 
     def _index(self) -> Dict:
         """Built once per run: novel slug -> posts, plus the catalog names and static pages."""
@@ -141,16 +159,24 @@ class ZzzNovelsCrawler(Crawler):
             href = a["href"].split("#")[0].split("?")[0].rstrip("/")
             if not href.startswith(_SITE + "/") or href == _SITE:
                 continue
-            seg = href[len(_SITE) + 1:]
-            if "/" in seg or seg in ("recent-updates", "about-me") or seg.endswith(".xml"):
+            seg = href[len(_SITE) + 1 :]
+            if (
+                "/" in seg
+                or seg in ("recent-updates", "about-me")
+                or seg.endswith(".xml")
+            ):
                 continue
             if href not in page_slug:
                 page_slug[href] = ""
         static: Dict[str, Tuple[str, str]] = {}
         for page in page_slug:
             soup = self.get_soup(page)
-            votes = Counter(post_slug[u] for a in soup.select("a[href]")
-                            for u in [a["href"].split("#")[0]] if u in post_slug)
+            votes = Counter(
+                post_slug[u]
+                for a in soup.select("a[href]")
+                for u in [a["href"].split("#")[0]]
+                if u in post_slug
+            )
             if not votes:
                 continue
             slug, _ = votes.most_common(1)[0]
@@ -170,7 +196,8 @@ class ZzzNovelsCrawler(Crawler):
             idx = self._index()
             cached = [
                 SearchResult(title=name, url=_CATEGORY_PREFIX + slug)
-                for slug, name in idx["names"].items() if idx["posts"].get(slug)
+                for slug, name in idx["names"].items()
+                if idx["posts"].get(slug)
             ]
             self._catalog_cache = cached
         return cached
@@ -179,7 +206,9 @@ class ZzzNovelsCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -189,7 +218,7 @@ class ZzzNovelsCrawler(Crawler):
     def read_novel_info(self) -> None:
         if not self.novel_url.startswith(_CATEGORY_PREFIX):
             raise LNException(f"Not a novel category URL: {self.novel_url}")
-        slug = self.novel_url[len(_CATEGORY_PREFIX):].strip("/")
+        slug = self.novel_url[len(_CATEGORY_PREFIX) :].strip("/")
         idx = self._index()
         posts = idx["posts"].get(slug)
         if not posts:
@@ -203,7 +232,10 @@ class ZzzNovelsCrawler(Crawler):
             page, text = static
             soup = self.get_soup(page)
             # The novel's cover is the first captioned image of its page; the og:image is the site banner.
-            img = next((i for i in soup.select("img[src]") if (i.get("alt") or "").strip()), None)
+            img = next(
+                (i for i in soup.select("img[src]") if (i.get("alt") or "").strip()),
+                None,
+            )
             self.novel_cover = img["src"] if img else None
             fields = {}
             for lab, rx in _FIELD_RE.items():
@@ -215,13 +247,19 @@ class ZzzNovelsCrawler(Crawler):
             if status in _STATUS:
                 self.status = _STATUS[status]
             # The blurb sits after the volume count, before the site's "Support the author" line.
-            m = re.search(r"Total Volumes:\s*(.*?)(?:Support the author|Table of Contents|$)", text, re.I)
+            m = re.search(
+                r"Total Volumes:\s*(.*?)(?:Support the author|Table of Contents|$)",
+                text,
+                re.I,
+            )
             if m:
                 blurb = _VOLUME_PREFIX_RE.sub("", m.group(1), count=1).strip()
                 self.novel_synopsis = blurb
 
         for i, post in enumerate(posts, 1):
-            self.chapters.append(Chapter(id=i, url=post["url"], title=post["title"], volume=1))
+            self.chapters.append(
+                Chapter(id=i, url=post["url"], title=post["title"], volume=1)
+            )
         if not self.chapters:
             raise LNException(f"No chapters for {self.novel_url}")
 

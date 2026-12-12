@@ -12,8 +12,13 @@ APP_GROUPS = [
     (
         "Library",
         [
-            "Novel", "NovelAlias", "NovelFromSource", "Chapter", "Volume",
-            "ExternalSource", "PlaceholderCover",
+            "Novel",
+            "NovelAlias",
+            "NovelFromSource",
+            "Chapter",
+            "Volume",
+            "ExternalSource",
+            "PlaceholderCover",
         ],
     ),
     (
@@ -23,8 +28,15 @@ APP_GROUPS = [
     (
         "Community",
         [
-            "CustomUser", "Comment", "CommentVote", "Review", "ReviewReaction",
-            "ChatMessage", "SourceVote", "Friendship", "ProfilePinnedNovel",
+            "CustomUser",
+            "Comment",
+            "CommentVote",
+            "Review",
+            "ReviewReaction",
+            "ChatMessage",
+            "SourceVote",
+            "Friendship",
+            "ProfilePinnedNovel",
         ],
     ),
     ("Stats", ["NovelRating", "WeeklySourceView", "NovelSimilarity"]),
@@ -37,7 +49,9 @@ DISPLAY_NAMES = {
 
 _GROUP_OF = {model: name for name, models in APP_GROUPS for model in models}
 _POSITION_IN_GROUP = {
-    model: position for _name, models in APP_GROUPS for position, model in enumerate(models)
+    model: position
+    for _name, models in APP_GROUPS
+    for position, model in enumerate(models)
 }
 
 _original_get_app_list = admin.site.get_app_list

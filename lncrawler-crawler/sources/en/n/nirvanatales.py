@@ -7,6 +7,7 @@ returns each post's body, so these are skipped when the list is read and counted
 (per novel). A novel with some locked chapters stays listed. Chapter titles lose the novel
 name prefix. The cover comes from the novel's category page; the site exposes no per-novel genres.
 """
+
 import logging
 import re
 from html import unescape
@@ -100,5 +101,7 @@ class NirvanaTalesCrawler(WPCategoryTemplate):
 def _strip_novel_prefix(title: str, novel: str) -> str:
     if not novel:
         return title
-    rest = re.sub(rf"^\s*{re.escape(novel)}\s*[-–—:|]*\s*", "", title, flags=re.I).strip()
+    rest = re.sub(
+        rf"^\s*{re.escape(novel)}\s*[-–—:|]*\s*", "", title, flags=re.I
+    ).strip()
     return rest or title

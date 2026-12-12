@@ -7,12 +7,14 @@ def parse_page_size(request, default=20, max_size=50):
     raw = request.GET.get("page_size", default) if hasattr(request, "GET") else default
     try:
         value = int(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     return max(1, min(value, max_size))
 
 
-def paginate(request, queryset, default_size, max_size, count_queryset=None, count=None):
+def paginate(
+    request, queryset, default_size, max_size, count_queryset=None, count=None
+):
     """Return ``(paginator, page)``.
 
     The total comes from one of two places, never both:
@@ -32,15 +34,28 @@ def paginate(request, queryset, default_size, max_size, count_queryset=None, cou
 
 
 def paginated_response(
-    request, queryset, serializer_class, *,
-    default_size=20, max_size=100, context=None, extra=None, count_queryset=None, count=None,
+    request,
+    queryset,
+    serializer_class,
+    *,
+    default_size=20,
+    max_size=100,
+    context=None,
+    extra=None,
+    count_queryset=None,
+    count=None,
 ):
     """Standard list envelope: {count, total_pages, current_page, results}.
 
     ``count`` and ``count_queryset`` are mutually exclusive, see ``paginate``.
     """
     paginator, page_obj = paginate(
-        request, queryset, default_size, max_size, count_queryset=count_queryset, count=count,
+        request,
+        queryset,
+        default_size,
+        max_size,
+        count_queryset=count_queryset,
+        count=count,
     )
     serializer_context = {"request": request}
     if context:
@@ -49,7 +64,9 @@ def paginated_response(
         "count": paginator.count,
         "total_pages": paginator.num_pages,
         "current_page": page_obj.number,
-        "results": serializer_class(page_obj, many=True, context=serializer_context).data,
+        "results": serializer_class(
+            page_obj, many=True, context=serializer_context
+        ).data,
     }
     if extra:
         payload.update(extra)
@@ -57,18 +74,25 @@ def paginated_response(
 
 
 def paginated_reviews_response(
-    request, queryset, serializer_class, *, default_size=20, max_size=50,
+    request,
+    queryset,
+    serializer_class,
+    *,
+    default_size=20,
+    max_size=50,
 ):
     """Reviews envelope: {reviews, pagination:{...}}."""
     paginator, page_obj = paginate(request, queryset, default_size, max_size)
     serializer = serializer_class(page_obj, many=True, context={"request": request})
-    return Response({
-        "reviews": serializer.data,
-        "pagination": {
-            "current_page": page_obj.number,
-            "total_pages": paginator.num_pages,
-            "total_reviews": paginator.count,
-            "has_next": page_obj.has_next(),
-            "has_previous": page_obj.has_previous(),
-        },
-    })
+    return Response(
+        {
+            "reviews": serializer.data,
+            "pagination": {
+                "current_page": page_obj.number,
+                "total_pages": paginator.num_pages,
+                "total_reviews": paginator.count,
+                "has_next": page_obj.has_next(),
+                "has_previous": page_obj.has_previous(),
+            },
+        }
+    )

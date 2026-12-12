@@ -9,11 +9,11 @@ def chapter_comment_context(request, chapter):
     """Serializer context for the chapter comment profile, derived from a chapter."""
     source = chapter.novel_from_source
     return {
-        'request': request,
-        'chapter_display_title': chapter.display_title,
-        'chapter_id': chapter.chapter_id,
-        'source_name': source.external_source.source_name,
-        'source_slug': source.source_slug,
+        "request": request,
+        "chapter_display_title": chapter.display_title,
+        "chapter_id": chapter.chapter_id,
+        "source_name": source.external_source.source_name,
+        "source_slug": source.source_slug,
     }
 
 
@@ -24,8 +24,9 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     labels carried in the serializer context; ``profile`` adds the target a
     comment was posted on (for the profile comments tab).
     """
+
     replies = serializers.SerializerMethodField()
-    user = UserSerializer(read_only=True, profile='compact')
+    user = UserSerializer(read_only=True, profile="compact")
     vote_score = serializers.IntegerField(read_only=True)
     upvotes = serializers.IntegerField(read_only=True)
     downvotes = serializers.IntegerField(read_only=True)
@@ -43,33 +44,52 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     target_source_slug = serializers.SerializerMethodField()
     target_chapter_number = serializers.SerializerMethodField()
 
-    default_profile = 'novel'
+    default_profile = "novel"
     _base_fields = [
-        'id', 'author_name', 'message', 'contains_spoiler', 'created_at',
-        'upvotes', 'downvotes', 'vote_score', 'user', 'replies',
-        'user_vote',
+        "id",
+        "author_name",
+        "message",
+        "contains_spoiler",
+        "created_at",
+        "upvotes",
+        "downvotes",
+        "vote_score",
+        "user",
+        "replies",
+        "user_vote",
     ]
     field_profiles = {
-        'novel': _base_fields + ['type', 'edited'],
-        'chapter': _base_fields + [
-            'type', 'chapter_display_title', 'chapter_id', 'source_name', 'source_slug', 'edited',
+        "novel": _base_fields + ["type", "edited"],
+        "chapter": _base_fields
+        + [
+            "type",
+            "chapter_display_title",
+            "chapter_id",
+            "source_name",
+            "source_slug",
+            "edited",
         ],
-        'profile': _base_fields + [
-            'target_type', 'target_title', 'target_slug',
-            'target_novel_slug', 'target_source_slug', 'target_chapter_number',
+        "profile": _base_fields
+        + [
+            "target_type",
+            "target_title",
+            "target_slug",
+            "target_novel_slug",
+            "target_source_slug",
+            "target_chapter_number",
         ],
     }
 
     class Meta:
         model = Comment
-        read_only_fields = ['id', 'created_at', 'upvotes', 'downvotes', 'vote_score']
+        read_only_fields = ["id", "created_at", "upvotes", "downvotes", "vote_score"]
 
     def get_replies(self, obj):
         # The thread views pass the whole reply tree as a prebuilt
         # ``comment_children`` map so the recursion never queries. Elsewhere
         # (single comment, profile tab) fall back to the related manager, which
         # is a no-op when the caller prefetched ``replies``.
-        children = self.context.get('comment_children')
+        children = self.context.get("comment_children")
         if children is not None:
             replies = children.get(obj.id, [])
         else:
@@ -82,12 +102,14 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     def get_user_vote(self, obj):
         # Batch path: the thread views precompute {comment_id: vote_type} for
         # the viewer in one query and drop it in the context.
-        if 'comment_user_votes' in self.context:
-            return self.context['comment_user_votes'].get(obj.id)
-        request = self.context.get('request')
+        if "comment_user_votes" in self.context:
+            return self.context["comment_user_votes"].get(obj.id)
+        request = self.context.get("request")
         if request:
             ip_address = get_client_ip(request)
-            vote = CommentVote.objects.filter(comment=obj, ip_address=ip_address).first()
+            vote = CommentVote.objects.filter(
+                comment=obj, ip_address=ip_address
+            ).first()
             if vote:
                 return vote.vote_type
         return None
@@ -96,22 +118,22 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         return self.profile
 
     def get_chapter_display_title(self, obj):
-        return self.context.get('chapter_display_title')
+        return self.context.get("chapter_display_title")
 
     def get_chapter_id(self, obj):
-        return self.context.get('chapter_id')
+        return self.context.get("chapter_id")
 
     def get_source_name(self, obj):
-        return self.context.get('source_name')
+        return self.context.get("source_name")
 
     def get_source_slug(self, obj):
-        return self.context.get('source_slug')
+        return self.context.get("source_slug")
 
     def _target(self, obj):
         if obj.novel_id:
-            return 'novel', obj.novel
+            return "novel", obj.novel
         if obj.chapter_id:
-            return 'chapter', obj.chapter
+            return "chapter", obj.chapter
         return None, None
 
     def get_target_type(self, obj):
@@ -121,11 +143,11 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         kind, target = self._target(obj)
         if target is None:
             return None
-        if kind == 'chapter':
+        if kind == "chapter":
             return target.display_title
         # Novels: like the novel cards, the source the viewer reads, else the novel's canonical
         # source (its canonical_source is prefetched by the profile comments view).
-        histories = getattr(target, 'viewer_histories', None)
+        histories = getattr(target, "viewer_histories", None)
         if histories and histories[0].source.title:
             return histories[0].source.title
         return str(target)
@@ -134,26 +156,26 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         kind, target = self._target(obj)
         if target is None:
             return None
-        if kind == 'novel':
+        if kind == "novel":
             return target.slug
         return None
 
     def get_target_novel_slug(self, obj):
         kind, target = self._target(obj)
-        if kind == 'novel':
+        if kind == "novel":
             return target.slug
-        if kind == 'chapter':
+        if kind == "chapter":
             return target.novel_from_source.novel.slug
         return None
 
     def get_target_source_slug(self, obj):
         kind, target = self._target(obj)
-        if kind == 'chapter':
+        if kind == "chapter":
             return target.novel_from_source.source_slug
         return None
 
     def get_target_chapter_number(self, obj):
         kind, target = self._target(obj)
-        if kind == 'chapter':
+        if kind == "chapter":
             return target.chapter_id
         return None

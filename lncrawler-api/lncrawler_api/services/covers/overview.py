@@ -9,19 +9,19 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 
 from .html_text import HTMLTextExtractor
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 
 class OverviewGenerator:
     """Renders the 1200x630 Open Graph overview image for a source."""
 
-    FONT_DIR_NAME = 'fonts'
-    OG_BANNER_FILE = 'og-image.webp'
+    FONT_DIR_NAME = "fonts"
+    OG_BANNER_FILE = "og-image.webp"
     DEFAULT_FONT_FILE = "NotoSans-Regular.ttf"
     CJK_FONT_FILES_MAP = {
-        'sc': "NotoSansSC-Regular.ttf",
-        'jp': "NotoSansJP-Regular.ttf",
-        'kr': "NotoSansKR-Regular.ttf",
+        "sc": "NotoSansSC-Regular.ttf",
+        "jp": "NotoSansJP-Regular.ttf",
+        "kr": "NotoSansKR-Regular.ttf",
     }
     FALLBACK_SYSTEM_FONT_NAME = "arial.ttf"
 
@@ -39,22 +39,29 @@ class OverviewGenerator:
     def _initialize_font_paths(self):
         font_base_dir = Path(str(settings.STATIC_ROOT)) / self.FONT_DIR_NAME
         self.font_file_paths = {
-            'default': font_base_dir / self.DEFAULT_FONT_FILE,
+            "default": font_base_dir / self.DEFAULT_FONT_FILE,
         }
         for lang_code, font_file in self.CJK_FONT_FILES_MAP.items():
             self.font_file_paths[lang_code] = font_base_dir / font_file
 
         if not font_base_dir.is_dir():
-            logger.warning("Font directory not found: %s. Font loading may fail.", font_base_dir)
-        if not self.font_file_paths['default'].exists():
-            logger.warning("Default font not found: %s. Font loading may rely on fallbacks.", self.font_file_paths['default'])
+            logger.warning(
+                "Font directory not found: %s. Font loading may fail.", font_base_dir
+            )
+        if not self.font_file_paths["default"].exists():
+            logger.warning(
+                "Default font not found: %s. Font loading may rely on fallbacks.",
+                self.font_file_paths["default"],
+            )
 
-    def _get_font_instance(self, text_content: str, size: int) -> ImageFont.FreeTypeFont:
-        default_font_path = self.font_file_paths.get('default')
+    def _get_font_instance(
+        self, text_content: str, size: int
+    ) -> ImageFont.FreeTypeFont:
+        default_font_path = self.font_file_paths.get("default")
 
         paths_to_try = []
         if self.text_has_cjk(text_content):
-            for lang_code in ['sc', 'jp', 'kr']:
+            for lang_code in ["sc", "jp", "kr"]:
                 p = self.font_file_paths.get(lang_code)
                 if p and p.exists():
                     paths_to_try.append(p)
@@ -75,7 +82,9 @@ class OverviewGenerator:
                 self.loaded_font_objects[cache_key] = font
                 return font
             except OSError:
-                logger.warning("Could not load font %s (size %s). Trying next.", font_path, size)
+                logger.warning(
+                    "Could not load font %s (size %s). Trying next.", font_path, size
+                )
                 continue
 
         cache_key = (self.FALLBACK_SYSTEM_FONT_NAME, size)
@@ -84,29 +93,39 @@ class OverviewGenerator:
         try:
             font = ImageFont.truetype(self.FALLBACK_SYSTEM_FONT_NAME, size)
             self.loaded_font_objects[cache_key] = font
-            logger.warning("Using system fallback font: %s (size %s)", self.FALLBACK_SYSTEM_FONT_NAME, size)
+            logger.warning(
+                "Using system fallback font: %s (size %s)",
+                self.FALLBACK_SYSTEM_FONT_NAME,
+                size,
+            )
             return font
         except OSError:
-            logger.error("System fallback font %s (size %s) also failed.", self.FALLBACK_SYSTEM_FONT_NAME, size)
+            logger.error(
+                "System fallback font %s (size %s) also failed.",
+                self.FALLBACK_SYSTEM_FONT_NAME,
+                size,
+            )
             cache_key_pillow_default = ("_pillow_default_", size)
             if cache_key_pillow_default in self.loaded_font_objects:
                 return self.loaded_font_objects[cache_key_pillow_default]
             pillow_font = ImageFont.load_default()
             self.loaded_font_objects[cache_key_pillow_default] = pillow_font
-            logger.error("Using Pillow's built-in bitmap font. Text quality and size will be severely affected.")
+            logger.error(
+                "Using Pillow's built-in bitmap font. Text quality and size will be severely affected."
+            )
             return pillow_font
 
     def generate_overview(self, source):
         try:
             # The source folder must exist: a stale path fails the save below, it does not recreate the folder.
             output_dir = Path(settings.LNCRAWL_OUTPUT_PATH) / source.source_path
-            overview_path = output_dir / 'overview.jpg'
+            overview_path = output_dir / "overview.jpg"
 
             overview_img = self.create_overview_image(source)
-            overview_img.save(overview_path, 'JPEG', quality=95)
+            overview_img.save(overview_path, "JPEG", quality=95)
 
-            source.overview_picture_file = 'overview.jpg'
-            source.save(update_fields=['overview_picture_file'])
+            source.overview_picture_file = "overview.jpg"
+            source.save(update_fields=["overview_picture_file"])
 
             logger.info("Generated overview for: %s and updated path", source.title)
             return True
@@ -117,7 +136,7 @@ class OverviewGenerator:
     def create_overview_image(self, source) -> Image.Image:
         width, height = 1200, 630
 
-        img = Image.new('RGB', (width, height), (20, 25, 35))
+        img = Image.new("RGB", (width, height), (20, 25, 35))
 
         cover_img = self.get_cover_image(source)
 
@@ -132,7 +151,7 @@ class OverviewGenerator:
                 img.paste(banner, (0, 0))
 
         overlay = self.create_gradient_overlay(width, height)
-        img = Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
+        img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
 
         if cover_img:
             self.add_cover_element(img, cover_img)
@@ -150,8 +169,8 @@ class OverviewGenerator:
             return None
         try:
             banner = Image.open(banner_path)
-            if banner.mode != 'RGB':
-                banner = banner.convert('RGB')
+            if banner.mode != "RGB":
+                banner = banner.convert("RGB")
             scale = max(width / banner.width, height / banner.height)
             banner = banner.resize(
                 (int(banner.width * scale), int(banner.height * scale)),
@@ -172,14 +191,16 @@ class OverviewGenerator:
             return None
         try:
             cover_img = Image.open(file_path)
-            if cover_img.mode != 'RGB':
-                cover_img = cover_img.convert('RGB')
+            if cover_img.mode != "RGB":
+                cover_img = cover_img.convert("RGB")
             return cover_img
         except Exception as e:
             logger.error("Failed to load cover image for %s: %s", source.title, e)
             return None
 
-    def create_background(self, cover_img: Image.Image, width: int, height: int) -> Image.Image:
+    def create_background(
+        self, cover_img: Image.Image, width: int, height: int
+    ) -> Image.Image:
         cover_aspect = cover_img.width / cover_img.height
         target_aspect = width / height
 
@@ -210,7 +231,7 @@ class OverviewGenerator:
         return bg
 
     def create_gradient_overlay(self, width: int, height: int) -> Image.Image:
-        overlay = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+        overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
 
         for i in range(width // 2):
@@ -219,7 +240,9 @@ class OverviewGenerator:
 
         return overlay
 
-    def add_text_content(self, draw: ImageDraw.Draw, source, width: int, height: int, has_cover: bool):
+    def add_text_content(
+        self, draw: ImageDraw.Draw, source, width: int, height: int, has_cover: bool
+    ):
         if has_cover:
             left_margin = 50
             text_width = width // 2
@@ -232,7 +255,9 @@ class OverviewGenerator:
         title_font = self._get_font_instance(source.title, self.TITLE_FONT_SIZE)
         title_lines = textwrap.wrap(source.title, width=25 if has_cover else 35)
         for line in title_lines[:3]:
-            draw.text((left_margin, current_y), line, fill=(255, 255, 255), font=title_font)
+            draw.text(
+                (left_margin, current_y), line, fill=(255, 255, 255), font=title_font
+            )
             current_y += 50
 
         current_y += 10
@@ -241,16 +266,28 @@ class OverviewGenerator:
             author_names = ", ".join([a.name for a in source.authors.all()])
             author_text = f"by {author_names}"
             author_font = self._get_font_instance(author_text, self.AUTHOR_FONT_SIZE)
-            draw.text((left_margin, current_y), author_text, fill=(220, 220, 220), font=author_font)
+            draw.text(
+                (left_margin, current_y),
+                author_text,
+                fill=(220, 220, 220),
+                font=author_font,
+            )
             current_y += 60
 
         chapter_count = source.chapters_count
         chapter_text = f"{chapter_count} chapter{'s' if chapter_count != 1 else ''}"
-        chapter_count_font = self._get_font_instance(chapter_text, self.CHAPTER_COUNT_FONT_SIZE)
-        draw.text((left_margin, current_y), chapter_text, fill=(180, 200, 255), font=chapter_count_font)
+        chapter_count_font = self._get_font_instance(
+            chapter_text, self.CHAPTER_COUNT_FONT_SIZE
+        )
+        draw.text(
+            (left_margin, current_y),
+            chapter_text,
+            fill=(180, 200, 255),
+            font=chapter_count_font,
+        )
         current_y += 40
 
-        if hasattr(source, 'tags') and source.tags.exists():
+        if hasattr(source, "tags") and source.tags.exists():
             current_x = left_margin
 
             for tag in source.tags.all()[:8]:
@@ -269,10 +306,15 @@ class OverviewGenerator:
                     draw,
                     (current_x, current_y, current_x + tag_width, current_y + 26),
                     10,
-                    tag_bg
+                    tag_bg,
                 )
 
-                draw.text((current_x + 10, current_y + 2), tag_text, fill=text_color, font=tag_font_obj)
+                draw.text(
+                    (current_x + 10, current_y + 2),
+                    tag_text,
+                    fill=text_color,
+                    font=tag_font_obj,
+                )
 
                 current_x += tag_width + 10
 
@@ -283,18 +325,34 @@ class OverviewGenerator:
             parser.feed(html.unescape(source.synopsis))
             clean_synopsis = parser.get_text().strip()
 
-            synopsis_font = self._get_font_instance(clean_synopsis, self.SYNOPSIS_FONT_SIZE)
-            synopsis_lines = textwrap.wrap(clean_synopsis, width=60 if has_cover else 80)
+            synopsis_font = self._get_font_instance(
+                clean_synopsis, self.SYNOPSIS_FONT_SIZE
+            )
+            synopsis_lines = textwrap.wrap(
+                clean_synopsis, width=60 if has_cover else 80
+            )
 
             for line in synopsis_lines[:6]:
                 if current_y > height - 100:
                     break
-                draw.text((left_margin, current_y), line, fill=(200, 200, 200), font=synopsis_font)
+                draw.text(
+                    (left_margin, current_y),
+                    line,
+                    fill=(200, 200, 200),
+                    font=synopsis_font,
+                )
                 current_y += 30
 
         source_text = f"More on {settings.SITE_URL}/"
-        source_info_font = self._get_font_instance(source_text, self.SOURCE_INFO_FONT_SIZE)
-        draw.text((left_margin + 60, height - 60), source_text, fill=(150, 150, 150), font=source_info_font)
+        source_info_font = self._get_font_instance(
+            source_text, self.SOURCE_INFO_FONT_SIZE
+        )
+        draw.text(
+            (left_margin + 60, height - 60),
+            source_text,
+            fill=(150, 150, 150),
+            font=source_info_font,
+        )
 
     def add_cover_element(self, img: Image.Image, cover_img: Image.Image):
         img_width, img_height = img.size
@@ -306,21 +364,29 @@ class OverviewGenerator:
             cover_width = int(img_width * 0.4)
             cover_height = int(cover_width * (cover_img.height / cover_img.width))
 
-        cover_resized = cover_img.resize((cover_width, cover_height), Image.Resampling.LANCZOS)
+        cover_resized = cover_img.resize(
+            (cover_width, cover_height), Image.Resampling.LANCZOS
+        )
 
         x = img.width - cover_width - 80
         y = (img.height - cover_height) // 2
 
-        shadow = Image.new('RGBA', (cover_width + 20, cover_height + 20), (0, 0, 0, 0))
+        shadow = Image.new("RGBA", (cover_width + 20, cover_height + 20), (0, 0, 0, 0))
         shadow_draw = ImageDraw.Draw(shadow)
-        shadow_draw.rectangle((10, 10, cover_width + 10, cover_height + 10), fill=(0, 0, 0, 100))
+        shadow_draw.rectangle(
+            (10, 10, cover_width + 10, cover_height + 10), fill=(0, 0, 0, 100)
+        )
         shadow = shadow.filter(ImageFilter.GaussianBlur(radius=10))
 
         img.paste(shadow, (x - 5, y - 5), shadow)
 
-        border = Image.new('RGBA', (cover_width + 6, cover_height + 6), (255, 255, 255, 120))
+        border = Image.new(
+            "RGBA", (cover_width + 6, cover_height + 6), (255, 255, 255, 120)
+        )
         border_draw = ImageDraw.Draw(border)
-        border_draw.rectangle((3, 3, cover_width + 3, cover_height + 3), fill=(0, 0, 0, 0))
+        border_draw.rectangle(
+            (3, 3, cover_width + 3, cover_height + 3), fill=(0, 0, 0, 0)
+        )
 
         img.paste(border, (x - 3, y - 3), border)
         img.paste(cover_resized, (x, y))
@@ -330,29 +396,61 @@ class OverviewGenerator:
         bottom_right_point = xy[2], xy[3]
 
         draw.rectangle(
-            [upper_left_point[0], upper_left_point[1] + radius,
-             bottom_right_point[0], bottom_right_point[1] - radius],
-            fill=color
+            [
+                upper_left_point[0],
+                upper_left_point[1] + radius,
+                bottom_right_point[0],
+                bottom_right_point[1] - radius,
+            ],
+            fill=color,
         )
 
         draw.rectangle(
-            [upper_left_point[0] + radius, upper_left_point[1],
-             bottom_right_point[0] - radius, bottom_right_point[1]],
-            fill=color
+            [
+                upper_left_point[0] + radius,
+                upper_left_point[1],
+                bottom_right_point[0] - radius,
+                bottom_right_point[1],
+            ],
+            fill=color,
         )
 
-        draw.ellipse([upper_left_point[0], upper_left_point[1],
-                     upper_left_point[0] + radius * 2, upper_left_point[1] + radius * 2],
-                    fill=color)
-        draw.ellipse([bottom_right_point[0] - radius * 2, upper_left_point[1],
-                     bottom_right_point[0], upper_left_point[1] + radius * 2],
-                    fill=color)
-        draw.ellipse([upper_left_point[0], bottom_right_point[1] - radius * 2,
-                     upper_left_point[0] + radius * 2, bottom_right_point[1]],
-                    fill=color)
-        draw.ellipse([bottom_right_point[0] - radius * 2, bottom_right_point[1] - radius * 2,
-                     bottom_right_point[0], bottom_right_point[1]],
-                    fill=color)
+        draw.ellipse(
+            [
+                upper_left_point[0],
+                upper_left_point[1],
+                upper_left_point[0] + radius * 2,
+                upper_left_point[1] + radius * 2,
+            ],
+            fill=color,
+        )
+        draw.ellipse(
+            [
+                bottom_right_point[0] - radius * 2,
+                upper_left_point[1],
+                bottom_right_point[0],
+                upper_left_point[1] + radius * 2,
+            ],
+            fill=color,
+        )
+        draw.ellipse(
+            [
+                upper_left_point[0],
+                bottom_right_point[1] - radius * 2,
+                upper_left_point[0] + radius * 2,
+                bottom_right_point[1],
+            ],
+            fill=color,
+        )
+        draw.ellipse(
+            [
+                bottom_right_point[0] - radius * 2,
+                bottom_right_point[1] - radius * 2,
+                bottom_right_point[0],
+                bottom_right_point[1],
+            ],
+            fill=color,
+        )
 
     def text_has_cjk(self, text):
         if not text:

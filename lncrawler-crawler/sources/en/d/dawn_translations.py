@@ -71,7 +71,9 @@ class DawnTranslationsCrawler(Crawler):
     def _catalog(self) -> List[dict]:
         if self._catalog_cache is None:
             data = self._api("/api/novels/catalog")
-            self._catalog_cache = [p for p in (data.get("projects") or []) if p.get("slug")]
+            self._catalog_cache = [
+                p for p in (data.get("projects") or []) if p.get("slug")
+            ]
         return self._catalog_cache
 
     def _novel_slug(self) -> str:
@@ -96,7 +98,8 @@ class DawnTranslationsCrawler(Crawler):
         hits = [
             p
             for p in self._catalog()
-            if q in (p.get("title") or "").lower() or q in (p.get("author") or "").lower()
+            if q in (p.get("title") or "").lower()
+            or q in (p.get("author") or "").lower()
         ]
         return [self._result(p) for p in hits]
 
@@ -116,13 +119,24 @@ class DawnTranslationsCrawler(Crawler):
         self.novel_title = (details.get("title") or entry.get("title") or "").strip()
         self.novel_author = (details.get("author") or entry.get("author") or "").strip()
         self.novel_cover = details.get("cover") or entry.get("cover") or None
-        self.novel_synopsis = (details.get("synopsis") or entry.get("synopsis") or "").strip()
-        self.novel_tags = list(dict.fromkeys(
-            t.strip() for t in (entry.get("genres") or []) + (entry.get("tags") or []) if t and t.strip()
-        ))
-        self.status = NovelStatus.completed if details.get("completed") else NovelStatus.ongoing
+        self.novel_synopsis = (
+            details.get("synopsis") or entry.get("synopsis") or ""
+        ).strip()
+        self.novel_tags = list(
+            dict.fromkeys(
+                t.strip()
+                for t in (entry.get("genres") or []) + (entry.get("tags") or [])
+                if t and t.strip()
+            )
+        )
+        self.status = (
+            NovelStatus.completed if details.get("completed") else NovelStatus.ongoing
+        )
 
-        chapters = self._api(f"/api/novels/chapters?projectId={project_id}").get("chapters") or []
+        chapters = (
+            self._api(f"/api/novels/chapters?projectId={project_id}").get("chapters")
+            or []
+        )
         ordered = sorted(chapters, key=lambda c: c.get("index") or 0)
         locked = 0
         seen = set()
@@ -184,5 +198,5 @@ class DawnTranslationsCrawler(Crawler):
             if len(m.group(1)) == 1:
                 p.decompose()
             else:
-                first.replace_with(str(first)[m.end():])
+                first.replace_with(str(first)[m.end() :])
         return self.cleaner.extract_contents(soup.body or soup)

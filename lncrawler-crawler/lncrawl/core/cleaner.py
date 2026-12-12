@@ -11,7 +11,9 @@ _WHITESPACE_CONTROL = "\t\n\r\x0b\x0c"
 _LINE_BREAK_RUN = re.compile(r"[ \t\n\r\x0b\x0c]+")
 # Chinese/Japanese characters and punctuation: a line break between two of them is
 # a hard wrap inside a word run, so it is dropped instead of becoming a space.
-_CJK_CHAR = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
+_CJK_CHAR = re.compile(
+    r"[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]"
+)
 
 
 class TextCleaner:
@@ -29,27 +31,76 @@ class TextCleaner:
         self.bad_tag_text_pairs: Dict[str, Union[str, re.Pattern, List]] = {}
 
         self.bad_tags: Set[str] = {
-            "address", "amp-auto-ads", "audio", "button", "figcaption", "footer",
-            "form", "header", "iframe", "input", "ins", "map", "nav", "noscript",
-            "object", "output", "script", "select", "source", "style", "textarea",
-            "tfoot", "video",
+            "address",
+            "amp-auto-ads",
+            "audio",
+            "button",
+            "figcaption",
+            "footer",
+            "form",
+            "header",
+            "iframe",
+            "input",
+            "ins",
+            "map",
+            "nav",
+            "noscript",
+            "object",
+            "output",
+            "script",
+            "select",
+            "source",
+            "style",
+            "textarea",
+            "tfoot",
+            "video",
         }
         self.bad_css: Set[str] = {
-            ".adblock-service", ".sharedaddy", ".saboxplugin-wrap", ".adbox",
-            ".ads-middle", ".ads", ".adsbygoogle", ".adsense-code",
-            ".cb_p6_patreon_button", ".code-block", ".ezoic-ad-adaptive",
-            ".ezoic-ad", ".ezoic-adpicker-ad", ".googlepublisherads",
-            ".inline-ad-slot", ".jp-relatedposts", ".wp-post-navigation",
-            "a[href*='patreon.com']", "a[href*='paypal.me']",
+            ".adblock-service",
+            ".sharedaddy",
+            ".saboxplugin-wrap",
+            ".adbox",
+            ".ads-middle",
+            ".ads",
+            ".adsbygoogle",
+            ".adsense-code",
+            ".cb_p6_patreon_button",
+            ".code-block",
+            ".ezoic-ad-adaptive",
+            ".ezoic-ad",
+            ".ezoic-adpicker-ad",
+            ".googlepublisherads",
+            ".inline-ad-slot",
+            ".jp-relatedposts",
+            ".wp-post-navigation",
+            "a[href*='patreon.com']",
+            "a[href*='paypal.me']",
         }
         self.p_block_tags: Set[str] = {
-            "article", "aside", "div", "h1", "h2", "h3", "h4", "h5", "h6",
-            "main", "p", "section",
+            "article",
+            "aside",
+            "div",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "main",
+            "p",
+            "section",
         }
         # Wrappers of a whole document: their children are content, not a tag to keep.
         self.container_tags: Set[str] = {"body", "html"}
         self.unchanged_tags: Set[str] = {"canvas", "img", "pre"}
-        self.plain_text_tags: Set[str] = {"a", "abbr", "acronym", "label", "span", "time"}
+        self.plain_text_tags: Set[str] = {
+            "a",
+            "abbr",
+            "acronym",
+            "label",
+            "span",
+            "time",
+        }
         self.substitutions: Dict[str, str] = {
             "<": "&lt;",
             ">": "&gt;",
@@ -57,7 +108,14 @@ class TextCleaner:
             r"\u003e": "&gt;",
         }
         self.whitelist_attributes: Set[str] = {
-            "src", "style", "colspan", "rowspan", "headers", "scope", "axis", "id",
+            "src",
+            "style",
+            "colspan",
+            "rowspan",
+            "headers",
+            "scope",
+            "axis",
+            "id",
         }
         self.whitelist_css_property: Set[str] = {"font-style", "font-weight"}
         # Ordered: lazy-loading attributes must win over `src`, which often holds a placeholder.
@@ -75,9 +133,11 @@ class TextCleaner:
     @staticmethod
     def _strip_nonprintable(text: str) -> str:
         kept = "".join(
-            ch for ch in text
+            ch
+            for ch in text
             if ch in _WHITESPACE_CONTROL or unicodedata.category(ch) not in ("Cf", "Cc")
         )
+
         def join(m: "re.Match") -> str:
             if not any(ch in _WHITESPACE_CONTROL for ch in m.group(0)):
                 return m.group(0)
@@ -95,7 +155,9 @@ class TextCleaner:
         Otherwise every paragraph comes out wrapped in <html><body> tags. The
         <head> is left in the caller's tree; extract_paragraphs skips it.
         """
-        if isinstance(tag, BeautifulSoup) or (isinstance(tag, Tag) and tag.name == "html"):
+        if isinstance(tag, BeautifulSoup) or (
+            isinstance(tag, Tag) and tag.name == "html"
+        ):
             body = tag.find("body")
             if body is not None:
                 return body
@@ -107,9 +169,7 @@ class TextCleaner:
         body = self.extract_paragraphs(tag)
         paragraphs = " ".join(body).split(self.line_separator)
         return "".join(
-            f"<p>{p.strip()}</p>"
-            for p in paragraphs
-            if not self.contains_bad_texts(p)
+            f"<p>{p.strip()}</p>" for p in paragraphs if not self.contains_bad_texts(p)
         )
 
     def clean_contents(self, div):
@@ -246,7 +306,9 @@ class TextCleaner:
                 body.append(self.line_separator)
                 continue
 
-            is_block = elem.name in self.p_block_tags or elem.name in self.container_tags
+            is_block = (
+                elem.name in self.p_block_tags or elem.name in self.container_tags
+            )
             is_plain = elem.name in self.plain_text_tags
             content = " ".join(self.extract_paragraphs(elem))
 
@@ -277,7 +339,11 @@ class TextCleaner:
             self._blacklist_key = blacklist_key
             # Strings are joined into one pattern; compiled patterns keep their own flags.
             strings = [p for p in self.bad_text_regex if isinstance(p, str)]
-            self._blacklist_ = [p for p in self.bad_text_regex if isinstance(p, re.Pattern)]
+            self._blacklist_ = [
+                p for p in self.bad_text_regex if isinstance(p, re.Pattern)
+            ]
             if strings:
-                self._blacklist_.append(re.compile("|".join("(%s)" % p for p in strings)))
+                self._blacklist_.append(
+                    re.compile("|".join("(%s)" % p for p in strings))
+                )
         return any(p.search(text) for p in self._blacklist_)

@@ -84,7 +84,10 @@ class WoopReadCrawler(Crawler):
             span = row.find("span")
             if not isinstance(span, Tag):
                 continue
-            if not span.get_text(strip=True).rstrip(":").strip().lower() == label.lower():
+            if (
+                not span.get_text(strip=True).rstrip(":").strip().lower()
+                == label.lower()
+            ):
                 continue
             for node in row.find_all(["a", "span"]):
                 if node is span:
@@ -185,7 +188,9 @@ class WoopReadCrawler(Crawler):
             self.novel_cover = cover["content"]
 
         siblings = soup.select("h1 + p")
-        alt_titles = [p.get_text(" ", strip=True) for p in siblings if p.get_text(strip=True)]
+        alt_titles = [
+            p.get_text(" ", strip=True) for p in siblings if p.get_text(strip=True)
+        ]
         self.alternative_titles = alt_titles
 
         authors = self._labeled(soup, "Author")

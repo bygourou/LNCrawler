@@ -7,6 +7,7 @@ posts (art pages with no prose) are skipped. Chapter titles read
 "<Novel> – Volume N Chapter M: <title>": the volume is taken from it and the
 novel name is dropped. Patreon and Ko-fi links are supporter links, not a gate.
 """
+
 import logging
 import re
 from html import unescape
@@ -35,10 +36,7 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
     def _categories(self) -> List[dict]:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories/?number=100"
         cats = self.get_json(url).get("categories") or []
-        return [
-            c for c in cats
-            if c.get("slug") not in _NOT_NOVELS
-        ]
+        return [c for c in cats if c.get("slug") not in _NOT_NOVELS]
 
     def novel_key(self, post):
         for c in (post.get("categories") or {}).values():
@@ -63,7 +61,9 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
             raise LNException(f"Not a novel category on {_SITE}: {self.novel_url}")
         self.novel_title = unescape(cat["name"]).strip()
         self.translators = ["Headcanon TL"]
-        self.novel_synopsis = re.sub(r"<[^>]+>", " ", unescape(cat.get("description") or "")).strip()
+        self.novel_synopsis = re.sub(
+            r"<[^>]+>", " ", unescape(cat.get("description") or "")
+        ).strip()
 
         # _posts() reads only this category (the URL is category/<slug>/).
         self._bodies = {}
@@ -78,7 +78,9 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
                 locked += 1
                 continue
             self._bodies[url] = (post.get("content") or "").strip()
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1)
+            )
         if locked:
             logger.info("Skipped %d locked post(s) of %s", locked, self.novel_url)
         if not self.chapters:

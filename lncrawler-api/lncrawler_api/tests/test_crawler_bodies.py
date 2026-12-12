@@ -115,12 +115,16 @@ class CrawlCase(SimpleTestCase):
         real = core_app.fetch_chapter_body
 
         def snapshot(app_, previous=None):
-            early.append(json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8")))
+            early.append(
+                json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8"))
+            )
             return real(app_, previous)
 
         with mock.patch.object(core_app, "fetch_chapter_body", snapshot):
             app.start_download()
-        self.assertEqual(len(early), 1, "the crawl must write the record before the bodies")
+        self.assertEqual(
+            len(early), 1, "the crawl must write the record before the bodies"
+        )
         return app, calls, early[0]
 
     def record(self):
@@ -179,7 +183,9 @@ class ResumedPositionalCrawlTests(CrawlCase):
         for position, marker in ((1, "new0"), (2, "new1"), (3, "new2")):
             with self.subTest(position=position):
                 stored = json.loads(
-                    (self.source_dir / "json" / f"{position:05}.json").read_text(encoding="utf-8")
+                    (self.source_dir / "json" / f"{position:05}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
                 self.assertEqual(stored["url"], app.chapters[position - 1].url)
                 self.assertIn(marker, stored["body"])
@@ -258,7 +264,9 @@ class EarlyRecordTests(CrawlCase):
 
         self.assertEqual(calls, [url(3)])
         final = {entry.url: entry.body_file for entry in self.record().chapters}
-        self.assertEqual({entry["url"]: entry["body_file"] for entry in early["chapters"]}, final)
+        self.assertEqual(
+            {entry["url"]: entry["body_file"] for entry in early["chapters"]}, final
+        )
 
     def test_a_folders_positional_body_keeps_its_name_from_the_first_write(self):
         # No record at all: the body sits at the position it was written under, and the name
@@ -334,13 +342,19 @@ class DuplicateKeyTests(CrawlCase):
         self.assertEqual(len(key_collisions(logs)), 1)
         self.assertEqual(calls, [self.same_url(), self.same_url()])
         first, second = (chapter.body_file for chapter in app.chapters)
-        digest = hashlib.sha1(chapter_key(self.same_url()).encode("utf-8")).hexdigest()[:16]
+        digest = hashlib.sha1(chapter_key(self.same_url()).encode("utf-8")).hexdigest()[
+            :16
+        ]
         self.assertEqual((first, second), (f"json/{digest}.json", "json/00002.json"))
         self.assertIn("dup1", self.stored(first)["body"])
         self.assertIn("dup2", self.stored(second)["body"])
         record = self.record()
-        self.assertEqual([entry.key for entry in record.chapters], ["/novel/102429"] * 2)
-        self.assertEqual([entry.body_file for entry in record.chapters], [first, second])
+        self.assertEqual(
+            [entry.key for entry in record.chapters], ["/novel/102429"] * 2
+        )
+        self.assertEqual(
+            [entry.body_file for entry in record.chapters], [first, second]
+        )
 
     def test_one_warning_per_chapter_that_collides(self):
         # Three entries on one key: the first takes the key-named file, each of the other two
@@ -383,7 +397,9 @@ class ShortChapterTests(CrawlCase):
 
         counted = []
         real = downloader.count_words
-        with mock.patch.object(downloader, "count_words", lambda text: counted.append(text) or real(text)):
+        with mock.patch.object(
+            downloader, "count_words", lambda text: counted.append(text) or real(text)
+        ):
             app, calls = self.crawl([chapter(1)], {url(1): body("unused")})
 
         self.assertEqual(calls, [])
@@ -443,7 +459,9 @@ class UnreadableRecordTests(CrawlCase):
     """
 
     def test_a_loose_body_is_reused_when_the_record_cannot_be_read(self):
-        self.crawl([chapter(1), chapter(2)], {url(n): body(f"stored{n}") for n in (1, 2)})
+        self.crawl(
+            [chapter(1), chapter(2)], {url(n): body(f"stored{n}") for n in (1, 2)}
+        )
         names = {entry.url: entry.body_file for entry in self.record().chapters}
         (self.source_dir / "meta.json").write_text("{ not json", encoding="utf-8")
 
@@ -457,7 +475,9 @@ class UnreadableRecordTests(CrawlCase):
         )
         for number in (1, 2):
             with self.subTest(chapter=number):
-                self.assertIn(f"stored{number}", self.stored(names[url(number)])["body"])
+                self.assertIn(
+                    f"stored{number}", self.stored(names[url(number)])["body"]
+                )
 
     def test_a_loose_body_whose_url_differs_is_not_reused_without_a_record(self):
         # The proof still decides: a body stored for another URL at the resolved name is a
@@ -486,7 +506,15 @@ class UnsafeBodyNameTests(CrawlCase):
         self.crawl([chapter(1)], {url(1): body("mine")})
         decoy = self.tmp / "evil.json"
         decoy.write_text(
-            json.dumps({"id": 1, "url": url(1), "title": "Chapter 1", "body": "<p>outside</p>", "success": True}),
+            json.dumps(
+                {
+                    "id": 1,
+                    "url": url(1),
+                    "title": "Chapter 1",
+                    "body": "<p>outside</p>",
+                    "success": True,
+                }
+            ),
             encoding="utf-8",
         )
         data = json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8"))
@@ -498,7 +526,9 @@ class UnsafeBodyNameTests(CrawlCase):
 
         self.refused_crawl()
 
-        self.assertEqual(json.loads(decoy.read_text(encoding="utf-8"))["body"], "<p>outside</p>")
+        self.assertEqual(
+            json.loads(decoy.read_text(encoding="utf-8"))["body"], "<p>outside</p>"
+        )
 
     def test_a_record_naming_an_absolute_body_is_refused(self):
         # The other branch of the write-side guard: a name joined to the folder would be that
@@ -513,7 +543,9 @@ class UnsafeBodyNameTests(CrawlCase):
 
         self.refused_crawl()
 
-        self.assertEqual(json.loads(decoy.read_text(encoding="utf-8")), {"body": "<p>outside</p>"})
+        self.assertEqual(
+            json.loads(decoy.read_text(encoding="utf-8")), {"body": "<p>outside</p>"}
+        )
 
     def test_a_record_naming_an_option_like_body_is_refused(self):
         # A leading ``-`` is an option to every ``7z`` call this name would reach.
@@ -532,7 +564,9 @@ class UnsafeBodyNameTests(CrawlCase):
         with self.assertLogs("lncrawl.core.downloader", level="WARNING") as logs:
             app, calls = self.crawl([chapter(1)], {url(1): body("fresh")})
 
-        self.assertEqual(len([line for line in logs.output if "leaves the source folder" in line]), 1)
+        self.assertEqual(
+            len([line for line in logs.output if "leaves the source folder" in line]), 1
+        )
         self.assertEqual(calls, [url(1)])
         self.assertTrue(app.chapters[0].body_file.startswith("json/"))
         self.assertIn("fresh", self.stored(app.chapters[0].body_file)["body"])
@@ -543,7 +577,12 @@ class SafeBodyNameTests(SimpleTestCase):
     """The branches of the write-side guard itself."""
 
     def test_an_absolute_name_is_refused(self):
-        for name in ("/etc/passwd", "\\etc\\passwd", "C:\\evil.json", "\\\\server\\share\\x.json"):
+        for name in (
+            "/etc/passwd",
+            "\\etc\\passwd",
+            "C:\\evil.json",
+            "\\\\server\\share\\x.json",
+        ):
             with self.subTest(name=name):
                 self.assertFalse(downloader._is_safe_body_name(name))
 
@@ -553,7 +592,13 @@ class SafeBodyNameTests(SimpleTestCase):
                 self.assertFalse(downloader._is_safe_body_name(name))
 
     def test_an_empty_or_climbing_name_is_refused(self):
-        for name in ("", None, "..", "json/../../evil.json", "json/00001.json/../x.json"):
+        for name in (
+            "",
+            None,
+            "..",
+            "json/../../evil.json",
+            "json/00001.json/../x.json",
+        ):
             with self.subTest(name=name):
                 self.assertFalse(downloader._is_safe_body_name(name))
 
@@ -569,7 +614,9 @@ class SourceLockTests(SimpleTestCase):
     def lock_file(self):
         tmp = Path(tempfile.mkdtemp(prefix="lncrawl-lock-"))
         self.addCleanup(shutil.rmtree, tmp, True)
-        return tmp, os.open(tmp / downloader.SOURCE_LOCK_FILE, os.O_CREAT | os.O_RDWR, 0o644)
+        return tmp, os.open(
+            tmp / downloader.SOURCE_LOCK_FILE, os.O_CREAT | os.O_RDWR, 0o644
+        )
 
     def test_a_held_lock_fails_the_acquire_instead_of_waiting(self):
         tmp, holder = self.lock_file()
@@ -651,7 +698,9 @@ class LockedSourceCrawlTests(CrawlCase):
 
         self.assertEqual(calls, [])
         # The record written before the bodies is the one left behind, and it is incomplete.
-        record = read_record(json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8")))
+        record = read_record(
+            json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8"))
+        )
         self.assertFalse(record.crawl.completed)
         self.assertFalse((self.source_dir / "json").exists())
 
@@ -732,6 +781,7 @@ class InsertedChapterTests(CrawlCase):
             self.bodies,
         )
         return app, calls
+
     def test_only_the_inserted_chapter_is_downloaded(self):
         app, calls = self.insert()
 
@@ -742,7 +792,9 @@ class InsertedChapterTests(CrawlCase):
         app, _ = self.insert()
 
         record = self.record()
-        self.assertEqual([entry.url for entry in record.chapters], [url(1), url(4), url(2), url(3)])
+        self.assertEqual(
+            [entry.url for entry in record.chapters], [url(1), url(4), url(2), url(3)]
+        )
         for entry in record.chapters:
             with self.subTest(url=entry.url):
                 stored = self.stored(entry.body_file)
@@ -753,7 +805,9 @@ class InsertedChapterTests(CrawlCase):
         self.assertEqual(record.chapters[2].body_file, self.first_files[url(2)])
         self.assertEqual(record.chapters[3].body_file, self.first_files[url(3)])
         for position in (1, 2, 3, 4):
-            self.assertFalse((self.source_dir / "json" / f"{position:05}.json").exists())
+            self.assertFalse(
+                (self.source_dir / "json" / f"{position:05}.json").exists()
+            )
 
     def test_the_record_is_complete_for_the_shifted_chapters(self):
         app, _ = self.insert()
@@ -786,13 +840,20 @@ class StatsReuseTests(CrawlCase):
             def counted(text):
                 seen.append((kind, text))
                 return compute(text)
+
             return counted
 
-        with mock.patch.object(
-            downloader, "count_words", spy("words", real_count)
-        ), mock.patch.object(downloader, "fingerprint", spy("hash", real_hash)):
+        with (
+            mock.patch.object(downloader, "count_words", spy("words", real_count)),
+            mock.patch.object(downloader, "fingerprint", spy("hash", real_hash)),
+        ):
             app, calls = self.crawl(
-                [chapter(1), chapter(2, url(9)), chapter(3, url(2)), chapter(4, url(3))],
+                [
+                    chapter(1),
+                    chapter(2, url(9)),
+                    chapter(3, url(2)),
+                    chapter(4, url(3)),
+                ],
                 {**bodies, url(9): body("marker9")},
             )
 
@@ -811,16 +872,16 @@ class StatsReuseTests(CrawlCase):
 
 class PlaceholderTests(CrawlCase):
     def test_a_placeholder_chapter_carries_no_word_count_or_fingerprint(self):
-        app, calls = self.crawl(
-            [chapter(1), chapter(2)], {url(1): body("one")}
-        )
+        app, calls = self.crawl([chapter(1), chapter(2)], {url(1): body("one")})
 
         self.assertEqual(calls, [url(1), url(2)])
         record = self.record()
         entries = {entry.url: entry for entry in record.chapters}
         real, placeholder = entries[url(1)], entries[url(2)]
         self.assertTrue(real.body_file)
-        self.assertEqual(real.word_count, count_words(self.stored(real.body_file)["body"]))
+        self.assertEqual(
+            real.word_count, count_words(self.stored(real.body_file)["body"])
+        )
         self.assertIsNotNone(real.fingerprint)
         self.assertIsNotNone(real.norm_length)
         # The file exists (the crawler writes the placeholder line), the values do not.
@@ -834,7 +895,9 @@ class PreviousRecordLookupTests(CrawlCase):
     def write_previous(self, meta, files):
         (self.source_dir / "json").mkdir(parents=True, exist_ok=True)
         for name, data in files.items():
-            (self.source_dir / "json" / name).write_text(json.dumps(data), encoding="utf-8")
+            (self.source_dir / "json" / name).write_text(
+                json.dumps(data), encoding="utf-8"
+            )
         (self.source_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
     def test_a_v2_entry_is_matched_by_url_and_keeps_its_position_named_file(self):
@@ -872,7 +935,9 @@ class PreviousRecordLookupTests(CrawlCase):
         name = self.record().chapters[0].body_file
 
         moved = NOVEL_URL.replace("stub.invalid", "mirror.invalid") + "/chapter-1"
-        app, calls = self.crawl([Chapter(id=1, url=moved, title="Chapter 1")], {moved: body("moved")})
+        app, calls = self.crawl(
+            [Chapter(id=1, url=moved, title="Chapter 1")], {moved: body("moved")}
+        )
 
         self.assertEqual(calls, [])
         self.assertEqual(chapter_key(moved), chapter_key(url(1)))
@@ -890,12 +955,16 @@ class PreviousRecordLookupTests(CrawlCase):
             "images": {},
         }
         (self.source_dir / "json").mkdir(parents=True, exist_ok=True)
-        (self.source_dir / "json" / "00001.json").write_text(json.dumps(stored), encoding="utf-8")
+        (self.source_dir / "json" / "00001.json").write_text(
+            json.dumps(stored), encoding="utf-8"
+        )
 
         app, calls = self.crawl([chapter(1)], {url(1): body("mine")})
 
         self.assertEqual(calls, [url(1)])
-        self.assertEqual(app.chapters[0].body_file, downloader._key_body_file(chapter_key(url(1)), 1))
+        self.assertEqual(
+            app.chapters[0].body_file, downloader._key_body_file(chapter_key(url(1)), 1)
+        )
         self.assertIn("mine", self.stored(app.chapters[0].body_file)["body"])
 
     def test_a_v3_entry_without_a_body_file_does_not_vouch_for_the_key_named_file(self):
@@ -914,7 +983,9 @@ class PreviousRecordLookupTests(CrawlCase):
         # a different chapter of the source.
         moved = NOVEL_URL.replace("stub.invalid", "mirror.invalid") + "/chapter-1"
         self.assertEqual(chapter_key(moved), chapter_key(url(1)))
-        app, calls = self.crawl([Chapter(id=1, url=moved, title="Chapter 9")], {moved: body("fresh")})
+        app, calls = self.crawl(
+            [Chapter(id=1, url=moved, title="Chapter 9")], {moved: body("fresh")}
+        )
 
         self.assertEqual(calls, [moved])
         self.assertEqual(app.chapters[0].body_file, stored_name)
@@ -942,7 +1013,9 @@ class PreviousRecordLookupTests(CrawlCase):
             "success": True,
             "images": {},
         }
-        (self.source_dir / "json" / "00001.json").write_text(json.dumps(decoy), encoding="utf-8")
+        (self.source_dir / "json" / "00001.json").write_text(
+            json.dumps(decoy), encoding="utf-8"
+        )
 
         app, calls = self.crawl([chapter(1)], {url(1): body("fresh")}, site=Keyed)
 
@@ -950,7 +1023,9 @@ class PreviousRecordLookupTests(CrawlCase):
         self.assertEqual(calls, [])
         self.assertEqual(app.chapters[0].body_file, name)
         self.assertIn("one", self.stored(name)["body"])
-        self.assertFalse((self.source_dir / downloader._key_body_file("id:1", 1)).exists())
+        self.assertFalse(
+            (self.source_dir / downloader._key_body_file("id:1", 1)).exists()
+        )
         self.assertIn("other", self.stored("json/00001.json")["body"])
         record = self.record()
         self.assertEqual(record.chapters[0].key, "id:1")
@@ -1024,9 +1099,14 @@ class ArchivedBodyTests(CrawlCase):
         for entry in record.chapters:
             with self.subTest(url=entry.url):
                 self.assertEqual(entry.body_file, names[entry.url])
-                self.assertIn(f"marker{entry.url.rsplit('-', 1)[-1]}", self.stored(entry.body_file)["body"])
+                self.assertIn(
+                    f"marker{entry.url.rsplit('-', 1)[-1]}",
+                    self.stored(entry.body_file)["body"],
+                )
 
-    def test_an_archived_body_is_written_under_its_own_name_when_the_site_changes_it(self):
+    def test_an_archived_body_is_written_under_its_own_name_when_the_site_changes_it(
+        self,
+    ):
         if not HAS_7Z:
             self.skipTest("7z not available")
         self.crawl([chapter(1)], {url(1): body("old")})

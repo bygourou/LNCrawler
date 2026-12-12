@@ -13,6 +13,7 @@ Next.js App Router (RSC):
 - Body: ``article.chapter-content .content-rendered``; the leading h3 repeating the
   novel title is dropped. Translator notes ("Translator: ...") are kept.
 """
+
 import logging
 import re
 from datetime import datetime, timezone
@@ -83,7 +84,8 @@ class HangukHubCrawler(Crawler):
         if not q:
             return []
         hits = [
-            n for n in self._novels()
+            n
+            for n in self._novels()
             if q in (n.get("title") or "").lower()
             or any(q in t.lower() for t in n.get("alternativeTitles") or [])
             or q in (n.get("author") or "").lower()
@@ -105,10 +107,14 @@ class HangukHubCrawler(Crawler):
         self.novel_title = (novel.get("title") or "").strip()
         self.novel_author = (novel.get("author") or "").strip()
         self.novel_cover = novel.get("coverImage") or None
-        self.alternative_titles = [t.strip() for t in novel.get("alternativeTitles") or [] if t and t.strip()]
+        self.alternative_titles = [
+            t.strip() for t in novel.get("alternativeTitles") or [] if t and t.strip()
+        ]
         self.status = _STATUS.get(novel.get("status") or "", NovelStatus.unknown)
         self.novel_edition = _EDITIONS.get(novel.get("type") or "", "")
-        self.novel_tags = [g["name"].strip() for g in novel.get("genres") or [] if g.get("name")]
+        self.novel_tags = [
+            g["name"].strip() for g in novel.get("genres") or [] if g.get("name")
+        ]
 
         soup = self.get_soup(self.novel_url)
         prose = None
@@ -118,14 +124,21 @@ class HangukHubCrawler(Crawler):
                 break
         if prose is not None:
             self.novel_synopsis = "\n".join(
-                p.get_text(" ", strip=True) for p in prose.find_all("p") if p.get_text(strip=True)
+                p.get_text(" ", strip=True)
+                for p in prose.find_all("p")
+                if p.get_text(strip=True)
             )
 
         rows = self._chapter_rows(slug)
         now = datetime.now(timezone.utc)
         locked = [c for c in rows if _is_locked(c, now)]
         if locked:
-            logger.info("%s: skipped %d patron-locked chapters of %d", slug, len(locked), len(rows))
+            logger.info(
+                "%s: skipped %d patron-locked chapters of %d",
+                slug,
+                len(locked),
+                len(rows),
+            )
         for row in reversed(rows):
             if _is_locked(row, now):
                 continue
@@ -152,7 +165,9 @@ class HangukHubCrawler(Crawler):
             items = rsc_value(payload, '"chapters":[')
             if not isinstance(items, list):
                 break
-            fresh = [c for c in items if isinstance(c, dict) and c.get("id") not in seen]
+            fresh = [
+                c for c in items if isinstance(c, dict) and c.get("id") not in seen
+            ]
             if not fresh:
                 break
             for c in fresh:

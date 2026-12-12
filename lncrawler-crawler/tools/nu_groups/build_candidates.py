@@ -21,7 +21,16 @@ from pathlib import Path
 
 SOURCES_DIR = Path(__file__).resolve().parents[2] / "sources"
 URL_HOST_RE = re.compile(r"https?://([a-zA-Z0-9.-]+)")
-COLUMNS = ["domain", "final_domain", "group", "series", "last_release", "status", "sample_chapter_url", "nu_url"]
+COLUMNS = [
+    "domain",
+    "final_domain",
+    "group",
+    "series",
+    "last_release",
+    "status",
+    "sample_chapter_url",
+    "nu_url",
+]
 
 
 def output_dir() -> Path:

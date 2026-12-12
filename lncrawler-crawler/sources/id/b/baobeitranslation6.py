@@ -9,6 +9,7 @@ the label; those novels set ``has_mtl`` and are left out of browse and search.
 - Chapters: "Bab N" posts, with a two-letter group code suffix removed from the
   title. Other posts (index, announcements) are skipped.
 """
+
 import re
 from typing import Optional
 from urllib.parse import quote
@@ -18,7 +19,11 @@ from bs4 import BeautifulSoup
 from lncrawl.models import NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
-_STATUS = {"complete": NovelStatus.completed, "completed": NovelStatus.completed, "ongoing": NovelStatus.ongoing}
+_STATUS = {
+    "complete": NovelStatus.completed,
+    "completed": NovelStatus.completed,
+    "ongoing": NovelStatus.ongoing,
+}
 _DASH = re.compile(r"[-\s]")
 _INDEX = "DAFTAR ISI"
 # Site marker for machine-translated novels, in the label ("LABEL F (MT)").
@@ -73,7 +78,11 @@ class BaobeiTranslationCrawler(BloggerLabelTemplate):
             return m.group(1).strip() if m else ""
 
         self.novel_author = field(r"Penulis\s*:\s*(.+?)\s+Genre\s*:")
-        genres = [g.strip() for g in field(r"Genre\s*:\s*(.+?)\s+Status\s*:").split(",") if g.strip()]
+        genres = [
+            g.strip()
+            for g in field(r"Genre\s*:\s*(.+?)\s+Status\s*:").split(",")
+            if g.strip()
+        ]
         if any("18+" in g for g in genres):
             self.is_adult = True
         self.novel_tags = [g for g in genres if "18+" not in g]

@@ -6,6 +6,7 @@ Novels are listed at /series/ (browsed by popularity); chapters are listed in
 .eplister as "Chapter N". The title line under the heading is the original
 Chinese title. A membership plugin is installed but no gated chapter was seen.
 """
+
 from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 

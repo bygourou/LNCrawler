@@ -78,7 +78,9 @@ class UnrivalledStoriesCrawler(Crawler):
         cover_a = soup.select_one(".story__thumbnail a[data-lightbox]")
         cover_img = soup.select_one(".story__thumbnail img")
         if isinstance(cover_a, Tag) and cover_a.get("href"):
-            self.novel_cover = self.absolute_url(cover_a["href"], page_url=self.novel_url)
+            self.novel_cover = self.absolute_url(
+                cover_a["href"], page_url=self.novel_url
+            )
         elif isinstance(cover_img, Tag):
             self.novel_cover = self.absolute_url(
                 cover_img.get("data-src") or cover_img.get("src") or "",
@@ -110,7 +112,8 @@ class UnrivalledStoriesCrawler(Crawler):
         status_tag = soup.select_one(".story__status")
         if status_tag:
             self.status = _STATUS_MAP.get(
-                status_tag.get_text(" ", strip=True).strip().lower(), NovelStatus.unknown
+                status_tag.get_text(" ", strip=True).strip().lower(),
+                NovelStatus.unknown,
             )
 
         summary = soup.select_one(".story__summary")

@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 # attribute now covers only a source disabled in code. A plain tuple rather than an
 # `enum.Enum` on purpose: it needs no import in a stub, and a test asserts every value is
 # one of these.
-DISABLE_KINDS = ('mtl', 'paywall', 'dead', 'blocked', 'not_novel', 'mirror', 'other')
+DISABLE_KINDS = ("mtl", "paywall", "dead", "blocked", "not_novel", "mirror", "other")
 
 
 class Crawler(Scraper):
@@ -179,13 +179,17 @@ class Crawler(Scraper):
 
     def read_novel_info(self) -> None:
         """Get novel title, author, cover, volumes and chapters."""
-        raise NotImplementedError(f"{type(self).__name__} does not implement read_novel_info")
+        raise NotImplementedError(
+            f"{type(self).__name__} does not implement read_novel_info"
+        )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         """Download body of a single chapter and return clean html."""
         raise NotImplementedError()
 
-    def migrate_body(self, body: str, chapter: dict, from_version: int) -> Optional[str]:
+    def migrate_body(
+        self, body: str, chapter: dict, from_version: int
+    ) -> Optional[str]:
         """Upgrade a body stored at ``from_version`` to ``version`` without refetching.
 
         Applies each step of ``body_migrations`` in order. Returns None when a
@@ -244,7 +248,9 @@ class Crawler(Scraper):
 
         def submit(index: int) -> None:
             chapter = chapters[index]
-            queue.append((chapter, self.executor.submit(self.download_chapter_body, chapter)))
+            queue.append(
+                (chapter, self.executor.submit(self.download_chapter_body, chapter))
+            )
 
         while next_index < len(chapters) and len(queue) < window:
             submit(next_index)

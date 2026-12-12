@@ -23,6 +23,7 @@ Synopsis: the blurb on the novel page (paragraphs after the credits). A trailing
 is removed from titles and sets the edition to "Web Novel". A chapter title starting with
 the novel's own category name or menu code loses that prefix.
 """
+
 import logging
 import re
 from html import unescape
@@ -43,9 +44,13 @@ _ALT_RE = re.compile(
     r"\bAlternative Titles?\s*:\s*(.+?)\s+(?=(?:Author|Raws?|Sources?|Synopsis|Support)\b|$)",
     re.I,
 )
-_NAV_RE = re.compile(r"(?:prev(?:ious)?|toc|next)(?:\s*[|·•]?\s*(?:prev(?:ious)?|toc|next))*", re.I)
+_NAV_RE = re.compile(
+    r"(?:prev(?:ious)?|toc|next)(?:\s*[|·•]?\s*(?:prev(?:ious)?|toc|next))*", re.I
+)
 _SUPPORT_HREF_RE = re.compile(r"patreon\.com", re.I)
-_CREDIT_RE = re.compile(r"^(?:Authors?|Raws?|Sources?|Translators?|Alternative Titles?)\s*:", re.I)
+_CREDIT_RE = re.compile(
+    r"^(?:Authors?|Raws?|Sources?|Translators?|Alternative Titles?)\s*:", re.I
+)
 _SYNOPSIS_RE = re.compile(r"^Synopsis\s*:\s*(.*)$", re.I)
 _CHAPTERS_RE = re.compile(r"^(?:Chapters?|Table of Contents|Contents)\s*:?$", re.I)
 _PROMO_RE = re.compile(r"^(?:Support the author|Want more\?)", re.I)
@@ -75,7 +80,7 @@ def _strip_prefix(title: str, prefixes: List[str]) -> str:
     for prefix in sorted(prefixes, key=len, reverse=True):
         m = re.match(re.escape(prefix) + r"(?!\w)[\s:\-–—|]*(?=\S)", title, re.I)
         if m:
-            return title[m.end():]
+            return title[m.end() :]
     return title
 
 
@@ -123,7 +128,13 @@ class ZkytlCrawler(WPCategoryTemplate):
                 )
                 if not isinstance(data, list) or not data:
                     break
-                pages.update({p["slug"]: p for p in data if isinstance(p, dict) and p.get("slug")})
+                pages.update(
+                    {
+                        p["slug"]: p
+                        for p in data
+                        if isinstance(p, dict) and p.get("slug")
+                    }
+                )
                 if len(data) < 100:
                     break
             self._page_cache = pages
@@ -185,7 +196,11 @@ class ZkytlCrawler(WPCategoryTemplate):
         names = {unescape(m.get("name", "")).strip() for m in members}
         page = self._novel_page(root)
         if page:
-            names |= {text for text, slugs in self._menu_links().items() if page.get("slug") in slugs}
+            names |= {
+                text
+                for text, slugs in self._menu_links().items()
+                if page.get("slug") in slugs
+            }
         return sorted(n for n in names if n)
 
     def _fetch_posts(self, cat_id: int) -> List[dict]:
@@ -213,7 +228,9 @@ class ZkytlCrawler(WPCategoryTemplate):
     def parse_novel_extras(self, cat: dict) -> None:
         page = self._novel_page(cat)
         if not page:
-            logger.info("No menu page for category %s: its name is the title", cat.get("slug"))
+            logger.info(
+                "No menu page for category %s: its name is the title", cat.get("slug")
+            )
             return
         title, edition = _split_edition(_page_title(page))
         if title:
@@ -248,7 +265,9 @@ class ZkytlCrawler(WPCategoryTemplate):
         posts: List[dict] = []
         for member in members:
             posts += self._fetch_posts(member["id"])
-        posts.sort(key=lambda p: p.get("date") or "")  # stable: same-date posts keep their order
+        posts.sort(
+            key=lambda p: p.get("date") or ""
+        )  # stable: same-date posts keep their order
         prefixes = self._title_prefixes(root, members)
         locked = 0
         seen = set()
@@ -297,8 +316,7 @@ class ZkytlCrawler(WPCategoryTemplate):
             text = " ".join(p.get_text(" ", strip=True).split())
             is_nav = p.find("a") is not None and _NAV_RE.fullmatch(text) is not None
             is_support = (
-                len(text) < 400
-                and p.find("a", href=_SUPPORT_HREF_RE) is not None
+                len(text) < 400 and p.find("a", href=_SUPPORT_HREF_RE) is not None
             )
             if is_nav or is_support:
                 p.decompose()

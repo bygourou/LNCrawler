@@ -7,6 +7,7 @@ are /genre/ links of the info block; the site has no writer or translator
 credit. Coin-locked chapters (img[alt=Locked]) are skipped and counted by the
 shared base.
 """
+
 from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 

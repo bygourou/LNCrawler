@@ -80,13 +80,17 @@ def _json_row(raw: bytes) -> Dict[str, Any]:
     if not body.get("success"):
         error = str(body.get("error") or "").strip()
         raise LNException(
-            f"Site returned an error: {error}" if error else "Server action returned an error"
+            f"Site returned an error: {error}"
+            if error
+            else "Server action returned an error"
         )
     data = body.get("data") or {}
     series = data.get("series")
     if isinstance(series, dict):
         description = series.get("description")
-        reference = _REFERENCE.match(description) if isinstance(description, str) else None
+        reference = (
+            _REFERENCE.match(description) if isinstance(description, str) else None
+        )
         if reference:
             text = rows.get(reference.group(1))
             series["description"] = text if isinstance(text, str) else ""
@@ -151,7 +155,9 @@ class MythoriaTalesCrawler(Crawler):
     def _raw_action(self, page_url: str, name: str, args: list) -> bytes:
         self._find_actions(page_url, [name])
         status, body = self._post_action(page_url, name, args)
-        if status != 200 and (status == 404 or _STALE in body.decode("utf-8", "replace")):
+        if status != 200 and (
+            status == 404 or _STALE in body.decode("utf-8", "replace")
+        ):
             # Stale id after a site deploy: forget every cached id and chunk, rediscover once.
             logger.info("%s: cached action id is stale, rediscovering", name)
             _ACTIONS.clear()
@@ -293,7 +299,10 @@ class MythoriaTalesCrawler(Crawler):
                 if len(rows) < total:
                     logger.warning(
                         "%s: chapter list capped at %d pages, read %d of %d chapters",
-                        slug, page, len(rows), total,
+                        slug,
+                        page,
+                        len(rows),
+                        total,
                     )
                 break
             page += 1
@@ -334,7 +343,9 @@ class MythoriaTalesCrawler(Crawler):
         # Only the list's own premium flag locks a chapter. priceInCoins is not a
         # lock signal: free chapters carry a price too.
         free = [
-            by_number[n] for n in sorted(by_number) if by_number[n].get("isPremium") is not True
+            by_number[n]
+            for n in sorted(by_number)
+            if by_number[n].get("isPremium") is not True
         ]
         locked = len(by_number) - len(free)
         for ch in free:
@@ -361,7 +372,9 @@ class MythoriaTalesCrawler(Crawler):
         raw = self._raw_action(chapter.url, "getChapterBySlugAction", [slug, number])
         text = _body_text(raw)
         if text is None:
-            raise LNException(f"No text returned for chapter {number} of {slug} (locked or removed)")
+            raise LNException(
+                f"No text returned for chapter {number} of {slug} (locked or removed)"
+            )
         lines = [line.strip(_BLANK) for line in text.split("\n")]
         lines = [line for line in lines if line]
         # The body repeats the heading: "Chapter N" then the title, or the title alone.

@@ -48,12 +48,16 @@ def _ensure_site(soup: BeautifulSoup) -> None:
 def _novel_links(soup: BeautifulSoup, base: str) -> List[SearchResult]:
     results: List[SearchResult] = []
     seen = set()
-    novel_anchors = [a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(a["href"])]
+    novel_anchors = [
+        a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(a["href"])
+    ]
     covers = {}
     for a in novel_anchors:
         img = a.select_one("img")
         if isinstance(img, Tag) and img.get("src"):
-            covers.setdefault(urljoin(base, a["href"]).split("?")[0], urljoin(base, img["src"]))
+            covers.setdefault(
+                urljoin(base, a["href"]).split("?")[0], urljoin(base, img["src"])
+            )
     for a in novel_anchors:
         title = a.get_text(" ", strip=True)
         if not title:
@@ -128,7 +132,11 @@ def _novel_meta(soup: BeautifulSoup, page_url: str) -> dict:
         meta["cover"] = urljoin(page_url, og_image["content"])
     else:
         img = soup.select_one("img.lazy-image")
-        meta["cover"] = urljoin(page_url, img["src"]) if isinstance(img, Tag) and img.get("src") else ""
+        meta["cover"] = (
+            urljoin(page_url, img["src"])
+            if isinstance(img, Tag) and img.get("src")
+            else ""
+        )
 
     # Description: keep the line breaks the site puts between its <br> lines.
     og_desc = soup.find("meta", attrs={"property": "og:description"})
@@ -148,7 +156,11 @@ def _novel_meta(soup: BeautifulSoup, page_url: str) -> dict:
 
     # "Associated Names" shows "N/A" when there are none; the link is a placeholder.
     block = _labelled_block(soup, "Associated Names")
-    alt = [a.get_text(" ", strip=True) for a in block.find_all("a", href=True)] if block else []
+    alt = (
+        [a.get_text(" ", strip=True) for a in block.find_all("a", href=True)]
+        if block
+        else []
+    )
     meta["alt_titles"] = [t for t in _dedupe(alt) if t != title and t.upper() != "N/A"]
 
     # Genre and Tags rows share one container; fall back to the info panel.
@@ -165,7 +177,9 @@ def _info_scope(soup: BeautifulSoup) -> Tag:
     return panel if isinstance(panel, Tag) else soup
 
 
-def _chapter_rows(soup: BeautifulSoup, base: str) -> List[Tuple[Optional[int], str, str]]:
+def _chapter_rows(
+    soup: BeautifulSoup, base: str
+) -> List[Tuple[Optional[int], str, str]]:
     rows = []
     for tr in soup.select("table.listing tr[id^='c_']"):
         a = tr.find("a", href=True)
@@ -199,7 +213,9 @@ class NovelsPlCrawler(BasicBrowserTemplate):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _browser_soup(self, url: str, ready: Optional[Callable[[BeautifulSoup], bool]] = None) -> BeautifulSoup:
+    def _browser_soup(
+        self, url: str, ready: Optional[Callable[[BeautifulSoup], bool]] = None
+    ) -> BeautifulSoup:
         self.visit(url)
         # The Anubis proof-of-work runs in JS and reloads the real page after
         # it is solved; wait until the site's own title shows up and, when a
@@ -209,7 +225,11 @@ class NovelsPlCrawler(BasicBrowserTemplate):
                 soup = self.browser.soup
             except Exception:
                 soup = None  # page may be mid-reload
-            if soup is not None and _is_site_title(soup) and (ready is None or ready(soup)):
+            if (
+                soup is not None
+                and _is_site_title(soup)
+                and (ready is None or ready(soup))
+            ):
                 return soup
             time.sleep(1)
         return self.browser.soup
@@ -255,13 +275,17 @@ class NovelsPlCrawler(BasicBrowserTemplate):
         soup = self._soup_fetch(self.novel_url)
         if not _is_complete_novel_page(soup):
             # Never save a novel from a page without its info panel or chapters.
-            raise FallbackToBrowser("Novel page incomplete (no info panel or chapter list)")
+            raise FallbackToBrowser(
+                "Novel page incomplete (no info panel or chapter list)"
+            )
         self._fill_novel(soup, self._soup_fetch)
 
     def read_novel_info_in_browser(self) -> None:
         soup = self._browser_soup(self.novel_url, ready=_is_complete_novel_page)
         if not _is_complete_novel_page(soup):
-            raise LNException("Novel page did not render its info panel or chapter list")
+            raise LNException(
+                "Novel page did not render its info panel or chapter list"
+            )
         self._fill_novel(
             soup, lambda url: self._browser_soup(url, ready=_has_chapter_rows)
         )

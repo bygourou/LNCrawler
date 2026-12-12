@@ -16,7 +16,8 @@ import os
 import sys
 from urllib.parse import urlparse
 from dotenv import load_dotenv
-load_dotenv(encoding='utf-8')
+
+load_dotenv(encoding="utf-8")
 
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8185").rstrip("/")
 SITE_API_URL = os.environ.get("SITE_API_URL", "http://localhost:8000").rstrip("/")
@@ -32,7 +33,10 @@ def _origins(url):
     # may carry the internal NGINX_PORT; trusting both keeps CSRF working either
     # way. CSRF_TRUSTED_ORIGINS must not contain a path.
     parsed = urlparse(url)
-    return {f"{parsed.scheme}://{parsed.netloc}", f"{parsed.scheme}://{parsed.hostname}"}
+    return {
+        f"{parsed.scheme}://{parsed.netloc}",
+        f"{parsed.scheme}://{parsed.hostname}",
+    }
 
 
 SECRET_KEY = os.environ.get("SECRET_KEY")
@@ -43,16 +47,16 @@ CORS_ALLOWED_ORIGINS = sorted(_origins(SITE_URL) | _origins(SITE_API_URL))
 ALLOWED_HOSTS = [
     SITE_DOMAIN,
     API_DOMAIN,
-    'localhost',
+    "localhost",
 ]
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_METHODS = [
-    'DELETE',
-    'GET',
-    'OPTIONS',
-    'PATCH',
-    'POST',
-    'PUT',
+    "DELETE",
+    "GET",
+    "OPTIONS",
+    "PATCH",
+    "POST",
+    "PUT",
 ]
 CORS_ALLOW_ALL_ORIGINS = os.environ.get("CORS_ALLOW_ALL_ORIGINS", "False") == "True"
 # Credentialed CORS with a wildcard origin is unsafe (and browsers reject it).
@@ -61,14 +65,14 @@ if CORS_ALLOW_ALL_ORIGINS:
     CORS_ALLOW_CREDENTIALS = False
 
 CSRF_TRUSTED_ORIGINS = sorted(_origins(SITE_URL) | _origins(SITE_API_URL))
-CSRF_COOKIE_NAME = 'csrftoken'
-CSRF_COOKIE_HTTPONLY = False 
+CSRF_COOKIE_NAME = "csrftoken"
+CSRF_COOKIE_HTTPONLY = False
 CSRF_USE_SESSIONS = False
-CSRF_COOKIE_SAMESITE = 'Lax' 
+CSRF_COOKIE_SAMESITE = "Lax"
 
 # Security settings for HTTPS
 if not DEBUG:
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     CSRF_COOKIE_DOMAIN = SITE_DOMAIN
@@ -77,9 +81,11 @@ else:
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
     # Dev only: work from any URL (LAN IP, tunnel, other port). Never in prod.
-    ALLOWED_HOSTS = ['*']
+    ALLOWED_HOSTS = ["*"]
     CORS_ALLOW_ALL_ORIGINS = False
-    CORS_ALLOWED_ORIGIN_REGEXES = [r"^.*$"]  # reflects the Origin, so credentials still work
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r"^.*$"
+    ]  # reflects the Origin, so credentials still work
     CORS_ALLOW_CREDENTIALS = True
     CSRF_COOKIE_DOMAIN = None  # host-only cookie, whatever host serves the page
 
@@ -93,21 +99,23 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    'rest_framework',
-    'corsheaders',
-    'lncrawler_api',
-    'auth_app',
-    'django.contrib.sitemaps',
-    'rest_framework.authtoken',
-    'django.contrib.postgres',
+    "rest_framework",
+    "corsheaders",
+    "lncrawler_api",
+    "auth_app",
+    "django.contrib.sitemaps",
+    "rest_framework.authtoken",
+    "django.contrib.postgres",
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',  # CORS middleware must be at the top
+    "corsheaders.middleware.CorsMiddleware",  # CORS middleware must be at the top
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "api_project.dev_csrf.DevCsrfViewMiddleware" if DEBUG else "django.middleware.csrf.CsrfViewMiddleware",
+    "api_project.dev_csrf.DevCsrfViewMiddleware"
+    if DEBUG
+    else "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -137,20 +145,20 @@ WSGI_APPLICATION = "api_project.wsgi.application"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('POSTGRES_DB', 'lncrawler'),
-        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'postgres'),
-        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("POSTGRES_DB", "lncrawler"),
+        "USER": os.environ.get("POSTGRES_USER", "postgres"),
+        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "postgres"),
+        "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
+        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         # Read-heavy public API: most requests are pure reads, so we avoid
         # wrapping every request in a transaction. Write views rely on
         # ATOMIC_REQUESTS-off semantics; keep transactions explicit where needed.
-        'ATOMIC_REQUESTS': False,
+        "ATOMIC_REQUESTS": False,
         # Reuse the connection between requests instead of reconnecting each time.
-        'CONN_MAX_AGE': 60,
-        'CONN_HEALTH_CHECKS': True,
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
@@ -192,19 +200,20 @@ USE_TZ = True
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 STATIC_URL = "static/"
-STATIC_ROOT = os.path.join(BASE_DIR, 'static')
-STATICFILES_DIRS = [
-]
+STATIC_ROOT = os.path.join(BASE_DIR, "static")
+STATICFILES_DIRS = []
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
-LNCRAWL_OUTPUT_PATH = os.environ.get('LNCRAWL_OUTPUT_PATH') or os.path.join(BASE_DIR.parent, 'Lightnovels')
+LNCRAWL_OUTPUT_PATH = os.environ.get("LNCRAWL_OUTPUT_PATH") or os.path.join(
+    BASE_DIR.parent, "Lightnovels"
+)
 LNCRAWL_URL = "lightnovels/"
 
 # Language that wins the canonical source over every other, for the novel's title, slug and folder
 # (see services/novel_naming.py). Sources in other languages only win on votes or chapters.
-NAMING_LANGUAGE = 'en'
+NAMING_LANGUAGE = "en"
 
 # Genre vote (services/novel_rankings.py): minimum voting sites linking a tag
 # as a genre for it to count as a genre (also requires genre_sites > tag_sites).
@@ -244,7 +253,11 @@ LLM_TIMEOUT = 90  # free tiers take up to ~30s on a 50-tag call
 # A provider that answers 429 sleeps for Retry-After (or its COOLDOWN when there is none)
 # and the next one takes the call.
 # Empty: the LLM is not configured (every LLM workflow degrades to the review queue).
-LLM_PROVIDERS = [n.strip().lower() for n in os.environ.get("LLM_PROVIDERS", "").split(",") if n.strip()]
+LLM_PROVIDERS = [
+    n.strip().lower()
+    for n in os.environ.get("LLM_PROVIDERS", "").split(",")
+    if n.strip()
+]
 
 
 def _llm_chain_entry(name):
@@ -281,8 +294,12 @@ LLM_PROVIDER_SETTINGS = {name: _llm_chain_entry(name) for name in LLM_PROVIDERS}
 # A confident yes or no is applied; a low-confidence or unsure answer, or a safeguard,
 # waits for review.
 # A "same" / "yes" verdict at/above these confidences is applied without review.
-NOVEL_MERGE_AUTO_CONFIDENCE = float(os.environ.get("NOVEL_MERGE_AUTO_CONFIDENCE", "0.95"))
-AUTHOR_MERGE_AUTO_CONFIDENCE = float(os.environ.get("AUTHOR_MERGE_AUTO_CONFIDENCE", "0.95"))
+NOVEL_MERGE_AUTO_CONFIDENCE = float(
+    os.environ.get("NOVEL_MERGE_AUTO_CONFIDENCE", "0.95")
+)
+AUTHOR_MERGE_AUTO_CONFIDENCE = float(
+    os.environ.get("AUTHOR_MERGE_AUTO_CONFIDENCE", "0.95")
+)
 # Measured on gemma-4-26b: every wrong set came at 0.9 or below, correct ones up to 1.0.
 TAG_MERGE_AUTO_CONFIDENCE = float(os.environ.get("TAG_MERGE_AUTO_CONFIDENCE", "0.95"))
 # Proposed tag sets below this confidence are dropped before review.
@@ -303,7 +320,9 @@ EMBED_API_KEY = os.environ.get("EMBED_API_KEY", "")
 # related-but-distinct tags score up to 0.90, so embeddings only propose
 # candidates and the LLM decides.
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "jina-embeddings-v5-omni-small")
-EMBED_BASE_URL = os.environ.get("EMBED_BASE_URL", "")  # non-empty overrides the provider's default endpoint
+EMBED_BASE_URL = os.environ.get(
+    "EMBED_BASE_URL", ""
+)  # non-empty overrides the provider's default endpoint
 EMBED_BATCH = 128  # tag names per embeddings request
 EMBED_TIMEOUT = 30
 # Candidate generation: neighbours per tag and the cosine floor for embeddings.
@@ -319,23 +338,23 @@ TAG_TRGM_MIN = 0.6
 # Largest group sent to the judge as one cluster.
 TAG_CLUSTER_MAX = 12
 
-IMPORT_FOLDER_PATH = os.path.join(BASE_DIR.parent, 'imports')
+IMPORT_FOLDER_PATH = os.path.join(BASE_DIR.parent, "imports")
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
-        'rest_framework.authentication.SessionAuthentication',
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
     ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.AllowAny',
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.AllowAny",
     ],
-    'COERCE_DECIMAL_TO_STRING': False,
+    "COERCE_DECIMAL_TO_STRING": False,
     # Scoped rates consumed by the throttle classes in auth_app.views.
-    'DEFAULT_THROTTLE_RATES': {
-        'login': os.environ.get('THROTTLE_LOGIN', '10/min'),
-        'register': os.environ.get('THROTTLE_REGISTER', '10/hour'),
-        'password_reset': os.environ.get('THROTTLE_PASSWORD_RESET', '5/hour'),
-        'user_exists': os.environ.get('THROTTLE_USER_EXISTS', '30/min'),
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("THROTTLE_LOGIN", "10/min"),
+        "register": os.environ.get("THROTTLE_REGISTER", "10/hour"),
+        "password_reset": os.environ.get("THROTTLE_PASSWORD_RESET", "5/hour"),
+        "user_exists": os.environ.get("THROTTLE_USER_EXISTS", "30/min"),
     },
 }
 
@@ -345,7 +364,7 @@ CORS_URLS_REGEX = r"^/.*$"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 
-AUTH_USER_MODEL = 'auth_app.CustomUser'
+AUTH_USER_MODEL = "auth_app.CustomUser"
 
 import logging
 
@@ -384,11 +403,12 @@ LOGS_DIR = os.environ.get("LOGS_DIR") or os.path.join(BASE_DIR, "logs")
 SERVICE_LOG_FILE = os.path.join(LOGS_DIR, f"{SERVICE_NAME}.log")
 HARVEST_LOG_FILE = os.path.join(LOGS_DIR, "harvest.log")
 
+
 # Define a custom UTF-8 stream handler
 class UTF8StreamHandler(logging.StreamHandler):
     def __init__(self):
         super().__init__()
-        
+
     def emit(self, record):
         try:
             msg = self.format(record)
@@ -399,88 +419,88 @@ class UTF8StreamHandler(logging.StreamHandler):
         except Exception:
             self.handleError(record)
 
+
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'django_formatter': {
-            'format': '[DJANGO] {levelname} {asctime} {module} {message}',
-            'style': '{',
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "django_formatter": {
+            "format": "[DJANGO] {levelname} {asctime} {module} {message}",
+            "style": "{",
         },
-        'lncrawler_api_formatter': {
-            'format': '[LNCrawlerAPI] {levelname} {asctime} {module} {message}',
-            'style': '{',
+        "lncrawler_api_formatter": {
+            "format": "[LNCrawlerAPI] {levelname} {asctime} {module} {message}",
+            "style": "{",
         },
     },
-    'handlers': {
-        'django_console': {
-            'class': 'api_project.settings.UTF8StreamHandler',
-            'formatter': 'django_formatter',
-            'level': LOG_LEVEL,
+    "handlers": {
+        "django_console": {
+            "class": "api_project.settings.UTF8StreamHandler",
+            "formatter": "django_formatter",
+            "level": LOG_LEVEL,
         },
-        'lncrawler_api_console': {
-            'class': 'api_project.settings.UTF8StreamHandler',
-            'formatter': 'lncrawler_api_formatter',
-            'level': LOG_LEVEL,
+        "lncrawler_api_console": {
+            "class": "api_project.settings.UTF8StreamHandler",
+            "formatter": "lncrawler_api_formatter",
+            "level": LOG_LEVEL,
         },
-        'service_file': {
-            'class': 'api_project.logging_handlers.ReopeningRotatingFileHandler',
-            'filename': SERVICE_LOG_FILE,
-            'formatter': 'lncrawler_api_formatter',
-            'encoding': 'utf-8',
-            'level': LOG_LEVEL,
-            'maxBytes': 10 * 1024 * 1024,
-            'backupCount': 5,
+        "service_file": {
+            "class": "api_project.logging_handlers.ReopeningRotatingFileHandler",
+            "filename": SERVICE_LOG_FILE,
+            "formatter": "lncrawler_api_formatter",
+            "encoding": "utf-8",
+            "level": LOG_LEVEL,
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 5,
         },
-        'harvest_file': {
-            'class': 'api_project.logging_handlers.ReopeningRotatingFileHandler',
-            'filename': HARVEST_LOG_FILE,
-            'formatter': 'lncrawler_api_formatter',
-            'encoding': 'utf-8',
-            'level': LOG_LEVEL,
-            'maxBytes': 10 * 1024 * 1024,
-            'backupCount': 5,
+        "harvest_file": {
+            "class": "api_project.logging_handlers.ReopeningRotatingFileHandler",
+            "filename": HARVEST_LOG_FILE,
+            "formatter": "lncrawler_api_formatter",
+            "encoding": "utf-8",
+            "level": LOG_LEVEL,
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 5,
         },
-        'github_issues': {
+        "github_issues": {
             # Non-blocking: enqueues to a background thread and opens a GitHub
             # issue for ERROR+ records. No-op unless GITHUB_* settings are set.
-            'class': 'api_project.logging_handlers.GitHubIssueHandler',
-            'level': 'ERROR',
+            "class": "api_project.logging_handlers.GitHubIssueHandler",
+            "level": "ERROR",
         },
     },
-    'loggers': {
-        'django': {  # Django's built-in logger
-            'handlers': ['django_console', 'service_file', 'github_issues'],
-            'level': LOG_LEVEL,
-            'propagate': False,
+    "loggers": {
+        "django": {  # Django's built-in logger
+            "handlers": ["django_console", "service_file", "github_issues"],
+            "level": LOG_LEVEL,
+            "propagate": False,
         },
-        'lncrawler_api': { 
-            'handlers': ['lncrawler_api_console', 'service_file', 'github_issues'],
-
-            'level': LOG_LEVEL,
-            'propagate': False,
+        "lncrawler_api": {
+            "handlers": ["lncrawler_api_console", "service_file", "github_issues"],
+            "level": LOG_LEVEL,
+            "propagate": False,
         },
         # Harvest feeder thread: runs inside the scheduler process, so it needs
         # its own logger name to land in harvest.log instead of scheduler.log.
-        'lncrawler_api.harvest': {
-            'handlers': ['lncrawler_api_console', 'harvest_file', 'github_issues'],
-            'level': LOG_LEVEL,
-            'propagate': False,
+        "lncrawler_api.harvest": {
+            "handlers": ["lncrawler_api_console", "harvest_file", "github_issues"],
+            "level": LOG_LEVEL,
+            "propagate": False,
         },
-        'lncrawl': {  # The lncrawler-crawler library
-            'handlers': ['lncrawler_api_console', 'service_file', 'github_issues'],
-            'level': LOG_LEVEL,
-            'propagate': False,
+        "lncrawl": {  # The lncrawler-crawler library
+            "handlers": ["lncrawler_api_console", "service_file", "github_issues"],
+            "level": LOG_LEVEL,
+            "propagate": False,
         },
-        'frontend': {  # Errors reported by the browser via /report-error/
-            'handlers': ['lncrawler_api_console', 'service_file', 'github_issues'],
-            'level': LOG_LEVEL,
-            'propagate': False,
+        "frontend": {  # Errors reported by the browser via /report-error/
+            "handlers": ["lncrawler_api_console", "service_file", "github_issues"],
+            "level": LOG_LEVEL,
+            "propagate": False,
         },
-        'auth_app': {  # Otherwise propagates to a handler-less root logger
-            'handlers': ['lncrawler_api_console', 'service_file', 'github_issues'],
-            'level': LOG_LEVEL,
-            'propagate': False,
+        "auth_app": {  # Otherwise propagates to a handler-less root logger
+            "handlers": ["lncrawler_api_console", "service_file", "github_issues"],
+            "level": LOG_LEVEL,
+            "propagate": False,
         },
     },
 }
@@ -498,7 +518,9 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
 #
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "").strip().lower() in ("true", "1")
-EMAIL_USE_TLS = not EMAIL_USE_SSL and os.environ.get("EMAIL_USE_TLS", "True").strip().lower() in ("true", "1")
+EMAIL_USE_TLS = not EMAIL_USE_SSL and os.environ.get(
+    "EMAIL_USE_TLS", "True"
+).strip().lower() in ("true", "1")
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
 )

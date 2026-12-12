@@ -9,6 +9,7 @@ list, so the catalog is what that page shows. Chapters are root-level posts
 its post. Chapters hosted off-site (other translators' blogs, jjwxc, etc.) are
 not read. Locked (password-protected) chapters are skipped.
 """
+
 import logging
 import re
 from typing import List, Optional, Tuple
@@ -35,7 +36,14 @@ _PAGE_ID_RE = re.compile(r"page_id=\d+")
 # The chapter index that follows the summary ("Table of contents", then ranges).
 _TOC_RE = re.compile(r"^Table of contents\b", re.I)
 # Comment threads and reply forms that follow the chapter text.
-_COMMENT_CSS = ", ".join(["div.wp-block-comments", "div.wp-block-post-comments-form", "#comments", "#respond"])
+_COMMENT_CSS = ", ".join(
+    [
+        "div.wp-block-comments",
+        "div.wp-block-post-comments-form",
+        "#comments",
+        "#respond",
+    ]
+)
 
 
 def _split(value: str) -> List[str]:
@@ -47,7 +55,9 @@ class SnowlymeCrawler(WPComHTMLTemplate):
     language = "en"
     novel_index = ["https://snowlyme.com/ongoing-translations/"]
     novel_link_selector = "figure a[href]"
-    chapter_link_re = r"/(?:chapter-\d+(?:-part-\d+)?-[^/]+|[^/]+-chapter-\d+(?:-part-\d+)?)/?$"
+    chapter_link_re = (
+        r"/(?:chapter-\d+(?:-part-\d+)?-[^/]+|[^/]+-chapter-\d+(?:-part-\d+)?)/?$"
+    )
     body_selector = "div.entry-content"
     # Block theme: the novel name is the post title; the first h1 is the site logo.
     title_selectors = ("h2.wp-block-post-title", "h1.entry-title", "h1")
@@ -72,7 +82,11 @@ class SnowlymeCrawler(WPComHTMLTemplate):
     def _chapter_href(self, href: str, page_url: str) -> Optional[str]:
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
-        if p.netloc == self._host and not p.path.strip("/") and _PAGE_ID_RE.fullmatch(p.query or ""):
+        if (
+            p.netloc == self._host
+            and not p.path.strip("/")
+            and _PAGE_ID_RE.fullmatch(p.query or "")
+        ):
             return url  # resolved in _chapter_links
         return super()._chapter_href(href, page_url)
 

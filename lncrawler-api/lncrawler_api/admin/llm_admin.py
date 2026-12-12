@@ -14,23 +14,27 @@ def _providers_today():
         if not provider.configured:
             continue
         minute_requests, minute_tokens = llm_service.minute_usage(provider)
-        cooling = LLMProviderCooldown.objects.filter(name=provider.name, until__gt=now).first()
-        rows.append({
-            "name": provider.name,
-            "model": provider.model,
-            "requests": llm_service.requests_used_today(provider),
-            "tokens": llm_service.tokens_used_today(provider),
-            "requests_cap": provider.daily_requests,
-            "tokens_cap": provider.daily_tokens,
-            "minute": {
-                "requests": minute_requests,
-                "tokens": minute_tokens,
-                "requests_cap": provider.requests_per_minute,
-                "tokens_cap": provider.tokens_per_minute,
-            },
-            "cooldown_until": cooling.until if cooling else None,
-            "cooldown_reason": cooling.reason if cooling else "",
-        })
+        cooling = LLMProviderCooldown.objects.filter(
+            name=provider.name, until__gt=now
+        ).first()
+        rows.append(
+            {
+                "name": provider.name,
+                "model": provider.model,
+                "requests": llm_service.requests_used_today(provider),
+                "tokens": llm_service.tokens_used_today(provider),
+                "requests_cap": provider.daily_requests,
+                "tokens_cap": provider.daily_tokens,
+                "minute": {
+                    "requests": minute_requests,
+                    "tokens": minute_tokens,
+                    "requests_cap": provider.requests_per_minute,
+                    "tokens_cap": provider.tokens_per_minute,
+                },
+                "cooldown_until": cooling.until if cooling else None,
+                "cooldown_reason": cooling.reason if cooling else "",
+            }
+        )
     return rows
 
 
@@ -69,7 +73,15 @@ def _usage_today():
 
 @admin.register(LLMCall)
 class LLMCallAdmin(admin.ModelAdmin):
-    list_display = ("id", "kind", "provider", "model", "tokens", "created_at", "error_excerpt")
+    list_display = (
+        "id",
+        "kind",
+        "provider",
+        "model",
+        "tokens",
+        "created_at",
+        "error_excerpt",
+    )
     list_filter = ("kind", "provider")
     search_fields = ("error",)
     readonly_fields = (

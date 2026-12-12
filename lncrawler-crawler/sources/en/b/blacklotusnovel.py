@@ -39,7 +39,14 @@ class BlackLotusNovelCrawler(WPCategoryTemplate):
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         soup = self.make_soup(data["content"]["rendered"])
-        first = next((el for el in soup.body.children if getattr(el, "get_text", None) and el.get_text(strip=True)), None)
+        first = next(
+            (
+                el
+                for el in soup.body.children
+                if getattr(el, "get_text", None) and el.get_text(strip=True)
+            ),
+            None,
+        )
         if first is not None and _HEAD_RE.match(first.get_text(" ", strip=True)):
             first.decompose()
         return self.cleaner.extract_contents(soup.body)
@@ -60,7 +67,9 @@ class BlackLotusNovelCrawler(WPCategoryTemplate):
         if img is not None:
             self.novel_cover = img.get("data-orig-file") or self.image_url(img)
 
-        heading = body.find(lambda t: t.name in ("h2", "h3") and t.get_text(strip=True) == "Synopsis")
+        heading = body.find(
+            lambda t: t.name in ("h2", "h3") and t.get_text(strip=True) == "Synopsis"
+        )
         if heading is not None:
             lines: List[str] = []
             for sib in heading.find_next_siblings():

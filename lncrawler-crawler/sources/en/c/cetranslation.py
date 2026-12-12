@@ -93,10 +93,12 @@ def _part_of(title: str) -> Optional[_Part]:
     m = _ARC_RE.search(rest)
     if not m:
         return None
-    name = re.sub(r"\W+", "", (rest[: m.start()] + " " + rest[m.end():]).lower())
+    name = re.sub(r"\W+", "", (rest[: m.start()] + " " + rest[m.end() :]).lower())
     if not name:
         return None
-    return _Part(int(m.group(1)), m.group(2) or "", name, ed.group(0).lower() if ed else "")
+    return _Part(
+        int(m.group(1)), m.group(2) or "", name, ed.group(0).lower() if ed else ""
+    )
 
 
 def _edition_of(title: str) -> str:
@@ -137,7 +139,10 @@ def _collapse_editions(parts: List[Tuple[str, str]]) -> List[Tuple[str, str, str
         first.setdefault(k, i)
         title_of.setdefault(k, title)
         last[k] = (title, link)
-    return [(title_of[k], last[k][1], _edition_of(last[k][0])) for k in sorted(first, key=first.get)]
+    return [
+        (title_of[k], last[k][1], _edition_of(last[k][0]))
+        for k in sorted(first, key=first.get)
+    ]
 
 
 def _add(items: List[str], names: str) -> None:
@@ -171,7 +176,9 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         only commentary or index posts is not a novel)."""
         labels = super().list_labels()
         probes = {x: self._probe(x) for x in labels}
-        ok = sorted((x for x in labels if probes[x][0]), key=lambda x: -len(probes[x][1]))
+        ok = sorted(
+            (x for x in labels if probes[x][0]), key=lambda x: -len(probes[x][1])
+        )
         # The same posts under two labels ("Oreimo" / "OreImo", a Japanese alias):
         # keep the label with more posts, drop one that mostly repeats it.
         kept: List[str] = []
@@ -306,7 +313,8 @@ class CeTranslationCrawler(BloggerLabelTemplate):
             probe = text[_DUP_SKIP : _DUP_SKIP + _DUP_LEN]
             if len(probe) == _DUP_LEN and any(
                 probe in other and len(other) > len(text)
-                for j, (_, _, other) in enumerate(candidates) if j != i
+                for j, (_, _, other) in enumerate(candidates)
+                if j != i
             ):
                 dup += 1
                 continue
@@ -334,7 +342,11 @@ class CeTranslationCrawler(BloggerLabelTemplate):
             )
         logger.info(
             "%s: %d chapter(s); skipped %d by title, %d not prose, %d duplicate part(s)",
-            label, len(self.chapters), skipped["title"], skipped["not prose"], dup,
+            label,
+            len(self.chapters),
+            skipped["title"],
+            skipped["not prose"],
+            dup,
         )
         if not self.chapters:
             raise LNException(f"No prose posts under label {label}")

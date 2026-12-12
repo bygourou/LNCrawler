@@ -17,6 +17,7 @@ The volume byline is the group's WordPress account ("by Shin Team"); it is not
 a real author. The author is read from the synopsis ``Author:`` line, if any.
 The Jetpack subscribe footer that ends synopses and chapter bodies is removed.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -55,7 +56,9 @@ class ShinTranslationsCrawler(FictioneerTemplate):
         super().initialize()
         # the Jetpack subscribe footer ends synopses and chapter bodies
         self.cleaner.bad_text_regex.add("Discover more from Shin Translations")
-        self.cleaner.bad_text_regex.add("Subscribe to get the latest posts sent to your email.")
+        self.cleaner.bad_text_regex.add(
+            "Subscribe to get the latest posts sent to your email."
+        )
 
     # -- series index -------------------------------------------------- #
 
@@ -129,7 +132,9 @@ class ShinTranslationsCrawler(FictioneerTemplate):
         for card in soup.select("li.card"):
             a = card.select_one(".card__title a[href]")
             if a is not None and "/volume/" in a["href"]:
-                cards.append((a.get_text(" ", strip=True), self.absolute_url(a["href"])))
+                cards.append(
+                    (a.get_text(" ", strip=True), self.absolute_url(a["href"]))
+                )
         if not cards:
             raise LNException(f"No volumes on {self.novel_url}")
         numbers = [_VOL_NUM.search(t) for t, _ in cards]
@@ -150,7 +155,10 @@ class ShinTranslationsCrawler(FictioneerTemplate):
     def _read_volume(self, url: str) -> None:
         soup = self.get_soup(url)
         article = soup.select_one("article[data-age-rating]")
-        if article is not None and (article.get("data-age-rating") or "").lower() in _ADULT_RATINGS:
+        if (
+            article is not None
+            and (article.get("data-age-rating") or "").lower() in _ADULT_RATINGS
+        ):
             self.is_adult = True
         name = soup.select_one("h1")
         vol_title = name.get_text(" ", strip=True) if name else ""
@@ -190,5 +198,8 @@ class ShinTranslationsCrawler(FictioneerTemplate):
             )
         if locked or off_site:
             logger.info(
-                "%s: skipped %d locked and %d off-site chapter row(s)", url, locked, off_site
+                "%s: skipped %d locked and %d off-site chapter row(s)",
+                url,
+                locked,
+                off_site,
             )

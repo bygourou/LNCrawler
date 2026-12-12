@@ -56,24 +56,24 @@ _MIX_K = np.uint64(0x9E3779B97F4A7C15)
 _MIX_A = np.uint64(0xBF58476D1CE4E5B9)
 _MIX_B = np.uint64(0x94D049BB133111EB)
 
-_TAG_RE = re.compile(r'<[^>]+>')
-_WHITESPACE_RE = re.compile(r'\s+')
+_TAG_RE = re.compile(r"<[^>]+>")
+_WHITESPACE_RE = re.compile(r"\s+")
 
 
 def normalize(body):
     """The text the hash is taken over: no tags, no placeholder, letters and spaces only."""
-    text = _TAG_RE.sub(' ', str(body or '')).replace(FAIL_MESSAGE, ' ')
-    text = unicodedata.normalize('NFKC', text).lower()
+    text = _TAG_RE.sub(" ", str(body or "")).replace(FAIL_MESSAGE, " ")
+    text = unicodedata.normalize("NFKC", text).lower()
     # NFKC first (so Vietnamese stays precomposed), then drop punctuation/symbols/digits
     # and every non-spacing mark: Arabic tashkeel and stray combining marks must not
     # change the hash of the same text written without them.
     kept = [
         char
         for char in text
-        if unicodedata.category(char)[0] not in ('P', 'S', 'N')
-        and unicodedata.category(char) != 'Mn'
+        if unicodedata.category(char)[0] not in ("P", "S", "N")
+        and unicodedata.category(char) != "Mn"
     ]
-    return _WHITESPACE_RE.sub(' ', ''.join(kept)).strip()
+    return _WHITESPACE_RE.sub(" ", "".join(kept)).strip()
 
 
 def _script_width(text):
@@ -92,7 +92,11 @@ def _script_width(text):
             continue
         letters += 1
         code = ord(char)
-        if 0x3400 <= code <= 0x4DBF or 0x4E00 <= code <= 0x9FFF or 0xF900 <= code <= 0xFAFF:
+        if (
+            0x3400 <= code <= 0x4DBF
+            or 0x4E00 <= code <= 0x9FFF
+            or 0xF900 <= code <= 0xFAFF
+        ):
             han += 1
         elif 0x3040 <= code <= 0x30FF or 0x31F0 <= code <= 0x31FF:
             kana += 1
@@ -111,7 +115,7 @@ def _elements(text):
     """The units a shingle window slides over: characters (spaces removed) or words."""
     is_character, width = _script_width(text)
     if is_character:
-        return list(text.replace(' ', '')), width
+        return list(text.replace(" ", "")), width
     return text.split(), width
 
 
@@ -126,12 +130,12 @@ def tokens(body):
     if not text:
         return []
     is_character, width = _script_width(text)
-    elements = list(text.replace(' ', '')) if is_character else text.split()
-    joiner = '' if is_character else ' '
+    elements = list(text.replace(" ", "")) if is_character else text.split()
+    joiner = "" if is_character else " "
     if len(elements) < width:
         return [joiner.join(elements)] if elements else []
     return [
-        joiner.join(elements[index:index + width])
+        joiner.join(elements[index : index + width])
         for index in range(len(elements) - width + 1)
     ]
 
@@ -153,12 +157,12 @@ def _shingle_hashes(text):
     for index, element in enumerate(elements):
         hashed = cache.get(element)
         if hashed is None:
-            hashed = xxhash.xxh64_intdigest(element.encode('utf-8'), seed=0)
+            hashed = xxhash.xxh64_intdigest(element.encode("utf-8"), seed=0)
             cache[element] = hashed
         element_hashes[index] = hashed
-    combined = element_hashes[:len(elements) - width + 1].copy()
+    combined = element_hashes[: len(elements) - width + 1].copy()
     for offset in range(1, width):
-        combined = combined * _MIX_K + element_hashes[offset:offset + combined.size]
+        combined = combined * _MIX_K + element_hashes[offset : offset + combined.size]
     # Splitmix64 finaliser (the murmur3 fmix64 constants).
     combined ^= combined >> np.uint64(30)
     combined *= _MIX_A
@@ -177,7 +181,7 @@ def _simhash(hashes):
     counts = np.zeros(64, dtype=np.uint64)
     shifts = np.arange(64, dtype=np.uint64)
     for start in range(0, hashes.size, _SIMHASH_BLOCK):
-        block = hashes[start:start + _SIMHASH_BLOCK]
+        block = hashes[start : start + _SIMHASH_BLOCK]
         counts += ((block[:, None] >> shifts) & np.uint64(1)).sum(axis=0)
     weights = (counts * 2 > hashes.size).astype(np.uint64)
     return int(np.bitwise_or.reduce(weights << shifts))
@@ -215,9 +219,9 @@ def near_duplicate(fp_a, len_a, fp_b, len_b):
 
 def to_signed(value):
     """The signed ``BIGINT`` form of an unsigned 64-bit fingerprint."""
-    return value - 2 ** 64 if value >= 2 ** 63 else value
+    return value - 2**64 if value >= 2**63 else value
 
 
 def from_signed(value):
     """The unsigned form of a fingerprint read back from the ``BIGINT`` column."""
-    return value + 2 ** 64 if value < 0 else value
+    return value + 2**64 if value < 0 else value

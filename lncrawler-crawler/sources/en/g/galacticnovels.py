@@ -87,7 +87,10 @@ class GalacticNovelsCrawler(FictioneerTemplate):
                 break
 
         # plain text, one line per paragraph: no literal <p> tags in the synopsis
-        blocks = [re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip() for p in root.find_all("p")]
+        blocks = [
+            re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
+            for p in root.find_all("p")
+        ]
         if not any(blocks):
             blocks = [line.strip() for line in root.get_text("\n").split("\n")]
         self.novel_synopsis = "\n".join(b for b in blocks if b)

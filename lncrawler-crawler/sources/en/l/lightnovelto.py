@@ -9,6 +9,7 @@ sequential (`/novel/<slug>/chapter-<n>`), so the chapter list is built from
 the total. Bodies are server-rendered inside `div.ln-prose`.
 Human fan translations (TL notes, "poor translation" reports), not MTL.
 """
+
 import json
 import logging
 import re
@@ -48,7 +49,9 @@ class LightNovelToCrawler(Crawler):
                 continue
             seen.add(match.group(1))
             img = a.select_one("img[alt]")
-            title = img["alt"].strip() if img else match.group(1).replace("-", " ").title()
+            title = (
+                img["alt"].strip() if img else match.group(1).replace("-", " ").title()
+            )
             results.append(
                 SearchResult(
                     title=title,
@@ -70,9 +73,7 @@ class LightNovelToCrawler(Crawler):
         page = 1
         needed = offset + limit
         while len(results) < needed and page <= 1000:
-            soup = self.get_soup(
-                self.absolute_url(f"/novels?sort=popular&page={page}")
-            )
+            soup = self.get_soup(self.absolute_url(f"/novels?sort=popular&page={page}"))
             cards = self._cards(soup)
             if not cards:
                 break
@@ -146,7 +147,9 @@ class LightNovelToCrawler(Crawler):
         # The visible "Status" label tells hiatus apart; JSON-LD says "Incomplete" for it too.
         status_label = soup.find("span", string=lambda t: t and t.strip() == "Status")
         value = status_label.find_next_sibling() if status_label else None
-        label_text = value.get_text(strip=True).lower() if isinstance(value, Tag) else ""
+        label_text = (
+            value.get_text(strip=True).lower() if isinstance(value, Tag) else ""
+        )
         status_text = (book.get("creativeWorkStatus") or "").lower()
         if label_text == "ongoing":
             self.status = NovelStatus.ongoing

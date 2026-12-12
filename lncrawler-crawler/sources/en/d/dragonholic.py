@@ -16,6 +16,7 @@ Paywall is judged per novel. A chapter with ``is_premium`` set is locked (a
 free chapters raises an error so it is not offered as an empty book. Many novels
 are fully free, others are mostly locked.
 """
+
 import logging
 import re
 from html import unescape
@@ -135,7 +136,9 @@ class DragonholicCrawler(Crawler):
         if box is not None:
             blurb = []
             for p in box.find_all("p"):
-                text = re.sub(r"\s+", " ", _ZWSP.sub("", " ".join(p.stripped_strings))).strip()
+                text = re.sub(
+                    r"\s+", " ", _ZWSP.sub("", " ".join(p.stripped_strings))
+                ).strip()
                 if text:
                     blurb.append(text)
             if blurb:
@@ -196,7 +199,9 @@ class DragonholicCrawler(Crawler):
             if vname:
                 current = vname
                 vol_ids.setdefault(vname, len(vol_ids) + 1)
-            name = _ZWSP.sub("", (item.get("heading") or item.get("name") or "")).strip()
+            name = _ZWSP.sub(
+                "", (item.get("heading") or item.get("name") or "")
+            ).strip()
             sub = _ZWSP.sub("", (item.get("subtitle") or "")).strip()
             title = f"{name} – {sub}" if name and sub else (name or sub)
             self.chapters.append(

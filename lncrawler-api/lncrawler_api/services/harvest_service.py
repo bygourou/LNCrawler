@@ -51,8 +51,9 @@ def _active_source_names() -> set:
     from ..models import HarvestCandidate
 
     return set(
-        HarvestCandidate.objects.filter(status=HarvestCandidate.STATUS_QUEUED)
-        .values_list("source_name", flat=True)
+        HarvestCandidate.objects.filter(
+            status=HarvestCandidate.STATUS_QUEUED
+        ).values_list("source_name", flat=True)
     )
 
 
@@ -61,8 +62,9 @@ def reconcile() -> int:
     from ..models import HarvestCandidate, Job
 
     queued = list(
-        HarvestCandidate.objects.filter(status=HarvestCandidate.STATUS_QUEUED)
-        .exclude(job_id__isnull=True)
+        HarvestCandidate.objects.filter(status=HarvestCandidate.STATUS_QUEUED).exclude(
+            job_id__isnull=True
+        )
     )
     if not queued:
         return 0
@@ -119,7 +121,7 @@ def _source_last_enqueued() -> dict:
         .annotate(last=Max("created_at"))
     )
     return {
-        row["query"][len(HARVEST_QUERY_PREFIX):]: row["last"]
+        row["query"][len(HARVEST_QUERY_PREFIX) :]: row["last"]
         for row in rows
         if row["query"]
     }
@@ -173,7 +175,10 @@ def enqueue_ready(config=None) -> int:
     last_turn = _source_last_enqueued()
     ordered = sorted(
         (s for s in oldest if s not in active_sources),
-        key=lambda s: (last_turn.get(s) is not None, last_turn.get(s) or timezone.now()),
+        key=lambda s: (
+            last_turn.get(s) is not None,
+            last_turn.get(s) or timezone.now(),
+        ),
     )
 
     enqueued = 0
@@ -294,7 +299,7 @@ def run_feeder(stop_event, interval=None, on_tick=None) -> None:
     if interval is None:
         try:
             interval = int(os.environ.get("HARVEST_INTERVAL", "20"))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             interval = 20
     # A failing tick (DB down, scan crash) waits 20 s, then 40 s, ... up to the ceiling,
     # instead of retrying the same broken thing every interval.
@@ -361,7 +366,9 @@ def release_feeder_lock():
 
     try:
         with connection.cursor() as cur:
-            cur.execute("SELECT pg_advisory_unlock(hashtext('lncrawler_harvest_feeder'))")
+            cur.execute(
+                "SELECT pg_advisory_unlock(hashtext('lncrawler_harvest_feeder'))"
+            )
     except Exception:
         # A lock that cannot be released is held until the connection closes, so the
         # next tick's reconnect frees it; the failure itself must never escape a

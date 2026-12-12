@@ -11,7 +11,7 @@ def get_reading_list_role(reading_list, user):
     if not user or not user.is_authenticated:
         return None
     if reading_list.user_id == user.id:
-        return 'owner'
+        return "owner"
     for collaborator in reading_list.collaborators.all():
         if collaborator.user_id == user.id:
             return collaborator.role
@@ -19,32 +19,33 @@ def get_reading_list_role(reading_list, user):
 
 
 class ReadingListItemSerializer(serializers.ModelSerializer):
-    novel = NovelSerializer(read_only=True, profile='card')
+    novel = NovelSerializer(read_only=True, profile="card")
     novel_id = serializers.UUIDField(write_only=True)
 
     class Meta:
         model = ReadingListItem
-        fields = ['id', 'novel', 'novel_id', 'note', 'position', 'added_at']
-        read_only_fields = ['id', 'added_at']
+        fields = ["id", "novel", "novel_id", "note", "position", "added_at"]
+        read_only_fields = ["id", "added_at"]
 
 
 class ReadingListPreviewItemSerializer(serializers.ModelSerializer):
     """First item of a list card: a cover thumbnail, not a full novel card."""
-    novel = NovelSerializer(read_only=True, profile='preview')
+
+    novel = NovelSerializer(read_only=True, profile="preview")
 
     class Meta:
         model = ReadingListItem
-        fields = ['id', 'novel', 'note', 'position', 'added_at']
+        fields = ["id", "novel", "note", "position", "added_at"]
         read_only_fields = fields
 
 
 class ReadingListCollaboratorSerializer(serializers.ModelSerializer):
-    user = UserSerializer(read_only=True, profile='compact')
+    user = UserSerializer(read_only=True, profile="compact")
 
     class Meta:
         model = ReadingListCollaborator
-        fields = ['id', 'user', 'role', 'created_at']
-        read_only_fields = ['id', 'user', 'created_at']
+        fields = ["id", "user", "role", "created_at"]
+        read_only_fields = ["id", "user", "created_at"]
 
 
 class ReadingListSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
@@ -55,7 +56,8 @@ class ReadingListSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     ``detail`` swaps the summary fields (items_count / first_item /
     items_ids) for the full ``items`` payload.
     """
-    user = UserSerializer(read_only=True, profile='compact')
+
+    user = UserSerializer(read_only=True, profile="compact")
     user_role = serializers.SerializerMethodField()
     collaborators = ReadingListCollaboratorSerializer(many=True, read_only=True)
     items_count = serializers.SerializerMethodField()
@@ -63,31 +65,55 @@ class ReadingListSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     items_ids = serializers.SerializerMethodField()
     items = serializers.SerializerMethodField()
 
-    default_profile = 'card'
+    default_profile = "card"
     field_profiles = {
-        'card': [
-            'id', 'title', 'description', 'is_public', 'user', 'user_role',
-            'collaborators', 'items_count', 'created_at', 'updated_at',
-            'first_item', 'items_ids',
+        "card": [
+            "id",
+            "title",
+            "description",
+            "is_public",
+            "user",
+            "user_role",
+            "collaborators",
+            "items_count",
+            "created_at",
+            "updated_at",
+            "first_item",
+            "items_ids",
         ],
-        'detail': [
-            'id', 'title', 'description', 'is_public', 'user', 'user_role',
-            'collaborators', 'items', 'created_at', 'updated_at',
+        "detail": [
+            "id",
+            "title",
+            "description",
+            "is_public",
+            "user",
+            "user_role",
+            "collaborators",
+            "items",
+            "created_at",
+            "updated_at",
         ],
     }
 
     class Meta:
         model = ReadingList
-        read_only_fields = ['id', 'user', 'user_role', 'collaborators', 'created_at', 'updated_at']
+        read_only_fields = [
+            "id",
+            "user",
+            "user_role",
+            "collaborators",
+            "created_at",
+            "updated_at",
+        ]
 
     def get_user_role(self, obj):
-        request = self.context.get('request')
-        return get_reading_list_role(obj, getattr(request, 'user', None))
+        request = self.context.get("request")
+        return get_reading_list_role(obj, getattr(request, "user", None))
 
     def _visible_items(self, obj):
         # ``visible_items`` is prefetched (adult-filtered) by the list views.
         # Fall back to the manager for freshly created/updated instances.
-        items = getattr(obj, 'visible_items', None)
+        items = getattr(obj, "visible_items", None)
         if items is None:
             items = list(obj.items.all())
         return items
@@ -102,7 +128,9 @@ class ReadingListSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         return ReadingListPreviewItemSerializer(items[0], context=self.context).data
 
     def get_items_ids(self, obj):
-        return [str(item.novel_id) for item in self._visible_items(obj) if item.novel_id]
+        return [
+            str(item.novel_id) for item in self._visible_items(obj) if item.novel_id
+        ]
 
     def get_items(self, obj):
         return ReadingListItemSerializer(

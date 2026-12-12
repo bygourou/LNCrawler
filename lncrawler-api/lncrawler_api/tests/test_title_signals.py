@@ -57,8 +57,12 @@ class EditionNormalizationTests(SimpleTestCase):
         self.assertEqual(normalize_edition("RAW"), "raw")
 
     def test_other_editions_fold_to_their_words(self):
-        self.assertEqual(normalize_edition("Official translation"), "official translation")
-        self.assertEqual(normalize_edition("official  Translation"), "official translation")
+        self.assertEqual(
+            normalize_edition("Official translation"), "official translation"
+        )
+        self.assertEqual(
+            normalize_edition("official  Translation"), "official translation"
+        )
         self.assertEqual(normalize_edition(""), "")
         self.assertEqual(normalize_edition(None), "")
 
@@ -84,7 +88,9 @@ class SameWorkEditionTests(SimpleTestCase):
         self.assertFalse(same_work("Foo", "", "Foo (LN)", ""))
 
     def test_explicit_editions_compare_normalized(self):
-        self.assertTrue(same_work("Foo", "Official translation", "Foo", "official translation"))
+        self.assertTrue(
+            same_work("Foo", "Official translation", "Foo", "official translation")
+        )
 
     def test_title_marker_matches_its_explicit_spelling(self):
         self.assertTrue(same_work("Foo (WN)", "", "Foo", "Web Novel"))
@@ -93,7 +99,6 @@ class SameWorkEditionTests(SimpleTestCase):
     def test_explicit_edition_still_checks_the_title(self):
         self.assertFalse(same_work("Foo", "Raw", "Foo 2", "Raw"))
         self.assertTrue(same_work("The Foo", "Raw", "Foo", "raw"))
-
 
 
 class MultiMarkerAndFreeFormEditionTests(SimpleTestCase):
@@ -106,5 +111,7 @@ class MultiMarkerAndFreeFormEditionTests(SimpleTestCase):
 
     def test_free_form_edition_is_compared_as_words_not_parsed(self):
         # "Light Novel (Official)" folds to its words, so it is not the "ln" key.
-        self.assertEqual(normalize_edition("Light Novel (Official)"), "light novel official")
+        self.assertEqual(
+            normalize_edition("Light Novel (Official)"), "light novel official"
+        )
         self.assertFalse(same_work("Foo", "Light Novel (Official)", "Foo", "ln"))

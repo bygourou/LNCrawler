@@ -33,7 +33,20 @@ logger = logging.getLogger(__name__)
 # Host subdomain -> language; also the explicit base_url list so the lazy host
 # index maps each edition to this file without importing every source.
 WIKISOURCE_LANGS = [
-    "ml", "mr", "te", "kn", "gu", "or", "as", "pa", "ta", "bn", "hi", "ur", "fa", "ne",
+    "ml",
+    "mr",
+    "te",
+    "kn",
+    "gu",
+    "or",
+    "as",
+    "pa",
+    "ta",
+    "bn",
+    "hi",
+    "ur",
+    "fa",
+    "ne",
 ]
 
 # ``|key = value`` within a template call, stopping at the next template
@@ -78,14 +91,33 @@ class WikisourceCrawler(Crawler):
     # is exact (case-insensitive), so an edition whose template uses a key not
     # listed here simply leaves that field empty rather than picking a wrong one.
     FIELD_ALIASES: Dict[str, List[str]] = {
-        "title": ["title", "नाम", "శీర్షిక", "ശീർഷകം", "শিরোনাম", "શીર્ષક",
-                  "ଶୀର୍ଷକ", "தலைப்பு", "शीर्षक", "عنوان", "سرخی"],
-        "author": ["author", "रचनाकार", "लेखक", "రచయిత", "രചയിതാവ്", "লেখক",
-                   "લેખક", "ଲେଖକ", "ஆசிரியர்", "مصنف"],
-        "translator": ["translator", "अनुवाद", "अनुवादक", "అనువాదం", "অনুবাদ",
-                       "ترجمہ"],
-        "publisher": ["publisher", "प्रकाशक", "প্রকাশক", "પ્રકાશક",
-                      "ప్రచురణకర్త", "ناشر"],
+        "title": [
+            "title",
+            "नाम",
+            "శీర్షిక",
+            "ശീർഷകം",
+            "শিরোনাম",
+            "શીર્ષક",
+            "ଶୀର୍ଷକ",
+            "தலைப்பு",
+            "शीर्षक",
+            "عنوان",
+            "سرخی",
+        ],
+        "author": [
+            "author",
+            "रचनाकार",
+            "लेखक",
+            "రచయిత",
+            "രചയിതാവ്",
+            "লেখক",
+            "લેખક",
+            "ଲେଖକ",
+            "ஆசிரியர்",
+            "مصنف",
+        ],
+        "translator": ["translator", "अनुवाद", "अनुवादक", "అనువాదం", "অনুবাদ", "ترجمہ"],
+        "publisher": ["publisher", "प्रकाशक", "প্রকাশক", "પ્રકાશક", "ప్రచురణకర్త", "ناشر"],
         "genre": ["genre"],
         "year": ["year", "वर्ष", "సంవత్సరం", "বছর", "વર્ષ", "سال"],
         "image": ["image", "चित्र", "চিত্র", "ચિત્ર", "ଚିତ୍ର", "تصویر"],
@@ -95,13 +127,24 @@ class WikisourceCrawler(Crawler):
     # Stripped before reading the work page's chapter links, so navigation
     # templates and the duplicate sidebar TOC cannot reorder the chapters.
     _toc_bad_css = [
-        ".headertemplate", ".header_notes", ".toccolours",
-        ".mw-editsection", ".noprint", ".catlinks",
+        ".headertemplate",
+        ".header_notes",
+        ".toccolours",
+        ".mw-editsection",
+        ".noprint",
+        ".catlinks",
     ]
     # Stripped from a chapter body before extraction.
     body_bad_css = [
-        ".headertemplate", ".header_notes", ".toccolours", ".mw-editsection",
-        ".noprint", ".catlinks", ".ws-noexport", "sup.reference", "table.navbox",
+        ".headertemplate",
+        ".header_notes",
+        ".toccolours",
+        ".mw-editsection",
+        ".noprint",
+        ".catlinks",
+        ".ws-noexport",
+        "sup.reference",
+        "table.navbox",
     ]
 
     def initialize(self) -> None:
@@ -138,9 +181,9 @@ class WikisourceCrawler(Crawler):
         path = unquote(urlparse(url).path)
         site_path = urlparse(self._site()).path or "/"
         if path.startswith(site_path):
-            path = path[len(site_path):]
+            path = path[len(site_path) :]
         if self.article_path and path.startswith(self.article_path):
-            path = path[len(self.article_path):]
+            path = path[len(self.article_path) :]
         return path.replace("_", " ").strip("/")
 
     # -- template / wikitext helpers ---------------------------------- #
@@ -189,17 +232,21 @@ class WikisourceCrawler(Crawler):
             if not title or ":" in title or title == page:
                 continue
             if self._is_chapter(title, page) and title not in found:
-                found[title] = anchor.get_text(" ", strip=True).replace("_", " ").strip()
+                found[title] = (
+                    anchor.get_text(" ", strip=True).replace("_", " ").strip()
+                )
         return list(found.items())
 
     def _subpages(self, page: str) -> List[Tuple[str, str]]:
-        data = self._api({
-            "action": "query",
-            "list": "allpages",
-            "apprefix": page + "/",
-            "apnamespace": "0",
-            "aplimit": "500",
-        })
+        data = self._api(
+            {
+                "action": "query",
+                "list": "allpages",
+                "apprefix": page + "/",
+                "apnamespace": "0",
+                "aplimit": "500",
+            }
+        )
         return [
             (item["title"], item["title"].rsplit("/", 1)[-1])
             for item in data.get("query", {}).get("allpages", [])
@@ -208,13 +255,15 @@ class WikisourceCrawler(Crawler):
     # -- search / browse ---------------------------------------------- #
 
     def search_novel(self, query: str) -> List[SearchResult]:
-        data = self._api({
-            "action": "query",
-            "list": "search",
-            "srsearch": query,
-            "srlimit": "10",
-            "srnamespace": "0",
-        })
+        data = self._api(
+            {
+                "action": "query",
+                "list": "search",
+                "srsearch": query,
+                "srlimit": "10",
+                "srnamespace": "0",
+            }
+        )
         return [
             SearchResult(
                 title=item["title"],
@@ -245,9 +294,12 @@ class WikisourceCrawler(Crawler):
             data = self._api(params)
             for item in data.get("query", {}).get("allpages", []):
                 if self._is_browseable(item["title"]):
-                    results.append(SearchResult(
-                        title=item["title"], url=self._page_url(item["title"]),
-                    ))
+                    results.append(
+                        SearchResult(
+                            title=item["title"],
+                            url=self._page_url(item["title"]),
+                        )
+                    )
             cont = data.get("continue", {}).get("apcontinue")
             if not cont:
                 break
@@ -262,12 +314,14 @@ class WikisourceCrawler(Crawler):
         if not page:
             raise LNException(f"Cannot read a page title from {self.novel_url}")
 
-        parsed = self._api({
-            "action": "parse",
-            "page": page,
-            "prop": "text|wikitext|categories|displaytitle",
-            "redirects": "1",
-        }).get("parse")
+        parsed = self._api(
+            {
+                "action": "parse",
+                "page": page,
+                "prop": "text|wikitext|categories|displaytitle",
+                "redirects": "1",
+            }
+        ).get("parse")
         if not parsed:
             raise LNException(f"MediaWiki page not found: {page}")
 
@@ -282,17 +336,22 @@ class WikisourceCrawler(Crawler):
         if not author and " / " in page:
             author = page.split(" / ")[-1]  # "Work / Author" naming
         annotation = re.search(
-            r"(?:अनुवाद|అనువాదం|translator)\s*[:：]\s*([^)）\n|}]+)", author + "\n" + wikitext
+            r"(?:अनुवाद|అనువాదం|translator)\s*[:：]\s*([^)）\n|}]+)",
+            author + "\n" + wikitext,
         )
         if annotation:
             translator = self._field(params, "translator")
             extra = annotation.group(1).strip()
-            self.translators = [x.strip() for x in (translator + ", " + extra).split(",") if x.strip()]
+            self.translators = [
+                x.strip() for x in (translator + ", " + extra).split(",") if x.strip()
+            ]
             author = re.split(r"[（(]", author)[0].strip()
         else:
             translator = self._field(params, "translator")
             if translator:
-                self.translators = [x.strip() for x in translator.split(",") if x.strip()]
+                self.translators = [
+                    x.strip() for x in translator.split(",") if x.strip()
+                ]
         self.novel_author = author
 
         self.original_publisher = self._field(params, "publisher") or None
@@ -300,12 +359,14 @@ class WikisourceCrawler(Crawler):
         self.status = NovelStatus.completed
 
         categories = [
-            (c.get("*") or "").replace("_", " ")
-            for c in parsed.get("categories", [])
+            (c.get("*") or "").replace("_", " ") for c in parsed.get("categories", [])
         ]
         self.genres = [
-            name for name in categories
-            if name and "wikisource" not in name.lower() and "template" not in name.lower()
+            name
+            for name in categories
+            if name
+            and "wikisource" not in name.lower()
+            and "template" not in name.lower()
         ]
         self.novel_tags = list(self.genres)
 
@@ -325,30 +386,36 @@ class WikisourceCrawler(Crawler):
         self.volumes.append(volume)
         if entries:
             for title, label in entries:
-                self.chapters.append(Chapter(
-                    id=len(self.chapters) + 1,
-                    title=label or title,
-                    url=self._page_url(title),
+                self.chapters.append(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=label or title,
+                        url=self._page_url(title),
+                        volume=volume.id,
+                        volume_title=volume.title,
+                    )
+                )
+        else:
+            self.chapters.append(
+                Chapter(
+                    id=1,
+                    title=self.novel_title,
+                    url=self._page_url(page),
                     volume=volume.id,
                     volume_title=volume.title,
-                ))
-        else:
-            self.chapters.append(Chapter(
-                id=1,
-                title=self.novel_title,
-                url=self._page_url(page),
-                volume=volume.id,
-                volume_title=volume.title,
-            ))
+                )
+            )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
 
     def _file_url(self, name: str) -> Optional[str]:
-        data = self._api({
-            "action": "query",
-            "titles": "File:" + name,
-            "prop": "imageinfo",
-            "iiprop": "url",
-        })
+        data = self._api(
+            {
+                "action": "query",
+                "titles": "File:" + name,
+                "prop": "imageinfo",
+                "iiprop": "url",
+            }
+        )
         for page in data.get("query", {}).get("pages", {}).values():
             info = page.get("imageinfo")
             if info:
@@ -356,12 +423,14 @@ class WikisourceCrawler(Crawler):
         return None
 
     def _redirects(self, page: str) -> List[str]:
-        data = self._api({
-            "action": "query",
-            "titles": page,
-            "prop": "redirects",
-            "rdlimit": "20",
-        })
+        data = self._api(
+            {
+                "action": "query",
+                "titles": page,
+                "prop": "redirects",
+                "rdlimit": "20",
+            }
+        )
         titles: List[str] = []
         for entry in data.get("query", {}).get("pages", {}).values():
             for redirect in entry.get("redirects", []):
@@ -374,12 +443,14 @@ class WikisourceCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         title = self._title_from_url(chapter.url)
-        parsed = self._api({
-            "action": "parse",
-            "page": title,
-            "prop": "text",
-            "redirects": "1",
-        }).get("parse")
+        parsed = self._api(
+            {
+                "action": "parse",
+                "page": title,
+                "prop": "text",
+                "redirects": "1",
+            }
+        ).get("parse")
         if not parsed:
             logger.warning("MediaWiki page not found: %s", title)
             return ""
@@ -394,7 +465,9 @@ class WikisourceCrawler(Crawler):
 
 if __name__ == "__main__":
     # Run: python sources/multi/wikisource.py
-    sample = "{{header\n| title = Test\n| author = [[Someone]] (अनुवाद: Other)\n| notes =}}\n"
+    sample = (
+        "{{header\n| title = Test\n| author = [[Someone]] (अनुवाद: Other)\n| notes =}}\n"
+    )
     parsed = WikisourceCrawler._parse_params(sample)
     assert parsed["title"] == "Test", parsed
     assert parsed["author"] == "[[Someone]] (अनुवाद: Other)", parsed

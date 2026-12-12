@@ -15,6 +15,7 @@ The novel page (/p/<slug>.html, found from the label's posts) gives the cover
 (og:image, skipping novelupdates CDN images) and the blurb. The blog has no
 author, status or tag fields.
 """
+
 import re
 from typing import Dict, Optional, Set
 from urllib.parse import quote
@@ -26,7 +27,9 @@ from lncrawl.templates.blogger import _MAX_PAGES, BloggerLabelTemplate, _alt_lin
 
 _FOOTER_RE = re.compile(r"\A(?:Previous|TOC|Next|┃|\s)+\Z")
 _FOOTER_MAX_LEN = 80
-_BLURB_STOP_RE = re.compile(r"^(TOC|Note\s*:?|Translator\s*:?|Translator's summary:?)$", re.I)
+_BLURB_STOP_RE = re.compile(
+    r"^(TOC|Note\s*:?|Translator\s*:?|Translator's summary:?)$", re.I
+)
 _BLURB_MAX_LEN = 1500
 _NU_HOST = "novelupdates"
 # inline credit the blog pastes into chapter text: "This is stolen from https://...",
@@ -58,7 +61,9 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self.cleaner.bad_text_regex.add(r"^(Previous|TOC|Next|┃)(\s*┃?\s*(Previous|TOC|Next))*$")
+        self.cleaner.bad_text_regex.add(
+            r"^(Previous|TOC|Next|┃)(\s*┃?\s*(Previous|TOC|Next))*$"
+        )
         self._oldest: Dict[str, Optional[dict]] = {}
         self._members: Dict[str, Set[str]] = {}
 
@@ -93,8 +98,15 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
     def _oldest_post(self, label: str) -> Optional[dict]:
         """The label's oldest post: the feed entry at start-index = total (the feed is newest first)."""
         if label not in self._oldest:
-            total = int(self._label_feed(label, 1, 1).get("openSearch$totalResults", {}).get("$t", 0) or 0)
-            entries = (self._label_feed(label, total, 1).get("entry") or []) if total else []
+            total = int(
+                self._label_feed(label, 1, 1)
+                .get("openSearch$totalResults", {})
+                .get("$t", 0)
+                or 0
+            )
+            entries = (
+                (self._label_feed(label, total, 1).get("entry") or []) if total else []
+            )
             self._oldest[label] = entries[0] if entries else None
         return self._oldest[label]
 
@@ -122,7 +134,9 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
                 href, text = a["href"], a.get_text(" ", strip=True)
                 if not href.startswith(self.home_url) or "/search/" in href or not text:
                     continue
-                if href.rstrip("/").endswith(("/homepage", "/index")) or _HOME_LINK_SKIP_RE.match(text):
+                if href.rstrip("/").endswith(
+                    ("/homepage", "/index")
+                ) or _HOME_LINK_SKIP_RE.match(text):
                     continue
                 links.append((href.split("#")[0], text))
             self._home_link_list = links

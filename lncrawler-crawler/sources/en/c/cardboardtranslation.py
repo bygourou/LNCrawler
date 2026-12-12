@@ -10,6 +10,7 @@ Novel metadata comes from the novel's intro post, titled as the label or as
 and an optional "Genre:" line. That post is fetched once per novel. It is a
 landing page, not a chapter, so it is dropped from the chapter list.
 """
+
 import html
 import re
 from typing import Dict, Optional
@@ -19,10 +20,23 @@ from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 _GENRE_LABELS = {
-    "10.0", "series", "english", "gender bender", "comedy", "romance",
-    "school life", "drama", "action", "yuri", "adventure",
+    "10.0",
+    "series",
+    "english",
+    "gender bender",
+    "comedy",
+    "romance",
+    "school life",
+    "drama",
+    "action",
+    "yuri",
+    "adventure",
 }
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 _STOP = re.compile(r"^(Year|Author|Artist|Serialization|>>)", re.I)
 _PART_RE = re.compile(r"^\s*\(part \d+\)\s*", re.I)
 _VOL_RE = re.compile(r"^\[Vol\. (\d+)\]\s*")
@@ -51,9 +65,14 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
     def get_json(self, url: str, *args, **kwargs):
         # The chapter list (base read_novel_info) asks the summary feed; the
         # full feed returns the same entries plus each post's body.
-        data = super().get_json(url.replace("/posts/summary/", "/posts/default/", 1), *args, **kwargs)
+        data = super().get_json(
+            url.replace("/posts/summary/", "/posts/default/", 1), *args, **kwargs
+        )
         for e in (data.get("feed") or {}).get("entry") or []:
-            link = next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), None)
+            link = next(
+                (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
+                None,
+            )
             if link:
                 self._bodies[link] = e.get("content", {}).get("$t", "")
                 self._titles[link] = e.get("title", {}).get("$t", "")
@@ -62,7 +81,10 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
     def _landing_link(self, label: str) -> Optional[str]:
         """The label's intro post: its title is the label, or "(Part N)" + the label."""
         want = _norm(label)
-        return next((u for u, t in self._titles.items() if _norm(_PART_RE.sub("", t)) == want), None)
+        return next(
+            (u for u, t in self._titles.items() if _norm(_PART_RE.sub("", t)) == want),
+            None,
+        )
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
@@ -77,7 +99,7 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
             m = _VOL_RE.match(c.title or "")
             if m:
                 volume = int(m.group(1))
-                rest = c.title[m.end():]
+                rest = c.title[m.end() :]
                 # A bare "[Vol. N]" title keeps its original text rather than going blank.
                 if rest.strip():
                     c.title = rest
@@ -98,7 +120,11 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
         body = soup.select_one("div.post-body")
         if body is None:
             return
-        lines = [s for s in (x.strip() for x in body.get_text("\n", strip=True).split("\n")) if s]
+        lines = [
+            s
+            for s in (x.strip() for x in body.get_text("\n", strip=True).split("\n"))
+            if s
+        ]
 
         img = body.find("img")
         if img:
@@ -122,7 +148,7 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
             if l.lower().startswith("synopsis"):
                 # The text on the "Synopsis" line is a title or a shared header: not synopsis.
                 syn = []
-                for m in lines[i + 1:]:
+                for m in lines[i + 1 :]:
                     if _STOP.match(m):
                         break
                     syn.append(m)
@@ -144,7 +170,7 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
         m = _FIRST_BLOCK_RE.match(html_body)
         if m and not re.search(r"<img\b", m.group("inner"), re.IGNORECASE):
             text = html.unescape(re.sub(r"<[^>]+>", "", m.group("inner")))
-            rest = html_body[m.end():]
+            rest = html_body[m.end() :]
             if _VOL_RE.match(text.strip()) and rest.strip():
                 return rest
         return html_body

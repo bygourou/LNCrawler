@@ -41,4 +41,6 @@ class PandaTranslations(PassiveChallengeMixin, MangaStreamTLTemplate):
         )
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one("div.epcontent.entry-content") or super().select_chapter_body(soup)
+        return soup.select_one(
+            "div.epcontent.entry-content"
+        ) or super().select_chapter_body(soup)

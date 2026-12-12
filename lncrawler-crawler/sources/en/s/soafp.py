@@ -20,7 +20,9 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 _MAX_PAGES = 20
-_CREDIT_RE = re.compile(r"^(?:translated and edited by|translated by|translator)\s*:\s*(.+?)\.?$", re.I)
+_CREDIT_RE = re.compile(
+    r"^(?:translated and edited by|translated by|translator)\s*:\s*(.+?)\.?$", re.I
+)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -80,7 +82,9 @@ class SOAFPCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one("h1")
-        self.novel_title = title.get_text(" ", strip=True) if title else slug.replace("-", " ").title()
+        self.novel_title = (
+            title.get_text(" ", strip=True) if title else slug.replace("-", " ").title()
+        )
 
         # Cover: the novel's featured image (REST media). The og:image is the site's generic share card.
         article = soup.select_one("article.novel")
@@ -95,7 +99,12 @@ class SOAFPCrawler(Crawler):
                 media = self.get_json(f"{self.api}media/{media_id}?_fields=source_url")
                 self.novel_cover = (media or {}).get("source_url") or None
 
-        self.novel_tags = [a.get_text(" ", strip=True) for a in soup.select("#novel-genres-list a.genre-item, #novel-tags-list a.tag-item")]
+        self.novel_tags = [
+            a.get_text(" ", strip=True)
+            for a in soup.select(
+                "#novel-genres-list a.genre-item, #novel-tags-list a.tag-item"
+            )
+        ]
 
         synopsis = soup.select_one(".entry-synopsis")
         if synopsis is not None:
@@ -105,7 +114,9 @@ class SOAFPCrawler(Crawler):
 
         badge = soup.select_one("#novel-status-display .status-badge")
         if badge is not None:
-            self.status = _STATUS.get(badge.get_text(strip=True).lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                badge.get_text(strip=True).lower(), NovelStatus.unknown
+            )
 
         self.volumes = []
         volume_no = 0
@@ -115,7 +126,9 @@ class SOAFPCrawler(Crawler):
             if label is None:
                 continue
             volume_no += 1
-            self.volumes.append(Volume(id=volume_no, title=(label.get("data-volume-id") or "").strip()))
+            self.volumes.append(
+                Volume(id=volume_no, title=(label.get("data-volume-id") or "").strip())
+            )
             skipped += len(details.select("ul.chapter-list li.scheduled"))
             for a in details.select("ul.chapter-list li:not(.scheduled) a[href]"):
                 href = a["href"]
@@ -124,7 +137,11 @@ class SOAFPCrawler(Crawler):
                     Chapter(
                         id=len(self.chapters) + 1,
                         volume=volume_no,
-                        title=(name.get_text(" ", strip=True) if name else a.get_text(" ", strip=True)),
+                        title=(
+                            name.get_text(" ", strip=True)
+                            if name
+                            else a.get_text(" ", strip=True)
+                        ),
                         url=href,
                     )
                 )
@@ -133,7 +150,11 @@ class SOAFPCrawler(Crawler):
         if not self.chapters:
             logger.info("No chapters found on %s", self.novel_url)
         if skipped:
-            logger.info("Skipped %d unpublished (locked) chapters on %s", skipped, self.novel_url)
+            logger.info(
+                "Skipped %d unpublished (locked) chapters on %s",
+                skipped,
+                self.novel_url,
+            )
 
         # Translator credit lines on the first chapter become the translators metadata.
         names: List[str] = []

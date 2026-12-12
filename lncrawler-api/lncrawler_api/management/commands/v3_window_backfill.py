@@ -18,7 +18,11 @@ a freeze at any point.
 from django.core.management.base import BaseCommand
 
 from ...models import Job
-from ...services.source_registry import backfill_keys, load_registry, sync_disabled_statuses
+from ...services.source_registry import (
+    backfill_keys,
+    load_registry,
+    sync_disabled_statuses,
+)
 from ...utils.lncrawler_paths import job_host
 
 
@@ -58,17 +62,21 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         registry = load_registry()
         if registry is None:
-            self.stdout.write(self.style.WARNING(
-                "registry failed to load: no key is filled and no status changes"
-            ))
+            self.stdout.write(
+                self.style.WARNING(
+                    "registry failed to load: no key is filled and no status changes"
+                )
+            )
         else:
             filled, conflicts = backfill_keys(registry)
             self.stdout.write(f"ExternalSource.key filled: {filled}")
             for conflict in conflicts:
-                self.stdout.write(self.style.WARNING(
-                    f"  key conflict, left NULL: {conflict}"
-                ))
+                self.stdout.write(
+                    self.style.WARNING(f"  key conflict, left NULL: {conflict}")
+                )
             disabled, cleared = sync_disabled_statuses(registry)
-            self.stdout.write(f"status -> disabled: {disabled}; disabled -> alive: {cleared}")
+            self.stdout.write(
+                f"status -> disabled: {disabled}; disabled -> alive: {cleared}"
+            )
 
         self.stdout.write(f"Job.host filled: {backfill_job_hosts()}")

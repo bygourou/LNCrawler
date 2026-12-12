@@ -25,23 +25,25 @@ class ChatReplyInline(admin.TabularInline):
 
 @admin.register(ChatMessage)
 class ChatMessageAdmin(admin.ModelAdmin):
-    list_display = ("author_name", "message_preview", "contains_spoiler", "created_at", "user")
+    list_display = (
+        "author_name",
+        "message_preview",
+        "contains_spoiler",
+        "created_at",
+        "user",
+    )
     list_filter = ("contains_spoiler", "created_at")
     search_fields = ("author_name", "message")
     readonly_fields = ("id", "created_at", "parent_message")
     raw_id_fields = ("user", "parent")
     inlines = [ChatReplyInline]
 
-    @admin.display(
-        description="Message"
-    )
+    @admin.display(description="Message")
     def message_preview(self, obj):
         return truncate(obj.message, 60)
 
-
-    @admin.display(
-        description="Parent Message"
-    )
+    @admin.display(description="Parent Message")
     def parent_message(self, obj):
-        return parent_link(obj, "admin:lncrawler_api_chatmessage_change", "Top-level message")
-
+        return parent_link(
+            obj, "admin:lncrawler_api_chatmessage_change", "Top-level message"
+        )

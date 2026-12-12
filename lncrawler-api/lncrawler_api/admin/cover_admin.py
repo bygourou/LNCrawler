@@ -19,7 +19,7 @@ PHASH_RE = re.compile(r"[0-9a-f]{16}")
 def _min_novels(request):
     try:
         value = int(request.GET.get("min", 2))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         value = 2
     return max(value, 2)
 
@@ -27,7 +27,13 @@ def _min_novels(request):
 @admin.register(PlaceholderCover)
 class PlaceholderCoverAdmin(admin.ModelAdmin):
     list_display = ("preview", "cover_phash", "removed_count", "created_at")
-    readonly_fields = ("preview", "cover_phash", "sample_path", "removed_count", "created_at")
+    readonly_fields = (
+        "preview",
+        "cover_phash",
+        "sample_path",
+        "removed_count",
+        "created_at",
+    )
     change_list_template = "admin/lncrawler_api/placeholdercover/change_list.html"
 
     def has_add_permission(self, request):
@@ -96,7 +102,9 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
             "groups": groups,
             "min": min_novels,
         }
-        return render(request, "admin/lncrawler_api/placeholdercover/duplicates.html", context)
+        return render(
+            request, "admin/lncrawler_api/placeholdercover/duplicates.html", context
+        )
 
     def _duplicate_group(self, group):
         """One row of the duplicates page: a hash, its sources and a few samples."""
@@ -113,7 +121,9 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
             cover_rel = next(
                 (
                     s.cover_min_path
-                    for s in sources.exclude(cover_min_file__isnull=True).exclude(cover_min_file="").iterator()
+                    for s in sources.exclude(cover_min_file__isnull=True)
+                    .exclude(cover_min_file="")
+                    .iterator()
                     if s.cover_min_path
                 ),
                 None,
@@ -127,7 +137,9 @@ class PlaceholderCoverAdmin(admin.ModelAdmin):
                 {
                     "title": s.title,
                     "source": s.external_source.source_name,
-                    "url": reverse("admin:lncrawler_api_novelfromsource_change", args=[s.pk]),
+                    "url": reverse(
+                        "admin:lncrawler_api_novelfromsource_change", args=[s.pk]
+                    ),
                 }
                 for s in samples
             ],

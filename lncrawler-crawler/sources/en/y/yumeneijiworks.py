@@ -4,6 +4,7 @@
 Catalog: /novels/ lists one TOC post per novel (dated links to each chapter post).
 Bodies are plain ``.entry-content``. All free. Index posts are excluded by title.
 """
+
 import logging
 import re
 from typing import List
@@ -37,12 +38,23 @@ class YumeNeijiWorksCrawler(Crawler):
             soup = self.get_soup(f"{self.home_url}novels/")
             seen = {}
             for a in soup.select("a[href]"):
-                url = _ALIAS.sub(self.home_url, urljoin(self.home_url, a["href"])).split("?")[0].split("#")[0]
+                url = (
+                    _ALIAS.sub(self.home_url, urljoin(self.home_url, a["href"]))
+                    .split("?")[0]
+                    .split("#")[0]
+                )
                 if not url.startswith(self.home_url) or not _DATED.search(url):
                     continue
                 title = a.get_text(" ", strip=True)
                 if not title:
-                    title = re.sub(r"^\d{4}/\d{2}/\d{2}/", "", url.split(self.home_url, 1)[1]).strip("/").replace("-", " ").title()
+                    title = (
+                        re.sub(
+                            r"^\d{4}/\d{2}/\d{2}/", "", url.split(self.home_url, 1)[1]
+                        )
+                        .strip("/")
+                        .replace("-", " ")
+                        .title()
+                    )
                 if _NOT_NOVEL.search(title) or _NOT_NOVEL.search(url):
                     continue
                 seen.setdefault(url, SearchResult(title=title, url=url))
@@ -76,7 +88,11 @@ class YumeNeijiWorksCrawler(Crawler):
         paras = []
         for p in body.select("p"):
             t = p.get_text(" ", strip=True)
-            if len(t) < 60 or p.select_one('a[href*="/20"]') or re.match(r"(Translator|Original|Author|Illustrator)", t, re.I):
+            if (
+                len(t) < 60
+                or p.select_one('a[href*="/20"]')
+                or re.match(r"(Translator|Original|Author|Illustrator)", t, re.I)
+            ):
                 continue
             paras.append(t)
         self.novel_synopsis = "\n".join(paras[:6])
@@ -84,12 +100,23 @@ class YumeNeijiWorksCrawler(Crawler):
         self.volumes = [Volume(id=1)]
         seen = set()
         for a in body.select("a[href]"):
-            url = _ALIAS.sub(self.home_url, urljoin(self.home_url, a["href"])).split("#")[0]
-            if url in seen or not _DATED.search(url) or not url.startswith(self.home_url):
+            url = _ALIAS.sub(self.home_url, urljoin(self.home_url, a["href"])).split(
+                "#"
+            )[0]
+            if (
+                url in seen
+                or not _DATED.search(url)
+                or not url.startswith(self.home_url)
+            ):
                 continue
             seen.add(url)
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=a.get_text(" ", strip=True) or url, url=url, volume=1)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=a.get_text(" ", strip=True) or url,
+                    url=url,
+                    volume=1,
+                )
             )
 
     def download_chapter_body(self, chapter) -> str:

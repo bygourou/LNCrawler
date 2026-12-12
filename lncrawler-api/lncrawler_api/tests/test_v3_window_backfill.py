@@ -28,7 +28,9 @@ class CommandsIdempotentTests(TestCase):
         }
         self.alive = ExternalSource.objects.create(source_name="alive.example")
         self.gone = ExternalSource.objects.create(source_name="gone.example")
-        self.back = ExternalSource.objects.create(source_name="back.example", status="disabled")
+        self.back = ExternalSource.objects.create(
+            source_name="back.example", status="disabled"
+        )
         self.view["back.example"] = RegistryEntry("back.example", True)
 
     def test_v3_window_backfill_runs_twice_with_the_same_result(self):
@@ -114,7 +116,8 @@ class JobHostBackfillTests(TestCase):
     def test_queued_and_running_download_jobs_gain_their_host(self):
         for status in ("created", "searching", "downloading"):
             self._job(
-                job_type=Job.JOB_TYPE_DOWNLOAD, status=status,
+                job_type=Job.JOB_TYPE_DOWNLOAD,
+                status=status,
                 target_url="https://www.NovelFull.com/novel/x",
             )
         self._call()
@@ -125,11 +128,16 @@ class JobHostBackfillTests(TestCase):
     def test_terminal_and_siteless_jobs_keep_null(self):
         for status in Job.TERMINAL_STATUSES:
             self._job(
-                job_type=Job.JOB_TYPE_DOWNLOAD, status=status,
+                job_type=Job.JOB_TYPE_DOWNLOAD,
+                status=status,
                 target_url="https://novelfull.com/novel/old",
             )
         # An epub job fetches from no site, whatever URL an old row carries.
-        self._job(job_type=Job.JOB_TYPE_EPUB, status="created", target_url="https://novelfull.com/x")
+        self._job(
+            job_type=Job.JOB_TYPE_EPUB,
+            status="created",
+            target_url="https://novelfull.com/x",
+        )
         self._job(job_type=Job.JOB_TYPE_SEARCH, status="created", query="some query")
 
         self._call()
@@ -137,10 +145,14 @@ class JobHostBackfillTests(TestCase):
         self.assertEqual(Job.objects.exclude(host__isnull=True).count(), 0)
 
     def test_a_url_without_a_host_and_an_existing_host_are_left_alone(self):
-        bare = self._job(job_type=Job.JOB_TYPE_DOWNLOAD, status="created", target_url="not a url")
+        bare = self._job(
+            job_type=Job.JOB_TYPE_DOWNLOAD, status="created", target_url="not a url"
+        )
         kept = self._job(
-            job_type=Job.JOB_TYPE_DOWNLOAD, status="created",
-            target_url="https://novelfull.com/novel/y", host="already.example",
+            job_type=Job.JOB_TYPE_DOWNLOAD,
+            status="created",
+            target_url="https://novelfull.com/novel/y",
+            host="already.example",
         )
 
         self._call()
@@ -152,7 +164,8 @@ class JobHostBackfillTests(TestCase):
 
     def test_the_run_reports_how_many_rows_it_changed(self):
         self._job(
-            job_type=Job.JOB_TYPE_DOWNLOAD, status="created",
+            job_type=Job.JOB_TYPE_DOWNLOAD,
+            status="created",
             target_url="https://novelfull.com/novel/x",
         )
         self.assertIn("Job.host filled: 1", self._call())

@@ -59,9 +59,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
                 if url in seen:
                     continue
                 seen.add(url)
-                results.append(
-                    SearchResult(title=a.get_text(" ", strip=True), url=url)
-                )
+                results.append(SearchResult(title=a.get_text(" ", strip=True), url=url))
                 added += 1
             if not added:
                 break
@@ -130,7 +128,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
         try:
             data = json.loads(tag.get_text())
             state = data["props"]["pageProps"]["__APOLLO_STATE__"]
-        except (ValueError, KeyError, TypeError):
+        except ValueError, KeyError, TypeError:
             raise LNException("Unexpected work page state")
         work_id = re.search(r"/works/(\d+)", self.novel_url)
         if not work_id:

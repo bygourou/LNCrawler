@@ -6,6 +6,7 @@ admin) calls ``display_number``. Its two fallbacks are permanent: a row with no
 ``body_ref`` owns its position-named file, and a chapter whose title the parser could
 not number shows its position.
 """
+
 from decimal import Decimal
 
 

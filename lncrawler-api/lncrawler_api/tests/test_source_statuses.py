@@ -27,26 +27,27 @@ def _value(node):
         return node.attr
     if isinstance(node, ast.Constant):
         return node.value
-    raise ValueError(f'not a status map entry: {ast.dump(node)[:80]}')
+    raise ValueError(f"not a status map entry: {ast.dump(node)[:80]}")
 
 
 def local_status_maps():
     """``{source file: {key: status name}}`` for every remaining local `_STATUSES` map."""
     maps = {}
-    for path in sorted(Path(SOURCES_DIR).rglob('*.py')):
-        if '__pycache__' in path.parts:
+    for path in sorted(Path(SOURCES_DIR).rglob("*.py")):
+        if "__pycache__" in path.parts:
             continue
-        source = path.read_text(encoding='utf-8')
-        if '_STATUSES' not in source:
+        source = path.read_text(encoding="utf-8")
+        if "_STATUSES" not in source:
             continue
         for node in ast.parse(source).body:
             if not isinstance(node, ast.Assign):
                 continue
             names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-            if '_STATUSES' not in names:
+            if "_STATUSES" not in names:
                 continue
             maps[str(path.relative_to(SOURCES_DIR))] = {
-                _value(key): _value(value) for key, value in zip(node.value.keys, node.value.values)
+                _value(key): _value(value)
+                for key, value in zip(node.value.keys, node.value.values)
             }
     return maps
 
@@ -54,42 +55,42 @@ def local_status_maps():
 class ParseStatusTests(SimpleTestCase):
     def test_the_shared_words_mean_what_the_sources_meant(self):
         for word, status in (
-            ('ongoing', NovelStatus.ongoing),
-            ('on going', NovelStatus.ongoing),
-            ('releasing', NovelStatus.ongoing),
-            ('translating', NovelStatus.ongoing),
-            ('in_progress', NovelStatus.ongoing),
-            ('completed', NovelStatus.completed),
-            ('complete', NovelStatus.completed),
-            ('finished', NovelStatus.completed),
-            ('hiatus', NovelStatus.hiatus),
-            ('on hold', NovelStatus.hiatus),
-            ('paused', NovelStatus.hiatus),
-            ('inactive', NovelStatus.hiatus),
-            ('stub', NovelStatus.unknown),
+            ("ongoing", NovelStatus.ongoing),
+            ("on going", NovelStatus.ongoing),
+            ("releasing", NovelStatus.ongoing),
+            ("translating", NovelStatus.ongoing),
+            ("in_progress", NovelStatus.ongoing),
+            ("completed", NovelStatus.completed),
+            ("complete", NovelStatus.completed),
+            ("finished", NovelStatus.completed),
+            ("hiatus", NovelStatus.hiatus),
+            ("on hold", NovelStatus.hiatus),
+            ("paused", NovelStatus.hiatus),
+            ("inactive", NovelStatus.hiatus),
+            ("stub", NovelStatus.unknown),
         ):
             with self.subTest(word=word):
                 self.assertIs(parse_status(word), status)
 
     def test_a_capitalised_word_is_read_too(self):
         # Keys are case-insensitive; readnovel_eu's map was uppercase.
-        self.assertIs(parse_status('Ongoing'), NovelStatus.ongoing)
-        self.assertIs(parse_status('HIATUS'), NovelStatus.hiatus)
+        self.assertIs(parse_status("Ongoing"), NovelStatus.ongoing)
+        self.assertIs(parse_status("HIATUS"), NovelStatus.hiatus)
 
     def test_a_word_the_table_does_not_know_is_none(self):
-        self.assertIsNone(parse_status('dropped'))
-        self.assertIsNone(parse_status('cancelled'))
-        self.assertIsNone(parse_status('canceled'))
-        self.assertIsNone(parse_status('連載中'))
-        self.assertIsNone(parse_status('tamamlandı'))
-        self.assertIsNone(parse_status(''))
+        self.assertIsNone(parse_status("dropped"))
+        self.assertIsNone(parse_status("cancelled"))
+        self.assertIsNone(parse_status("canceled"))
+        self.assertIsNone(parse_status("連載中"))
+        self.assertIsNone(parse_status("tamamlandı"))
+        self.assertIsNone(parse_status(""))
         self.assertIsNone(parse_status(None))
 
     def test_whitespace_is_the_callers_business(self):
         # The 28 converted call sites keep the `.strip()`/`.lower()` they had, so a padded
         # word reads exactly as it did before the sweep (usually: not at all).
-        self.assertIsNone(parse_status(' ongoing'))
-        self.assertIs(parse_status(' ongoing '.strip()), NovelStatus.ongoing)
+        self.assertIsNone(parse_status(" ongoing"))
+        self.assertIs(parse_status(" ongoing ".strip()), NovelStatus.ongoing)
 
 
 class LocalStatusMapTests(SimpleTestCase):
@@ -109,8 +110,8 @@ class LocalStatusMapTests(SimpleTestCase):
         self.assertEqual(
             only_shared,
             [],
-            'these maps hold nothing `lncrawl.core.statuses.parse_status` cannot decide: '
-            'convert them to the shared parser',
+            "these maps hold nothing `lncrawl.core.statuses.parse_status` cannot decide: "
+            "convert them to the shared parser",
         )
 
     def test_a_local_map_agrees_with_the_shared_table(self):

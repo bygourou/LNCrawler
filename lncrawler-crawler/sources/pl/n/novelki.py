@@ -59,7 +59,7 @@ class NovelkiCrawler(Crawler):
         )
         try:
             data = response.json()
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             data = {}
         payload = (data.get("data") or {}) if isinstance(data, dict) else {}
         token = payload.get("token") if isinstance(payload, dict) else None
@@ -72,7 +72,9 @@ class NovelkiCrawler(Crawler):
         self._token = token
         logger.info("Logged in to novelki.pl")
 
-    def _api(self, path: str, params: Optional[dict] = None, post: bool = False) -> dict:
+    def _api(
+        self, path: str, params: Optional[dict] = None, post: bool = False
+    ) -> dict:
         self._ensure_login()
         headers = {
             "Accept": "application/json",
@@ -88,11 +90,15 @@ class NovelkiCrawler(Crawler):
             raise LNException("novelki.pl rejected the session token (HTTP 401)")
         try:
             body = response.json()
-        except (ValueError, TypeError):
-            raise LNException(f"novelki.pl returned non-JSON for {path} (HTTP {response.status_code})")
+        except ValueError, TypeError:
+            raise LNException(
+                f"novelki.pl returned non-JSON for {path} (HTTP {response.status_code})"
+            )
         if not isinstance(body, dict) or body.get("status") != "success":
             meta = (body.get("_meta") or {}) if isinstance(body, dict) else {}
-            raise LNException(f"novelki.pl {path} failed: {meta.get('message') or response.status_code}")
+            raise LNException(
+                f"novelki.pl {path} failed: {meta.get('message') or response.status_code}"
+            )
         return body.get("data") or {}
 
     # -- helpers ------------------------------------------------------- #
@@ -116,7 +122,11 @@ class NovelkiCrawler(Crawler):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         data = self._api("projects", params={"text": query, "per_page": 24, "page": 1})
-        return [self._search_result(p) for p in data.get("projects") or [] if p.get("name_url")]
+        return [
+            self._search_result(p)
+            for p in data.get("projects") or []
+            if p.get("name_url")
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         results: List[SearchResult] = []
@@ -161,7 +171,9 @@ class NovelkiCrawler(Crawler):
         }.get(project.get("status") or "", NovelStatus.unknown)
         tags = project.get("tags") or []
         if isinstance(tags, list):
-            self.novel_tags = [t.get("name") for t in tags if isinstance(t, dict) and t.get("name")]
+            self.novel_tags = [
+                t.get("name") for t in tags if isinstance(t, dict) and t.get("name")
+            ]
 
         volumes: List[Volume] = []
         chapters: List[Chapter] = []

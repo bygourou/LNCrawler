@@ -106,7 +106,9 @@ class StartScriptTests(SimpleTestCase):
         self.assertEqual(calls[0].split()[0], "pg_isready")
         migrate = next(i for i, call in enumerate(calls) if "manage.py migrate" in call)
         collect = next(i for i, call in enumerate(calls) if "collectstatic" in call)
-        gunicorn = next(i for i, call in enumerate(calls) if call.startswith("gunicorn"))
+        gunicorn = next(
+            i for i, call in enumerate(calls) if call.startswith("gunicorn")
+        )
         self.assertLess(migrate, collect)
         self.assertLess(collect, gunicorn)
 

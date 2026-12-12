@@ -20,6 +20,7 @@ Metadata: the blurb starts with credit lines (``Translated by:``, ``Edited by:``
 real author; they are not left in the synopsis. The story-page author link is
 the translation account, so it is not used as the author.
 """
+
 import html
 import re
 
@@ -64,7 +65,9 @@ class LhaoziTranslationCrawler(PassiveChallengeMixin, FictioneerTemplate):
         raw = getattr(self, "summary_html", "") or ""
         if not raw:
             return
-        sec = BeautifulSoup(raw, "lxml").select_one("section") or BeautifulSoup(raw, "lxml")
+        sec = BeautifulSoup(raw, "lxml").select_one("section") or BeautifulSoup(
+            raw, "lxml"
+        )
         paragraphs = []
         for el in sec.find_all(["p", "div"]):
             if el.find(["p", "div"]) is not None:

@@ -135,7 +135,9 @@ class FlenserTlCrawler(Crawler):
         status = NovelStatus.unknown
         tag_block = main.find("a", href=re.compile(r"tags\.html#"))
         if tag_block is not None:
-            for a in tag_block.find_parent().find_all("a", href=re.compile(r"tags\.html#")):
+            for a in tag_block.find_parent().find_all(
+                "a", href=re.compile(r"tags\.html#")
+            ):
                 label = _clean(a.get_text(" "))
                 if not label:
                     continue
@@ -191,7 +193,9 @@ class FlenserTlCrawler(Crawler):
                     continue
                 if link is None:
                     continue
-                leaves.append((group, _clean(link.get_text(" ")), self.absolute_url(link["href"])))
+                leaves.append(
+                    (group, _clean(link.get_text(" ")), self.absolute_url(link["href"]))
+                )
 
         walk(top.find("ul", recursive=False) or top, None)
 
@@ -230,5 +234,7 @@ class FlenserTlCrawler(Crawler):
         if paragraphs and _loose(paragraphs[0].get_text(" ")) == _loose(chapter.title):
             paragraphs = paragraphs[1:]
         return "".join(
-            f"<p>{p.decode_contents()}</p>" for p in paragraphs if _clean(p.get_text(" "))
+            f"<p>{p.decode_contents()}</p>"
+            for p in paragraphs
+            if _clean(p.get_text(" "))
         )

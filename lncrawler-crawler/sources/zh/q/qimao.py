@@ -31,9 +31,27 @@ logger = logging.getLogger(__name__)
 
 _SIGN_KEY = "d3dGiJc651gSQ8w1"
 _APP_VERSIONS = [
-    "73720", "73700", "73620", "73600", "73500", "73420", "73400", "73328",
-    "73325", "73320", "73300", "73220", "73200", "73100", "73000", "72900",
-    "72820", "72800", "70720", "62010", "62112",
+    "73720",
+    "73700",
+    "73620",
+    "73600",
+    "73500",
+    "73420",
+    "73400",
+    "73328",
+    "73325",
+    "73320",
+    "73300",
+    "73220",
+    "73200",
+    "73100",
+    "73000",
+    "72900",
+    "72820",
+    "72800",
+    "70720",
+    "62010",
+    "62112",
 ]
 _DETAIL_API = "https://api-bc.wtzw.com/api/v1/reader/detail"
 _CATALOG_API = "https://api-ks.wtzw.com/api/v1/chapter/chapter-list"
@@ -50,6 +68,7 @@ _TAGS_RE = re.compile(r"<[^>]+>")
 # Vendored AES-128-CBC decryption (no crypto dependency in the runtime image).
 # --------------------------------------------------------------------------- #
 
+
 def _make_sbox():
     sbox = [0] * 256
     p = q = 1
@@ -60,8 +79,13 @@ def _make_sbox():
         q ^= (q << 4) & 0xFF
         if q & 0x80:
             q ^= 0x09
-        x = (q ^ ((q << 1) | (q >> 7)) ^ ((q << 2) | (q >> 6))
-             ^ ((q << 3) | (q >> 5)) ^ ((q << 4) | (q >> 4))) & 0xFF
+        x = (
+            q
+            ^ ((q << 1) | (q >> 7))
+            ^ ((q << 2) | (q >> 6))
+            ^ ((q << 3) | (q >> 5))
+            ^ ((q << 4) | (q >> 4))
+        ) & 0xFF
         sbox[p] = x ^ 0x63
         if p == 1:
             break
@@ -92,7 +116,7 @@ def _gmul(a: int, b: int) -> int:
 
 
 def _expand_key(key: bytes):
-    words = [list(key[i * 4:i * 4 + 4]) for i in range(4)]
+    words = [list(key[i * 4 : i * 4 + 4]) for i in range(4)]
     for i in range(4, 44):
         temp = list(words[i - 1])
         if i % 4 == 0:
@@ -100,7 +124,7 @@ def _expand_key(key: bytes):
             temp = [_SBOX[b] for b in temp]
             temp[0] ^= _RCON[i // 4 - 1]
         words.append([words[i - 4][j] ^ temp[j] for j in range(4)])
-    return [sum(words[4 * r:4 * r + 4], []) for r in range(11)]
+    return [sum(words[4 * r : 4 * r + 4], []) for r in range(11)]
 
 
 def _decrypt_block(block: bytes, round_keys) -> bytes:
@@ -121,10 +145,18 @@ def _decrypt_block(block: bytes, round_keys) -> bytes:
         add_round_key(round_keys[rnd])
         for c in range(4):
             a = [state[r][c] for r in range(4)]
-            state[0][c] = _gmul(a[0], 14) ^ _gmul(a[1], 11) ^ _gmul(a[2], 13) ^ _gmul(a[3], 9)
-            state[1][c] = _gmul(a[0], 9) ^ _gmul(a[1], 14) ^ _gmul(a[2], 11) ^ _gmul(a[3], 13)
-            state[2][c] = _gmul(a[0], 13) ^ _gmul(a[1], 9) ^ _gmul(a[2], 14) ^ _gmul(a[3], 11)
-            state[3][c] = _gmul(a[0], 11) ^ _gmul(a[1], 13) ^ _gmul(a[2], 9) ^ _gmul(a[3], 14)
+            state[0][c] = (
+                _gmul(a[0], 14) ^ _gmul(a[1], 11) ^ _gmul(a[2], 13) ^ _gmul(a[3], 9)
+            )
+            state[1][c] = (
+                _gmul(a[0], 9) ^ _gmul(a[1], 14) ^ _gmul(a[2], 11) ^ _gmul(a[3], 13)
+            )
+            state[2][c] = (
+                _gmul(a[0], 13) ^ _gmul(a[1], 9) ^ _gmul(a[2], 14) ^ _gmul(a[3], 11)
+            )
+            state[3][c] = (
+                _gmul(a[0], 11) ^ _gmul(a[1], 13) ^ _gmul(a[2], 9) ^ _gmul(a[3], 14)
+            )
     for r in range(1, 4):
         state[r] = state[r][-r:] + state[r][:-r]
     for r in range(4):
@@ -144,9 +176,9 @@ def _aes128_cbc_decrypt(key: bytes, data: bytes) -> bytes:
     out = bytearray()
     prev = data[:16]
     for i in range(16, len(data), 16):
-        plain = _decrypt_block(data[i:i + 16], round_keys)
+        plain = _decrypt_block(data[i : i + 16], round_keys)
         out += bytes(a ^ b for a, b in zip(plain, prev))
-        prev = data[i:i + 16]
+        prev = data[i : i + 16]
     if out:
         pad = out[-1]
         if 0 < pad <= 16:
@@ -248,7 +280,9 @@ class QimaoCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         book_id = self._book_id(self.novel_url)
-        data = (self._api(_DETAIL_API, {"id": book_id}, book_id) or {}).get("data") or {}
+        data = (self._api(_DETAIL_API, {"id": book_id}, book_id) or {}).get(
+            "data"
+        ) or {}
         if not data:
             raise LNException(f"No metadata for Qimao book {book_id}")
 
@@ -271,7 +305,9 @@ class QimaoCrawler(Crawler):
             if genre not in self.novel_tags:
                 self.novel_tags.append(genre)
         self.status = (
-            NovelStatus.completed if int(data.get("is_over") or 0) else NovelStatus.ongoing
+            NovelStatus.completed
+            if int(data.get("is_over") or 0)
+            else NovelStatus.ongoing
         )
         alias = (data.get("alias_title") or "").strip()
         if alias:
@@ -283,20 +319,27 @@ class QimaoCrawler(Crawler):
         self.read_count = data.get("accum_favourite_uv")
         self.characters = data.get("characters")
 
-        catalog = (self._api(_CATALOG_API, {"id": book_id, "chapter_ver": "0"}, book_id) or {}).get("data") or {}
+        catalog = (
+            self._api(_CATALOG_API, {"id": book_id, "chapter_ver": "0"}, book_id) or {}
+        ).get("data") or {}
         chapter_list = catalog.get("chapter_lists") or []
         if not chapter_list:
             raise LNException(f"No chapters found for Qimao book {book_id}")
 
         self.volumes.append(Volume(id=1, title="正文"))
-        for item in sorted(chapter_list, key=lambda c: int(c.get("chapter_sort") or c.get("index") or 0)):
+        for item in sorted(
+            chapter_list,
+            key=lambda c: int(c.get("chapter_sort") or c.get("index") or 0),
+        ):
             chapter_id = item.get("id")
             if not chapter_id:
                 continue
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,
-                    title=(item.get("title") or f"第{len(self.chapters) + 1}章").strip(),
+                    title=(
+                        item.get("title") or f"第{len(self.chapters) + 1}章"
+                    ).strip(),
                     url=f"{self.home_url}shuku/{book_id}-{chapter_id}/",
                     volume=1,
                     chapter_id=str(chapter_id),

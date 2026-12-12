@@ -17,7 +17,10 @@ from urllib.parse import quote, urlsplit
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, Volume
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/87percenttranslation.wordpress.com/"
 _CHAPTER_RE = re.compile(r"/20\d\d/\d\d/\d\d/")
@@ -25,12 +28,20 @@ _MAX_PAGES = 50
 _AUTHOR_RE = re.compile(r"^Author\s*:\s*(.+)$", re.I)
 _NAME_RE = re.compile(r"^(?=.{2,60}$)[^\W\d_]+(?:[ .'\-]+[^\W\d_]+)*\.?$")
 _NOT_AUTHOR_RE = re.compile(r"(unknown|anonymous)\b", re.I)
-_NAV_RE = re.compile(r"^\s*((index|content|contents|previous|prev|next|table of contents|back to top|share this|[«»←→|])\s*)+$", re.I)
+_NAV_RE = re.compile(
+    r"^\s*((index|content|contents|previous|prev|next|table of contents|back to top|share this|[«»←→|])\s*)+$",
+    re.I,
+)
 # Synopsis promo and the author's-page link that the site adds under the blurb.
-_PROMO_RE = re.compile(r"(support (the|this) (series|translation)|ko-?fi|patreon|author['’]?s page|^\W*dropped\b)", re.I)
+_PROMO_RE = re.compile(
+    r"(support (the|this) (series|translation)|ko-?fi|patreon|author['’]?s page|^\W*dropped\b)",
+    re.I,
+)
 
 # A chapter heading such as "Chapter 15: Water light", "Side story 1: ...", "Story 0001", "1. Former hero・Returns".
-_TITLE_LINE_RE = re.compile(r"^((chapter|side story|story)\s*\d+\s*(:|$)|\d+\.\s)", re.I)
+_TITLE_LINE_RE = re.compile(
+    r"^((chapter|side story|story)\s*\d+\s*(:|$)|\d+\.\s)", re.I
+)
 
 
 def _is_title(text: str) -> bool:
@@ -50,7 +61,9 @@ def _strip_title_line(body) -> None:
         lead.decompose()
         # Leftover whitespace and the <br> that closed the heading line; a note after it stays.
         for k in list(p.contents):
-            if getattr(k, "name", None) == "br" or (isinstance(k, str) and not k.strip()):
+            if getattr(k, "name", None) == "br" or (
+                isinstance(k, str) and not k.strip()
+            ):
                 k.extract()
             else:
                 break
@@ -92,7 +105,14 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
     def novel_key(self, post: dict):
         """Category route: the name of the category this novel's posts are filed under."""
         slug = self.novel_url.rstrip("/").rsplit("/", 1)[-1]
-        return next((t["name"] for t in (post.get("categories") or {}).values() if t.get("slug") == slug), None)
+        return next(
+            (
+                t["name"]
+                for t in (post.get("categories") or {}).values()
+                if t.get("slug") == slug
+            ),
+            None,
+        )
 
     def read_novel_info(self) -> None:
         path = urlsplit(self.novel_url).path
@@ -116,7 +136,9 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
 
     def _category_of(self, url: str):
         pages = self._menu_pages()
-        return next((c for c in self._categories() if self._page_for(c, pages) == url), None)
+        return next(
+            (c for c in self._categories() if self._page_for(c, pages) == url), None
+        )
 
     def _category_posts(self, slug: str) -> List[dict]:
         posts: List[dict] = []
@@ -144,7 +166,9 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             if url in have or not title.lower().startswith(name):
                 continue
             have.add(url)
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1)
+            )
 
     def _order_chapters(self) -> None:
         """Oldest first by the date in each chapter URL, when every URL carries one."""
@@ -175,7 +199,9 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         # Synopsis: paragraphs above the chapter list.
         blurb = []
         for p in content.find_all("p"):
-            if p.find("a", href=_CHAPTER_RE) or re.match(r"^\s*Chapter\s+\d", p.get_text(" ", strip=True)):
+            if p.find("a", href=_CHAPTER_RE) or re.match(
+                r"^\s*Chapter\s+\d", p.get_text(" ", strip=True)
+            ):
                 break
             text = p.get_text(" ", strip=True)
             links = p.find_all("a")
@@ -185,9 +211,18 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             if author:
                 value = author.group(1).strip()
                 # Only a plain name counts. A link is accepted only when it is the name itself.
-                linked_name = len(links) == 1 and links[0].get_text(" ", strip=True) == value
-                on_site = not links or _href_on_site(links[0].get("href"), self.home_url)
-                if (not links or linked_name) and on_site and _NAME_RE.match(value) and not _NOT_AUTHOR_RE.match(value):
+                linked_name = (
+                    len(links) == 1 and links[0].get_text(" ", strip=True) == value
+                )
+                on_site = not links or _href_on_site(
+                    links[0].get("href"), self.home_url
+                )
+                if (
+                    (not links or linked_name)
+                    and on_site
+                    and _NAME_RE.match(value)
+                    and not _NOT_AUTHOR_RE.match(value)
+                ):
                     self.novel_author = value
                 continue
             if text and not _NAV_RE.match(text) and not _PROMO_RE.search(text):
@@ -203,7 +238,9 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             if href in seen:
                 continue
             seen.add(href)
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=href, title=text, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=href, title=text, volume=1)
+            )
 
         if self.chapters:
             self.volumes = [Volume(id=1)]
@@ -221,7 +258,9 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
 
-        for bad in body.select("script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login"):
+        for bad in body.select(
+            "script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login"
+        ):
             bad.extract()
         for p in body.find_all("p"):
             text = p.get_text(" ", strip=True)

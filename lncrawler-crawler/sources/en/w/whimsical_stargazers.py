@@ -11,6 +11,7 @@
 - Volumes: the catalog's "volumes" map (number -> name); chapters reference the number.
 - "Web Novel" / "Light Novel" genres are the edition label, not tags.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -29,6 +30,7 @@ _STATUS = {
     "completed": NovelStatus.completed,
     "hiatus": NovelStatus.hiatus,
 }
+
 
 def _slug(url: str) -> str:
     return url.rstrip("/").rsplit("/", 1)[-1]
@@ -70,8 +72,10 @@ class WhimsicalStargazersCrawler(Crawler):
         if not q:
             return []
         hits = [
-            n for n in self._novels()
-            if q in (n.get("title") or "").lower() or q in (n.get("author") or "").lower()
+            n
+            for n in self._novels()
+            if q in (n.get("title") or "").lower()
+            or q in (n.get("author") or "").lower()
         ]
         return [self._search_result(n) for n in hits[:50]]
 
@@ -91,9 +95,13 @@ class WhimsicalStargazersCrawler(Crawler):
         self.novel_author = (novel.get("author") or "").strip()
         self.novel_cover = self._cover(novel)
         self.novel_synopsis = "\n".join(
-            line.strip() for line in (novel.get("description") or "").splitlines() if line.strip()
+            line.strip()
+            for line in (novel.get("description") or "").splitlines()
+            if line.strip()
         )
-        self.status = _STATUS.get((novel.get("status") or "").lower(), NovelStatus.unknown)
+        self.status = _STATUS.get(
+            (novel.get("status") or "").lower(), NovelStatus.unknown
+        )
 
         raw_genre = novel.get("genre") or []
         if isinstance(raw_genre, str):
@@ -103,7 +111,9 @@ class WhimsicalStargazersCrawler(Crawler):
         if editions:
             self.novel_edition = editions[0]
         tags = [g for g in genres if g not in _EDITIONS] + list(novel.get("tags") or [])
-        self.novel_tags = list(dict.fromkeys(t.strip() for t in tags if t and t.strip()))
+        self.novel_tags = list(
+            dict.fromkeys(t.strip() for t in tags if t and t.strip())
+        )
 
         translator = (novel.get("translator") or "").strip()
         if translator:
@@ -120,10 +130,16 @@ class WhimsicalStargazersCrawler(Crawler):
         if locked:
             logger.info(
                 "%s: skipped %d early-access chapters of %d",
-                slug, len(locked), len(chapters_raw),
+                slug,
+                len(locked),
+                len(chapters_raw),
             )
 
-        names = {int(k): v for k, v in (novel.get("volumes") or {}).items() if str(k).isdigit()}
+        names = {
+            int(k): v
+            for k, v in (novel.get("volumes") or {}).items()
+            if str(k).isdigit()
+        }
         used: List[int] = []
         for c in open_chapters:
             vol = c.get("volume")
@@ -141,10 +157,14 @@ class WhimsicalStargazersCrawler(Crawler):
                     url=f"{self._novel_url(slug)}/{c['slug']}",
                     title=(c.get("title") or "").strip(),
                     volume=vol,
-                    volume_title=(names.get(vol) or f"Volume {vol}").strip() if vol is not None else None,
+                    volume_title=(names.get(vol) or f"Volume {vol}").strip()
+                    if vol is not None
+                    else None,
                 )
             )
-        logger.info("%s: %d chapters in %d volumes", slug, len(self.chapters), len(self.volumes))
+        logger.info(
+            "%s: %d chapters in %d volumes", slug, len(self.chapters), len(self.volumes)
+        )
 
     # ---- chapter body ------------------------------------------------
 

@@ -8,6 +8,7 @@ curl_cffi Chrome impersonation of Scraper; plain curl gets HTTP 403.
 - Novel page holds the full chapter list, grouped by volume (li.volume).
 - Chapter bodies are plain text with <br> line breaks, in div.content.
 """
+
 import logging
 import re
 from typing import List
@@ -46,7 +47,9 @@ class CzbooksCrawler(Crawler):
                     if isinstance(part, Tag):
                         info_parts.append(part.get_text(" ", strip=True))
                 img = item.select_one(".novel-item-thumbnail img")
-                if isinstance(img, Tag) and _DEFAULT_COVER not in str(img.get("src", "")):
+                if isinstance(img, Tag) and _DEFAULT_COVER not in str(
+                    img.get("src", "")
+                ):
                     cover = self.image_url(img)
             results.append(
                 SearchResult(
@@ -101,10 +104,14 @@ class CzbooksCrawler(Crawler):
 
         title_tag = detail.select_one(".info .title")
         self.novel_title = (
-            title_tag.get_text(strip=True).strip("《》") if isinstance(title_tag, Tag) else ""
+            title_tag.get_text(strip=True).strip("《》")
+            if isinstance(title_tag, Tag)
+            else ""
         )
         logger.info("Novel title: %s", self.novel_title)
-        self.alternative_titles = re.findall(r"[（(]([^（()）]+)[)）]", self.novel_title)
+        self.alternative_titles = re.findall(
+            r"[（(]([^（()）]+)[)）]", self.novel_title
+        )
 
         author_tag = detail.select_one(".info .author")
         if isinstance(author_tag, Tag):
@@ -120,7 +127,9 @@ class CzbooksCrawler(Crawler):
 
         desc = detail.select_one(".description")
         if isinstance(desc, Tag):
-            self.novel_synopsis = "\n".join(desc.get_text("\n", strip=True).splitlines())
+            self.novel_synopsis = "\n".join(
+                desc.get_text("\n", strip=True).splitlines()
+            )
 
         tags = []
         category = detail.select_one("#novel-category")

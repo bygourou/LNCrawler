@@ -35,8 +35,8 @@ import re
 # The guards the regex already carried: a plural noun after the acronym
 # ("MTL readers") is a mention, and a bare acronym is disclosure only where it is not compared
 # or negated ("not an MTL", "better than MTL", "no MTL here").
-_MTAIL = r'(?!\s+(?:fans?|readers?|lovers?)\b)'
-_NEGATED = r'(?<!not )(?<!no )(?<!than )(?<!unlike )(?<!without )(?<!an )'
+_MTAIL = r"(?!\s+(?:fans?|readers?|lovers?)\b)"
+_NEGATED = r"(?<!not )(?<!no )(?<!than )(?<!unlike )(?<!without )(?<!an )"
 
 # The merged disclosure regex, verbatim from `templates/wpcom_html.py`: the acronym as the end
 # of a disclosure phrase ("this is an MTL", "this was a high-quality MTL", "it will be an
@@ -56,8 +56,11 @@ DISCLOSURE_RE = re.compile(
 # single reader, and no deletion ever follows from it.
 FLAG_DISCLOSURE_RE = re.compile(
     DISCLOSURE_RE.pattern
-    + r'|' + _NEGATED + r'\bMTL\b' + _MTAIL
-    + r'|机翻|機翻|機械翻訳|dịch máy|traducción automática|traduction automatique',
+    + r"|"
+    + _NEGATED
+    + r"\bMTL\b"
+    + _MTAIL
+    + r"|机翻|機翻|機械翻訳|dịch máy|traducción automática|traduction automatique",
     re.I,
 )
 LLM_LEFTOVERS = re.compile(
@@ -65,8 +68,8 @@ LLM_LEFTOVERS = re.compile(
     re.I,
 )
 # Han, Hiragana, Katakana and Hangul: what a translated-but-not-cleaned chapter keeps.
-_CJK = re.compile('[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]')
-_LANGUAGES_WITH_CJK = ('zh', 'ja', 'ko')
+_CJK = re.compile("[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]")
+_LANGUAGES_WITH_CJK = ("zh", "ja", "ko")
 # `cjk_residue` fires at 1 % of the chapter's letters; a site is flagged at 20 % of chapters.
 CJK_RESIDUE_SHARE = 0.01
 FLAGGED_CHAPTER_SHARE = 0.20
@@ -78,16 +81,16 @@ def _letters(text):
 
 def chapter_flags(body, language=None):
     """The flags of one chapter body: a subset of ``{'disclosure', 'cjk_residue', 'llm_leftover'}``."""
-    text = str(body or '')
+    text = str(body or "")
     flags = set()
     if FLAG_DISCLOSURE_RE.search(text):
-        flags.add('disclosure')
+        flags.add("disclosure")
     if LLM_LEFTOVERS.search(text):
-        flags.add('llm_leftover')
-    if (language or '') not in _LANGUAGES_WITH_CJK:
+        flags.add("llm_leftover")
+    if (language or "") not in _LANGUAGES_WITH_CJK:
         letters = _letters(text)
         if letters and len(_CJK.findall(text)) >= CJK_RESIDUE_SHARE * letters:
-            flags.add('cjk_residue')
+            flags.add("cjk_residue")
     return flags
 
 
@@ -99,26 +102,29 @@ def flags_report(bodies, language=None):
     makes the ratio checkable without the bodies again.
     """
     report = {
-        'chapters': 0,
-        'cjk_residue': 0,
-        'llm_leftover': 0,
-        'disclosure': 0,
-        'residue_or_leftover': 0,
+        "chapters": 0,
+        "cjk_residue": 0,
+        "llm_leftover": 0,
+        "disclosure": 0,
+        "residue_or_leftover": 0,
     }
     for body in bodies:
-        report['chapters'] += 1
+        report["chapters"] += 1
         flags = chapter_flags(body, language)
         for flag in flags:
             report[flag] += 1
-        if 'cjk_residue' in flags or 'llm_leftover' in flags:
-            report['residue_or_leftover'] += 1
+        if "cjk_residue" in flags or "llm_leftover" in flags:
+            report["residue_or_leftover"] += 1
     return report
 
 
 def flagged(report):
     """Whether a report flags the site: a disclosure anywhere, or a fifth of the chapters."""
-    if not report.get('chapters'):
+    if not report.get("chapters"):
         return False
-    if report.get('disclosure'):
+    if report.get("disclosure"):
         return True
-    return report.get('residue_or_leftover', 0) >= FLAGGED_CHAPTER_SHARE * report['chapters']
+    return (
+        report.get("residue_or_leftover", 0)
+        >= FLAGGED_CHAPTER_SHARE * report["chapters"]
+    )

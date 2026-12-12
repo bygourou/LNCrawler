@@ -39,7 +39,9 @@ _KNOWN_LABELS = {
     "description",
 }
 _LABEL = re.compile(r"^\s*([A-Za-z][A-Za-z ]{0,30}?)\s*[:：]\s*(.*)$")
-_BOILERPLATE = re.compile(r"ko-?fi|patreon|support me|^novel updates$|^\(\d+\s*ch|^summary:?$", re.I)
+_BOILERPLATE = re.compile(
+    r"ko-?fi|patreon|support me|^novel updates$|^\(\d+\s*ch|^summary:?$", re.I
+)
 _BLANK = re.compile(r"^[\s\-–—]*$")
 
 

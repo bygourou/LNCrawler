@@ -6,8 +6,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock, Semaphore
 from typing import Any, Generator, Iterable, Optional
 
-from ..constants import (DEFAULT_WORKERS, MAX_REQUESTS_PER_DOMAIN,
-                         RATE_LIMIT_STATUSES)
+from ..constants import DEFAULT_WORKERS, MAX_REQUESTS_PER_DOMAIN, RATE_LIMIT_STATUSES
 from ..utils.ratelimit import RateLimiter
 
 logger = logging.getLogger(__name__)

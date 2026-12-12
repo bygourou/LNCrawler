@@ -30,7 +30,10 @@ _BOILERPLATE_RE = re.compile(r"^\s*(join the discord|if you like our work)", re.
 # re-reading them for every novel (each novel gets a new crawler instance).
 _PROJECT_CACHE_TTL = 3600.0
 _project_cache: Dict[str, tuple] = {}  # home_url -> (monotonic time, project map)
-_LISTS = (("ongoing-projects/", NovelStatus.ongoing), ("completed-projects/", NovelStatus.completed))
+_LISTS = (
+    ("ongoing-projects/", NovelStatus.ongoing),
+    ("completed-projects/", NovelStatus.completed),
+)
 
 
 class CclawTranslationsCrawler(Crawler):
@@ -75,9 +78,9 @@ class CclawTranslationsCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [
-            r for r in self._catalog() if all(t in r.title.lower() for t in terms)
-        ][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -87,7 +90,9 @@ class CclawTranslationsCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         status_by_url = self._project_lists()
-        status, _ = status_by_url.get(self.novel_url.split("?")[0], (NovelStatus.unknown, ""))
+        status, _ = status_by_url.get(
+            self.novel_url.split("?")[0], (NovelStatus.unknown, "")
+        )
         self.status = status
 
         title_el = soup.select_one("h1.entry-title, h1")
@@ -124,7 +129,9 @@ class CclawTranslationsCrawler(Crawler):
                 continue
             href = el["href"].split("?")[0]
             text = el.get_text(" ", strip=True)
-            if "cclawtranslations.home.blog/20" not in href or _SKIP_TITLE_RE.match(text):
+            if "cclawtranslations.home.blog/20" not in href or _SKIP_TITLE_RE.match(
+                text
+            ):
                 continue
             if href in seen or not text:
                 continue
@@ -162,7 +169,9 @@ class CclawTranslationsCrawler(Crawler):
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
 
-        for bad in body.select("script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login"):
+        for bad in body.select(
+            "script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login"
+        ):
             bad.extract()
         for p in body.find_all("p"):
             if _BOILERPLATE_RE.match(p.get_text(" ", strip=True)):

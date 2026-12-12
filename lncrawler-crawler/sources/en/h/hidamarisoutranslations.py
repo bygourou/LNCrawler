@@ -39,7 +39,9 @@ def _norm(url: str) -> str:
 
 
 def _is_boilerplate(text: str, tag: Tag) -> bool:
-    return len(text) <= 200 and bool(_PATREON_LINE.search(text) or _NAV_LINE.search(text))
+    return len(text) <= 200 and bool(
+        _PATREON_LINE.search(text) or _NAV_LINE.search(text)
+    )
 
 
 class HidamariSouTranslationsCrawler(WPCategoryTemplate):
@@ -61,7 +63,11 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
             if head is None or head.get("href"):
                 continue
             status = next(
-                (s for rx, s in _MENU_STATUS if rx.search(head.get_text(" ", strip=True))),
+                (
+                    s
+                    for rx, s in _MENU_STATUS
+                    if rx.search(head.get_text(" ", strip=True))
+                ),
                 None,
             )
             if status is None:

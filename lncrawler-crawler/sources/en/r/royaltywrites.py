@@ -11,6 +11,7 @@ so truncated titles still match. A novel whose label has no posts is not listed.
 
 Chapters are read from the label's summary feed (``BloggerLabelTemplate``).
 """
+
 import logging
 import re
 from typing import Dict, List, Optional
@@ -59,7 +60,7 @@ def _words(text: str) -> List[str]:
 def _has_run(outer: List[str], inner: List[str]) -> bool:
     """True if the words of ``inner`` appear in ``outer`` as a whole-word run."""
     n = len(inner)
-    return n > 0 and any(outer[i:i + n] == inner for i in range(len(outer) - n + 1))
+    return n > 0 and any(outer[i : i + n] == inner for i in range(len(outer) - n + 1))
 
 
 def _same_title(ck: str, cw: List[str], k: str, nw: List[str]) -> bool:
@@ -105,8 +106,14 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
         """The site's label list (exact spelling: label lookup is case-sensitive)."""
         cache = self._cache()
         if "catalog" not in cache:
-            data = self.get_json(f"{self.home_url}feeds/posts/summary?alt=json&max-results=0")
-            cache["catalog"] = [c.get("term", "") for c in data.get("feed", {}).get("category", []) if c.get("term")]
+            data = self.get_json(
+                f"{self.home_url}feeds/posts/summary?alt=json&max-results=0"
+            )
+            cache["catalog"] = [
+                c.get("term", "")
+                for c in data.get("feed", {}).get("category", [])
+                if c.get("term")
+            ]
         return cache["catalog"]
 
     def _landing(self) -> Dict[str, dict]:
@@ -131,9 +138,13 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
                 cats = [c.get("term", "") for c in e.get("category", [])]
                 fields = self._fields(e)
                 names = [title, re.sub(r"\s*\([^)]*\)\s*", " ", title)]
-                names += re.findall(r"\(([^()]*)\)", title)  # the title's acronym, e.g. (TROTDES)
+                names += re.findall(
+                    r"\(([^()]*)\)", title
+                )  # the title's acronym, e.g. (TROTDES)
                 # the title's segments: "NAME ~ long pitch" names the novel by its first part
-                names += [s for s in re.split(r"\s*(?:~|:|\||\s[-–—]\s)\s*", title) if s]
+                names += [
+                    s for s in re.split(r"\s*(?:~|:|\||\s[-–—]\s)\s*", title) if s
+                ]
                 if fields.get("Name"):
                     names.append(fields["Name"])
                 label = _match_label(names, cats + self._catalog())
@@ -212,11 +223,17 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
         if translator:
             self.translators = [translator]
 
-        alt = [x.strip() for x in fields.get("Alternative(s)", "").split("\n") if x.strip()]
+        alt = [
+            x.strip() for x in fields.get("Alternative(s)", "").split("\n") if x.strip()
+        ]
         self.alternative_titles = alt
 
         genre = fields.get("Genre(s)", "")
-        tags = [g.strip() for g in re.split(r"\s+-\s+", genre.replace("\n", " ")) if g.strip()]
+        tags = [
+            g.strip()
+            for g in re.split(r"\s+-\s+", genre.replace("\n", " "))
+            if g.strip()
+        ]
         content_tags = fields.get("Tag(s)", "").replace("\n", " ")
         content_tags = re.sub(r"^\s*content tags:\s*", "", content_tags, flags=re.I)
         tags += [t.strip() for t in content_tags.split(",") if t.strip()]
@@ -227,7 +244,11 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
             self.novel_edition = kind.title()
 
         status_text = fields.get("Status in COO", "").replace("\n", " ").lower()
-        status_word = re.split(r"[\s(]+", status_text.strip(), maxsplit=1)[0] if status_text else ""
+        status_word = (
+            re.split(r"[\s(]+", status_text.strip(), maxsplit=1)[0]
+            if status_text
+            else ""
+        )
         self.status = _STATUS.get(status_word, NovelStatus.unknown)
 
         desc = fields.get("Description/Summary", "")

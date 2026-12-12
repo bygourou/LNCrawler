@@ -25,7 +25,9 @@ from lncrawl.templates.supabase_spa import SupabaseSPATemplate
 
 logger = logging.getLogger(__name__)
 
-_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I
+)
 _LIST_COLS = "id,title,slug,cover_url,author_name,status,view_count"
 _NOVEL_COLS = (
     "id,title,slug,synopsis,cover_url,genres,tags,status,author_name,translator,editor,"
@@ -55,8 +57,15 @@ class NitsikanCrawler(SupabaseSPATemplate):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.lower().strip()
-        rows = self.rest_all("novels", f"select={_LIST_COLS}&status=neq.draft&order=id.asc")
-        hits = [n for n in rows if q in (n.get("title") or "").lower() or q in (n.get("author_name") or "").lower()]
+        rows = self.rest_all(
+            "novels", f"select={_LIST_COLS}&status=neq.draft&order=id.asc"
+        )
+        hits = [
+            n
+            for n in rows
+            if q in (n.get("title") or "").lower()
+            or q in (n.get("author_name") or "").lower()
+        ]
         return [self._result(n) for n in hits][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -69,7 +78,9 @@ class NitsikanCrawler(SupabaseSPATemplate):
     # -- novel --------------------------------------------------------- #
 
     def _find_novel(self, slug: str) -> dict:
-        rows = self.rest("novels", f"select={_NOVEL_COLS}&slug=eq.{quote(slug)}&limit=1")
+        rows = self.rest(
+            "novels", f"select={_NOVEL_COLS}&slug=eq.{quote(slug)}&limit=1"
+        )
         if not rows and _UUID_RE.match(slug):
             rows = self.rest("novels", f"select={_NOVEL_COLS}&id=eq.{slug}&limit=1")
         if not rows:
@@ -92,7 +103,9 @@ class NitsikanCrawler(SupabaseSPATemplate):
         self.editors = self.clean_list([n.get("editor")])
         self.english_publisher = (n.get("publisher") or "").strip() or None
         self.original_publisher = (n.get("licensor") or "").strip() or None
-        self.is_adult = (n.get("content_rating") or "").strip().lower() in _ADULT_RATINGS
+        self.is_adult = (
+            n.get("content_rating") or ""
+        ).strip().lower() in _ADULT_RATINGS
 
         volumes = self.rest_all(
             "volumes",
@@ -137,10 +150,14 @@ class NitsikanCrawler(SupabaseSPATemplate):
     def _volume_for(self, number) -> Optional[int]:
         try:
             num = float(number)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return self.volumes[0].id if self.volumes else 1
         for v in self.volumes:
             start, end = v.start_chapter, v.final_chapter
-            if start is not None and end is not None and float(start) <= num <= float(end):
+            if (
+                start is not None
+                and end is not None
+                and float(start) <= num <= float(end)
+            ):
                 return v.id
         return self.volumes[0].id if self.volumes else 1

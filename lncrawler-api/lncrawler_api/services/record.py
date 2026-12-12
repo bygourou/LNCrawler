@@ -24,12 +24,14 @@ def read_record(meta):
     import does not read — raises ``UnsupportedRecordVersion``.
     """
     if not isinstance(meta, dict):
-        raise UnsupportedRecordVersion(f'a meta.json must be an object, not {type(meta).__name__}')
-    version = meta.get('record_version')
+        raise UnsupportedRecordVersion(
+            f"a meta.json must be an object, not {type(meta).__name__}"
+        )
+    version = meta.get("record_version")
     if version == RECORD_VERSION:
         return Record.model_validate(meta)
     raise UnsupportedRecordVersion(
-        f'record_version {version!r}: only a v3 record (record_version {RECORD_VERSION}) '
-        'can be read; a v2 meta.json (no record_version) is no longer supported — '
-        're-crawl the source so it writes a v3 record'
+        f"record_version {version!r}: only a v3 record (record_version {RECORD_VERSION}) "
+        "can be read; a v2 meta.json (no record_version) is no longer supported — "
+        "re-crawl the source so it writes a v3 record"
     )

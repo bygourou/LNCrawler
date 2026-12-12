@@ -104,7 +104,10 @@ class TagNormalizeMigrationTests(TransactionTestCase):
         external = ExternalSource.objects.create(source_name="mig-src")
         sources = [
             NovelFromSource.objects.create(
-                novel=novel, external_source=external, title="N", source_url=f"http://m/{i}"
+                novel=novel,
+                external_source=external,
+                title="N",
+                source_url=f"http://m/{i}",
             )
             for i in range(3)
         ]
@@ -126,13 +129,11 @@ class TagNormalizeMigrationTests(TransactionTestCase):
             self.assertEqual(NewTag.objects.filter(normalized="isekai").count(), 1)
             survivor = NewTag.objects.get(normalized="isekai")
             self.assertEqual(survivor.pk, winner_pk)
+            self.assertEqual(NewAlias.objects.get(name="Isekai").tag_id, winner_pk)
+            self.assertEqual(NewAlias.objects.get(name="Old Isekai").tag_id, winner_pk)
             self.assertEqual(
-                NewAlias.objects.get(name="Isekai").tag_id, winner_pk
+                NewAlias.objects.get(name="Old Isekai").normalized, "old isekai"
             )
-            self.assertEqual(
-                NewAlias.objects.get(name="Old Isekai").tag_id, winner_pk
-            )
-            self.assertEqual(NewAlias.objects.get(name="Old Isekai").normalized, "old isekai")
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
@@ -154,19 +155,29 @@ class ReadingPositionMigrationTests(TransactionTestCase):
         Chapter = old_apps.get_model("lncrawler_api", "Chapter")
         ReadingHistory = old_apps.get_model("lncrawler_api", "ReadingHistory")
 
-        user = get_user_model().objects.create_user(username="mig-position", password="pw")
+        user = get_user_model().objects.create_user(
+            username="mig-position", password="pw"
+        )
         novel = Novel.objects.create(title="P", slug="p-mig")
         source = NovelFromSource.objects.create(
             novel=novel,
-            external_source=ExternalSource.objects.create(source_name="mig-position-src"),
+            external_source=ExternalSource.objects.create(
+                source_name="mig-position-src"
+            ),
             title="P",
             source_url="http://m/position",
         )
         chapter = Chapter.objects.create(
-            novel_from_source=source, chapter_id=7, url="http://m/position/7", title="Seven",
+            novel_from_source=source,
+            chapter_id=7,
+            url="http://m/position/7",
+            title="Seven",
         )
         history = ReadingHistory.objects.create(
-            user_id=user.pk, novel=novel, source=source, last_read_chapter=chapter,
+            user_id=user.pk,
+            novel=novel,
+            source=source,
+            last_read_chapter=chapter,
         )
         history_pk = history.pk
 

@@ -90,7 +90,9 @@ def _unique(values) -> List[str]:
 
 
 class Kolnovel(MangaStreamTemplate):
-    version = 2  # v2: support/watermark lines and the chapter heading removed from bodies
+    version = (
+        2  # v2: support/watermark lines and the chapter heading removed from bodies
+    )
     has_mtl = False
     has_manga = False
     base_url = ["https://kolnovel.com/"]
@@ -108,9 +110,11 @@ class Kolnovel(MangaStreamTemplate):
     def parse_search_item(self, tag: Tag) -> SearchResult:
         a = tag.select_one("h3 a")
         meta = tag.select_one(".kol-search__meta")
-        info = " · ".join(
-            span.get_text(" ", strip=True) for span in meta.find_all("span")
-        ) if meta else ""
+        info = (
+            " · ".join(span.get_text(" ", strip=True) for span in meta.find_all("span"))
+            if meta
+            else ""
+        )
         return SearchResult(
             title=a.get_text(strip=True),
             url=self.absolute_url(a["href"]),
@@ -189,9 +193,7 @@ class Kolnovel(MangaStreamTemplate):
         # The "النوع" facts (web novel, korean...) are type labels, not genres.
         return _unique(
             _clean(a.get_text(" ", strip=True))
-            for a in soup.select(
-                ".kol-series-editorial__genres a[href*='/genre/']"
-            )
+            for a in soup.select(".kol-series-editorial__genres a[href*='/genre/']")
         )
 
     def parse_summary(self, soup: BeautifulSoup) -> str:
@@ -220,9 +222,7 @@ class Kolnovel(MangaStreamTemplate):
         rows: List[Tag] = []
         seen = set()
         for page in range(1, CHAPTER_PAGE_LIMIT + 1):
-            soup = self.get_soup(
-                f"{base}?chapter_order=oldest&chapter_page={page}"
-            )
+            soup = self.get_soup(f"{base}?chapter_order=oldest&chapter_page={page}")
             new_rows = 0
             for li in soup.select("li.kol-series-chapter"):
                 link = li.select_one("a[href]")

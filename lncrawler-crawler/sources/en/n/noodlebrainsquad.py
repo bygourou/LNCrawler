@@ -181,9 +181,7 @@ class NoodleBrainSquadCrawler(Crawler):
                 Chapter(
                     id=len(self.chapters) + 1,
                     title=(
-                        num.get_text(" ", strip=True)
-                        if isinstance(num, Tag)
-                        else ""
+                        num.get_text(" ", strip=True) if isinstance(num, Tag) else ""
                     )
                     or f"Chapter {len(self.chapters) + 1}",
                     url=self.absolute_url(row["href"]),

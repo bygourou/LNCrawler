@@ -9,6 +9,7 @@ linked from chapter posts, so they are not listed.
 Translator notes are kept, but the sponsor promo they carry (Ko-fi and Patreon
 thanks, early-release-for-a-donation lines) is removed.
 """
+
 import re
 
 from lncrawl.core import body_migrations
@@ -34,7 +35,8 @@ _PROMO_PART_RE = re.compile(
 )
 # The promo stub a cleaned note can start with ("Early chapter release,").
 _STUB_RE = re.compile(
-    r"^(?:(?:early|extra|bonus|advanced)\s+(?:chapter\s+)?release[s]?)\b\s*(?:[,!.;:]\s*)?", re.I
+    r"^(?:(?:early|extra|bonus|advanced)\s+(?:chapter\s+)?release[s]?)\b\s*(?:[,!.;:]\s*)?",
+    re.I,
 )
 # Leading kaomoji left in front of the first sentence a promo removal exposed.
 _DECOR_RE = re.compile(r"^[^A-Za-z\u4e00-\u9fff]*")

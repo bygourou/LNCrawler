@@ -9,6 +9,7 @@
   request); rows after N are skipped and counted in the log.
 - Body: ``article.prose``.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -95,13 +96,19 @@ class KonilaCrawler(Crawler):
 
         author = _meta_row(soup, "Author:")
         if author:
-            self.novel_author = ", ".join(a.get_text(" ", strip=True) for a in author.select("a"))
+            self.novel_author = ", ".join(
+                a.get_text(" ", strip=True) for a in author.select("a")
+            )
         translator = _meta_row(soup, "Translator:")
         if translator:
-            self.translators = [a.get_text(" ", strip=True) for a in translator.select("a")]
+            self.translators = [
+                a.get_text(" ", strip=True) for a in translator.select("a")
+            ]
         alt = _meta_row(soup, "Alt Title:")
         if alt:
-            self.alternative_titles = [alt.get_text(" ", strip=True)[len("Alt Title:"):].strip()]
+            self.alternative_titles = [
+                alt.get_text(" ", strip=True)[len("Alt Title:") :].strip()
+            ]
 
         cover = soup.select_one('img[alt="novel cover"]')
         if cover is not None:
@@ -112,13 +119,17 @@ class KonilaCrawler(Crawler):
         if summary is not None:
             self.novel_synopsis = self.cleaner.extract_contents(summary)
 
-        genres = [a.get_text(" ", strip=True) for a in soup.select('a[href^="/genres/"]')]
+        genres = [
+            a.get_text(" ", strip=True) for a in soup.select('a[href^="/genres/"]')
+        ]
         tags = [a.get_text(" ", strip=True) for a in soup.select('a[href^="/tags/"]')]
         self.novel_tags = list(dict.fromkeys(genres + tags))
 
         status = soup.select_one("div.flex.mb-4 span.ml-1")
         if status:
-            self.status = _STATUS.get(status.get_text(strip=True).lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                status.get_text(strip=True).lower(), NovelStatus.unknown
+            )
 
         self._read_chapters()
 
@@ -128,7 +139,9 @@ class KonilaCrawler(Crawler):
         for a in soup.select("a[data-chapter-number]"):
             h3 = a.select_one("h3")
             title = re.sub(r"^\d+\.\s*", "", h3.get_text(" ", strip=True)) if h3 else ""
-            rows.append((int(a["data-chapter-number"]), self.absolute_url(a["href"]), title))
+            rows.append(
+                (int(a["data-chapter-number"]), self.absolute_url(a["href"]), title)
+            )
         rows.sort()
         if not rows:
             return
@@ -139,7 +152,11 @@ class KonilaCrawler(Crawler):
         cutoff = int(m.group(1)) if m else rows[-1][0]
         kept = [r for r in rows if r[0] <= cutoff]
         if len(kept) < len(rows):
-            logger.info("Skipped %d locked chapter(s) of %s", len(rows) - len(kept), self.novel_url)
+            logger.info(
+                "Skipped %d locked chapter(s) of %s",
+                len(rows) - len(kept),
+                self.novel_url,
+            )
         for i, (_, url, title) in enumerate(kept, 1):
             self.chapters.append(Chapter(id=i, url=url, title=title))
 

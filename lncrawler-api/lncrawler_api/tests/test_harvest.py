@@ -31,7 +31,9 @@ class HarvestServiceTests(TestCase):
         self.assertEqual(self.harvest_service.enqueue_ready(self.config), 2)
 
         queued = set(
-            Job.objects.filter(query__startswith="harvest:").values_list("query", flat=True)
+            Job.objects.filter(query__startswith="harvest:").values_list(
+                "query", flat=True
+            )
         )
         self.assertEqual(queued, {"harvest:srcA", "harvest:srcB"})
         # Only one candidate per source is promoted.
@@ -115,7 +117,9 @@ class HarvestServiceTests(TestCase):
 class HarvestCreateCandidatesTests(TestCase):
     def test_long_url_is_stored_and_overlong_url_and_title_are_handled(self):
         from ..management.commands.harvest_browse import (
-            MAX_TITLE_LEN, MAX_URL_LEN, _create_candidates,
+            MAX_TITLE_LEN,
+            MAX_URL_LEN,
+            _create_candidates,
         )
         from ..models import HarvestCandidate
 
@@ -123,12 +127,16 @@ class HarvestCreateCandidatesTests(TestCase):
         too_long_url = "https://a.example/" + "x" * MAX_URL_LEN
         long_title = "T" * (MAX_TITLE_LEN + 100)
 
-        created = _create_candidates([
-            ("srcA", long_title, long_url),
-            ("srcA", "short", too_long_url),
-        ])
+        created = _create_candidates(
+            [
+                ("srcA", long_title, long_url),
+                ("srcA", "short", too_long_url),
+            ]
+        )
 
         self.assertEqual(created, 1)
-        self.assertFalse(HarvestCandidate.objects.filter(novel_url=too_long_url).exists())
+        self.assertFalse(
+            HarvestCandidate.objects.filter(novel_url=too_long_url).exists()
+        )
         candidate = HarvestCandidate.objects.get(novel_url=long_url)
         self.assertEqual(candidate.title, "T" * MAX_TITLE_LEN)

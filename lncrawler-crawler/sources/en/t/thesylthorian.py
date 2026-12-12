@@ -108,9 +108,7 @@ class ThesylthorianCrawler(Crawler):
     def search_novel(self, query: str) -> List[SearchResult]:
         words = [w.lower() for w in query.split() if w]
         return [
-            r
-            for r in self._series_links()
-            if all(w in r.title.lower() for w in words)
+            r for r in self._series_links() if all(w in r.title.lower() for w in words)
         ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -146,13 +144,17 @@ class ThesylthorianCrawler(Crawler):
                     volumes.setdefault(volume_id, Volume(id=volume_id, title=heading))
                 continue
             href = el.get("href") or ""
-            if "/latest-chapters/" not in href or href.rstrip("/").endswith("latest-chapters"):
+            if "/latest-chapters/" not in href or href.rstrip("/").endswith(
+                "latest-chapters"
+            ):
                 continue
             url = self.absolute_url(href)
             if any(url == u for u, _, _ in chapter_links):
                 continue
             chapter_links.append((url, el.get_text(" ", strip=True), volume_id))
-            volumes.setdefault(volume_id, Volume(id=volume_id, title=f"Volume {volume_id}"))
+            volumes.setdefault(
+                volume_id, Volume(id=volume_id, title=f"Volume {volume_id}")
+            )
 
         if not chapter_links:
             raise LNException(f"No chapters found on '{slug}'")

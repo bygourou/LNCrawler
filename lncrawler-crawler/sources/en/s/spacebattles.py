@@ -53,7 +53,8 @@ class XenForoMixinSB:
         except Exception:
             try:
                 soup = self.get_soup(
-                    "%s/tags/%s/" % (self._forum_base(), quote(query).replace("%20", "-"))
+                    "%s/tags/%s/"
+                    % (self._forum_base(), quote(query).replace("%20", "-"))
                 )
             except Exception:
                 # No tag with that name: the site has no other search to fall back on.
@@ -122,16 +123,21 @@ class XenForoMixinSB:
             )
             # Nothing before the boundary means no blurb: keep blurb None so the
             # threadmark header fallback runs.
-            if boundary is not None and "".join(
-                sib.get_text() if isinstance(sib, Tag) else str(sib)
-                for sib in boundary.previous_siblings
-            ).strip():
+            if (
+                boundary is not None
+                and "".join(
+                    sib.get_text() if isinstance(sib, Tag) else str(sib)
+                    for sib in boundary.previous_siblings
+                ).strip()
+            ):
                 for node in list(boundary.next_siblings):
                     node.extract()
                 boundary.extract()
                 blurb = body
         if blurb is None:
-            blurb = soup.select_one(".threadmarkListingHeader-extraInfoChild .bbWrapper")
+            blurb = soup.select_one(
+                ".threadmarkListingHeader-extraInfoChild .bbWrapper"
+            )
         if blurb is None:
             return ""
         html = self.cleaner.extract_contents(blurb)[:4000]
@@ -270,7 +276,9 @@ class XenForoMixinSB:
         contents = node.select_one(".message-content .bbWrapper") if node else None
         if contents is not None:
             # [EXPAND] blocks keep their text; drop the "Click to expand/shrink" links.
-            for link in contents.select(".bbCodeBlock-expandLink, .bbCodeBlock-shrinkLink"):
+            for link in contents.select(
+                ".bbCodeBlock-expandLink, .bbCodeBlock-shrinkLink"
+            ):
                 link.decompose()
         if contents is None:
             # Deleted or hidden post: a failed chapter, not the text "None".

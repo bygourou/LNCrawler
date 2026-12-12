@@ -27,6 +27,7 @@ tags. Covers are lazy-loaded (``data-src``); a novel without a real cover shows
 an SVG data URI, which becomes no cover (the page's og:image is the same
 placeholder family, so it is dropped too).
 """
+
 import logging
 import re
 from typing import List
@@ -42,7 +43,9 @@ logger = logging.getLogger(__name__)
 # Rating labels shown as genres; they set is_adult instead of being tags.
 _ADULT_LABEL = re.compile(r"^(r-?1[89]|r-?18\+?|18\+|adult|mature|smut)$", re.I)
 # Type / rating chips that are not real tags.
-_TYPE_LABEL = re.compile(r"^(web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$", re.I)
+_TYPE_LABEL = re.compile(
+    r"^(web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?$", re.I
+)
 _PLACEHOLDER_RE = re.compile(r"^data:|dflazy|placeholder|no-?image|/default", re.I)
 # Image shortcodes left in chapter text: [sc name="add_image" image_url="..."][/sc]
 _SHORTCODE_RE = re.compile(r"\[sc\s+name=.*?\](?:\s*\[/sc\])?", re.S)
@@ -100,7 +103,9 @@ class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
             or (soup is not None and soup.select_one(".manga-title-badges.adult"))
         )
         self.novel_tags = [
-            t for t in raw_tags if not _ADULT_LABEL.match(t) and not _TYPE_LABEL.match(t)
+            t
+            for t in raw_tags
+            if not _ADULT_LABEL.match(t) and not _TYPE_LABEL.match(t)
         ]
 
         if soup is not None:

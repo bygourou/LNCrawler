@@ -5,6 +5,7 @@ Mirrors ``merge_service.fold_tag`` and ``undo_tag_entry`` for authors. The finde
 decides them; ``merge_authors`` refuses a merge that would leave an alias name in use.
 The undo entry of a merge is kept on its ``Candidate``.
 """
+
 import logging
 
 from django.db import transaction
@@ -47,7 +48,9 @@ def merge_authors(source, target, candidate=None):
         # new sources to the source author between the read and the delete.
         locked = lock_pks(Author, [source.pk, target.pk])
         if len(locked) != 2:
-            raise MergeError("An author was merged away concurrently; reload and try again.")
+            raise MergeError(
+                "An author was merged away concurrently; reload and try again."
+            )
 
         source_name = source.name
         source_pk = source.pk
@@ -62,13 +65,16 @@ def merge_authors(source, target, candidate=None):
         AuthorAlias.objects.filter(pk__in=moved_alias_ids).update(author=target)
         target.novels.add(*source_ids)
         # The pair's own candidate is kept by the drop below: a manual merge records it as applied.
-        pair = candidate if candidate is not None else pair_candidate(
-            Candidate.KIND_AUTHOR_MERGE, [source_pk, target.pk]
+        pair = (
+            candidate
+            if candidate is not None
+            else pair_candidate(Candidate.KIND_AUTHOR_MERGE, [source_pk, target.pk])
         )
         source.delete()
         # Open pairs that name the source point at a missing author: they are deleted.
         Candidate.drop_open_naming(
-            [source_pk], kinds=[Candidate.KIND_AUTHOR_MERGE],
+            [source_pk],
+            kinds=[Candidate.KIND_AUTHOR_MERGE],
             exclude_pk=pair.pk if pair is not None else None,
         )
         # Same key as the target: the target already resolves that name, no alias needed.
@@ -90,8 +96,11 @@ def merge_authors(source, target, candidate=None):
         }
         if candidate is None:
             record_manual_merge(
-                Candidate.KIND_AUTHOR_MERGE, [source_pk, target.pk],
-                [source_name, target.name], entry, row=pair,
+                Candidate.KIND_AUTHOR_MERGE,
+                [source_pk, target.pk],
+                [source_name, target.name],
+                entry,
+                row=pair,
             )
 
     logger.info("Merged author '%s' into '%s'", source_name, target.name)
@@ -118,15 +127,25 @@ def undo_author_entry(entry):
         source = Author.objects.create(pk=entry["source_id"], name=entry["source_name"])
         # Aliases first, then drop the alias the merge itself created for the old
         # name (an alias that was moved back to the source keeps its row).
-        AuthorAlias.objects.filter(pk__in=entry["moved_alias_ids"], author=target).update(author=source)
+        AuthorAlias.objects.filter(
+            pk__in=entry["moved_alias_ids"], author=target
+        ).update(author=source)
         if entry["alias_created"]:
-            AuthorAlias.objects.filter(name=entry["source_name"], author=target).delete()
+            AuthorAlias.objects.filter(
+                name=entry["source_name"], author=target
+            ).delete()
 
         restored = list(
-            NovelFromSource.objects.filter(pk__in=entry["source_ids"]).values_list("pk", flat=True)
+            NovelFromSource.objects.filter(pk__in=entry["source_ids"]).values_list(
+                "pk", flat=True
+            )
         )
         source.novels.add(*restored)
         target.novels.remove(*entry["added_source_ids"])
 
-    logger.info("Undid author merge of '%s' into '%s'", entry["source_name"], entry["target_name"])
+    logger.info(
+        "Undid author merge of '%s' into '%s'",
+        entry["source_name"],
+        entry["target_name"],
+    )
     return {"source_id": source.pk, "target_id": target.pk}

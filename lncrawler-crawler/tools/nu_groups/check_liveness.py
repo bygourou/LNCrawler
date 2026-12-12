@@ -37,8 +37,15 @@ PARKED_RE = re.compile(
     re.I,
 )
 PLATFORMS = (
-    "wordpress.com", "blogspot.com", "wattpad.com", "webnovel.com", "ko-fi.com",
-    "patreon.com", "medium.com", "scribblehub.com", "tumblr.com",
+    "wordpress.com",
+    "blogspot.com",
+    "wattpad.com",
+    "webnovel.com",
+    "ko-fi.com",
+    "patreon.com",
+    "medium.com",
+    "scribblehub.com",
+    "tumblr.com",
 )
 EXTRA_COLUMNS = ["http_status", "final_domain", "status", "platform"]
 
@@ -57,7 +64,12 @@ def check_domain(domain: str) -> dict:
         result["status"] = "no domain"
         return result
     try:
-        response = requests.get(f"https://{domain}/", impersonate="chrome", timeout=TIMEOUT, allow_redirects=True)
+        response = requests.get(
+            f"https://{domain}/",
+            impersonate="chrome",
+            timeout=TIMEOUT,
+            allow_redirects=True,
+        )
     except Exception as error:  # DNS, timeout, TLS: all count as dead
         result["status"] = f"dead ({type(error).__name__})"
         return result
@@ -99,8 +111,12 @@ def main() -> None:
         writer.writeheader()
         for row in rows:
             result = results[row["domain"]]
-            row.update(http_status=result["http_status"], final_domain=result["final_domain"],
-                       status=result["status"], platform="yes" if is_platform(row["domain"]) else "")
+            row.update(
+                http_status=result["http_status"],
+                final_domain=result["final_domain"],
+                status=result["status"],
+                platform="yes" if is_platform(row["domain"]) else "",
+            )
             writer.writerow(row)
     print(Counter(result["status"] for result in results.values()))
 

@@ -23,7 +23,9 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-_LOCK_RE = re.compile(r"(^|[-_ ])(lock|locked|padlock|premium|paid|pmpro-(?!has-access))", re.I)
+_LOCK_RE = re.compile(
+    r"(^|[-_ ])(lock|locked|padlock|premium|paid|pmpro-(?!has-access))", re.I
+)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "completed": NovelStatus.completed,
@@ -45,7 +47,9 @@ class BedboundedPotatoCrawler(Crawler):
     # -- catalog ------------------------------------------------------- #
 
     def _series(self) -> List[dict]:
-        data = self.get_json(f"{self.api}series?per_page=100&_fields=id,slug,link,title,class_list")
+        data = self.get_json(
+            f"{self.api}series?per_page=100&_fields=id,slug,link,title,class_list"
+        )
         return data if isinstance(data, list) else []
 
     @staticmethod
@@ -57,7 +61,11 @@ class BedboundedPotatoCrawler(Crawler):
     @staticmethod
     def _result(rec: dict) -> SearchResult:
         classes = rec.get("class_list", [])
-        genres = [c[len("genre-") :].replace("-", " ").title() for c in classes if c.startswith("genre-")]
+        genres = [
+            c[len("genre-") :].replace("-", " ").title()
+            for c in classes
+            if c.startswith("genre-")
+        ]
         return SearchResult(
             title=BedboundedPotatoCrawler._title(rec),
             url=rec["link"],
@@ -66,7 +74,9 @@ class BedboundedPotatoCrawler(Crawler):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.lower()
-        return [self._result(s) for s in self._series() if q in self._title(s).lower()][:50]
+        return [self._result(s) for s in self._series() if q in self._title(s).lower()][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return [self._result(s) for s in self._series()][offset : offset + limit]
@@ -83,7 +93,9 @@ class BedboundedPotatoCrawler(Crawler):
 
         author = soup.select_one(".bn-series-author")
         if author is not None:
-            self.novel_author = re.sub(r"^by\s+", "", author.get_text(" ", strip=True), flags=re.I)
+            self.novel_author = re.sub(
+                r"^by\s+", "", author.get_text(" ", strip=True), flags=re.I
+            )
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover is not None and cover.get("content"):
@@ -92,12 +104,16 @@ class BedboundedPotatoCrawler(Crawler):
         self.novel_synopsis = self._section_text(soup, "Synopsis")
         self.novel_tags = self._section_list(soup, "Genre", ".bn-series-genres")
         self.novel_tags += [
-            t.get_text(" ", strip=True) for t in soup.select(".bn-series-tag") if t.get_text(strip=True)
+            t.get_text(" ", strip=True)
+            for t in soup.select(".bn-series-tag")
+            if t.get_text(strip=True)
         ]
 
         status = soup.select_one(".bn-series-status-card--publication")
         status_text = status.get_text(" ", strip=True).lower() if status else ""
-        self.status = next((v for k, v in _STATUS.items() if k in status_text), NovelStatus.unknown)
+        self.status = next(
+            (v for k, v in _STATUS.items() if k in status_text), NovelStatus.unknown
+        )
 
         self._read_chapters(soup)
         if not self.chapters:
@@ -114,14 +130,20 @@ class BedboundedPotatoCrawler(Crawler):
         box = self._section_label(soup, name)
         if box is None:
             return ""
-        return "\n".join(p.get_text(" ", strip=True) for p in box.select("p") if p.get_text(strip=True))
+        return "\n".join(
+            p.get_text(" ", strip=True)
+            for p in box.select("p")
+            if p.get_text(strip=True)
+        )
 
     def _section_list(self, soup, name: str, selector: str) -> List[str]:
         box = self._section_label(soup, name)
         el = box.select_one(selector) if box is not None else None
         if el is None:
             return []
-        return [x.strip() for x in el.get_text(" / ", strip=True).split("/") if x.strip()]
+        return [
+            x.strip() for x in el.get_text(" / ", strip=True).split("/") if x.strip()
+        ]
 
     def _read_chapters(self, soup) -> None:
         volumes = {}

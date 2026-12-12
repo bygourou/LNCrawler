@@ -94,7 +94,7 @@ class AniPalaceCrawler(Crawler):
                 continue
             label = strong.get_text(strip=True).rstrip(": ").strip()
             full = li.get_text(" ", strip=True)
-            value = full[len(strong.get_text(strip=True)):].lstrip(": ").strip()
+            value = full[len(strong.get_text(strip=True)) :].lstrip(": ").strip()
             if label:
                 info[label] = value
         return info
@@ -178,8 +178,7 @@ class AniPalaceCrawler(Crawler):
             return found
         soup = self.get_soup(f"{NOVEL_HOME}chapters/{group}/")
         found = {
-            int(number): anchor
-            for number, anchor in _ANCHOR_RE.findall(str(soup))
+            int(number): anchor for number, anchor in _ANCHOR_RE.findall(str(soup))
         }
         with self._lock:
             self._anchors[group] = found

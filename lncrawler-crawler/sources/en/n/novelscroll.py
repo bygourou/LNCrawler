@@ -20,17 +20,26 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
 
-_END_RE = re.compile(r"(?:—|&#8212;|&mdash;|--)\s*THE END\s*(?:—|&#8212;|&mdash;|--)", re.I)
+_END_RE = re.compile(
+    r"(?:—|&#8212;|&mdash;|--)\s*THE END\s*(?:—|&#8212;|&mdash;|--)", re.I
+)
 _JUNK_RE = re.compile(
-    r"^\s*(Prev\s*\|\s*TOC\s*\|\s*Next|Prev|TOC|Next)\s*$|Please support this translation by reading", re.I
+    r"^\s*(Prev\s*\|\s*TOC\s*\|\s*Next|Prev|TOC|Next)\s*$|Please support this translation by reading",
+    re.I,
 )
 # Site-wide paragraph the translator repeats in chapters that are not yet out: a 'wait for update' note.
-_WAIT_NOTE_RE = re.compile(r"^Waiting for update\?\s*Maybe try reading my other translated story\?", re.I)
+_WAIT_NOTE_RE = re.compile(
+    r"^Waiting for update\?\s*Maybe try reading my other translated story\?", re.I
+)
 _JUNK_P_RE = re.compile(r"<p>\s*(?:Prev\s*\|\s*TOC\s*\|\s*Next|Prev|TOC|Next)\s*</p>")
 _SITE_NOTE_RE = re.compile(r"^Here.s the extra chapter \(\d+/\d+\)\.?\s*Enjoy!$", re.I)
 # The synopsis block carries extra notes after the blurb: stop at the first one.
 _SYN_STOP_RE = re.compile(r"^(?:Reading Tips|Note:|One-sentence summary|=+$)", re.I)
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 
 
 class NovelScrollCrawler(WPCategoryTemplate):
@@ -49,7 +58,9 @@ class NovelScrollCrawler(WPCategoryTemplate):
     def _categories(self, query: str, pages: int) -> list:
         # The template asks for hide_empty=true already; this keeps a category
         # with no published posts out of search and browse even if the API returns one.
-        return [c for c in super()._categories(query, pages) if int(c.get("count") or 0) > 0]
+        return [
+            c for c in super()._categories(query, pages) if int(c.get("count") or 0) > 0
+        ]
 
     def download_chapter_body(self, chapter) -> str:
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
@@ -63,10 +74,20 @@ class NovelScrollCrawler(WPCategoryTemplate):
         body = self.make_soup(html).body
         for p in body.find_all("p"):
             text = p.get_text(" ", strip=True)
-            if _JUNK_RE.search(text) or _SITE_NOTE_RE.match(text) or _WAIT_NOTE_RE.match(text):
+            if (
+                _JUNK_RE.search(text)
+                or _SITE_NOTE_RE.match(text)
+                or _WAIT_NOTE_RE.match(text)
+            ):
                 p.decompose()
         first = body.find("p")
-        if first and chapter.title and first.get_text(" ", strip=True).lower().startswith(chapter.title.lower()):
+        if (
+            first
+            and chapter.title
+            and first.get_text(" ", strip=True)
+            .lower()
+            .startswith(chapter.title.lower())
+        ):
             first.decompose()
         return _JUNK_P_RE.sub("", self.cleaner.extract_contents(body))
 
@@ -99,7 +120,9 @@ class NovelScrollCrawler(WPCategoryTemplate):
         for row in soup.select(".ns-info .ns-row"):
             label, value = row.select_one("b"), row.select_one("span")
             if label and value and label.get_text(strip=True).lower() == "status":
-                self.status = _STATUS.get(value.get_text(strip=True).lower(), NovelStatus.unknown)
+                self.status = _STATUS.get(
+                    value.get_text(strip=True).lower(), NovelStatus.unknown
+                )
 
         paras = []
         block = soup.select_one(".ns-sum")
@@ -139,7 +162,11 @@ class NovelScrollCrawler(WPCategoryTemplate):
         hit_pos = [i for i, ch in enumerate(self.chapters) if ch.url in index]
         matched = {index[self.chapters[i].url] for i in hit_pos}
         last_pos = hit_pos[-1] if hit_pos else -1
-        tail = [g for g in range(len(groups)) if g not in matched and g > max(matched, default=-1)]
+        tail = [
+            g
+            for g in range(len(groups))
+            if g not in matched and g > max(matched, default=-1)
+        ]
         if tail and last_pos >= 0:
             for i in range(last_pos + 1, len(assigned)):
                 assigned[i] = tail[0]

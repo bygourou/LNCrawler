@@ -85,15 +85,31 @@ class VolumeCoverTests(SimpleTestCase):
 
     def two_volumes(self, url1=VOL1_URL, url2=VOL2_URL):
         return [
-            Volume(id=1, start_chapter=1, final_chapter=2, chapter_count=2, cover_url=url1),
-            Volume(id=2, start_chapter=3, final_chapter=4, chapter_count=2, cover_url=url2),
+            Volume(
+                id=1, start_chapter=1, final_chapter=2, chapter_count=2, cover_url=url1
+            ),
+            Volume(
+                id=2, start_chapter=3, final_chapter=4, chapter_count=2, cover_url=url2
+            ),
         ]
 
     def moved_volumes(self):
         """Volume 1 now starts at chapter 2, so chapter 1 is no longer a volume start."""
         return [
-            Volume(id=1, start_chapter=2, final_chapter=3, chapter_count=2, cover_url=VOL1_URL),
-            Volume(id=2, start_chapter=4, final_chapter=4, chapter_count=1, cover_url=VOL2_URL),
+            Volume(
+                id=1,
+                start_chapter=2,
+                final_chapter=3,
+                chapter_count=2,
+                cover_url=VOL1_URL,
+            ),
+            Volume(
+                id=2,
+                start_chapter=4,
+                final_chapter=4,
+                chapter_count=1,
+                cover_url=VOL2_URL,
+            ),
         ]
 
     def test_cover_goes_right_after_the_title_of_each_volume_start(self):
@@ -103,12 +119,16 @@ class VolumeCoverTests(SimpleTestCase):
         downloader._insert_volume_covers(app)
 
         first = self.read_chapter(1)
-        self.assertEqual(first["body"], h1("Chapter 1") + cover_tag(VOL1_FILE) + "<p>Text 1</p>")
+        self.assertEqual(
+            first["body"], h1("Chapter 1") + cover_tag(VOL1_FILE) + "<p>Text 1</p>"
+        )
         self.assertEqual(first["images"], {VOL1_FILE: VOL1_URL})
         self.assertEqual(first["volume_cover"], VOL1_FILE)
 
         third = self.read_chapter(3)
-        self.assertEqual(third["body"], h1("Chapter 3") + cover_tag(VOL2_FILE) + "<p>Text 3</p>")
+        self.assertEqual(
+            third["body"], h1("Chapter 3") + cover_tag(VOL2_FILE) + "<p>Text 3</p>"
+        )
         self.assertEqual(third["images"], {VOL2_FILE: VOL2_URL})
         self.assertEqual(third["volume_cover"], VOL2_FILE)
 
@@ -119,7 +139,9 @@ class VolumeCoverTests(SimpleTestCase):
 
         for number in (2, 4):
             other = self.read_chapter(number)
-            self.assertEqual(other["body"], h1(f"Chapter {number}") + f"<p>Text {number}</p>")
+            self.assertEqual(
+                other["body"], h1(f"Chapter {number}") + f"<p>Text {number}</p>"
+            )
             self.assertNotIn("volume_cover", other)
             self.assertEqual(other["images"], {})
             self.assertIsNone(chapters[number - 1].get("volume_cover"))
@@ -176,7 +198,9 @@ class VolumeCoverTests(SimpleTestCase):
             downloader._insert_volume_covers(self.make_app(chapters, volumes))
 
         write.assert_not_called()
-        self.assertEqual(self.read_chapter(1)["body"], h1("Chapter 1") + "<p>Text 1</p>")
+        self.assertEqual(
+            self.read_chapter(1)["body"], h1("Chapter 1") + "<p>Text 1</p>"
+        )
 
     def test_same_url_on_all_volumes_gets_no_cover(self):
         chapters = self.make_chapters()
@@ -190,7 +214,10 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertIsNone(chapters[2].get("volume_cover"))
 
     def test_cover_already_inline_is_not_repeated(self):
-        body = h1("Chapter 3") + f'<p><img src="images/{VOL2_FILE}" alt="{VOL2_FILE}"/></p>'
+        body = (
+            h1("Chapter 3")
+            + f'<p><img src="images/{VOL2_FILE}" alt="{VOL2_FILE}"/></p>'
+        )
         chapters = self.make_chapters()
         self.write_chapter(chapters[2], body, images={VOL2_FILE: VOL2_URL})
         app = self.make_app(chapters, self.two_volumes())
@@ -224,7 +251,9 @@ class VolumeCoverTests(SimpleTestCase):
         self.assertIsNone(restored.volume_cover)
 
         second = self.read_chapter(2)
-        self.assertEqual(second["body"], h1("Chapter 2") + cover_tag(VOL1_FILE) + "<p>Text 2</p>")
+        self.assertEqual(
+            second["body"], h1("Chapter 2") + cover_tag(VOL1_FILE) + "<p>Text 2</p>"
+        )
         self.assertEqual(second["volume_cover"], VOL1_FILE)
 
     def test_moved_cover_kept_on_old_chapter_when_inline_there(self):
@@ -238,7 +267,9 @@ class VolumeCoverTests(SimpleTestCase):
         )
         restored = self.restore(1)
 
-        downloader._insert_volume_covers(self.make_app([restored, *chapters[1:]], self.moved_volumes()))
+        downloader._insert_volume_covers(
+            self.make_app([restored, *chapters[1:]], self.moved_volumes())
+        )
 
         first = self.read_chapter(1)
         self.assertEqual(first["body"], h1("Chapter 1") + inline)
@@ -254,7 +285,10 @@ class VolumeCoverTests(SimpleTestCase):
             volume_cover=VOL2_FILE,
         )
         restored = self.restore(3)
-        app = self.make_app([chapters[0], chapters[1], restored, chapters[3]], self.two_volumes(url1=None, url2=None))
+        app = self.make_app(
+            [chapters[0], chapters[1], restored, chapters[3]],
+            self.two_volumes(url1=None, url2=None),
+        )
 
         with patch.object(downloader, "_write_chapter_json") as write:
             downloader._insert_volume_covers(app)
@@ -266,10 +300,14 @@ class VolumeCoverTests(SimpleTestCase):
     def test_failed_chapter_is_skipped(self):
         chapters = self.make_chapters()
         chapters[0].success = False
-        self.write_chapter(chapters[0], "<p><i>Failed to download chapter body</i></p>", success=False)
+        self.write_chapter(
+            chapters[0], "<p><i>Failed to download chapter body</i></p>", success=False
+        )
 
         with patch.object(downloader, "_write_chapter_json") as write:
-            downloader._insert_volume_covers(self.make_app(chapters, self.two_volumes()))
+            downloader._insert_volume_covers(
+                self.make_app(chapters, self.two_volumes())
+            )
 
         write.assert_called_once()
         self.assertEqual(write.call_args.args[1].name, "00003.json")
@@ -291,7 +329,7 @@ class VolumeCoverTests(SimpleTestCase):
         downloader._insert_volume_covers(app)
 
         again = self.read_chapter(1)
-        self.assertEqual(again["body"], h1("Chapter 1") + cover_tag(VOL1_FILE) + "<p>Text 1</p>")
+        self.assertEqual(
+            again["body"], h1("Chapter 1") + cover_tag(VOL1_FILE) + "<p>Text 1</p>"
+        )
         self.assertEqual(again["volume_cover"], VOL1_FILE)
-
-

@@ -14,6 +14,7 @@ separated text inside div#content.
   from the browse pages and cached on disk (``cached_catalog``); it only covers
   the novels those pages list.
 """
+
 import logging
 import random
 import re
@@ -31,9 +32,11 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 # Genre pages 8 and 10 are empty on the site right now; empty pages are fine.
-_CATALOG_PAGES = ["/"] + [f"/class/{n}_1.html" for n in (1, 2, 3, 4, 5, 6, 7, 8, 10)] + [
-    "/full.html"
-]
+_CATALOG_PAGES = (
+    ["/"]
+    + [f"/class/{n}_1.html" for n in (1, 2, 3, 4, 5, 6, 7, 8, 10)]
+    + ["/full.html"]
+)
 _NOVEL_HREF = re.compile(r"^(https?://[^/]+)?/ddk\d+/?$")
 _BOILERPLATE = re.compile(r"各位书友要是觉得.*$", re.S)
 # site banner and link lines at the end of bodies, and an inline "雅文吧" mark in some
@@ -42,7 +45,11 @@ _INLINE_WATERMARK = re.compile(r"﹏﹎＞[\s>]*﹎雅文吧")
 
 
 class DingdiannCrawler(Crawler):
-    base_url = ["https://www.diandingnnn.cc/", "https://dingdlann.cc/", "https://dingdiann.com/"]
+    base_url = [
+        "https://www.diandingnnn.cc/",
+        "https://dingdlann.cc/",
+        "https://dingdiann.com/",
+    ]
     language = "zh"
     has_mtl = False
     version = 2
@@ -61,7 +68,9 @@ class DingdiannCrawler(Crawler):
                 time.sleep(random.uniform(1.0, 2.5))
             resp = self.get_response(self.absolute_url(path))
             if resp.status_code != 200 or "Just a moment" in resp.text[:2048]:
-                raise LNException(f"Catalog page {path} returned HTTP {resp.status_code}")
+                raise LNException(
+                    f"Catalog page {path} returned HTTP {resp.status_code}"
+                )
             soup = self.make_soup(resp, "gbk")
             for a in soup.select("a[href]"):
                 if not _NOVEL_HREF.match(str(a["href"])):
@@ -75,7 +84,9 @@ class DingdiannCrawler(Crawler):
                 novels[url] = {
                     "title": title,
                     "url": url,
-                    "info": cat.get_text(strip=True).strip("[]") if isinstance(cat, Tag) else "",
+                    "info": cat.get_text(strip=True).strip("[]")
+                    if isinstance(cat, Tag)
+                    else "",
                 }
         if not novels:
             raise LNException("Catalog is empty")
@@ -103,7 +114,9 @@ class DingdiannCrawler(Crawler):
         for rec in self._catalog():
             if all(t in rec["title"].lower() for t in terms):
                 results.append(
-                    SearchResult(title=rec["title"], url=rec["url"], info=rec["info"] or None)
+                    SearchResult(
+                        title=rec["title"], url=rec["url"], info=rec["info"] or None
+                    )
                 )
             if len(results) >= 20:
                 break
@@ -125,7 +138,9 @@ class DingdiannCrawler(Crawler):
         self.novel_title = h1.get_text(strip=True) if isinstance(h1, Tag) else ""
         if not self.novel_title:
             meta = soup.select_one("meta[property='og:novel:book_name']")
-            self.novel_title = str(meta["content"]).strip() if isinstance(meta, Tag) else ""
+            self.novel_title = (
+                str(meta["content"]).strip() if isinstance(meta, Tag) else ""
+            )
         logger.info("Novel title: %s", self.novel_title)
 
         author = soup.select_one("meta[property='og:novel:author']")
@@ -141,7 +156,11 @@ class DingdiannCrawler(Crawler):
             self.novel_tags = [str(category["content"]).strip()]
 
         state_meta = soup.select_one("meta[property='og:novel:status']")
-        state = str(state_meta["content"]) if isinstance(state_meta, Tag) and state_meta.get("content") else ""
+        state = (
+            str(state_meta["content"])
+            if isinstance(state_meta, Tag) and state_meta.get("content")
+            else ""
+        )
         if "完" in state:
             self.status = NovelStatus.completed
         elif "连载" in state:
@@ -207,9 +226,14 @@ class DingdiannCrawler(Crawler):
             junk.decompose()
         for br in body.find_all("br"):
             br.replace_with("\n")
-        lines = [line.strip().replace("　", "").strip() for line in body.get_text().split("\n")]
+        lines = [
+            line.strip().replace("　", "").strip()
+            for line in body.get_text().split("\n")
+        ]
         lines = [_INLINE_WATERMARK.sub("", line).strip() for line in lines]
-        paragraphs = [line for line in lines if line and not _LINE_WATERMARK.match(line)]
+        paragraphs = [
+            line for line in lines if line and not _LINE_WATERMARK.match(line)
+        ]
         return "".join(f"<p>{p}</p>" for p in paragraphs)
 
     def _migrate_v2(self, body, chapter):

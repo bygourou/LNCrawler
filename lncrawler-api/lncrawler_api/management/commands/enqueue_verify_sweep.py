@@ -54,10 +54,10 @@ def enabled_sources(registry=None):
     if registry is None:
         registry = load_registry()
     sources, seen = [], set()
-    for row in ExternalSource.objects.order_by('pk').iterator():
-        if row.status in ('disabled', 'dead'):
+    for row in ExternalSource.objects.order_by("pk").iterator():
+        if row.status in ("disabled", "dead"):
             continue
-        identifier = (row.key or row.source_name or '').strip()
+        identifier = (row.key or row.source_name or "").strip()
         if not identifier:
             continue
         entry = None
@@ -70,13 +70,13 @@ def enabled_sources(registry=None):
         if not normalized or normalized in seen:
             continue
         seen.add(normalized)
-        sources.append({'source_key': source_key, 'source': row})
+        sources.append({"source_key": source_key, "source": row})
     return sources
 
 
 def _identifier_variants(entry):
-    names = {entry['source_key']}
-    row = entry.get('source')
+    names = {entry["source_key"]}
+    row = entry.get("source")
     if row is not None:
         names.update(name for name in (row.key, row.source_name) if name)
     variants = set()
@@ -85,10 +85,10 @@ def _identifier_variants(entry):
         if not bare:
             continue
         variants.add(bare)
-        if bare.startswith('www.'):
+        if bare.startswith("www."):
             variants.add(bare[4:])
         else:
-            variants.add(f'www.{bare}')
+            variants.add(f"www.{bare}")
     return variants
 
 
@@ -100,30 +100,29 @@ def novel_url_for(entry):
         match |= Q(external_source__source_name__iexact=variant)
     novel = (
         NovelFromSource.objects.filter(match)
-        .exclude(source_url='')
-        .order_by('pk')
+        .exclude(source_url="")
+        .order_by("pk")
         .first()
     )
-    return (novel.source_url or '').strip() or None if novel else None
+    return (novel.source_url or "").strip() or None if novel else None
 
 
 def _payload_source_key(query):
     try:
-        data = json.loads(query or '')
+        data = json.loads(query or "")
     except ValueError:
         return None
     if isinstance(data, dict):
-        return data.get('source_key')
+        return data.get("source_key")
     return None
 
 
 def active_verify_source_keys():
     """Normalized source keys that already have a queued or running verify job."""
     keys = set()
-    rows = (
-        Job.objects.filter(job_type=Job.JOB_TYPE_VERIFY, status__in=ACTIVE_STATUSES)
-        .values_list('query', flat=True)
-    )
+    rows = Job.objects.filter(
+        job_type=Job.JOB_TYPE_VERIFY, status__in=ACTIVE_STATUSES
+    ).values_list("query", flat=True)
     for query in rows:
         source_key = _payload_source_key(query)
         if source_key:
@@ -137,63 +136,76 @@ def filter_subset(sources, requested):
     """Keep only the entries `--source` names (key or row name, normalized)."""
     if not requested:
         return sources
-    wanted = {normalize_source_name(name) for name in requested if normalize_source_name(name)}
+    wanted = {
+        normalize_source_name(name) for name in requested if normalize_source_name(name)
+    }
 
     def matches(entry):
-        names = [entry['source_key']]
-        row = entry.get('source')
+        names = [entry["source_key"]]
+        row = entry.get("source")
         if row is not None:
             names += [row.key, row.source_name]
-        return any(normalize_source_name(name or '') in wanted for name in names)
+        return any(normalize_source_name(name or "") in wanted for name in names)
 
     return [entry for entry in sources if matches(entry)]
 
 
 def build_payload(entry, sweep_date, url):
     """The job's JSON payload dict and the string stored in `query`."""
-    payload = {'source_key': entry['source_key'], 'sweep_date': sweep_date}
+    payload = {"source_key": entry["source_key"], "sweep_date": sweep_date}
     if url:
-        payload['url'] = url
+        payload["url"] = url
     else:
-        payload['name'] = entry['source_key']
-    stored = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+        payload["name"] = entry["source_key"]
+    stored = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if len(stored) > QUERY_MAX_LENGTH and url:
         # The URL rides in `target_url`; the stored payload keeps the fallback
         # name, which the dispatch lets the URL win over.
         stored_payload = dict(payload)
-        del stored_payload['url']
-        stored_payload['name'] = entry['source_key']
-        stored = json.dumps(stored_payload, ensure_ascii=False, separators=(',', ':'))
+        del stored_payload["url"]
+        stored_payload["name"] = entry["source_key"]
+        stored = json.dumps(stored_payload, ensure_ascii=False, separators=(",", ":"))
     return payload, stored
 
 
 class Command(BaseCommand):
-    help = 'Enqueue one verify job per enabled source (the adapter sweep).'
+    help = "Enqueue one verify job per enabled source (the adapter sweep)."
     requires_system_checks = []
 
     def add_arguments(self, parser):
-        parser.add_argument('--date', default=None, help='sweep date YYYY-MM-DD (default: today)')
-        parser.add_argument('--source', action='append', default=[],
-                            help='only this source key (repeatable)')
-        parser.add_argument('--dry-run', action='store_true',
-                            help='print the would-enqueue list, create nothing')
+        parser.add_argument(
+            "--date", default=None, help="sweep date YYYY-MM-DD (default: today)"
+        )
+        parser.add_argument(
+            "--source",
+            action="append",
+            default=[],
+            help="only this source key (repeatable)",
+        )
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="print the would-enqueue list, create nothing",
+        )
 
     def handle(self, *args, **options):
-        if options['date']:
+        if options["date"]:
             try:
-                day = datetime.strptime(options['date'], '%Y-%m-%d').date()
+                day = datetime.strptime(options["date"], "%Y-%m-%d").date()
             except ValueError:
-                raise CommandError(f"--date must be YYYY-MM-DD, not {options['date']!r}")
+                raise CommandError(
+                    f"--date must be YYYY-MM-DD, not {options['date']!r}"
+                )
         else:
             day = timezone.localdate()
         sweep_date = day.isoformat()
 
-        sources = filter_subset(enabled_sources(), options['source'])
+        sources = filter_subset(enabled_sources(), options["source"])
         active = active_verify_source_keys()
         enqueued = skipped_active = no_target = 0
 
         for entry in sources:
-            source_key = entry['source_key']
+            source_key = entry["source_key"]
             if normalize_source_name(source_key) in active:
                 skipped_active += 1
                 continue
@@ -203,9 +215,11 @@ class Command(BaseCommand):
                 continue
             payload, stored = build_payload(entry, sweep_date, url)
             host = job_host(url) if url else (normalize_source_name(source_key) or None)
-            if options['dry_run']:
-                target = payload.get('url') or payload.get('name')
-                self.stdout.write(f'would enqueue {source_key} host={host} target={target}')
+            if options["dry_run"]:
+                target = payload.get("url") or payload.get("name")
+                self.stdout.write(
+                    f"would enqueue {source_key} host={host} target={target}"
+                )
             else:
                 Job.objects.create(
                     status=Job.STATUS_CREATED,
@@ -221,9 +235,9 @@ class Command(BaseCommand):
                 active.add(normalize_source_name(source_key))
             enqueued += 1
 
-        label = 'would-enqueue' if options['dry_run'] else 'enqueued'
+        label = "would-enqueue" if options["dry_run"] else "enqueued"
         self.stdout.write(
-            f'enqueue_verify_sweep: {label}={enqueued} '
-            f'skipped-active={skipped_active} no-target={no_target} date={sweep_date}'
-            + (' (dry-run)' if options['dry_run'] else '')
+            f"enqueue_verify_sweep: {label}={enqueued} "
+            f"skipped-active={skipped_active} no-target={no_target} date={sweep_date}"
+            + (" (dry-run)" if options["dry_run"] else "")
         )

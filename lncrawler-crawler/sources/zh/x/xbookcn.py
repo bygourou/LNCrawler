@@ -59,7 +59,7 @@ class XbookcnCrawler(Crawler):
             path = urlparse(a["href"]).path
             if not path.startswith(LABEL_PATH):
                 continue
-            name = unquote(path[len(LABEL_PATH):]).strip().strip("/")
+            name = unquote(path[len(LABEL_PATH) :]).strip().strip("/")
             if name and name not in seen:
                 seen.add(name)
                 names.append(name)
@@ -130,9 +130,7 @@ class XbookcnCrawler(Crawler):
 
         # Posts matching the query; map each post title to its longest label.
         try:
-            soup = self.get_soup(
-                f"{self.home_url.rstrip('/')}/search?q={quote(query)}"
-            )
+            soup = self.get_soup(f"{self.home_url.rstrip('/')}/search?q={quote(query)}")
         except Exception as e:
             logger.warning("Search failed: %s", e)
             return results
@@ -150,7 +148,7 @@ class XbookcnCrawler(Crawler):
         return [SearchResult(title=n, url=self._label_url(n)) for n in names]
 
     def read_novel_info(self) -> None:
-        name = unquote(urlparse(self.novel_url).path[len(LABEL_PATH):]).strip("/")
+        name = unquote(urlparse(self.novel_url).path[len(LABEL_PATH) :]).strip("/")
         if not name:
             raise ValueError(f"Not a novel label URL: {self.novel_url}")
         self.novel_title = name
@@ -181,7 +179,7 @@ class XbookcnCrawler(Crawler):
                     m = re.match(r"<p>作者[：:]\s*([^<]+?)\s*</p>", synopsis)
                     if m:
                         self.novel_author = m.group(1)
-                        synopsis = synopsis[m.end():]
+                        synopsis = synopsis[m.end() :]
                     self.novel_synopsis = synopsis
             except Exception as e:
                 logger.warning("Synopsis failed: %s", e)

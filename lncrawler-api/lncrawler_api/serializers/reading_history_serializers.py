@@ -16,6 +16,7 @@ class ReadingHistorySerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     a library item shows (source name and slug, unread count, latest chapter, and what Continue opens);
     ``detail`` adds the novel and source slugs.
     """
+
     current_chapter = ChapterSerializer(read_only=True)
     resume = serializers.SerializerMethodField()
     unread_chapters = serializers.SerializerMethodField()
@@ -24,22 +25,35 @@ class ReadingHistorySerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     source_name = serializers.SerializerMethodField()
     source_latest_chapter = serializers.SerializerMethodField()
 
-    default_profile = 'card'
+    default_profile = "card"
     field_profiles = {
-        'card': ['id', 'current_chapter', 'position', 'last_read_at'],
-        'library': [
-            'source_slug', 'source_name', 'current_chapter', 'position', 'unread_chapters',
-            'source_latest_chapter', 'resume',
+        "card": ["id", "current_chapter", "position", "last_read_at"],
+        "library": [
+            "source_slug",
+            "source_name",
+            "current_chapter",
+            "position",
+            "unread_chapters",
+            "source_latest_chapter",
+            "resume",
         ],
-        'detail': [
-            'id', 'novel_slug', 'source_slug', 'source_name', 'current_chapter', 'position', 'last_read_at',
-            'resume', 'unread_chapters', 'source_latest_chapter',
+        "detail": [
+            "id",
+            "novel_slug",
+            "source_slug",
+            "source_name",
+            "current_chapter",
+            "position",
+            "last_read_at",
+            "resume",
+            "unread_chapters",
+            "source_latest_chapter",
         ],
     }
 
     class Meta:
         model = ReadingHistory
-        read_only_fields = ['id', 'last_read_at', 'resume', 'source_latest_chapter']
+        read_only_fields = ["id", "last_read_at", "resume", "source_latest_chapter"]
 
     def to_representation(self, instance):
         # The chapter cards label their title in the source's language: hand them the source the history row
@@ -66,16 +80,20 @@ class ReadingHistorySerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         """The content chapter after the current one, or None."""
         # Prefetched histories carry the next chapter's card columns (see annotate_reading_history);
         # an unsaved Chapter built from them serializes exactly like a fetched one.
-        if 'annotated_next_chapter' in obj.__dict__:
+        if "annotated_next_chapter" in obj.__dict__:
             annotated = obj.annotated_next_chapter
             if annotated is None:
                 return None
             return Chapter(**annotated, novel_from_source=obj.source)
-        return Chapter.objects.filter(
-            novel_from_source=obj.source,
-            chapter_id__gt=obj.current_chapter.chapter_id,
-            has_content=True
-        ).order_by('chapter_id').first()
+        return (
+            Chapter.objects.filter(
+                novel_from_source=obj.source,
+                chapter_id__gt=obj.current_chapter.chapter_id,
+                has_content=True,
+            )
+            .order_by("chapter_id")
+            .first()
+        )
 
     def get_resume(self, obj):
         """What Continue opens: the current chapter from ``position`` while the user is still in it, else the
@@ -83,11 +101,14 @@ class ReadingHistorySerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         if obj.current_chapter_id is None:
             return None
         if obj.position < FINISHED_POSITION:
-            return {'chapter': self._card(obj, obj.current_chapter), 'progress': obj.position}
+            return {
+                "chapter": self._card(obj, obj.current_chapter),
+                "progress": obj.position,
+            }
         next_chapter = self._next_chapter(obj)
         if next_chapter is None:
             return None
-        return {'chapter': self._card(obj, next_chapter), 'progress': 0}
+        return {"chapter": self._card(obj, next_chapter), "progress": 0}
 
     def get_unread_chapters(self, obj):
         """How many available (has_content) chapters follow the current one.
@@ -100,7 +121,7 @@ class ReadingHistorySerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         """
         if not obj.current_chapter_id:
             return None
-        if 'annotated_unread_chapters' in obj.__dict__:
+        if "annotated_unread_chapters" in obj.__dict__:
             return obj.annotated_unread_chapters or 0
         return Chapter.objects.filter(
             novel_from_source=obj.source_id,

@@ -106,7 +106,9 @@ class Candidate(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=["kind", "status", "not_before"], name="candidate_queue_idx"),
+            models.Index(
+                fields=["kind", "status", "not_before"], name="candidate_queue_idx"
+            ),
         ]
 
     @classmethod
@@ -125,7 +127,9 @@ class Candidate(models.Model):
             match |= models.Q(target_ids__contains=[str(pk)])
             if isinstance(pk, int):
                 match |= models.Q(target_ids__contains=[pk])
-        rows = cls.objects.filter(kind__in=kinds, status__in=cls.OPEN_STATUSES).filter(match)
+        rows = cls.objects.filter(kind__in=kinds, status__in=cls.OPEN_STATUSES).filter(
+            match
+        )
         if exclude_pk is not None:
             rows = rows.exclude(pk=exclude_pk)
         return rows.delete()[0]

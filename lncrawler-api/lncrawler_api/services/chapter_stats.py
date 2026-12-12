@@ -7,23 +7,26 @@ Each writer that changes the chapters of a surviving source calls
 ``refresh_chapter_stats`` for that source; the hourly scheduler task refreshes
 every source as a safety net for a write path that does not.
 """
+
 import logging
 
 from django.db import DatabaseError, connection, transaction
 
 from ..models import Chapter, NovelFromSource
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 DEFAULT_BATCH_SIZE = 500
 # How long a batch waits for a row another transaction holds. Short, so the
 # scheduler gives up instead of queueing behind a long import.
-LOCK_TIMEOUT = '2s'
+LOCK_TIMEOUT = "2s"
 
 # The stored columns, for ``refresh_from_db`` on an instance refreshed in place.
 STAT_FIELDS = (
-    'chapters_count', 'available_chapters_count',
-    'first_available_chapter', 'latest_available_chapter',
+    "chapters_count",
+    "available_chapters_count",
+    "first_available_chapter",
+    "latest_available_chapter",
 )
 
 
@@ -37,10 +40,10 @@ def refresh_chapter_stats_sql(cursor, source_ids=None):
     """
     source = NovelFromSource._meta.db_table
     chapter = Chapter._meta.db_table
-    where = ''
+    where = ""
     params = []
     if source_ids is not None:
-        where = 'WHERE s2.id = ANY(%s::bigint[])'
+        where = "WHERE s2.id = ANY(%s::bigint[])"
         params.append(list(source_ids))
 
     sql = f"""
@@ -96,7 +99,7 @@ def _batches(source_ids, batch_size):
     if source_ids is not None:
         ids = sorted(set(source_ids))
         for start in range(0, len(ids), batch_size):
-            yield ids[start:start + batch_size]
+            yield ids[start : start + batch_size]
         return
     table = NovelFromSource._meta.db_table
     last = 0
@@ -149,7 +152,9 @@ def refresh_chapter_stats(source_ids=None, *, batch_size=None, skip_locked=False
             failed += 1
             logger.warning(
                 "Chapter stats not refreshed for sources %s to %s: %s",
-                first_id, last_id, error,
+                first_id,
+                last_id,
+                error,
             )
     if failed:
         logger.warning("Chapter stats refresh skipped %d batch(es)", failed)

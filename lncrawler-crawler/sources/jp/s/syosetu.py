@@ -62,11 +62,11 @@ class SyosetuCrawler(Crawler):
 
     def read_novel_info(self):
         self.novel_edition = "Web Novel"
-        self.init_parser('lxml')
+        self.init_parser("lxml")
         soup = self.get_soup(self.novel_url)
 
         self.novel_title = soup.select_one(".p-novel__title").text.strip()
-        logger.debug('Novel title: %s', self.novel_title)
+        logger.debug("Novel title: %s", self.novel_title)
 
         # No novel cover.
 
@@ -74,20 +74,27 @@ class SyosetuCrawler(Crawler):
             ".novel_writername a"
         )
         if author_tag:
-            self.novel_author = author_tag.get_text(strip=True).replace("作者：", "").strip()
+            self.novel_author = (
+                author_tag.get_text(strip=True).replace("作者：", "").strip()
+            )
 
         self._parse_infotop()
 
-        synopsis_tag = soup.select_one(".p-novel__summary") or soup.select_one("#novel_ex")
+        synopsis_tag = soup.select_one(".p-novel__summary") or soup.select_one(
+            "#novel_ex"
+        )
         if synopsis_tag:
             self.novel_synopsis = synopsis_tag.get_text("\n", strip=True)
-        logger.debug('Novel synopsis: %s', self.novel_synopsis)
+        logger.debug("Novel synopsis: %s", self.novel_synopsis)
 
         # Syosetu calls parts "chapters"
         pager_last = soup.select_one(".c-pager__item--last")
-        if pager_last and 'href' in pager_last.attrs:
+        if pager_last and "href" in pager_last.attrs:
             page_num = int(pager_last["href"].split("=")[-1])
-            calls = [(self.get_soup, f'{self.novel_url}?p={x}') for x in range(1, page_num + 1)]
+            calls = [
+                (self.get_soup, f"{self.novel_url}?p={x}")
+                for x in range(1, page_num + 1)
+            ]
             pages = self.resolve_bounded(calls)
         else:
             pages = iter([soup])
@@ -99,41 +106,48 @@ class SyosetuCrawler(Crawler):
             if not eplist:
                 continue
             for tag in eplist:
-
                 if type(tag) is element.NavigableString:
                     continue
 
-                if 'p-eplist__chapter-title' in tag.attrs.get('class', ''):
+                if "p-eplist__chapter-title" in tag.attrs.get("class", ""):
                     # Part/volume (there might be none)
                     volume_id += 1
-                    self.volumes.append({
-                        'id': volume_id,
-                        'title': tag.text.strip(),
-                    })
-                elif tag.select('a')[0]:
+                    self.volumes.append(
+                        {
+                            "id": volume_id,
+                            "title": tag.text.strip(),
+                        }
+                    )
+                elif tag.select("a")[0]:
                     # Chapter
-                    tag = tag.select('a')[0]
+                    tag = tag.select("a")[0]
                     chapter_id += 1
-                    self.chapters.append({
-                        "id": chapter_id,
-                        "volume": volume_id,
-                        "title": tag.text.strip(),
-                        "url": self.absolute_url(tag["href"]),
-                    })
+                    self.chapters.append(
+                        {
+                            "id": chapter_id,
+                            "volume": volume_id,
+                            "title": tag.text.strip(),
+                            "url": self.absolute_url(tag["href"]),
+                        }
+                    )
 
         if not self.chapters:
             if soup.select_one(".p-novel__body"):
                 # Short stories (短編) have no chapter list: the body is on the novel page.
                 if not self.volumes:
                     self.volumes.append({"id": 1, "title": "Volume 1"})
-                self.chapters.append({
-                    "id": 1,
-                    "volume": self.volumes[0]["id"],
-                    "title": self.novel_title,
-                    "url": self.novel_url,
-                })
+                self.chapters.append(
+                    {
+                        "id": 1,
+                        "volume": self.volumes[0]["id"],
+                        "title": self.novel_title,
+                        "url": self.novel_url,
+                    }
+                )
             else:
-                logger.warning("No chapters found and no short-story body on %s", self.novel_url)
+                logger.warning(
+                    "No chapters found and no short-story body on %s", self.novel_url
+                )
 
         # Novels without 部分 (parts) have no volume markers; keep them in a
         # single volume instead of leaving every chapter at volume 0.
@@ -152,9 +166,7 @@ class SyosetuCrawler(Crawler):
         match = re.search(r"/(n[a-z0-9]+)/?$", self.novel_url.rstrip("/"))
         if not match:
             return
-        info_url = self.absolute_url(
-            f"/novelview/infotop/ncode/{match.group(1)}/"
-        )
+        info_url = self.absolute_url(f"/novelview/infotop/ncode/{match.group(1)}/")
         info = self.get_soup(info_url)
         status_tag = info.select_one(".p-infotop-type__type")
         if status_tag:

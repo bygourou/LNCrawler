@@ -69,7 +69,10 @@ class StreamingTestCase(SimpleTestCase):
         out = Path(tempfile.mkdtemp(prefix="lncrawl-stream-expected-"))
         self.addCleanup(shutil.rmtree, out, True)
         subprocess.run(
-            ["7z", "x", "-bso0", f"-o{out}", "json.7z"], cwd=self.dir, check=True, capture_output=True
+            ["7z", "x", "-bso0", f"-o{out}", "json.7z"],
+            cwd=self.dir,
+            check=True,
+            capture_output=True,
         )
         return {
             path.name: path.read_bytes()
@@ -95,10 +98,7 @@ class StreamedReadTests(StreamingTestCase):
     def test_streamed_bodies_match_an_extraction(self):
         self.skip_without_7z()
         self.archive({1: "one", 2: "two", 3: "three"})
-        expected = {
-            name: json.loads(data)
-            for name, data in self.extracted().items()
-        }
+        expected = {name: json.loads(data) for name, data in self.extracted().items()}
 
         result = self.read_numbers([1, 2, 3])
 
@@ -119,15 +119,20 @@ class StreamedReadTests(StreamingTestCase):
         bodies = {2: "two-two", 1: "one-one", 3: "three-three"}
         self.archive(bodies)
         members = chapter_utils._list_archive_members(self.dir / "json.7z")
-        sizes = [(name, size) for name, size, is_folder in members if not is_folder and size]
+        sizes = [
+            (name, size) for name, size, is_folder in members if not is_folder and size
+        ]
         stream = subprocess.run(
-            ["7z", "x", "-so", "-bd", "json.7z"], cwd=self.dir, check=True, capture_output=True
+            ["7z", "x", "-so", "-bd", "json.7z"],
+            cwd=self.dir,
+            check=True,
+            capture_output=True,
         ).stdout
 
         self.assertEqual(len(stream), sum(size for _name, size in sizes))
         offset = 0
         for name, size in sizes:
-            piece = stream[offset:offset + size]
+            piece = stream[offset : offset + size]
             offset += size
             number = int(Path(name).stem)
             self.assertEqual(
@@ -153,7 +158,9 @@ class StreamedReadTests(StreamingTestCase):
         with patch("subprocess.Popen", wraps=subprocess.Popen) as popen:
             result = dict(iter_source_chapters(str(self.dir)))
 
-        self.assertEqual(set(result), {"json/00001.json", "json/00002.json", "json/00005.json"})
+        self.assertEqual(
+            set(result), {"json/00001.json", "json/00002.json", "json/00005.json"}
+        )
         streams = [call for call in popen.call_args_list if "-so" in call.args[0]]
         self.assertEqual(len(streams), 1)
 
@@ -162,7 +169,9 @@ class StreamedReadTests(StreamingTestCase):
         self.archive({1: "from-archive"})
         self.write_loose({1: "from-disk"})
         with patch.object(
-            chapter_utils, "_list_archive_members", side_effect=AssertionError("listed the archive")
+            chapter_utils,
+            "_list_archive_members",
+            side_effect=AssertionError("listed the archive"),
         ):
             result = self.read_numbers([1])
 
@@ -260,7 +269,7 @@ class CorruptArchiveTests(StreamingTestCase):
         archive = self.archive({1: "body-one", 2: "body-two"}, store=True)
         data = archive.read_bytes()
         offset = data.index(b"body-two")
-        archive.write_bytes(data[:offset] + b"X" + data[offset + 1:])
+        archive.write_bytes(data[:offset] + b"X" + data[offset + 1 :])
         self.write_loose({3: "loose"})
 
         with self.assertRaises(ArchiveStreamError):
@@ -273,7 +282,8 @@ class CorruptArchiveTests(StreamingTestCase):
         (self.dir / "json.7z").write_bytes(b"placeholder")
         real_popen = subprocess.Popen
         child = [
-            sys.executable, "-c",
+            sys.executable,
+            "-c",
             "import sys, time\n"
             "sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))\n"
             "sys.stdout.flush()\n"
@@ -289,9 +299,11 @@ class CorruptArchiveTests(StreamingTestCase):
                 stderr=kwargs["stderr"],
             )
 
-        with patch.object(chapter_utils, "_list_archive_members", return_value=listing), \
-                patch("subprocess.Popen", side_effect=fake_popen), \
-                patch.object(chapter_utils, "ARCHIVE_READ_TIMEOUT", 0.2):
+        with (
+            patch.object(chapter_utils, "_list_archive_members", return_value=listing),
+            patch("subprocess.Popen", side_effect=fake_popen),
+            patch.object(chapter_utils, "ARCHIVE_READ_TIMEOUT", 0.2),
+        ):
             with self.assertRaises(ArchiveStreamError):
                 self.read_numbers([1])
             with self.assertRaises(ArchiveStreamError):
@@ -300,10 +312,12 @@ class CorruptArchiveTests(StreamingTestCase):
     def test_corrupt_member_discards_every_body_and_strict_raises(self):
         """A CRC failure yields the full byte count of garbage: sizes cannot catch it."""
         self.skip_without_7z()
-        archive = self.archive({1: "body-one", 2: "body-two", 3: "body-three"}, store=True)
+        archive = self.archive(
+            {1: "body-one", 2: "body-two", 3: "body-three"}, store=True
+        )
         data = archive.read_bytes()
         offset = data.index(b"body-two")
-        archive.write_bytes(data[:offset] + b"X" + data[offset + 1:])
+        archive.write_bytes(data[:offset] + b"X" + data[offset + 1 :])
 
         with self.assertRaises(ArchiveStreamError):
             self.read_numbers([1, 2, 3])
@@ -315,9 +329,7 @@ class SingleChapterReadTests(StreamingTestCase):
     def test_cold_chapter_read_writes_nothing_to_disk(self):
         self.skip_without_7z()
         self.archive({1: "one", 2: "two"})
-        self.assertEqual(
-            sorted(p.name for p in self.dir.iterdir()), ["json.7z"]
-        )
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["json.7z"])
 
         chapter = get_chapter(str(self.dir), 2)
 
@@ -350,7 +362,7 @@ class SingleChapterReadTests(StreamingTestCase):
         archive = self.archive({1: "body-one"}, store=True)
         data = archive.read_bytes()
         offset = data.index(b"body-one")
-        archive.write_bytes(data[:offset] + b"X" + data[offset + 1:])
+        archive.write_bytes(data[:offset] + b"X" + data[offset + 1 :])
 
         with self.assertLogs(LOGGER, "WARNING"):
             self.assertIsNone(get_chapter(str(self.dir), 1))

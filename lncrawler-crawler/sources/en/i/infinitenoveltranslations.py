@@ -34,7 +34,9 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            match = re.match(r"^https?://infinitenoveltranslations\.net/([^/]+)/$", href)
+            match = re.match(
+                r"^https?://infinitenoveltranslations\.net/([^/]+)/$", href
+            )
             if not match or match.group(1) in SKIP_SLUGS:
                 continue
             if href in seen:
@@ -111,9 +113,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
 
         author = soup.find("strong", string="Author")
         if author and author.next_sibling:
-            self.novel_author = (
-                str(author.next_sibling).strip().lstrip(":：").strip()
-            )
+            self.novel_author = str(author.next_sibling).strip().lstrip(":：").strip()
         logger.info("Novel author: %s", self.novel_author)
 
         alt_titles = []
@@ -130,7 +130,9 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         seen = set()
         for a in soup.select("a[href]"):
             href = a["href"].replace("http://", "https://")
-            if not href.startswith(self.novel_url) or href.rstrip("/") == self.novel_url.rstrip("/"):
+            if not href.startswith(self.novel_url) or href.rstrip(
+                "/"
+            ) == self.novel_url.rstrip("/"):
                 continue
             if "/chapter" not in href or href in seen:
                 continue

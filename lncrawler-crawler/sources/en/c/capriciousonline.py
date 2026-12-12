@@ -7,6 +7,7 @@ chapter posts: the table of contents is the chapter list, and the cover block
 gives the title, author, status and blurb. A chapter whose body is a DMCA
 takedown notice is skipped as LockedChapter.
 """
+
 import re
 
 from lncrawl.core.exeptions import LockedChapter
@@ -48,7 +49,11 @@ class CapriciousOnlineCrawler(WPComHTMLTemplate):
             if not self._paged(row["url"], self._chapter_links, first_soup=soup):
                 continue
             head = soup.select_one("div.wp-block-cover strong")
-            title = _STATUS_RE.sub("", head.get_text(" ", strip=True)).strip() if head else ""
+            title = (
+                _STATUS_RE.sub("", head.get_text(" ", strip=True)).strip()
+                if head
+                else ""
+            )
             rows.append({"title": title or row["title"], "url": row["url"]})
         return rows
 
@@ -56,21 +61,29 @@ class CapriciousOnlineCrawler(WPComHTMLTemplate):
         super().read_novel_info()  # chapters, og:title, og:image, description
         soup = self.get_soup(self.novel_url)
         cover = soup.select_one("div.wp-block-cover")
-        lines = [p.get_text(" ", strip=True) for p in cover.select("p")] if cover else []
+        lines = (
+            [p.get_text(" ", strip=True) for p in cover.select("p")] if cover else []
+        )
         lines = [t for t in lines if t]
         status = _STATUS_RE.search(" ".join(lines))
         if status:
             self.status = _STATUS[status.group(1).lower()]
         head = cover.select_one("strong") if cover else None
         if head:
-            self.novel_title = _STATUS_RE.sub("", head.get_text(" ", strip=True)).strip()
-        authors = [m.group(1).strip() for t in lines for m in [_AUTHOR_RE.match(t)] if m]
+            self.novel_title = _STATUS_RE.sub(
+                "", head.get_text(" ", strip=True)
+            ).strip()
+        authors = [
+            m.group(1).strip() for t in lines for m in [_AUTHOR_RE.match(t)] if m
+        ]
         if authors:
             self.novel_author = ", ".join(authors)
         title = _STATUS_RE.sub("", self.novel_title or "").strip()
         blurb = [
-            t for t in lines
-            if _STATUS_RE.sub("", t).strip() not in ("", title) and not _META_RE.match(t)
+            t
+            for t in lines
+            if _STATUS_RE.sub("", t).strip() not in ("", title)
+            and not _META_RE.match(t)
         ]
         if blurb:
             self.novel_synopsis = "\n".join(blurb)

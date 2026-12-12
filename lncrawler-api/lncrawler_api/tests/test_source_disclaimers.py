@@ -4,7 +4,9 @@ import importlib
 
 from django.test import SimpleTestCase
 
-migration = importlib.import_module('lncrawler_api.migrations.0103_strip_source_disclaimers')
+migration = importlib.import_module(
+    "lncrawler_api.migrations.0103_strip_source_disclaimers"
+)
 
 LOTM_TAIL = (
     "<p><strong>Disclaimer</strong> : <i>Neither the picture nor the content belongs to me. They are uploaded here, "
@@ -18,7 +20,9 @@ class StripDisclaimersTests(SimpleTestCase):
     def test_removes_both_disclaimer_paragraphs(self):
         synopsis = f"<p>A boy finds a lantern.</p>{LOTM_TAIL}"
 
-        self.assertEqual(migration.strip_disclaimers(synopsis), "<p>A boy finds a lantern.</p>")
+        self.assertEqual(
+            migration.strip_disclaimers(synopsis), "<p>A boy finds a lantern.</p>"
+        )
 
     def test_synopsis_without_disclaimer_is_unchanged(self):
         synopsis = "<p>A boy finds a lantern.</p><p>No disclaimer here.</p>"

@@ -19,7 +19,13 @@ from ..models import Candidate, ExternalSource, Job, Novel, NovelFromSource
 from ..services import candidate_service, llm_tasks
 from ..services.covers import overview
 from ..services.downloader_service import DownloaderService
-from ..services.folder_guard import BUSY_MESSAGE, FolderBusy, locked, locked_move, register_crawl
+from ..services.folder_guard import (
+    BUSY_MESSAGE,
+    FolderBusy,
+    locked,
+    locked_move,
+    register_crawl,
+)
 from ..services.merge_service import merge_novels
 from ..services.split_service import move_sources, split_novel
 from ..services.novel_operations import FileJournal, FileOperationError, file_journal
@@ -41,7 +47,9 @@ ACTIVE_STATUSES = (
 
 
 def make_job(status=Job.STATUS_DOWNLOADING, novel=None):
-    return Job.objects.create(job_type=Job.JOB_TYPE_DOWNLOAD, status=status, novel=novel)
+    return Job.objects.create(
+        job_type=Job.JOB_TYPE_DOWNLOAD, status=status, novel=novel
+    )
 
 
 class LockedMoveTests(MergeTestCase):
@@ -49,8 +57,13 @@ class LockedMoveTests(MergeTestCase):
         super().setUp()
         self.novel = bare_novel("lotm", "lotm")
         self.make_source(
-            self.novel, ExternalSource.objects.create(source_name="site-a"),
-            "LOTM", "http://a/lotm", "lotm", "site-a", 1,
+            self.novel,
+            ExternalSource.objects.create(source_name="site-a"),
+            "LOTM",
+            "http://a/lotm",
+            "lotm",
+            "site-a",
+            1,
         )
 
     def test_active_crawl_blocks_the_move(self):
@@ -107,9 +120,9 @@ class LockedMoveTests(MergeTestCase):
         # job has its novel back to NULL while its zombie still writes: the lease
         # and the target URL identify it in the meantime.
         for target in (
-            "http://a/lotm",         # the source URL as stored
-            "http://a/lotm/",        # trailing slash
-            "https://www.a/lotm",    # the same page behind https and www
+            "http://a/lotm",  # the source URL as stored
+            "http://a/lotm/",  # trailing slash
+            "https://www.a/lotm",  # the same page behind https and www
         ):
             with self.subTest(target=target):
                 job = make_job(Job.STATUS_DOWNLOADING, None)
@@ -118,13 +131,16 @@ class LockedMoveTests(MergeTestCase):
                 )
                 with self.assertRaises(FolderBusy):
                     with locked_move(self.novel):
-                        self.fail("the block must not run while a leased crawl writes into the folder")
+                        self.fail(
+                            "the block must not run while a leased crawl writes into the folder"
+                        )
                 job.delete()
 
     def test_an_expired_lease_does_not_block_the_move(self):
         job = make_job(Job.STATUS_DOWNLOADING, None)
         Job.objects.filter(pk=job.pk).update(
-            target_url="http://a/lotm", lease_until=timezone.now() - timedelta(seconds=1)
+            target_url="http://a/lotm",
+            lease_until=timezone.now() - timedelta(seconds=1),
         )
         with locked_move(self.novel):
             pass
@@ -132,7 +148,8 @@ class LockedMoveTests(MergeTestCase):
     def test_a_leased_crawl_of_another_site_does_not_block_the_move(self):
         job = make_job(Job.STATUS_DOWNLOADING, None)
         Job.objects.filter(pk=job.pk).update(
-            target_url="http://elsewhere/other", lease_until=timezone.now() + timedelta(minutes=2)
+            target_url="http://elsewhere/other",
+            lease_until=timezone.now() + timedelta(minutes=2),
         )
         with locked_move(self.novel):
             pass
@@ -140,8 +157,13 @@ class LockedMoveTests(MergeTestCase):
     def test_merge_is_refused_while_a_crawl_of_the_target_is_active(self):
         target = bare_novel("lom", "lom")
         self.make_source(
-            target, ExternalSource.objects.create(source_name="site-b"),
-            "LOM", "http://b/lom", "lom", "site-b", 1,
+            target,
+            ExternalSource.objects.create(source_name="site-b"),
+            "LOM",
+            "http://b/lom",
+            "lom",
+            "site-b",
+            1,
         )
         make_job(novel=target)
         with self.assertRaises(FolderBusy):
@@ -156,8 +178,11 @@ class LockedMoveTests(MergeTestCase):
         os.makedirs(crawl_dir)
         make_job(novel=self.novel)
         source_dir, folder = NovelFromSource._consolidate_source_directory(
-            source_dir=crawl_dir, output_path=self.tmp, novel=self.novel,
-            existing_source=None, title="LOTM",
+            source_dir=crawl_dir,
+            output_path=self.tmp,
+            novel=self.novel,
+            existing_source=None,
+            title="LOTM",
         )
         self.assertEqual(folder, "site-b")
         self.assertTrue(os.path.isdir(source_dir))
@@ -166,7 +191,11 @@ class LockedMoveTests(MergeTestCase):
         crawl = make_job(novel=self.novel)
         with locked(self.novel):
             # The crawl is still active and still registered: locked() only holds the row.
-            self.assertTrue(Job.objects.filter(pk=crawl.pk, novel=self.novel, status=Job.STATUS_DOWNLOADING).exists())
+            self.assertTrue(
+                Job.objects.filter(
+                    pk=crawl.pk, novel=self.novel, status=Job.STATUS_DOWNLOADING
+                ).exists()
+            )
 
     def test_deleted_novel_makes_locked_move_busy_and_locked_raise(self):
         ghost = Novel(pk=987654321, slug="ghost", novel_path="ghost")
@@ -213,8 +242,13 @@ class WritersWithOutdatedPathTests(MergeTestCase):
         super().setUp()
         self.novel = bare_novel("lotm", "lotm")
         self.source = self.make_source(
-            self.novel, ExternalSource.objects.create(source_name="site-a"),
-            "LOTM", "http://a/lotm", "lotm", "site-a", 1,
+            self.novel,
+            ExternalSource.objects.create(source_name="site-a"),
+            "LOTM",
+            "http://a/lotm",
+            "lotm",
+            "site-a",
+            1,
         )
 
     def test_source_lock_raises_and_does_not_recreate_the_folder(self):
@@ -228,7 +262,9 @@ class WritersWithOutdatedPathTests(MergeTestCase):
         missing = os.path.join(self.tmp, "gone", "site")
         with self.assertRaises(FileNotFoundError):
             downloader._write_chapter_json(
-                missing, Path(missing) / "json" / "00001.json", {"title": "x"},
+                missing,
+                Path(missing) / "json" / "00001.json",
+                {"title": "x"},
             )
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
@@ -246,7 +282,13 @@ class WritersWithOutdatedPathTests(MergeTestCase):
 
     def test_upload_folder_is_created_under_an_existing_source(self):
         make_subfolders(self.source.absolute_source_path, "audio", "part-001", "g1")
-        self.assertTrue(os.path.isdir(os.path.join(self.source.absolute_source_path, "audio", "part-001", "g1")))
+        self.assertTrue(
+            os.path.isdir(
+                os.path.join(
+                    self.source.absolute_source_path, "audio", "part-001", "g1"
+                )
+            )
+        )
 
     def test_epub_build_lock_raises_on_a_missing_cache_folder(self):
         dest = os.path.join(self.tmp, "gone", "site", "epub_cache", "book.epub")
@@ -302,7 +344,9 @@ class LockedRowTests(TransactionTestCase):
             started = time.monotonic()
             with self.assertRaises(FolderBusy):
                 with locked_move(self.novel):
-                    self.fail("the block must not run while another transaction holds the row")
+                    self.fail(
+                        "the block must not run while another transaction holds the row"
+                    )
             self.assertLess(time.monotonic() - started, 5)
         finally:
             release.set()
@@ -348,8 +392,12 @@ class MergeRetryTests(MergeTestCase):
         task = llm_tasks.REGISTRY[llm_tasks.NovelMergeTask.name]
         judgement = {"answer": "yes", "confidence": 0.99, "reason": ""}
         counts = {"done": 0, "failed": 0, "retry": 0, "rate_limited": False}
-        with mock.patch.object(llm_tasks.NovelMergeTask, "apply_change", side_effect=FolderBusy()):
-            llm_tasks._settle_two_phase(task, candidate.pk, token, judgement, None, counts, None)
+        with mock.patch.object(
+            llm_tasks.NovelMergeTask, "apply_change", side_effect=FolderBusy()
+        ):
+            llm_tasks._settle_two_phase(
+                task, candidate.pk, token, judgement, None, counts, None
+            )
 
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
@@ -367,15 +415,27 @@ class BusyMessageTests(MergeTestCase):
         super().setUp()
         self.duplicate = bare_novel("lom", "lom")
         self.make_source(
-            self.duplicate, ExternalSource.objects.create(source_name="site-a"),
-            "LOM", "http://a/lom", "lom", "site-a", 1,
+            self.duplicate,
+            ExternalSource.objects.create(source_name="site-a"),
+            "LOM",
+            "http://a/lom",
+            "lom",
+            "site-a",
+            1,
         )
         self.target = bare_novel("lotm", "lotm")
         self.make_source(
-            self.target, ExternalSource.objects.create(source_name="site-b"),
-            "LOTM", "http://b/lotm", "lotm", "site-b", 1,
+            self.target,
+            ExternalSource.objects.create(source_name="site-b"),
+            "LOTM",
+            "http://b/lotm",
+            "lotm",
+            "site-b",
+            1,
         )
-        self.admin = get_user_model().objects.create_superuser(username="admin", password="x")
+        self.admin = get_user_model().objects.create_superuser(
+            username="admin", password="x"
+        )
         self.client.force_login(self.admin)
 
     def test_admin_merge_shows_the_busy_message_and_moves_nothing(self):
@@ -383,7 +443,11 @@ class BusyMessageTests(MergeTestCase):
         url = reverse("admin:lncrawler_api_novel_merge")
         response = self.client.post(
             url,
-            {"source_novel": self.duplicate.pk, "target_novel": self.target.pk, "confirm": "1"},
+            {
+                "source_novel": self.duplicate.pk,
+                "target_novel": self.target.pk,
+                "confirm": "1",
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, BUSY_MESSAGE)
@@ -401,7 +465,9 @@ class BusyMessageTests(MergeTestCase):
             status=Candidate.STATUS_REVIEW,
             verdict={"answer": "yes", "confidence": 0.99, "reason": ""},
         )
-        with mock.patch.object(llm_tasks.NovelMergeTask, "apply_change", side_effect=FolderBusy()):
+        with mock.patch.object(
+            llm_tasks.NovelMergeTask, "apply_change", side_effect=FolderBusy()
+        ):
             with self.assertRaises(candidate_service.CandidateError) as raised:
                 candidate_service.apply_candidate(candidate)
         self.assertEqual(str(raised.exception), BUSY_MESSAGE)
@@ -418,17 +484,32 @@ class SplitAndMoveBusyTests(MergeTestCase):
         super().setUp()
         self.novel = bare_novel("lotm", "lotm")
         self.first = self.make_source(
-            self.novel, ExternalSource.objects.create(source_name="site-a"),
-            "LOTM", "http://a/lotm", "lotm", "site-a", 1,
+            self.novel,
+            ExternalSource.objects.create(source_name="site-a"),
+            "LOTM",
+            "http://a/lotm",
+            "lotm",
+            "site-a",
+            1,
         )
         self.second = self.make_source(
-            self.novel, ExternalSource.objects.create(source_name="site-b"),
-            "LOTM B", "http://b/lotm", "lotm", "site-b", 1,
+            self.novel,
+            ExternalSource.objects.create(source_name="site-b"),
+            "LOTM B",
+            "http://b/lotm",
+            "lotm",
+            "site-b",
+            1,
         )
         self.target = bare_novel("lom", "lom")
         self.make_source(
-            self.target, ExternalSource.objects.create(source_name="site-c"),
-            "LOM", "http://c/lom", "lom", "site-c", 1,
+            self.target,
+            ExternalSource.objects.create(source_name="site-c"),
+            "LOM",
+            "http://c/lom",
+            "lom",
+            "site-c",
+            1,
         )
 
     def _assert_nothing_moved(self):

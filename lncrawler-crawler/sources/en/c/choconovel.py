@@ -8,6 +8,7 @@ Blogger, one series code label per novel.
   the Series index.
 - Chapters: the code label feed (``CODE - 32`` etc.).
 """
+
 import html
 import logging
 import re
@@ -24,7 +25,21 @@ _STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed}
 _ADULT_TAGS = {"r18", "r-18", "mature"}
 # Lines of the landing post's text block that follow the synopsis (the info
 # table's labels, and the first chapter-list links).
-_LEAD_STOP = {"Author", "Language", "Country", "Total Chapters", "Published", "Tags", "Box", "Previous", "Next", "Chapter", "List", "Comments", "Reading History"}
+_LEAD_STOP = {
+    "Author",
+    "Language",
+    "Country",
+    "Total Chapters",
+    "Published",
+    "Tags",
+    "Box",
+    "Previous",
+    "Next",
+    "Chapter",
+    "List",
+    "Comments",
+    "Reading History",
+}
 
 
 # A native-script title line (CJK only) at the end of the synopsis.
@@ -41,9 +56,15 @@ def _landing_info(soup, title):
         dt.get_text(" ", strip=True).lower(): dd.get_text(" ", strip=True)
         for dt, dd in zip(info.select("dt"), info.select("dd"))
     }
-    lines = [x.strip() for x in lead.get_text("\n", strip=True).split("\n") if x.strip()]
+    lines = [
+        x.strip() for x in lead.get_text("\n", strip=True).split("\n") if x.strip()
+    ]
     stop = next((i for i, x in enumerate(lines) if x in _LEAD_STOP), len(lines))
-    syn = [x for x in lines[:stop] if not (title and " ".join(x.split()) == " ".join(title.split()))]  # drops only the title line; text that starts with the title is kept
+    syn = [
+        x
+        for x in lines[:stop]
+        if not (title and " ".join(x.split()) == " ".join(title.split()))
+    ]  # drops only the title line; text that starts with the title is kept
     alt = []
     if len(syn) > 1 and len(syn[-1]) <= 60 and _CJK_ONLY.match(syn[-1]):
         alt = [syn.pop()]
@@ -51,9 +72,17 @@ def _landing_info(soup, title):
     head = [x.strip().lower() for x in art.get_text("\n", strip=True).split("\n")[:12]]
     # The info table ("138 Chapters (Completed)") is the site's status; the header chip is the fallback.
     m = re.search(r"\((ongoing|completed)\)", meta.get("total chapters", ""), re.I)
-    status = _STATUS[m.group(1).lower()] if m else next((_STATUS[w] for w in head if w in _STATUS), None)
+    status = (
+        _STATUS[m.group(1).lower()]
+        if m
+        else next((_STATUS[w] for w in head if w in _STATUS), None)
+    )
     img = art.select_one("img[src*='/img/b/']")
-    cover = re.sub(r"/[sw]\d+(-h\d+)?/", "/s0/", img["src"], count=1) if img and img.get("src") else ""
+    cover = (
+        re.sub(r"/[sw]\d+(-h\d+)?/", "/s0/", img["src"], count=1)
+        if img and img.get("src")
+        else ""
+    )
     return syn, meta, status, cover, alt
 
 
@@ -82,14 +111,18 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
             index: Dict[str, str] = {}
             for e in feed.get("entry") or []:
                 codes = [
-                    c.get("term", "") for c in e.get("category", [])
-                    if self._CODE_RE.match(c.get("term", "")) and c.get("term") not in self._NOT_CODES
+                    c.get("term", "")
+                    for c in e.get("category", [])
+                    if self._CODE_RE.match(c.get("term", ""))
+                    and c.get("term") not in self._NOT_CODES
                 ]
                 if len(codes) == 1:
                     index.setdefault(codes[0], e.get("title", {}).get("$t", "").strip())
             total = int(feed.get("openSearch$totalResults", {}).get("$t", 0) or 0)
             if total > len(feed.get("entry") or []):
-                logger.warning("Series index has %d posts; only the first 150 are read", total)
+                logger.warning(
+                    "Series index has %d posts; only the first 150 are read", total
+                )
             cache["series"] = index
         return cache["series"]
 
@@ -107,7 +140,11 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
         whose page has a "Total Chapters" row. Only that post supplies the metadata,
         and it is removed from the chapter list. Without one, nothing is taken.
         """
-        cands = [c for c in self.chapters if not re.match(rf"^\s*{re.escape(label)}\b", c.title, re.I)]
+        cands = [
+            c
+            for c in self.chapters
+            if not re.match(rf"^\s*{re.escape(label)}\b", c.title, re.I)
+        ]
         info = None
         landing = None
         for c in cands[:3]:
@@ -140,6 +177,8 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
         body = soup.select_one(self.body_selector)
         if body is None:
             if "Total Chapters" in soup.get_text(" "):
-                raise LockedChapter(f"Series landing post, not a chapter: {chapter.url}")
+                raise LockedChapter(
+                    f"Series landing post, not a chapter: {chapter.url}"
+                )
             raise LNException(f"No chapter body at {chapter.url}")
         return self.cleaner.extract_contents(body)

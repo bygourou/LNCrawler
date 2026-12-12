@@ -16,6 +16,7 @@ interstitial after ``challenge_wait`` seconds, the original error is raised.
 At most one browser bootstrap runs per host every ``challenge_cooldown``
 seconds; other threads wait for it.
 """
+
 import logging
 import re
 from io import BytesIO
@@ -77,7 +78,10 @@ class PassiveChallengeMixin:
                 for c in cookies:
                     try:
                         self.scraper.cookies.set(
-                            c["name"], c["value"], domain=c.get("domain"), path=c.get("path") or "/"
+                            c["name"],
+                            c["value"],
+                            domain=c.get("domain"),
+                            path=c.get("path") or "/",
                         )
                     except Exception:
                         self.scraper.cookies.set(c["name"], c["value"])

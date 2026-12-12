@@ -14,6 +14,7 @@ Those categories keep empty author and cover. The site states no status.
 Body: the REST ``content.rendered``. Protected or "Protected:"/"Private:" posts
 are skipped and counted by the template.
 """
+
 import logging
 import re
 import unicodedata
@@ -115,7 +116,9 @@ class Mixer3007Crawler(WPCategoryTemplate):
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
             self.novel_cover = og["content"]
-        for h in soup.select(".entry-content h2, .entry-content h3, .entry-content h4, .entry-content h5"):
+        for h in soup.select(
+            ".entry-content h2, .entry-content h3, .entry-content h4, .entry-content h5"
+        ):
             m = _BYLINE_RE.search(h.get_text(" ", strip=True))
             if m:
                 self.novel_author = m.group(1).strip()
@@ -127,7 +130,9 @@ class Mixer3007Crawler(WPCategoryTemplate):
         # Merge only such reposts; see _drop_reposts. Keep the first post of each.
         kept = _drop_reposts(self.chapters)
         if len(kept) != len(self.chapters):
-            logger.info("Dropped %d repeated chapter(s)", len(self.chapters) - len(kept))
+            logger.info(
+                "Dropped %d repeated chapter(s)", len(self.chapters) - len(kept)
+            )
             for i, ch in enumerate(kept, 1):
                 ch.id = i
             self.chapters[:] = kept

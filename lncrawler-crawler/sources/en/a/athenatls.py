@@ -56,7 +56,10 @@ class AthenaTLSCrawler(Crawler):
         hits = [
             b
             for b in self._catalog()
-            if q in " ".join(str(b.get(k) or "") for k in ("t", "j", "r", "au", "tr")).lower()
+            if q
+            in " ".join(
+                str(b.get(k) or "") for k in ("t", "j", "r", "au", "tr")
+            ).lower()
         ]
         return [self._result(b) for b in hits][:50]
 
@@ -65,16 +68,29 @@ class AthenaTLSCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         slug = self.novel_url.rstrip("/").split("/")[-1]
-        book = next((b for b in self._catalog() if (b.get("u") or "").rstrip("/").endswith("/" + slug)), {})
+        book = next(
+            (
+                b
+                for b in self._catalog()
+                if (b.get("u") or "").rstrip("/").endswith("/" + slug)
+            ),
+            {},
+        )
         soup = self.get_soup(self.novel_url)
 
-        self.novel_title = (book.get("t") or "").strip() or soup.select_one("h1").get_text(" ", strip=True)
+        self.novel_title = (book.get("t") or "").strip() or soup.select_one(
+            "h1"
+        ).get_text(" ", strip=True)
         self.novel_author = (book.get("au") or "").strip()
         self.translators = [book["tr"].strip()] if book.get("tr") else []
-        self.novel_tags = [g.strip() for g in (book.get("g") or "").split(",") if g.strip()]
+        self.novel_tags = [
+            g.strip() for g in (book.get("g") or "").split(",") if g.strip()
+        ]
         self.alternative_titles = [x for x in (book.get("j"), book.get("r")) if x]
 
-        img = soup.select_one(".nv-plate__cv img") or soup.select_one('meta[property="og:image"]')
+        img = soup.select_one(".nv-plate__cv img") or soup.select_one(
+            'meta[property="og:image"]'
+        )
         if img is not None:
             self.novel_cover = img.get("src") or img.get("content")
         lead = soup.select_one(".i2-under__lead")
@@ -86,7 +102,11 @@ class AthenaTLSCrawler(Crawler):
         for vol in soup.select("details.nv-vol"):
             head = vol.select_one("summary")
             vol_id = len(self.volumes) + 1
-            self.volumes.append(Volume(id=vol_id, title=head.get_text(" ", strip=True)[:60] if head else ""))
+            self.volumes.append(
+                Volume(
+                    id=vol_id, title=head.get_text(" ", strip=True)[:60] if head else ""
+                )
+            )
             for a in vol.select("a.i2-ch"):
                 url = a.get("href")
                 if not url or url in seen:
@@ -98,7 +118,9 @@ class AthenaTLSCrawler(Crawler):
                     continue
                 title = (a.select_one(".i2-ch__t") or a).get_text(" ", strip=True)
                 self.chapters.append(
-                    Chapter(id=len(self.chapters) + 1, volume=vol_id, title=title, url=url)
+                    Chapter(
+                        id=len(self.chapters) + 1, volume=vol_id, title=title, url=url
+                    )
                 )
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)

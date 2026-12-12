@@ -86,16 +86,22 @@ class DownloadImportFailureTests(TransactionTestCase):
             def start_download(self):
                 pass
 
-        with tempfile.TemporaryDirectory() as tmp, override_settings(
-            LNCRAWL_OUTPUT_PATH=tmp
-        ), mock.patch.object(ds, "_load_app", return_value=FakeApp), mock.patch.object(
-            ds, "_poll_download_progress", return_value=None
-        ), mock.patch.object(
-            ds.DownloaderService, "_inject_existing_chapters", return_value=None
-        ), mock.patch.object(
-            ds.DownloaderService,
-            "_import_novel_to_database",
-            return_value=(False, "The meta.json file does not contain a novel title"),
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            override_settings(LNCRAWL_OUTPUT_PATH=tmp),
+            mock.patch.object(ds, "_load_app", return_value=FakeApp),
+            mock.patch.object(ds, "_poll_download_progress", return_value=None),
+            mock.patch.object(
+                ds.DownloaderService, "_inject_existing_chapters", return_value=None
+            ),
+            mock.patch.object(
+                ds.DownloaderService,
+                "_import_novel_to_database",
+                return_value=(
+                    False,
+                    "The meta.json file does not contain a novel title",
+                ),
+            ),
         ):
             ds.DownloaderService._run_download_process(
                 job.id, "http://example.invalid/novel"
@@ -133,12 +139,13 @@ class DownloadExpectedErrorTests(TransactionTestCase):
         # _setup_django runs django.setup(), which re-applies LOGGING and would
         # strip assertLogs' handler mid-run. It only refreshes the DB
         # connection here, which the test does not need.
-        with mock.patch.object(ds, "_load_app", return_value=FakeApp), mock.patch.object(
-            ds.DownloaderService, "_setup_django", return_value=None
-        ), mock.patch.object(
-            ds, "_poll_download_progress", return_value=None
-        ), mock.patch.object(
-            ds.DownloaderService, "_inject_existing_chapters", return_value=None
+        with (
+            mock.patch.object(ds, "_load_app", return_value=FakeApp),
+            mock.patch.object(ds.DownloaderService, "_setup_django", return_value=None),
+            mock.patch.object(ds, "_poll_download_progress", return_value=None),
+            mock.patch.object(
+                ds.DownloaderService, "_inject_existing_chapters", return_value=None
+            ),
         ):
             ds.DownloaderService._run_download_process(
                 job.id, "http://example.invalid/novel"
@@ -218,15 +225,18 @@ class DownloadCancelTests(TransactionTestCase):
                 # The user cancels while chapters are being fetched.
                 Job.objects.filter(pk=job.id).update(status=Job.STATUS_FAILED)
 
-        with tempfile.TemporaryDirectory() as tmp, override_settings(
-            LNCRAWL_OUTPUT_PATH=tmp
-        ), mock.patch.object(ds, "_load_app", return_value=FakeApp), mock.patch.object(
-            ds, "_poll_download_progress", return_value=None
-        ), mock.patch.object(
-            ds.DownloaderService, "_inject_existing_chapters", return_value=None
-        ), mock.patch.object(
-            ds.DownloaderService, "_import_novel_to_database"
-        ) as import_mock:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            override_settings(LNCRAWL_OUTPUT_PATH=tmp),
+            mock.patch.object(ds, "_load_app", return_value=FakeApp),
+            mock.patch.object(ds, "_poll_download_progress", return_value=None),
+            mock.patch.object(
+                ds.DownloaderService, "_inject_existing_chapters", return_value=None
+            ),
+            mock.patch.object(
+                ds.DownloaderService, "_import_novel_to_database"
+            ) as import_mock,
+        ):
             ds.DownloaderService._run_download_process(
                 job.id, "http://example.invalid/novel"
             )
@@ -274,15 +284,18 @@ class DownloadCancelTests(TransactionTestCase):
                 while not cancel_calls and time.monotonic() < deadline:
                     time.sleep(0.1)
 
-        with tempfile.TemporaryDirectory() as tmp, override_settings(
-            LNCRAWL_OUTPUT_PATH=tmp
-        ), mock.patch.object(ds, "_load_app", return_value=FakeApp), mock.patch.object(
-            ds, "_poll_download_progress", return_value=None
-        ), mock.patch.object(
-            ds.DownloaderService, "_inject_existing_chapters", return_value=None
-        ), mock.patch.object(
-            ds.DownloaderService, "_import_novel_to_database"
-        ) as import_mock:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            override_settings(LNCRAWL_OUTPUT_PATH=tmp),
+            mock.patch.object(ds, "_load_app", return_value=FakeApp),
+            mock.patch.object(ds, "_poll_download_progress", return_value=None),
+            mock.patch.object(
+                ds.DownloaderService, "_inject_existing_chapters", return_value=None
+            ),
+            mock.patch.object(
+                ds.DownloaderService, "_import_novel_to_database"
+            ) as import_mock,
+        ):
             ds.DownloaderService._run_download_process(
                 job.id, "http://example.invalid/novel"
             )

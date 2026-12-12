@@ -21,7 +21,16 @@ __all__ = ["devalue_loads"]
 logger = logging.getLogger(__name__)
 
 _REACTIVE = {"Reactive", "ShallowReactive", "Ref", "ShallowRef"}
-_DEVALUE_TAGS = {"Reactive", "ShallowReactive", "Ref", "EmptyRef", "Date", "Set", "Map", "BigInt"}
+_DEVALUE_TAGS = {
+    "Reactive",
+    "ShallowReactive",
+    "Ref",
+    "EmptyRef",
+    "Date",
+    "Set",
+    "Map",
+    "BigInt",
+}
 
 
 def devalue_loads(flat: List[Any]) -> Any:
@@ -70,6 +79,8 @@ def devalue_loads(flat: List[Any]) -> Any:
     if bad:
         logger.warning(
             "devalue: %d distinct index(es) past the end of a %d-item array (max %d)",
-            len(bad), len(flat), max(bad),
+            len(bad),
+            len(flat),
+            max(bad),
         )
     return result

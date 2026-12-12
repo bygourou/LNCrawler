@@ -7,6 +7,7 @@ one are not listed. Author, synopsis and cover come from that novel page.
 Share bar and donation lines are site boilerplate and are removed from bodies.
 Chapters are free text with no lock on the site.
 """
+
 import re
 from typing import Optional
 
@@ -23,7 +24,9 @@ _BOILERPLATE = [
 _AUTHOR_RE = re.compile(r"\bby\s+(.{1,80}?)\s+(?:Summary|Synopsis)\b", re.I)
 _SYNOPSIS_HEAD_RE = re.compile(r"^\s*(?:summary|synopsis|sypnosis)\s*$", re.I)
 #: the synopsis ends at the table of contents or a chapter list
-_SYNOPSIS_END_RE = re.compile(r"^\s*(?:tables? of contents?|contents?|chapters?)\b", re.I)
+_SYNOPSIS_END_RE = re.compile(
+    r"^\s*(?:tables? of contents?|contents?|chapters?)\b", re.I
+)
 #: ad slots and scripts sitting between the synopsis paragraphs (never text)
 _JUNK_TAGS = ("script", "style", "noscript", "ins")
 _JUNK = "script, style, noscript, ins, .adsbygoogle"
@@ -61,7 +64,11 @@ class IllaNovelsCrawler(BloggerLabelTemplate):
     def _synopsis(body: Tag) -> str:
         """Text after the "Summary" heading, up to the table of contents or the next heading."""
         head: Optional[Tag] = next(
-            (h for h in body.find_all(["h1", "h2", "h3"]) if _SYNOPSIS_HEAD_RE.match(h.get_text(" ", strip=True))),
+            (
+                h
+                for h in body.find_all(["h1", "h2", "h3"])
+                if _SYNOPSIS_HEAD_RE.match(h.get_text(" ", strip=True))
+            ),
             None,
         )
         if head is None:

@@ -10,6 +10,7 @@ volume or part). Each run of headings followed by chapter links (slug pages)
 starts a volume; a series-title heading with no chapters under it is not one. Share, comment, gallery,
 illustration and manga pages are not chapters and are left out.
 """
+
 import re
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -28,7 +29,10 @@ _NAV_TEXT = re.compile(r"^(share|bagikan|comments?|next|prev(ious)?)$", re.I)
 # Navigation line of a chapter page: 'Prev Table of Content Next', 'Previous Table of Content Next'.
 # Licensor promo under licensed novels (site-wide, not a novel).
 _PROMO = re.compile(r"\bJ-Novel Club\b", re.I)
-_NAV_LINE = re.compile(r"^(Prev(ious)?|Next|Table of Contents?|\|)(\s+(Prev(ious)?|Next|Table of Contents?|\|))*\s*$", re.I)
+_NAV_LINE = re.compile(
+    r"^(Prev(ious)?|Next|Table of Contents?|\|)(\s+(Prev(ious)?|Next|Table of Contents?|\|))*\s*$",
+    re.I,
+)
 
 
 def _status(label: str) -> NovelStatus:
@@ -97,14 +101,18 @@ class BakapervertCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         url = self.novel_url.split("?")[0].split("#")[0]
-        entry = next((n for n in self._novels() if n[1].rstrip("/") == url.rstrip("/")), None)
+        entry = next(
+            (n for n in self._novels() if n[1].rstrip("/") == url.rstrip("/")), None
+        )
         soup = self.get_soup(url)
         content = soup.select_one("div.entry-content")
         if content is None:
             raise LNException(f"No novel page at {url}")
 
         h1 = soup.select_one("h1.entry-title, h1")
-        self.novel_title = entry[0] if entry else (h1.get_text(" ", strip=True) if h1 else "")
+        self.novel_title = (
+            entry[0] if entry else (h1.get_text(" ", strip=True) if h1 else "")
+        )
         self.status = entry[2] if entry else NovelStatus.unknown
 
         m = _AUTHOR.search(content.get_text("\n", strip=True))
@@ -129,7 +137,9 @@ class BakapervertCrawler(Crawler):
             t = " ".join(el.get_text(" ", strip=True).split())
             if _PROMO.search(t):
                 break  # licensor promo closes the blurb; nothing after it belongs in it
-            if len(t) >= 80 and not re.match(r"^(Author|Illustrator|Translat)", t, re.I):
+            if len(t) >= 80 and not re.match(
+                r"^(Author|Illustrator|Translat)", t, re.I
+            ):
                 parts.append(t)
         return "\n".join(parts[:4])
 
@@ -140,7 +150,9 @@ class BakapervertCrawler(Crawler):
         titles: Dict[str, str] = {}
         volume_of: Dict[str, int] = {}
         volume = 0
-        new_volume = True  # a heading since the last chapter; the next chapter opens a volume
+        new_volume = (
+            True  # a heading since the last chapter; the next chapter opens a volume
+        )
         for el in content.find_all(["h1", "h2", "h3", "h4", "a"]):
             if el.name != "a":
                 new_volume = True
@@ -163,7 +175,11 @@ class BakapervertCrawler(Crawler):
                 index[full] = len(index)
                 volume_of[full] = volume
                 titles[full] = label
-            elif label and not _NAV_TEXT.match(label) and _NAV_TEXT.match(titles[full] or "x"):
+            elif (
+                label
+                and not _NAV_TEXT.match(label)
+                and _NAV_TEXT.match(titles[full] or "x")
+            ):
                 titles[full] = label
         if not index:
             raise LNException(f"No chapters on {novel_url}")
@@ -188,7 +204,9 @@ class BakapervertCrawler(Crawler):
         tag = soup.select_one("div.entry-content")
         if tag is None:
             raise LNException(f"No chapter body at {chapter.url}")
-        for bad in tag.select("div.sharedaddy, div#jp-post-flair, .post-navigation, script, style"):
+        for bad in tag.select(
+            "div.sharedaddy, div#jp-post-flair, .post-navigation, script, style"
+        ):
             bad.decompose()
         for el in tag.find_all("p"):
             if _NAV_LINE.match(" ".join(el.get_text(" ", strip=True).split())):

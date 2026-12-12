@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from .slug import slugify
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 # Prefix of a folder renamed aside to be deleted. Dot-prefixed: no crawl or sweep reads it as a novel.
 DELETING_PREFIX = ".deleting-"
@@ -26,8 +26,10 @@ def _cut_suffix(text: str, word: str, replacement: str = "") -> str:
     """Replace ``word`` or ``(word)`` at the end of ``text`` with ``replacement``, as whole words only."""
     for suffix in (word, "(" + word + ")"):
         start = len(text) - len(suffix)
-        if start >= 0 and text[start:].lower() == suffix and (
-            suffix.startswith("(") or start == 0 or not text[start - 1].isalnum()
+        if (
+            start >= 0
+            and text[start:].lower() == suffix
+            and (suffix.startswith("(") or start == 0 or not text[start - 1].isalnum())
         ):
             text = text[:start].strip() + replacement
     return text
@@ -55,7 +57,7 @@ def novel_naming_rules(text: str) -> str:
         text = _cut_suffix(text, word, replacement)
 
     return text
-   
+
 
 def sanitize(text: str) -> str:
     """
@@ -63,7 +65,13 @@ def sanitize(text: str) -> str:
     non-accentuated counterparts, and remove all non-alphanumeric characters.
     """
     # replace all special characters with a space
-    text = text.replace("\n", " ").replace("\r", " ").replace("\t", " ").replace("-", " ").replace("_", " ")
+    text = (
+        text.replace("\n", " ")
+        .replace("\r", " ")
+        .replace("\t", " ")
+        .replace("-", " ")
+        .replace("_", " ")
+    )
 
     # replace common foreign characters with their english counterparts
     text = text.replace("’", "'").replace("“", '"').replace("”", '"').strip()
@@ -71,15 +79,15 @@ def sanitize(text: str) -> str:
     # Normalize the string to decompose characters (e.g., é -> e + ´)
     text = unicodedata.normalize("NFKD", text)
     text = "".join([c for c in text if not unicodedata.combining(c)])
-    
+
     # Remove characters that are invalid for filenames
-    text = re.sub(r'[\\/:*?"<>|]', '', text)
+    text = re.sub(r'[\\/:*?"<>|]', "", text)
 
     # Control characters are invalid on Windows
-    text = re.sub(r'[\x00-\x1f\x7f]', ' ', text)
+    text = re.sub(r"[\x00-\x1f\x7f]", " ", text)
 
     # Collapse multiple spaces into one
-    text = re.sub(r'\s+', ' ', text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
 
     # Windows drops trailing dots and spaces when creating a folder
     text = text.strip().rstrip(". ")
@@ -99,7 +107,14 @@ def truncate_component(text: str, max_bytes: int = 180) -> str:
     return cut.strip() or text[: max_bytes // 4]
 
 
-WINDOWS_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+WINDOWS_RESERVED = {
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    *(f"com{i}" for i in range(1, 10)),
+    *(f"lpt{i}" for i in range(1, 10)),
+}
 
 
 def windows_safe(name: str) -> str:
@@ -127,7 +142,7 @@ def get_novel_output_path(source, novel) -> str:
 
     # Normalize the source name
     source = windows_safe(truncate_component(sanitize(source).lower()))
-    
+
     # Default name if empty after sanitization
     if not source:
         source = "unknown_source"
@@ -224,7 +239,9 @@ def free_source_folder(novel_abs_dir: str, site: str, edition: str, taken) -> st
     nor one already on disk.
     """
     # Capped so "<site> [<slug>]" stays far below the 255-byte name limit.
-    edition_slug = truncate_component(slugify(edition or ""), EDITION_SLUG_MAX_BYTES).rstrip("-")
+    edition_slug = truncate_component(
+        slugify(edition or ""), EDITION_SLUG_MAX_BYTES
+    ).rstrip("-")
     if edition_slug:
         candidate = f"{site} [{edition_slug}]"
         if _folder_free(novel_abs_dir, candidate, taken):
@@ -251,7 +268,9 @@ def remove_empty_directory(path: str) -> None:
 
 def new_quarantine_path():
     """A unique name at the library root for a folder being deleted (one place to sweep)."""
-    return os.path.join(settings.LNCRAWL_OUTPUT_PATH, f"{DELETING_PREFIX}{uuid.uuid4().hex}")
+    return os.path.join(
+        settings.LNCRAWL_OUTPUT_PATH, f"{DELETING_PREFIX}{uuid.uuid4().hex}"
+    )
 
 
 def remove_quarantined(path):

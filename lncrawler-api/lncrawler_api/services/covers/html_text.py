@@ -12,4 +12,4 @@ class HTMLTextExtractor(HTMLParser):
         self.text.append(data)
 
     def get_text(self):
-        return ' '.join(self.text)
+        return " ".join(self.text)

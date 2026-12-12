@@ -8,6 +8,7 @@ without such a link (schedules, notices) are not chapters and are dropped. The n
 when the home menu links it, gives the author and summary. A password-protected chapter is
 raised as locked and skipped.
 """
+
 import re
 from html import unescape
 from urllib.parse import urlparse
@@ -16,7 +17,10 @@ from slugify import slugify
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # "Translations" is the parent of the novel categories; "uncategorized" is WordPress's default bucket.
 _NON_NOVEL = re.compile(r"^(translations|uncategorized|no-category)$")
@@ -36,7 +40,10 @@ def _key(text: str) -> str:
 # status; "cancelled" is the status the other sources use for it (tsundoku).
 _DROPPED_RE = re.compile(r"\s*\(\s*dropped\s*\)", re.I)
 _AUTHOR = re.compile(r"Author:\s*(.+?)\s*Summary:", re.S)
-_SUMMARY = re.compile(r"Summary:\s*(.+?)(?=\s*(?:Table of Contents|Contents:|Chapter\s*\d|$))", re.S | re.I)
+_SUMMARY = re.compile(
+    r"Summary:\s*(.+?)(?=\s*(?:Table of Contents|Contents:|Chapter\s*\d|$))",
+    re.S | re.I,
+)
 # A bracketed, comma-separated list closing the summary: the novel's genre tags.
 _TAGS_END = re.compile(r"\[([^\[\]]*,[^\[\]]*)\]\s*$")
 
@@ -72,7 +79,9 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if _DROPPED_RE.search(self.novel_title):
             self.status = NovelStatus.cancelled
             self.novel_title = _DROPPED_RE.sub("", self.novel_title).strip()
-        chapters = [c for c in self.chapters if self._chapter_link(self._bodies.get(c.url, ""))]
+        chapters = [
+            c for c in self.chapters if self._chapter_link(self._bodies.get(c.url, ""))
+        ]
         if not chapters:
             raise LNException(f"No chapter links in the posts of {self.novel_url}")
         # Titles read "<Novel>: Chapter N"; keep the part after the novel's own name.
@@ -90,7 +99,9 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         pages = self._menu_pages()
         # A menu label can carry a suffix ("... (Dropped)"): the menu entry for a novel is its exact
         # title slug, else the first label that starts with it.
-        page = pages.get(slug) or next((u for k, u in pages.items() if k.startswith(slug + "-")), None)
+        page = pages.get(slug) or next(
+            (u for k, u in pages.items() if k.startswith(slug + "-")), None
+        )
         if not page:
             return
         soup = self.get_soup(page)
@@ -114,7 +125,9 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             blurb = summary.group(1).strip()
             tags = _TAGS_END.search(blurb)
             if tags:
-                self.novel_tags = [t.strip() for t in tags.group(1).split(",") if t.strip()]
+                self.novel_tags = [
+                    t.strip() for t in tags.group(1).split(",") if t.strip()
+                ]
                 blurb = blurb[: tags.start()].strip()
             self.novel_synopsis = blurb
 
@@ -134,6 +147,10 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         for a in tag.select("a[href]"):
             if a.get_text(strip=True) in _NAV_LABELS:
                 para = a.find_parent("p")
-                if para is not None and set(para.get_text(" ", strip=True).replace("|", " ").split()) <= _NAV_WORDS:
+                if (
+                    para is not None
+                    and set(para.get_text(" ", strip=True).replace("|", " ").split())
+                    <= _NAV_WORDS
+                ):
                     para.decompose()
         return self.cleaner.extract_contents(tag)

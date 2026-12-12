@@ -9,6 +9,7 @@
   locked rows are skipped and counted.
 - Body: ``div.contenta`` of the chapter page, ad inserts removed.
 """
+
 import logging
 from html import unescape
 from urllib.parse import quote_plus
@@ -21,7 +22,11 @@ logger = logging.getLogger(__name__)
 
 _PAGE_SIZE = 10  # novels per catalog page (the API ignores per_page)
 _MAX_PAGES = 40  # chapter pages of 100 per novel
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 
 
 class ShanghaiFantasyCrawler(Crawler):
@@ -88,24 +93,36 @@ class ShanghaiFantasyCrawler(Crawler):
         cat = chapter_list["data-cat"]
 
         self.novel_title = unescape(
-            soup.select_one('p[class*="text-lg"][class*="font-bold"]').get_text(strip=True)
+            soup.select_one('p[class*="text-lg"][class*="font-bold"]').get_text(
+                strip=True
+            )
         )
         img = soup.select_one('img[class*="aspect-"]')
-        self.novel_cover = self.absolute_url(img["src"]) if img and img.get("src") else None
+        self.novel_cover = (
+            self.absolute_url(img["src"]) if img and img.get("src") else None
+        )
         self.novel_author = self._field(soup, "Author")
         raw = self._field(soup, "Raw Title")
         self.alternative_titles = [raw] if raw else []
         translator = self._field(soup, "Translator")
         self.translators = [translator] if translator else []
-        self.novel_tags = [a.get_text(strip=True) for a in soup.select('a[href*="/library/?genre="]')]
+        self.novel_tags = [
+            a.get_text(strip=True) for a in soup.select('a[href*="/library/?genre="]')
+        ]
         pill = soup.select_one('a[href*="/library/?status="]')
-        self.status = _STATUS.get(pill.get_text(strip=True).lower(), NovelStatus.unknown) if pill else NovelStatus.unknown
+        self.status = (
+            _STATUS.get(pill.get_text(strip=True).lower(), NovelStatus.unknown)
+            if pill
+            else NovelStatus.unknown
+        )
         syn = soup.select_one('div[x-show*="Synopsis"]')
         self.novel_synopsis = syn.get_text("\n", strip=True) if syn else ""
 
         rows = []
         for page in range(1, _MAX_PAGES + 1):
-            data = self.get_json(f"{self.api}chapters?category={cat}&order=asc&page={page}&per_page=100")
+            data = self.get_json(
+                f"{self.api}chapters?category={cat}&order=asc&page={page}&per_page=100"
+            )
             if not isinstance(data, list) or not data:
                 break
             rows += data
@@ -127,7 +144,9 @@ class ShanghaiFantasyCrawler(Crawler):
             if self.novel_title and title.lower().startswith(self.novel_title.lower()):
                 rest = title[len(self.novel_title) :].lstrip(" -:–—")
                 title = rest or title
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1)
+            )
         logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
 
     def download_chapter_body(self, chapter: Chapter) -> str:

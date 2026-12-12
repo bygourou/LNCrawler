@@ -5,6 +5,7 @@ Route: WordPress.com public API (wpcom_api). Each novel is a category. Its serie
 (linked from the home page and linking, or linked by, the category's posts) gives the title
 and metadata: labelled lines (Synopsis, Author, Publisher, Raws, Status) under the page.
 """
+
 import re
 from collections import Counter
 from typing import Dict
@@ -21,7 +22,9 @@ _NON_NOVEL = re.compile(r"^(novels|uncategorized)$", re.I)
 _NOT_SERIES = {"category", "tag", "page", "author", "wp-content", "feed", "comments"}
 _DATED = re.compile(r"/\d{4}/\d\d/\d\d/")
 # Credit paragraphs at the top of a chapter ('Editor: Diya & Anna', 'Raw Converter: Chii', 'Translator: Alice').
-_CREDIT = re.compile(r"^(Raw (?:Converter|Provider)|Editor|Translator)s?\s*:\s*(.+)$", re.I)
+_CREDIT = re.compile(
+    r"^(Raw (?:Converter|Provider)|Editor|Translator)s?\s*:\s*(.+)$", re.I
+)
 _SPLIT_NAMES = re.compile(r"\s*(?:&|\band\b|,|/)\s*")
 _ADULT = re.compile(r"\bR-?(?:18|19)\b", re.I)
 
@@ -32,13 +35,20 @@ def _path(url: str) -> str:
 
 def _links(post: dict) -> set:
     """Paths of the links in a post's body."""
-    return {_path(urljoin(post["URL"], h)) for h in re.findall(r'href="([^"]+)"', post.get("content") or "")}
+    return {
+        _path(urljoin(post["URL"], h))
+        for h in re.findall(r'href="([^"]+)"', post.get("content") or "")
+    }
 
 
 def _page_title(soup) -> str:
     """Series name: og:title (the <title> adds the site name)."""
     meta = soup.select_one("meta[property='og:title']")
-    raw = meta["content"] if meta and meta.get("content") else (soup.title.get_text(" ", strip=True) if soup.title else "")
+    raw = (
+        meta["content"]
+        if meta and meta.get("content")
+        else (soup.title.get_text(" ", strip=True) if soup.title else "")
+    )
     return re.split(r"\s+[|–]\s+", raw)[0].strip()
 
 
@@ -65,7 +75,10 @@ def _parse(soup):
         pairs = _PAIR.findall(text)
         if len(pairs) > 1:
             for key, value in pairs:
-                info.setdefault("raw" if key.lower().startswith("raw") else key.lower(), value.strip())
+                info.setdefault(
+                    "raw" if key.lower().startswith("raw") else key.lower(),
+                    value.strip(),
+                )
             in_blurb = False
             continue
         syn = _SYNOPSIS.match(text)
@@ -103,7 +116,7 @@ def _split_volumes(chapters):
         m = _VOL.match(ch.title)
         if m:
             ch.volume = int(m.group(1))
-            ch.title = ch.title[m.end():]
+            ch.title = ch.title[m.end() :]
     return [Volume(id=i) for i in sorted({ch.volume for ch in chapters})]
 
 
@@ -136,9 +149,13 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
     def initialize(self):
         super().initialize()
         self._cache = None
-        self._credit_map: Dict[str, tuple] = {}  # category slug -> (translators, editors)
+        self._credit_map: Dict[
+            str, tuple
+        ] = {}  # category slug -> (translators, editors)
         # Drop the nav line that opens and closes each chapter body.
-        self.cleaner.bad_text_regex.add(r"^\s*(Previous( Chapter)?\s*\|?\s*)?TOC\s*\|?\s*(Next( Chapter)?)?\s*$")
+        self.cleaner.bad_text_regex.add(
+            r"^\s*(Previous( Chapter)?\s*\|?\s*)?TOC\s*\|?\s*(Next( Chapter)?)?\s*$"
+        )
         # Comment block after the chapter: 'Leave a Reply', 'Reply', 'One response to “…”', '[…] TOC Next […]'.
         self.cleaner.bad_text_regex.add(
             r"^\s*(Leave a Reply|Cancel reply|Reply|One response to “[^”]*”|\[…\]\s*TOC\s*\|?\s*Next\s*\[…\])\s*$"
@@ -157,8 +174,12 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 text = " ".join(el.get_text(" ", strip=True).split())
                 m = _CREDIT.match(text) if len(text) <= 120 else None
                 if m and m.group(1).lower() in found:
-                    found[m.group(1).lower()] += [n.strip() for n in _SPLIT_NAMES.split(m.group(2)) if n.strip()]
-        return tuple(list(dict.fromkeys(found[role])) for role in ("translator", "editor"))
+                    found[m.group(1).lower()] += [
+                        n.strip() for n in _SPLIT_NAMES.split(m.group(2)) if n.strip()
+                    ]
+        return tuple(
+            list(dict.fromkeys(found[role])) for role in ("translator", "editor")
+        )
 
     def novel_key(self, post):
         slugs = {slug for slug, _, _ in self._novels()}
@@ -186,7 +207,11 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 body = soup.select_one("div.entry-content")
                 if body is None:
                     continue
-                chapters = {_path(urljoin(url, x["href"])) for x in body.select("a[href]") if _DATED.search(x["href"])}
+                chapters = {
+                    _path(urljoin(url, x["href"]))
+                    for x in body.select("a[href]")
+                    if _DATED.search(x["href"])
+                }
                 if chapters:
                     pages[url] = (_page_title(soup), _path(url), chapters)
 
@@ -202,7 +227,14 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 # The page that matches most posts: its chapter links, or a post linking to it.
                 best = max(
                     (
-                        (sum(1 for p in posts if _path(p["URL"]) in chapters or path in _links(p)), url)
+                        (
+                            sum(
+                                1
+                                for p in posts
+                                if _path(p["URL"]) in chapters or path in _links(p)
+                            ),
+                            url,
+                        )
                         for url, (_, path, chapters) in pages.items()
                     ),
                     default=(0, None),
@@ -211,7 +243,11 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                     found[slug] = best[1]
             owners = Counter(found.values())
             # A page shared by two categories is navigation, not one novel's page.
-            self._cache = [(slug, pages[url][0], url) for slug, url in found.items() if owners[url] == 1]
+            self._cache = [
+                (slug, pages[url][0], url)
+                for slug, url in found.items()
+                if owners[url] == 1
+            ]
         return self._cache
 
     def _novel_term(self):
@@ -234,14 +270,20 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
         # A rating suffix ("(R15)", "(R18)") is kept: the site posts some series in two ratings.
         self.novel_title = raw_title
         self.is_adult = bool(_ADULT.search(raw_title))
-        self.translators, self.editors = (list(x) for x in self._credit_map.get(slug, ([], [])))
+        self.translators, self.editors = (
+            list(x) for x in self._credit_map.get(slug, ([], []))
+        )
 
         soup = self.get_soup(page)
         info, self.novel_synopsis = _parse(soup)
         self.novel_author = info.get("author", "")
         genres = info.get("tags") or info.get("genre") or info.get("genres") or ""
         self.novel_tags = [t.strip() for t in re.split(r"[;,]", genres) if t.strip()]
-        alt = info.get("alternative") or info.get("alternative titles") or info.get("associated names")
+        alt = (
+            info.get("alternative")
+            or info.get("alternative titles")
+            or info.get("associated names")
+        )
         if alt:
             self.alternative_titles = [alt]
         self.original_publisher = info.get("publisher") or info.get("raw")
@@ -270,13 +312,19 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
         removed = False
         for i, el in enumerate(els):
             credit = len(texts[i]) <= 120 and bool(_CREDIT.match(texts[i]))
-            if i >= cut or credit or (len(texts[i]) <= 80 and _JOINED_REPLY.match(texts[i])):
+            if (
+                i >= cut
+                or credit
+                or (len(texts[i]) <= 80 and _JOINED_REPLY.match(texts[i]))
+            ):
                 el.decompose()
                 removed = True
         if not removed:
             # Unchanged bodies are returned as they came, byte for byte.
             return body
-        for el in root.find_all("p", recursive=False):  # empty <p> left behind by the removed blocks
+        for el in root.find_all(
+            "p", recursive=False
+        ):  # empty <p> left behind by the removed blocks
             if not el.get_text(strip=True) and not el.find("img"):
                 el.decompose()
         return "".join(str(el) for el in root.contents)

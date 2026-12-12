@@ -1,4 +1,5 @@
 """Text helpers shared by comparison keys and HTML-to-text cleanup."""
+
 import re
 import unicodedata
 

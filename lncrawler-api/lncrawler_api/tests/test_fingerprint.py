@@ -17,7 +17,7 @@ from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 ensure_crawler_on_path()
 from lncrawl.core import fingerprint as fp  # noqa: E402
 
-PLAIN = 'word ' * 240
+PLAIN = "word " * 240
 
 
 class FingerprintTests(SimpleTestCase):
@@ -28,23 +28,23 @@ class FingerprintTests(SimpleTestCase):
         # 240 words make 240 - 3 + 1 = 238 word 3-gram shingles.
         self.assertEqual(length, 238)
         self.assertGreaterEqual(value, 0)
-        self.assertLess(value, 2 ** 64)
+        self.assertLess(value, 2**64)
 
     def test_the_200_shingle_floor(self):
         # The floor counts shingles, not words: 201 identical words are only 199 shingles.
-        self.assertIsNone(fp.fingerprint('word ' * 199))
-        self.assertIsNone(fp.fingerprint('word ' * 201))
-        self.assertIsNotNone(fp.fingerprint('word ' * 202))
-        self.assertEqual(fp.fingerprint('word ' * 202)[1], 200)
+        self.assertIsNone(fp.fingerprint("word " * 199))
+        self.assertIsNone(fp.fingerprint("word " * 201))
+        self.assertIsNotNone(fp.fingerprint("word " * 202))
+        self.assertEqual(fp.fingerprint("word " * 202)[1], 200)
 
     def test_the_same_body_hashes_the_same_in_another_process(self):
         script = (
-            'import sys; sys.path.insert(0, %r)\n'
-            'from lncrawl.core.fingerprint import fingerprint\n'
-            'print(fingerprint(%r))\n' % (str(CRAWLER_DIR), PLAIN)
+            "import sys; sys.path.insert(0, %r)\n"
+            "from lncrawl.core.fingerprint import fingerprint\n"
+            "print(fingerprint(%r))\n" % (str(CRAWLER_DIR), PLAIN)
         )
         output = subprocess.run(
-            [sys.executable, '-c', script], capture_output=True, text=True, check=True
+            [sys.executable, "-c", script], capture_output=True, text=True, check=True
         ).stdout.strip()
         self.assertEqual(output, str(fp.fingerprint(PLAIN)))
 
@@ -61,58 +61,62 @@ class FingerprintTests(SimpleTestCase):
     def test_a_body_hashes_the_same_whatever_its_markup(self):
         # Markup, case and punctuation are normalized away before hashing, so the crawler's
         # HTML bodies and any plain-text copy of them fingerprint identically.
-        plain = 'the quick brown fox jumps over the lazy dog ' * 40
-        marked = ''.join('<p>' + sentence.upper() + '!</p>' for sentence in plain.split('. '))
+        plain = "the quick brown fox jumps over the lazy dog " * 40
+        marked = "".join(
+            "<p>" + sentence.upper() + "!</p>" for sentence in plain.split(". ")
+        )
         self.assertEqual(fp.fingerprint(plain), fp.fingerprint(marked))
         # Normalization drops tags, punctuation, symbols, digits and case.
-        self.assertEqual(fp.normalize('<p>Hello, world! 123</p>'), 'hello world')
+        self.assertEqual(fp.normalize("<p>Hello, world! 123</p>"), "hello world")
 
     def test_the_placeholder_body_has_no_tokens(self):
-        self.assertEqual(fp.normalize('<p><i>%s</i></p>' % fp.FAIL_MESSAGE), '')
+        self.assertEqual(fp.normalize("<p><i>%s</i></p>" % fp.FAIL_MESSAGE), "")
         self.assertIsNone(fp.fingerprint(fp.FAIL_MESSAGE * 40))
 
     def test_a_han_body_is_shingled_as_character_three_grams(self):
-        text = '天地玄黄宇宙洪荒' * 20
+        text = "天地玄黄宇宙洪荒" * 20
         tokens = fp.tokens(text)
         self.assertEqual(len(tokens), len(text) - 2)
-        self.assertEqual(tokens[0], '天地玄')
+        self.assertEqual(tokens[0], "天地玄")
 
     def test_a_kana_body_is_shingled_as_character_four_grams(self):
-        text = 'これはテストです' * 20
+        text = "これはテストです" * 20
         tokens = fp.tokens(text)
         self.assertEqual(len(tokens), len(text) - 3)
-        self.assertEqual(tokens[0], 'これはテ')
+        self.assertEqual(tokens[0], "これはテ")
 
     def test_a_latin_body_is_shingled_as_word_three_grams(self):
-        tokens = fp.tokens('sun moon star river ' * 50)
-        self.assertEqual(tokens[:3], ['sun moon star', 'moon star river', 'star river sun'])
+        tokens = fp.tokens("sun moon star river " * 50)
+        self.assertEqual(
+            tokens[:3], ["sun moon star", "moon star river", "star river sun"]
+        )
         self.assertEqual(len(tokens), 200 - 2)
 
     def test_a_cyrillic_body_is_shingled_as_word_three_grams(self):
-        tokens = fp.tokens('магия солнца и луны ' * 50)
-        self.assertEqual(tokens[0], 'магия солнца и')
+        tokens = fp.tokens("магия солнца и луны " * 50)
+        self.assertEqual(tokens[0], "магия солнца и")
         self.assertEqual(len(tokens), 200 - 2)
 
     def test_a_vietnamese_body_is_shingled_as_word_three_grams(self):
-        tokens = fp.tokens('cuộc đời của một chàng trai trẻ ' * 40)
-        self.assertEqual(tokens[0], 'cuộc đời của')
+        tokens = fp.tokens("cuộc đời của một chàng trai trẻ " * 40)
+        self.assertEqual(tokens[0], "cuộc đời của")
         self.assertEqual(len(tokens), 280 - 2)
 
     def test_a_thai_body_is_shingled_as_character_seven_grams(self):
-        text = 'สวัสดีชาวโลกนี่คือการทดสอบ ' * 20
+        text = "สวัสดีชาวโลกนี่คือการทดสอบ " * 20
         tokens = fp.tokens(text)
-        spaceless = fp.normalize(text).replace(' ', '')
+        spaceless = fp.normalize(text).replace(" ", "")
         self.assertEqual(len(tokens), len(spaceless) - 6)
         self.assertEqual(tokens[0], spaceless[:7])
 
     def test_norm_length_counts_shingles_in_every_script(self):
-        self.assertEqual(fp.fingerprint('alpha beta gamma delta ' * 100)[1], 400 - 2)
-        han = '天地玄黄宇宙洪荒日月山川' * 30
+        self.assertEqual(fp.fingerprint("alpha beta gamma delta " * 100)[1], 400 - 2)
+        han = "天地玄黄宇宙洪荒日月山川" * 30
         self.assertEqual(fp.fingerprint(han)[1], len(han) - 2)
 
     def test_arabic_tashkeel_does_not_change_the_fingerprint(self):
-        plain = 'كتاب المدرسة كبير جدا وجميل' * 30
-        with_tashkeel = 'كِتَابُ الْمَدْرَسَةِ كَبِيرٌ جِدًّا وَجَمِيلٌ' * 30
+        plain = "كتاب المدرسة كبير جدا وجميل" * 30
+        with_tashkeel = "كِتَابُ الْمَدْرَسَةِ كَبِيرٌ جِدًّا وَجَمِيلٌ" * 30
         self.assertEqual(fp.normalize(plain), fp.normalize(with_tashkeel))
         self.assertEqual(fp.fingerprint(plain), fp.fingerprint(with_tashkeel))
 
@@ -149,21 +153,23 @@ class NearDuplicateTests(SimpleTestCase):
         bits = fp.NEAR_DUPLICATE_BITS
         self.assertEqual(bits, 8)
         pairs = 4707 * 4707
-        tail = sum(comb(64, k) for k in range(bits + 1)) / 2 ** 64
+        tail = sum(comb(64, k) for k in range(bits + 1)) / 2**64
         self.assertLessEqual(tail * pairs, 0.01)
-        tail_next = sum(comb(64, k) for k in range(bits + 2)) / 2 ** 64
+        tail_next = sum(comb(64, k) for k in range(bits + 2)) / 2**64
         self.assertGreater(tail_next * pairs, 0.01)
         self.assertGreater(15, bits + 2)
 
     def test_two_different_chapters_are_not_the_same_text(self):
-        first = fp.fingerprint('sun moon star river ' * 60)
-        second = fp.fingerprint('blade dragon kingdom shadow ' * 60)
+        first = fp.fingerprint("sun moon star river " * 60)
+        second = fp.fingerprint("blade dragon kingdom shadow " * 60)
         self.assertFalse(fp.near_duplicate(*first, *second))
 
     def test_an_edited_chapter_is_still_the_same_text(self):
-        base = 'the quick brown fox jumps over the lazy dog ' * 40
-        edited = base + 'a short new paragraph closes the chapter ' * 3
-        self.assertTrue(fp.near_duplicate(*fp.fingerprint(base), *fp.fingerprint(edited)))
+        base = "the quick brown fox jumps over the lazy dog " * 40
+        edited = base + "a short new paragraph closes the chapter " * 3
+        self.assertTrue(
+            fp.near_duplicate(*fp.fingerprint(base), *fp.fingerprint(edited))
+        )
 
 
 def _templated_chapter(seed, names, places, verbs, objects_):
@@ -177,79 +183,140 @@ def _templated_chapter(seed, names, places, verbs, objects_):
             f"listened in silence during the long winter evening"
         )
 
-    paragraphs = [' '.join(sentence() for _ in range(4)) for _ in range(50)]
+    paragraphs = [" ".join(sentence() for _ in range(4)) for _ in range(50)]
     return paragraphs
 
 
 class PerturbedPositivesTests(SimpleTestCase):
-    NAMES = ['Elara', 'Milo', 'Sanna', 'Tomas', 'Priya', 'Kenji', 'Olga', 'Rashid', 'Inez', 'Boris']
-    PLACES = ['the harbor', 'a mountain village', 'the old library', 'a quiet valley',
-              'the northern road', 'a walled garden', 'the river town', 'a dark forest']
-    VERBS = ['found', 'carried', 'remembered', 'described', 'protected',
-             'visited', 'mentioned', 'guarded', 'opened', 'followed']
-    OBJECTS = ['a silver key', 'the lost letter', 'an ancient map', 'a small wooden box',
-               'the royal seal', 'a bundle of papers', 'her journal', 'the broken compass']
+    NAMES = [
+        "Elara",
+        "Milo",
+        "Sanna",
+        "Tomas",
+        "Priya",
+        "Kenji",
+        "Olga",
+        "Rashid",
+        "Inez",
+        "Boris",
+    ]
+    PLACES = [
+        "the harbor",
+        "a mountain village",
+        "the old library",
+        "a quiet valley",
+        "the northern road",
+        "a walled garden",
+        "the river town",
+        "a dark forest",
+    ]
+    VERBS = [
+        "found",
+        "carried",
+        "remembered",
+        "described",
+        "protected",
+        "visited",
+        "mentioned",
+        "guarded",
+        "opened",
+        "followed",
+    ]
+    OBJECTS = [
+        "a silver key",
+        "the lost letter",
+        "an ancient map",
+        "a small wooden box",
+        "the royal seal",
+        "a bundle of papers",
+        "her journal",
+        "the broken compass",
+    ]
 
     def setUp(self):
-        self.paragraphs = _templated_chapter(1, self.NAMES, self.PLACES, self.VERBS, self.OBJECTS)
-        self.base = '\n'.join('<p>%s</p>' % paragraph for paragraph in self.paragraphs)
+        self.paragraphs = _templated_chapter(
+            1, self.NAMES, self.PLACES, self.VERBS, self.OBJECTS
+        )
+        self.base = "\n".join("<p>%s</p>" % paragraph for paragraph in self.paragraphs)
         self.base_fp = fp.fingerprint(self.base)
         self.assertIsNotNone(self.base_fp)
 
     def assert_same_text(self, body):
         hashed = fp.fingerprint(body)
         self.assertIsNotNone(hashed)
-        self.assertLessEqual(fp.hamming(self.base_fp[0], hashed[0]), fp.NEAR_DUPLICATE_BITS)
+        self.assertLessEqual(
+            fp.hamming(self.base_fp[0], hashed[0]), fp.NEAR_DUPLICATE_BITS
+        )
         self.assertTrue(fp.near_duplicate(*self.base_fp, *hashed))
 
     def test_a_footer_stays_the_same_text(self):
-        footer = ' '.join(
-            'thank you for reading this chapter at our website please support the '
-            'translator by visiting the original site today'.split() * 6
+        footer = " ".join(
+            "thank you for reading this chapter at our website please support the "
+            "translator by visiting the original site today".split()
+            * 6
         )
         self.assertEqual(len(footer.split()), 114)
-        self.assert_same_text(self.base + '\n' + footer)
+        self.assert_same_text(self.base + "\n" + footer)
 
     def test_an_ad_line_every_twenty_paragraphs_stays_the_same_text(self):
         with_ads = []
         for index, paragraph in enumerate(self.paragraphs):
             with_ads.append(paragraph)
             if (index + 1) % 20 == 0:
-                with_ads.append('advertisement visit our sponsor for cheap coins and gems today only')
-        self.assert_same_text('\n'.join(with_ads))
+                with_ads.append(
+                    "advertisement visit our sponsor for cheap coins and gems today only"
+                )
+        self.assert_same_text("\n".join(with_ads))
 
     def test_a_dropped_paragraph_stays_the_same_text(self):
         dropped = self.paragraphs[:25] + self.paragraphs[26:]
-        self.assert_same_text('\n'.join(dropped))
+        self.assert_same_text("\n".join(dropped))
 
     def test_mangled_quotes_and_punctuation_stay_the_same_text(self):
         mangled = (
-            self.base.replace(',', ';').replace('.', '!')
-            .replace('winter', '“winter”').replace('valley', '‘valley’')
+            self.base.replace(",", ";")
+            .replace(".", "!")
+            .replace("winter", "“winter”")
+            .replace("valley", "‘valley’")
         )
         self.assert_same_text(mangled)
 
     def test_a_different_chapter_is_not_the_same_text(self):
         other = _templated_chapter(
             7,
-            ['Amara', 'Felix', 'Nadia', 'Ruben', 'Tessa', 'Uriel', 'Vera', 'Willem'],
-            ['a desert oasis', 'the glacier camp', 'a floating market', 'the salt flats',
-             'a hidden canyon', 'the lighthouse point', 'a volcanic shore'],
-            ['buried', 'painted', 'shipped', 'hidden', 'traded', 'planted', 'sealed'],
-            ['a crystal vial', 'the bronze astrolabe', 'a roll of silk', 'the iron bell',
-             'a pouch of saffron', 'the carved drum'],
+            ["Amara", "Felix", "Nadia", "Ruben", "Tessa", "Uriel", "Vera", "Willem"],
+            [
+                "a desert oasis",
+                "the glacier camp",
+                "a floating market",
+                "the salt flats",
+                "a hidden canyon",
+                "the lighthouse point",
+                "a volcanic shore",
+            ],
+            ["buried", "painted", "shipped", "hidden", "traded", "planted", "sealed"],
+            [
+                "a crystal vial",
+                "the bronze astrolabe",
+                "a roll of silk",
+                "the iron bell",
+                "a pouch of saffron",
+                "the carved drum",
+            ],
         )
-        hashed = fp.fingerprint('\n'.join(other))
+        hashed = fp.fingerprint("\n".join(other))
         self.assertIsNotNone(hashed)
-        self.assertGreater(fp.hamming(self.base_fp[0], hashed[0]), fp.NEAR_DUPLICATE_BITS)
+        self.assertGreater(
+            fp.hamming(self.base_fp[0], hashed[0]), fp.NEAR_DUPLICATE_BITS
+        )
         self.assertFalse(fp.near_duplicate(*self.base_fp, *hashed))
 
 
 class SignedStorageTests(SimpleTestCase):
     def test_signed_folding_round_trips(self):
-        for value in (0, 1, 2 ** 63 - 1, 2 ** 63, 2 ** 64 - 1, 0xDEADBEEFCAFEBABE):
+        for value in (0, 1, 2**63 - 1, 2**63, 2**64 - 1, 0xDEADBEEFCAFEBABE):
             with self.subTest(value=value):
                 signed = fp.to_signed(value)
-                self.assertGreaterEqual(signed, -2 ** 63)
-                self.assertLess(signed, 2 ** 63)
+                self.assertGreaterEqual(signed, -(2**63))
+                self.assertLess(signed, 2**63)
                 self.assertEqual(fp.from_signed(signed), value)

@@ -11,8 +11,12 @@ search_url = "https://ixdzs8.tw/bsearch?q=%s"
 
 
 class IxdzsCrawler(Crawler):
-    base_url = ["https://ixdzs8.tw/", "https://ixdzs8.com/",  # new
-                "https://tw.m.ixdzs.com/", "https://www.aixdzs.com"]  # legacy / redirect domains
+    base_url = [
+        "https://ixdzs8.tw/",
+        "https://ixdzs8.com/",  # new
+        "https://tw.m.ixdzs.com/",
+        "https://www.aixdzs.com",
+    ]  # legacy / redirect domains
 
     def initialize(self) -> None:
         self.cleaner.bad_css.add("p.abg")  # advertisement
@@ -34,9 +38,7 @@ class IxdzsCrawler(Crawler):
         soup = self.get_soup(search_url % query, verify=False)
         results = []
 
-        for data in soup.select(
-            "main > div.panel > ul.u-list > li.burl"
-        ):
+        for data in soup.select("main > div.panel > ul.u-list > li.burl"):
             title = data.select_one("h3 a").get_text().strip()
             url = self.absolute_url(data.select_one("h3 a")["href"])
             results.append(
@@ -81,9 +83,7 @@ class IxdzsCrawler(Crawler):
         self.novel_title = possible_title.get_text()
         logger.info(f"Novel title: {self.novel_title}")
 
-        self.novel_author = metadata.select_one(
-            "a.bauthor"
-        ).get_text()
+        self.novel_author = metadata.select_one("a.bauthor").get_text()
         logger.info(f"Novel Author: {self.novel_author}")
 
         possible_novel_cover = content.select_one("div.n-img > img")
@@ -96,7 +96,9 @@ class IxdzsCrawler(Crawler):
             # Paragraphs are separated by full-width indents, not by markup.
             paragraphs = re.split(r"\s*\u3000\u3000\s*", possible_synopsis.get_text())
             self.novel_synopsis = "".join(
-                f"<p>{escape(p.strip(), quote=False)}</p>" for p in paragraphs if p.strip()
+                f"<p>{escape(p.strip(), quote=False)}</p>"
+                for p in paragraphs
+                if p.strip()
             )
 
         tags = [a.get_text(strip=True) for a in soup.select("div.tags a")]
@@ -110,15 +112,19 @@ class IxdzsCrawler(Crawler):
 
         last_chap_a = soup.select_one("ul.u-chapter > li:nth-child(1) > a")
         last_chap_url = self.absolute_url(last_chap_a["href"])
-        last_chap_id = int(last_chap_url.split("/")[-1][1:].replace(".html", "").strip())
+        last_chap_id = int(
+            last_chap_url.split("/")[-1][1:].replace(".html", "").strip()
+        )
         logger.info(f"URL: {last_chap_url}, {last_chap_id}")
 
         for chap_id in range(1, last_chap_id + 1):
-            self.chapters.append(Chapter(
-                id=chap_id,
-                title=f"Chapter {chap_id}",
-                url=f"{self.novel_url}/p{chap_id}.html",
-            ))
+            self.chapters.append(
+                Chapter(
+                    id=chap_id,
+                    title=f"Chapter {chap_id}",
+                    url=f"{self.novel_url}/p{chap_id}.html",
+                )
+            )
 
     def download_chapter_body(self, chapter):
 

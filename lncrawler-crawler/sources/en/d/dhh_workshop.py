@@ -12,6 +12,7 @@ blurb, "Key words:" tags, first body image as cover. Translator and editor are
 read from the About page's "composed of: X and Y" line (the one who handles
 the Chinese translates, the other edits). Left empty when that line does not parse.
 """
+
 import logging
 import re
 from collections import Counter
@@ -33,12 +34,23 @@ _TEAM_RE = re.compile(r"composed of:\s*(\w+)\s+and\s+(\w+)", re.I)
 _ROLE_RE = re.compile(r"(\w+)\s+handles the Chinese", re.I)
 _CREDIT_RE = re.compile(r"^\s*Translated by Team DHH\b", re.I)
 # the credit sentence only: up to a period ending a sentence, or the end of the line
-_CREDIT_SENT_RE = re.compile(r"^\s*Translated by Team DHH[^\n]*?(?:\.(?=\s|$)|(?=\n)|$)", re.I)
-_STOP_RE = re.compile(r"^(Key words|Tables? of Contents|Chapters?\b|\d+ chapters?|Total of)", re.I)
+_CREDIT_SENT_RE = re.compile(
+    r"^\s*Translated by Team DHH[^\n]*?(?:\.(?=\s|$)|(?=\n)|$)", re.I
+)
+_STOP_RE = re.compile(
+    r"^(Key words|Tables? of Contents|Chapters?\b|\d+ chapters?|Total of)", re.I
+)
 
 
 def _lines(node) -> list:
-    return [s for s in (x.replace("​", "").strip() for x in node.get_text("\n", strip=True).split("\n")) if s]
+    return [
+        s
+        for s in (
+            x.replace("​", "").strip()
+            for x in node.get_text("\n", strip=True).split("\n")
+        )
+        if s
+    ]
 
 
 def _key(text: str) -> str:
@@ -82,7 +94,13 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 continue
             lk = _key(label)
             prefixes = Counter(
-                _key(_clean_title(self.post_title_chapter_re.sub("", e.get("title", {}).get("$t", ""))))
+                _key(
+                    _clean_title(
+                        self.post_title_chapter_re.sub(
+                            "", e.get("title", {}).get("$t", "")
+                        )
+                    )
+                )
                 for e in sample
             )
             top, count = prefixes.most_common(1)[0]
@@ -92,7 +110,8 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 # the label names a page it is part of: "secret room" in "... in a secret room"
                 owner = max(
                     (pk for pk in pages if f" {lk} " in f" {pk} "),
-                    key=len, default=None,
+                    key=len,
+                    default=None,
                 )
             if owner is None or count / len(sample) < 0.5:
                 continue
@@ -115,7 +134,8 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         data = self._summary()
         terms = [c.get("term", "") for c in data.get("feed", {}).get("category", [])]
         return [
-            t for t in terms
+            t
+            for t in terms
             if t
             and t.lower() not in self.excluded_labels
             and not self.excluded_label_re.search(t)
@@ -131,7 +151,9 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
     def _summary(self) -> dict:
         """Blog feed summary (no entries), read once per instance: labels and blog title."""
         if not hasattr(self, "_summary_feed"):
-            self._summary_feed = self.get_json(f"{self.home_url}feeds/posts/summary?alt=json&max-results=0")
+            self._summary_feed = self.get_json(
+                f"{self.home_url}feeds/posts/summary?alt=json&max-results=0"
+            )
         return self._summary_feed
 
     def _about_url(self) -> str:
@@ -152,27 +174,35 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         try:
             text = self.get_soup(self._about_url()).get_text(" ", strip=True)
         except Exception as e:  # 404, network or bot wall: the credits stay empty
-            logger.warning("About page unavailable, translator and editor left empty: %s", e)
+            logger.warning(
+                "About page unavailable, translator and editor left empty: %s", e
+            )
             return None
         team, role = _TEAM_RE.search(text), _ROLE_RE.search(text)
         if not team or not role:
             return None
         pair = [team.group(1), team.group(2)]
         translator = next((n for n in pair if n.lower() == role.group(1).lower()), None)
-        editor = next((n for n in pair if n != translator), None) if translator else None
+        editor = (
+            next((n for n in pair if n != translator), None) if translator else None
+        )
         return (translator, editor) if editor else None
 
     def _signoff_re(self):
         """The blog's team sign-off line, from its title: "X Translations" -> "X Translation Team"."""
         if not hasattr(self, "_signoff_cache"):
-            title = ((self._summary().get("feed") or {}).get("title") or {}).get("$t", "")
+            title = ((self._summary().get("feed") or {}).get("title") or {}).get(
+                "$t", ""
+            )
             words = title.split()
             pattern = None
             if words:
                 last = re.sub(r"s$", "", words[-1], flags=re.I)
                 parts = [re.escape(w) for w in words[:-1]]
                 parts.append(re.escape(last) + ("s?" if last != words[-1] else ""))
-                pattern = re.compile(r"^\s*" + r"\s+".join(parts) + r"\s+Team\s*$", re.I)
+                pattern = re.compile(
+                    r"^\s*" + r"\s+".join(parts) + r"\s+Team\s*$", re.I
+                )
             self._signoff_cache = pattern
         return self._signoff_cache
 
@@ -196,7 +226,11 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 gap = []  # no closing line: only the team line goes
             for n in gap + [node]:
                 n.extract()
-            if block is not None and block is not body and not block.get_text(strip=True):
+            if (
+                block is not None
+                and block is not body
+                and not block.get_text(strip=True)
+            ):
                 block.decompose()
 
     def parse_novel_extras(self, label: str) -> None:

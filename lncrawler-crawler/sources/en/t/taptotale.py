@@ -44,7 +44,9 @@ class TapToTaleCrawler(WPCategoryTemplate):
     def _prose_paragraph(soup) -> list:
         """First paragraph of plain prose (no label line), as text lines."""
         for p in soup.find_all("p"):
-            lines = [x.strip() for x in p.get_text("\n", strip=True).split("\n") if x.strip()]
+            lines = [
+                x.strip() for x in p.get_text("\n", strip=True).split("\n") if x.strip()
+            ]
             if not lines or any(_LABEL.match(x) for x in lines):
                 continue
             if len(" ".join(lines)) >= _PROSE_MIN:
@@ -67,7 +69,11 @@ class TapToTaleCrawler(WPCategoryTemplate):
                 continue
             if key == "Synopsis":
                 synopsis.append(line)
-            elif key in ("Author", "Translator", "Schedule") and line and key not in fields:
+            elif (
+                key in ("Author", "Translator", "Schedule")
+                and line
+                and key not in fields
+            ):
                 fields[key] = line
 
         def names(value: str) -> list:

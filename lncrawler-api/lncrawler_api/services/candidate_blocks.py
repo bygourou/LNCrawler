@@ -7,6 +7,7 @@ was merged into ``B``. The live merges are the applied candidates' undo entries.
 Pks are compared as strings (novel ids are UUIDs, the others ints): ``pair_key``
 gives the one spelling every caller uses.
 """
+
 from itertools import combinations
 
 from ..models import Candidate
@@ -24,7 +25,9 @@ def pair_key(a, b):
 def _forward_merges(kind):
     """``{source pk: target pk}`` of the live merges of ``kind``, as strings."""
     forward = {}
-    rows = Candidate.objects.filter(kind=kind, status=Candidate.STATUS_APPLIED).values_list("undo", flat=True)
+    rows = Candidate.objects.filter(
+        kind=kind, status=Candidate.STATUS_APPLIED
+    ).values_list("undo", flat=True)
     for entries in rows:
         for entry in entries or []:
             # A merge undone before the candidate was applied again no longer stands.
@@ -50,7 +53,8 @@ def blocked_pairs(kind):
     forward = _forward_merges(kind)
     blocked = set()
     rows = Candidate.objects.filter(
-        kind=kind, status__in=(Candidate.STATUS_REJECTED, Candidate.STATUS_UNDONE),
+        kind=kind,
+        status__in=(Candidate.STATUS_REJECTED, Candidate.STATUS_UNDONE),
     ).values_list("status", "target_ids", "verdict", "undo")
     for status, target_ids, verdict, undo in rows:
         for group in _blocked_groups(kind, status, target_ids, verdict, undo):
@@ -84,6 +88,7 @@ def _blocked_groups(kind, status, target_ids, verdict, undo):
     if isinstance(verdict, dict) and "sets" in verdict:
         return [
             proposed.get("members") or []
-            for proposed in verdict.get("sets") or [] if isinstance(proposed, dict)
+            for proposed in verdict.get("sets") or []
+            if isinstance(proposed, dict)
         ]
     return [target_ids or []]

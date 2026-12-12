@@ -25,9 +25,11 @@ class UnregisteredFoldersMixin:
         """
         import_folder = settings.IMPORT_FOLDER_PATH
         if not import_folder:
-            self.stdout.write(self.style.ERROR(
-                "IMPORT_FOLDER_PATH is not defined; skipping unregistered-folder sweep"
-            ))
+            self.stdout.write(
+                self.style.ERROR(
+                    "IMPORT_FOLDER_PATH is not defined; skipping unregistered-folder sweep"
+                )
+            )
             return
 
         known = self._known_top_level_folders()
@@ -46,27 +48,35 @@ class UnregisteredFoldersMixin:
 
             target = os.path.join(import_folder, name)
             if not self.apply:
-                self.stdout.write(f"  [DRY-RUN] would move unregistered {name!r} -> {target}")
+                self.stdout.write(
+                    f"  [DRY-RUN] would move unregistered {name!r} -> {target}"
+                )
             else:
                 os.makedirs(import_folder, exist_ok=True)
                 if os.path.exists(target):
                     move_and_merge_directory(src, target)
                 else:
                     shutil.move(src, target)
-                self.stdout.write(self.style.SUCCESS(f"  moved unregistered {name!r} -> {target}"))
+                self.stdout.write(
+                    self.style.SUCCESS(f"  moved unregistered {name!r} -> {target}")
+                )
             moved += 1
 
         if moved:
-            self.stdout.write(self.style.SUCCESS(
-                f"  unregistered folders: {moved} "
-                f"{'moved' if self.apply else 'would be moved'}"
-            ))
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"  unregistered folders: {moved} "
+                    f"{'moved' if self.apply else 'would be moved'}"
+                )
+            )
 
     @staticmethod
     def _crawling_folders() -> set:
         """Top-level folder names an active crawl writes into (recorded in its selected_novel)."""
         folders = set()
-        for selected in Job.objects.filter(status__in=ACTIVE_CRAWL_STATUSES).values_list("selected_novel", flat=True):
+        for selected in Job.objects.filter(
+            status__in=ACTIVE_CRAWL_STATUSES
+        ).values_list("selected_novel", flat=True):
             folder = (selected or {}).get("folder")
             if folder:
                 folders.add(folder)

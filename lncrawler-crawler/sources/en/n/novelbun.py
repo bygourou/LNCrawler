@@ -14,6 +14,7 @@ Translator and author are read from the novel page's "Label:" lines. Chapters ar
 in reading order: by volume and chapter number from the labels. Locked chapters are
 skipped and counted.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -37,7 +38,9 @@ _STATUS = {
 }
 # Genre or tag words that mark adult content.
 _ADULT = re.compile(r"\b(smut|nsfw|erotic\w*|adult|18\+|explicit|mature)\b", re.I)
-_LOCKED = re.compile(r"\b(this chapter is locked|unlock (?:this|the) chapter|members? only)\b", re.I)
+_LOCKED = re.compile(
+    r"\b(this chapter is locked|unlock (?:this|the) chapter|members? only)\b", re.I
+)
 # Chapter label on the chapter list: "Chapter N:" or "vN cN:" (volume N, chapter N).
 _CHAPTER_LABEL = re.compile(r"^(?:v(\d+)\s*c(\d+)|Chapter\s+(\d+))\s*:\s*", re.I)
 
@@ -85,7 +88,9 @@ class NovelbunCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -99,7 +104,9 @@ class NovelbunCrawler(Crawler):
         self.novel_title = title
 
         main = soup.select_one("main") or soup.body
-        lines = [l.strip() for l in main.get_text("\n", strip=True).split("\n") if l.strip()]
+        lines = [
+            l.strip() for l in main.get_text("\n", strip=True).split("\n") if l.strip()
+        ]
         fields = {}
         for i, line in enumerate(lines[:-1]):
             if not line.endswith(":"):
@@ -115,7 +122,10 @@ class NovelbunCrawler(Crawler):
         meta = soup.select_one("meta[name='description']")
         self.novel_synopsis = (meta.get("content") or "").strip() if meta else ""
 
-        img = next((i for i in main.select("img") if "cover" in (i.get("alt") or "").lower()), None)
+        img = next(
+            (i for i in main.select("img") if "cover" in (i.get("alt") or "").lower()),
+            None,
+        )
         self.novel_cover = self.image_url(img) if img is not None else None
 
         tags = []
@@ -142,7 +152,7 @@ class NovelbunCrawler(Crawler):
             m = _CHAPTER_LABEL.match(raw)
             if m:
                 vol = int(m.group(1)) if m.group(1) else None
-                num, label = int(m.group(2) or m.group(3)), raw[m.end():].strip()
+                num, label = int(m.group(2) or m.group(3)), raw[m.end() :].strip()
             else:
                 vol, num, label = None, None, raw
             entries.append((vol, num, f"{self.home_url.rstrip('/')}{path}/", label))
@@ -157,7 +167,9 @@ class NovelbunCrawler(Crawler):
         else:
             entries.reverse()
         for _, _, url, label in entries:
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=url, title=label, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=url, title=label, volume=1)
+            )
         if not self.chapters:
             raise LNException(f"No chapters for {self.novel_url}")
         self.volumes = [Volume(id=1)]
@@ -165,12 +177,18 @@ class NovelbunCrawler(Crawler):
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         main = soup.select_one("main") or soup.body
-        box = max(main.find_all("div"), key=lambda d: len(d.find_all("p", recursive=False)), default=None)
+        box = max(
+            main.find_all("div"),
+            key=lambda d: len(d.find_all("p", recursive=False)),
+            default=None,
+        )
         if box is None or not box.find_all("p", recursive=False):
             if _LOCKED.search(main.get_text(" ", strip=True)):
                 raise LockedChapter(f"Locked chapter: {chapter.url}")
             raise LNException(f"No chapter body at {chapter.url}")
-        for junk in box.select("script, style, iframe, ins, button, form, .support-popup"):
+        for junk in box.select(
+            "script, style, iframe, ins, button, form, .support-popup"
+        ):
             junk.decompose()
         # A leading paragraph that repeats the chapter title is dropped: the downloader adds the title itself.
         want = " ".join((chapter.title or "").lower().split())

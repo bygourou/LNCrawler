@@ -9,6 +9,7 @@
 - Bodies: the chapter page's payload carries pinia.series.chapterContent.content (HTML).
 - The site shows no author, genre or translator per novel; those fields stay empty.
 """
+
 import json
 import logging
 import re
@@ -64,7 +65,11 @@ class AbsoluteMysteryCrawler(Crawler):
         q = query.strip().lower()
         if not q:
             return []
-        return [self._result(n) for n in self._catalog() if q in (n.get("name") or "").lower()]
+        return [
+            self._result(n)
+            for n in self._catalog()
+            if q in (n.get("name") or "").lower()
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return [self._result(n) for n in self._catalog()[offset : offset + limit]]
@@ -106,11 +111,15 @@ class AbsoluteMysteryCrawler(Crawler):
 
     def download_chapter_body(self, chapter) -> str:
         page = _nuxt_payload(self.get_response(chapter.url).text)
-        content = ((page.get("pinia") or {}).get("series") or {}).get("chapterContent") or {}
+        content = ((page.get("pinia") or {}).get("series") or {}).get(
+            "chapterContent"
+        ) or {}
         if content.get("isLocked") or not content.get("content"):
             raise LockedChapter(f"Chapter is locked: {chapter.url}")
         body = content["content"]
         if "<p" not in body:
             # some chapters are stored as plain text with line breaks
-            body = "".join(f"<p>{escape(line)}</p>" for line in body.splitlines() if line.strip())
+            body = "".join(
+                f"<p>{escape(line)}</p>" for line in body.splitlines() if line.strip()
+            )
         return body

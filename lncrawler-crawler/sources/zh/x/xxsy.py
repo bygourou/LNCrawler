@@ -21,7 +21,11 @@ class XxsyCrawler(Crawler):
         seen = set()
         for a in soup.select("div.result-list a[href^='/book/']"):
             href = a["href"]
-            title_a = a.find_parent("li").select_one(".info h4 a") if a.find_parent("li") else None
+            title_a = (
+                a.find_parent("li").select_one(".info h4 a")
+                if a.find_parent("li")
+                else None
+            )
             title = (title_a or a).get_text(strip=True)
             if not title or href in seen:
                 continue
@@ -69,7 +73,9 @@ class XxsyCrawler(Crawler):
             self.novel_author = m.group(1).strip()
         logger.info("Novel author: %s", self.novel_author)
 
-        status_text = " ".join(s.get_text(strip=True) for s in soup.select("p.sub-cols span"))
+        status_text = " ".join(
+            s.get_text(strip=True) for s in soup.select("p.sub-cols span")
+        )
         if "完结" in status_text or "已完结" in status_text:
             self.status = NovelStatus.completed
         elif "连载" in status_text:
@@ -97,9 +103,7 @@ class XxsyCrawler(Crawler):
         if tags:
             self.novel_tags = list(dict.fromkeys(tags))
 
-        chapters_soup = self.get_soup(
-            self.absolute_url(f"/chapterlist/{book_id}")
-        )
+        chapters_soup = self.get_soup(self.absolute_url(f"/chapterlist/{book_id}"))
         # VIP chapters carry a lock <svg> icon and return only a short preview.
         # Link-less rows are volume headings ("雨信篇"); a volume is created
         # only when it has at least one free chapter.

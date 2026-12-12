@@ -35,13 +35,17 @@ def _load_browse_crawlers():
 def _normalize(results, search_result_cls):
     out = []
     for item in results or []:
-        result = item if isinstance(item, search_result_cls) else search_result_cls(**item)
+        result = (
+            item if isinstance(item, search_result_cls) else search_result_cls(**item)
+        )
         if result.url:
             out.append({"title": result.title or "", "url": result.url})
     return out
 
 
-def _harvest_one(crawler_type, offset, limit, timeout, normalize, search_result_cls, retries=1):
+def _harvest_one(
+    crawler_type, offset, limit, timeout, normalize, search_result_cls, retries=1
+):
     last_error = None
     for attempt in range(retries + 1):
         crawler = None
@@ -49,7 +53,9 @@ def _harvest_one(crawler_type, offset, limit, timeout, normalize, search_result_
             crawler = crawler_type()
             crawler.request_timeout = (timeout, timeout)
             crawler.initialize()
-            results = normalize(crawler.browse_novels(offset=offset, limit=limit), search_result_cls)
+            results = normalize(
+                crawler.browse_novels(offset=offset, limit=limit), search_result_cls
+            )
             if results or attempt == retries:
                 return crawler_type, results, None if results else last_error
         except Exception as e:  # noqa: BLE001 - report and keep going
@@ -77,12 +83,16 @@ def _create_candidates(found):
     existing_db_urls = set()
     existing_candidate_urls = set()
     for start in range(0, len(urls), BULK_CHUNK):
-        chunk = urls[start:start + BULK_CHUNK]
+        chunk = urls[start : start + BULK_CHUNK]
         existing_db_urls.update(
-            NovelFromSource.objects.filter(source_url__in=chunk).values_list("source_url", flat=True)
+            NovelFromSource.objects.filter(source_url__in=chunk).values_list(
+                "source_url", flat=True
+            )
         )
         existing_candidate_urls.update(
-            HarvestCandidate.objects.filter(novel_url__in=chunk).values_list("novel_url", flat=True)
+            HarvestCandidate.objects.filter(novel_url__in=chunk).values_list(
+                "novel_url", flat=True
+            )
         )
 
     known = existing_db_urls | existing_candidate_urls
@@ -100,11 +110,13 @@ def _create_candidates(found):
             )
             continue
         to_create.append(
-            HarvestCandidate(source_name=source_name, title=title[:MAX_TITLE_LEN], novel_url=url)
+            HarvestCandidate(
+                source_name=source_name, title=title[:MAX_TITLE_LEN], novel_url=url
+            )
         )
     created = 0
     for start in range(0, len(to_create), BULK_CHUNK):
-        batch = to_create[start:start + BULK_CHUNK]
+        batch = to_create[start : start + BULK_CHUNK]
         HarvestCandidate.objects.bulk_create(batch, ignore_conflicts=True)
         created += len(batch)
     return created
@@ -144,7 +156,9 @@ class Command(BaseCommand):
                 if error:
                     errors += 1
                 for entry in results:
-                    found.append((crawler_type.source_name, entry["title"], entry["url"]))
+                    found.append(
+                        (crawler_type.source_name, entry["title"], entry["url"])
+                    )
 
         created = _create_candidates(found)
         with transaction.atomic():
@@ -154,8 +168,10 @@ class Command(BaseCommand):
             config.last_harvest_at = timezone.now()
             config.save(update_fields=["last_harvest_at", "updated_at"])
 
-        self.stdout.write(self.style.SUCCESS(
-            f"Harvest scan: {len(found)} novel(s) found across "
-            f"{len({s for s, _, _ in found})} source(s), {created} new candidate(s), "
-            f"{errors} source error(s)"
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Harvest scan: {len(found)} novel(s) found across "
+                f"{len({s for s, _, _ in found})} source(s), {created} new candidate(s), "
+                f"{errors} source error(s)"
+            )
+        )

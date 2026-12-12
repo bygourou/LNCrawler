@@ -124,7 +124,11 @@ class EspaniponCrawler(Crawler):
             if needle not in entry_title.lower():
                 continue
             alt = next(
-                (l["href"] for l in entry.get("link") or [] if l.get("rel") == "alternate"),
+                (
+                    l["href"]
+                    for l in entry.get("link") or []
+                    if l.get("rel") == "alternate"
+                ),
                 None,
             )
             if alt and alt.rstrip("/") != self.novel_url.rstrip("/"):
@@ -184,7 +188,8 @@ class EspaniponCrawler(Crawler):
         if match:
             self.novel_author = match.group(1).strip()
         match = re.search(
-            r"(?im)^\s*(?:Traducido por|Traductor(?:a)?|Traducci[oó]n)\s*:?\s*(.+)$", raw
+            r"(?im)^\s*(?:Traducido por|Traductor(?:a)?|Traducci[oó]n)\s*:?\s*(.+)$",
+            raw,
         )
         if match:
             self.translators = [match.group(1).strip()]

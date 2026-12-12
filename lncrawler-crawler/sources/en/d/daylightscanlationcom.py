@@ -9,6 +9,7 @@ Info posts sometimes carry "Author:" and "DESCRIPTION:" paragraphs; otherwise th
 leading prose is the synopsis. Titles carry ``(R18)``/``(R19)`` and ``[DROPPED]``
 markers.
 """
+
 import re
 from html import unescape
 from typing import List
@@ -75,7 +76,9 @@ def _synopsis(paras: list) -> str:
     Stops at the first paragraph holding a link (the chapter list or a button).
     """
     texts = [p.get_text(" ", strip=True) for p in paras]
-    start = next((i + 1 for i, t in enumerate(texts) if t.upper().startswith("DESCRIPTION")), 0)
+    start = next(
+        (i + 1 for i, t in enumerate(texts) if t.upper().startswith("DESCRIPTION")), 0
+    )
     out: List[str] = []
     skip_next = False
     for p, t in zip(paras[start:], texts[start:]):
@@ -126,7 +129,9 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
         return super()._chapter_href(href, page_url)
 
     def _crawl_novels(self) -> List[dict]:
-        data = self.get_json(f"{_API}{self._host}/posts/?number=100&fields=ID,title,URL&order=ASC")
+        data = self.get_json(
+            f"{_API}{self._host}/posts/?number=100&fields=ID,title,URL&order=ASC"
+        )
         posts = data.get("posts") or []
         if not posts or (data.get("found") or 0) > len(posts):
             raise LNException(f"Incomplete info post list from {self.home_url}")
@@ -148,10 +153,16 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
             self.novel_title = _clean_title(self.novel_title)
             self.novel_author = _author(paras)
             self.novel_synopsis = _synopsis(paras)
-            words = [a.get_text(strip=True) for a in page.select("a[rel~=category], a[rel~=tag]")]
-            self.novel_tags = list(dict.fromkeys(w for w in words if not _NOT_TAG.search(w)))
+            words = [
+                a.get_text(strip=True)
+                for a in page.select("a[rel~=category], a[rel~=tag]")
+            ]
+            self.novel_tags = list(
+                dict.fromkeys(w for w in words if not _NOT_TAG.search(w))
+            )
             self.status = next(
-                (_STATUS[w.lower()] for w in words if w.lower() in _STATUS), NovelStatus.unknown
+                (_STATUS[w.lower()] for w in words if w.lower() in _STATUS),
+                NovelStatus.unknown,
             )
         finally:
             self._info = None

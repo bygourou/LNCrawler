@@ -24,6 +24,7 @@ category and the novel's category, and its chapter pages are then gone. Such a n
 left out of browse and read_novel_info raises for it. A dropped novel (no takedown) stays
 listed while its chapter pages still read.
 """
+
 import logging
 import re
 from html import unescape
@@ -58,7 +59,9 @@ _TAKEDOWN = re.compile(r"\b(takedown|taken down)\b", re.I)
 _SYNOPSIS_HEAD = re.compile(r"^(story synopsis|synopsis|summary)$", re.I)
 _SECTION_END = re.compile(r"^(volume|vol\.|chapter)\s", re.I)
 # The series page's author line: 'is a Korean novel series written by Lee Hwan (이환).'
-_AUTHOR = re.compile(r"\bwritten by\s+([^.()]+?)(?:\s+and illustrated by|\s*\(|\.|$)", re.I)
+_AUTHOR = re.compile(
+    r"\bwritten by\s+([^.()]+?)(?:\s+and illustrated by|\s*\(|\.|$)", re.I
+)
 
 _STOP = {"a", "an", "and", "in", "of", "on", "the", "to"}
 # Listing pages read per crawler (100 items each).
@@ -94,10 +97,13 @@ def _abbreviates(short: str, full: str) -> bool:
     s, f = short.split("-"), full.split("-")
     for k in range(1, len(s)):
         tail = s[k:]
-        if len(f) - len(tail) < 2 or f[len(f) - len(tail):] != tail:
+        if len(f) - len(tail) < 2 or f[len(f) - len(tail) :] != tail:
             continue
         head = f[: len(f) - len(tail)]
-        if "".join(s[:k]) in ("".join(w[0] for w in head), "".join(w[0] for w in head if w not in _STOP)):
+        if "".join(s[:k]) in (
+            "".join(w[0] for w in head),
+            "".join(w[0] for w in head if w not in _STOP),
+        ):
             return True
     return False
 
@@ -141,7 +147,9 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         """Names of novels with a takedown or drop notice: a Notice post with that title under the novel's category."""
         names = set()
         for post in self._posts():
-            cats = [unescape(c["name"]) for c in (post.get("categories") or {}).values()]
+            cats = [
+                unescape(c["name"]) for c in (post.get("categories") or {}).values()
+            ]
             if "Notice" in cats and _TAKEDOWN.search(unescape(post.get("title") or "")):
                 names.update(c for c in cats if not _NON_NOVEL.search(c))
         return names
@@ -157,10 +165,16 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             parts = urlparse(href)
             seg = parts.path.strip("/")
             if parts.netloc in hosts and seg and "/" not in seg:
-                menu.setdefault(href + "/", set()).update({seg, slugify(a.get_text(" ", strip=True))})
+                menu.setdefault(href + "/", set()).update(
+                    {seg, slugify(a.get_text(" ", strip=True))}
+                )
         exact = [u for u, keys in menu.items() if keys & {slug, name}]
-        ext = [u for u, keys in menu.items() if any(k.startswith(slug + "-") for k in keys)]
-        abbr = [u for u, keys in menu.items() if any(_abbreviates(slug, k) for k in keys)]
+        ext = [
+            u for u, keys in menu.items() if any(k.startswith(slug + "-") for k in keys)
+        ]
+        abbr = [
+            u for u, keys in menu.items() if any(_abbreviates(slug, k) for k in keys)
+        ]
         found = []
         if exact:
             found.append(exact[0])
@@ -283,7 +297,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             m = _VOL.search(ch.title)
             if m:
                 ch.volume = int(m.group(1))
-                ch.title = ch.title[m.end():].strip() or ch.title
+                ch.title = ch.title[m.end() :].strip() or ch.title
             kept.append(ch)
         self.chapters = kept
         if not kept:
@@ -306,7 +320,11 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         soup = self.make_soup(html)
         for el in list(soup.find_all(True)):
             text = el.get_text(" ", strip=True)
-            if el.name in ("p", "div", "span") and len(text) < 60 and _NAVLINE.match(text):
+            if (
+                el.name in ("p", "div", "span")
+                and len(text) < 60
+                and _NAVLINE.match(text)
+            ):
                 el.decompose()
         return str(soup)
 
@@ -329,7 +347,9 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         rows = [
             c
             for c in self._categories()
-            if c["name"] in counts and c["name"] not in taken and not _NON_NOVEL.search(c["name"])
+            if c["name"] in counts
+            and c["name"] not in taken
+            and not _NON_NOVEL.search(c["name"])
         ]
         return [
             SearchResult(

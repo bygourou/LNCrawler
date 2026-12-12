@@ -169,7 +169,9 @@ class SubTextTests(SimpleTestCase):
         )
 
     def test_block_left_without_text_is_dropped(self):
-        self.assertEqual(sub_text("<p>foo.com</p><p>keep</p>", r"foo\.com", ""), "<p>keep</p>")
+        self.assertEqual(
+            sub_text("<p>foo.com</p><p>keep</p>", r"foo\.com", ""), "<p>keep</p>"
+        )
 
     def test_empty_block_is_kept_when_drop_empty_is_off(self):
         self.assertEqual(
@@ -197,7 +199,9 @@ class SubTextTests(SimpleTestCase):
 
     def test_block_emptied_by_the_substitution_is_dropped_next_to_spacer(self):
         body = "<p> </p><hr/><p>foo.com</p><!-- foo.com --><p>keep</p>"
-        self.assertEqual(sub_text(body, r"foo\.com", ""), "<p> </p><hr/><!-- foo.com --><p>keep</p>")
+        self.assertEqual(
+            sub_text(body, r"foo\.com", ""), "<p> </p><hr/><!-- foo.com --><p>keep</p>"
+        )
 
     def test_comment_is_left_untouched(self):
         body = "<p>Read <!-- foo.com --></p>"
@@ -243,7 +247,9 @@ class MigrateChapterTests(SimpleTestCase):
         )
         chapter = self._chapter()
 
-        result = downloader._migrate_chapter(_WatermarkCrawler(), chapter, old, self.file_name, self.output_path)
+        result = downloader._migrate_chapter(
+            _WatermarkCrawler(), chapter, old, self.file_name, self.output_path
+        )
 
         self.assertTrue(result)
         expected_body = '<h1>T</h1><img class="volume-cover" src="images/x.jpg" alt="x.jpg"/><p>keep</p>'
@@ -265,10 +271,14 @@ class MigrateChapterTests(SimpleTestCase):
     def test_returns_false_and_writes_nothing_when_migration_raises(self):
         self._assert_refused(_RaisingCrawler())
 
-    def test_returns_false_and_leaves_file_identical_when_migration_leaves_a_spacer(self):
+    def test_returns_false_and_leaves_file_identical_when_migration_leaves_a_spacer(
+        self,
+    ):
         self._assert_refused(_SpacerOnlyCrawler())
 
-    def test_returns_false_and_leaves_file_identical_when_migration_returns_empty_string(self):
+    def test_returns_false_and_leaves_file_identical_when_migration_returns_empty_string(
+        self,
+    ):
         self._assert_refused(_EmptyStringCrawler())
 
     def test_migration_cannot_change_the_stored_images_map(self):
@@ -276,7 +286,9 @@ class MigrateChapterTests(SimpleTestCase):
         old = self._write_old("<p>keep</p>", images=images)
         chapter = self._chapter()
 
-        result = downloader._migrate_chapter(_ImageMutatingCrawler(), chapter, old, self.file_name, self.output_path)
+        result = downloader._migrate_chapter(
+            _ImageMutatingCrawler(), chapter, old, self.file_name, self.output_path
+        )
 
         self.assertTrue(result)
         self.assertEqual(old["images"], images)
@@ -292,12 +304,16 @@ class MigrateChapterTests(SimpleTestCase):
         before = self.file_name.read_bytes()
         chapter = self._chapter()
 
-        result = downloader._migrate_chapter(crawler, chapter, old, self.file_name, self.output_path)
+        result = downloader._migrate_chapter(
+            crawler, chapter, old, self.file_name, self.output_path
+        )
 
         self.assertFalse(result)
         self.assertEqual(self.file_name.read_bytes(), before)
         self.assertEqual(os.listdir(self.json_dir), ["00001.json"])
-        self.assertFalse(os.path.exists(os.path.join(self.output_path, ".lncrawl.lock")))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.output_path, ".lncrawl.lock"))
+        )
 
 
 class SourceMigrationMapTests(SimpleTestCase):
@@ -319,10 +335,18 @@ class SourceMigrationMapTests(SimpleTestCase):
                 for cls in _apply_module(path, module):
                     for from_version, name in cls.body_migrations.items():
                         with self.subTest(cls=cls.__name__, version=from_version):
-                            self.assertIsInstance(from_version, int, f"{path}: {cls.__name__}")
-                            self.assertNotIsInstance(from_version, bool, f"{path}: {cls.__name__}")
-                            self.assertGreaterEqual(from_version, 2, f"{path}: {cls.__name__}")
-                            self.assertLessEqual(from_version, cls.version, f"{path}: {cls.__name__}")
+                            self.assertIsInstance(
+                                from_version, int, f"{path}: {cls.__name__}"
+                            )
+                            self.assertNotIsInstance(
+                                from_version, bool, f"{path}: {cls.__name__}"
+                            )
+                            self.assertGreaterEqual(
+                                from_version, 2, f"{path}: {cls.__name__}"
+                            )
+                            self.assertLessEqual(
+                                from_version, cls.version, f"{path}: {cls.__name__}"
+                            )
                             self.assertTrue(
                                 callable(getattr(cls, str(name), None)),
                                 f"{path}: {cls.__name__} maps {from_version} to {name!r}, not a callable attribute",

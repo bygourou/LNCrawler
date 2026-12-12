@@ -158,7 +158,9 @@ class JgardenCrawler(Crawler):
     # -- search / browse ----------------------------------------------- #
 
     def search_novel(self, query: str) -> List[SearchResult]:
-        cats = self._api("categories", search=query, per_page=50, _fields="name,slug,count")
+        cats = self._api(
+            "categories", search=query, per_page=50, _fields="name,slug,count"
+        )
         return [
             SearchResult(
                 title=unescape(c["name"]).strip(),
@@ -245,7 +247,9 @@ class JgardenCrawler(Crawler):
 
         ordered = sorted(labels)
         vol_ids = {key: i for i, key in enumerate(ordered, start=1)}
-        self.volumes = [Volume(id=vol_ids[k], title=f"Tome {labels[k]}") for k in ordered]
+        self.volumes = [
+            Volume(id=vol_ids[k], title=f"Tome {labels[k]}") for k in ordered
+        ]
         for i, (key, raw_title, url) in enumerate(entries, start=1):
             self.chapters.append(
                 Chapter(
@@ -269,7 +273,9 @@ class JgardenCrawler(Crawler):
         m = re.search(r"Genres?\s*:\s*(.+?)\s+(?:🧠|Thèmes|📺|Adaptation)", flat)
         if m:
             self.novel_tags = [
-                g.strip() for g in re.split(r"\s[–-]\s|\s[–-]$|,", m.group(1)) if g.strip()
+                g.strip()
+                for g in re.split(r"\s[–-]\s|\s[–-]$|,", m.group(1))
+                if g.strip()
             ]
         blurb = _blurb(lines)
         if blurb:
@@ -292,6 +298,8 @@ class JgardenCrawler(Crawler):
         if not posts:
             raise LNException(f"Chapter not found: {chapter.url}")
         soup = self.make_soup(posts[0]["content"]["rendered"])
-        for tag in soup.select("script, style, iframe, form, .sharedaddy, .wp-block-buttons"):
+        for tag in soup.select(
+            "script, style, iframe, form, .sharedaddy, .wp-block-buttons"
+        ):
             tag.decompose()
         return self.cleaner.extract_contents(soup.body or soup)

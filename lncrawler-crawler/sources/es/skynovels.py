@@ -100,16 +100,16 @@ class SkyNovelsCrawler(Crawler):
             (novel.get("nvl_status") or "").strip().lower(), NovelStatus.unknown
         )
         self.translators = [
-            t.strip() for t in (novel.get("nvl_translator") or "").split(",") if t.strip()
+            t.strip()
+            for t in (novel.get("nvl_translator") or "").split(",")
+            if t.strip()
         ]
 
         self.novel_author = novel.get("nvl_writer") or ""
         logger.info("Novel author: %s", self.novel_author)
 
         if novel.get("image"):
-            self.novel_cover = (
-                f"{API_URL}/get-image/{novel['image']}/novels/true"
-            )
+            self.novel_cover = f"{API_URL}/get-image/{novel['image']}/novels/true"
         logger.info("Novel cover: %s", self.novel_cover)
 
         # Titles start with the novel's acronym ("SS - Capítulo 1"); a few have "?" for "í".

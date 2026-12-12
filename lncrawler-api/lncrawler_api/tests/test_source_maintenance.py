@@ -52,8 +52,6 @@ class PruneLibraryTests(MergeTestCase):
         self.dead_chapter = self.dead.chapters.order_by("chapter_id").first()
         self.keeper_chapter = self.keeper.chapters.order_by("chapter_id").first()
 
-
-
     def test_sample_percent_uses_md5_bucket_subset(self):
         import hashlib
         import uuid as uuidlib
@@ -61,9 +59,10 @@ class PruneLibraryTests(MergeTestCase):
         from ..management.commands.prune_library import Command
 
         for _ in range(30):
-            bare_novel(uuidlib.uuid4().hex,
-        novel_path="sample",
-    )
+            bare_novel(
+                uuidlib.uuid4().hex,
+                novel_path="sample",
+            )
 
         cmd = Command()
         cmd.percent = 50
@@ -79,7 +78,9 @@ class PruneLibraryTests(MergeTestCase):
         self.assertLess(len(sampled), len(all_ids))
 
         cmd.percent = 100
-        self.assertEqual(cmd._sample(Novel.objects.all()).count(), Novel.objects.count())
+        self.assertEqual(
+            cmd._sample(Novel.objects.all()).count(), Novel.objects.count()
+        )
 
     def test_empty_source_with_stale_flag_is_rechecked_on_disk(self):
         from io import StringIO
@@ -115,9 +116,10 @@ class PruneLibraryTests(MergeTestCase):
         from ..management.commands.prune_library import Command
 
         for _ in range(4):
-            bare_novel(uuidlib.uuid4().hex,
-        novel_path="paged",
-    )
+            bare_novel(
+                uuidlib.uuid4().hex,
+                novel_path="paged",
+            )
 
         cmd = Command()
         cmd.limit = 2
@@ -177,7 +179,8 @@ class PruneUnregisteredTests(TestCase):
     def test_folder_of_an_active_crawl_is_not_swept(self):
         # A crawl of a new novel writes into its folder before the novel row exists.
         job = Job.objects.create(
-            job_type=Job.JOB_TYPE_DOWNLOAD, status=Job.STATUS_DOWNLOADING,
+            job_type=Job.JOB_TYPE_DOWNLOAD,
+            status=Job.STATUS_DOWNLOADING,
             selected_novel={"title": "Orphan", "folder": "orphan"},
         )
         call_command("prune_library", "--apply", "--sweep-unregistered", verbosity=0)
@@ -254,10 +257,16 @@ class ConsolidateSourceViewsTests(TestCase):
         call_command("consolidate_source_views")
 
         user = WeeklySourceView.objects.get(
-            source=self.source, granularity=WeeklySourceView.WEEK, day=monday, is_bot=False
+            source=self.source,
+            granularity=WeeklySourceView.WEEK,
+            day=monday,
+            is_bot=False,
         )
         bot = WeeklySourceView.objects.get(
-            source=self.source, granularity=WeeklySourceView.WEEK, day=monday, is_bot=True
+            source=self.source,
+            granularity=WeeklySourceView.WEEK,
+            day=monday,
+            is_bot=True,
         )
         self.assertEqual(user.views, 3)
         self.assertEqual(bot.views, 4)
@@ -300,9 +309,13 @@ def _fake_crawler(name, hosts, is_disabled=False, disable_reason=None):
 class PruneHandledSourcesTests(TestCase):
     def _handled(self, classes, disabled_rows=()):
         _ensure_crawler_path()
-        with patch("lncrawl.core.sources.crawler_list", classes), \
-                patch("lncrawl.core.sources.load_sources"), \
-                patch("lncrawl.core.sources.load_disabled", return_value=list(disabled_rows)):
+        with (
+            patch("lncrawl.core.sources.crawler_list", classes),
+            patch("lncrawl.core.sources.load_sources"),
+            patch(
+                "lncrawl.core.sources.load_disabled", return_value=list(disabled_rows)
+            ),
+        ):
             return Command()._load_handled_sources()
 
     def test_a_yaml_disabled_host_is_not_handled(self):
@@ -311,7 +324,9 @@ class PruneHandledSourcesTests(TestCase):
         from lncrawl.core.sources import DisabledEntry
 
         alive = _fake_crawler("alive.com", ["alive.com"])
-        row = DisabledEntry("gone.example", "mtl", "machine-translated", ("m.gone.example",))
+        row = DisabledEntry(
+            "gone.example", "mtl", "machine-translated", ("m.gone.example",)
+        )
 
         handled = self._handled([alive], [row])
 
@@ -359,8 +374,6 @@ class PruneHandledSourcesTests(TestCase):
         self.assertIn("moved.example", handled)
 
 
-
-
 def _fake_7z_stream(members):
     """Stand-in for the archive read of ``json.7z``.
 
@@ -381,7 +394,8 @@ def _fake_7z_stream(members):
     def fake_popen(cmd, **kwargs):
         calls.append(cmd)
         child = [
-            sys.executable, "-c",
+            sys.executable,
+            "-c",
             "import sys; sys.stdout.buffer.write(open(sys.argv[1], 'rb').read())",
             payload_path,
         ]
@@ -395,8 +409,10 @@ def _archive(members):
     """Patch the archive listing and stream for ``members``; yields the Popen calls."""
     listing, fake_popen, calls, payload_path = _fake_7z_stream(members)
     try:
-        with patch.object(chapter_utils, "_list_archive_members", return_value=listing), \
-                patch("subprocess.Popen", side_effect=fake_popen):
+        with (
+            patch.object(chapter_utils, "_list_archive_members", return_value=listing),
+            patch("subprocess.Popen", side_effect=fake_popen),
+        ):
             yield calls
     finally:
         os.unlink(payload_path)
@@ -412,8 +428,10 @@ def _archive_failing():
         child = [sys.executable, "-c", "import sys; sys.exit(2)"]
         return real_popen(child, stdout=kwargs["stdout"], stderr=kwargs["stderr"])
 
-    with patch.object(chapter_utils, "_list_archive_members", return_value=listing), \
-            patch("subprocess.Popen", side_effect=fake_popen):
+    with (
+        patch.object(chapter_utils, "_list_archive_members", return_value=listing),
+        patch("subprocess.Popen", side_effect=fake_popen),
+    ):
         yield
 
 
@@ -431,14 +449,21 @@ class ReadChaptersByNameTests(TestCase):
         return dict(chapter_utils.iter_source_chapters(self.tmp, wanted_names=names))
 
     def test_batch_reads_missing_chapters_with_one_subprocess_call(self):
-        with _archive({
-            "json/00001.json": self._member(1),
-            "json/00002.json": self._member(2),
-        }) as calls:
+        with _archive(
+            {
+                "json/00001.json": self._member(1),
+                "json/00002.json": self._member(2),
+            }
+        ) as calls:
             result = self._read([1, 2])
 
-        self.assertEqual(result, {"json/00001.json": {"title": "c1", "body": "<p>hi</p>"},
-                                  "json/00002.json": {"title": "c2", "body": "<p>hi</p>"}})
+        self.assertEqual(
+            result,
+            {
+                "json/00001.json": {"title": "c1", "body": "<p>hi</p>"},
+                "json/00002.json": {"title": "c2", "body": "<p>hi</p>"},
+            },
+        )
         self.assertEqual(len(calls), 1)
         self.assertIn("-so", calls[0])
 
@@ -449,10 +474,12 @@ class ReadChaptersByNameTests(TestCase):
         self.assertEqual(set(result), {"json/00001.json"})
 
     def test_invalid_json_member_is_skipped(self):
-        with _archive({
-            "json/00001.json": self._member(1),
-            "json/00002.json": b"{not json",
-        }):
+        with _archive(
+            {
+                "json/00001.json": self._member(1),
+                "json/00002.json": b"{not json",
+            }
+        ):
             result = self._read([1, 2])
 
         self.assertEqual(set(result), {"json/00001.json"})
@@ -473,13 +500,17 @@ class ReadChaptersByNameTests(TestCase):
         os.makedirs(json_dir)
         with open(os.path.join(json_dir, "00001.json"), "w", encoding="utf-8") as fh:
             json.dump({"title": "disk"}, fh)
-        with _archive({
-            "json/00002.json": self._member(2),
-            "json/00003.json": self._member(3),
-        }) as calls:
+        with _archive(
+            {
+                "json/00002.json": self._member(2),
+                "json/00003.json": self._member(3),
+            }
+        ) as calls:
             result = self._read([1, 2, 3])
 
-        self.assertEqual(set(result), {"json/00001.json", "json/00002.json", "json/00003.json"})
+        self.assertEqual(
+            set(result), {"json/00001.json", "json/00002.json", "json/00003.json"}
+        )
         self.assertEqual(len(calls), 1)
 
     def test_real_7z_batch_reads_without_extracting(self):
@@ -490,15 +521,27 @@ class ReadChaptersByNameTests(TestCase):
         json_dir = os.path.join(self.tmp, "json")
         os.makedirs(json_dir)
         for number in (1, 2):
-            with open(os.path.join(json_dir, f"{number:05}.json"), "w", encoding="utf-8") as fh:
+            with open(
+                os.path.join(json_dir, f"{number:05}.json"), "w", encoding="utf-8"
+            ) as fh:
                 json.dump({"title": f"c{number}", "body": "<p>hello</p>"}, fh)
-        subprocess.run(["7z", "a", "json.7z", "json"], cwd=self.tmp, check=True, capture_output=True)
+        subprocess.run(
+            ["7z", "a", "json.7z", "json"],
+            cwd=self.tmp,
+            check=True,
+            capture_output=True,
+        )
         shutil.rmtree(json_dir)
 
         result = self._read([1, 2])
 
-        self.assertEqual(result, {"json/00001.json": {"title": "c1", "body": "<p>hello</p>"},
-                                  "json/00002.json": {"title": "c2", "body": "<p>hello</p>"}})
+        self.assertEqual(
+            result,
+            {
+                "json/00001.json": {"title": "c1", "body": "<p>hello</p>"},
+                "json/00002.json": {"title": "c2", "body": "<p>hello</p>"},
+            },
+        )
         self.assertFalse(os.path.exists(json_dir))
 
 
@@ -535,7 +578,9 @@ class PruneFixtureBase(MergeTestCase):
             synopsis="",
         )
         for number, body in bodies.items():
-            with open(os.path.join(json_dir, f"{number:05}.json"), "w", encoding="utf-8") as fh:
+            with open(
+                os.path.join(json_dir, f"{number:05}.json"), "w", encoding="utf-8"
+            ) as fh:
                 json.dump({"title": f"Chapter {number}", "body": body}, fh)
             Chapter.objects.create(
                 novel_from_source=source,
@@ -575,57 +620,72 @@ class PruneFixtureBase(MergeTestCase):
         }
 
 
-
-
-
-
-
-
-
-
 class PhaseTwoRepairTests(PruneFixtureBase):
     def _archived_source(self, slug, bodies):
         novel = self._novel(slug)
         source = self._text_source(
-            novel, ExternalSource.objects.create(source_name=f"{slug}-site"),
-            slug, bodies, archived=True,
+            novel,
+            ExternalSource.objects.create(source_name=f"{slug}-site"),
+            slug,
+            bodies,
+            archived=True,
         )
         source.chapters.update(has_content=False)
         return source
 
     def _members(self, numbers):
         return {
-            f"json/{n:05}.json": json.dumps({"title": f"c{n}", "body": _words("r", n)}).encode("utf-8")
+            f"json/{n:05}.json": json.dumps(
+                {"title": f"c{n}", "body": _words("r", n)}
+            ).encode("utf-8")
             for n in numbers
         }
 
     def test_dry_run_changes_nothing_and_creates_no_json_folder(self):
-        source = self._archived_source("repair-dry", {1: _words("r", 1), 2: _words("r", 2)})
+        source = self._archived_source(
+            "repair-dry", {1: _words("r", 1), 2: _words("r", 2)}
+        )
 
         cmd = self._prune_command()
-        with patch.object(chapter_utils, "iter_source_chapters",
-                          wraps=chapter_utils.iter_source_chapters) as spy, \
-                _archive(self._members((1, 2))):
+        with (
+            patch.object(
+                chapter_utils,
+                "iter_source_chapters",
+                wraps=chapter_utils.iter_source_chapters,
+            ) as spy,
+            _archive(self._members((1, 2))),
+        ):
             cmd._phase_empty_sources()
 
         self.assertEqual(spy.call_count, 1)
         self.assertEqual(source.chapters.filter(has_content=True).count(), 0)
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, source.source_path, "json")))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.tmp, source.source_path, "json"))
+        )
         self.assertIn("content present on disk", cmd.stdout.getvalue())
 
     def test_apply_repairs_has_content_without_extracting(self):
-        source = self._archived_source("repair-apply", {1: _words("r", 1), 2: _words("r", 2)})
+        source = self._archived_source(
+            "repair-apply", {1: _words("r", 1), 2: _words("r", 2)}
+        )
 
         cmd = self._prune_command()
         cmd.apply = True
-        with patch.object(chapter_utils, "iter_source_chapters",
-                          wraps=chapter_utils.iter_source_chapters) as spy, \
-                _archive(self._members((1, 2))):
+        with (
+            patch.object(
+                chapter_utils,
+                "iter_source_chapters",
+                wraps=chapter_utils.iter_source_chapters,
+            ) as spy,
+            _archive(self._members((1, 2))),
+        ):
             cmd._phase_empty_sources()
 
         self.assertEqual(spy.call_count, 1)
         self.assertEqual(source.chapters.filter(has_content=True).count(), 2)
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, source.source_path, "json")))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.tmp, source.source_path, "json"))
+        )
         self.assertTrue(NovelFromSource.objects.filter(pk=source.pk).exists())
         # The repair flipped has_content, so the stored available count follows it.
         source.refresh_from_db()
@@ -649,8 +709,10 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         """
         novel = self._novel("key-named")
         source = self._text_source(
-            novel, ExternalSource.objects.create(source_name="keynamed-site"),
-            "key-named", {1: _words("k", 1), 2: _words("k", 2)},
+            novel,
+            ExternalSource.objects.create(source_name="keynamed-site"),
+            "key-named",
+            {1: _words("k", 1), 2: _words("k", 2)},
         )
         for chapter in source.chapters.all():
             name = f"json/body-{chapter.chapter_id:016x}.json"
@@ -674,9 +736,16 @@ class PhaseTwoRepairTests(PruneFixtureBase):
     def test_zero_row_source_with_json_files_is_kept(self):
         novel = self._novel("zero-rows")
         source = self._text_source(
-            novel, ExternalSource.objects.create(source_name="zerosite"), "zero-rows", {},
+            novel,
+            ExternalSource.objects.create(source_name="zerosite"),
+            "zero-rows",
+            {},
         )
-        with open(os.path.join(self.tmp, source.source_path, "json", "00001.json"), "w", encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.tmp, source.source_path, "json", "00001.json"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
             json.dump({"title": "c1", "body": _words("z", 1)}, fh)
 
         cmd = self._prune_command()
@@ -687,21 +756,20 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         self.assertTrue(NovelFromSource.objects.filter(pk=source.pk).exists())
 
 
-
-
-
-
 class DeletionTests(PruneFixtureBase):
     def setUp(self):
         super().setUp()
         novel = self._novel("deletion")
         self.dead = self._text_source(
-            novel, ExternalSource.objects.create(source_name="deletion-site"),
-            "deletion", {1: _words("d", 1), 2: _words("d", 2)},
+            novel,
+            ExternalSource.objects.create(source_name="deletion-site"),
+            "deletion",
+            {1: _words("d", 1), 2: _words("d", 2)},
         )
         self.comment = Comment.objects.create(
             chapter=self.dead.chapters.order_by("chapter_id").last(),
-            author_name="anon", message="hi",
+            author_name="anon",
+            message="hi",
         )
         self.abs_dead = os.path.join(self.tmp, self.dead.source_path)
 
@@ -735,6 +803,3 @@ class DeletionTests(PruneFixtureBase):
         self.assertIsNone(cmd._move_to_trash("../x", FileJournal()))
         self.assertIsNone(cmd._move_to_trash(".", FileJournal()))
         self.assertTrue(os.path.isdir(outside))
-
-
-

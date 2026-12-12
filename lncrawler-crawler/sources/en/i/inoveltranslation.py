@@ -11,6 +11,7 @@
 - Search: server-side Payload "like" filter on title and originalTitle.
 - Volumes: the site labels them only "Volume: N", so they are titled "Volume N".
 """
+
 import html
 import logging
 import re
@@ -70,7 +71,10 @@ def _lexical_paragraphs(tree: Any) -> List[str]:
 
 
 def _paragraphs_html(paras: List[str]) -> str:
-    return "".join("<p>" + html.escape(t, quote=False).replace("\n", "<br>") + "</p>" for t in paras)
+    return "".join(
+        "<p>" + html.escape(t, quote=False).replace("\n", "<br>") + "</p>"
+        for t in paras
+    )
 
 
 def _novel_id(url: str) -> str:
@@ -167,7 +171,9 @@ class InoveTranslationCrawler(Crawler):
         if locked or drafts:
             logger.info(
                 "%s: skipped %d tier-locked and %d draft chapters",
-                nid, locked, drafts,
+                nid,
+                locked,
+                drafts,
             )
         # chapter numbers restart in each volume, so sort on both (stable for ties)
         keep.sort(key=lambda c: (c.get("volume") or 0, c.get("chapter") or 0))
@@ -212,7 +218,9 @@ class InoveTranslationCrawler(Crawler):
                     volume_title=f"Volume {key}" if key is not None else None,
                 )
             )
-        logger.info("%s: %d chapters in %d volumes", nid, len(self.chapters), len(self.volumes))
+        logger.info(
+            "%s: %d chapters in %d volumes", nid, len(self.chapters), len(self.volumes)
+        )
 
     # ---- chapter body ------------------------------------------------
 

@@ -28,9 +28,7 @@ class WuxiaDreamsCrawler(Crawler):
         )
 
     def search_novel(self, query):
-        soup = self.get_soup(
-            "{0}novels".format(self.home_url), params={"q": query}
-        )
+        soup = self.get_soup("{0}novels".format(self.home_url), params={"q": query})
         results = []
         seen = set()
         for a in soup.select("a[href]"):
@@ -151,7 +149,7 @@ class WuxiaDreamsCrawler(Crawler):
 
     def download_chapter_body(self, chapter):
         soup = self.get_soup(chapter["url"])
-        contents = soup.select_one("article.chapter-content-container") or soup.select_one(
-            "article"
-        )
+        contents = soup.select_one(
+            "article.chapter-content-container"
+        ) or soup.select_one("article")
         return self.cleaner.extract_contents(contents)

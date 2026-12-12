@@ -12,6 +12,7 @@ bodies are the post pages. Announcement and review posts are not chapters.
 
 No lock: the REST API reports ``content.protected`` false for all 6417 posts.
 """
+
 import html
 import json
 import logging
@@ -28,8 +29,12 @@ _POST_RE = re.compile(r"^https://futiledevices\.blog/\d{4}/\d{2}/\d{2}/[^/]+/$")
 _PROJECT_TITLE = re.compile(r"^([A-Z][A-Z0-9]{0,3})\s+[–-]\s+")
 _MAX_PAGE_PAGES = 5
 _NAV_SEL = ".sharedaddy, .sd-block, .jetpack-likes-widget-unloaded, .fd-universal-chapter-navigation"
-_NON_CHAPTER_RE = re.compile(r"(?:^|-)(?:discontinu|announcement|project-update|notice|novel-review)")
-_AUTHOR_RE = re.compile(r"Project Details\s+Author:\s*(.+?)\s+(?:Native Title:|Genre:|Tags:|Table of Contents)")
+_NON_CHAPTER_RE = re.compile(
+    r"(?:^|-)(?:discontinu|announcement|project-update|notice|novel-review)"
+)
+_AUTHOR_RE = re.compile(
+    r"Project Details\s+Author:\s*(.+?)\s+(?:Native Title:|Genre:|Tags:|Table of Contents)"
+)
 
 
 def _text(tag) -> str:
@@ -54,9 +59,13 @@ class FutileDevicesCrawler(Crawler):
 
     def _index(self) -> List[dict]:
         if getattr(self, "_routes", None) is None:
-            node = self.get_soup(self.home_url).select_one("script#fd-auto-projects-data")
+            node = self.get_soup(self.home_url).select_one(
+                "script#fd-auto-projects-data"
+            )
             if node is None or not node.string:
-                raise LNException("futiledevices novel index not found on the home page")
+                raise LNException(
+                    "futiledevices novel index not found on the home page"
+                )
             routes = json.loads(node.string)["routes"]
             known = {r["url"].rstrip("/") for r in routes}
             routes += self._project_pages(known)
@@ -92,23 +101,40 @@ class FutileDevicesCrawler(Crawler):
 
     def _page_author(self, url: str) -> str:
         ec = self.get_soup(url).select_one(".entry-content")
-        m = _AUTHOR_RE.search(" ".join(ec.get_text(" ").split())) if ec is not None else None
+        m = (
+            _AUTHOR_RE.search(" ".join(ec.get_text(" ").split()))
+            if ec is not None
+            else None
+        )
         return m.group(1).strip() if m else ""
 
     def _result(self, r: dict) -> SearchResult:
-        info = " · ".join(x for x in (r.get("status", "").title(), r.get("author", "")) if x)
+        info = " · ".join(
+            x for x in (r.get("status", "").title(), r.get("author", "")) if x
+        )
         return SearchResult(title=r["name"], url=r["url"], info=info)
 
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.strip().lower()
-        hits = [r for r in self._index() if q in r["name"].lower() or q in r.get("author", "").lower()]
+        hits = [
+            r
+            for r in self._index()
+            if q in r["name"].lower() or q in r.get("author", "").lower()
+        ]
         return [self._result(r) for r in hits]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return [self._result(r) for r in self._index()[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
-        route = next((r for r in self._index() if r["url"].rstrip("/") == self.novel_url.rstrip("/")), {})
+        route = next(
+            (
+                r
+                for r in self._index()
+                if r["url"].rstrip("/") == self.novel_url.rstrip("/")
+            ),
+            {},
+        )
         soup = self.get_soup(self.novel_url)
         ec = soup.select_one(".entry-content")
         if ec is None:
@@ -116,8 +142,12 @@ class FutileDevicesCrawler(Crawler):
         text = " ".join(ec.get_text(" ").split())
 
         self.novel_title = route.get("name") or _text(soup.select_one("h1"))
-        self.novel_author = ", ".join(part.strip() for part in route.get("author", "").split("/") if part.strip())
-        self.status = getattr(NovelStatus, route.get("status", "").lower(), NovelStatus.unknown)
+        self.novel_author = ", ".join(
+            part.strip() for part in route.get("author", "").split("/") if part.strip()
+        )
+        self.status = getattr(
+            NovelStatus, route.get("status", "").lower(), NovelStatus.unknown
+        )
         native = re.search(r"Native Title:\s*(.+?)\s+Genre:", text)
         if native:
             self.alternative_titles = [native.group(1).strip()]
@@ -139,7 +169,12 @@ class FutileDevicesCrawler(Crawler):
                 continue
             seen.add(url)
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=_text(a) or url.rstrip("/").split("/")[-1], url=url, volume=1)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=_text(a) or url.rstrip("/").split("/")[-1],
+                    url=url,
+                    volume=1,
+                )
             )
         self.volumes = [Volume(id=1)]
 

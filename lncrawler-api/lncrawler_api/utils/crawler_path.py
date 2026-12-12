@@ -1,4 +1,5 @@
 """Location of the lncrawler-crawler package and the file names it writes."""
+
 import sys
 from pathlib import Path
 

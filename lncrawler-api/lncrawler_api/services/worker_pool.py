@@ -72,7 +72,7 @@ def read_rss_mb():
             for line in handle:
                 if line.startswith("VmRSS:"):
                     return int(line.split()[1]) // 1024
-    except (OSError, ValueError, IndexError):
+    except OSError, ValueError, IndexError:
         pass
     return None
 
@@ -114,14 +114,14 @@ def rss_threshold_mb(memory_limit_mb, concurrency, reserve_mb=MEMORY_RESERVE_MB)
 def _env_int(name, default):
     try:
         return int(os.environ.get(name, default))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
 
 
 def _env_float(name, default):
     try:
         return float(os.environ.get(name, default))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
 
 
@@ -164,7 +164,12 @@ class LeaseRenewal:
     (it was reclaimed) stops being renewed: our writes are fenced from that moment.
     """
 
-    def __init__(self, renew=None, every=job_lease.RENEW_EVERY_SECONDS, seconds=job_lease.LEASE_SECONDS):
+    def __init__(
+        self,
+        renew=None,
+        every=job_lease.RENEW_EVERY_SECONDS,
+        seconds=job_lease.LEASE_SECONDS,
+    ):
         self.renew = renew or _renew_lease
         self.every = every
         self.seconds = seconds
@@ -209,7 +214,8 @@ class LeaseRenewal:
                     logger.warning(
                         "Job %s is no longer attempt %s (it was reclaimed): "
                         "stopping the lease renewal for it",
-                        target[0], target[1],
+                        target[0],
+                        target[1],
                     )
                     self.clear_job()
             except Exception:
@@ -249,7 +255,9 @@ class WarmWorker:
         self.release_failed = release_failed or crawler_supervisor.release_failed_job
         self.connect = connect or claim_connection
         self.concurrency = (
-            concurrency if concurrency is not None else _env_int("CRAWLER_CONCURRENCY", 1)
+            concurrency
+            if concurrency is not None
+            else _env_int("CRAWLER_CONCURRENCY", 1)
         )
         # Read at construction, so a caller (a test) can cap the count without an env var.
         self.max_jobs = MAX_JOBS if max_jobs is None else int(max_jobs)
@@ -258,7 +266,9 @@ class WarmWorker:
         self._memory_limit = memory_limit_mb
         self.poll = _env_float("CRAWLER_POLL", 2.0) if poll is None else float(poll)
         self.sleep = time.sleep if sleep is None else sleep
-        self.between_jobs = close_job_connections if between_jobs is None else between_jobs
+        self.between_jobs = (
+            close_job_connections if between_jobs is None else between_jobs
+        )
         self.renewal = LeaseRenewal() if renewal is None else renewal
         self.backoff = loop_backoff.Backoff(self.poll)
         self.conn = None
@@ -304,20 +314,28 @@ class WarmWorker:
             logger.warning(
                 "No memory limit in %s (missing or 'max'): the RSS exit rule is off and a "
                 "warm worker is replaced after %s job(s) only",
-                self.cgroup_path, self.max_jobs,
+                self.cgroup_path,
+                self.max_jobs,
             )
         else:
             logger.info(
                 "Warm worker %s: exit after %s job(s) or above %.0f MB "
                 "(limit %s MB - %s MB reserved, %s worker(s); rss now %s MB)",
-                os.getpid(), self.max_jobs, threshold, self.memory_limit_mb(),
-                MEMORY_RESERVE_MB, self.concurrency, self.rss_mb(),
+                os.getpid(),
+                self.max_jobs,
+                threshold,
+                self.memory_limit_mb(),
+                MEMORY_RESERVE_MB,
+                self.concurrency,
+                self.rss_mb(),
             )
             if threshold <= 0:
                 logger.warning(
                     "A limit of %s MB cannot hold %s worker(s) plus the %s MB reserve: "
                     "every job gets a new worker",
-                    self.memory_limit_mb(), self.concurrency, MEMORY_RESERVE_MB,
+                    self.memory_limit_mb(),
+                    self.concurrency,
+                    MEMORY_RESERVE_MB,
                 )
         self.renewal.start()
         try:
@@ -326,7 +344,10 @@ class WarmWorker:
                 if reason is not None:
                     logger.info(
                         "Warm worker %s exits after %s job(s): %s (rss %s MB, limit %s MB)",
-                        os.getpid(), self.jobs, reason, self.rss_mb(),
+                        os.getpid(),
+                        self.jobs,
+                        reason,
+                        self.rss_mb(),
                         None if threshold is None else "%.0f" % threshold,
                     )
                     return reason, self.jobs
@@ -355,7 +376,11 @@ class WarmWorker:
 
     def _run_one(self, conn, job_id, job_type, payload, attempt):
         logger.info(
-            "Worker %s running %s job %s (attempt %s)", os.getpid(), job_type, job_id, attempt
+            "Worker %s running %s job %s (attempt %s)",
+            os.getpid(),
+            job_type,
+            job_id,
+            attempt,
         )
         self.renewal.set_job(job_id, attempt)
         try:
@@ -364,12 +389,16 @@ class WarmWorker:
             # A job's error is the job's: this worker takes the next one (the alternative --
             # replacing the worker on every raise -- costs a process per failure and tells
             # the operator nothing more than this line).
-            logger.exception("Job %s raised; releasing it and taking the next one", job_id)
+            logger.exception(
+                "Job %s raised; releasing it and taking the next one", job_id
+            )
             try:
                 status = self.release_failed(conn, job_id, attempt)
                 if status is None:
                     logger.warning(
-                        "Job %s moved on (attempt %s is stale); left alone", job_id, attempt
+                        "Job %s moved on (attempt %s is stale); left alone",
+                        job_id,
+                        attempt,
                     )
                 elif status == "failed":
                     logger.error("Job %s exhausted retries; marked failed", job_id)

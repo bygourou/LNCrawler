@@ -8,6 +8,7 @@ before its "Translator Notes" / chapter list; it shows no author or status,
 so those stay empty. Chapter titles are "<Novel> Chapter N"; the novel name
 is trimmed. Body: ``.entry-content`` of the post via the REST API.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -67,7 +68,9 @@ class PenAndPaperTranslationsCrawler(WPCategoryTemplate):
         for page in pages if isinstance(pages, list) else []:
             slug = page.get("slug", "")
             have = set(_tokens(slug))
-            if all(t in have for t in want) and (best is None or len(slug) < len(best["slug"])):
+            if all(t in have for t in want) and (
+                best is None or len(slug) < len(best["slug"])
+            ):
                 best = page
         return best["link"] if best else None
 

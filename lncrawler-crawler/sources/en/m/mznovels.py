@@ -87,11 +87,15 @@ class MZNovelsCrawler(Crawler):
                 results.append(SearchResult(title=title, url=self.absolute_url(href)))
         return results
 
-    def _paged(self, path: str, cap: int, offset: int, limit: int) -> List[SearchResult]:
+    def _paged(
+        self, path: str, cap: int, offset: int, limit: int
+    ) -> List[SearchResult]:
         results: List[SearchResult] = []
         seen = set()
         for page in range(1, cap + 1):
-            url = self.absolute_url(f"{path}&page={page}" if "?" in path else f"{path}?page={page}")
+            url = self.absolute_url(
+                f"{path}&page={page}" if "?" in path else f"{path}?page={page}"
+            )
             # Each card is listed twice on a page (desktop and mobile block), so dedupe as we go.
             fresh = []
             for c in self._cards(self.get_soup(url)):
@@ -174,7 +178,10 @@ class MZNovelsCrawler(Crawler):
             if not new:
                 break
         else:
-            logger.warning("mznovels: chapter list hit the %d-page cap; it may be incomplete", CHAPTER_PAGE_CAP)
+            logger.warning(
+                "mznovels: chapter list hit the %d-page cap; it may be incomplete",
+                CHAPTER_PAGE_CAP,
+            )
         return [
             Chapter(id=i + 1, url=url, title=title)
             for i, (_, (url, title)) in enumerate(sorted(found.items()))
@@ -183,7 +190,9 @@ class MZNovelsCrawler(Crawler):
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         if _LOGIN_POPUP in soup.get_text(" "):
-            raise LNException("mznovels: session is not logged in, chapter body withheld")
+            raise LNException(
+                "mznovels: session is not logged in, chapter body withheld"
+            )
         body = soup.select_one("div.formatted-content")
         if not isinstance(body, Tag):
             raise LNException(f"mznovels: no chapter text on {chapter.url}")

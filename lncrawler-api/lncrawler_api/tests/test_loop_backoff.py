@@ -36,7 +36,9 @@ def _messages(logs, level=logging.INFO):
 class BackoffTests(SimpleTestCase):
     def test_doubles_per_consecutive_error_and_caps_at_the_ceiling(self):
         backoff = Backoff(20)
-        self.assertEqual([backoff.fail() for _ in range(6)], [20, 40, 80, 160, 300, 300])
+        self.assertEqual(
+            [backoff.fail() for _ in range(6)], [20, 40, 80, 160, 300, 300]
+        )
         self.assertEqual(CEILING_SECONDS, 300)
 
     def test_a_success_resets_the_count(self):
@@ -81,10 +83,12 @@ class FeederLoopTests(SimpleTestCase):
 
     def _run(self, max_waits, reconnect=None, on_tick=None, **seams):
         stop_event = _StopEvent(max_waits)
-        with mock.patch("django.db.close_old_connections", reconnect or mock.Mock()), \
-                mock.patch("django.db.connection"), \
-                mock.patch.multiple(harvest_service, **seams), \
-                self.assertLogs("lncrawler_api.harvest", "DEBUG") as logs:
+        with (
+            mock.patch("django.db.close_old_connections", reconnect or mock.Mock()),
+            mock.patch("django.db.connection"),
+            mock.patch.multiple(harvest_service, **seams),
+            self.assertLogs("lncrawler_api.harvest", "DEBUG") as logs,
+        ):
             harvest_service.run_feeder(stop_event, interval=20, on_tick=on_tick)
         return stop_event.waits, logs
 
@@ -96,7 +100,9 @@ class FeederLoopTests(SimpleTestCase):
             release_feeder_lock=mock.Mock(),
         )
         self.assertEqual(waits, [20, 40, 80, 160, 300, 300, 300, 300, 300])
-        self.assertIn("tick failed; retrying in 300.0s", _messages(logs, logging.ERROR)[-1])
+        self.assertIn(
+            "tick failed; retrying in 300.0s", _messages(logs, logging.ERROR)[-1]
+        )
 
     def test_a_good_tick_resets_the_backoff_after_the_ceiling(self):
         errors = [RuntimeError("boom")] * 8
@@ -130,7 +136,9 @@ class FeederLoopTests(SimpleTestCase):
             release_feeder_lock=mock.Mock(),
         )
         self.assertEqual(waits, [20, 40, 80])
-        self.assertIn("tick failed; retrying in 80.0s", _messages(logs, logging.ERROR)[-1])
+        self.assertIn(
+            "tick failed; retrying in 80.0s", _messages(logs, logging.ERROR)[-1]
+        )
 
     def test_a_lock_held_elsewhere_waits_the_base_interval(self):
         waits, _logs = self._run(
@@ -179,18 +187,28 @@ class ScanTickTests(SimpleTestCase):
 
     def test_each_wait_pass_stamps_the_tick(self):
         hook = mock.Mock()
-        with mock.patch.object(harvest_service.subprocess, "Popen", return_value=self._proc(3)), \
-                self.assertLogs("lncrawler_api.harvest", "DEBUG"):
+        with (
+            mock.patch.object(
+                harvest_service.subprocess, "Popen", return_value=self._proc(3)
+            ),
+            self.assertLogs("lncrawler_api.harvest", "DEBUG"),
+        ):
             self.assertEqual(harvest_service.run_scan_subprocess(on_tick=hook), 0)
         self.assertEqual(hook.call_count, 3)
 
     def test_a_scan_past_its_own_timeout_is_killed(self):
         # Two wait passes expire, then the kill's own communicate() reaps it.
         proc = self._proc(2)
-        with mock.patch.object(harvest_service.subprocess, "Popen", return_value=proc), \
-                mock.patch.object(harvest_service.time, "monotonic", side_effect=[0, 0, 1801]), \
-                self.assertLogs("lncrawler_api.harvest", "ERROR") as logs:
-            self.assertEqual(harvest_service.run_scan_subprocess(on_tick=mock.Mock()), -1)
+        with (
+            mock.patch.object(harvest_service.subprocess, "Popen", return_value=proc),
+            mock.patch.object(
+                harvest_service.time, "monotonic", side_effect=[0, 0, 1801]
+            ),
+            self.assertLogs("lncrawler_api.harvest", "ERROR") as logs,
+        ):
+            self.assertEqual(
+                harvest_service.run_scan_subprocess(on_tick=mock.Mock()), -1
+            )
         proc.kill.assert_called_once()
         self.assertIn("timed out after 1800s", logs.output[-1])
 
@@ -199,11 +217,19 @@ class SupervisorPollTests(SimpleTestCase):
     """``Supervisor.run``: backoff on a failing turn, plain poll on an idle one."""
 
     def _run(
-        self, turns, module_seams=None, instance_seams=None, requeue_every=0,
-        workers=0, concurrency=1, spawn=None,
+        self,
+        turns,
+        module_seams=None,
+        instance_seams=None,
+        requeue_every=0,
+        workers=0,
+        concurrency=1,
+        spawn=None,
     ):
         mod = _supervisor()
-        sup = mod.Supervisor(concurrency=concurrency, poll=2.0, requeue_every=requeue_every)
+        sup = mod.Supervisor(
+            concurrency=concurrency, poll=2.0, requeue_every=requeue_every
+        )
         waits = []
         stopped = mock.Mock()
 
@@ -259,7 +285,8 @@ class SupervisorPollTests(SimpleTestCase):
         )
         self.assertEqual(waits, [2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0, 300.0])
         self.assertIn(
-            "Poll loop error #9; retrying in 300.0s", _messages(logs, logging.WARNING)[-1]
+            "Poll loop error #9; retrying in 300.0s",
+            _messages(logs, logging.WARNING)[-1],
         )
 
     def test_two_failed_spawns_back_off_and_the_good_turn_resets_it(self):

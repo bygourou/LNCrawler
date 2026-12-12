@@ -67,23 +67,33 @@ class CookiePastaCrawler(Crawler):
         return self._cards(self.get_soup(f"{self.home_url}?s={quote_plus(query)}"))[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50):
-        return self._cards(self.get_soup(f"{self.home_url}novel/"))[offset : offset + limit]
+        return self._cards(self.get_soup(f"{self.home_url}novel/"))[
+            offset : offset + limit
+        ]
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         title = soup.select_one("h1.novel-title")
-        self.novel_title = " ".join(title.get_text(" ", strip=True).split()) if title else ""
+        self.novel_title = (
+            " ".join(title.get_text(" ", strip=True).split()) if title else ""
+        )
         author = soup.select_one("p.novel-author")
-        author_text = " ".join(author.get_text(" ", strip=True).split()) if author else ""
+        author_text = (
+            " ".join(author.get_text(" ", strip=True).split()) if author else ""
+        )
         self.novel_author = author_text.removeprefix("by ").strip()
         cover = soup.select_one(".novel-cover img")
         self.novel_cover = self.image_url(cover) if cover else None
         intro = soup.select_one(".novel-intro")
         if intro:
-            paras = (" ".join(p.get_text(" ", strip=True).split()) for p in intro.select("p"))
+            paras = (
+                " ".join(p.get_text(" ", strip=True).split()) for p in intro.select("p")
+            )
             self.novel_synopsis = "\n".join(t for t in paras if t)
         genre_tag = soup.select_one("span.novel-genre")
-        genre_text = " ".join(genre_tag.get_text(" ", strip=True).split()) if genre_tag else ""
+        genre_text = (
+            " ".join(genre_tag.get_text(" ", strip=True).split()) if genre_tag else ""
+        )
         genre = genre_text.removeprefix("Genre:").strip()
         self.novel_tags = [genre] if genre else []
 
@@ -94,8 +104,14 @@ class CookiePastaCrawler(Crawler):
             titles[a["href"]] = " ".join(a.get_text(" ", strip=True).split())
         sitemap = self.get_response(self.home_url + "chapter-sitemap.xml").text
         slug = self.novel_url.rstrip("/").split("/")[-1]
-        catalog = [r.url.rstrip("/").split("/")[-1] for r in self._cards(self.get_soup(f"{self.home_url}novel/"))]
-        legacy_ok = slug in catalog and [_initials(s) for s in catalog].count(_initials(slug)) == 1
+        catalog = [
+            r.url.rstrip("/").split("/")[-1]
+            for r in self._cards(self.get_soup(f"{self.home_url}novel/"))
+        ]
+        legacy_ok = (
+            slug in catalog
+            and [_initials(s) for s in catalog].count(_initials(slug)) == 1
+        )
         urls = {}
         for loc in list(titles) + re.findall(r"<loc>([^<]+)</loc>", sitemap):
             num = _chapter_number(loc, slug, self.home_url, legacy_ok)
@@ -117,7 +133,8 @@ class CookiePastaCrawler(Crawler):
         if first is not None:
             text = " ".join(first.get_text(" ", strip=True).split())
             if first.name in ("h2", "h3") or (
-                first.name == "p" and (re.match(r"Chapter \d+:", text) or text == chapter.title)
+                first.name == "p"
+                and (re.match(r"Chapter \d+:", text) or text == chapter.title)
             ):
                 if len(text) < 150:
                     first.decompose()

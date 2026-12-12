@@ -58,7 +58,9 @@ class TheBukuzCrawler(Crawler):
             seen.add(url)
             card = a.find_parent(["li", "article"])
             img = card.find("img") if card else None
-            results.append(SearchResult(title=title, url=url, cover=self.image_url(img)))
+            results.append(
+                SearchResult(title=title, url=url, cover=self.image_url(img))
+            )
         return results
 
     # -- search / browse ---------------------------------------------- #
@@ -72,7 +74,11 @@ class TheBukuzCrawler(Crawler):
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 100:
-            url = f"{self.home_url}series/" if page == 1 else f"{self.home_url}series/page/{page}/"
+            url = (
+                f"{self.home_url}series/"
+                if page == 1
+                else f"{self.home_url}series/page/{page}/"
+            )
             soup = self.get_soup(url)
             fresh = [r for r in self._series_links(soup) if r.url not in seen]
             if not fresh:
@@ -163,7 +169,9 @@ class TheBukuzCrawler(Crawler):
                 )
             )
         self.volumes = [volumes[k] for k in sorted(volumes)]
-        logger.info("Found %d chapters in %d volume(s)", len(self.chapters), len(self.volumes))
+        logger.info(
+            "Found %d chapters in %d volume(s)", len(self.chapters), len(self.volumes)
+        )
 
     # -- chapter body -------------------------------------------------- #
 

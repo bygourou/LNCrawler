@@ -105,7 +105,9 @@ class App:
                 pass
 
         self.chapters = self.crawler.chapters[:]
-        self.good_file_name = _safe_folder_name(slugify(self.crawler.novel_title or "unknown"))
+        self.good_file_name = _safe_folder_name(
+            slugify(self.crawler.novel_title or "unknown")
+        )
 
         if not self.output_path:
             source = (

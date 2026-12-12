@@ -14,6 +14,7 @@ Cleaning: the ``.chapter-warning`` notice box (for example "One chapter unlocks
 every wednesday") is removed, and so are any Ko-fi / "System Notification" /
 "review on NU" paragraphs. Type labels ("Webnovel") are dropped from the tags.
 """
+
 import logging
 import re
 from typing import List
@@ -26,9 +27,13 @@ from lncrawl.templates.madara import MadaraTLTemplate
 logger = logging.getLogger(__name__)
 
 # Type labels shown as genre/tag chips, not real tags.
-_TYPE_LABEL = re.compile(r"^((web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?|cn|kr|jp|en)$", re.I)
+_TYPE_LABEL = re.compile(
+    r"^((web ?novels?|light novels?|novels?)(\s+(cn|kr|jp|en))?|cn|kr|jp|en)$", re.I
+)
 # Site promo paragraphs (scoped flags so the pattern can join the cleaner's regex).
-_PROMO_TEXT = r"(?i:ko-?fi|system notification|support us on|review (?:it |this )?(?:on|at) nu\b)"
+_PROMO_TEXT = (
+    r"(?i:ko-?fi|system notification|support us on|review (?:it |this )?(?:on|at) nu\b)"
+)
 # dflazy: Madara's default; lazy.png / lazy-WxH.png: the site's own 'no cover yet' image.
 _PLACEHOLDER_RE = re.compile(r"dflazy|/lazy(-\d+x\d+)?\.(png|jpe?g|webp)|^data:", re.I)
 
@@ -92,7 +97,9 @@ class System707Crawler(MadaraTLTemplate):
     def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
         out = []
         for card in soup.select(".page-item-detail"):
-            a = card.select_one(".post-title a[href]") or card.select_one(".item-thumb a[href]")
+            a = card.select_one(".post-title a[href]") or card.select_one(
+                ".item-thumb a[href]"
+            )
             if not a:
                 continue
             title = a.get_text(" ", strip=True) or str(a.get("title") or "").strip()

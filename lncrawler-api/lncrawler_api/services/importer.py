@@ -89,7 +89,7 @@ from lncrawl.core.fingerprint import (  # noqa: E402
 )
 from lncrawl.core.keys import chapter_key  # noqa: E402
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 # The anomaly guard's thresholds: no per-source override until a source needs one.
 ANOMALY_MIN_CHAPTERS = 20
@@ -99,17 +99,17 @@ ANOMALY_WORD_RATIO = 0.30
 # The record's words -> the DB's SMALLINT codes (Chapter.KIND_CHOICES and
 # Chapter.NUMBER_SOURCE_CHOICES, whose order these follow).
 KIND_CODES = {
-    'main': Chapter.KIND_MAIN,
-    'side': 1,
-    'prologue': 2,
-    'epilogue': 3,
-    'illustration': 4,
-    'notice': 5,
+    "main": Chapter.KIND_MAIN,
+    "side": 1,
+    "prologue": 2,
+    "epilogue": 3,
+    "illustration": 4,
+    "notice": 5,
 }
 NUMBER_SOURCE_CODES = {
-    'none': Chapter.NUMBER_SOURCE_NONE,
-    'parsed': Chapter.NUMBER_SOURCE_PARSED,
-    'site': Chapter.NUMBER_SOURCE_SITE,
+    "none": Chapter.NUMBER_SOURCE_NONE,
+    "parsed": Chapter.NUMBER_SOURCE_PARSED,
+    "site": Chapter.NUMBER_SOURCE_SITE,
 }
 
 # A body name refused by validation: the stored body_ref is left alone.
@@ -125,7 +125,7 @@ class ImportSkipped(RuntimeError):
     """
 
     def __init__(self, reason, external_source_pk=None):
-        super().__init__(f'import skipped by the anomaly guard: {reason}')
+        super().__init__(f"import skipped by the anomaly guard: {reason}")
         self.reason = reason
         self.external_source_pk = external_source_pk
 
@@ -143,9 +143,23 @@ class _Incoming:
     """
 
     __slots__ = (
-        'position', 'key', 'url', 'title', 'volume', 'volume_title', 'body_ref',
-        'has_content', 'word_count', 'number', 'number_source', 'number_in_volume', 'kind',
-        'published_at', 'locked', 'fingerprint', 'norm_length',
+        "position",
+        "key",
+        "url",
+        "title",
+        "volume",
+        "volume_title",
+        "body_ref",
+        "has_content",
+        "word_count",
+        "number",
+        "number_source",
+        "number_in_volume",
+        "kind",
+        "published_at",
+        "locked",
+        "fingerprint",
+        "norm_length",
     )
 
 
@@ -165,6 +179,7 @@ class _Target:
 # Entry point
 # ---------------------------------------------------------------------------------------
 
+
 def import_source(meta_json_path, added_by=None, job=None):
     """Import one ``meta.json`` (a v3 record) into the database.
 
@@ -180,7 +195,7 @@ def import_source(meta_json_path, added_by=None, job=None):
     # before the first chapter was listed): it imports the metadata and touches no chapter,
     # exactly as today, and the guard has nothing to compare. ``Record.chapters`` defaults to
     # ``[]``, so the check is on the raw file, where an absent key means "not described".
-    chapter_list_stated = 'chapters' in meta
+    chapter_list_stated = "chapters" in meta
 
     source_dir = os.path.dirname(meta_json_path)
     incoming = _incoming(record)
@@ -219,7 +234,7 @@ def import_source(meta_json_path, added_by=None, job=None):
 
 
 def _load_meta(meta_json_path):
-    with open(meta_json_path, 'r', encoding='utf-8') as handle:
+    with open(meta_json_path, "r", encoding="utf-8") as handle:
         return json.load(handle)
 
 
@@ -241,19 +256,20 @@ def _fence_job(job):
     attempt = (
         Job.objects.select_for_update()
         .filter(pk=job.pk)
-        .values_list('attempt', flat=True)
+        .values_list("attempt", flat=True)
         .first()
     )
     if attempt != job.attempt:
         raise ImportAborted(
-            f'job {job.pk} is at attempt {attempt!r}, not {job.attempt!r}: '
-            'another attempt owns it, so this one must not import'
+            f"job {job.pk} is at attempt {attempt!r}, not {job.attempt!r}: "
+            "another attempt owns it, so this one must not import"
         )
 
 
 # ---------------------------------------------------------------------------------------
 # The record as rows of the import
 # ---------------------------------------------------------------------------------------
+
 
 def _incoming(record):
     """The record's chapters in the order they will be numbered, de-duplicated."""
@@ -269,17 +285,21 @@ def _incoming(record):
         if key in taken_keys:
             # The collision rule, applied to the incoming list: the unique key index
             # allows one row per key, and dropping a chapter would lose it.
-            key = f'{key}#{position}'
-            logger.warning('Import: two chapter entries for key %r, position %s suffixed', chapter.key, position)
+            key = f"{key}#{position}"
+            logger.warning(
+                "Import: two chapter entries for key %r, position %s suffixed",
+                chapter.key,
+                position,
+            )
         taken_keys.add(key)
 
         item = _Incoming()
         item.position = position
         item.key = key
-        item.url = truncate(chapter.url or '')
-        item.title = truncate(chapter.title or f'Chapter {position}')
+        item.url = truncate(chapter.url or "")
+        item.title = truncate(chapter.title or f"Chapter {position}")
         item.volume = chapter.volume or 0
-        item.volume_title = truncate(volume_titles.get(chapter.volume, '') or '')
+        item.volume_title = truncate(volume_titles.get(chapter.volume, "") or "")
         item.body_ref = _body_ref(chapter.body_file)
         item.number = chapter.number
         item.number_source = NUMBER_SOURCE_CODES[chapter.number_source]
@@ -317,17 +337,17 @@ def _body_ref(name):
     """
     if not name:
         return None
-    raw = str(name).strip().replace('\\', '/')
-    if raw.startswith('/') or raw.startswith('-') or _has_drive(raw):
+    raw = str(name).strip().replace("\\", "/")
+    if raw.startswith("/") or raw.startswith("-") or _has_drive(raw):
         return _refused(name)
-    body = raw if raw.startswith('json/') else f'json/{raw}'
-    if '..' in body.split('/'):
+    body = raw if raw.startswith("json/") else f"json/{raw}"
+    if ".." in body.split("/"):
         return _refused(name)
     return body
 
 
 def _has_drive(name):
-    return len(name) > 1 and name[1] == ':' and name[0].isalpha()
+    return len(name) > 1 and name[1] == ":" and name[0].isalpha()
 
 
 def _refused(name):
@@ -365,7 +385,8 @@ def _read_bodies(source_dir, incoming):
     source whose bodies are all empty.
     """
     wanted = {
-        item.body_ref for item in incoming
+        item.body_ref
+        for item in incoming
         if item.has_content is None and isinstance(item.body_ref, str)
     }
     if not wanted:
@@ -374,17 +395,20 @@ def _read_bodies(source_dir, incoming):
         return dict(chapter_utils.iter_source_chapters(source_dir, wanted_names=wanted))
     except chapter_utils.SourceLockTimeout as error:
         # A crawl is compressing the source: transient, so not an issue report.
-        logger.warning('Import: source busy, no bodies used for %s: %s', source_dir, error)
+        logger.warning(
+            "Import: source busy, no bodies used for %s: %s", source_dir, error
+        )
     except (chapter_utils.ChapterReadError, OSError) as error:
         # A failed archive read is not an empty source: the stored flags stand, and the next
         # import recomputes them.
-        logger.error('Import: body read gave nothing for %s: %s', source_dir, error)
+        logger.error("Import: body read gave nothing for %s: %s", source_dir, error)
     return None
 
 
 # ---------------------------------------------------------------------------------------
 # Anomaly guard
 # ---------------------------------------------------------------------------------------
+
 
 def _check_anomaly(existing_rows, incoming, record, target):
     """Raise ``ImportSkipped`` when this crawl's table of contents looks wrong.
@@ -409,28 +433,37 @@ def _check_anomaly(existing_rows, incoming, record, target):
         return  # nothing to protect: a first import cannot lose data
     if not incoming:
         raise ImportSkipped(
-            'the table of contents came back empty', target.external_source.pk
+            "the table of contents came back empty", target.external_source.pk
         )
-    pairs, _key_of, stale = _match_rows(
-        incoming, existing_rows, target.existing
-    )
+    pairs, _key_of, stale = _match_rows(incoming, existing_rows, target.existing)
     matched_pks = {row.pk for row in pairs.values()}
     stale_pks = {row.pk for row in stale}
     orphans = [
-        row for row in existing_rows
+        row
+        for row in existing_rows
         if row.pk not in matched_pks and row.pk not in stale_pks
     ]
     kept = _protected_by_user_data([row.pk for row in orphans])
-    described = list(pairs.values()) + stale + [row for row in orphans if row.pk not in kept]
-    if len(existing_rows) >= ANOMALY_MIN_CHAPTERS and len(incoming) < len(described) / 2:
+    described = (
+        list(pairs.values()) + stale + [row for row in orphans if row.pk not in kept]
+    )
+    if (
+        len(existing_rows) >= ANOMALY_MIN_CHAPTERS
+        and len(incoming) < len(described) / 2
+    ):
         raise ImportSkipped(
-            f'{len(incoming)} chapters for the {len(described)} the previous table of '
-            'contents described (under half)',
+            f"{len(incoming)} chapters for the {len(described)} the previous table of "
+            "contents described (under half)",
             target.external_source.pk,
         )
     downloaded = [item.word_count for item in incoming if item.word_count is not None]
-    existing_counts = [row.word_count for row in described if row.word_count is not None]
-    if len(downloaded) < ANOMALY_WORD_SAMPLE or len(existing_counts) < ANOMALY_WORD_SAMPLE:
+    existing_counts = [
+        row.word_count for row in described if row.word_count is not None
+    ]
+    if (
+        len(downloaded) < ANOMALY_WORD_SAMPLE
+        or len(existing_counts) < ANOMALY_WORD_SAMPLE
+    ):
         return
     # An incremental crawl carries `word_count` over for every reused body, so this rule
     # can only fire on a crawl that re-fetched the bodies.
@@ -438,8 +471,8 @@ def _check_anomaly(existing_rows, incoming, record, target):
     existing_median = statistics.median(existing_counts)
     if downloaded_median < ANOMALY_WORD_RATIO * existing_median:
         raise ImportSkipped(
-            f'median word count {downloaded_median:g} against {existing_median:g} existing '
-            f'(under {ANOMALY_WORD_RATIO:.0%})',
+            f"median word count {downloaded_median:g} against {existing_median:g} existing "
+            f"(under {ANOMALY_WORD_RATIO:.0%})",
             target.external_source.pk,
         )
 
@@ -456,19 +489,20 @@ def _record_anomaly(external_source_pk):
         return
     now = timezone.now()
     ExternalSource.objects.filter(pk=external_source_pk).update(
-        consecutive_failures=F('consecutive_failures') + 1,
+        consecutive_failures=F("consecutive_failures") + 1,
         failing_since=Case(
             When(failing_since__isnull=True, then=Value(now)),
-            default=F('failing_since'),
+            default=F("failing_since"),
             output_field=DateTimeField(),
         ),
-        last_failure_kind='anomaly',
+        last_failure_kind="anomaly",
     )
 
 
 # ---------------------------------------------------------------------------------------
 # Metadata
 # ---------------------------------------------------------------------------------------
+
 
 def _resolve_target(record, source_dir, added_by):
     """The novel, its ``ExternalSource`` and the row this import updates (or None).
@@ -487,7 +521,7 @@ def _resolve_target(record, source_dir, added_by):
     if novel is None:
         novel, _created = Novel.objects.get_or_create(
             slug=novel_slug,
-            defaults={'novel_path': novel_path, 'added_by': added_by},
+            defaults={"novel_path": novel_path, "added_by": added_by},
         )
 
     source_url = truncate(record.novel.url)
@@ -500,7 +534,7 @@ def _resolve_target(record, source_dir, added_by):
     existing = (
         NovelFromSource.objects.select_for_update()
         .filter(novel=novel, source_url=source_url)
-        .order_by('pk')
+        .order_by("pk")
         .first()
     )
     if existing is None:
@@ -508,7 +542,12 @@ def _resolve_target(record, source_dir, added_by):
         # novel and a light novel of one title, so the title's edition decides between them.
         title = record.novel.title
         crawled_edition = _edition(record)
-        for candidate in NovelFromSource.objects.select_for_update().filter(novel=novel).filter(lookup).order_by('pk'):
+        for candidate in (
+            NovelFromSource.objects.select_for_update()
+            .filter(novel=novel)
+            .filter(lookup)
+            .order_by("pk")
+        ):
             # The title's own edition comes before the stored one: an LN title must not adopt
             # the WN row's label (``title_signals.same_work``).
             incoming_edition = (
@@ -519,7 +558,8 @@ def _resolve_target(record, source_dir, added_by):
                 break
 
     external_source = (
-        existing.external_source if existing is not None
+        existing.external_source
+        if existing is not None
         else _external_source_for(source_key)
     )
     return _Target(
@@ -547,14 +587,14 @@ def _external_source_for(source_key):
     try:
         with transaction.atomic():
             return ExternalSource.objects.get_or_create(
-                key=source_key, defaults={'source_name': source_key}
+                key=source_key, defaults={"source_name": source_key}
             )[0]
     except Exception:
         row = ExternalSource.objects.filter(source_name=source_key).first()
         if row is None:
             raise
         logger.warning(
-            'The site %r already exists under that name with no key; the import reuses it',
+            "The site %r already exists under that name with no key; the import reuses it",
             source_key,
         )
         return row
@@ -562,7 +602,7 @@ def _external_source_for(source_key):
 
 def _edition(record):
     """The crawler's own edition label."""
-    return str(record.novel.edition or '').strip()[:100]
+    return str(record.novel.edition or "").strip()[:100]
 
 
 def _editors(record):
@@ -579,8 +619,8 @@ def _status(record):
     """
     for value in (record.novel.translation_status, record.novel.original_status):
         if value:
-            return 'On Hiatus' if value == 'Hiatus' else value
-    return 'Unknown'
+            return "On Hiatus" if value == "Hiatus" else value
+    return "Unknown"
 
 
 def _write_source(target, record, incoming):
@@ -592,7 +632,7 @@ def _write_source(target, record, incoming):
     novel_meta = record.novel
     title = novel_meta.title
     if not title:
-        raise ValueError('The meta.json file does not contain a novel title')
+        raise ValueError("The meta.json file does not contain a novel title")
 
     crawled_edition = _edition(record)
     edition = crawled_edition or edition_label_from_title(title)
@@ -627,7 +667,7 @@ def _write_source(target, record, incoming):
             duplicate.delete()
     source_slug = slugify(os.path.basename(source_dir))
 
-    age_rating = novel_meta.age_rating or 'all'
+    age_rating = novel_meta.age_rating or "all"
     novel_from_source.novel = target.novel
     novel_from_source.source_url = source_url
     novel_from_source.external_source = target.external_source
@@ -640,21 +680,21 @@ def _write_source(target, record, incoming):
     # Only keep the cover if the file actually exists: the crawler no longer writes a
     # placeholder cover, so a missing cover.jpg must stay NULL.
     novel_from_source.cover_file = None
-    if os.path.isfile(os.path.join(source_dir, 'cover.jpg')):
-        novel_from_source.cover_file = 'cover.jpg'
-    novel_from_source.cover_url = truncate(novel_meta.cover_url or '')
-    novel_from_source.language = novel_meta.language or 'en'
+    if os.path.isfile(os.path.join(source_dir, "cover.jpg")):
+        novel_from_source.cover_file = "cover.jpg"
+    novel_from_source.cover_url = truncate(novel_meta.cover_url or "")
+    novel_from_source.language = novel_meta.language or "en"
     novel_from_source.status = _status(record)
-    novel_from_source.synopsis = novel_meta.synopsis or ''
-    novel_from_source.adult_from_source = age_rating == 'r18'
+    novel_from_source.synopsis = novel_meta.synopsis or ""
+    novel_from_source.adult_from_source = age_rating == "r18"
     # Effective flag; _set_source_tags recomputes it once the new tags are linked.
     novel_from_source.is_adult = novel_from_source.adult_from_source or (
         novel_from_source.pk is not None
         and novel_from_source.tags.filter(is_adult=True).exists()
     )
-    novel_from_source.original_publisher = truncate(novel_meta.original_publisher or '')
-    novel_from_source.english_publisher = truncate(novel_meta.english_publisher or '')
-    novel_from_source.novelupdates_url = truncate(novel_meta.novelupdates_url or '')
+    novel_from_source.original_publisher = truncate(novel_meta.original_publisher or "")
+    novel_from_source.english_publisher = truncate(novel_meta.english_publisher or "")
+    novel_from_source.novelupdates_url = truncate(novel_meta.novelupdates_url or "")
     novel_from_source.last_chapter_update = timezone.now()
     novel_from_source.source_version = novel_meta.source_version
     novel_from_source.work_type = novel_meta.work_type
@@ -673,15 +713,40 @@ def _write_source(target, record, incoming):
     else:
         # Not the chapter stats: this row was loaded before the chapters below change, so a
         # full save would write their old values back.
-        novel_from_source.save(update_fields=[
-            'novel', 'source_url', 'external_source', 'title', 'edition', 'source_slug',
-            'source_folder', 'cover_file', 'cover_url', 'language', 'status', 'synopsis',
-            'adult_from_source', 'is_adult', 'original_publisher', 'english_publisher',
-            'novelupdates_url', 'last_chapter_update', 'source_version',
-            'work_type', 'translation_type', 'original_language', 'original_status',
-            'translation_status', 'age_rating', 'year', 'source_rating', 'source_views',
-            'model_version', 'updated_at',
-        ])
+        novel_from_source.save(
+            update_fields=[
+                "novel",
+                "source_url",
+                "external_source",
+                "title",
+                "edition",
+                "source_slug",
+                "source_folder",
+                "cover_file",
+                "cover_url",
+                "language",
+                "status",
+                "synopsis",
+                "adult_from_source",
+                "is_adult",
+                "original_publisher",
+                "english_publisher",
+                "novelupdates_url",
+                "last_chapter_update",
+                "source_version",
+                "work_type",
+                "translation_type",
+                "original_language",
+                "original_status",
+                "translation_status",
+                "age_rating",
+                "year",
+                "source_rating",
+                "source_views",
+                "model_version",
+                "updated_at",
+            ]
+        )
     # The flag just saved decides the novel's: refresh it now, not only once the tags are linked.
     sources_models.refresh_novel_adult([target.novel.pk])
     refresh_naming(target.novel)
@@ -702,7 +767,8 @@ def _write_people(novel_from_source, record):
     except sources_models.AuthorImportError:
         # Authors are metadata: never let them block the chapters and titles.
         logger.warning(
-            'Skipped authors for source %s: they kept changing during import', novel_from_source.pk
+            "Skipped authors for source %s: they kept changing during import",
+            novel_from_source.pk,
         )
 
     _set_names(novel_from_source.editors, Editor, _editors(record))
@@ -718,7 +784,8 @@ def _write_people(novel_from_source, record):
         )
     except sources_models.TagImportError:
         logger.warning(
-            'Skipped tags for source %s: they kept changing during import', novel_from_source.pk
+            "Skipped tags for source %s: they kept changing during import",
+            novel_from_source.pk,
         )
     # The source's flag is final now; its duplicates, if any, were deleted from this novel.
     sources_models.refresh_novel_adult([novel_from_source.novel_id])
@@ -727,7 +794,7 @@ def _write_people(novel_from_source, record):
 def _set_names(manager, model, names):
     """Replace a name-only M2M with ``names``, writing nothing when the set is unchanged."""
     names = [name for name in names if name]
-    current = sorted(manager.values_list('name', flat=True))
+    current = sorted(manager.values_list("name", flat=True))
     if current == sorted(set(names)):
         return
     manager.clear()
@@ -740,7 +807,7 @@ def _write_titles(novel_from_source, record):
     """The alternative titles (a plain list in the record, one row per name)."""
     manager = novel_from_source.alternative_titles
     names = [truncate(name) for name in record.novel.alternative_titles if name]
-    current = sorted(manager.values_list('name', flat=True))
+    current = sorted(manager.values_list("name", flat=True))
     if current == sorted(set(names)):
         return
     manager.clear()
@@ -768,14 +835,14 @@ def _write_volumes(novel_from_source, record, incoming):
             novel_from_source=novel_from_source,
             volume_id=volume.id,
             defaults={
-                'title': truncate(volume.title or f'Volume {volume.id}'),
-                'number': volume.number,
-                'synopsis': volume.synopsis,
-                'release_date': volume.release_date,
-                'isbn': volume.isbn,
-                'start_chapter': start,
-                'final_chapter': final,
-                'chapter_count': count,
+                "title": truncate(volume.title or f"Volume {volume.id}"),
+                "number": volume.number,
+                "synopsis": volume.synopsis,
+                "release_date": volume.release_date,
+                "isbn": volume.isbn,
+                "start_chapter": start,
+                "final_chapter": final,
+                "chapter_count": count,
             },
         )
         volume_ids.append(volume.id)
@@ -793,7 +860,9 @@ def _volume_spans(incoming):
             continue
         start, final, count = spans.get(item.volume, (item.position, item.position, 0))
         spans[item.volume] = (
-            min(start, item.position), max(final, item.position), count + 1
+            min(start, item.position),
+            max(final, item.position),
+            count + 1,
         )
     return spans
 
@@ -802,13 +871,15 @@ def _volume_spans(incoming):
 # Chapters
 # ---------------------------------------------------------------------------------------
 
+
 def _write_chapters(novel_from_source, incoming, existing_rows):
     """Match, renumber, repoint and delete the source's chapters."""
     pairs, key_of, stale = _match_rows(incoming, existing_rows, novel_from_source)
     matched_pks = {row.pk for row in pairs.values()}
     stale_pks = {row.pk for row in stale}
     orphans = [
-        row for row in existing_rows
+        row
+        for row in existing_rows
         if row.pk not in matched_pks and row.pk not in stale_pks
     ]
     # Rows no incoming chapter claims (a chapter removed from the tail of the source). They
@@ -850,7 +921,8 @@ def _match_rows(incoming, existing_rows, novel_from_source):
     matched_pks = {row.pk for row in pairs.values()}
     incoming_positions = {item.position for item in incoming}
     stale = [
-        row for row in existing_rows
+        row
+        for row in existing_rows
         if row.pk not in matched_pks and row.chapter_id in incoming_positions
     ]
     return pairs, key_of, stale
@@ -872,19 +944,18 @@ def _source_key_builder(novel_from_source):
     if novel_from_source is None:
         return chapter_key
     try:
-        external_source = getattr(novel_from_source, 'external_source', None)
+        external_source = getattr(novel_from_source, "external_source", None)
         if external_source is None:
             return chapter_key
-        spec = (
-            getattr(external_source, 'key', '')
-            or getattr(external_source, 'source_name', '')
+        spec = getattr(external_source, "key", "") or getattr(
+            external_source, "source_name", ""
         )
         if not spec:
             return chapter_key
         from ..verify.sources import build_crawler_class
 
         cls = build_crawler_class(spec)
-        builder = getattr(object.__new__(cls), 'chapter_key', None)
+        builder = getattr(object.__new__(cls), "chapter_key", None)
     except Exception:
         return chapter_key
     return builder or chapter_key
@@ -918,7 +989,7 @@ def _keyless_keys(rows, novel_from_source=None):
         if key is None:
             continue
         if key in taken:
-            key = f'{key}#{row.chapter_id}'
+            key = f"{key}#{row.chapter_id}"
         taken.add(key)
         computed[row.pk] = key
     return computed
@@ -950,12 +1021,21 @@ def _match(incoming, rows, key_of, novel_from_source):
 
     indexes, rows_left = remaining()
     if indexes:
-        _take(_fingerprint_candidates(incoming, indexes, rows_left, novel_from_source),
-              rows_left, pairs, used)
+        _take(
+            _fingerprint_candidates(incoming, indexes, rows_left, novel_from_source),
+            rows_left,
+            pairs,
+            used,
+        )
 
     indexes, rows_left = remaining()
     if indexes:
-        _take(_number_title_candidates(incoming, indexes, rows_left), rows_left, pairs, used)
+        _take(
+            _number_title_candidates(incoming, indexes, rows_left),
+            rows_left,
+            pairs,
+            used,
+        )
     return pairs
 
 
@@ -980,7 +1060,8 @@ def _fingerprint_candidates(incoming, indexes, rows, novel_from_source):
     """The fingerprint match: distance ≤ 3 and the length rule, 1:1 both ways."""
     stored = {
         fingerprint.chapter_id: (
-            from_signed(fingerprint.fingerprint), fingerprint.norm_length
+            from_signed(fingerprint.fingerprint),
+            fingerprint.norm_length,
         )
         for fingerprint in ChapterFingerprint.objects.filter(
             chapter_id__in=[row.pk for row in rows]
@@ -993,7 +1074,8 @@ def _fingerprint_candidates(incoming, indexes, rows, novel_from_source):
         if item.fingerprint is None:
             continue
         pks = {
-            row.pk for row in rows
+            row.pk
+            for row in rows
             if row.pk in stored
             and near_duplicate(
                 item.fingerprint, item.norm_length, stored[row.pk][0], stored[row.pk][1]
@@ -1003,7 +1085,8 @@ def _fingerprint_candidates(incoming, indexes, rows, novel_from_source):
             # Several candidates are narrowed to those with the same (Volume.number,
             # number) when both chapters have them.
             pks = {
-                row.pk for row in rows
+                row.pk
+                for row in rows
                 if row.pk in pks and _same_number(item, row, volume_numbers)
             }
         if pks:
@@ -1020,7 +1103,8 @@ def _number_title_candidates(incoming, indexes, rows):
             continue
         title = _norm_title(item.title)
         pks = {
-            row.pk for row in rows
+            row.pk
+            for row in rows
             if row.number is not None
             and row.number == item.number
             and _norm_title(row.title) == title
@@ -1031,7 +1115,7 @@ def _number_title_candidates(incoming, indexes, rows):
 
 
 def _norm_title(title):
-    return ' '.join(str(title or '').lower().split())
+    return " ".join(str(title or "").lower().split())
 
 
 def _volume_numbers(novel_from_source):
@@ -1040,7 +1124,7 @@ def _volume_numbers(novel_from_source):
         volume_id: number
         for volume_id, number in Volume.objects.filter(
             novel_from_source=novel_from_source, number__isnull=False
-        ).values_list('volume_id', 'number')
+        ).values_list("volume_id", "number")
     }
 
 
@@ -1059,29 +1143,31 @@ def _desired_fields(row, item):
     import, and a renumbering shows up here as a changed ``chapter_id``.
     """
     fields = {
-        'chapter_id': item.position,
-        'key': item.key,
-        'url': item.url,
-        'title': item.title,
-        'volume': item.volume,
-        'volume_title': item.volume_title,
-        'number': item.number,
-        'number_source': item.number_source,
-        'kind': item.kind,
-        'number_in_volume': item.number_in_volume,
-        'published_at': item.published_at,
-        'locked': item.locked,
-        'word_count': _desired_word_count(row, item),
+        "chapter_id": item.position,
+        "key": item.key,
+        "url": item.url,
+        "title": item.title,
+        "volume": item.volume,
+        "volume_title": item.volume_title,
+        "number": item.number,
+        "number_source": item.number_source,
+        "kind": item.kind,
+        "number_in_volume": item.number_in_volume,
+        "published_at": item.published_at,
+        "locked": item.locked,
+        "word_count": _desired_word_count(row, item),
     }
     if item.has_content is not None:
         # Left out when neither the record nor a body read decided it (a failed read, a refused
         # body name): the stored value stands, and a new row takes the column's default.
-        fields['has_content'] = bool(item.has_content)
+        fields["has_content"] = bool(item.has_content)
     if item.body_ref is not _KEEP:
-        fields['body_ref'] = item.body_ref
+        fields["body_ref"] = item.body_ref
     if row is None:
         return fields
-    return {name: value for name, value in fields.items() if getattr(row, name) != value}
+    return {
+        name: value for name, value in fields.items() if getattr(row, name) != value
+    }
 
 
 def _desired_word_count(row, item):
@@ -1150,7 +1236,7 @@ def _prune_orphans(orphans, key_of):
     removable = [pk for pk in orphan_pks if pk not in with_user_data]
     kept = len(orphan_pks) - len(removable)
     if kept:
-        logger.debug('Kept %s orphan chapters with user data', kept)
+        logger.debug("Kept %s orphan chapters with user data", kept)
     if removable:
         Chapter.objects.filter(pk__in=removable).delete()
     written = []
@@ -1162,7 +1248,7 @@ def _prune_orphans(orphans, key_of):
             row.key = key
             written.append(row)
     if written:
-        bulk_update_chunked(written, ['key'])
+        bulk_update_chunked(written, ["key"])
 
 
 def _protected_by_user_data(pks):
@@ -1180,9 +1266,9 @@ def _protected_by_user_data(pks):
             continue
         field = relation.field.name
         protected.update(
-            relation.related_model._default_manager
-            .filter(**{f'{field}__in': pks})
-            .values_list(field, flat=True)
+            relation.related_model._default_manager.filter(
+                **{f"{field}__in": pks}
+            ).values_list(field, flat=True)
         )
     return protected
 
@@ -1229,4 +1315,4 @@ def _write_fingerprints(novel_from_source, incoming, written):
     if create:
         ChapterFingerprint.objects.bulk_create(create)
     if update:
-        ChapterFingerprint.objects.bulk_update(update, ['fingerprint', 'norm_length'])
+        ChapterFingerprint.objects.bulk_update(update, ["fingerprint", "norm_length"])

@@ -46,7 +46,9 @@ class BanyanTLCrawler(WPWebnovelTemplate):
 
     def read_novel_info(self) -> None:
         slug = self.novel_url.rstrip("/").split("/")[-1]
-        recs = self.get_json(f"{self.api}webnovel?slug={quote_plus(slug)}&_fields=id,slug")
+        recs = self.get_json(
+            f"{self.api}webnovel?slug={quote_plus(slug)}&_fields=id,slug"
+        )
         if not isinstance(recs, list) or not recs:
             raise LNException(f"No webnovel record for {self.novel_url}")
         novel_id = recs[0]["id"]
@@ -86,17 +88,26 @@ class BanyanTLCrawler(WPWebnovelTemplate):
             self.novel_synopsis = "\n".join(x for x in paras if x)
 
         self.novel_tags = list(
-            dict.fromkeys(self._field_links(soup, "Genres") + self._field_links(soup, "Tags"))
+            dict.fromkeys(
+                self._field_links(soup, "Genres") + self._field_links(soup, "Tags")
+            )
         )
 
         badge = soup.select_one(".status-badge")
-        m = _STATUS_RE.search(" ".join(badge.get("class", []))) if badge is not None else None
+        m = (
+            _STATUS_RE.search(" ".join(badge.get("class", [])))
+            if badge is not None
+            else None
+        )
         self.status = NovelStatus(m.group(1).capitalize()) if m else NovelStatus.unknown
 
     @staticmethod
     def _field_links(soup, label: str) -> List[str]:
         for span in soup.select("span.jt-field-label"):
-            if span.get_text(strip=True).lower() == label.lower() and span.parent is not None:
+            if (
+                span.get_text(strip=True).lower() == label.lower()
+                and span.parent is not None
+            ):
                 links = [a.get_text(" ", strip=True) for a in span.parent.select("a")]
                 return [x for x in links if x]
         return []

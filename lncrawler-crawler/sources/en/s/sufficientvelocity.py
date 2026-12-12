@@ -94,16 +94,21 @@ class XenForoMixin:
         rule = body.find("hr", recursive=False) if body is not None else None
         # A rule with nothing before it is not a separator: keep blurb None so
         # the threadmark header fallback runs.
-        if rule is not None and "".join(
-            sib.get_text() if hasattr(sib, "get_text") else str(sib)
-            for sib in rule.previous_siblings
-        ).strip():
+        if (
+            rule is not None
+            and "".join(
+                sib.get_text() if hasattr(sib, "get_text") else str(sib)
+                for sib in rule.previous_siblings
+            ).strip()
+        ):
             for node in list(rule.next_siblings):
                 node.extract()
             rule.extract()
             blurb = body
         if blurb is None:
-            blurb = soup.select_one(".threadmarkListingHeader-extraInfoChild .bbWrapper")
+            blurb = soup.select_one(
+                ".threadmarkListingHeader-extraInfoChild .bbWrapper"
+            )
         if blurb is None:
             return ""
         html = self.cleaner.extract_contents(blurb)[:4000]
@@ -193,7 +198,9 @@ class XenForoMixin:
         contents = node.select_one(".message-content .bbWrapper") if node else None
         if contents is not None:
             # [EXPAND] blocks keep their text; drop the "Click to expand/shrink" links.
-            for link in contents.select(".bbCodeBlock-expandLink, .bbCodeBlock-shrinkLink"):
+            for link in contents.select(
+                ".bbCodeBlock-expandLink, .bbCodeBlock-shrinkLink"
+            ):
                 link.decompose()
         if contents is None:
             # Deleted or hidden post: a failed chapter, not the text "None".

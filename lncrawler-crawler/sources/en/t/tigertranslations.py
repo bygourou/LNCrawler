@@ -21,14 +21,16 @@ class TigerTranslations(Crawler):
         content = soup.select_one("div.entry-content")
 
         entry_title = soup.select_one("h1.entry-title")
-        assert isinstance(entry_title, Tag)  # this must be here, is part of normal site structure/framework
+        assert isinstance(
+            entry_title, Tag
+        )  # this must be here, is part of normal site structure/framework
         self.novel_title = entry_title.text
         self.novel_author = "TigerTranslations"
 
         if isinstance(content, Tag):
             for line in content.text.splitlines():
                 if "author:" in line.lower():
-                    self.novel_author = line[line.find(':') + 1:].strip()
+                    self.novel_author = line[line.find(":") + 1 :].strip()
                     self.translators = ["TigerTranslations"]
                     break  # no need to continue after finding author
             self.novel_synopsis = self._synopsis(content)
@@ -56,7 +58,11 @@ class TigerTranslations(Crawler):
         if not isinstance(content, Tag):
             return
 
-        links = [a for a in content.select("a") if a.text.strip().lower().startswith("chapter")]
+        links = [
+            a
+            for a in content.select("a")
+            if a.text.strip().lower().startswith("chapter")
+        ]
         for i, a in enumerate(links):
             url = self.absolute_url(a["href"])
             # Some posts are listed twice, or with a wrong number on the first
@@ -95,9 +101,9 @@ class TigerTranslations(Crawler):
 
         # remove annoyances (such as "Page 2")
         for text in self.removable_texts:
-            contents_str = contents_str.replace(text, '')
-            contents_str = contents_str.replace(text.upper(), '')
-            contents_str = contents_str.replace(text.lower(), '')
+            contents_str = contents_str.replace(text, "")
+            contents_str = contents_str.replace(text.upper(), "")
+            contents_str = contents_str.replace(text.lower(), "")
 
         return contents_str
 

@@ -91,7 +91,9 @@ class SainoKanTLSCrawler(Crawler):
         status_icon = soup.select_one("i.fa-signal")
         status = status_icon.find_next_sibling("span") if status_icon else None
         if status:
-            self.status = parse_status(status.get_text(strip=True).lower()) or NovelStatus.unknown
+            self.status = (
+                parse_status(status.get_text(strip=True).lower()) or NovelStatus.unknown
+            )
 
         self.novel_tags = [
             a.get_text(strip=True) for a in soup.select("a[href*='category=']")
@@ -101,8 +103,12 @@ class SainoKanTLSCrawler(Crawler):
             (h for h in soup.find_all("h2") if h.get_text(strip=True) == "Chapters"),
             None,
         )
-        card = chapters_heading.find_parent("div", class_="card") if chapters_heading else None
-        for a in (card.select("a[href]") if card else []):
+        card = (
+            chapters_heading.find_parent("div", class_="card")
+            if chapters_heading
+            else None
+        )
+        for a in card.select("a[href]") if card else []:
             # Paid or members-only chapters have no link, only a single "Login to Read".
             if "/login" in a["href"]:
                 continue

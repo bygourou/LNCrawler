@@ -25,6 +25,7 @@ Cleaning: Ko-fi / "support me on Patreon" promo paragraphs and links are removed
 from chapter bodies. Type labels ("Free to Read", "Novel", "Web Novel") are
 dropped from the tags.
 """
+
 import logging
 import re
 from typing import List
@@ -86,13 +87,19 @@ class PasteltalesCrawler(MadaraTLTemplate):
                         self.status = _STATUS[word]
                         break
         self.novel_tags = [
-            t for t in self.novel_tags if not _TYPE_LABEL.match(t) and not _RATING.match(t)
+            t
+            for t in self.novel_tags
+            if not _TYPE_LABEL.match(t) and not _RATING.match(t)
         ]
         if _PROTECTED.match(self.novel_title or ""):
             self.novel_title = _PROTECTED.sub("", self.novel_title).strip()
             locked = len(self.chapters)
             self.chapters = []
-            logger.info("%d locked (password-protected) chapter(s) of %s", locked, self.novel_url)
+            logger.info(
+                "%d locked (password-protected) chapter(s) of %s",
+                locked,
+                self.novel_url,
+            )
 
     def parse_summary(self, soup: BeautifulSoup) -> str:
         # The blurb sits in .manga-summary on this theme.

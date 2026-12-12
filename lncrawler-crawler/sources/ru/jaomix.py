@@ -72,9 +72,7 @@ class JaomixCrawler(Crawler):
                 self.novel_author = author
             elif "Жанр" in text:
                 self.genres = [
-                    g.strip()
-                    for g in text.partition(":")[2].split(",")
-                    if g.strip()
+                    g.strip() for g in text.partition(":")[2].split(",") if g.strip()
                 ]
             elif "Статус" in text:
                 status = text.partition(":")[2].strip().lower()
@@ -127,7 +125,9 @@ class JaomixCrawler(Crawler):
         if not pages:
             pages = None  # no TOC select: the novel page itself is the list
         elif len(pages) > MAX_TOC_PAGES:
-            logger.warning("TOC has %d blocks, reading only %d", len(pages), MAX_TOC_PAGES)
+            logger.warning(
+                "TOC has %d blocks, reading only %d", len(pages), MAX_TOC_PAGES
+            )
             pages = pages[:MAX_TOC_PAGES]
 
         blocks = pages or [None]

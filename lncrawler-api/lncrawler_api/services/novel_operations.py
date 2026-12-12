@@ -6,6 +6,7 @@ Both merging and splitting end up reassigning a ``NovelFromSource`` to another
 the crawler-facing invariants (folder name == novel identity, chapter files
 travel with the source) are maintained identically by both operations.
 """
+
 import functools
 import logging
 import os
@@ -23,7 +24,7 @@ from ..utils import lncrawler_paths
 from ..utils.slug import slugify
 from ..utils.title_signals import edition_label_from_title, same_work
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 # Folder under LNCRAWL_OUTPUT_PATH that holds folders waiting to be deleted. The
 # leading dot keeps crawls, imports and sweeps from treating it as a novel.
@@ -76,14 +77,18 @@ class FileJournal:
                     f"'{rel}' already belongs to another source; the move was cancelled."
                 )
             if os.path.dirname(rel) == "":
-                raise FileOperationError(f"'{rel}' already exists; the move was cancelled.")
+                raise FileOperationError(
+                    f"'{rel}' already exists; the move was cancelled."
+                )
             self.trash(dst)
         # The destination's parent must exist already: a missing one raises FileNotFoundError
         # (use ``mkdir`` for the folders a change creates).
         try:
             os.rename(src, dst)
         except OSError as exc:
-            raise FileOperationError(f"Could not move '{src}' to '{dst}': {exc}") from exc
+            raise FileOperationError(
+                f"Could not move '{src}' to '{dst}': {exc}"
+            ) from exc
         self._undo.append(lambda: os.rename(dst, src))
 
     def mkdir(self, path):
@@ -154,7 +159,12 @@ def _destination_folder(source, target_novel, target_dir, name):
     from ..models import NovelFromSource
 
     taken = NovelFromSource._taken_folder_names(target_novel, exclude_pk=source.pk)
-    owned = NovelFromSource._folder_owner(os.path.join(target_dir, name), exclude_pk=source.pk) is not None
+    owned = (
+        NovelFromSource._folder_owner(
+            os.path.join(target_dir, name), exclude_pk=source.pk
+        )
+        is not None
+    )
     if name not in taken and not owned:
         return name
     return lncrawler_paths.free_source_folder(
@@ -244,14 +254,14 @@ def find_duplicate(target_novel, source):
     when the titles name the same work: one site can list two distinct works,
     such as a web novel and a light novel, under different titles.
     """
-    duplicate = target_novel.sources.filter(
-        source_url=source.source_url or ""
-    ).first()
+    duplicate = target_novel.sources.filter(source_url=source.source_url or "").first()
     if duplicate is None:
         for candidate in target_novel.sources.filter(
             external_source=source.external_source
         ).order_by("pk"):
-            if same_work(candidate.title, candidate.edition, source.title, source.edition):
+            if same_work(
+                candidate.title, candidate.edition, source.title, source.edition
+            ):
                 return candidate
     return duplicate
 
@@ -287,7 +297,9 @@ def _repoint_chapter_data(loser, winner, dest_novel):
     targets = {}
     unmatched = []
     for old in loser.chapters.all():
-        new = (by_url.get(old.url) if old.url else None) or by_number.get(old.chapter_id)
+        new = (by_url.get(old.url) if old.url else None) or by_number.get(
+            old.chapter_id
+        )
         if new is None:
             unmatched.append(old.pk)
             continue
@@ -333,7 +345,7 @@ def dedupe_source(loser, winner, files, *, dest_novel):
     # projection over and re-point its buckets so deleting it loses nothing.
     if loser.total_views:
         NovelFromSource.objects.filter(pk=winner.pk).update(
-            total_views=F('total_views') + loser.total_views
+            total_views=F("total_views") + loser.total_views
         )
     for bucket in WeeklySourceView.objects.filter(source=loser):
         existing = WeeklySourceView.objects.filter(
@@ -346,7 +358,7 @@ def dedupe_source(loser, winner, files, *, dest_novel):
             WeeklySourceView.objects.filter(pk=bucket.pk).update(source=winner)
         else:
             WeeklySourceView.objects.filter(pk=existing.pk).update(
-                views=F('views') + bucket.views
+                views=F("views") + bucket.views
             )
             bucket.delete()
 
@@ -375,7 +387,10 @@ def dedupe_source(loser, winner, files, *, dest_novel):
     loser.overview_picture_file = None
     loser.save(
         update_fields=[
-            "source_folder", "cover_file", "cover_min_file", "overview_picture_file",
+            "source_folder",
+            "cover_file",
+            "cover_min_file",
+            "overview_picture_file",
         ]
     )
     loser.delete()
@@ -394,9 +409,7 @@ def recount_comment_count(novel):
 
     novel.comment_count = (
         Comment.objects.filter(novel=novel).count()
-        + Comment.objects.filter(
-            chapter__novel_from_source__novel=novel
-        ).count()
+        + Comment.objects.filter(chapter__novel_from_source__novel=novel).count()
     )
     novel.save(update_fields=["comment_count", "updated_at"])
     return novel.comment_count

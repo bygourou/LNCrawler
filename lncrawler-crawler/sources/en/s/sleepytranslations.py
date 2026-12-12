@@ -68,7 +68,9 @@ class SleepyTranslationsCrawler(MadaraTemplate):
     def search_novel(self, query: str) -> List[SearchResult]:
         url = f"{self.home_url}?s={quote_plus(query)}&post_type=wp-manga"
         soup = self.get_soup(url)
-        return list(self._parse_listing(soup, ".c-tabs-item__content .post-title a[href]"))[:10]
+        return list(
+            self._parse_listing(soup, ".c-tabs-item__content .post-title a[href]")
+        )[:10]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         per_page = 16
@@ -110,7 +112,9 @@ class SleepyTranslationsCrawler(MadaraTemplate):
                 yield SearchResult(
                     title=title,
                     url=self.absolute_url(href),
-                    cover=self.image_url(card.select_one(".tab-thumb img")) if card else None,
+                    cover=self.image_url(card.select_one(".tab-thumb img"))
+                    if card
+                    else None,
                 )
 
     # -- novel metadata ------------------------------------------------ #
@@ -205,10 +209,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
     def select_chapter_tags(self, soup: BeautifulSoup):
         toc_url = self.novel_url.rstrip("/") + "/ajax/chapters/"
         toc = self.post_soup(toc_url)
-        rows = [
-            li.select_one("a[href]")
-            for li in toc.select("li.wp-manga-chapter")
-        ]
+        rows = [li.select_one("a[href]") for li in toc.select("li.wp-manga-chapter")]
         rows = [a for a in rows if isinstance(a, Tag) and a.get("href")]
         # Madara returns the latest chapter first.
         yield from reversed(rows)
@@ -235,4 +236,6 @@ class SleepyTranslationsCrawler(MadaraTemplate):
         return body
 
     def _migrate_v2(self, body, chapter):
-        return body_migrations.drop_matching(body, r"^Want to read more chapters and support us\?")
+        return body_migrations.drop_matching(
+            body, r"^Want to read more chapters and support us\?"
+        )

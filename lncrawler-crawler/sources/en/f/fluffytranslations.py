@@ -70,7 +70,9 @@ def _strip_promos(body) -> None:
             continue
         text = el.get_text(" ", strip=True)
         links = " ".join(a.get("href", "") for a in el.find_all("a"))
-        is_rec = _PROMO_TITLE_RE.match(text) and (" about " in text or "jjwxc.net" in text + links)
+        is_rec = _PROMO_TITLE_RE.match(text) and (
+            " about " in text or "jjwxc.net" in text + links
+        )
         if is_rec or _PROMO_LEAD_RE.match(text):
             el.decompose()
 
@@ -113,7 +115,9 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
             raise LNException(f"No novels with readable chapters on {self.home_url}")
         return kept
 
-    def _chapter_links(self, soup: BeautifulSoup, page_url: str) -> List[Tuple[str, str]]:
+    def _chapter_links(
+        self, soup: BeautifulSoup, page_url: str
+    ) -> List[Tuple[str, str]]:
         found = super()._chapter_links(soup, page_url)
         area = soup.select_one(self.body_selector)
         if area is None:
@@ -125,15 +129,22 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
                 continue
             url = self.absolute_url(a["href"], page_url)
             p = urlparse(url)
-            if p.netloc == self._host and not p.path.strip("/") and re.fullmatch(r"page_id=\d+", p.query):
+            if (
+                p.netloc == self._host
+                and not p.path.strip("/")
+                and re.fullmatch(r"page_id=\d+", p.query)
+            ):
                 # A "?page_id=" chapter page: the template drops query strings from chapter links.
-                found.append((urlunparse((p.scheme, p.netloc, p.path, "", p.query, "")), text))
+                found.append(
+                    (urlunparse((p.scheme, p.netloc, p.path, "", p.query, "")), text)
+                )
             elif not self._chapter_href(a["href"], page_url):
                 skipped += 1
         if skipped:
             logger.warning(
                 "%d chapter link(s) on %s point off-site or to the home page: not read",
-                skipped, page_url,
+                skipped,
+                page_url,
             )
         return found
 
@@ -163,7 +174,9 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
         if m:
             self.status = _STATUS[m.group(1).lower()]
         self.novel_tags = [
-            a.get_text(" ", strip=True) for a in soup.select("a[rel~=tag]") if a.get_text(strip=True)
+            a.get_text(" ", strip=True)
+            for a in soup.select("a[rel~=tag]")
+            if a.get_text(strip=True)
         ]
         if not (self.translators or self.editors):
             first = self.get_soup(self.chapters[0].url).select_one(self.body_selector)
@@ -174,7 +187,9 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
         soup = self.get_soup(chapter.url)
         if soup.select_one("form.post-password-form"):
             raise LockedChapter(f"Locked chapter (password): {chapter.url}")
-        body = soup.select_one(self.body_selector) or soup.select_one("article .entry-content")
+        body = soup.select_one(self.body_selector) or soup.select_one(
+            "article .entry-content"
+        )
         if body is None:
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)

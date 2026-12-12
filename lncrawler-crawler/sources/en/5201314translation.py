@@ -22,7 +22,9 @@ _LISTS = (("completed/", NovelStatus.completed), ("ongoing/", NovelStatus.ongoin
 _DATED_RE = re.compile(r"/\d{4}/\d{2}/\d{2}/[^/]+/?$")
 # Announcement and rules posts share the post format but are not chapters. Matched on the whole slug
 # only, so a novel whose title merely starts with "rules" is kept.
-_NOT_CHAPTER_SLUG_RE = re.compile(r"^(announcements?|rules)(-\d{4})?(-(update|guidelines|and-guidelines))?$", re.I)
+_NOT_CHAPTER_SLUG_RE = re.compile(
+    r"^(announcements?|rules)(-\d{4})?(-(update|guidelines|and-guidelines))?$", re.I
+)
 # Novel pages list their chapters after a "Main Story" heading; links above it (rules, role sheets) are
 # not chapters. A page without the heading keeps every link.
 _MAIN_STORY_RE = re.compile(r"main\s+story", re.I)
@@ -74,7 +76,11 @@ class Translation5201314Crawler(Crawler):
                 elif name == "a" and el.get("href") and not one_shot:
                     href = el["href"].split("?")[0]
                     text = el.get_text(" ", strip=True)
-                    if text and href.startswith(self.home_url) and _DATED_RE.search(href):
+                    if (
+                        text
+                        and href.startswith(self.home_url)
+                        and _DATED_RE.search(href)
+                    ):
                         out.append((href, text))
         return out
 
@@ -85,7 +91,11 @@ class Translation5201314Crawler(Crawler):
             return False
         for a in content.select("a[href]"):
             href = a["href"].split("?")[0]
-            if href != url and href.startswith(self.home_url) and _DATED_RE.search(href):
+            if (
+                href != url
+                and href.startswith(self.home_url)
+                and _DATED_RE.search(href)
+            ):
                 return True
         return False
 
@@ -117,7 +127,9 @@ class Translation5201314Crawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -126,7 +138,9 @@ class Translation5201314Crawler(Crawler):
 
     def read_novel_info(self) -> None:
         novel_url = self.novel_url.split("?")[0]
-        status, listed_title = self._novel_map().get(novel_url, (NovelStatus.unknown, ""))
+        status, listed_title = self._novel_map().get(
+            novel_url, (NovelStatus.unknown, "")
+        )
         self.status = status
 
         soup = self.get_soup(novel_url)
@@ -158,7 +172,10 @@ class Translation5201314Crawler(Crawler):
                 blurb.append(text)
         self.novel_synopsis = "\n".join(blurb)
 
-        has_main = any(_MAIN_STORY_RE.fullmatch(p.get_text(" ", strip=True)) for p in content.find_all("p"))
+        has_main = any(
+            _MAIN_STORY_RE.fullmatch(p.get_text(" ", strip=True))
+            for p in content.find_all("p")
+        )
         in_main = not has_main
         seen = set()
         skipped = 0
@@ -181,15 +198,24 @@ class Translation5201314Crawler(Crawler):
             slug = href.rstrip("/").rsplit("/", 1)[-1]
             if _is_announcement_slug(slug):
                 skipped += 1
-                logger.debug("Skipped announcement/rules post %r on %s", slug, novel_url)
+                logger.debug(
+                    "Skipped announcement/rules post %r on %s", slug, novel_url
+                )
                 continue
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=href, title=text))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=href, title=text)
+            )
 
         if skipped:
-            logger.info("Skipped %d announcement/rules post(s) on %s", skipped, novel_url)
+            logger.info(
+                "Skipped %d announcement/rules post(s) on %s", skipped, novel_url
+            )
         if not self.chapters:
             # External-only posts (a bare link to an off-site reader) have no chapter list here.
-            logger.warning("No in-site chapters on %s (external or one-shot post); skipped", novel_url)
+            logger.warning(
+                "No in-site chapters on %s (external or one-shot post); skipped",
+                novel_url,
+            )
         self.last_soup = None
 
     def download_chapter_body(self, chapter: Chapter) -> str:
@@ -213,7 +239,11 @@ class Translation5201314Crawler(Crawler):
         text = body.get_text(" ", strip=True)
         urls = _URL_RE.findall(text)
         prose = _URL_RE.sub("", text).strip(" :-–")
-        if urls and len(prose) < _OFFSITE_MAX_PROSE and not any(u.startswith(self.home_url) for u in urls):
+        if (
+            urls
+            and len(prose) < _OFFSITE_MAX_PROSE
+            and not any(u.startswith(self.home_url) for u in urls)
+        ):
             # Off-site only: the text lives elsewhere, so the chapter is skipped like a locked one.
             raise LockedChapter(f"Off-site chapter (link only): {chapter.url}")
         return self.cleaner.extract_contents(body)

@@ -14,9 +14,12 @@ class Novel(models.Model):
     """
     Main novel model that groups together different sources of the same novel
     """
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     slug = models.SlugField(max_length=255, unique=True)
-    novel_path = models.CharField(max_length=500, db_index=True)  # Novel folder name, relative to settings.LNCRAWL_OUTPUT_PATH
+    novel_path = models.CharField(
+        max_length=500, db_index=True
+    )  # Novel folder name, relative to settings.LNCRAWL_OUTPUT_PATH
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     comment_count = models.PositiveIntegerField(default=0)
@@ -43,34 +46,44 @@ class Novel(models.Model):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        related_name='added_novels',
+        related_name="added_novels",
     )
     # The source whose title names this novel: its slug and folder follow it (see services/novel_naming.py).
-    canonical_source = models.ForeignKey('NovelFromSource', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
-    
+    canonical_source = models.ForeignKey(
+        "NovelFromSource",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
     class Meta:
         indexes = [
-            models.Index(fields=['-created_at'], name='novel_created_at_idx'),
-            models.Index(fields=['added_by', '-created_at'], name='novel_added_by_idx'),
-            models.Index(fields=['-rank_total_views', 'slug'], name='novel_rank_views_idx'),
-            models.Index(fields=['-rank_week_views', 'slug'], name='novel_rank_week_idx'),
-            models.Index(fields=['-rank_avg_rating', 'slug'], name='novel_rank_rating_idx'),
+            models.Index(fields=["-created_at"], name="novel_created_at_idx"),
+            models.Index(fields=["added_by", "-created_at"], name="novel_added_by_idx"),
+            models.Index(
+                fields=["-rank_total_views", "slug"], name="novel_rank_views_idx"
+            ),
+            models.Index(
+                fields=["-rank_week_views", "slug"], name="novel_rank_week_idx"
+            ),
+            models.Index(
+                fields=["-rank_avg_rating", "slug"], name="novel_rank_rating_idx"
+            ),
         ]
-    
+
     def __str__(self):
         return self.canonical_source.title if self.canonical_source_id else self.slug
-    
+
     @property
     def sources_count(self):
         return self.sources.count()
-        
+
     def increment_comment_count(self):
         """
         Increment the comment count for the novel
         """
-        Novel.objects.filter(pk=self.pk).update(
-            comment_count=F('comment_count') + 1
-        )
+        Novel.objects.filter(pk=self.pk).update(comment_count=F("comment_count") + 1)
         # Refresh from database to get the latest values
         self.refresh_from_db()
 
@@ -86,14 +99,15 @@ class NovelAlias(models.Model):
     ``Novel`` and undo the merge. Recording the old slug here makes that future
     crawl attach to the surviving novel instead.
     """
+
     slug = models.SlugField(max_length=255, unique=True)
-    novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name='aliases')
+    novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="aliases")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = 'Novel alias'
-        verbose_name_plural = 'Novel aliases'
-        ordering = ['slug']
+        verbose_name = "Novel alias"
+        verbose_name_plural = "Novel aliases"
+        ordering = ["slug"]
 
     def __str__(self):
         return f"{self.slug} -> {self.novel.slug}"
@@ -101,6 +115,7 @@ class NovelAlias(models.Model):
 
 class Person(models.Model):
     """Base model for people involved with novels (authors, editors, translators)"""
+
     name = models.CharField(max_length=255)
 
     class Meta:
@@ -112,15 +127,19 @@ class Person(models.Model):
 
 class VisibleAuthorManager(models.Manager):
     """Default manager: blocked authors are hidden from every query and relation."""
+
     def get_queryset(self):
         return super().get_queryset().filter(is_blocked=False)
 
 
 class Author(Person):
     """Author of a novel"""
+
     # Comparison key (case/width/spacing/edge-punctuation-insensitive), always derived
     # from ``name`` in save(). Not unique: two authors can share a key until merged.
-    normalized = models.CharField(max_length=255, db_index=True, blank=True, default="", editable=False)
+    normalized = models.CharField(
+        max_length=255, db_index=True, blank=True, default="", editable=False
+    )
     # Blocked authors are unlinked from their sources and never recreated by an import.
     is_blocked = models.BooleanField(default=False, db_index=True)
     # Distinct novels with a source by this author, refreshed by refresh_name_counts.
@@ -131,7 +150,9 @@ class Author(Person):
 
     class Meta:
         indexes = [
-            GinIndex(OpClass(Upper('name'), name='gin_trgm_ops'), name='author_name_trgm_idx'),
+            GinIndex(
+                OpClass(Upper("name"), name="gin_trgm_ops"), name="author_name_trgm_idx"
+            ),
         ]
 
     def save(self, *args, **kwargs):
@@ -161,7 +182,9 @@ class Author(Person):
         key = normalize_author(name)
         if not key:
             return None
-        author = cls.all_objects.filter(normalized=key).order_by("is_blocked", "pk").first()
+        author = (
+            cls.all_objects.filter(normalized=key).order_by("is_blocked", "pk").first()
+        )
         if author is not None:
             return author
         alias = (
@@ -179,7 +202,7 @@ class Author(Person):
         Keeps re-imports from recreating an author that was merged into another.
         None for a blank name, and for a blocked name (the name is blocklisted).
         """
-        name = (name or "").strip()[: cls._meta.get_field('name').max_length]
+        name = (name or "").strip()[: cls._meta.get_field("name").max_length]
         if not normalize_author(name):
             return None
         author = cls._find_any(name)
@@ -192,23 +215,28 @@ class Author(Person):
 
 class Editor(Person):
     """Editor of a novel"""
+
     pass
 
 
 class Translator(Person):
     """Translator of a novel"""
+
     pass
 
 
 class Tag(models.Model):
     """Tags for novels"""
+
     name = models.CharField(max_length=100, unique=True)
     # Comparison key (case/accent/plural/punctuation-insensitive), always derived
     # from ``name`` in save(). Unique, so two tags can never differ only trivially.
     normalized = models.CharField(max_length=100, unique=True, editable=False)
     # Float32 bytes of the name's embedding, and the model that produced them.
     embedding = models.BinaryField(null=True, editable=False)
-    embedding_model = models.CharField(max_length=100, blank=True, default="", editable=False)
+    embedding_model = models.CharField(
+        max_length=100, blank=True, default="", editable=False
+    )
     # R18 tag: any source carrying it is treated as adult (see refresh_adult).
     is_adult = models.BooleanField(default=False, db_index=True)
     # Distinct novels with a source carrying this tag, refreshed by refresh_name_counts.
@@ -221,8 +249,13 @@ class Tag(models.Model):
 
     class Meta:
         indexes = [
-            GinIndex(OpClass(Upper('name'), name='gin_trgm_ops'), name='tag_name_trgm_idx'),
-            GinIndex(OpClass('normalized', name='gin_trgm_ops'), name='tag_normalized_trgm_idx'),
+            GinIndex(
+                OpClass(Upper("name"), name="gin_trgm_ops"), name="tag_name_trgm_idx"
+            ),
+            GinIndex(
+                OpClass("normalized", name="gin_trgm_ops"),
+                name="tag_normalized_trgm_idx",
+            ),
         ]
 
     def __str__(self):
@@ -245,7 +278,7 @@ class Tag(models.Model):
         tag = cls.objects.filter(normalized=key).first()
         if tag is not None:
             return tag
-        alias = TagAlias.objects.filter(normalized=key).select_related('tag').first()
+        alias = TagAlias.objects.filter(normalized=key).select_related("tag").first()
         return alias.tag if alias is not None else None
 
     @classmethod
@@ -255,13 +288,13 @@ class Tag(models.Model):
         Keeps re-imports from recreating a tag that was merged into another, and
         folds case/accent/plural variants onto the existing tag.
         """
-        name = name.strip()[: cls._meta.get_field('name').max_length]
+        name = name.strip()[: cls._meta.get_field("name").max_length]
         tag = cls.find(name)
         if tag is not None:
             return tag
         key = normalize_tag(name)
         try:
-            tag, _ = cls.objects.get_or_create(normalized=key, defaults={'name': name})
+            tag, _ = cls.objects.get_or_create(normalized=key, defaults={"name": name})
         except IntegrityError:
             # Lost a race with a concurrent import of the same tag (or alias).
             tag = cls.find(name)
@@ -272,17 +305,21 @@ class Tag(models.Model):
 
 class TagAlias(models.Model):
     """A merged-away tag name pointing at its canonical Tag."""
+
     name = models.CharField(max_length=100, unique=True)
     normalized = models.CharField(max_length=100, db_index=True, editable=False)
-    tag = models.ForeignKey(Tag, on_delete=models.CASCADE, related_name='aliases')
+    tag = models.ForeignKey(Tag, on_delete=models.CASCADE, related_name="aliases")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = 'tag alias'
-        verbose_name_plural = 'tag aliases'
-        ordering = ['name']
+        verbose_name = "tag alias"
+        verbose_name_plural = "tag aliases"
+        ordering = ["name"]
         indexes = [
-            GinIndex(OpClass(Upper('name'), name='gin_trgm_ops'), name='tagalias_name_trgm_idx'),
+            GinIndex(
+                OpClass(Upper("name"), name="gin_trgm_ops"),
+                name="tagalias_name_trgm_idx",
+            ),
         ]
 
     def __str__(self):
@@ -298,17 +335,21 @@ class TagAlias(models.Model):
 
 class AuthorAlias(models.Model):
     """A merged-away author name pointing at its canonical Author."""
+
     name = models.CharField(max_length=255, unique=True)
     normalized = models.CharField(max_length=255, db_index=True, editable=False)
-    author = models.ForeignKey(Author, on_delete=models.CASCADE, related_name='aliases')
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="aliases")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = 'author alias'
-        verbose_name_plural = 'author aliases'
-        ordering = ['name']
+        verbose_name = "author alias"
+        verbose_name_plural = "author aliases"
+        ordering = ["name"]
         indexes = [
-            GinIndex(OpClass(Upper('name'), name='gin_trgm_ops'), name='authoralias_name_trgm_idx'),
+            GinIndex(
+                OpClass(Upper("name"), name="gin_trgm_ops"),
+                name="authoralias_name_trgm_idx",
+            ),
         ]
 
     def __str__(self):
@@ -324,15 +365,25 @@ class AuthorAlias(models.Model):
 
 class AlternativeTitle(models.Model):
     """Alternative / native title a novel is known by on a given source."""
+
     name = models.CharField(max_length=500, unique=True)
     # Accent/case-folded title for search (see utils/search.py).
-    search_name = models.GeneratedField(expression=search_norm('name'), output_field=models.TextField(), db_persist=True)
+    search_name = models.GeneratedField(
+        expression=search_norm("name"), output_field=models.TextField(), db_persist=True
+    )
 
     class Meta:
-        ordering = ['name']
+        ordering = ["name"]
         indexes = [
-            GinIndex(OpClass(Upper('name'), name='gin_trgm_ops'), name='alttitle_name_trgm_idx'),
-            GinIndex(fields=['search_name'], opclasses=['gin_trgm_ops'], name='alttitle_search_name_trgm_idx'),
+            GinIndex(
+                OpClass(Upper("name"), name="gin_trgm_ops"),
+                name="alttitle_name_trgm_idx",
+            ),
+            GinIndex(
+                fields=["search_name"],
+                opclasses=["gin_trgm_ops"],
+                name="alttitle_search_name_trgm_idx",
+            ),
         ]
 
     def __str__(self):
@@ -343,39 +394,43 @@ class NovelRating(models.Model):
     """
     Tracks user ratings for novels (1-5 stars)
     """
+
     RATING_CHOICES = [
-        (1, '1 Star'),
-        (2, '2 Stars'),
-        (3, '3 Stars'),
-        (4, '4 Stars'),
-        (5, '5 Stars'),
+        (1, "1 Star"),
+        (2, "2 Stars"),
+        (3, "3 Stars"),
+        (4, "4 Stars"),
+        (5, "5 Stars"),
     ]
-    
-    novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name='ratings')
+
+    novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="ratings")
     # Logged-in users are keyed by user; anonymous visitors fall back to IP.
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-        null=True, blank=True, related_name='novel_ratings',
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="novel_ratings",
     )
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     rating = models.IntegerField(choices=RATING_CHOICES)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['novel', 'user'],
+                fields=["novel", "user"],
                 condition=models.Q(user__isnull=False),
-                name='unique_rating_per_user',
+                name="unique_rating_per_user",
             ),
             models.UniqueConstraint(
-                fields=['novel', 'ip_address'],
+                fields=["novel", "ip_address"],
                 condition=models.Q(user__isnull=True),
-                name='unique_rating_per_anon_ip',
+                name="unique_rating_per_anon_ip",
             ),
         ]
-        
+
     def __str__(self):
         who = self.user.username if self.user_id else self.ip_address
         return f"Rating {self.rating} for {self.novel} by {who}"
@@ -398,28 +453,31 @@ class WeeklySourceView(models.Model):
     rolling "weekly views" shown in the UI, so the number slides day by day
     instead of resetting at the start of each calendar week.
     """
+
     WINDOW_DAYS = 7
     CONSOLIDATION_DAYS = 30  # Keep daily buckets this long before rolling up
 
-    DAY = 'day'
-    WEEK = 'week'
-    GRANULARITY_CHOICES = [(DAY, 'day'), (WEEK, 'week')]
+    DAY = "day"
+    WEEK = "week"
+    GRANULARITY_CHOICES = [(DAY, "day"), (WEEK, "week")]
 
     source = models.ForeignKey(
-        'NovelFromSource', on_delete=models.CASCADE, related_name='weekly_views'
+        "NovelFromSource", on_delete=models.CASCADE, related_name="weekly_views"
     )
     day = models.DateField()  # Day for daily rows, Monday for weekly rows
-    granularity = models.CharField(max_length=4, choices=GRANULARITY_CHOICES, default=DAY)
+    granularity = models.CharField(
+        max_length=4, choices=GRANULARITY_CHOICES, default=DAY
+    )
     views = models.PositiveIntegerField(default=0)
     # Views from crawlers/bots (see utils/bot_detection.py). Kept apart so admin can
     # tell them from readers; user-facing counts sum both.
     is_bot = models.BooleanField(default=False)
 
     class Meta:
-        unique_together = ('source', 'granularity', 'day', 'is_bot')
+        unique_together = ("source", "granularity", "day", "is_bot")
         indexes = [
-            models.Index(fields=['granularity', 'day']),
-            models.Index(fields=['source', 'granularity', 'day']),
+            models.Index(fields=["granularity", "day"]),
+            models.Index(fields=["source", "granularity", "day"]),
         ]
 
     def __str__(self):
@@ -430,6 +488,7 @@ class WeeklySourceView(models.Model):
     def window_start(cls):
         """First day included in the trailing window (today inclusive)."""
         from datetime import date, timedelta
+
         return date.today() - timedelta(days=cls.WINDOW_DAYS - 1)
 
     @classmethod
@@ -447,11 +506,11 @@ class WeeklySourceView(models.Model):
         from .sources_models import NovelFromSource
 
         table = cls._meta.db_table
-        source_col = cls._meta.get_field('source').column
-        granularity_col = cls._meta.get_field('granularity').column
-        day_col = cls._meta.get_field('day').column
-        views_col = cls._meta.get_field('views').column
-        is_bot_col = cls._meta.get_field('is_bot').column
+        source_col = cls._meta.get_field("source").column
+        granularity_col = cls._meta.get_field("granularity").column
+        day_col = cls._meta.get_field("day").column
+        views_col = cls._meta.get_field("views").column
+        is_bot_col = cls._meta.get_field("is_bot").column
 
         today = date.today()
         with transaction.atomic(), connection.cursor() as cursor:
@@ -463,7 +522,7 @@ class WeeklySourceView(models.Model):
                 [source.pk, cls.DAY, today, is_bot],
             )
             NovelFromSource.objects.filter(pk=source.pk).update(
-                total_views=F('total_views') + 1
+                total_views=F("total_views") + 1
             )
 
 
@@ -471,13 +530,20 @@ class NovelSimilarity(models.Model):
     """
     Stores similarity scores between novels
     """
-    from_novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name='similar_to')
-    to_novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name='similar_from')
-    similarity = models.FloatField(default=0.0, help_text="Similarity score between 0 and 1")
-    
+
+    from_novel = models.ForeignKey(
+        Novel, on_delete=models.CASCADE, related_name="similar_to"
+    )
+    to_novel = models.ForeignKey(
+        Novel, on_delete=models.CASCADE, related_name="similar_from"
+    )
+    similarity = models.FloatField(
+        default=0.0, help_text="Similarity score between 0 and 1"
+    )
+
     class Meta:
-        unique_together = ('from_novel', 'to_novel')
+        unique_together = ("from_novel", "to_novel")
         verbose_name_plural = "Novel Similarities"
-    
+
     def __str__(self):
         return f"{self.from_novel} → {self.to_novel}: {self.similarity}"

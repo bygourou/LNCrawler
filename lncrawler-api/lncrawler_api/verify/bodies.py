@@ -34,13 +34,13 @@ SAMPLE_COUNT = 3
 # the leaked menu / ad / footer the checks look for.
 MIN_LINE_CHARS = 20
 
-_TAG_RE = re.compile(r'<[^>]+>')
+_TAG_RE = re.compile(r"<[^>]+>")
 # Block level markup ends a line: after a `<p>` two sentences are two lines, as a reader sees them.
 _BREAK_RE = re.compile(
-    r'</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|blockquote|section|article|figure|pre)\b[^>]*>',
+    r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|blockquote|section|article|figure|pre)\b[^>]*>",
     re.I,
 )
-_SPACES_RE = re.compile(r'\s+')
+_SPACES_RE = re.compile(r"\s+")
 
 
 def body_name(chapter, position):
@@ -51,15 +51,17 @@ def body_name(chapter, position):
     row whose `body_ref` is NULL — so this goes through `body_path` rather than formatting
     `json/<position>.json` by hand a second time.
     """
-    return chapter_body_path(SimpleNamespace(body_ref=chapter.body_file, chapter_id=position))
+    return chapter_body_path(
+        SimpleNamespace(body_ref=chapter.body_file, chapter_id=position)
+    )
 
 
 def text_lines(body):
     """The normalized lines of a body: tags out, whitespace collapsed, lowercased."""
-    text = _TAG_RE.sub(' ', _BREAK_RE.sub('\n', str(body or '')))
+    text = _TAG_RE.sub(" ", _BREAK_RE.sub("\n", str(body or "")))
     lines = set()
-    for line in unescape(text).split('\n'):
-        line = _SPACES_RE.sub(' ', line).strip().lower()
+    for line in unescape(text).split("\n"):
+        line = _SPACES_RE.sub(" ", line).strip().lower()
         if len(line) >= MIN_LINE_CHARS:
             lines.add(line)
     return lines
@@ -90,12 +92,12 @@ class Bodies:
     samples: list = field(default_factory=list)
     sample_indexes: set = field(default_factory=set)
     # A whole-source read failure (a corrupt archive): every body-based check is n/a.
-    error: str = ''
+    error: str = ""
 
     def attempt(self, index, chapter, body):
         """Add the body the source gave for `index`'s chapter; an empty one is no body."""
         self.attempted.add(index)
-        text = str(body or '')
+        text = str(body or "")
         if not text.strip():
             return
         self.read += 1
@@ -121,7 +123,9 @@ def collect_offline(record, source_dir) -> Bodies:
     by the name its `body_file` gives, and one that has none by position *i + 1*.
     """
     chapters = record.chapters
-    bodies = Bodies(chapters=len(chapters), sample_indexes=sample_indexes(len(chapters)))
+    bodies = Bodies(
+        chapters=len(chapters), sample_indexes=sample_indexes(len(chapters))
+    )
     if not chapters:
         return bodies
     # A body_file may be shared by several chapters (e.g. a locked chapter pointing at
@@ -131,7 +135,7 @@ def collect_offline(record, source_dir) -> Bodies:
     for index, chapter in enumerate(chapters):
         indexes.setdefault(body_name(chapter, index + 1), []).append(index)
     if not source_dir:
-        bodies.error = 'no source folder to read the bodies from'
+        bodies.error = "no source folder to read the bodies from"
         return bodies
     # Every chapter's body was asked for, so every chapter is "attempted": that is what
     # lets the `locked` check say a locked chapter came back empty, and lets
@@ -142,7 +146,7 @@ def collect_offline(record, source_dir) -> Bodies:
             str(source_dir), wanted_names=list(indexes)
         ):
             for index in indexes.get(name) or []:
-                bodies.attempt(index, chapters[index], (entry or {}).get('body'))
+                bodies.attempt(index, chapters[index], (entry or {}).get("body"))
     except chapter_utils.ChapterReadError as error:
         # A corrupt archive poisons every body of the source, so
         # none of them may be trusted — discard everything accumulated in this pass and
@@ -150,6 +154,6 @@ def collect_offline(record, source_dir) -> Bodies:
         return Bodies(
             chapters=len(chapters),
             sample_indexes=sample_indexes(len(chapters)),
-            error=f'{type(error).__name__}: {error}',
+            error=f"{type(error).__name__}: {error}",
         )
     return bodies

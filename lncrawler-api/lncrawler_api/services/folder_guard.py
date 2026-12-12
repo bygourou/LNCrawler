@@ -85,14 +85,18 @@ def _leased_crawl_targets(novel_pks):
             wanted.add(_novel_url_key(url))
     if not wanted:
         return False
-    for target in Job.objects.filter(lease_until__gt=Now()).values_list("target_url", flat=True):
+    for target in Job.objects.filter(lease_until__gt=Now()).values_list(
+        "target_url", flat=True
+    ):
         if target and _novel_url_key(target) in wanted:
             return True
     return False
 
 
 def _novel_pks(novels):
-    return sorted({novel.pk for novel in novels if novel is not None and novel.pk is not None})
+    return sorted(
+        {novel.pk for novel in novels if novel is not None and novel.pk is not None}
+    )
 
 
 @contextmanager
@@ -110,7 +114,9 @@ def locked(*novels):
     with transaction.atomic():
         present = lock_pks(Novel, pks)
         if len(present) != len(pks):
-            raise Novel.DoesNotExist(f"Novel(s) {sorted(set(pks) - present)} no longer exist")
+            raise Novel.DoesNotExist(
+                f"Novel(s) {sorted(set(pks) - present)} no longer exist"
+            )
         yield
 
 
@@ -141,7 +147,9 @@ def locked_move(*novels):
             raise FolderBusy() from exc
         if len(present) != len(pks):
             raise FolderBusy()
-        if Job.objects.filter(novel_id__in=pks, status__in=ACTIVE_CRAWL_STATUSES).exists():
+        if Job.objects.filter(
+            novel_id__in=pks, status__in=ACTIVE_CRAWL_STATUSES
+        ).exists():
             raise FolderBusy()
         if _leased_crawl_targets(pks):
             raise FolderBusy()

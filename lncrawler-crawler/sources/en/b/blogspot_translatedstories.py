@@ -11,6 +11,7 @@ text links to the label's posts (novel pages link their chapters), else the page
 with the label code. A label with no such page keeps these fields empty. A novel
 whose posts carry the NSFW or SMUT label is marked adult.
 """
+
 import logging
 import re
 from typing import Dict, List, Optional, Set, Tuple
@@ -31,7 +32,9 @@ _ARROW_RE = re.compile(r"[«»‹›←→⇐⇒<>]")
 #: "<<Previous- Next>>" inside a longer text
 _INLINE_RE = re.compile(r"<<\s*previous\W{0,4}next\s*>>", re.I)
 #: a whole text that is only a separator run ("-----", "_____", "<<<")
-_SEP_RE = re.compile(r"[\s\-–—_~|*=]*[-–—_]{3,}[\s\-–—_~|*=]*|[\s<>«»]*[<>«»]{2,}[\s<>«»]*")
+_SEP_RE = re.compile(
+    r"[\s\-–—_~|*=]*[-–—_]{3,}[\s\-–—_~|*=]*|[\s<>«»]*[<>«»]{2,}[\s<>«»]*"
+)
 _ADULT_LABELS = {"nsfw", "smut"}
 #: a translator's note label at the start of a paragraph (kept, even when it mentions a patreon)
 _TN_RE = re.compile(r"^\W*(?:t\s*/\s*n|tl\s*note|translator'?s?\s+note)\b", re.I)
@@ -42,7 +45,9 @@ _PROMO_TERM = (
 )
 _PROMO_RE = re.compile(_PROMO_TERM, re.I)
 #: the sentence holding a promo term, inside a translator's note
-_PROMO_SENT_RE = re.compile(r"[^.!?\n]*(?:" + _PROMO_TERM + r")[^.!?\n]*[.!?]*\s*", re.I)
+_PROMO_SENT_RE = re.compile(
+    r"[^.!?\n]*(?:" + _PROMO_TERM + r")[^.!?\n]*[.!?]*\s*", re.I
+)
 #: a promo paragraph is short; a longer one is story text
 _PROMO_MAX = 300
 #: a status word in a page title or a novel page's first line, to a status
@@ -94,7 +99,9 @@ def _status_of(word: str) -> Optional[NovelStatus]:
 
 def _body_status(body) -> Optional[NovelStatus]:
     """A bracketed status word on the novel page's first lines, e.g. "Title (On Hiatus)"."""
-    lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+    lines = [
+        x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+    ]
     for line in lines[:3]:
         for word in _BRACKET_RE.findall(line):
             status = _status_of(word)
@@ -129,13 +136,17 @@ def _strip_promo(body) -> None:
 
 def _page_code(title: str) -> str:
     """Comparable code of a page or label title: "IER: NP (Dropped)" -> "iernp"."""
-    return re.sub(r"[^a-z0-9]", "", re.sub(r"\s*\([^()]*\)\s*$", "", title or "").lower())
+    return re.sub(
+        r"[^a-z0-9]", "", re.sub(r"\s*\([^()]*\)\s*$", "", title or "").lower()
+    )
 
 
 def _page_synopsis(body) -> str:
     """The lines under the synopsis heading, up to the table of contents or the next field."""
     lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n")]
-    start = next((i + 1 for i, x in enumerate(lines) if _SYNOPSIS_HEAD_RE.match(x)), None)
+    start = next(
+        (i + 1 for i, x in enumerate(lines) if _SYNOPSIS_HEAD_RE.match(x)), None
+    )
     if start is None:
         return ""
     out = []
@@ -207,7 +218,11 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 )
                 feed = data.get("feed", {}) or {}
                 batch = feed.get("entry") or []
-                found.update(c.get("term", "").lower() for e in batch for c in e.get("category", []))
+                found.update(
+                    c.get("term", "").lower()
+                    for e in batch
+                    for c in e.get("category", [])
+                )
                 start += len(batch)
                 total = int(feed.get("openSearch$totalResults", {}).get("$t", 0) or 0)
                 if not batch or start > total:
@@ -226,7 +241,9 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
         self.is_adult = bool(self._label_terms(label) & _ADULT_LABELS)
         self._fill_from_novel_page(label)
 
-    def novel_page_slug(self, label: str, entries: Optional[List[dict]] = None) -> Optional[str]:
+    def novel_page_slug(
+        self, label: str, entries: Optional[List[dict]] = None
+    ) -> Optional[str]:
         """The page the template matches from the label's posts; else the novel page whose
         text links to the label's posts (novel pages link their chapters, not the reverse)."""
         slug = super().novel_page_slug(label, entries)
@@ -331,7 +348,11 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 a.decompose()
         for s in body.find_all(string=True):
             t = str(s)
-            if t.strip().startswith("Read at:") or _is_nav_text(t, linked=False) or _SEP_RE.fullmatch(t.strip()):
+            if (
+                t.strip().startswith("Read at:")
+                or _is_nav_text(t, linked=False)
+                or _SEP_RE.fullmatch(t.strip())
+            ):
                 s.extract()
             elif _INLINE_RE.search(t):
                 s.replace_with(_INLINE_RE.sub(" ", t))

@@ -265,7 +265,9 @@ class Supervisor:
         was running is left to its lease, which requeues it without spending a retry -- the
         worker cannot release a job it no longer has.
         """
-        for pid in [pid for pid, proc in self.workers.items() if proc.poll() is not None]:
+        for pid in [
+            pid for pid, proc in self.workers.items() if proc.poll() is not None
+        ]:
             proc = self.workers.pop(pid)
             if proc.returncode == 0:
                 log.info("Warm worker %s exited cleanly; replacing it", pid)
@@ -273,7 +275,8 @@ class Supervisor:
                 log.warning(
                     "Warm worker %s exited with code %s; a job it was running is requeued "
                     "when its lease expires",
-                    pid, proc.returncode,
+                    pid,
+                    proc.returncode,
                 )
 
     def _spawn_worker(self):
@@ -329,7 +332,9 @@ class Supervisor:
             self.poll,
             LEASE_SECONDS,
         )
-        self.watchdog.watch("loop", watchdog.MAX_SILENCE_SECONDS, "the job polling loop")
+        self.watchdog.watch(
+            "loop", watchdog.MAX_SILENCE_SECONDS, "the job polling loop"
+        )
         self.watchdog.start()
 
         conn = self._ensure_conn()
@@ -352,7 +357,10 @@ class Supervisor:
                 self._sleep(failed=True)
                 continue
 
-            if self.requeue_every > 0 and (time.monotonic() - self.last_requeue) >= self.requeue_every:
+            if (
+                self.requeue_every > 0
+                and (time.monotonic() - self.last_requeue) >= self.requeue_every
+            ):
                 try:
                     n = requeue_stale(conn)
                     if n:
@@ -414,7 +422,9 @@ def self_check():
         row = claim(conn)
         assert row is not None and str(row[0]) == str(job_id), f"claim returned {row}"
         with conn.cursor() as cur:
-            cur.execute(f"SELECT status, lease_until FROM {TABLE} WHERE id = %s", (job_id,))
+            cur.execute(
+                f"SELECT status, lease_until FROM {TABLE} WHERE id = %s", (job_id,)
+            )
             status, lease_until = cur.fetchone()
             assert status == "searching", "status not set to searching"
             assert lease_until is not None, "claim did not take a lease"
@@ -429,7 +439,7 @@ def self_check():
 def _env_int(name, default):
     try:
         return int(os.environ.get(name, default))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         log.warning("Invalid %s=%r; using %s", name, os.environ.get(name), default)
         return default
 
@@ -437,7 +447,7 @@ def _env_int(name, default):
 def _env_float(name, default):
     try:
         return float(os.environ.get(name, default))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         log.warning("Invalid %s=%r; using %s", name, os.environ.get(name), default)
         return default
 

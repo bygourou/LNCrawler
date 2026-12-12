@@ -95,7 +95,9 @@ class LightNovelHeaven(Crawler):
             heading = item.select_one(".summary-heading")
             content = item.select_one(".summary-content")
             if heading and content:
-                details[heading.get_text(" ", strip=True).lower()] = content.get_text(" ", strip=True)
+                details[heading.get_text(" ", strip=True).lower()] = content.get_text(
+                    " ", strip=True
+                )
 
         alternative = details.get("alternative", "")
         if alternative and alternative.lower() != "n/a":

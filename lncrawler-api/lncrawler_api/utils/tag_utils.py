@@ -9,6 +9,7 @@ deduplicated when it is created rather than cleaned up later.
 Migrations keep their own copy of this logic: they must not import app code
 that may change after the migration was written.
 """
+
 import re
 
 from .text import fold

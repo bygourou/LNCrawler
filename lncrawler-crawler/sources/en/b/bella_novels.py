@@ -11,6 +11,7 @@ Novel pages (``/p/<slug>.html``) give author, genres, status, associated names,
 synopsis and the cover; their "Part N" headings group the chapters into volumes.
 Navigation lines ("Last Chapter | TOC | Next Chapter") are removed from bodies.
 """
+
 import re
 from typing import Dict, List, Optional, Tuple
 
@@ -29,7 +30,10 @@ _NAV = re.compile(
 _STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed}
 _DATED = re.compile(r"\(\d{2}/\d{2}/\d{4}\)")
 # Early-access / Discord / Patreon promo paragraphs in the translator's note.
-_PROMO = re.compile(r"early access|discord|boost|advanced chapters|raw provider|newsletter|patreon|ko-?fi", re.I)
+_PROMO = re.compile(
+    r"early access|discord|boost|advanced chapters|raw provider|newsletter|patreon|ko-?fi",
+    re.I,
+)
 # Translator's-note sentences the site repeats in the same words in nearly every chapter.
 _BOILERPLATE = (
     "Hello, I hope you've all been doing well.",
@@ -54,11 +58,22 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
         """Novel page title key -> (page url, page title). Raw-provider pages are not novels."""
         cache = _PAGES.get(self.home_url)
         if cache is None:
-            data = self.get_json(f"{self.home_url}feeds/pages/default?alt=json&max-results=500")
+            data = self.get_json(
+                f"{self.home_url}feeds/pages/default?alt=json&max-results=500"
+            )
             cache = {}
             for e in data.get("feed", {}).get("entry") or []:
-                link = next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), "")
-                if "/p/" not in link or self.excluded_page_re.search(link.rsplit("/p/", 1)[-1][:-5]):
+                link = next(
+                    (
+                        x["href"]
+                        for x in e.get("link", [])
+                        if x.get("rel") == "alternate"
+                    ),
+                    "",
+                )
+                if "/p/" not in link or self.excluded_page_re.search(
+                    link.rsplit("/p/", 1)[-1][:-5]
+                ):
                     continue
                 title = e.get("title", {}).get("$t", "").strip()
                 cache[_key(title)] = (link, title)
@@ -72,7 +87,8 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
     def list_labels(self) -> List[str]:
         """Labels with a novel page and a readable chapter."""
         return [
-            t for t in super().list_labels()
+            t
+            for t in super().list_labels()
             if (self.novel_page_slug(t) or self._page_url(t)) and self._readable(t)
         ]
 
@@ -81,7 +97,14 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
         key = f"{self.home_url}|{label}"
         if key not in _READABLE:
             urls = [
-                next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), "")
+                next(
+                    (
+                        x["href"]
+                        for x in e.get("link", [])
+                        if x.get("rel") == "alternate"
+                    ),
+                    "",
+                )
                 for e in self.label_posts(label)[:2]
             ]
             _READABLE[key] = any(self._prose_chars(u) >= _MIN_PROSE for u in urls if u)
@@ -90,7 +113,9 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
     def _prose_chars(self, url: str) -> int:
         """Characters of prose in a chapter page: 0 when locked; translator's-note and promo paragraphs are not prose."""
         body = self.get_soup(url).select_one(self.body_selector)
-        if body is None or (self.locked_re and self.locked_re.search(body.get_text(" ", strip=True))):
+        if body is None or (
+            self.locked_re and self.locked_re.search(body.get_text(" ", strip=True))
+        ):
             return 0
         for p in body.find_all("p"):
             text = p.get_text(" ", strip=True)
@@ -105,11 +130,17 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
 
     def parse_novel_extras(self, label: str) -> None:
         for c in self.chapters:  # "Chapter 85 - Blindness" -> "Chapter 85"
-            c.title = re.sub(rf"\s*-\s*{re.escape(self.novel_title)}\s*$", "", c.title).strip()
+            c.title = re.sub(
+                rf"\s*-\s*{re.escape(self.novel_title)}\s*$", "", c.title
+            ).strip()
         # The label feed is in publish order; a late re-upload ("Chapter 1" after 96-113)
         # would be read out of place. Numbered chapters are put in number order within the
         # slots they hold; unnumbered extras keep their publish position.
-        slots = [(i, int(m.group(1))) for i, c in enumerate(self.chapters) if (m := re.search(r"Chapter\s+(\d+)", c.title))]
+        slots = [
+            (i, int(m.group(1)))
+            for i, c in enumerate(self.chapters)
+            if (m := re.search(r"Chapter\s+(\d+)", c.title))
+        ]
         ordered = [self.chapters[i] for i, _ in sorted(slots, key=lambda s: s[1])]
         for (i, _), c in zip(slots, ordered):
             self.chapters[i] = c
@@ -122,7 +153,9 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
         body = soup.select_one("div.post-body") or soup.select_one("div.post")
         if body is None:
             return
-        lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
 
         def value(name: str) -> str:
             for i, x in enumerate(lines[:-1]):
@@ -171,7 +204,9 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
             if not m:
                 continue
             num = int(m.group(1))
-            c.title = f"Chapter {num}: {names[num]}" if names.get(num) else f"Chapter {num}"
+            c.title = (
+                f"Chapter {num}: {names[num]}" if names.get(num) else f"Chapter {num}"
+            )
             if part_of.get(num):
                 c.volume = part_of[num]
                 vols.add(c.volume)
@@ -201,6 +236,9 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
             if clean != text:
                 node.replace_with(clean)
         for p in body.find_all("p"):
-            if p.get_text(" ", strip=True).rstrip(":").strip().lower() in ("", "translator's note"):
+            if p.get_text(" ", strip=True).rstrip(":").strip().lower() in (
+                "",
+                "translator's note",
+            ):
                 p.decompose()
         return self.cleaner.extract_contents(body)

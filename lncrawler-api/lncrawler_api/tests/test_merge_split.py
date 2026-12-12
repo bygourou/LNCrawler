@@ -65,9 +65,7 @@ class MergeNovelsTests(MergeTestCase):
     def test_merge_combines_related_data_and_records_alias(self):
         user = get_user_model().objects.create_user(username="reader", password="x")
 
-        NovelRating.objects.create(
-            novel=self.duplicate, ip_address="1.1.1.1", rating=4
-        )
+        NovelRating.objects.create(novel=self.duplicate, ip_address="1.1.1.1", rating=4)
         self.dup_source.total_views = 5
         self.dup_source.save(update_fields=["total_views"])
         WeeklySourceView.objects.create(
@@ -113,9 +111,7 @@ class MergeNovelsTests(MergeTestCase):
 
         self.assertEqual(self.target.ratings.count(), 1)
         # Views from the discarded duplicate source followed its story.
-        self.assertEqual(
-            sum(s.total_views for s in self.target.sources.all()), 5
-        )
+        self.assertEqual(sum(s.total_views for s in self.target.sources.all()), 5)
         self.assertEqual(
             WeeklySourceView.objects.filter(source__novel=self.target).aggregate(
                 total=Sum("views")
@@ -127,12 +123,16 @@ class MergeNovelsTests(MergeTestCase):
         )
         self.assertEqual(self.target.comment_count, 2)
         self.assertEqual(self.target.reviews.count(), 1)
-        self.assertTrue(NovelBookmark.objects.filter(user=user, novel=self.target).exists())
+        self.assertTrue(
+            NovelBookmark.objects.filter(user=user, novel=self.target).exists()
+        )
         history = ReadingHistory.objects.get(user=user)
         self.assertEqual(history.novel, self.target)
         self.assertEqual(history.source, self.dup_source)
         self.assertTrue(
-            ReadingListItem.objects.filter(reading_list=reading_list, novel=self.target).exists()
+            ReadingListItem.objects.filter(
+                reading_list=reading_list, novel=self.target
+            ).exists()
         )
         self.assertEqual(self.dup_source.votes.count(), 1)
 
@@ -195,8 +195,13 @@ class ChapterReimportTests(MergeTestCase):
         novel = bare_novel("renumbered", "renumbered")
         external = ExternalSource.objects.create(source_name="renumber-site")
         source = self.make_source(
-            novel, external, "Renumbered", "http://r/s", "renumbered",
-            "renumber-site", 3,
+            novel,
+            external,
+            "Renumbered",
+            "http://r/s",
+            "renumbered",
+            "renumber-site",
+            3,
         )
         # A new chapter prepended to the list shifts every existing chapter up
         # by one position while their urls stay put, so key matching must move
@@ -223,7 +228,8 @@ class ChapterReimportTests(MergeTestCase):
                             "url": "http://r/s/ch0",
                             "title": "Chapter 0",
                         }
-                    ] + [
+                    ]
+                    + [
                         {
                             "key": chapter_key(f"http://r/s/ch{n}"),
                             "url": f"http://r/s/ch{n}",
@@ -250,8 +256,13 @@ class ChapterReimportTests(MergeTestCase):
         novel = bare_novel("removed", "removed")
         external = ExternalSource.objects.create(source_name="removed-site")
         source = self.make_source(
-            novel, external, "Removed", "http://x/s", "removed",
-            "removed-site", 3,
+            novel,
+            external,
+            "Removed",
+            "http://x/s",
+            "removed",
+            "removed-site",
+            3,
         )
         removed = source.chapters.get(chapter_id=2)
         comment = Comment.objects.create(
@@ -519,7 +530,9 @@ class SplitNovelTests(MergeTestCase):
         self.assertEqual(self.ln_source.novel, self.novel)
 
         # Novel-level data stays on the original novel.
-        self.assertEqual(NovelRating.objects.get(ip_address="1.1.1.1").novel, self.novel)
+        self.assertEqual(
+            NovelRating.objects.get(ip_address="1.1.1.1").novel, self.novel
+        )
         # Views travel with the source that was split off.
         self.assertEqual(new.sources.get(pk=self.web_source.pk).total_views, 7)
         self.assertEqual(Comment.objects.filter(novel=self.novel).count(), 1)
@@ -597,9 +610,7 @@ class SplitNovelTests(MergeTestCase):
 
         self.web_source.refresh_from_db()
         self.assertEqual(self.web_source.novel, target)
-        self.assertEqual(
-            self.web_source.source_path, os.path.join("house", "webnovel")
-        )
+        self.assertEqual(self.web_source.source_path, os.path.join("house", "webnovel"))
         self.assertTrue(
             os.path.isfile(
                 os.path.join(self.tmp, "house", "webnovel", "json", "00001.json")
@@ -647,9 +658,7 @@ class SplitNovelTests(MergeTestCase):
                 },
                 handle,
             )
-        return NovelFromSource.from_meta_json(
-            os.path.join(source_dir, "meta.json")
-        )
+        return NovelFromSource.from_meta_json(os.path.join(source_dir, "meta.json"))
 
     def test_non_latin_folder_slug_is_transliterated(self):
         # A raw non-Latin folder must transliterate to a usable slug instead of
@@ -671,9 +680,7 @@ class SplitNovelTests(MergeTestCase):
         legacy = bare_novel("earths-greatest-magus", None)
         source = self._import_folder("earth's greatest magus", "Earth's Greatest Magus")
         self.assertEqual(source.novel, legacy)
-        self.assertEqual(
-            Novel.objects.filter(slug="earths-greatest-magus").count(), 1
-        )
+        self.assertEqual(Novel.objects.filter(slug="earths-greatest-magus").count(), 1)
 
     def test_split_form_validates_selection_and_slug(self):
         from ..admin.novel_admin import SplitNovelForm
@@ -682,7 +689,9 @@ class SplitNovelTests(MergeTestCase):
 
         taken = bare_novel("taken", "taken")
         self.assertFalse(
-            SplitNovelForm({**base, "new_slug": taken.slug}, novel=self.novel).is_valid()
+            SplitNovelForm(
+                {**base, "new_slug": taken.slug}, novel=self.novel
+            ).is_valid()
         )
         self.assertFalse(
             SplitNovelForm(
@@ -707,7 +716,9 @@ class SameSiteCoexistenceTests(MergeTestCase):
     def _crawl(self, novel_folder, title, url, marker):
         source_dir = os.path.join(self.tmp, novel_folder, "site")
         os.makedirs(source_dir, exist_ok=True)
-        with open(os.path.join(source_dir, "marker.txt"), "w", encoding="utf-8") as handle:
+        with open(
+            os.path.join(source_dir, "marker.txt"), "w", encoding="utf-8"
+        ) as handle:
             handle.write(marker)
         meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
@@ -724,16 +735,22 @@ class SameSiteCoexistenceTests(MergeTestCase):
         return meta_path
 
     def _marker(self, *parts):
-        with open(os.path.join(self.tmp, *parts, "marker.txt"), encoding="utf-8") as handle:
+        with open(
+            os.path.join(self.tmp, *parts, "marker.txt"), encoding="utf-8"
+        ) as handle:
             return handle.read()
 
     def test_wn_and_ln_of_one_site_coexist_and_reimport_is_stable(self):
-        wn = NovelFromSource.from_meta_json(self._crawl("foo", "Foo (WN)", "http://site/wn", "wn"))
+        wn = NovelFromSource.from_meta_json(
+            self._crawl("foo", "Foo (WN)", "http://site/wn", "wn")
+        )
         novel = wn.novel
         # The LN crawl writes under its own novel folder and reaches the merged
         # novel through its alias, as it would after a merge.
         NovelAlias.objects.create(slug="lnfoo", novel=novel)
-        ln = NovelFromSource.from_meta_json(self._crawl("lnfoo", "Foo (LN)", "http://site/ln", "ln"))
+        ln = NovelFromSource.from_meta_json(
+            self._crawl("lnfoo", "Foo (LN)", "http://site/ln", "ln")
+        )
 
         self.assertEqual(ln.novel, novel)
         self.assertEqual(novel.sources.count(), 2)
@@ -755,7 +772,9 @@ class SameSiteCoexistenceTests(MergeTestCase):
         self.assertEqual(wn_again.pk, wn.pk)
         self.assertEqual(ln_again.pk, ln.pk)
         self.assertEqual(novel.sources.count(), 2)
-        self.assertEqual(ln_again.source_path, os.path.join("foo", "site [light-novel]"))
+        self.assertEqual(
+            ln_again.source_path, os.path.join("foo", "site [light-novel]")
+        )
         self.assertEqual(self._marker("foo", "site [light-novel]"), "ln")
 
         # A mirror that changed the LN URL still finds the LN row by its title.
@@ -779,7 +798,6 @@ class SameSiteCoexistenceTests(MergeTestCase):
         self.assertEqual(mirror.pk, ln.pk)
         self.assertEqual(novel.sources.count(), 2)
 
-
     def test_site_folder_helpers_name_coexisting_sources(self):
         from ..utils import lncrawler_paths
 
@@ -789,11 +807,15 @@ class SameSiteCoexistenceTests(MergeTestCase):
 
         novel_dir = os.path.join(self.tmp, "foo")
         self.assertEqual(
-            lncrawler_paths.free_source_folder(novel_dir, "site", "Web Novel", {"site"}),
+            lncrawler_paths.free_source_folder(
+                novel_dir, "site", "Web Novel", {"site"}
+            ),
             "site [web-novel]",
         )
         self.assertEqual(
-            lncrawler_paths.free_source_folder(novel_dir, "site", "Official translation", {"site"}),
+            lncrawler_paths.free_source_folder(
+                novel_dir, "site", "Official translation", {"site"}
+            ),
             "site [official-translation]",
         )
         # No edition, or an edition whose folder is already on disk: a number.
@@ -803,7 +825,9 @@ class SameSiteCoexistenceTests(MergeTestCase):
         )
         os.makedirs(os.path.join(novel_dir, "site [light-novel]"))
         self.assertEqual(
-            lncrawler_paths.free_source_folder(novel_dir, "site", "Light Novel", {"site"}),
+            lncrawler_paths.free_source_folder(
+                novel_dir, "site", "Light Novel", {"site"}
+            ),
             "site [2]",
         )
 
@@ -813,15 +837,26 @@ class SameSiteCoexistenceTests(MergeTestCase):
         novel = bare_novel("foo-edition", "foo")
         external = ExternalSource.objects.create(source_name="site-edition")
         ln = NovelFromSource.objects.create(
-            novel=novel, external_source=external, title="Foo (LN)", edition="Light Novel",
-            source_url="http://e/ln", source_slug="site-edition-ln",
+            novel=novel,
+            external_source=external,
+            title="Foo (LN)",
+            edition="Light Novel",
+            source_url="http://e/ln",
+            source_slug="site-edition-ln",
         )
         unknown = NovelFromSource.objects.create(
-            novel=novel, external_source=external, title="Foo",
-            source_url="http://e/none", source_slug="site-edition-none",
+            novel=novel,
+            external_source=external,
+            title="Foo",
+            source_url="http://e/none",
+            source_slug="site-edition-none",
         )
-        self.assertEqual(NovelSourceSerializer(ln, profile="card").data["edition"], "Light Novel")
-        self.assertIsNone(NovelSourceSerializer(unknown, profile="card").data["edition"])
+        self.assertEqual(
+            NovelSourceSerializer(ln, profile="card").data["edition"], "Light Novel"
+        )
+        self.assertIsNone(
+            NovelSourceSerializer(unknown, profile="card").data["edition"]
+        )
 
 
 class SplitAdminTests(MergeTestCase):
@@ -953,7 +988,9 @@ class MergeConflictRulesTests(MergeTestCase):
         )
         now = timezone.now()
         # First reader: the duplicate side was read most recently.
-        ReadingHistory.objects.create(user=self.user, novel=self.target, source=target_src)
+        ReadingHistory.objects.create(
+            user=self.user, novel=self.target, source=target_src
+        )
         dup_history = ReadingHistory.objects.create(
             user=self.user, novel=self.duplicate, source=dup_src
         )
@@ -962,8 +999,12 @@ class MergeConflictRulesTests(MergeTestCase):
         )
         ReadingHistory.objects.filter(pk=dup_history.pk).update(last_read_at=now)
         # Second reader: the target side is the more recent one.
-        ReadingHistory.objects.create(user=self.other, novel=self.target, source=target_src)
-        ReadingHistory.objects.create(user=self.other, novel=self.duplicate, source=dup_src)
+        ReadingHistory.objects.create(
+            user=self.other, novel=self.target, source=target_src
+        )
+        ReadingHistory.objects.create(
+            user=self.other, novel=self.duplicate, source=dup_src
+        )
         ReadingHistory.objects.filter(user=self.other, novel=self.duplicate).update(
             last_read_at=now - timedelta(days=2)
         )
@@ -975,9 +1016,7 @@ class MergeConflictRulesTests(MergeTestCase):
         self.assertEqual(survivor.source, dup_src)
         # A queryset move must not bump last_read_at to the merge time.
         self.assertEqual(survivor.last_read_at, now)
-        self.assertEqual(
-            ReadingHistory.objects.get(user=self.other).source, target_src
-        )
+        self.assertEqual(ReadingHistory.objects.get(user=self.other).source, target_src)
 
     def test_newer_review_wins_on_either_side(self):
         now = timezone.now()
@@ -996,7 +1035,9 @@ class MergeConflictRulesTests(MergeTestCase):
         Review.objects.filter(novel=self.target, user=self.user).update(
             updated_at=now - timedelta(days=2)
         )
-        Review.objects.filter(novel=self.duplicate, user=self.user).update(updated_at=now)
+        Review.objects.filter(novel=self.duplicate, user=self.user).update(
+            updated_at=now
+        )
         Review.objects.filter(novel=self.target, user=self.other).update(updated_at=now)
         Review.objects.filter(novel=self.duplicate, user=self.other).update(
             updated_at=now - timedelta(days=2)
@@ -1004,8 +1045,12 @@ class MergeConflictRulesTests(MergeTestCase):
 
         merge_novels(self.duplicate, self.target)
 
-        self.assertEqual(Review.objects.get(novel=self.target, user=self.user).rating, 5)
-        self.assertEqual(Review.objects.get(novel=self.target, user=self.other).rating, 1)
+        self.assertEqual(
+            Review.objects.get(novel=self.target, user=self.user).rating, 5
+        )
+        self.assertEqual(
+            Review.objects.get(novel=self.target, user=self.other).rating, 1
+        )
         self.assertEqual(Review.objects.filter(novel=self.target).count(), 2)
 
     def test_same_site_different_works_coexist_after_merge(self):
@@ -1026,13 +1071,20 @@ class MergeConflictRulesTests(MergeTestCase):
         self.assertEqual(dup_src.novel, self.target)
         # Each work keeps its own folder, so the files are never mixed.
         self.assertEqual(target_src.source_path, os.path.join("lotm", "novelfull"))
-        self.assertEqual(dup_src.source_path, os.path.join("lotm", "novelfull [light-novel]"))
+        self.assertEqual(
+            dup_src.source_path, os.path.join("lotm", "novelfull [light-novel]")
+        )
         self.assertNotEqual(target_src.source_slug, dup_src.source_slug)
         self.assertEqual(
             len(os.listdir(os.path.join(self.tmp, "lotm", "novelfull", "json"))), 2
         )
         self.assertEqual(
-            len(os.listdir(os.path.join(self.tmp, "lotm", "novelfull [light-novel]", "json"))), 1
+            len(
+                os.listdir(
+                    os.path.join(self.tmp, "lotm", "novelfull [light-novel]", "json")
+                )
+            ),
+            1,
         )
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "lom")))
 
@@ -1051,7 +1103,9 @@ class MergeConflictRulesTests(MergeTestCase):
 
         moving.refresh_from_db()
         self.assertEqual(moving.novel, self.target)
-        self.assertEqual(moving.source_path, os.path.join("lotm", "novelfull [light-novel]"))
+        self.assertEqual(
+            moving.source_path, os.path.join("lotm", "novelfull [light-novel]")
+        )
         self.assertTrue(
             os.path.isdir(os.path.join(self.tmp, "lotm", "novelfull [light-novel]"))
         )
@@ -1062,7 +1116,13 @@ class MergeConflictRulesTests(MergeTestCase):
             self.target, self.es_a, "Foo (WN)", "http://a/wn", "lotm", "novelfull", 1
         )
         self.make_source(
-            self.duplicate, self.es_a, "Foo [WN]", "http://a/mirror", "lom", "novelfull", 2
+            self.duplicate,
+            self.es_a,
+            "Foo [WN]",
+            "http://a/mirror",
+            "lom",
+            "novelfull",
+            2,
         )
 
         merge_novels(self.duplicate, self.target)
@@ -1078,7 +1138,12 @@ class MergeConflictRulesTests(MergeTestCase):
         # Another work of the same site, in a folder with the target's name: the
         # move takes a free "[2]" folder and the slug derived from it is suffixed.
         moved = self.make_source(
-            self.duplicate, self.es_b, "Other Story", "http://b/other", "lom", "novelbin"
+            self.duplicate,
+            self.es_b,
+            "Other Story",
+            "http://b/other",
+            "lom",
+            "novelbin",
         )
 
         merge_novels(self.duplicate, self.target)
@@ -1134,9 +1199,14 @@ class DedupeChapterDataTests(MergeTestCase):
         # chapter 1 only matches by number, and chapter 3 has no counterpart.
         self.loser.chapters.filter(chapter_id=2).update(url="http://a/w/ch2")
         self.loser_orphan = Chapter.objects.create(
-            novel_from_source=self.loser, chapter_id=3, url="http://a/l/ch3", title="Chapter 3"
+            novel_from_source=self.loser,
+            chapter_id=3,
+            url="http://a/l/ch3",
+            title="Chapter 3",
         )
-        self.user = get_user_model().objects.create_user(username="reader", password="x")
+        self.user = get_user_model().objects.create_user(
+            username="reader", password="x"
+        )
 
     def test_comments_and_reading_position_follow_the_winner_chapter(self):
         loser_ch1 = self.loser.chapters.get(chapter_id=1)
@@ -1144,13 +1214,19 @@ class DedupeChapterDataTests(MergeTestCase):
         winner_ch1 = self.winner.chapters.get(chapter_id=1)
         winner_ch2 = self.winner.chapters.get(chapter_id=2)
 
-        on_one = Comment.objects.create(chapter=loser_ch1, author_name="a", message="one")
-        on_two = Comment.objects.create(chapter=loser_ch2, author_name="a", message="two")
+        on_one = Comment.objects.create(
+            chapter=loser_ch1, author_name="a", message="one"
+        )
+        on_two = Comment.objects.create(
+            chapter=loser_ch2, author_name="a", message="two"
+        )
         on_three = Comment.objects.create(
             chapter=self.loser_orphan, author_name="a", message="three"
         )
         history = ReadingHistory.objects.create(
-            user=self.user, novel=self.duplicate, source=self.loser,
+            user=self.user,
+            novel=self.duplicate,
+            source=self.loser,
             current_chapter=loser_ch2,
         )
 
@@ -1196,13 +1272,21 @@ class DedupeSourceViewTests(MergeTestCase):
             source=self.winner, granularity=WeeklySourceView.DAY, day=today, views=2
         )
         WeeklySourceView.objects.create(
-            source=self.winner, granularity=WeeklySourceView.DAY, day=today, views=1, is_bot=True
+            source=self.winner,
+            granularity=WeeklySourceView.DAY,
+            day=today,
+            views=1,
+            is_bot=True,
         )
         WeeklySourceView.objects.create(
             source=self.loser, granularity=WeeklySourceView.DAY, day=today, views=3
         )
         WeeklySourceView.objects.create(
-            source=self.loser, granularity=WeeklySourceView.DAY, day=today, views=5, is_bot=True
+            source=self.loser,
+            granularity=WeeklySourceView.DAY,
+            day=today,
+            views=5,
+            is_bot=True,
         )
 
         with file_journal() as files:
@@ -1211,7 +1295,9 @@ class DedupeSourceViewTests(MergeTestCase):
         buckets = WeeklySourceView.objects.filter(
             source=self.winner, granularity=WeeklySourceView.DAY, day=today
         ).order_by("is_bot")
-        self.assertEqual(list(buckets.values_list("is_bot", "views")), [(False, 5), (True, 6)])
+        self.assertEqual(
+            list(buckets.values_list("is_bot", "views")), [(False, 5), (True, 6)]
+        )
 
 
 class MoveSourcesCommentTests(MergeTestCase):
@@ -1227,15 +1313,28 @@ class MoveSourcesCommentTests(MergeTestCase):
             origin, web, "Re:Zero WN", "http://web/rezero", "rezero", "webnovel", 2
         )
         self.make_source(
-            origin, ExternalSource.objects.create(source_name="lightnovel"),
-            "Re:Zero LN", "http://ln/rezero", "rezero", "lightnovel", 1,
+            origin,
+            ExternalSource.objects.create(source_name="lightnovel"),
+            "Re:Zero LN",
+            "http://ln/rezero",
+            "rezero",
+            "lightnovel",
+            1,
         )
         loser = self.make_source(
-            target, web, "Re:Zero WN (old)", "http://old/rezero", "rezero-wn", "webnovel", 0
+            target,
+            web,
+            "Re:Zero WN (old)",
+            "http://old/rezero",
+            "rezero-wn",
+            "webnovel",
+            0,
         )
         # Chapter 5 has no counterpart in the winner (no url, no number match).
         orphan = Chapter.objects.create(
-            novel_from_source=loser, chapter_id=5, url="http://old/rezero/ch5",
+            novel_from_source=loser,
+            chapter_id=5,
+            url="http://old/rezero/ch5",
             title="Chapter 5",
         )
         comment = Comment.objects.create(
@@ -1263,12 +1362,22 @@ class FileJournalTests(MergeTestCase):
         self.target = bare_novel("lotm", "lotm")
         self.duplicate = bare_novel("lom", "lom")
         self.first = self.make_source(
-            self.duplicate, ExternalSource.objects.create(source_name="site-a"),
-            "Alpha", "http://a/x", "lom", "site-a", 1,
+            self.duplicate,
+            ExternalSource.objects.create(source_name="site-a"),
+            "Alpha",
+            "http://a/x",
+            "lom",
+            "site-a",
+            1,
         )
         self.second = self.make_source(
-            self.duplicate, ExternalSource.objects.create(source_name="site-b"),
-            "Beta", "http://b/x", "lom", "site-b", 1,
+            self.duplicate,
+            ExternalSource.objects.create(source_name="site-b"),
+            "Beta",
+            "http://b/x",
+            "lom",
+            "site-b",
+            1,
         )
 
     def test_failed_second_move_restores_rows_and_the_first_folder(self):
@@ -1281,8 +1390,10 @@ class FileJournalTests(MergeTestCase):
                 raise OSError("simulated failure")
             return real_rename(src, dst)
 
-        with mock.patch("lncrawler_api.services.novel_operations.os.rename",
-                        side_effect=flaky_rename):
+        with mock.patch(
+            "lncrawler_api.services.novel_operations.os.rename",
+            side_effect=flaky_rename,
+        ):
             with self.assertRaises(MergeError):
                 merge_novels(self.duplicate, self.target)
 
@@ -1306,12 +1417,22 @@ class MergeRollbackTests(MergeTestCase):
         self.target = bare_novel("lotm", "lotm")
         self.duplicate = bare_novel("lom", "lom")
         self.first = self.make_source(
-            self.duplicate, ExternalSource.objects.create(source_name="site-a"),
-            "Alpha", "http://a/x", "lom", "site-a", 1,
+            self.duplicate,
+            ExternalSource.objects.create(source_name="site-a"),
+            "Alpha",
+            "http://a/x",
+            "lom",
+            "site-a",
+            1,
         )
         self.second = self.make_source(
-            self.duplicate, ExternalSource.objects.create(source_name="site-b"),
-            "Beta", "http://b/x", "lom", "site-b", 1,
+            self.duplicate,
+            ExternalSource.objects.create(source_name="site-b"),
+            "Beta",
+            "http://b/x",
+            "lom",
+            "site-b",
+            1,
         )
 
     def test_failed_save_after_a_move_restores_the_folder_and_the_rows(self):
@@ -1337,7 +1458,9 @@ class ReplacedFolderTrashTests(MergeTestCase):
         duplicate = bare_novel("lom", "lom")
         external = ExternalSource.objects.create(source_name="novelfull")
         self.make_source(target, external, "LOTM", "http://a/w", "lotm", "novelfull", 2)
-        self.make_source(duplicate, external, "lom", "http://a/l", "lom", "novelfull", 3)
+        self.make_source(
+            duplicate, external, "lom", "http://a/l", "lom", "novelfull", 3
+        )
         trash = os.path.join(self.tmp, ".trash")
 
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
@@ -1348,9 +1471,11 @@ class ReplacedFolderTrashTests(MergeTestCase):
         self.assertEqual(len(parked), 1)
         self.assertTrue(os.path.isdir(os.path.join(trash, parked[0], "json")))
         # The incoming, more complete copy now sits at the canonical path.
-        self.assertTrue(os.path.isfile(
-            os.path.join(self.tmp, "lotm", "novelfull", "json", "00003.json")
-        ))
+        self.assertTrue(
+            os.path.isfile(
+                os.path.join(self.tmp, "lotm", "novelfull", "json", "00003.json")
+            )
+        )
 
         for callback in callbacks:
             callback()

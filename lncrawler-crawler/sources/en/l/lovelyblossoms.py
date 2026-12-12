@@ -15,6 +15,7 @@ Cleaning: Ko-fi / "support me on Patreon" promo paragraphs and links are removed
 from chapter bodies. Type labels ("Free to Read", "Novel", "Web Novel") are
 dropped from the tags.
 """
+
 import logging
 import random
 import re
@@ -145,7 +146,11 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")
             except Exception as e:
                 # Past the last page the site answers 404; any other error is a real failure.
-                if page > 1 and getattr(getattr(e, "response", None), "status_code", None) == 404:
+                if (
+                    page > 1
+                    and getattr(getattr(e, "response", None), "status_code", None)
+                    == 404
+                ):
                     break
                 raise
             cards = soup.select(".page-item-detail")
@@ -166,23 +171,33 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
                 if url in seen:
                     continue
                 seen.add(url)
-                novels.append({"title": title, "url": url, "cover": self._card_cover(card)})
+                novels.append(
+                    {"title": title, "url": url, "cover": self._card_cover(card)}
+                )
         else:
-            raise LNException(f"Listing has more than {self._max_pages} pages; catalog not built")
+            raise LNException(
+                f"Listing has more than {self._max_pages} pages; catalog not built"
+            )
 
         if not pages or site_total is None:
             raise LNException("Listing is empty; catalog not built")
         if len(novels) < site_total:
-            raise LNException(f"Catalog incomplete: {len(novels)} of {site_total} listed novels")
+            raise LNException(
+                f"Catalog incomplete: {len(novels)} of {site_total} listed novels"
+            )
         expected = (pages - 1) * per_page + last_page_cards
         if expected != site_total or len(novels) != site_total:
             logger.warning(
                 "Catalog: listing says %d, pages hold %d cards, %d unique novels",
-                site_total, expected, len(novels),
+                site_total,
+                expected,
+                len(novels),
             )
         logger.info(
             "Catalog: %d novels from %d pages (%d cards skipped, no title link)",
-            len(novels), pages, skipped,
+            len(novels),
+            pages,
+            skipped,
         )
         return novels
 

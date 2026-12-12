@@ -31,7 +31,12 @@ class PlaceholderCoverTests(MergeTestCase):
 
     def _covered_source(self, novel, folder, seed):
         source = self.make_source(
-            novel, self.external, novel.canonical_source.title, f"http://site/{folder}", novel.novel_path, folder
+            novel,
+            self.external,
+            novel.canonical_source.title,
+            f"http://site/{folder}",
+            novel.novel_path,
+            folder,
         )
         cover_rel = os.path.join(source.source_path, "cover.jpg")
         self._image(seed).save(os.path.join(self.tmp, cover_rel), "JPEG")
@@ -65,7 +70,9 @@ class PlaceholderCoverTests(MergeTestCase):
 
         # One novel with 2 sources is not a placeholder; the 3-novel hash comes first.
         self.assertNotIn(same_novel_a.cover_phash, [g["cover_phash"] for g in groups])
-        self.assertEqual([(g["novels"], g["sources"]) for g in groups], [(3, 3), (2, 2)])
+        self.assertEqual(
+            [(g["novels"], g["sources"]) for g in groups], [(3, 3), (2, 2)]
+        )
         self.assertEqual(groups[0]["cover_phash"], triple.cover_phash)
         self.assertEqual(groups[1]["cover_phash"], pair_b.cover_phash)
 
@@ -106,7 +113,9 @@ class PlaceholderCoverTests(MergeTestCase):
         PlaceholderCover.objects.create(cover_phash=reference.cover_phash)
 
         novel = self._novel("Zeta")
-        source = self.make_source(novel, self.external, "Zeta", "http://site/z1", novel.novel_path, "z1")
+        source = self.make_source(
+            novel, self.external, "Zeta", "http://site/z1", novel.novel_path, "z1"
+        )
         cover_rel = os.path.join(source.source_path, "cover.jpg")
         self._image(5).save(os.path.join(self.tmp, cover_rel), "JPEG")
         source.cover_file = "cover.jpg"
@@ -121,13 +130,17 @@ class PlaceholderCoverTests(MergeTestCase):
         self.assertIsNone(source.cover_phash)
         self.assertIsNone(source.cover_url)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, cover_rel)))
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, source.source_path, "cover.min.webp")))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.tmp, source.source_path, "cover.min.webp"))
+        )
 
     def test_duplicates_page_lists_shared_hash(self):
         phash, _ = self._shared_cover()
         self.client.force_login(self._superuser())
 
-        response = self.client.get(reverse("admin:lncrawler_api_placeholdercover_duplicates"))
+        response = self.client.get(
+            reverse("admin:lncrawler_api_placeholdercover_duplicates")
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, phash)
@@ -151,7 +164,9 @@ class PlaceholderCoverTests(MergeTestCase):
         response = self.client.post(f"{url}?min=2", {"phash": "not-a-hash"})
 
         self.assertRedirects(response, f"{url}?min=2", fetch_redirect_response=False)
-        self.assertIn("Invalid cover hash.", [str(m) for m in get_messages(response.wsgi_request)])
+        self.assertIn(
+            "Invalid cover hash.", [str(m) for m in get_messages(response.wsgi_request)]
+        )
         self.assertFalse(PlaceholderCover.objects.exists())
         self.assertTrue(NovelFromSource.objects.filter(cover_phash=phash).exists())
 

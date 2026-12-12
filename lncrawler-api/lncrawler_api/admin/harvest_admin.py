@@ -10,9 +10,21 @@ class HarvestConfigAdmin(admin.ModelAdmin):
     Start/stop and concurrency live here so no container restart is needed.
     """
 
-    list_display = ("enabled", "max_concurrent", "muted_count", "last_harvest_at", "updated_at")
+    list_display = (
+        "enabled",
+        "max_concurrent",
+        "muted_count",
+        "last_harvest_at",
+        "updated_at",
+    )
     readonly_fields = ("last_harvest_at", "updated_at")
-    fields = ("enabled", "max_concurrent", "muted_sources", "last_harvest_at", "updated_at")
+    fields = (
+        "enabled",
+        "max_concurrent",
+        "muted_sources",
+        "last_harvest_at",
+        "updated_at",
+    )
 
     def has_add_permission(self, request):
         return not HarvestConfig.objects.exists()

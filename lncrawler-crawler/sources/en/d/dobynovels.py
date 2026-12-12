@@ -10,6 +10,7 @@ shared base.
 The chapter list opens with two marker rows (tseplsfrst / tseplslst) that
 repeat the first and latest chapters; the full list follows, newest first.
 """
+
 import copy
 import logging
 import re
@@ -27,7 +28,9 @@ _LOCK_SELECTOR = ".coin-price-pill, img[alt=Locked], .fa-lock"
 _NUM_RE = re.compile(r"\d+")
 _BARE_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 #: blurb paragraphs after which the site lists metadata (reading guide, content tags, ...)
-_SYNOPSIS_STOP_RE = re.compile(r"^(reading guide|content tags|one-line summary|theme)\s*:", re.I)
+_SYNOPSIS_STOP_RE = re.compile(
+    r"^(reading guide|content tags|one-line summary|theme)\s*:", re.I
+)
 _CONTENT_TAGS_RE = re.compile(r"^content tags\s*:\s*", re.I)
 #: ad slots and the prev / all / next chapter bars inside the chapter container
 _BODY_JUNK_CSS = [".code-block", ".kln", ".bottomnav", ".naveps", ".navimedia"]

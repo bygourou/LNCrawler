@@ -11,6 +11,7 @@ template can be reported as a partial match only. --existing scans
 sources/**/*.py as text (no network) and lists hand-written sources that carry
 a template's markers. See SOURCE_GUIDE.md section 2b.
 """
+
 import argparse
 import ast
 import math
@@ -160,9 +161,13 @@ def fetch(scraper, url):
         return None, None, describe_fetch_error(e)
     html = str(soup)
     if BOT_WALL_RE.search(html):
-        return None, None, (
-            "HTTP 200 but the page is a bot-wall challenge. Retest in a real "
-            "browser (SOURCE_GUIDE.md section 2, 'Bot walls')."
+        return (
+            None,
+            None,
+            (
+                "HTTP 200 but the page is a bot-wall challenge. Retest in a real "
+                "browser (SOURCE_GUIDE.md section 2, 'Bot walls')."
+            ),
         )
     return soup, html, None
 

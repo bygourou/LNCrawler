@@ -109,7 +109,9 @@ class AkatsukiCrawler(Crawler):
         next_link = soup.select_one('a[href*="multi_keyword~"][href$="/page~2"]')
         if next_link and len(results) < _SEARCH_LIMIT:
             seen = {r.url for r in results}
-            for r in self._search_results(self.get_soup(self.absolute_url(next_link["href"]))):
+            for r in self._search_results(
+                self.get_soup(self.absolute_url(next_link["href"]))
+            ):
                 if r.url not in seen:
                     results.append(r)
         return results[:_SEARCH_LIMIT]
@@ -161,7 +163,9 @@ class AkatsukiCrawler(Crawler):
 
     @staticmethod
     def _novel_id(url: str) -> Optional[str]:
-        match = _NOVEL_ID_RE.search(url or "") or re.search(r"/novels/view/(\d+)", url or "")
+        match = _NOVEL_ID_RE.search(url or "") or re.search(
+            r"/novels/view/(\d+)", url or ""
+        )
         return match.group(1) if match else None
 
     @staticmethod
@@ -206,7 +210,9 @@ class AkatsukiCrawler(Crawler):
         keywords = self._field(view, "キーワード")
         if keywords is not None:
             tags.extend(
-                t for t in re.split(r"[,、　\s]+", keywords.get_text(" ", strip=True)) if t
+                t
+                for t in re.split(r"[,、　\s]+", keywords.get_text(" ", strip=True))
+                if t
             )
         genre = self._field(view, "ジャンル")
         if genre is not None:

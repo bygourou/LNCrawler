@@ -60,9 +60,13 @@ class NovgoCrawler(Crawler):
             self.novel_title = title.get_text(strip=True)
         logger.info("Novel title: %s", self.novel_title)
 
-        cover = soup.select_one(".m-imgtxt .pic img") or soup.select_one(".m-imgtxt img")
+        cover = soup.select_one(".m-imgtxt .pic img") or soup.select_one(
+            ".m-imgtxt img"
+        )
         if cover:
-            self.novel_cover = self.absolute_url(cover.get("src") or cover.get("data-src"))
+            self.novel_cover = self.absolute_url(
+                cover.get("src") or cover.get("data-src")
+            )
         logger.info("Novel cover: %s", self.novel_cover)
 
         author = soup.select_one(".m-info a[href*='/author/']")
@@ -102,7 +106,9 @@ class NovgoCrawler(Crawler):
         found = {}
         for page in range(1, last_page + 1):
             page_soup = (
-                soup if page == 1 else self.get_soup(self.novel_url, params={"page": page})
+                soup
+                if page == 1
+                else self.get_soup(self.novel_url, params={"page": page})
             )
             for a in page_soup.select('a.con[href*="/chapter-"]'):
                 url = self.absolute_url(a["href"])

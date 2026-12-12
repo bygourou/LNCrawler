@@ -4,6 +4,7 @@
 chapter is its own post (fetched by slug). Lock state measured on all 36
 novels: no protected posts, no paywall; TOC entries without a link are not
 published and are skipped (logged)."""
+
 import logging
 import re
 from html import unescape
@@ -68,7 +69,10 @@ class MidnightRamblesCrawler(Crawler):
 
     def browse_novels(self, offset=0, limit=50):
         rows = self._novels()[offset : offset + limit]
-        return [SearchResult(title=unescape(d["title"]["rendered"]).strip(), url=d["link"]) for d in rows]
+        return [
+            SearchResult(title=unescape(d["title"]["rendered"]).strip(), url=d["link"])
+            for d in rows
+        ]
 
     def read_novel_info(self):
         slug = urlparse(self.novel_url).path.rstrip("/").split("/")[-1]
@@ -80,7 +84,10 @@ class MidnightRamblesCrawler(Crawler):
         post = data[0]
         soup = self.make_soup(post["content"]["rendered"]).body
         self.novel_title = unescape(post["title"]["rendered"]).strip()
-        self.status = next((STATUS[c] for c in post.get("categories", []) if c in STATUS), NovelStatus.unknown)
+        self.status = next(
+            (STATUS[c] for c in post.get("categories", []) if c in STATUS),
+            NovelStatus.unknown,
+        )
         self.novel_synopsis = self._synopsis(soup)
         tags = []
         for p in soup.find_all("p"):
@@ -89,16 +96,29 @@ class MidnightRamblesCrawler(Crawler):
                 tags = [t.strip() for t in m.group(1).split(",") if t.strip()]
         self.novel_tags = tags
         for img in soup.find_all("img"):
-            src = img.get("data-src") or img.get("data-orig-file") or img.get("src") or ""
+            src = (
+                img.get("data-src") or img.get("data-orig-file") or img.get("src") or ""
+            )
             if src and not PLACEHOLDER.search(src):
-                self.novel_cover = src if src.startswith("http") else self.absolute_url(src)
+                self.novel_cover = (
+                    src if src.startswith("http") else self.absolute_url(src)
+                )
                 break
         self._chapters(soup)
         self.volumes = [Volume(id=1)]
 
     def _synopsis(self, soup) -> str:
-        lines = [p.get_text(" ", strip=True) for p in soup.find_all(["p", "h2", "h3", "h4"])]
-        start = next((i + 1 for i, t in enumerate(lines) if re.match(r"^(description|summary)\s*:?$", t, re.I)), None)
+        lines = [
+            p.get_text(" ", strip=True) for p in soup.find_all(["p", "h2", "h3", "h4"])
+        ]
+        start = next(
+            (
+                i + 1
+                for i, t in enumerate(lines)
+                if re.match(r"^(description|summary)\s*:?$", t, re.I)
+            ),
+            None,
+        )
         if start is None:
             return ""
         out = []
@@ -113,24 +133,41 @@ class MidnightRamblesCrawler(Crawler):
         seen = set()
         for a in soup.find_all("a", href=True):
             u = urlparse(a["href"])
-            if u.netloc not in ("midnightrambles.in", "www.midnightrambles.in") or not CHAPTER_PATH.match(u.path):
+            if u.netloc not in (
+                "midnightrambles.in",
+                "www.midnightrambles.in",
+            ) or not CHAPTER_PATH.match(u.path):
                 continue
             url = f"https://midnightrambles.in{u.path.rstrip('/')}/"
             if url in seen or url.rstrip("/") == self.novel_url.rstrip("/"):
                 continue
             seen.add(url)
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=a.get_text(" ", strip=True), url=url, volume=1)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=a.get_text(" ", strip=True),
+                    url=url,
+                    volume=1,
+                )
             )
         locked = sum(
-            1 for td in soup.find_all("td") if not td.find("a") and re.match(r"(chapter|ch\.?|\d)", td.get_text(strip=True), re.I)
+            1
+            for td in soup.find_all("td")
+            if not td.find("a")
+            and re.match(r"(chapter|ch\.?|\d)", td.get_text(strip=True), re.I)
         )
         if locked:
-            logger.info("Skipped %d unpublished (unlinked) chapter entries of %s", locked, self.novel_url)
+            logger.info(
+                "Skipped %d unpublished (unlinked) chapter entries of %s",
+                locked,
+                self.novel_url,
+            )
 
     def download_chapter_body(self, chapter):
         slug = urlparse(chapter.url).path.rstrip("/").split("/")[-1]
-        data = self.get_json(f"{self.api}posts?slug={quote_plus(slug)}&_fields=content.rendered")
+        data = self.get_json(
+            f"{self.api}posts?slug={quote_plus(slug)}&_fields=content.rendered"
+        )
         soup = self.make_soup(data[0]["content"]["rendered"]).body
         for el in soup.find_all(["p", "hr"]):
             text = el.get_text(" ", strip=True)

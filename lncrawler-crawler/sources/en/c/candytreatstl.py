@@ -7,6 +7,7 @@ Its own chapter list lags behind the posts, so the chapters come from the blog
 feed (``feed/?paged=N``): every post whose slug is the novel's series plus a
 chapter number (``gpod-c01``, ``gpod-c02``, ...), ordered by that number.
 """
+
 import logging
 import re
 from html import unescape
@@ -25,12 +26,24 @@ _LABEL_RE = re.compile(r"^([A-Za-z][A-Za-z ]{1,20}?)\s*:\s*(.*)$")
 _NAV_P_RE = re.compile(
     r"<p>(?:<[^>]+>|\s)*(?:TOC|Next|Previous|Like|Related)(?:<[^>]+>|\s)*</p>", re.I
 )
-_LABELS = ("author", "translator", "chapters", "content tags", "tags", "synopsis", "raw", "op",
-           "chapter", "nu link")
+_LABELS = (
+    "author",
+    "translator",
+    "chapters",
+    "content tags",
+    "tags",
+    "synopsis",
+    "raw",
+    "op",
+    "chapter",
+    "nu link",
+)
 _FEED_MAX_PAGES = 50  # 10 posts per page
 _SLUG_RE = re.compile(r"(.+)-c(\d+)")
 _CHAPTER_LABEL_RE = re.compile(r"\bC\d+\b")
-_SMALL_WORDS = frozenset({"a", "an", "and", "as", "for", "her", "in", "my", "of", "on", "the", "to", "with"})
+_SMALL_WORDS = frozenset(
+    {"a", "an", "and", "as", "for", "her", "in", "my", "of", "on", "the", "to", "with"}
+)
 # A line of a novel page that is a title in Chinese, Japanese or Korean (no Latin letters).
 _CJK_TITLE = re.compile(r"^[^A-Za-z]*[㐀-䶿一-鿿][^A-Za-z]{0,40}$")
 _NON_NOVEL_RE = re.compile(r"^(uncategorized|no-category)$")
@@ -87,7 +100,9 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
                 break
             for item in items:
                 link, title = item.find("link"), item.find("title")
-                href = self._chapter_href(link.get_text(strip=True) if link else "", self.home_url)
+                href = self._chapter_href(
+                    link.get_text(strip=True) if link else "", self.home_url
+                )
                 if href and href not in seen:
                     seen.add(href)
                     out.append((href, title.get_text(strip=True) if title else ""))
@@ -114,18 +129,24 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         for (url, title), (_, n) in zip(page, nos):
             rows[url] = (n, title)
         ordered = sorted(rows.items(), key=lambda kv: kv[1][0])
-        logger.info("Chapters: %d on the novel page, %d from the blog", len(page), len(ordered))
+        logger.info(
+            "Chapters: %d on the novel page, %d from the blog", len(page), len(ordered)
+        )
         self.chapters = [
-            Chapter(id=i, url=u, title=t, volume=1) for i, (u, (_, t)) in enumerate(ordered, 1)
+            Chapter(id=i, url=u, title=t, volume=1)
+            for i, (u, (_, t)) in enumerate(ordered, 1)
         ]
 
     def _work_title(self, slug: str) -> Optional[str]:
         """Title of a category's work: a tag on every post of the category whose initials spell the slug
         ('ardse' <- 'After Raising The Daughter Of My Sworn Enemy')."""
         want = slug.replace("-", "")
-        data = self.get_json(
-            f"https://public-api.wordpress.com/rest/v1.1/sites/{self._host}/posts/?number=100&fields=ID,tags&category={slug}"
-        ) or {}
+        data = (
+            self.get_json(
+                f"https://public-api.wordpress.com/rest/v1.1/sites/{self._host}/posts/?number=100&fields=ID,tags&category={slug}"
+            )
+            or {}
+        )
         sets = [
             {t["name"] for t in (p.get("tags") or {}).values() if t.get("name")}
             for p in data.get("posts") or []
@@ -151,12 +172,19 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         keys: Set[str] = set()
         for r in rows:
             keys |= _initials(r["title"])
-        data = self.get_json(
-            f"https://public-api.wordpress.com/rest/v1.1/sites/{self._host}/categories?number=100"
-        ) or {}
+        data = (
+            self.get_json(
+                f"https://public-api.wordpress.com/rest/v1.1/sites/{self._host}/categories?number=100"
+            )
+            or {}
+        )
         for c in data.get("categories") or []:
             slug = c.get("slug", "")
-            if c.get("post_count", 0) <= 0 or _NON_NOVEL_RE.match(slug) or slug.replace("-", "") in keys:
+            if (
+                c.get("post_count", 0) <= 0
+                or _NON_NOVEL_RE.match(slug)
+                or slug.replace("-", "") in keys
+            ):
                 continue
             title = self._work_title(slug) or unescape(c["name"]).strip()
             rows.append({"title": title, "url": f"{self.home_url}category/{slug}/"})
@@ -168,12 +196,17 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         super().read_novel_info()
         if re.search(r"/category/[^/]+/?$", self.novel_url):
             # A category archive: its title is the category name, not its first post's.
-            cat = self.get_json(
-                f"https://public-api.wordpress.com/rest/v1.1/sites/{self._host}/categories/slug:{_slug(self.novel_url)}"
-            ) or {}
+            cat = (
+                self.get_json(
+                    f"https://public-api.wordpress.com/rest/v1.1/sites/{self._host}/categories/slug:{_slug(self.novel_url)}"
+                )
+                or {}
+            )
             if cat.get("name"):
                 self.novel_title = unescape(cat["name"]).strip()
-            self.novel_title = self._work_title(_slug(self.novel_url)) or self.novel_title
+            self.novel_title = (
+                self._work_title(_slug(self.novel_url)) or self.novel_title
+            )
         self._full_chapter_list()
         body = self.get_soup(self.novel_url).select_one("div.entry-content")
         if body is None:
@@ -203,4 +236,6 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
             self.translators = [fields["translator"]]
         self.alternative_titles = alt
         tags = fields.get("content tags") or fields.get("tags") or ""
-        self.novel_tags = [t.strip().rstrip(".") for t in tags.split(",") if t.strip().rstrip(".")]
+        self.novel_tags = [
+            t.strip().rstrip(".") for t in tags.split(",") if t.strip().rstrip(".")
+        ]

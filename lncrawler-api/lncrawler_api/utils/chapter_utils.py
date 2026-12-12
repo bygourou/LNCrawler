@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 def _env_int(name, default):
     try:
         return int(os.environ.get(name, default))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         logger.warning("Invalid %s=%r; using %s", name, os.environ.get(name), default)
         return int(default)
 
@@ -52,7 +52,9 @@ def _acquire_flock(fd, mode, lock_path, timeout):
             return
         except BlockingIOError:
             if time.monotonic() >= deadline:
-                raise SourceLockTimeout(f"no lock on {lock_path} after {timeout}s") from None
+                raise SourceLockTimeout(
+                    f"no lock on {lock_path} after {timeout}s"
+                ) from None
             time.sleep(0.05)
 
 
@@ -82,7 +84,9 @@ def source_lock(source_absolute_path, shared=False, timeout=None):
         return
     mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
     try:
-        _acquire_flock(fd, mode, lock_path, SOURCE_LOCK_TIMEOUT if timeout is None else timeout)
+        _acquire_flock(
+            fd, mode, lock_path, SOURCE_LOCK_TIMEOUT if timeout is None else timeout
+        )
         yield
     finally:
         try:
@@ -133,7 +137,9 @@ def compress_folder_to_tar_7zip(
         shutil.rmtree(source_absolute_path / json_folder)
         return True
     except Exception as e:
-        print(f"Error while compressing {source_absolute_path}/{json_folder} to {tarfile_path}: {e}")
+        print(
+            f"Error while compressing {source_absolute_path}/{json_folder} to {tarfile_path}: {e}"
+        )
         return False
     finally:
         if tmp_path.exists():
@@ -158,7 +164,7 @@ def _list_archive_members(tar_file_path: Path):
             stdin=subprocess.DEVNULL,
             timeout=ARCHIVE_READ_TIMEOUT,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         # The callers report the failure; logging here would open one issue per call.
         return None
     if result.returncode != 0:
@@ -219,7 +225,9 @@ def _extract_tar_7zip(tar_file_path: Path) -> bool:
             return False
 
         # Extract into an isolated directory first so nothing lands outside it.
-        temp_dir = tempfile.mkdtemp(prefix="lncrawler_7z_", dir=str(tar_file_path.parent))
+        temp_dir = tempfile.mkdtemp(
+            prefix="lncrawler_7z_", dir=str(tar_file_path.parent)
+        )
         result = subprocess.run(
             ["7z", "x", str(tar_file_path), f"-o{temp_dir}", "-bso0"],
             stdin=subprocess.DEVNULL,
@@ -280,7 +288,13 @@ def _read_archive_member(archive, member):
     bad = [line for line in stderr.splitlines() if _ARCHIVE_ERROR_RE.search(line)]
     if proc.returncode != 0 or bad:
         detail = (bad or [stderr.strip()[:200]])[0]
-        logger.warning("Cannot read %s from %s (exit %s): %s", member, archive, proc.returncode, detail)
+        logger.warning(
+            "Cannot read %s from %s (exit %s): %s",
+            member,
+            archive,
+            proc.returncode,
+            detail,
+        )
         return None
     if not out:
         return None
@@ -298,7 +312,9 @@ def _is_safe_body_name(name) -> bool:
     return bool(name) and not name.startswith("-") and not _is_unsafe_member(name)
 
 
-def get_chapter(source_absolute_path: str, chapter_number: int = None, body_path: str = None) -> dict:
+def get_chapter(
+    source_absolute_path: str, chapter_number: int = None, body_path: str = None
+) -> dict:
     """
     Returns the chapter whose body is ``body_path`` — the folder-relative name
     ``chapter_access.body_path(chapter)`` gives (``json/<name>.json``), which is also its
@@ -338,7 +354,9 @@ def get_chapter(source_absolute_path: str, chapter_number: int = None, body_path
     except Exception as e:
         logger.warning(
             "Error reading chapter body %s from %s: %s",
-            body_path, source_absolute_path, e,
+            body_path,
+            source_absolute_path,
+            e,
         )
     return None
 
@@ -376,7 +394,7 @@ def _member_name(name):
 def _parse_chapter_bytes(data):
     try:
         return json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except UnicodeDecodeError, ValueError:
         return None
 
 
@@ -459,7 +477,9 @@ def _stream_members(archive, members, keep):
         try:
             returncode = proc.wait(timeout=ARCHIVE_READ_TIMEOUT)
         except subprocess.TimeoutExpired:
-            raise ArchiveStreamError(f"{archive} did not exit after its last member") from None
+            raise ArchiveStreamError(
+                f"{archive} did not exit after its last member"
+            ) from None
         stderr.seek(0)
         text = stderr.read().decode("utf-8", "replace")
         bad = [line for line in text.splitlines() if _ARCHIVE_ERROR_RE.search(line)]
@@ -565,7 +585,6 @@ def iter_source_chapters(source_absolute_path, strict=False, wanted_names=None):
                     raise ChapterReadError(f"cannot parse {json_dir / name}")
             if unparsed:
                 raise ChapterReadError(f"cannot parse {archive}/{sorted(unparsed)[0]}")
-
 
 
 def chapter_dict_has_content(chapter: dict) -> bool:

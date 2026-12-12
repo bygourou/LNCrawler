@@ -46,7 +46,13 @@ def die(message):
 class Watchdog:
     """Fire when a watched key stops being refreshed in time."""
 
-    def __init__(self, name, on_fire=None, clock=time.monotonic, hook_timeout=HOOK_TIMEOUT_SECONDS):
+    def __init__(
+        self,
+        name,
+        on_fire=None,
+        clock=time.monotonic,
+        hook_timeout=HOOK_TIMEOUT_SECONDS,
+    ):
         self.name = name
         # Called in a thread of its own before the exit, with the expired (key, description)
         # pairs: the scheduler's chance to release the task lock its worker cannot release.
@@ -110,7 +116,10 @@ class Watchdog:
         watchdog is that the container restarts.
         """
         worker = threading.Thread(
-            target=self._hook, args=(late,), name=f"watchdog-{self.name}-hook", daemon=True
+            target=self._hook,
+            args=(late,),
+            name=f"watchdog-{self.name}-hook",
+            daemon=True,
         )
         worker.start()
         worker.join(self.hook_timeout)

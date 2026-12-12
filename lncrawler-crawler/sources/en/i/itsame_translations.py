@@ -7,6 +7,7 @@ Ongoing Projects page gives the ongoing status. A category whose posts are all a
 dropped series left with one notice) is not a novel and is not listed. Support, social and
 navigation paragraphs are removed from the chapter bodies.
 """
+
 import math
 import re
 from collections import Counter
@@ -32,9 +33,21 @@ _VOL_RE = re.compile(r"\bvol(?:ume)?\.?[\s-]*(\d+)", re.I)
 _CH_RE = re.compile(r"\b(?:chapter|ch|episode|ep)\.?[\s-]*(\d+)", re.I)
 _PART_RE = re.compile(r"\bpart[\s-]*([ivx]+|\d+)\b", re.I)
 _MARK_RE = re.compile(
-    r"\b(?:vol(?:ume)?|chapter|ch|episode|ep|prologue|epilogue|afterword|illustrations?)\b", re.I
+    r"\b(?:vol(?:ume)?|chapter|ch|episode|ep|prologue|epilogue|afterword|illustrations?)\b",
+    re.I,
 )
-_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10}
+_ROMAN = {
+    "i": 1,
+    "ii": 2,
+    "iii": 3,
+    "iv": 4,
+    "v": 5,
+    "vi": 6,
+    "vii": 7,
+    "viii": 8,
+    "ix": 9,
+    "x": 10,
+}
 _VOL_HEAD_RE = re.compile(r"^\s*vol(?:ume)?\.?\s*(\d+)\s*$", re.I)
 _TAG_RE = re.compile(r"<[^>]+>")
 _SYNOPSIS_HEAD_RE = re.compile(r"^\s*(?:description|summary)\s*:?\s*", re.I)
@@ -62,8 +75,12 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         cats = super()._categories(query, pages)
 
         def announcement_only(cat: dict) -> bool:
-            posts = self.get_json(f"{self.api}posts?categories={cat['id']}&per_page=5&_fields=title")
-            titles = [unescape(p.get("title", {}).get("rendered", "")) for p in posts or []]
+            posts = self.get_json(
+                f"{self.api}posts?categories={cat['id']}&per_page=5&_fields=title"
+            )
+            titles = [
+                unescape(p.get("title", {}).get("rendered", "")) for p in posts or []
+            ]
             return bool(titles) and all(_ANNOUNCEMENT_RE.search(t) for t in titles)
 
         return [c for c in cats if not announcement_only(c)]
@@ -71,9 +88,20 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html)
-        head = next((el for el in soup.find_all(["p", "h1", "h2", "h3"]) if el.get_text(strip=True)), None)
+        head = next(
+            (
+                el
+                for el in soup.find_all(["p", "h1", "h2", "h3"])
+                if el.get_text(strip=True)
+            ),
+            None,
+        )
         key = re.sub(r"\W+", "", chapter.title).lower()[:20]
-        if head is not None and key and re.sub(r"\W+", "", head.get_text()).lower().startswith(key):
+        if (
+            head is not None
+            and key
+            and re.sub(r"\W+", "", head.get_text()).lower().startswith(key)
+        ):
             head.decompose()
         return str(soup)
 
@@ -119,7 +147,9 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
             self.novel_cover = og["content"]
         body = soup.select_one(".entry-content") or soup.body
         lines = body.get_text("\n", strip=True).split("\n") if body else []
-        start = next((i for i, t in enumerate(lines) if _SYNOPSIS_HEAD_RE.match(t)), None)
+        start = next(
+            (i for i, t in enumerate(lines) if _SYNOPSIS_HEAD_RE.match(t)), None
+        )
         if start is None:
             return
         parts = [_SYNOPSIS_HEAD_RE.sub("", lines[start], count=1)]
@@ -145,7 +175,9 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
                 if current:
                     href = el["href"]
                     by_url.setdefault(_norm_url(href), current)
-                    ch = _CH_RE.search(href.rstrip("/").split("/")[-1].replace("-", " "))
+                    ch = _CH_RE.search(
+                        href.rstrip("/").split("/")[-1].replace("-", " ")
+                    )
                     if ch:
                         by_num.setdefault(int(ch.group(1)), current)
                 continue
@@ -203,7 +235,9 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         rows.sort(key=lambda r: r[0])
         numbers = sorted({r[0][0] for r in rows})
         vol_ids = {n: i for i, n in enumerate(numbers, 1)}
-        self.volumes = [Volume(id=i, title=f"Vol {n}" if n else "") for n, i in vol_ids.items()]
+        self.volumes = [
+            Volume(id=i, title=f"Vol {n}" if n else "") for n, i in vol_ids.items()
+        ]
         self.chapters = [
             Chapter(
                 id=i,
@@ -223,6 +257,10 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
             prefix = title[: mark.start()]
             # strip only a leading novel name: every word of the prefix must belong to the novel's name
             prefix_words = _words(prefix)
-            if prefix_words and prefix_words <= name_words and not re.search(r"\d", prefix):
+            if (
+                prefix_words
+                and prefix_words <= name_words
+                and not re.search(r"\d", prefix)
+            ):
                 title = title[mark.start() :]
         return re.sub(r"^[\s:\-–—~]+", "", title).strip()

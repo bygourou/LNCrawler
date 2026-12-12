@@ -42,7 +42,9 @@ class AmericanFauxCrawler(WPCategoryTemplate):
         # Reading order = the chapter number in the title, when every title carries one.
         nums = [_chapter_no(c.title or "") for c in self.chapters]
         if self.chapters and all(n is not None for n in nums):
-            self.chapters = [c for _, c in sorted(zip(nums, self.chapters), key=lambda x: x[0])]
+            self.chapters = [
+                c for _, c in sorted(zip(nums, self.chapters), key=lambda x: x[0])
+            ]
             for i, chapter in enumerate(self.chapters, 1):
                 chapter.id = i
         # Chapter titles repeat the novel name ("<novel> [2]"); keep the part after it.
@@ -50,7 +52,7 @@ class AmericanFauxCrawler(WPCategoryTemplate):
         for chapter in self.chapters:
             title = (chapter.title or "").strip()
             if name and title.startswith(name):
-                title = title[len(name):].strip()
+                title = title[len(name) :].strip()
             m = re.fullmatch(r"\[(\d+)\]", title)
             if m:
                 title = f"Chapter {m.group(1)}"
@@ -65,7 +67,11 @@ class AmericanFauxCrawler(WPCategoryTemplate):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.lower().strip()
-        cats = [c for c in self._categories("", 1) if q in unescape(c.get("name", "")).lower()]
+        cats = [
+            c
+            for c in self._categories("", 1)
+            if q in unescape(c.get("name", "")).lower()
+        ]
         return [self._cat_result(c) for c in cats][:50]
 
     def _categories(self, query: str, pages: int) -> List[dict]:

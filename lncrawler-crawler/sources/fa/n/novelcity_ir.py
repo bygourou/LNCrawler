@@ -104,7 +104,9 @@ class NovelCityCrawler(Crawler):
         if title:
             self.novel_title = title
 
-        self.novel_author = self._labelled(soup, "h2.elementor-heading-title", "نویسنده")
+        self.novel_author = self._labelled(
+            soup, "h2.elementor-heading-title", "نویسنده"
+        )
         translator = self._labelled(soup, "h2.elementor-heading-title", "مترجم")
         if translator:
             self.translators = [translator]

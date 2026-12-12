@@ -8,6 +8,7 @@ grouped under ``VOLUME <n>`` headings. A chapter's volume is its ``V<n>C<n>`` nu
 when the title has one, else its page heading; chapters are ordered by volume, then by
 the novel page's order. A chapter with neither inherits the previous one's volume.
 """
+
 import logging
 import re
 from typing import Dict, List, Optional, Tuple
@@ -52,7 +53,9 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
     base_url = ["https://www.sabishiidesu.com/"]
     language = "en"
     excluded_label_re = _NON_NOVEL
-    menu_page_re = re.compile(r"(?:https?://(?:www\.)?sabishiidesu\.com)?/p/([^/?#]+\.html)")
+    menu_page_re = re.compile(
+        r"(?:https?://(?:www\.)?sabishiidesu\.com)?/p/([^/?#]+\.html)"
+    )
 
     # -- novel --------------------------------------------------------- #
 
@@ -61,12 +64,17 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
         super().read_novel_info()
         label = self.novel_label()
         arcs = self._arc_map()
-        rows: List[tuple] = []  # (chapter, (volume, chapter) or None, arc title or None)
+        rows: List[
+            tuple
+        ] = []  # (chapter, (volume, chapter) or None, arc title or None)
         last_arc: Optional[str] = None
         for chapter in self.chapters:
             # "Saikyou no Butouka 2-25" -> "2-25"; "Maou-samaV2C2" -> "V2C2".
             cut = re.sub(
-                rf"^\s*{re.escape(label)}(?:\s+|(?=V\d+\s*C\d+))(?=\S)", "", chapter.title or "", flags=re.I
+                rf"^\s*{re.escape(label)}(?:\s+|(?=V\d+\s*C\d+))(?=\S)",
+                "",
+                chapter.title or "",
+                flags=re.I,
             )
             chapter.title = _clean(cut) or chapter.title
             arc, text = arcs.get(_url_key(chapter.url), (None, None))
@@ -94,11 +102,17 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
                 kept.append(row)
             else:
                 i = at[vc]
-                if _BARE_CODE.match(kept[i][0].title or "") and not _BARE_CODE.match(row[0].title or ""):
+                if _BARE_CODE.match(kept[i][0].title or "") and not _BARE_CODE.match(
+                    row[0].title or ""
+                ):
                     kept[i] = row
                 dropped += 1
         if dropped:
-            logger.warning("Dropped %d duplicate chapter(s) of %s (same volume and chapter)", dropped, label)
+            logger.warning(
+                "Dropped %d duplicate chapter(s) of %s (same volume and chapter)",
+                dropped,
+                label,
+            )
 
         # Reading order is the novel page's link order; a chapter the page does not link
         # goes after the linked ones of its volume, by its code.
@@ -120,7 +134,10 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
             for _, _, arc, n in ordered:
                 if n not in names and _ARC_VOL.search(arc or ""):
                     names[n] = arc
-            self.volumes = [Volume(id=ids[n], title=names.get(n) or f"Volume {n}") for n in volume_nos]
+            self.volumes = [
+                Volume(id=ids[n], title=names.get(n) or f"Volume {n}")
+                for n in volume_nos
+            ]
             self.chapters = [t[1] for t in ordered]
             for i, (_, chapter, _, n) in enumerate(ordered, 1):
                 chapter.id = i
@@ -167,7 +184,10 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
         for el in body.find_all(True):
             if el.name == "a" and el.get("href"):
                 if current:
-                    found.setdefault(_url_key(el["href"]), (current, _clean(el.get_text(" ", strip=True))))
+                    found.setdefault(
+                        _url_key(el["href"]),
+                        (current, _clean(el.get_text(" ", strip=True))),
+                    )
                 continue
             text = _clean(el.get_text(" ", strip=True))
             if (
@@ -189,7 +209,9 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
         paras = [_clean(p.get_text(" ", strip=True)) for p in body.find_all("p")]
         paras = [p for p in paras if p]
 
-        author_at = next((i for i, p in enumerate(paras) if _FIELD_AUTHOR.match(p)), None)
+        author_at = next(
+            (i for i, p in enumerate(paras) if _FIELD_AUTHOR.match(p)), None
+        )
         other_at = next((i for i, p in enumerate(paras) if _FIELD_ALT.match(p)), None)
         if author_at is not None:
             self.novel_author = _clean(_FIELD_AUTHOR.match(paras[author_at]).group(1))
@@ -210,4 +232,3 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
         img = body.find("img")
         if img is not None:
             self.novel_cover = self.image_url(img)
-

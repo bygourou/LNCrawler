@@ -25,11 +25,19 @@ class ReadingHistoryListTests(TestCase):
 
     def read(self, slug, days_ago, user=None):
         """A reading entry for the novel ``slug`` (created on first use), last read ``days_ago`` days ago."""
-        novel = self.novel if slug == self.novel.slug else make_novel(title=slug.title(), slug=slug)
-        entry = ReadingHistory.objects.create(
-            user=user or self.user, novel=novel, source=novel.sources.get(),
+        novel = (
+            self.novel
+            if slug == self.novel.slug
+            else make_novel(title=slug.title(), slug=slug)
         )
-        ReadingHistory.objects.filter(pk=entry.pk).update(last_read_at=self.now - timedelta(days=days_ago))
+        entry = ReadingHistory.objects.create(
+            user=user or self.user,
+            novel=novel,
+            source=novel.sources.get(),
+        )
+        ReadingHistory.objects.filter(pk=entry.pk).update(
+            last_read_at=self.now - timedelta(days=days_ago)
+        )
         return entry
 
     def history(self, query=""):
@@ -48,11 +56,22 @@ class ReadingHistoryListTests(TestCase):
         self.read("bar", days_ago=2)
         self.read("foo", days_ago=1)
 
-        self.assertEqual([i["slug"] for i in self.history().json()["results"]], ["foo", "bar"])
-        self.assertEqual([i["slug"] for i in self.history("?kind=read").json()["results"]], ["foo", "bar"])
-        self.assertEqual([i["slug"] for i in self.history("?kind=nope").json()["results"]], ["foo", "bar"])
+        self.assertEqual(
+            [i["slug"] for i in self.history().json()["results"]], ["foo", "bar"]
+        )
+        self.assertEqual(
+            [i["slug"] for i in self.history("?kind=read").json()["results"]],
+            ["foo", "bar"],
+        )
+        self.assertEqual(
+            [i["slug"] for i in self.history("?kind=nope").json()["results"]],
+            ["foo", "bar"],
+        )
         # `listen` is the value real old clients sent; it is ignored like any other kind.
-        self.assertEqual([i["slug"] for i in self.history("?kind=listen").json()["results"]], ["foo", "bar"])
+        self.assertEqual(
+            [i["slug"] for i in self.history("?kind=listen").json()["results"]],
+            ["foo", "bar"],
+        )
 
     def test_pagination(self):
         for index in range(21):
@@ -78,18 +97,23 @@ class ReadingHistoryListTests(TestCase):
         self.assertEqual(len(first["results"]), 1)
         self.assertEqual(len(second["results"]), 1)
         self.assertEqual(
-            sorted(item["slug"] for item in first["results"] + second["results"]), ["bar", "baz"]
+            sorted(item["slug"] for item in first["results"] + second["results"]),
+            ["bar", "baz"],
         )
 
     def test_other_users_entries_are_invisible(self):
-        other = get_user_model().objects.create_user(username="other", email="other@example.com", password="pw12345!")
+        other = get_user_model().objects.create_user(
+            username="other", email="other@example.com", password="pw12345!"
+        )
         self.read("bar", days_ago=1, user=other)
 
         self.assertEqual(self.history().json()["results"], [])
 
     def test_adult_entry_hidden_for_show_r18_no(self):
         set_adult(self.source, True)
-        ReadingHistory.objects.create(user=self.user, novel=self.novel, source=self.source)
+        ReadingHistory.objects.create(
+            user=self.user, novel=self.novel, source=self.source
+        )
         self.user.show_r18 = "no"
         self.user.save()
 
@@ -98,22 +122,30 @@ class ReadingHistoryListTests(TestCase):
     def test_owner_deletes_reading_entry(self):
         entry = self.read("bar", days_ago=1)
 
-        response = self.client.delete(reverse("delete_reading_history", args=[entry.pk]))
+        response = self.client.delete(
+            reverse("delete_reading_history", args=[entry.pk])
+        )
 
         self.assertEqual(response.status_code, 204)
         self.assertFalse(ReadingHistory.objects.filter(pk=entry.pk).exists())
 
     def test_other_users_entry_is_404_and_kept(self):
-        other = get_user_model().objects.create_user(username="other", email="other@example.com", password="pw12345!")
+        other = get_user_model().objects.create_user(
+            username="other", email="other@example.com", password="pw12345!"
+        )
         entry = self.read("bar", days_ago=1, user=other)
 
-        response = self.client.delete(reverse("delete_reading_history", args=[entry.pk]))
+        response = self.client.delete(
+            reverse("delete_reading_history", args=[entry.pk])
+        )
 
         self.assertEqual(response.status_code, 404)
         self.assertTrue(ReadingHistory.objects.filter(pk=entry.pk).exists())
 
     def test_unknown_entry_is_404(self):
-        response = self.client.delete(reverse("delete_reading_history", args=[uuid.uuid4()]))
+        response = self.client.delete(
+            reverse("delete_reading_history", args=[uuid.uuid4()])
+        )
 
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"], "Reading history entry not found")
@@ -122,7 +154,9 @@ class ReadingHistoryListTests(TestCase):
         entry = self.read("bar", days_ago=1)
         self.client.logout()
 
-        response = self.client.delete(reverse("delete_reading_history", args=[entry.pk]))
+        response = self.client.delete(
+            reverse("delete_reading_history", args=[entry.pk])
+        )
 
         self.assertIn(response.status_code, (401, 403))
         self.assertTrue(ReadingHistory.objects.filter(pk=entry.pk).exists())

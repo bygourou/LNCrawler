@@ -50,9 +50,7 @@ _SLUG_NUMBER = re.compile(r"([0-9]+)$")
 _CANONICAL_SLUG = re.compile(r"_[0-9]+$")
 _LAST_SLUG = re.compile(r"(^|[_-])last$")
 # Chillu letters are written as consonant + virama in the titles.
-_CHILLU = str.maketrans(
-    {"ൺ": "ണ്", "ൻ": "ന്", "ർ": "ര്", "ൽ": "ല്", "ൾ": "ള്", "ൿ": "ക്"}
-)
+_CHILLU = str.maketrans({"ൺ": "ണ്", "ൻ": "ന്", "ർ": "ര്", "ൽ": "ല്", "ൾ": "ള്", "ൿ": "ക്"})
 # Malayalam number words, 1 to 99, as titles write them. Titles are matched on
 # a skeleton (see _skeleton), so the spelling variants of one number collapse.
 _UNITS = {
@@ -91,9 +89,7 @@ _TENS = {
 }
 _VOWELS = "അആഇഈഉഊഋഎഏഐഒഓഔ"
 # Virama, vowel signs, anusvara, visarga, "യ" and spaces: not part of the skeleton.
-_SKELETON_DROP = re.compile(
-    r"[ംഃയാ-ൄെ-ൈൊ-്ൗ\s]"
-)
+_SKELETON_DROP = re.compile(r"[ംഃയാ-ൄെ-ൈൊ-്ൗ\s]")
 
 
 def _build_number_words() -> Dict[str, int]:
@@ -144,10 +140,37 @@ def _series_key(title: str) -> str:
 
 # Chapter-number titles ("ഒന്ന്", "ഭാഗം ഃ പത്ത്") carry no series name.
 _NUMBER_STEMS = (
-    "ഒന്", "രണ്ട", "മൂന്ന", "നാല", "അഞ്ച", "ആറ", "ഏഴ", "എട്ട", "ഒമ്പ", "ഒൻപ",
-    "പത്ത", "പന്ത്രണ്ട", "പതിനൊ", "പതിമൂ", "പതിനാ", "പതിനഞ്ച", "പതിനാറ", "പതിനേ",
-    "പതിനെ", "പത്തൊ", "ഇരുപ", "മുപ്പ", "നാൽപ", "നാല്പ", "അൻപ", "അമ്പ",
-    "അറുപ", "എഴുപ", "എൺപ", "തൊണ്ണൂ", "നൂറ",
+    "ഒന്",
+    "രണ്ട",
+    "മൂന്ന",
+    "നാല",
+    "അഞ്ച",
+    "ആറ",
+    "ഏഴ",
+    "എട്ട",
+    "ഒമ്പ",
+    "ഒൻപ",
+    "പത്ത",
+    "പന്ത്രണ്ട",
+    "പതിനൊ",
+    "പതിമൂ",
+    "പതിനാ",
+    "പതിനഞ്ച",
+    "പതിനാറ",
+    "പതിനേ",
+    "പതിനെ",
+    "പത്തൊ",
+    "ഇരുപ",
+    "മുപ്പ",
+    "നാൽപ",
+    "നാല്പ",
+    "അൻപ",
+    "അമ്പ",
+    "അറുപ",
+    "എഴുപ",
+    "എൺപ",
+    "തൊണ്ണൂ",
+    "നൂറ",
 )
 _LABELS = {"ഭാഗം", "ഃ", "അധ്യായം", "അദ്ധ്യായം", "നോവൽ", "നോവല്‍", "അവസാനഭാഗം"}
 
@@ -275,7 +298,11 @@ def _instalment_order(posts: List[Dict], series: str) -> List[Dict]:
         current = chosen.get(number)
         if current is None or rank < current[0]:
             if current is not None:
-                logger.info("Dropping duplicate of instalment %d: %s", number, current[1]["slug"])
+                logger.info(
+                    "Dropping duplicate of instalment %d: %s",
+                    number,
+                    current[1]["slug"],
+                )
             chosen[number] = (rank, post)
         else:
             logger.info("Dropping duplicate of instalment %d: %s", number, post["slug"])
@@ -368,7 +395,11 @@ class PuzhaCrawler(Crawler):
         names: List[str] = []
         for term in terms:
             name = _clean(term.get("name", ""))
-            if name and term.get("slug") not in _GENERIC_CATEGORIES and name not in names:
+            if (
+                name
+                and term.get("slug") not in _GENERIC_CATEGORIES
+                and name not in names
+            ):
                 names.append(name)
         return names
 
@@ -377,7 +408,9 @@ class PuzhaCrawler(Crawler):
         if not media_id:
             return None
         try:
-            media = self.get_json(f"{API}/media/{media_id}", params={"_fields": "source_url"})
+            media = self.get_json(
+                f"{API}/media/{media_id}", params={"_fields": "source_url"}
+            )
         except Exception:
             return None
         return media.get("source_url") or None

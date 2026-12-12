@@ -14,6 +14,7 @@
   (limit is ignored); ranked here by total_views.
 - Covers: api-k.konkon.ink/api/media/k/<base64 of the storage key>.
 """
+
 import base64
 import json
 import logging
@@ -78,7 +79,7 @@ def _names(items: Any) -> List[str]:
 def _as_int(value: Any) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 
@@ -111,7 +112,9 @@ class KonkonCrawler(Crawler):
             title=(n.get("title") or "").strip(),
             url=f"{_SITE}/read/{n['slug']}",
             info=info,
-            cover=_cover_url(n.get("featured_image_thumb_medium_key") or n.get("featured_image_key")),
+            cover=_cover_url(
+                n.get("featured_image_thumb_medium_key") or n.get("featured_image_key")
+            ),
         )
 
     def search_novel(self, query: str) -> List[SearchResult]:
@@ -129,7 +132,9 @@ class KonkonCrawler(Crawler):
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        ranked = sorted(self._catalog(), key=lambda n: _as_int(n.get("total_views")), reverse=True)
+        ranked = sorted(
+            self._catalog(), key=lambda n: _as_int(n.get("total_views")), reverse=True
+        )
         return [self._result(n) for n in ranked[offset : offset + limit]]
 
     def read_novel_info(self) -> None:
@@ -175,7 +180,9 @@ class KonkonCrawler(Crawler):
                     )
                 )
         if locked:
-            logger.info("%s: skipped %d locked/scheduled chapter(s)", self.novel_url, locked)
+            logger.info(
+                "%s: skipped %d locked/scheduled chapter(s)", self.novel_url, locked
+            )
 
     def download_chapter_body(self, chapter) -> str:
         m = _CHAPTER_ID.search(chapter.url or "")

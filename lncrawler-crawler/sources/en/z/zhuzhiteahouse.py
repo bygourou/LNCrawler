@@ -74,7 +74,9 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
                 )
             )
         if locked:
-            logger.info("Skipped %d Patreon-locked chapter(s) of %s", locked, self.novel_url)
+            logger.info(
+                "Skipped %d Patreon-locked chapter(s) of %s", locked, self.novel_url
+            )
         self.volumes = [Volume(id=1)]
         self.parse_novel_extras(cat)
 
@@ -91,7 +93,10 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
                 self.novel_author = lines[i + 1]
             if line == "Status" and i + 1 < len(lines):
                 value = lines[i + 1].lower()
-                self.status = next((s for k, s in _STATUS.items() if value.startswith(k)), NovelStatus.unknown)
+                self.status = next(
+                    (s for k, s in _STATUS.items() if value.startswith(k)),
+                    NovelStatus.unknown,
+                )
                 self._read_blurb(lines[i + 2 :])
                 break
 
@@ -103,7 +108,9 @@ class ZhuzhiTeahouseCrawler(WPCategoryTemplate):
         # Some novels put a bracketed tag line before the blurb; some start the
         # blurb with "One-line Summary:". Both precede the synopsis body.
         if lines and lines[0].startswith("[") and lines[0].endswith("]"):
-            self.novel_tags = [t.strip() for t in lines[0][1:-1].split("+") if t.strip()]
+            self.novel_tags = [
+                t.strip() for t in lines[0][1:-1].split("+") if t.strip()
+            ]
             lines = lines[1:]
         blurb: List[str] = []
         for line in lines:

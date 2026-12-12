@@ -9,6 +9,7 @@ not a chapter. Protected posts are locked and skipped. Patreon tier pages (price
 lists, '<Title> – Patreon') are not chapters; supporter shout-outs and site promo
 lines ('As chosen by Patreon Vote...', 'Bonus Ko-Fi Update!...') are dropped.
 """
+
 import logging
 import re
 from html import unescape
@@ -73,7 +74,8 @@ _TIER_RE = re.compile(r"\(\$\d+\)")
 _PATREON_PAGE_RE = re.compile(r"Public Chapters|Back to Information|patreon", re.I)
 # Supporter shout-out: a paragraph naming patrons, coffees, etc.; name-only lines follow it.
 _SHOUTOUT_RE = re.compile(
-    r"\b(patrons?|patreon|supporters?|coffees?|cookies|shout[- ]?outs?|donat\w*|treats?)\b", re.I
+    r"\b(patrons?|patreon|supporters?|coffees?|cookies|shout[- ]?outs?|donat\w*|treats?)\b",
+    re.I,
 )
 _HEADING_RE = re.compile(
     r"^(chapter|ch\.|part|volume|vol\.|book|arc|episode|prologue|epilogue|interlude|extra|bonus"
@@ -96,7 +98,10 @@ def _is_name_line(text: str) -> bool:
 def _segments(p) -> List[str]:
     """Text of each line of a paragraph; a <br> starts a new line."""
     parts = re.split(r"<br\s*/?>", p.decode_contents(), flags=re.I)
-    texts = [" ".join(BeautifulSoup(x, "lxml").get_text(" ", strip=True).split()) for x in parts]
+    texts = [
+        " ".join(BeautifulSoup(x, "lxml").get_text(" ", strip=True).split())
+        for x in parts
+    ]
     return [t for t in texts if t]
 
 
@@ -115,7 +120,12 @@ def _drop_supporter_blocks(paras: list) -> None:
     texts = [" ".join(p.get_text(" ", strip=True).split()) for p in paras]
     drop = set()
     for i, t in enumerate(texts):
-        if len(t) > 200 or "T/N" in t or _HEADING_RE.match(t) or not _SHOUTOUT_RE.search(t):
+        if (
+            len(t) > 200
+            or "T/N" in t
+            or _HEADING_RE.match(t)
+            or not _SHOUTOUT_RE.search(t)
+        ):
             continue
         j = i + 1
         while j < len(texts) and _is_name_block(paras[j]):
@@ -128,7 +138,11 @@ def _drop_supporter_blocks(paras: list) -> None:
 
 def _is_promo(text: str) -> bool:
     """A site credit/promo line; a translator note ('T/N: ...') is content."""
-    return len(text) < _CREDIT_MAX and not _TN_RE.match(text) and bool(_CREDIT_RE.search(text))
+    return (
+        len(text) < _CREDIT_MAX
+        and not _TN_RE.match(text)
+        and bool(_CREDIT_RE.search(text))
+    )
 
 
 def _strip_promo(soup) -> bool:
@@ -167,7 +181,9 @@ class VMNovelsCrawler(WPCategoryTemplate):
 
     def _categories(self, query: str, pages: int) -> List[dict]:
         cats = super()._categories(query, pages)
-        return [c for c in cats if not _NON_NOVEL_RE.fullmatch(c.get("slug", "").lower())]
+        return [
+            c for c in cats if not _NON_NOVEL_RE.fullmatch(c.get("slug", "").lower())
+        ]
 
     def _posts(self, cat: dict) -> List[dict]:
         posts: List[dict] = []
@@ -192,10 +208,12 @@ class VMNovelsCrawler(WPCategoryTemplate):
             self.novel_tags = [g.strip() for g in m.group(1).split(",") if g.strip()]
         m = _TRANSLATION_STATUS_RE.search(text) or _ORIGIN_STATUS_RE.search(text)
         if m:
-            self.status = NovelStatus.__members__.get(m.group(1).lower(), NovelStatus.unknown)
+            self.status = NovelStatus.__members__.get(
+                m.group(1).lower(), NovelStatus.unknown
+            )
         m = _SUMMARY_RE.search(text)
         if m:
-            synopsis = _SUMMARY_RE.sub("", text[m.end():]).strip()
+            synopsis = _SUMMARY_RE.sub("", text[m.end() :]).strip()
             self.novel_synopsis = _CREDITS_RE.sub("", synopsis).strip()
 
     def read_novel_info(self) -> None:
@@ -218,7 +236,9 @@ class VMNovelsCrawler(WPCategoryTemplate):
             if _TOC_RE.search(title):
                 continue
             if _PATREON_TITLE_RE.search(title) or (
-                len(text) < 400 and _TIER_RE.search(text) and _PATREON_PAGE_RE.search(text)
+                len(text) < 400
+                and _TIER_RE.search(text)
+                and _PATREON_PAGE_RE.search(text)
             ):
                 continue
             if (p.get("content") or {}).get("protected") or (

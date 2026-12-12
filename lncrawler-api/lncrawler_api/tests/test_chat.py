@@ -13,7 +13,9 @@ from ..models import ChatMessage
 
 class ChatTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username="chatter", password="pw")
+        self.user = get_user_model().objects.create_user(
+            username="chatter", password="pw"
+        )
         self.list_url = reverse("list_chat")
         self.add_url = reverse("add_chat_message")
 
@@ -93,16 +95,22 @@ class ChatTests(TestCase):
 
 class ChatEditTests(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username="chatter", password="pw")
+        self.user = get_user_model().objects.create_user(
+            username="chatter", password="pw"
+        )
         self.other = get_user_model().objects.create_user(
             username="other", password="pw", email="other@example.com"
         )
         self.message = ChatMessage.objects.create(user=self.user, message="original")
-        self.anon_message = ChatMessage.objects.create(author_name="anon", message="anon text")
+        self.anon_message = ChatMessage.objects.create(
+            author_name="anon", message="anon text"
+        )
 
     def _put(self, message_id, payload):
         url = reverse("edit_chat_message", args=[message_id])
-        return self.client.put(url, data=json.dumps(payload), content_type="application/json")
+        return self.client.put(
+            url, data=json.dumps(payload), content_type="application/json"
+        )
 
     def test_anonymous_cannot_edit_is_401(self):
         response = self._put(self.message.id, {"message": "changed"})

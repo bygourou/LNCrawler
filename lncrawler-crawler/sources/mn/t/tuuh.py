@@ -100,9 +100,7 @@ class TuuhCrawler(Crawler):
 
         self.status = NovelStatus.completed
         self.volumes = [Volume(id=1)]
-        self.chapters.append(
-            Chapter(id=1, url=self.novel_url, title=title, volume=1)
-        )
+        self.chapters.append(Chapter(id=1, url=self.novel_url, title=title, volume=1))
         logger.info("Story %s has %d chapter(s)", self.novel_url, len(self.chapters))
 
     def download_chapter_body(self, chapter):

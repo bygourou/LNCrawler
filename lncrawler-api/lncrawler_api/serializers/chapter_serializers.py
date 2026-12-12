@@ -14,6 +14,7 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     ``card`` is the lightweight chapter row (default); ``content`` adds the
     chapter body, navigation and the comment summary of the chapter.
     """
+
     display_title = serializers.SerializerMethodField()
     number = serializers.SerializerMethodField()
     next_chapter_number = serializers.SerializerMethodField()
@@ -34,20 +35,52 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     comment_count = serializers.SerializerMethodField()
     top_comment = serializers.SerializerMethodField()
 
-    default_profile = 'card'
+    default_profile = "card"
     field_profiles = {
-        'card': [
-            'id', 'chapter_id', 'number', 'title', 'display_title', 'url', 'volume', 'volume_title', 'has_content',
+        "card": [
+            "id",
+            "chapter_id",
+            "number",
+            "title",
+            "display_title",
+            "url",
+            "volume",
+            "volume_title",
+            "has_content",
         ],
-        'content': [
-            'id', 'chapter_id', 'number', 'title', 'display_title', 'url', 'novel_title', 'novel_id', 'novel_slug',
-            'source_id', 'source_name', 'source_slug', 'language', 'body', 'prev_chapter', 'next_chapter',
-            'next_chapter_number', 'prev_chapter_id', 'next_chapter_id',
-            'images_path', 'source_overview_image_url',
-            'comment_count', 'top_comment',
+        "content": [
+            "id",
+            "chapter_id",
+            "number",
+            "title",
+            "display_title",
+            "url",
+            "novel_title",
+            "novel_id",
+            "novel_slug",
+            "source_id",
+            "source_name",
+            "source_slug",
+            "language",
+            "body",
+            "prev_chapter",
+            "next_chapter",
+            "next_chapter_number",
+            "prev_chapter_id",
+            "next_chapter_id",
+            "images_path",
+            "source_overview_image_url",
+            "comment_count",
+            "top_comment",
         ],
-        'unavailable': [
-            'chapter_id', 'number', 'title', 'display_title', 'novel_title', 'prev_chapter', 'next_chapter',
+        "unavailable": [
+            "chapter_id",
+            "number",
+            "title",
+            "display_title",
+            "novel_title",
+            "prev_chapter",
+            "next_chapter",
         ],
     }
 
@@ -67,52 +100,62 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     def _neighbours(self, obj):
         # Every neighbour value comes from one SELECT, memoized on the chapter
         # so the prev/next fields of a single response cost one query.
-        cached = getattr(obj, '_neighbours', None)
+        cached = getattr(obj, "_neighbours", None)
         if cached is not None:
             return cached
 
         siblings = Chapter.objects.filter(novel_from_source_id=obj.novel_from_source_id)
 
         def first_id(qs):
-            return Subquery(qs.values('chapter_id')[:1])
+            return Subquery(qs.values("chapter_id")[:1])
 
         # The chapter the next link opens: the first one with content after this one.
         next_available = siblings.filter(
             chapter_id__gt=obj.chapter_id, has_content=True
-        ).order_by('chapter_id')
+        ).order_by("chapter_id")
 
-        row = Chapter.objects.filter(pk=obj.pk).values(
-            prev_chapter=first_id(siblings.filter(
-                chapter_id__lt=obj.chapter_id, has_content=True
-            ).order_by('-chapter_id')),
-            next_chapter=first_id(next_available),
-            # That chapter's stored number, so its display number costs no second query.
-            next_chapter_number=Subquery(next_available.values('number')[:1]),
-            # Immediate neighbour regardless of content, so the reader can detect a
-            # gap between the current chapter and the next/prev *available* one.
-            prev_chapter_id=first_id(siblings.filter(
-                chapter_id__lt=obj.chapter_id
-            ).order_by('-chapter_id')),
-            next_chapter_id=first_id(siblings.filter(
-                chapter_id__gt=obj.chapter_id
-            ).order_by('chapter_id')),
-        ).first()
+        row = (
+            Chapter.objects.filter(pk=obj.pk)
+            .values(
+                prev_chapter=first_id(
+                    siblings.filter(
+                        chapter_id__lt=obj.chapter_id, has_content=True
+                    ).order_by("-chapter_id")
+                ),
+                next_chapter=first_id(next_available),
+                # That chapter's stored number, so its display number costs no second query.
+                next_chapter_number=Subquery(next_available.values("number")[:1]),
+                # Immediate neighbour regardless of content, so the reader can detect a
+                # gap between the current chapter and the next/prev *available* one.
+                prev_chapter_id=first_id(
+                    siblings.filter(chapter_id__lt=obj.chapter_id).order_by(
+                        "-chapter_id"
+                    )
+                ),
+                next_chapter_id=first_id(
+                    siblings.filter(chapter_id__gt=obj.chapter_id).order_by(
+                        "chapter_id"
+                    )
+                ),
+            )
+            .first()
+        )
         if row is None:
             row = {
-                'prev_chapter': None,
-                'next_chapter': None,
-                'next_chapter_number': None,
-                'prev_chapter_id': None,
-                'next_chapter_id': None,
+                "prev_chapter": None,
+                "next_chapter": None,
+                "next_chapter_number": None,
+                "prev_chapter_id": None,
+                "next_chapter_id": None,
             }
         obj._neighbours = row
         return row
 
     def get_prev_chapter(self, obj):
-        return self._neighbours(obj)['prev_chapter']
+        return self._neighbours(obj)["prev_chapter"]
 
     def get_next_chapter(self, obj):
-        return self._neighbours(obj)['next_chapter']
+        return self._neighbours(obj)["next_chapter"]
 
     def get_next_chapter_number(self, obj):
         """The number readers see for the next available chapter (``display_number``), else None.
@@ -121,19 +164,19 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         shows, not the chapter's position, which differ on a v3 source.
         """
         row = self._neighbours(obj)
-        if row['next_chapter'] is None:
+        if row["next_chapter"] is None:
             return None
         # An unsaved Chapter from the same SELECT's columns is exactly what
         # ``display_number`` reads (``number``, else the position), so this costs no query.
         return display_number(
-            Chapter(chapter_id=row['next_chapter'], number=row['next_chapter_number'])
+            Chapter(chapter_id=row["next_chapter"], number=row["next_chapter_number"])
         )
 
     def get_prev_chapter_id(self, obj):
-        return self._neighbours(obj)['prev_chapter_id']
+        return self._neighbours(obj)["prev_chapter_id"]
 
     def get_next_chapter_id(self, obj):
-        return self._neighbours(obj)['next_chapter_id']
+        return self._neighbours(obj)["next_chapter_id"]
 
     def get_novel_title(self, obj):
         return obj.novel_from_source.title
@@ -173,7 +216,9 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
     def get_top_comment(self, obj: Chapter):
         # Highest vote score among the root comments, newest first on ties.
         top = (
-            Comment.objects.for_chapter_number(obj.novel_from_source.novel_id, obj.chapter_id)
+            Comment.objects.for_chapter_number(
+                obj.novel_from_source.novel_id, obj.chapter_id
+            )
             .roots()
             .ranked()
             .first()
@@ -181,10 +226,10 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer):
         if top is None:
             return None
         return {
-            'id': str(top.id),
-            'author_name': top.author_name,
+            "id": str(top.id),
+            "author_name": top.author_name,
             # A spoiler's text stays hidden in the summary; the flag tells the reader why.
-            'message': None if top.contains_spoiler else top.message[:160],
-            'contains_spoiler': top.contains_spoiler,
-            'vote_score': top.vote_score,
+            "message": None if top.contains_spoiler else top.message[:160],
+            "contains_spoiler": top.contains_spoiler,
+            "vote_score": top.vote_score,
         }

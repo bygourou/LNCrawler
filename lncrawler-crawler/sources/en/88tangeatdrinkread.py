@@ -31,7 +31,9 @@ _DATE_RE = re.compile(r"\d{1,2} \w+ \d{4}(\s+\d{1,2} \w+ \d{4})?")
 # Heading split at the word "by", with or without a space before it ("《Title》by Author").
 _BY_RE = re.compile(r"\s*\bby\b")
 _CACHE_TTL = 3600.0
-_toc_cache: Dict[str, Tuple[float, Dict[str, str]]] = {}  # home -> (time, {toc_url: title})
+_toc_cache: Dict[
+    str, Tuple[float, Dict[str, str]]
+] = {}  # home -> (time, {toc_url: title})
 
 
 def _split_title(raw: str) -> Tuple[str, str]:
@@ -150,7 +152,11 @@ class EatDrinkReadCrawler(Crawler):
 
         for num in sorted(by_number):
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, url=by_number[num][1], title=f"Chapter {num}")
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=by_number[num][1],
+                    title=f"Chapter {num}",
+                )
             )
 
         syn = self._synopsis_link(soup, content, toc_url)
@@ -170,7 +176,11 @@ class EatDrinkReadCrawler(Crawler):
         """
 
         def other_post(a) -> bool:
-            return a is not None and a["href"].split("?")[0].startswith(self.home_url) and a["href"].split("?")[0] != toc_url
+            return (
+                a is not None
+                and a["href"].split("?")[0].startswith(self.home_url)
+                and a["href"].split("?")[0] != toc_url
+            )
 
         for p in content.find_all("p"):
             if p.get_text(" ", strip=True) == "Synopsis":
@@ -180,7 +190,11 @@ class EatDrinkReadCrawler(Crawler):
         stem = _TOC_SLUG_RE.sub("", toc_url.rstrip("/").rsplit("/", 1)[-1])
         for a in soup.select("a[href]"):
             href = a["href"].split("?")[0]
-            if other_post(a) and a.get_text(" ", strip=True) == "Synopsis" and href.rstrip("/").rsplit("/", 1)[-1] in (stem, stem + "-synopsis"):
+            if (
+                other_post(a)
+                and a.get_text(" ", strip=True) == "Synopsis"
+                and href.rstrip("/").rsplit("/", 1)[-1] in (stem, stem + "-synopsis")
+            ):
                 return href
         return None
 
@@ -189,7 +203,9 @@ class EatDrinkReadCrawler(Crawler):
         body = self.get_soup(url).select_one(".entry-content")
         if body is None:
             raise LNException(f"No synopsis body at {url}")
-        if any(_CHAPTER_RE.search(a["href"].split("?")[0]) for a in body.select("a[href]")):
+        if any(
+            _CHAPTER_RE.search(a["href"].split("?")[0]) for a in body.select("a[href]")
+        ):
             return ""  # a chapter list under another slug, not a synopsis
         for bad in body.select(".sharedaddy, .jp-relatedposts, script, style"):
             bad.extract()

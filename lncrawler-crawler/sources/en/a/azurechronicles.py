@@ -13,6 +13,7 @@ the rest are skipped and counted.
 - chapters: ``/wp-json/azurechronicles/v2/novels/<id>/chapters`` (100 per page);
 - bodies: ``/wp-json/wp/v2/ac_chapter/<id>`` ``content.rendered``.
 """
+
 import ast
 import logging
 import re
@@ -42,7 +43,7 @@ def _as_list(value) -> List[str]:
     if isinstance(value, str) and value.strip().startswith("["):
         try:
             return [str(x) for x in ast.literal_eval(value)]
-        except (ValueError, SyntaxError):
+        except ValueError, SyntaxError:
             return []
     return []
 
@@ -63,7 +64,9 @@ class AzureChroniclesCrawler(Crawler):
         data = self.get_json(url)
         return ((data or {}).get("data") or {}).get("items") or []
 
-    def _permalinks(self, ids: List[int], post_type: str = "ac_novel") -> Dict[int, str]:
+    def _permalinks(
+        self, ids: List[int], post_type: str = "ac_novel"
+    ) -> Dict[int, str]:
         out: Dict[int, str] = {}
         for i in range(0, len(ids), 100):
             batch = ",".join(str(x) for x in ids[i : i + 100])
@@ -87,7 +90,9 @@ class AzureChroniclesCrawler(Crawler):
                 continue
             out.append(
                 SearchResult(
-                    title=unescape((row.get("title") or {}).get("rendered", "")).strip(),
+                    title=unescape(
+                        (row.get("title") or {}).get("rendered", "")
+                    ).strip(),
                     url=row["link"],
                     info="",
                 )
@@ -117,7 +122,9 @@ class AzureChroniclesCrawler(Crawler):
                 SearchResult(
                     title=unescape(i.get("title", "")).strip(),
                     url=links[nid],
-                    info=f"{i.get('status', '')}, {i.get('chapter_count', '')} chapters".strip(", "),
+                    info=f"{i.get('status', '')}, {i.get('chapter_count', '')} chapters".strip(
+                        ", "
+                    ),
                 )
             )
         return out
@@ -133,7 +140,9 @@ class AzureChroniclesCrawler(Crawler):
             raise LNException(f"No novel found for {self.novel_url}")
         nid = int(wp[0]["id"])
 
-        info = ((self.get_json(f"{self.home_url}{_V2}novels/{nid}") or {}).get("data")) or {}
+        info = (
+            (self.get_json(f"{self.home_url}{_V2}novels/{nid}") or {}).get("data")
+        ) or {}
         self.novel_title = unescape(info.get("title") or "").strip()
         self.novel_cover = info.get("cover_url") or None
         self.novel_tags = []
@@ -141,7 +150,9 @@ class AzureChroniclesCrawler(Crawler):
             tag = raw.lstrip("#").strip()
             if tag and tag not in self.novel_tags:
                 self.novel_tags.append(tag)
-        self.status = _STATUS.get(str(info.get("status", "")).lower(), NovelStatus.unknown)
+        self.status = _STATUS.get(
+            str(info.get("status", "")).lower(), NovelStatus.unknown
+        )
         if info.get("title_ar"):
             self.alternative_titles = [unescape(str(info["title_ar"])).strip()]
         self.novel_author = str(info.get("author") or "").strip()
@@ -152,7 +163,11 @@ class AzureChroniclesCrawler(Crawler):
         if not desc:
             html = (wp[0].get("content") or {}).get("rendered", "")
             soup = self.make_soup(html).body if html else None
-            desc = "\n".join(p.get_text(" ", strip=True) for p in soup.find_all("p")) if soup else ""
+            desc = (
+                "\n".join(p.get_text(" ", strip=True) for p in soup.find_all("p"))
+                if soup
+                else ""
+            )
         paras = [re.sub(r"\s+", " ", x).strip() for x in desc.split("\n")]
         self.novel_synopsis = "\n".join(x for x in paras if x)
 
@@ -162,12 +177,18 @@ class AzureChroniclesCrawler(Crawler):
         total_pages = 1
         page = 1
         while page <= _PAGE_CAP:
-            data = self.get_json(f"{self.home_url}{_V2}novels/{nid}/chapters?per_page=100&page={page}")
-            block = ((data or {}).get("data") or {})
+            data = self.get_json(
+                f"{self.home_url}{_V2}novels/{nid}/chapters?per_page=100&page={page}"
+            )
+            block = (data or {}).get("data") or {}
             items = block.get("items") or []
             total_pages = (block.get("meta") or {}).get("total_pages", 1)
             for c in items:
-                if c.get("has_access") and c.get("access_reason") == "free" and c.get("is_released", True):
+                if (
+                    c.get("has_access")
+                    and c.get("access_reason") == "free"
+                    and c.get("is_released", True)
+                ):
                     free.append(c)
                 else:
                     skipped += 1
@@ -178,7 +199,7 @@ class AzureChroniclesCrawler(Crawler):
         def order(c):
             try:
                 return (0, float(c.get("chapter_number")), 0)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 return (1, 0.0, str(c.get("created_at", "")))
 
         free.sort(key=order)
@@ -205,7 +226,9 @@ class AzureChroniclesCrawler(Crawler):
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
         if not post_id:
             raise LNException(f"No post id for {chapter.url}")
-        data = self.get_json(f"{self.home_url}{_WP}ac_chapter/{post_id}?_fields=content")
+        data = self.get_json(
+            f"{self.home_url}{_WP}ac_chapter/{post_id}?_fields=content"
+        )
         html = ((data or {}).get("content") or {}).get("rendered") or ""
         body = self.make_soup(html).body
         if body is None or not body.get_text(strip=True):
@@ -215,6 +238,8 @@ class AzureChroniclesCrawler(Crawler):
         # The body opens with its own "Chapter N: title" line; the downloader adds
         # the chapter heading, so drop the duplicate.
         first = body.find("p")
-        if first is not None and re.match(r"^\s*Chapter\s+[\d.]+", first.get_text(" ", strip=True), re.I):
+        if first is not None and re.match(
+            r"^\s*Chapter\s+[\d.]+", first.get_text(" ", strip=True), re.I
+        ):
             first.decompose()
         return self.cleaner.extract_contents(body)

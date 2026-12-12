@@ -12,6 +12,7 @@ counted in the log. Novels without ``premium_enabled`` are read in full.
 The ``translator`` column holds the source platform, not a person, so it is not
 recorded as a translator.
 """
+
 import logging
 from typing import List
 from urllib.parse import quote
@@ -47,20 +48,27 @@ class KowebnovelCrawler(SupabaseSPATemplate):
         q = query.lower().strip()
         rows = self.rest_all("novels", f"select={_LIST_COLS}&order=title.asc")
         hits = [
-            n for n in rows
-            if q in (n.get("title") or "").lower() or q in (n.get("author") or "").lower()
+            n
+            for n in rows
+            if q in (n.get("title") or "").lower()
+            or q in (n.get("author") or "").lower()
         ]
         return [self._result(n) for n in hits][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        rows = self.rest("novels", f"select={_LIST_COLS}&order=title.asc&limit={limit}&offset={offset}")
+        rows = self.rest(
+            "novels",
+            f"select={_LIST_COLS}&order=title.asc&limit={limit}&offset={offset}",
+        )
         return [self._result(n) for n in rows]
 
     # -- novel --------------------------------------------------------- #
 
     def read_novel_info(self) -> None:
         novel_id = self.novel_slug()
-        rows = self.rest("novels", f"select={_NOVEL_COLS}&id=eq.{quote(novel_id)}&limit=1")
+        rows = self.rest(
+            "novels", f"select={_NOVEL_COLS}&id=eq.{quote(novel_id)}&limit=1"
+        )
         if not rows:
             raise LNException(f"Novel not found: {novel_id}")
         n = rows[0]
@@ -79,7 +87,11 @@ class KowebnovelCrawler(SupabaseSPATemplate):
             "&order=chapter_number.asc,id.asc",
         )
         # Locked chapters: the last premium_chapter_count rows of a premium novel.
-        locked_count = int(n.get("premium_chapter_count") or 0) if n.get("premium_enabled") is True else 0
+        locked_count = (
+            int(n.get("premium_chapter_count") or 0)
+            if n.get("premium_enabled") is True
+            else 0
+        )
         first_locked = max(len(rows) - locked_count, 0)
         for index, row in enumerate(rows):
             if index >= first_locked:
@@ -95,6 +107,10 @@ class KowebnovelCrawler(SupabaseSPATemplate):
                 )
             )
         if len(rows) > first_locked:
-            logger.info("Skipped %d locked chapter(s) of %s", len(rows) - first_locked, self.novel_url)
+            logger.info(
+                "Skipped %d locked chapter(s) of %s",
+                len(rows) - first_locked,
+                self.novel_url,
+            )
         if not self.chapters:
             raise LNException("No free chapters are available for this novel")

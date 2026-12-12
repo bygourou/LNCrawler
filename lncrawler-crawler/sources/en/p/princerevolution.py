@@ -72,7 +72,11 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
             if not isinstance(data, list) or not data:
                 break
             out += [
-                {"id": x["id"], "slug": x["slug"], "title": x.get("title", {}).get("rendered", "")}
+                {
+                    "id": x["id"],
+                    "slug": x["slug"],
+                    "title": x.get("title", {}).get("rendered", ""),
+                }
                 for x in data
             ]
             if len(data) < 20:
@@ -85,7 +89,7 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         for _ in range(2):
             try:
                 return self.get_json(url)
-            except (ValueError, LNException):
+            except ValueError, LNException:
                 time.sleep(2)
         logger.warning("No JSON from %s", url)
         return None
@@ -107,7 +111,9 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
             )
             if not isinstance(data, list) or not data:
                 break
-            links.update(p["link"] for p in data if smaller & set(p.get("categories") or []))
+            links.update(
+                p["link"] for p in data if smaller & set(p.get("categories") or [])
+            )
             if len(data) < 100:
                 break
         return links
@@ -119,7 +125,11 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
             self.chapters = [c for c in self.chapters if c.url not in taken]
             for i, chapter in enumerate(self.chapters, 1):
                 chapter.id = i
-            logger.info("Left %d post(s) to a smaller novel category in %s", len(taken), self.novel_url)
+            logger.info(
+                "Left %d post(s) to a smaller novel category in %s",
+                len(taken),
+                self.novel_url,
+            )
 
     def parse_novel_extras(self, cat: dict) -> None:
         want = _key(cat.get("name", ""))
@@ -137,7 +147,9 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         if not isinstance(data, dict):
             return
         soup = self.make_soup(data.get("content", {}).get("rendered", ""))
-        lines = [x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
 
         for line in lines:
             m = re.match(r"^Author:\s*(.+?)\s*(?:;|$)", line)
@@ -147,7 +159,11 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
 
         if "SERIES SYNOPSIS:" in lines:
             start = lines.index("SERIES SYNOPSIS:") + 1
-            end = lines.index("DETAILS:", start) if "DETAILS:" in lines[start:] else len(lines)
+            end = (
+                lines.index("DETAILS:", start)
+                if "DETAILS:" in lines[start:]
+                else len(lines)
+            )
             synopsis = "\n".join(lines[start:end])
             if synopsis:
                 self.novel_synopsis = synopsis

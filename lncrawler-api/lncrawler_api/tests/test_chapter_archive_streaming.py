@@ -64,7 +64,9 @@ class ColdSourceCase(CrawlCase):
         self.crawl(self.toc(count), bodies)
         names = {entry.url: entry.body_file for entry in self.record().chapters}
         bodies_by_name = {
-            name: json.loads((self.source_dir / name).read_text(encoding="utf-8"))["body"]
+            name: json.loads((self.source_dir / name).read_text(encoding="utf-8"))[
+                "body"
+            ]
             for name in names.values()
         }
         self.archive(store=store)
@@ -72,7 +74,9 @@ class ColdSourceCase(CrawlCase):
         return names, bodies_by_name
 
     def site_bodies(self, count, marker="marker"):
-        return {url(number): body(f"{marker}{number}") for number in range(1, count + 1)}
+        return {
+            url(number): body(f"{marker}{number}") for number in range(1, count + 1)
+        }
 
     def archive_path(self):
         return self.source_dir / downloader.ARCHIVE_FILE_NAME
@@ -111,12 +115,16 @@ class StreamedRestoreTests(ColdSourceCase):
         # call per chapter (which is what a solid archive punishes) — and one listing.
         streams = self.streams(popen)
         self.assertEqual(len(streams), 1)
-        self.assertEqual(streams[0], ["7z", "x", "-so", "-bd", str(self.archive_path())])
+        self.assertEqual(
+            streams[0], ["7z", "x", "-so", "-bd", str(self.archive_path())]
+        )
         self.assertEqual(len(self.listings(popen)), 1)
         for number in range(1, 7):
             with self.subTest(number=number):
                 self.assertEqual(app.chapters[number - 1].body_file, names[url(number)])
-                self.assertIn(f"marker{number}", self.stored(names[url(number)])["body"])
+                self.assertIn(
+                    f"marker{number}", self.stored(names[url(number)])["body"]
+                )
         # Nothing was extracted: the archive is still the only copy on disk.
         self.assertFalse((self.source_dir / "json").exists())
         self.assertTrue(self.archive_path().is_file())
@@ -138,7 +146,9 @@ class StreamedRestoreTests(ColdSourceCase):
         names, bodies_by_name = self.cold_source(6)
         listing = [
             downloader._member_name(name)
-            for name, size, is_folder in downloader._list_archive_members(self.archive_path())
+            for name, size, is_folder in downloader._list_archive_members(
+                self.archive_path()
+            )
             if not is_folder and size
         ]
         self.assertNotEqual(listing, [names[url(number)] for number in range(1, 7)])
@@ -182,8 +192,13 @@ class ArchiveIntegrityTests(ColdSourceCase):
         # 7z exits 0 when its reader goes away: only the bytes past the last member prove it.
         names, _bodies_by_name = self.cold_source(4)
 
-        with self.assertLogs(LOGGER, level="ERROR") as logs, mock.patch.object(
-            downloader, "_list_archive_members", side_effect=self.doctored_listing(shorten=1)
+        with (
+            self.assertLogs(LOGGER, level="ERROR") as logs,
+            mock.patch.object(
+                downloader,
+                "_list_archive_members",
+                side_effect=self.doctored_listing(shorten=1),
+            ),
         ):
             app, calls = self.crawl(self.toc(4), self.site_bodies(4, "fresh"))
 
@@ -196,8 +211,13 @@ class ArchiveIntegrityTests(ColdSourceCase):
         names, _bodies_by_name = self.cold_source(3)
         phantom = ("json/phantom.json", 1024, False)
 
-        with self.assertLogs(LOGGER, level="ERROR") as logs, mock.patch.object(
-            downloader, "_list_archive_members", side_effect=self.doctored_listing(extra=[phantom])
+        with (
+            self.assertLogs(LOGGER, level="ERROR") as logs,
+            mock.patch.object(
+                downloader,
+                "_list_archive_members",
+                side_effect=self.doctored_listing(extra=[phantom]),
+            ),
         ):
             app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
 
@@ -208,7 +228,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
         """Flip one byte inside a stored member's payload, so its block CRC no longer matches."""
         data = self.archive_path().read_bytes()
         offset = data.index(marker.encode("utf-8"))
-        self.archive_path().write_bytes(data[:offset] + b"X" + data[offset + 1:])
+        self.archive_path().write_bytes(data[:offset] + b"X" + data[offset + 1 :])
 
     def test_a_corrupt_block_fails_the_whole_pass(self):
         # The byte count is untouched, so the sizes cannot catch it: 7z hands out the full
@@ -254,8 +274,9 @@ class ArchiveIntegrityTests(ColdSourceCase):
                 stderr=kwargs["stderr"],
             )
 
-        with self.assertLogs(LOGGER, level="ERROR") as logs, mock.patch(
-            "subprocess.Popen", side_effect=fake_popen
+        with (
+            self.assertLogs(LOGGER, level="ERROR") as logs,
+            mock.patch("subprocess.Popen", side_effect=fake_popen),
         ):
             app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
 
@@ -305,9 +326,10 @@ class LockedColdSourceTests(ColdSourceCase):
         )
         try:
             fcntl.flock(holder, fcntl.LOCK_EX)
-            with mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}), mock.patch(
-                "subprocess.Popen", wraps=subprocess.Popen
-            ) as popen:
+            with (
+                mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}),
+                mock.patch("subprocess.Popen", wraps=subprocess.Popen) as popen,
+            ):
                 with self.assertRaises(downloader.SourceLockTimeout):
                     self.crawl(self.toc(3), self.site_bodies(3))
         finally:
@@ -328,7 +350,9 @@ class ListingTests(SimpleTestCase):
         return folder
 
     def test_an_archive_that_is_not_there_gives_no_listing(self):
-        self.assertIsNone(downloader._list_archive_members(self.temp_dir() / "absent.7z"))
+        self.assertIsNone(
+            downloader._list_archive_members(self.temp_dir() / "absent.7z")
+        )
 
     def test_a_garbage_archive_gives_no_listing(self):
         archive = self.temp_dir() / "json.7z"

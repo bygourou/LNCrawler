@@ -30,8 +30,19 @@ from opencc import OpenCC
 _to_simplified = OpenCC("t2s").convert
 
 GENRES = [
-    "玄幻", "奇幻", "武俠", "仙俠", "都市", "言情", "歷史",
-    "軍事", "游戲", "競技", "科幻", "靈異", "全本",
+    "玄幻",
+    "奇幻",
+    "武俠",
+    "仙俠",
+    "都市",
+    "言情",
+    "歷史",
+    "軍事",
+    "游戲",
+    "競技",
+    "科幻",
+    "靈異",
+    "全本",
 ]
 MAX_PAGES_PER_GENRE = 50
 BOOK_HREF_RE = re.compile(r"^(?:https?://[^/]+)?/Book/(\d+)/?$")
@@ -94,7 +105,9 @@ class HjwzwCrawler(Crawler):
                 if new_items == 0:
                     break
         if len(novels) < 20:
-            raise LNException(f"Genre walk found only {len(novels)} novels, catalog not built")
+            raise LNException(
+                f"Genre walk found only {len(novels)} novels, catalog not built"
+            )
         return novels
 
     def _fetch_all_novels(self, build: bool = False) -> List[dict]:
@@ -120,7 +133,9 @@ class HjwzwCrawler(Crawler):
             title = _normalize(rec.get("title", ""))
             if all(term in title for term in terms):
                 results.append(
-                    SearchResult(title=rec["title"], url=rec["url"], cover=rec.get("cover"))
+                    SearchResult(
+                        title=rec["title"], url=rec["url"], cover=rec.get("cover")
+                    )
                 )
                 if len(results) >= 20:
                     break

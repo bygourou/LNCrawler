@@ -5,6 +5,7 @@ Static HTML, UTF-8, no bot wall, no JSON API. Search is a POST form that
 redirects to a result page. Each novel is split into numbered reading pages
 (/read/ID/N.html); each reading page is exposed here as one chapter.
 """
+
 import logging
 import re
 from typing import List, Optional

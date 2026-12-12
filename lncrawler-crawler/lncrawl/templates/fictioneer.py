@@ -16,6 +16,7 @@ Markers: ``fictioneer`` in the page, stories at ``/story/<slug>/``,
 Subclasses set ``base_url`` / ``language`` and can override the class
 attributes below (``stories_path``, ``body_selector``) or the hooks.
 """
+
 import copy
 import html
 import logging
@@ -98,11 +99,20 @@ class FictioneerTemplate(Crawler):
         )
 
     def parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
-        selector = "li[id^='story-card-']" if self.rest_story_catalog else "li.card, .card-list > li"
+        selector = (
+            "li[id^='story-card-']"
+            if self.rest_story_catalog
+            else "li.card, .card-list > li"
+        )
         results = []
         for card in soup.select(selector):
             label = None if self.rest_story_catalog else card.select_one(".card__label")
-            if label and label.get_text(strip=True).lower() not in ("story", "stories", "novel", "novels"):
+            if label and label.get_text(strip=True).lower() not in (
+                "story",
+                "stories",
+                "novel",
+                "novels",
+            ):
                 continue
             res = self.parse_card(card)
             if res:
@@ -188,7 +198,9 @@ class FictioneerTemplate(Crawler):
         else:
             logger.warning(
                 "Browse of %s stopped at the %d-page cap from page %d; results truncated",
-                self.home_url, _MAX_BROWSE_PAGES, start,
+                self.home_url,
+                _MAX_BROWSE_PAGES,
+                start,
             )
         lo = offset - first_index
         return results[lo : lo + limit]
@@ -197,7 +209,9 @@ class FictioneerTemplate(Crawler):
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
-        title = soup.select_one("h1.story__identity-title, .story__identity h1, article.story h1")
+        title = soup.select_one(
+            "h1.story__identity-title, .story__identity h1, article.story h1"
+        )
         if not title:
             raise LNException(f"Not a Fictioneer story page: {self.novel_url}")
         self.novel_title = title.get_text(" ", strip=True)
@@ -222,7 +236,9 @@ class FictioneerTemplate(Crawler):
 
         summary = soup.select_one(".story__summary")
         if summary:
-            self.summary_html = str(summary)  # raw copy for subclasses; the cleaner edits in place
+            self.summary_html = str(
+                summary
+            )  # raw copy for subclasses; the cleaner edits in place
             self.novel_synopsis = self.cleaner.extract_contents(copy.copy(summary))
             # translation groups often post under their own account and put
             # the real author in the blurb
@@ -235,7 +251,9 @@ class FictioneerTemplate(Crawler):
             t
             for t in dict.fromkeys(
                 a.get_text(" ", strip=True)
-                for a in soup.select(".story__taxonomies a.tag-pill, .tag-group a.tag-pill")
+                for a in soup.select(
+                    ".story__taxonomies a.tag-pill, .tag-group a.tag-pill"
+                )
                 if not {"_fandom"} & set(a.get("class") or [])
             )
             if t.lower() not in _STATUS
@@ -247,10 +265,14 @@ class FictioneerTemplate(Crawler):
                 status.get_text(" ", strip=True).lower(), NovelStatus.unknown
             )
 
-        for rating in soup.select(".story__header .rating-letter-label, .story__rating, .story__identity .rating-letter-label"):
-            if {"_adult", "_mature"} & set(rating.get("class") or []) or rating.get(
-                "data-tooltip", ""
-            ).lower() in ("adult", "mature") or rating.get_text(" ", strip=True).lower() in ("adult", "mature"):
+        for rating in soup.select(
+            ".story__header .rating-letter-label, .story__rating, .story__identity .rating-letter-label"
+        ):
+            if (
+                {"_adult", "_mature"} & set(rating.get("class") or [])
+                or rating.get("data-tooltip", "").lower() in ("adult", "mature")
+                or rating.get_text(" ", strip=True).lower() in ("adult", "mature")
+            ):
                 self.is_adult = True
 
         self.parse_chapter_groups(soup)

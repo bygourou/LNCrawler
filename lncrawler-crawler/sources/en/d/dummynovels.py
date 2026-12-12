@@ -40,7 +40,9 @@ _LOCK_RE = re.compile(r"\b(locked|patreon only|early access)\b", re.I)
 _LISTING_PAGES = 6
 _LISTING_PARAM = "e-page-41293e8"
 _CATALOG_KEY = "dummynovels_novels"
-_CREDIT_RE = re.compile(r"^\s*(editor|translator|proofreader|proof-?read|cleaner|typesetter)s?\s*:", re.I)
+_CREDIT_RE = re.compile(
+    r"^\s*(editor|translator|proofreader|proof-?read|cleaner|typesetter)s?\s*:", re.I
+)
 _PROMO_RE = re.compile(
     r"ko-?fi|discord|patreon|reuploading|buying chapters|shubl|\bps\.|notifications every time"
     r"|react to the|has been stolen|anywhere except on|try these out|read next",
@@ -48,7 +50,8 @@ _PROMO_RE = re.compile(
 )
 # Short watermark lines only, so a long translator's note that mentions VIP chapters is kept.
 _SHORT_PROMO_RE = re.compile(
-    r"currently translating|found at https?://|vip chapters|support (the )?author|author-?sama|jjwxc\.net|\btl by\b|you can try out", re.I
+    r"currently translating|found at https?://|vip chapters|support (the )?author|author-?sama|jjwxc\.net|\btl by\b|you can try out",
+    re.I,
 )
 _STATUS_RE = re.compile(r"\b(Completed|Ongoing|Hiatus)\b")
 _EMPTY_FIELD = {"none", "-", "–", "—", "n/a"}
@@ -67,10 +70,15 @@ def _is_other_novel_links(p, slug: str) -> bool:
     if not links:
         return False
     text = p.get_text("", strip=True)
-    if not text or len(text) > 300 or text != "".join(a.get_text("", strip=True) for a in links):
+    if (
+        not text
+        or len(text) > 300
+        or text != "".join(a.get_text("", strip=True) for a in links)
+    ):
         return False
     return all(
-        (m := _NOVEL_RE.match(a["href"].split("#")[0].split("?")[0])) and m.group(1) != slug
+        (m := _NOVEL_RE.match(a["href"].split("#")[0].split("?")[0]))
+        and m.group(1) != slug
         for a in links
     )
 
@@ -103,10 +111,16 @@ class DummyNovelsCrawler(Crawler):
                     new += 1
                 # A card has an image link (empty text) and a "Read »" button before the title link.
                 text = a.get_text(" ", strip=True)
-                if not found[slug]["title"] and text and text.strip(" »").lower() not in _BUTTON_TEXT:
+                if (
+                    not found[slug]["title"]
+                    and text
+                    and text.strip(" »").lower() not in _BUTTON_TEXT
+                ):
                     found[slug]["title"] = text
             if new == 0:
-                logger.info("Listing page %d added no new novels; stopping the walk", page)
+                logger.info(
+                    "Listing page %d added no new novels; stopping the walk", page
+                )
                 break
         catalog = [
             {"title": rec["title"] or slug.replace("-", " ").title(), "url": rec["url"]}
@@ -138,7 +152,9 @@ class DummyNovelsCrawler(Crawler):
         # The site search is limited; filter the cached catalog by title words.
         words = [w for w in re.split(r"\s+", query.lower()) if w]
         return [
-            self._record(r) for r in self._catalog() if all(w in r["title"].lower() for w in words)
+            self._record(r)
+            for r in self._catalog()
+            if all(w in r["title"].lower() for w in words)
         ][:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -161,7 +177,10 @@ class DummyNovelsCrawler(Crawler):
             return ""
         out = []
         for line in lines[starts[-1] + 1 :]:
-            if re.match(r"\W*(Table of Contents|Translators?\s*:|Editors?\s*:|Proofreaders?\s*:)", line):
+            if re.match(
+                r"\W*(Table of Contents|Translators?\s*:|Editors?\s*:|Proofreaders?\s*:)",
+                line,
+            ):
                 break
             out.append(line)
         return "\n".join(out).strip()
@@ -190,7 +209,9 @@ class DummyNovelsCrawler(Crawler):
         if og and og.get("content"):
             self.novel_cover = og["content"]
 
-        lines = [l.strip() for l in soup.get_text("\n", strip=True).split("\n") if l.strip()]
+        lines = [
+            l.strip() for l in soup.get_text("\n", strip=True).split("\n") if l.strip()
+        ]
         text = " | ".join(lines)
 
         author = self._field(text, "Author")
@@ -224,7 +245,9 @@ class DummyNovelsCrawler(Crawler):
             text = re.sub(r"\s*\(NEW\)\s*$", "", a.get_text(" ", strip=True))
             if not text or text.lower() in _BUTTON_TEXT:
                 text = m.group(2).replace("-", " ").title()
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=href, title=text))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=href, title=text)
+            )
 
         if not self.chapters:
             logger.warning("No chapters found for %s", self.novel_url)
@@ -234,7 +257,8 @@ class DummyNovelsCrawler(Crawler):
         # The chapter text is in the theme post-content widget; comments and the short
         # nav/credit widgets around it are not story text.
         widgets = [
-            w for w in soup.select(".elementor-widget-container")
+            w
+            for w in soup.select(".elementor-widget-container")
             if (w.parent.get("data-widget_type") or "").startswith("theme-post-content")
         ]
         if widgets:
@@ -265,8 +289,10 @@ class DummyNovelsCrawler(Crawler):
         slug_m = _CHAPTER_RE.match(chapter.url)
         slug = slug_m.group(1) if slug_m else ""
         kept = [
-            p for p in paragraphs
-            if not _is_promo(p.get_text(" ", strip=True)) and not _is_other_novel_links(p, slug)
+            p
+            for p in paragraphs
+            if not _is_promo(p.get_text(" ", strip=True))
+            and not _is_other_novel_links(p, slug)
         ]
 
         # Credit lines open the chapter.

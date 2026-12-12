@@ -19,6 +19,7 @@ Cleaning: the ``TL: <name>`` credit line of each chapter is recorded as a
 translator and removed from the body. Site promo blocks (rating and Discord
 requests, Patreon and Ko-fi begging) are removed.
 """
+
 import logging
 import re
 from typing import List, Set
@@ -53,7 +54,9 @@ _LAST_NUM_RE = re.compile(r"(\d+)$")
 _TIER_RE = re.compile(r"^\s*\[[^\]]+\]\s*")
 _RANGE_TAIL_RE = re.compile(r"\s+[\d\s+\-–]+$")
 # Notice-only posts (paused, hiatus, announcement): not chapters.
-_NOTICE_RE = re.compile(r"translation (?:is )?paused|hiatus|announcement|\bnotice\b", re.I)
+_NOTICE_RE = re.compile(
+    r"translation (?:is )?paused|hiatus|announcement|\bnotice\b", re.I
+)
 _PLACEHOLDER_RE = re.compile(r"dflazy|^data:|placeholder|no-?image", re.I)
 
 
@@ -85,10 +88,13 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
         keep = [
             c
             for c in self.chapters
-            if _CHAPTER_NUM_RE.search(c.url.rstrip("/").rsplit("/", 1)[-1]) and not _NOTICE_RE.search(c.title)
+            if _CHAPTER_NUM_RE.search(c.url.rstrip("/").rsplit("/", 1)[-1])
+            and not _NOTICE_RE.search(c.title)
         ]
         if len(keep) < len(self.chapters):
-            logger.info("Dropped %d notice or unnumbered row(s)", len(self.chapters) - len(keep))
+            logger.info(
+                "Dropped %d notice or unnumbered row(s)", len(self.chapters) - len(keep)
+            )
         self.chapters = [
             Chapter(id=i, title=ch.title, url=ch.url, volume=ch.volume)
             for i, ch in enumerate(keep, 1)
@@ -171,7 +177,11 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
         super().read_novel_info()
         extra = self._paid_listing_count()
         if extra:
-            logger.info("Skipped %d locked chapter(s) of %s (paid tier listings)", extra, self.novel_url)
+            logger.info(
+                "Skipped %d locked chapter(s) of %s (paid tier listings)",
+                extra,
+                self.novel_url,
+            )
 
     def _paid_listing_count(self) -> int:
         """Locked chapters of paid listings of this work that the free list lacks.
@@ -218,7 +228,9 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
     def _parse_cards(self, soup: BeautifulSoup) -> List[SearchResult]:
         out = []
         for card in soup.select(".page-item-detail"):
-            a = card.select_one(".item-thumb a[href]") or card.select_one(".post-title a[href]")
+            a = card.select_one(".item-thumb a[href]") or card.select_one(
+                ".post-title a[href]"
+            )
             if not a:
                 continue
             title = str(a.get("title") or "").strip() or a.get_text(" ", strip=True)
@@ -227,5 +239,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             cover = self.image_url(card.select_one("img"))
             if cover and _PLACEHOLDER_RE.search(cover):
                 cover = None
-            out.append(SearchResult(title=title, url=self.absolute_url(a["href"]), cover=cover))
+            out.append(
+                SearchResult(title=title, url=self.absolute_url(a["href"]), cover=cover)
+            )
         return out

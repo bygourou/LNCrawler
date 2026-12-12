@@ -49,10 +49,13 @@ class EmptySourcesMixin:
             return True  # every chapter already has content
         names = {chapter.pk: chapter_access.body_path(chapter) for chapter in pending}
         data = dict(
-            chapter_utils.iter_source_chapters(base, wanted_names=set(names.values()), strict=True)
+            chapter_utils.iter_source_chapters(
+                base, wanted_names=set(names.values()), strict=True
+            )
         )
         repaired = [
-            pk for pk, name in names.items()
+            pk
+            for pk, name in names.items()
             if name in data and chapter_utils.chapter_dict_has_content(data[name])
         ]
         if repaired and self.apply:
@@ -85,10 +88,15 @@ class EmptySourcesMixin:
     def _phase_empty_sources(self):
         self.stdout.write("Phase 2: empty sources")
         empties = self._sample(
-            self._scope_sources(NovelFromSource.objects.filter(
-                ~Exists(Chapter.objects.filter(novel_from_source_id=OuterRef("pk"), has_content=True))
-            ))
-            .select_related("novel", "external_source"),
+            self._scope_sources(
+                NovelFromSource.objects.filter(
+                    ~Exists(
+                        Chapter.objects.filter(
+                            novel_from_source_id=OuterRef("pk"), has_content=True
+                        )
+                    )
+                )
+            ).select_related("novel", "external_source"),
             field="novel_id",
         )
         examined, last_pk = 0, None

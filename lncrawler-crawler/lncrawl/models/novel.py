@@ -54,7 +54,9 @@ class Novel(Model):
         self.synopsis = synopsis
         self.language = language
         self.novel_tags = novel_tags if novel_tags is not None else []
-        self.alternative_titles = alternative_titles if alternative_titles is not None else []
+        self.alternative_titles = (
+            alternative_titles if alternative_titles is not None else []
+        )
         self.has_manga = has_manga
         self.has_mtl = has_mtl
         self.is_adult = is_adult if is_adult is not None else False

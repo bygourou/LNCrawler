@@ -100,4 +100,3 @@ class Command(BaseCommand):
             os.remove(path)
         self.count += 1
         self.bytes += size
-

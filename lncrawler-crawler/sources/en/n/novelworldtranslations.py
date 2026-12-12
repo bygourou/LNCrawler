@@ -9,6 +9,7 @@ Support links to other sites (Ko-fi, Patreon, Google Docs) are removed from the
 text, and watermark and nav lines are dropped. Synopsis and cover come from the
 novel's static page.
 """
+
 import logging
 import re
 from datetime import timedelta
@@ -103,10 +104,13 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
         entries: List[dict] = []
         start = 1
         while True:
-            feed = (self.get_json(
-                f"{self.home_url}feeds/posts/summary/-/{quote(label, safe='')}"
-                f"?alt=json&max-results=150&start-index={start}"
-            ).get("feed") or {})
+            feed = (
+                self.get_json(
+                    f"{self.home_url}feeds/posts/summary/-/{quote(label, safe='')}"
+                    f"?alt=json&max-results=150&start-index={start}"
+                ).get("feed")
+                or {}
+            )
             batch = feed.get("entry") or []
             entries += batch
             start += len(batch)
@@ -127,7 +131,12 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
             text = body.get_text("\n", strip=True) if body else ""
             hit = _MTL.search(text)
             if hit:
-                logger.info("Label %s not listed: %s discloses MTL (%r)", label, link, hit.group(0)[:60])
+                logger.info(
+                    "Label %s not listed: %s discloses MTL (%r)",
+                    label,
+                    link,
+                    hit.group(0)[:60],
+                )
                 return None
             if text:
                 has_text = True
@@ -136,7 +145,9 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
         return {"label": label, "title": self.label_title(label)}
 
     def _build_catalog(self) -> List[dict]:
-        rows = [r for r in (self._scan_label(label) for label in self.list_labels()) if r]
+        rows = [
+            r for r in (self._scan_label(label) for label in self.list_labels()) if r
+        ]
         if not rows:
             raise LNException("No novel without MTL disclosure on the site")
         return rows
@@ -179,7 +190,9 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
     def parse_novel_extras(self, label: str) -> None:
         slug = self._page_slug(self.novel_title)
         if not slug:
-            logger.warning("No novel page for label %s; synopsis and cover unavailable", label)
+            logger.warning(
+                "No novel page for label %s; synopsis and cover unavailable", label
+            )
             return
         soup = self.get_soup(f"{self.home_url}p/{slug}")
         body = soup.select_one("div.post-body")

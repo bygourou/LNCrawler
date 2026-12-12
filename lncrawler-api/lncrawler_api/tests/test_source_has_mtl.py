@@ -31,7 +31,7 @@ class HasMtlTests(SimpleTestCase):
             crawler.file_path
             for crawler in self.crawlers
             if crawler.is_disabled
-            and ('has_mtl' in crawler.__dict__ or crawler.has_mtl != Crawler.has_mtl)
+            and ("has_mtl" in crawler.__dict__ or crawler.has_mtl != Crawler.has_mtl)
         )
         self.assertEqual(offenders, [])
 
@@ -39,6 +39,6 @@ class HasMtlTests(SimpleTestCase):
         enabled = [
             crawler.file_path
             for crawler in self.crawlers
-            if not crawler.is_disabled and 'has_mtl' in crawler.__dict__
+            if not crawler.is_disabled and "has_mtl" in crawler.__dict__
         ]
         self.assertTrue(enabled)

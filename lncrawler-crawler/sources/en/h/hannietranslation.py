@@ -29,8 +29,14 @@ _NAV_LINE_RE = re.compile(
 _CACHE_TTL = 3600.0
 _BARE_TITLE_RE = re.compile(r"\d+(?:\s*(?:\(END\)|♡))?|SS\d+", re.I)
 _STATUS_RE = re.compile(r"Status\s*:\s*([A-Za-z]+)", re.I)
-_STATUS_MAP = {"completed": NovelStatus.completed, "ongoing": NovelStatus.ongoing, "hiatus": NovelStatus.hiatus}
-_catalog_cache: Dict[str, Tuple[float, Dict[str, Tuple[str, NovelStatus, str]]]] = {}  # home -> (time, {toc_url: (title, status, synopsis)})
+_STATUS_MAP = {
+    "completed": NovelStatus.completed,
+    "ongoing": NovelStatus.ongoing,
+    "hiatus": NovelStatus.hiatus,
+}
+_catalog_cache: Dict[
+    str, Tuple[float, Dict[str, Tuple[str, NovelStatus, str]]]
+] = {}  # home -> (time, {toc_url: (title, status, synopsis)})
 
 
 class HannieTranslationCrawler(Crawler):
@@ -45,7 +51,11 @@ class HannieTranslationCrawler(Crawler):
     @staticmethod
     def _is_toc(url: str, content) -> bool:
         """A TOC page links its chapter posts: dated URLs whose slug starts with the page's slug."""
-        pat = re.compile(r"/\d{4}/\d{2}/\d{2}/" + re.escape(url.rstrip("/").rsplit("/", 1)[-1]) + r"-")
+        pat = re.compile(
+            r"/\d{4}/\d{2}/\d{2}/"
+            + re.escape(url.rstrip("/").rsplit("/", 1)[-1])
+            + r"-"
+        )
         return any(pat.search(a["href"]) for a in content.select("a[href]"))
 
     def _toc_map(self) -> Dict[str, Tuple[str, NovelStatus, str]]:
@@ -64,10 +74,14 @@ class HannieTranslationCrawler(Crawler):
         nav: Dict[str, str] = {}
         for a in home.select("a.wp-block-pages-list__item__link[href]"):
             href = a["href"].split("?")[0]
-            if href.startswith(self.home_url) and href.rstrip("/") != self.home_url.rstrip("/"):
+            if href.startswith(self.home_url) and href.rstrip(
+                "/"
+            ) != self.home_url.rstrip("/"):
                 nav.setdefault(href, a.get_text(" ", strip=True))
         nav_tocs: List[str] = []
-        for path, soup in [(self.home_url, home)] + [(u, self.get_soup(u)) for u in nav]:
+        for path, soup in [(self.home_url, home)] + [
+            (u, self.get_soup(u)) for u in nav
+        ]:
             content = soup.select_one(".entry-content")
             if content is None:
                 continue
@@ -83,7 +97,9 @@ class HannieTranslationCrawler(Crawler):
                     title, blurb, toc = text, [], None
                 elif link and text.lower() == "table of contents":
                     href = link["href"].split("?")[0]
-                    if not href.startswith(self.home_url) or re.search(r"/\d{4}/\d{2}/\d{2}/", href):
+                    if not href.startswith(self.home_url) or re.search(
+                        r"/\d{4}/\d{2}/\d{2}/", href
+                    ):
                         continue
                     toc = href
                     if href not in found:
@@ -109,7 +125,11 @@ class HannieTranslationCrawler(Crawler):
             if not title:
                 slug = href.rstrip("/").rsplit("/", 1)[-1]
                 title = " ".join(w.capitalize() for w in slug.split("-") if w)
-            result[href] = (title, status if status is not None else NovelStatus.unknown, synopsis)
+            result[href] = (
+                title,
+                status if status is not None else NovelStatus.unknown,
+                synopsis,
+            )
         _catalog_cache[self.home_url] = (time.monotonic(), result)
         return result
 
@@ -125,7 +145,9 @@ class HannieTranslationCrawler(Crawler):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -137,7 +159,11 @@ class HannieTranslationCrawler(Crawler):
         slug = toc_url.rstrip("/").rsplit("/", 1)[-1]
         # Title, status and blurb come from the list pages (the TOC post has none of them).
         listed = self._toc_map().get(toc_url)
-        listed_title, self.status, self.novel_synopsis = listed or ("", NovelStatus.unknown, "")
+        listed_title, self.status, self.novel_synopsis = listed or (
+            "",
+            NovelStatus.unknown,
+            "",
+        )
         soup = self.get_soup(toc_url)
 
         # Fallback when the list page had no title: og:title keeps the punctuation. On the
@@ -149,8 +175,12 @@ class HannieTranslationCrawler(Crawler):
             if not raw:
                 title_el = soup.select_one("h1.entry-title, h1")
                 raw = title_el.get_text(" ", strip=True) if title_el else ""
-            raw = re.sub(r"\s*[–-]?\s*Table of Contents\s*$", "", raw, flags=re.I).strip()
-            raw = re.sub(r"\s*[–-]\s*Hannie Translation\s*$", "", raw, flags=re.I).strip()
+            raw = re.sub(
+                r"\s*[–-]?\s*Table of Contents\s*$", "", raw, flags=re.I
+            ).strip()
+            raw = re.sub(
+                r"\s*[–-]\s*Hannie Translation\s*$", "", raw, flags=re.I
+            ).strip()
             if not raw or raw.lower() == "hannie translation":
                 raw = " ".join(w.capitalize() for w in slug.split("-") if w)
         self.novel_title = raw
@@ -166,7 +196,8 @@ class HannieTranslationCrawler(Crawler):
         # Posts are a prologue, "-chapter-N" or "-N" ("-N-end" for the last), and
         # "-side-story-N". Keep the TOC order, which is the reading order.
         chapter_re = re.compile(
-            r"/\d{4}/\d{2}/\d{2}/" + re.escape(slug)
+            r"/\d{4}/\d{2}/\d{2}/"
+            + re.escape(slug)
             + r"-(?:(prologue)|side-story-(\d+)|(?:chapter-)?(\d+)(?:-end)?)/?$"
         )
         seen = set()
@@ -186,7 +217,9 @@ class HannieTranslationCrawler(Crawler):
             text = a.get_text(" ", strip=True)
             # The TOC text is a bare number ("01", "180 (END)") or "SS1": use the post's own kind then.
             title = default if not text or _BARE_TITLE_RE.fullmatch(text) else text
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=href, title=title))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=href, title=title)
+            )
 
         if not self.chapters:
             logger.warning("No chapters found for %s", toc_url)

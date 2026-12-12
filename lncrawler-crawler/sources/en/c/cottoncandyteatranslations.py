@@ -18,6 +18,7 @@ full post feed and the static pages instead, with the template's title rules:
   is split into one chapter per heading. A ranged post ("Lizard 1 - 10") is not
   counted as one chapter.
 """
+
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -46,11 +47,14 @@ _HEADING_RE = re.compile(
     r"^\s*(?:chapter|extra|intermission|side story|bonus|epilogue|prologue|ss)\s*\d+(?:\.\d+)?\b",
     re.I,
 )
-_NAV_RE = re.compile(r"(?:Previous Chapter|Next Chapter|Table of Contents|\|\||\s)+", re.I)
+_NAV_RE = re.compile(
+    r"(?:Previous Chapter|Next Chapter|Table of Contents|\|\||\s)+", re.I
+)
 _INDEX_TITLE_RE = re.compile(r"table of contents|\btoc\b|\bindex\b|chapter list", re.I)
 _ONESHOT_RE = re.compile(r"one-?shots?\b|short (?:stories|works)\b", re.I)
 _KEY_LINE_RE = re.compile(
-    r"^(japanese title|author|artist|read the raws?|synopsis|table of contents|translator)", re.I
+    r"^(japanese title|author|artist|read the raws?|synopsis|table of contents|translator)",
+    re.I,
 )
 # a labelled index line ends a multi-line author value ("Synopsis:", "Read the Raws:")
 _LABEL_LINE_RE = re.compile(r"^(?:synopsis\b|[A-Za-z][\w' ]{0,30}:)", re.I)
@@ -97,7 +101,9 @@ class _Novel:
     key: str
     title: str
     members: List[dict]  # feed entries carrying chapters, in reading order
-    index: Optional[dict] = None  # index entry (page or post) for extras; None otherwise
+    index: Optional[dict] = (
+        None  # index entry (page or post) for extras; None otherwise
+    )
     cores: Dict[str, str] = field(default_factory=dict)  # post link -> novel name
 
 
@@ -127,9 +133,14 @@ class CottonCandyCrawler(BloggerLabelTemplate):
                 start += len(batch)
                 if not batch or start > total:
                     break
-            pages = self.get_json(
-                f"{self.home_url}feeds/pages/default?alt=json&max-results=500"
-            ).get("feed", {}).get("entry") or []
+            pages = (
+                self.get_json(
+                    f"{self.home_url}feeds/pages/default?alt=json&max-results=500"
+                )
+                .get("feed", {})
+                .get("entry")
+                or []
+            )
             self._feed = (posts, pages)
         return self._feed
 
@@ -153,7 +164,11 @@ class CottonCandyCrawler(BloggerLabelTemplate):
             links = _links_in(_content_of(e), by_link, _alt_link(e))
             if not links:
                 continue
-            if is_page or _INDEX_TITLE_RE.search(title) or (len(links) >= 4 and not _chapter_like(title)):
+            if (
+                is_page
+                or _INDEX_TITLE_RE.search(title)
+                or (len(links) >= 4 and not _chapter_like(title))
+            ):
                 indexes.append((e, links))
         index_links = {_alt_link(e) for e, _ in indexes}
 
@@ -167,11 +182,15 @@ class CottonCandyCrawler(BloggerLabelTemplate):
                         continue
                     claimed.add(link)
                     key = f"post:{link}"
-                    novels[key] = _Novel(key, _clean_title(_title_of(by_link[link])), [by_link[link]])
+                    novels[key] = _Novel(
+                        key, _clean_title(_title_of(by_link[link])), [by_link[link]]
+                    )
                 continue
             members = [
-                by_link[l] for l in links
-                if l not in claimed and l not in index_links
+                by_link[l]
+                for l in links
+                if l not in claimed
+                and l not in index_links
                 and not self.skip_title_re.search(_title_of(by_link[l]))
             ]
             if not members:
@@ -187,13 +206,21 @@ class CottonCandyCrawler(BloggerLabelTemplate):
                 referenced.update(_links_in(_content_of(m), by_link, _alt_link(m)))
         groups: Dict[str, List[dict]] = {}
         for link, e in by_link.items():
-            if link in claimed or link in index_links or self.skip_title_re.search(_title_of(e)):
+            if (
+                link in claimed
+                or link in index_links
+                or self.skip_title_re.search(_title_of(e))
+            ):
                 continue
             groups.setdefault(f"prefix:{_norm(_core(_title_of(e)))}", []).append(e)
         for key, members in groups.items():
             members.sort(key=_publish_order)
             first = _title_of(members[0])
-            if len(members) == 1 and not _chapter_like(first) and _alt_link(members[0]) in referenced:
+            if (
+                len(members) == 1
+                and not _chapter_like(first)
+                and _alt_link(members[0]) in referenced
+            ):
                 continue
             novels[key] = _Novel(key, _core(first), members)
 
@@ -230,7 +257,9 @@ class CottonCandyCrawler(BloggerLabelTemplate):
     # -- catalog ------------------------------------------------------ #
 
     def list_labels(self) -> List[str]:
-        novels = sorted(self._novels().values(), key=lambda n: _publish_order(n.members[0]))
+        novels = sorted(
+            self._novels().values(), key=lambda n: _publish_order(n.members[0])
+        )
         return [n.key for n in novels]
 
     def label_title(self, label: str) -> str:
@@ -252,7 +281,8 @@ class CottonCandyCrawler(BloggerLabelTemplate):
         """(heading, html) per chapter heading, when a body has two or more."""
         root = self.make_soup(content)
         heads = [
-            t for t in root.find_all(string=True)
+            t
+            for t in root.find_all(string=True)
             if _HEADING_RE.match(t) and len(t.strip()) <= 160
         ]
         if len(heads) < 2:
@@ -272,7 +302,9 @@ class CottonCandyCrawler(BloggerLabelTemplate):
         return out or None
 
     def _chapter_title(self, post_title: str, core: str) -> str:
-        rest = re.sub(rf"^\s*{re.escape(core)}\s*[-–—:|~]*\s*", "", post_title, flags=re.I)
+        rest = re.sub(
+            rf"^\s*{re.escape(core)}\s*[-–—:|~]*\s*", "", post_title, flags=re.I
+        )
         rest = _clean_title(rest)
         if not rest:
             return post_title
@@ -290,11 +322,20 @@ class CottonCandyCrawler(BloggerLabelTemplate):
             content = _content_of(entry)
             parts = self._split_body(content)
             if parts is None:
-                parts = [(self._chapter_title(post_title, novel.cores.get(link, post_title)), content)]
+                parts = [
+                    (
+                        self._chapter_title(
+                            post_title, novel.cores.get(link, post_title)
+                        ),
+                        content,
+                    )
+                ]
             for k, (heading, html) in enumerate(parts, 1):
                 url = link if len(parts) == 1 else f"{link}#ch{k}"
                 self._bodies[url] = html
-                self.chapters.append(Chapter(id=len(self.chapters) + 1, title=heading, url=url, volume=1))
+                self.chapters.append(
+                    Chapter(id=len(self.chapters) + 1, title=heading, url=url, volume=1)
+                )
         if not self.chapters:
             raise LNException(f"No posts for {novel.title}")
         self.volumes = [Volume(id=1)]
@@ -306,14 +347,20 @@ class CottonCandyCrawler(BloggerLabelTemplate):
         if novel is None or novel.index is None:
             return
         root = self.make_soup(_content_of(novel.index))
-        lines = [s for s in (x.strip() for x in root.get_text("\n", strip=True).split("\n")) if s]
+        lines = [
+            s
+            for s in (x.strip() for x in root.get_text("\n", strip=True).split("\n"))
+            if s
+        ]
         self.is_adult = any("mature content" in l.lower() for l in lines)
         img = root.find("img")
         if img:
             self.novel_cover = self.image_url(img)
         for i, line in enumerate(lines):
             if line.lower().startswith("japanese title"):
-                jp = (line.split(":", 1)[1].strip() if ":" in line else "") or (lines[i + 1] if i + 1 < len(lines) else "")
+                jp = (line.split(":", 1)[1].strip() if ":" in line else "") or (
+                    lines[i + 1] if i + 1 < len(lines) else ""
+                )
                 if jp:
                     self.alternative_titles = [jp]
             if line.lower().startswith("author:") or line == "Author":
@@ -337,8 +384,12 @@ class CottonCandyCrawler(BloggerLabelTemplate):
                 if name.count("(") > name.count(")"):
                     name = first
                 if name:
-                    self.novel_author = re.sub(r"\(\s*", "(", re.sub(r"\s*\)", ")", name))
-        start = next((i + 1 for i, l in enumerate(lines) if re.match(r"^Synopsis:?", l)), None)
+                    self.novel_author = re.sub(
+                        r"\(\s*", "(", re.sub(r"\s*\)", ")", name)
+                    )
+        start = next(
+            (i + 1 for i, l in enumerate(lines) if re.match(r"^Synopsis:?", l)), None
+        )
         if start is not None:
             para = []
             for l in lines[start:]:
@@ -367,8 +418,11 @@ class CottonCandyCrawler(BloggerLabelTemplate):
         # title "Chapter 4 - 1"): only the first non-empty block, a heading that starts with the
         # chapter title and has no digit right after it
         lead = next(
-            (t for t in root.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p"])
-             if t.get_text(" ", strip=True) or t.find("img")),
+            (
+                t
+                for t in root.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p"])
+                if t.get_text(" ", strip=True) or t.find("img")
+            ),
             None,
         )
         tkey = _norm(chapter.title or "")
@@ -378,7 +432,7 @@ class CottonCandyCrawler(BloggerLabelTemplate):
             if (
                 key.startswith(tkey)
                 and len(text) <= 160
-                and not key[len(tkey):][:1].isdigit()
+                and not key[len(tkey) :][:1].isdigit()
                 and (lead.name in _HEADING_TAGS or _HEADING_RE.match(text))
             ):
                 lead.decompose()
@@ -388,7 +442,9 @@ class CottonCandyCrawler(BloggerLabelTemplate):
             parent = getattr(node, "parent", None)
             if parent is None:  # already inside a decomposed block
                 continue
-            if parent is not root and _NAV_RE.fullmatch(parent.get_text(" ", strip=True) or ""):
+            if parent is not root and _NAV_RE.fullmatch(
+                parent.get_text(" ", strip=True) or ""
+            ):
                 parent.decompose()
             else:
                 node.extract()

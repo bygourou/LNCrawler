@@ -21,7 +21,10 @@ logger = logging.getLogger(__name__)
 
 _MAX_PAGES = 50
 _CHAPTER_RE = re.compile(r"(Chapter\s+\d+[^/]*)$", re.I)
-_HEAD_RE = re.compile(r"This entry is part\s+\d+\s+of\s+\d+\s+in the series.*?Table of Content\s*", re.I | re.S)
+_HEAD_RE = re.compile(
+    r"This entry is part\s+\d+\s+of\s+\d+\s+in the series.*?Table of Content\s*",
+    re.I | re.S,
+)
 _FOOT_RE = re.compile(r"(?:Patreon\s*)?Enjoyed the chapter\?.*$", re.I | re.S)
 
 
@@ -85,7 +88,9 @@ class TheLadyLovesReadingCrawler(WPCategoryTemplate):
             )
         self.volumes = [Volume(id=1)]
         if ser.get("description"):
-            self.novel_synopsis = unescape(re.sub(r"<[^>]+>", " ", ser["description"])).strip()
+            self.novel_synopsis = unescape(
+                re.sub(r"<[^>]+>", " ", ser["description"])
+            ).strip()
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")

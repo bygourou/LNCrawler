@@ -49,7 +49,9 @@ _CHAPTER_LIKE = re.compile(
     re.I,
 )
 _INDEX_LIKE = re.compile(r"\b(?:Summary|Index|Table of Contents|Chapter List)\b", re.I)
-_NUMBERED = re.compile(r"\bChapters?\s+(?!List\b|Summary\b|and\b|&)(?:\d+|[A-Z][a-z]+)\b")
+_NUMBERED = re.compile(
+    r"\bChapters?\s+(?!List\b|Summary\b|and\b|&)(?:\d+|[A-Z][a-z]+)\b"
+)
 _SPLIT = re.compile(
     r"\s*[–—:|]?\s*\b(?:Chapter\s*\d|Chapters?|Ch\.|Prologue|Epilogue|Volume|Vol\.|Part\s+\d+|Extra\s+\d+|Interlude"
     r"|Afterword|Preface|Side Story|Summary|Table of Contents|V\d+-S\d+-C\d+)\b.*$",
@@ -67,8 +69,13 @@ _SYNOPSIS = re.compile(
     r"|Glossary|Previous)\b|\s+Chapters?\s*[:：]?\s*(?:\d|Chapter\b)|\s+Status\s*[:：]|\s*$)",
     re.I,
 )
-_STATUS = re.compile(r"Status\s*[:：]\s*(.{1,60}?)(?=\s+(?:Summary|Author|Blurb|Genre)\b|\s*$)", re.I)
-_NOTE = re.compile(r"^\s*(?:[^\n]{0,80}\s)?(?:Author|Status|Summary)\s*[:：]|ko-?fi|patreon|early access|support this translation|brought to you by|^\s*(?:Previous Chapter|Next Chapter|Prev\s*\|\s*TOC\s*\|\s*Next|Chapter\s*\d+\s*\|\s*Table of Contents)|^\s*Next\s*$", re.I)
+_STATUS = re.compile(
+    r"Status\s*[:：]\s*(.{1,60}?)(?=\s+(?:Summary|Author|Blurb|Genre)\b|\s*$)", re.I
+)
+_NOTE = re.compile(
+    r"^\s*(?:[^\n]{0,80}\s)?(?:Author|Status|Summary)\s*[:：]|ko-?fi|patreon|early access|support this translation|brought to you by|^\s*(?:Previous Chapter|Next Chapter|Prev\s*\|\s*TOC\s*\|\s*Next|Chapter\s*\d+\s*\|\s*Table of Contents)|^\s*Next\s*$",
+    re.I,
+)
 _CJK = re.compile(r"[⺀-鿿＀-￯　-〿]+")
 
 
@@ -103,7 +110,9 @@ def _cross_filed(prefix: str, own: str, others: List[str]) -> bool:
 def _credit_names(text: str) -> List[str]:
     """Translator names from "me, A, and B"."""
     parts = re.split(r",\s*(?:and\s+)?|\s+and\s+", text)
-    return [n.strip() for n in parts if n.strip() and n.strip().lower() not in ("me", "i")]
+    return [
+        n.strip() for n in parts if n.strip() and n.strip().lower() not in ("me", "i")
+    ]
 
 
 def _strip_cjk(text: str) -> str:
@@ -166,15 +175,27 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
             posts = self._titled_posts(cat["id"])
             titles = [t for _, t in posts if _is_chapter(t)]
             if len(titles) < _MIN_CHAPTERS:
-                logger.info("Category %s has %d chapter posts: not a novel", cat.get("slug"), len(titles))
+                logger.info(
+                    "Category %s has %d chapter posts: not a novel",
+                    cat.get("slug"),
+                    len(titles),
+                )
                 continue
             cats.append((cat, posts, self._title_for(cat, posts, titles)))
         found = {}
         for i, (cat, posts, name) in enumerate(cats):
             others = [n for j, (_, _, n) in enumerate(cats) if j != i]
-            chapters = [t for _, t in posts if _is_chapter(t) and not _cross_filed(_prefix(t), name, others)]
+            chapters = [
+                t
+                for _, t in posts
+                if _is_chapter(t) and not _cross_filed(_prefix(t), name, others)
+            ]
             if len(chapters) < _MIN_CHAPTERS:
-                logger.info("Category %s: %d chapters after cross-filing check", cat.get("slug"), len(chapters))
+                logger.info(
+                    "Category %s: %d chapters after cross-filing check",
+                    cat.get("slug"),
+                    len(chapters),
+                )
                 continue
             key = re.sub(r"\W+", "", name.lower())
             if not key:
@@ -191,7 +212,9 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
         return sorted(found.values(), key=lambda r: (-r["chapters"], r["name"]))
 
     def _result(self, rec: dict) -> SearchResult:
-        return SearchResult(title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters")
+        return SearchResult(
+            title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters"
+        )
 
     def search_novel(self, query: str) -> List[SearchResult]:
         terms = [t for t in query.lower().split() if t]
@@ -230,18 +253,29 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
         return out
 
     def _post_text(self, post_id: int) -> Tuple[dict, str]:
-        data = self.get_json(f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media")
+        data = self.get_json(
+            f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media"
+        )
         if not isinstance(data, dict):
             return {}, ""
         html = (data.get("content") or {}).get("rendered", "")
         if not html:
             return data, ""
-        return data, " ".join(self.make_soup(html).body.get_text(" ", strip=True).split())
+        return data, " ".join(
+            self.make_soup(html).body.get_text(" ", strip=True).split()
+        )
 
-    def _title_for(self, cat: dict, posts: List[Tuple[int, str]], chapters: List[str]) -> str:
+    def _title_for(
+        self, cat: dict, posts: List[Tuple[int, str]], chapters: List[str]
+    ) -> str:
         # A non-chapter post titled with the novel name (e.g. "Dawn and Dusk").
         for _, title in posts[:3]:
-            if not _is_chapter(title) and not _is_index(title) and _has_latin(title) and not _CODE.fullmatch(title):
+            if (
+                not _is_chapter(title)
+                and not _is_index(title)
+                and _has_latin(title)
+                and not _CODE.fullmatch(title)
+            ):
                 return title
         counts = Counter(p for p in (_prefix(t) for t in chapters) if p)
         mode = counts.most_common(1)[0][0] if counts else ""
@@ -288,7 +322,14 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
         chapters = [t for _, t in posts if _is_chapter(t)]
         if chapters:
             self.novel_title = self._title_for(cat, posts, chapters)
-        cjk = next((p for p, _ in Counter(_prefix(t) for t in chapters).most_common() if _CJK.search(p)), "")
+        cjk = next(
+            (
+                p
+                for p, _ in Counter(_prefix(t) for t in chapters).most_common()
+                if _CJK.search(p)
+            ),
+            "",
+        )
         if cjk and cjk != self.novel_title:
             self.alternative_titles = [cjk]
         # The credit appears only in some chapters: sample the list and union the names.
@@ -336,8 +377,10 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
         own = self.novel_title
         others = [r["name"] for r in self._catalog(build=True) if r["name"] != own]
         kept = [
-            c for c in self.chapters
-            if _is_chapter(c.title or "") and not _cross_filed(_prefix(c.title or ""), own, others)
+            c
+            for c in self.chapters
+            if _is_chapter(c.title or "")
+            and not _cross_filed(_prefix(c.title or ""), own, others)
         ]
         if not kept:
             raise LNException("No chapter posts (only index or meta posts)")

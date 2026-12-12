@@ -129,7 +129,9 @@ def _acquire_flock(lock_fd, mode, lock_path, timeout):
             return
         except BlockingIOError:
             if time.monotonic() >= deadline:
-                raise SourceLockTimeout(f"no lock on {lock_path} after {timeout}s") from None
+                raise SourceLockTimeout(
+                    f"no lock on {lock_path} after {timeout}s"
+                ) from None
             time.sleep(0.05)
 
 
@@ -202,7 +204,8 @@ def _restore_archive(source_dir: Path, archive: Path) -> bool:
     try:
         listing = subprocess.run(
             ["7z", "l", "-slt", str(archive), "-bso0"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         if listing.returncode != 0:
             return False
@@ -212,7 +215,7 @@ def _restore_archive(source_dir: Path, archive: Path) -> bool:
                 in_files = True
                 continue
             if in_files and line.startswith("Path = "):
-                if _is_unsafe_member(line[len("Path = "):]):
+                if _is_unsafe_member(line[len("Path = ") :]):
                     logger.debug("Unsafe member in archive %s", archive)
                     return False
 
@@ -373,7 +376,7 @@ def read_previous_record(output_path) -> PreviousRecord:
             return PreviousRecord(json.load(fp))
     except FileNotFoundError:
         return PreviousRecord(None)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         logger.debug("Unreadable meta.json in %s", output_path)
         return PreviousRecord(None)
 
@@ -463,7 +466,7 @@ def _read_json_file(path: Path):
             data = json.load(fp)
     except FileNotFoundError:
         return None
-    except (OSError, ValueError):
+    except OSError, ValueError:
         logger.debug("Unable to read the chapter file: %s", path)
         return None
     return data if isinstance(data, dict) else None
@@ -488,13 +491,17 @@ def _member_name(name: str) -> str:
     ``json.7z`` holds the names inside ``json/`` (``7z a json.7z json``), so the prefix is put
     back; a build that stores them bare names the same body.
     """
-    return name if name.startswith(BODY_FOLDER + "/") else f"{BODY_FOLDER}/{_basename(name)}"
+    return (
+        name
+        if name.startswith(BODY_FOLDER + "/")
+        else f"{BODY_FOLDER}/{_basename(name)}"
+    )
 
 
 def _parse_chapter_bytes(data: bytes):
     try:
         chapter = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except UnicodeDecodeError, ValueError:
         return None
     return chapter if isinstance(chapter, dict) else None
 
@@ -514,7 +521,7 @@ def _list_archive_members(archive: Path):
             stdin=subprocess.DEVNULL,
             timeout=ARCHIVE_READ_TIMEOUT,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return None
     if result.returncode != 0:
         return None
@@ -621,7 +628,9 @@ def _stream_archive_members(archive: Path, members, keep):
         try:
             returncode = proc.wait(timeout=ARCHIVE_READ_TIMEOUT)
         except subprocess.TimeoutExpired:
-            raise ArchiveStreamError(f"{archive} did not exit after its last member") from None
+            raise ArchiveStreamError(
+                f"{archive} did not exit after its last member"
+            ) from None
         stderr.seek(0)
         text = stderr.read().decode("utf-8", "replace")
         bad = [line for line in text.splitlines() if _ARCHIVE_ERROR_RE.search(line)]
@@ -661,7 +670,7 @@ def _read_archive_chapter(source_dir: Path, body_file: str):
             stdin=subprocess.DEVNULL,
             timeout=ARCHIVE_READ_TIMEOUT,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         logger.debug("Cannot read %s from %s", body_file, archive)
         return None
     if result.returncode != 0 or not result.stdout:
@@ -762,7 +771,9 @@ def _read_stored_batch(output_path, wanted):
             except ArchiveStreamError as e:
                 # Every body of the pass is dropped: a size slip or a corrupt block hands out
                 # one chapter's text cut at another's offset, and nothing downstream can tell.
-                logger.error("Cannot stream %s: %s. Fetching those chapters again", source_dir, e)
+                logger.error(
+                    "Cannot stream %s: %s. Fetching those chapters again", source_dir, e
+                )
                 bodies = {}
             for chapter_id, body_file in missing:
                 chapter = bodies.get(body_file)
@@ -789,11 +800,13 @@ def _drop_title_line(body: str, title: str) -> str:
     if not match:
         return body
     inner = match.group("inner")
-    if IMG_TAG_RE.search(inner) or re.search(rf"<{match.group('tag')}\b", inner, re.IGNORECASE):
+    if IMG_TAG_RE.search(inner) or re.search(
+        rf"<{match.group('tag')}\b", inner, re.IGNORECASE
+    ):
         return body
     if _normalise_title(re.sub(r"<[^>]+>", "", inner)) != norm_title:
         return body
-    rest = body[match.end():]
+    rest = body[match.end() :]
     # A body that is only the title line keeps it, or the chapter would be empty.
     return rest if rest.strip() else body
 
@@ -820,10 +833,16 @@ def _carried_stats(previous):
     if not previous:
         return None
     word_count = previous.get("word_count")
-    if not isinstance(word_count, int) or isinstance(word_count, bool) or word_count < 0:
+    if (
+        not isinstance(word_count, int)
+        or isinstance(word_count, bool)
+        or word_count < 0
+    ):
         return None
     hashed = (previous.get("fingerprint"), previous.get("norm_length"))
-    if not all(isinstance(value, int) and not isinstance(value, bool) for value in hashed):
+    if not all(
+        isinstance(value, int) and not isinstance(value, bool) for value in hashed
+    ):
         hashed = (None, None)
     return (word_count,) + hashed
 
@@ -846,7 +865,9 @@ def _set_chapter_stats(chapter: Chapter, previous=None) -> None:
         return
     chapter.word_count = count_words(body)
     hashed = fingerprint(body)
-    chapter.fingerprint, chapter.norm_length = hashed if hashed is not None else (None, None)
+    chapter.fingerprint, chapter.norm_length = (
+        hashed if hashed is not None else (None, None)
+    )
 
 
 def _same_chapter(old_chapter: dict, chapter: Chapter) -> bool:
@@ -864,7 +885,11 @@ def _same_chapter(old_chapter: dict, chapter: Chapter) -> bool:
 
 
 def _restore_chapter(
-    chapter: Chapter, old_chapter: dict, file_name: Path, output_path: str, previous=None
+    chapter: Chapter,
+    old_chapter: dict,
+    file_name: Path,
+    output_path: str,
+    previous=None,
 ) -> None:
     """Load a cached chapter without letting it override fresh TOC metadata.
 
@@ -886,13 +911,14 @@ def _restore_chapter(
     title_changed = old_chapter.get("title") != chapter.title
     changed = any(
         old_chapter.get(key) != getattr(chapter, key)
-        for key in fields if key not in ("id", "body_file")
+        for key in fields
+        if key not in ("id", "body_file")
     )
     if changed:
         old_h1 = f"<h1>{html.escape(old_chapter.get('title') or '')}</h1>"
         new_h1 = f"<h1>{html.escape(chapter.title or '')}</h1>"
         if chapter.body and chapter.body.startswith(old_h1):
-            chapter.body = new_h1 + chapter.body[len(old_h1):]
+            chapter.body = new_h1 + chapter.body[len(old_h1) :]
     _set_chapter_stats(chapter, None if title_changed else previous)
     if not changed:
         return
@@ -962,7 +988,9 @@ def _insert_volume_covers(app) -> None:
             logger.debug("Failed to set the volume cover of chapter %s", chapter.id)
 
 
-def _migrate_chapter(crawler, chapter: Chapter, old_chapter: dict, file_name: Path, output_path: str) -> bool:
+def _migrate_chapter(
+    crawler, chapter: Chapter, old_chapter: dict, file_name: Path, output_path: str
+) -> bool:
     """Upgrade a stale stored chapter with the source's body migrations.
 
     The leading <h1> and volume cover are kept aside, so a migration only sees
@@ -976,14 +1004,20 @@ def _migrate_chapter(crawler, chapter: Chapter, old_chapter: dict, file_name: Pa
     if cover:
         end = cover.end()
     try:
-        migrated = crawler.migrate_body(body[end:], copy.deepcopy(old_chapter), old_chapter.get("source_version", 1))
+        migrated = crawler.migrate_body(
+            body[end:], copy.deepcopy(old_chapter), old_chapter.get("source_version", 1)
+        )
         # An emptied body is a failed download on the fresh path too: refetch it.
         if migrated is None or not re.sub(r"<[^>]+>", "", migrated).strip():
             return False
         # Same title as _save_chapter uses: the current TOC one.
-        migrated = _drop_title_line(migrated, str(chapter.title or old_chapter.get("title") or ""))
+        migrated = _drop_title_line(
+            migrated, str(chapter.title or old_chapter.get("title") or "")
+        )
     except Exception:
-        logger.warning(f"Migration of chapter {chapter.id} failed, refetching it", exc_info=True)
+        logger.warning(
+            f"Migration of chapter {chapter.id} failed, refetching it", exc_info=True
+        )
         return False
     data = dict(old_chapter, body=body[:end] + migrated, source_version=crawler.version)
     # The body changed, so the word count and the fingerprint are taken again.
@@ -1056,19 +1090,25 @@ def fetch_chapter_body(app, previous=None) -> None:
         # back to the position), and a v2 record, whose entries match by position, so a crawl
         # killed in its body phase leaves the record at the new positions and the files at the
         # old ones.
-        by_key_in_place = matched_by_key and chapter.body_file == previous.body_file_of(entry)
+        by_key_in_place = matched_by_key and chapter.body_file == previous.body_file_of(
+            entry
+        )
         if not by_key_in_place and not _same_chapter(old_chapter, chapter):
             continue
         # Only a record this crawler wrote carries values for the very body on disk.
         stats = entry if previous.is_current else None
         if old_chapter.get("source_version", 1) != version:
-            if _migrate_chapter(app.crawler, chapter, old_chapter, file_name, app.output_path):
+            if _migrate_chapter(
+                app.crawler, chapter, old_chapter, file_name, app.output_path
+            ):
                 logger.info(f"Migrated chapter {chapter.id} to version {version}")
                 chapter.body = None
             else:
                 stale_chapters.add(chapter.id)
         else:
-            _restore_chapter(chapter, old_chapter, file_name, app.output_path, previous=stats)
+            _restore_chapter(
+                chapter, old_chapter, file_name, app.output_path, previous=stats
+            )
             logger.info(f"Restored chapter {chapter.id} from {file_name}")
             # Already on disk: keep the buffer off-heap for the image phase.
             chapter.body = None
@@ -1092,7 +1132,9 @@ def fetch_chapter_body(app, previous=None) -> None:
                 with file_name.open("r", encoding="utf-8") as fp:
                     old_chapter = json.load(fp)
                 _restore_chapter(chapter, old_chapter, file_name, app.output_path)
-                logger.warning(f"Keeping previous text of chapter {chapter.id}: refetch failed")
+                logger.warning(
+                    f"Keeping previous text of chapter {chapter.id}: refetch failed"
+                )
             except (OSError, ValueError) as e:
                 # Compression may have moved the file meanwhile. One chapter must not fail the job.
                 logger.warning(f"Unable to reload chapter {chapter.id}: {e}")
@@ -1109,8 +1151,12 @@ def fetch_chapter_body(app, previous=None) -> None:
             gc.collect()
     locked = [chapter for chapter in app.chapters if getattr(chapter, "locked", False)]
     if locked:
-        logger.info("Skipped %d locked chapter(s) of %s", len(locked), app.crawler.novel_url)
-        app.chapters[:] = [chapter for chapter in app.chapters if not getattr(chapter, "locked", False)]
+        logger.info(
+            "Skipped %d locked chapter(s) of %s", len(locked), app.crawler.novel_url
+        )
+        app.chapters[:] = [
+            chapter for chapter in app.chapters if not getattr(chapter, "locked", False)
+        ]
     if not app.cancelled.is_set():
         _insert_volume_covers(app)
 
@@ -1128,12 +1174,18 @@ def _fit_to_budget(img: Image.Image) -> Image.Image:
         img.draft("RGB", size)  # decodes at 1/2, 1/4 or 1/8 scale, then resizes below
 
     if img.mode not in ("L", "RGB", "YCbCr", "RGBX"):
-        converted = img.convert("RGBA").convert("RGB") if img.mode == "RGBa" else img.convert("RGB")
+        converted = (
+            img.convert("RGBA").convert("RGB")
+            if img.mode == "RGBa"
+            else img.convert("RGB")
+        )
         img.close()
         img = converted
 
     if img.width * img.height > MAX_IMAGE_PIXELS:
-        resized = img.resize(_target_size(img.width, img.height), Image.Resampling.LANCZOS)
+        resized = img.resize(
+            _target_size(img.width, img.height), Image.Resampling.LANCZOS
+        )
         img.close()
         img = resized
     return img
@@ -1152,9 +1204,7 @@ def _fetch_content_image(app, url: str, image_file: Path, force: bool = False) -
         try:
             img = app.crawler.download_image(url)
             if img.width * img.height > MAX_DECODE_PIXELS:
-                raise ValueError(
-                    f"Image too large: {img.width}x{img.height} ({url})"
-                )
+                raise ValueError(f"Image too large: {img.width}x{img.height} ({url})")
             oversized = img.width * img.height > MAX_IMAGE_PIXELS
             gate = _LARGE_DECODE_GATE if oversized else contextlib.nullcontext()
             with gate:
@@ -1182,7 +1232,7 @@ def _fetch_cover_image(app) -> None:
     source_file = Path(app.output_path) / "cover.url"
     try:
         cached_url = source_file.read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         cached_url = ""
     try:
         _fetch_content_image(

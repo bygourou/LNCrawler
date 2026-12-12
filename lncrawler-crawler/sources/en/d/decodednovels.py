@@ -28,7 +28,9 @@ logger = logging.getLogger(__name__)
 
 _NOVEL_URL_RE = re.compile(r"^https://decodednovels\.ca/novels/([^/]+)/?$")
 _POST_LINK_RE = re.compile(r"decodednovels\.ca/\d{4}/\d{2}/\d{2}/([^/]+)/?")
-_LABEL_RE = re.compile(r"^(Alternative Titles?|Author|Genre|Status|Summary)\s*:?\s*(.*)$")
+_LABEL_RE = re.compile(
+    r"^(Alternative Titles?|Author|Genre|Status|Summary)\s*:?\s*(.*)$"
+)
 # A lock notice opens the (short) body of a locked post. Anchored at the start,
 # so ordinary prose such as "...was locked in her room" does not match.
 _LOCK_RE = re.compile(r"^\W*(locked|patreon|members? only|premium)\b", re.I)
@@ -39,7 +41,9 @@ _CATEGORY_LOOKUPS = 3  # chapter slugs tried to find the novel's category
 # list, separator rule.
 _NAV_CSS = "select, hr, .collapsible-container"
 _NAV_TEXT_RE = re.compile(r"^\W*(previous\b.*\bnext|toc|table of contents)\W*$", re.I)
-_CHAPTER_LIST_RE = re.compile(r"^\W*chapter lists?\b", re.I)  # label of the chapter-list block
+_CHAPTER_LIST_RE = re.compile(
+    r"^\W*chapter lists?\b", re.I
+)  # label of the chapter-list block
 
 
 def _original_image(url: str) -> str:
@@ -54,7 +58,9 @@ class DecodedNovelsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._bodies: Dict[int, str] = {}  # rendered post content kept from the novel listing
+        self._bodies: Dict[
+            int, str
+        ] = {}  # rendered post content kept from the novel listing
 
     # -- catalog ------------------------------------------------------- #
 
@@ -69,7 +75,9 @@ class DecodedNovelsCrawler(Crawler):
                 continue
             seen.add(href)
             # The listing wraps each title in decorative brackets (◖ ◗): not part of the title.
-            title = re.sub(r"^[\s◖◗]+|[\s◖◗]+$", "", unescape(a.get_text(" ", strip=True)))
+            title = re.sub(
+                r"^[\s◖◗]+|[\s◖◗]+$", "", unescape(a.get_text(" ", strip=True))
+            )
             if not title:
                 title = m.group(1).replace("-", " ").title()
             results.append(SearchResult(title=title, url=href, info=""))
@@ -84,9 +92,9 @@ class DecodedNovelsCrawler(Crawler):
     def search_novel(self, query: str) -> List[SearchResult]:
         # The site has no novel search; filter the (small) novel listing by title.
         words = [w for w in re.split(r"\s+", query.lower()) if w]
-        return [
-            r for r in self._listing() if all(w in r.title.lower() for w in words)
-        ][:50]
+        return [r for r in self._listing() if all(w in r.title.lower() for w in words)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._listing()[offset : offset + limit]
@@ -166,7 +174,9 @@ class DecodedNovelsCrawler(Crawler):
                 body = [m.group(2)] if m.group(2) else []
                 for l in lines[i + 1 :]:
                     s = l.strip()
-                    if s.upper().startswith("CHAPTER LIST") or re.fullmatch(r"[^.!?]{1,80}Chapter \d+", s):
+                    if s.upper().startswith("CHAPTER LIST") or re.fullmatch(
+                        r"[^.!?]{1,80}Chapter \d+", s
+                    ):
                         break
                     body.append(l)
                 out["Summary"] = "\n".join(x for x in body if x.strip()).strip()
@@ -203,7 +213,9 @@ class DecodedNovelsCrawler(Crawler):
         alt = info.get("Alternative Titles") or info.get("Alternative Title")
         if alt:
             # Several titles are separated by " / " or ", " on the page.
-            self.alternative_titles = [t.strip() for t in re.split(r"\s+/\s+|,\s+", alt) if t.strip()]
+            self.alternative_titles = [
+                t.strip() for t in re.split(r"\s+/\s+|,\s+", alt) if t.strip()
+            ]
         if info.get("Author"):
             self.novel_author = info["Author"]
         if info.get("Genre"):
@@ -273,7 +285,9 @@ class DecodedNovelsCrawler(Crawler):
             if not links:
                 continue
             link_text = sum(len(a.get_text(" ", strip=True)) for a in links)
-            if _NAV_TEXT_RE.match(text) or (len(links) >= 2 and link_text / len(text) > 0.8):
+            if _NAV_TEXT_RE.match(text) or (
+                len(links) >= 2 and link_text / len(text) > 0.8
+            ):
                 el.decompose()
 
         return self.cleaner.extract_contents(root)

@@ -25,6 +25,7 @@ Methods shared by the sites:
   Each TOC row goes to ``_row_chapter(row, href)``, which returns a ``Chapter`` or
   ``None`` to skip the row (counted as locked).
 """
+
 import json
 import logging
 import re
@@ -81,7 +82,11 @@ class WPWebnovelTemplate(Crawler):
         if taxonomy not in self._term_cache:
             data = self.get_json(f"{self.api}{taxonomy}?per_page=100&_fields=id,name")
             self._term_cache[taxonomy] = (
-                {t["id"]: unescape(t.get("name", "")).strip() for t in data if isinstance(t, dict)}
+                {
+                    t["id"]: unescape(t.get("name", "")).strip()
+                    for t in data
+                    if isinstance(t, dict)
+                }
                 if isinstance(data, list)
                 else {}
             )
@@ -102,7 +107,7 @@ class WPWebnovelTemplate(Crawler):
     def _embedded_cover(rec: dict) -> Optional[str]:
         try:
             url = rec["_embedded"]["wp:featuredmedia"][0]["source_url"]
-        except (KeyError, IndexError, TypeError):
+        except KeyError, IndexError, TypeError:
             return None
         return None if _PLACEHOLDER_RE.search(url) else url
 

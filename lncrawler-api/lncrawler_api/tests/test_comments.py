@@ -26,27 +26,42 @@ class CommentThreadTests(TestCase):
 
     def add_chapter(self, source, number):
         return Chapter.objects.create(
-            novel_from_source=source, chapter_id=number, url=f"http://comments/{number}",
-            title=f"Chapter {number}", has_content=True,
+            novel_from_source=source,
+            chapter_id=number,
+            url=f"http://comments/{number}",
+            title=f"Chapter {number}",
+            has_content=True,
         )
 
     def add_source(self, novel, slug):
         return NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(source_name=f"{slug}-site"),
-            title=novel.canonical_source.title, source_url=f"http://{slug}/1", source_slug=slug, language="en",
+            title=novel.canonical_source.title,
+            source_url=f"http://{slug}/1",
+            source_slug=slug,
+            language="en",
         )
 
     def chapter_comment(self, message, chapter=None, parent=None, **kwargs):
         chapter = chapter or self.chapter
         return Comment.objects.create(
-            chapter=chapter, parent=parent, author_name="reader", message=message, **kwargs
+            chapter=chapter,
+            parent=parent,
+            author_name="reader",
+            message=message,
+            **kwargs,
         )
 
     def get_chapter_comments(self, **params):
-        url = reverse("chapter_comments", kwargs={
-            "novel_slug": "comments", "source_slug": "site", "chapter_number": 1,
-        })
+        url = reverse(
+            "chapter_comments",
+            kwargs={
+                "novel_slug": "comments",
+                "source_slug": "site",
+                "chapter_number": 1,
+            },
+        )
         return self.client.get(url, params)
 
     def add_reply_chain(self, label, depth=3):
@@ -57,9 +72,14 @@ class CommentThreadTests(TestCase):
         return root
 
     def get_chapter_content(self):
-        url = reverse("chapter_content_by_number", kwargs={
-            "novel_slug": "comments", "source_slug": "site", "chapter_number": 1,
-        })
+        url = reverse(
+            "chapter_content_by_number",
+            kwargs={
+                "novel_slug": "comments",
+                "source_slug": "site",
+                "chapter_number": 1,
+            },
+        )
         return self.client.get(url)
 
     def test_chapter_comments_returns_a_plain_list(self):
@@ -111,7 +131,9 @@ class CommentThreadTests(TestCase):
         third = self.chapter_comment("third", upvotes=7, downvotes=2)
 
         results = self.get_chapter_comments().data
-        self.assertEqual([c["id"] for c in results], [str(second.id), str(third.id), str(first.id)])
+        self.assertEqual(
+            [c["id"] for c in results], [str(second.id), str(third.id), str(first.id)]
+        )
 
     def test_replies_are_nested_under_their_root(self):
         root = self.chapter_comment("Root")
@@ -146,11 +168,17 @@ class CommentThreadTests(TestCase):
 
     def test_reply_to_chapter_comment_is_created_with_chapter_labels(self):
         root = self.chapter_comment("Root")
-        url = reverse("add_chapter_comment", kwargs={
-            "novel_slug": "comments", "source_slug": "site", "chapter_number": 1,
-        })
+        url = reverse(
+            "add_chapter_comment",
+            kwargs={
+                "novel_slug": "comments",
+                "source_slug": "site",
+                "chapter_number": 1,
+            },
+        )
         response = self.client.post(
-            url, {"parent_id": str(root.id), "message": "A reply", "author_name": "Replier"},
+            url,
+            {"parent_id": str(root.id), "message": "A reply", "author_name": "Replier"},
             format="json",
         )
         self.assertEqual(response.status_code, 201, response.data)
@@ -162,11 +190,17 @@ class CommentThreadTests(TestCase):
     def test_reply_on_chapter_route_to_another_chapter_is_not_found(self):
         other_chapter = self.add_chapter(self.source, 2)
         root = self.chapter_comment("On chapter two", chapter=other_chapter)
-        url = reverse("add_chapter_comment", kwargs={
-            "novel_slug": "comments", "source_slug": "site", "chapter_number": 1,
-        })
+        url = reverse(
+            "add_chapter_comment",
+            kwargs={
+                "novel_slug": "comments",
+                "source_slug": "site",
+                "chapter_number": 1,
+            },
+        )
         response = self.client.post(
-            url, {"parent_id": str(root.id), "message": "Reply", "author_name": "Replier"},
+            url,
+            {"parent_id": str(root.id), "message": "Reply", "author_name": "Replier"},
             format="json",
         )
         self.assertEqual(response.status_code, 404)
@@ -176,7 +210,9 @@ class CommentThreadTests(TestCase):
         other_source = self.add_source(self.novel, "other")
         other_chapter = self.add_chapter(other_source, 1)
 
-        root = self.chapter_comment("Spoiler root", contains_spoiler=True, upvotes=9, downvotes=1)
+        root = self.chapter_comment(
+            "Spoiler root", contains_spoiler=True, upvotes=9, downvotes=1
+        )
         self.chapter_comment("Reply", parent=root, upvotes=20)
         self.chapter_comment("Other source", chapter=other_chapter, upvotes=3)
 
@@ -221,8 +257,12 @@ class CommentWriteTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.novel = make_novel("Writes", "writes")
-        self.owner = get_user_model().objects.create_user(username="owner", email="owner@example.com", password="x")
-        self.other = get_user_model().objects.create_user(username="other", email="other@example.com", password="x")
+        self.owner = get_user_model().objects.create_user(
+            username="owner", email="owner@example.com", password="x"
+        )
+        self.other = get_user_model().objects.create_user(
+            username="other", email="other@example.com", password="x"
+        )
         self.add_url = reverse("add_novel_comment", kwargs={"novel_slug": "writes"})
 
     def make_comment(self, message="Hello", novel=None, **kwargs):
@@ -232,7 +272,9 @@ class CommentWriteTests(TestCase):
 
     def test_add_comment_creates_a_novel_comment(self):
         response = self.client.post(
-            self.add_url, {"message": "  Hello  ", "author_name": "Guest"}, format="json"
+            self.add_url,
+            {"message": "  Hello  ", "author_name": "Guest"},
+            format="json",
         )
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["message"], "Hello")
@@ -305,20 +347,27 @@ class CommentWriteTests(TestCase):
 
     def test_vote_rejects_an_unknown_vote_type(self):
         comment = self.make_comment()
-        response = self.client.post(self.vote_url(comment), {"vote_type": "sideways"}, format="json")
+        response = self.client.post(
+            self.vote_url(comment), {"vote_type": "sideways"}, format="json"
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_switching_a_vote_moves_the_counts(self):
         comment = self.make_comment()
 
-        up = self.client.post(self.vote_url(comment), {"vote_type": "up"}, format="json")
+        up = self.client.post(
+            self.vote_url(comment), {"vote_type": "up"}, format="json"
+        )
         self.assertEqual(
             (up.data["upvotes"], up.data["downvotes"], up.data["vote_score"]), (1, 0, 1)
         )
 
-        down = self.client.post(self.vote_url(comment), {"vote_type": "down"}, format="json")
+        down = self.client.post(
+            self.vote_url(comment), {"vote_type": "down"}, format="json"
+        )
         self.assertEqual(
-            (down.data["upvotes"], down.data["downvotes"], down.data["vote_score"]), (0, 1, -1)
+            (down.data["upvotes"], down.data["downvotes"], down.data["vote_score"]),
+            (0, 1, -1),
         )
 
     def edit_url(self, comment):
@@ -331,19 +380,25 @@ class CommentWriteTests(TestCase):
 
     def test_edit_requires_login(self):
         comment = self.owned_comment()
-        response = self.client.put(self.edit_url(comment), {"message": "Changed"}, format="json")
+        response = self.client.put(
+            self.edit_url(comment), {"message": "Changed"}, format="json"
+        )
         self.assertEqual(response.status_code, 401)
 
     def test_edit_is_forbidden_to_other_users(self):
         comment = self.owned_comment()
         self.client.force_login(self.other)
-        response = self.client.put(self.edit_url(comment), {"message": "Changed"}, format="json")
+        response = self.client.put(
+            self.edit_url(comment), {"message": "Changed"}, format="json"
+        )
         self.assertEqual(response.status_code, 403)
 
     def test_edit_rejects_a_blank_message(self):
         comment = self.owned_comment()
         self.client.force_login(self.owner)
-        response = self.client.put(self.edit_url(comment), {"message": "   "}, format="json")
+        response = self.client.put(
+            self.edit_url(comment), {"message": "   "}, format="json"
+        )
         self.assertEqual(response.status_code, 400)
         comment.refresh_from_db()
         self.assertEqual(comment.message, "Original")
@@ -353,7 +408,8 @@ class CommentWriteTests(TestCase):
         comment = self.owned_comment()
         self.client.force_login(self.owner)
         response = self.client.put(
-            self.edit_url(comment), {"message": "  Changed  ", "contains_spoiler": True},
+            self.edit_url(comment),
+            {"message": "  Changed  ", "contains_spoiler": True},
             format="json",
         )
         self.assertEqual(response.status_code, 200, response.data)
@@ -365,9 +421,13 @@ class CommentWriteTests(TestCase):
 
     def test_edit_response_leaves_out_the_replies(self):
         comment = self.owned_comment()
-        Comment.objects.create(novel=self.novel, parent=comment, author_name="reader", message="Reply")
+        Comment.objects.create(
+            novel=self.novel, parent=comment, author_name="reader", message="Reply"
+        )
         self.client.force_login(self.owner)
-        response = self.client.put(self.edit_url(comment), {"message": "Changed"}, format="json")
+        response = self.client.put(
+            self.edit_url(comment), {"message": "Changed"}, format="json"
+        )
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["replies"], [])
 
@@ -380,11 +440,16 @@ class ProfileCommentsTests(TestCase):
         self.source.source_slug = "site"
         self.source.save(update_fields=["source_slug"])
         self.chapter = Chapter.objects.create(
-            novel_from_source=self.source, chapter_id=1, url="http://profiled/1",
-            title="Chapter 1", has_content=True,
+            novel_from_source=self.source,
+            chapter_id=1,
+            url="http://profiled/1",
+            title="Chapter 1",
+            has_content=True,
         )
         self.owner = get_user_model().objects.create_user(
-            username="commenter", email="commenter@example.com", password="x",
+            username="commenter",
+            email="commenter@example.com",
+            password="x",
             privacy_settings={"comments": "public"},
         )
 
@@ -400,10 +465,15 @@ class ProfileCommentsTests(TestCase):
         parent = root
         for level in range(1, depth + 1):
             parent = Comment.objects.create(
-                user=self.owner, author_name="commenter",
-                message=f"{label} level {level}", parent=parent, **target,
+                user=self.owner,
+                author_name="commenter",
+                message=f"{label} level {level}",
+                parent=parent,
+                **target,
             )
-            CommentVote.objects.create(comment=parent, ip_address="127.0.0.1", vote_type="down")
+            CommentVote.objects.create(
+                comment=parent, ip_address="127.0.0.1", vote_type="down"
+            )
             replies.append(parent)
         return root, replies
 
@@ -427,7 +497,9 @@ class ProfileCommentsTests(TestCase):
         self.assertEqual(reply["id"], str(novel_replies[0].id))
         self.assertEqual(reply["user_vote"], "down")
         self.assertEqual(reply["replies"][0]["id"], str(novel_replies[1].id))
-        self.assertEqual(reply["replies"][0]["replies"][0]["id"], str(novel_replies[2].id))
+        self.assertEqual(
+            reply["replies"][0]["replies"][0]["id"], str(novel_replies[2].id)
+        )
 
         chapter_item = by_id[str(chapter_root.id)]
         self.assertEqual(chapter_item["target_type"], "chapter")
@@ -443,12 +515,16 @@ class ProfileCommentsTests(TestCase):
             username="viewer", email="viewer@example.com", password="x"
         )
         ReadingHistory.objects.create(
-            user=viewer, novel=self.novel, source=make_source(self.novel, title="Viewer's Title")
+            user=viewer,
+            novel=self.novel,
+            source=make_source(self.novel, title="Viewer's Title"),
         )
         self.client.force_login(viewer)
         response = self.get_profile_comments()
         self.assertEqual(response.status_code, 200, response.data)
-        auth_item = {item["id"]: item for item in response.data["results"]}[str(novel_root.id)]
+        auth_item = {item["id"]: item for item in response.data["results"]}[
+            str(novel_root.id)
+        ]
         self.assertEqual(auth_item["user_vote"], "up")
         self.assertEqual(auth_item["target_title"], "Viewer's Title")
         self.assertEqual(auth_item["replies"][0]["target_title"], "Viewer's Title")
@@ -476,7 +552,9 @@ class ProfileCommentsTests(TestCase):
             username="viewer", email="viewer@example.com", password="x"
         )
         ReadingHistory.objects.create(
-            user=viewer, novel=self.novel, source=make_source(self.novel, title="Viewer's Title")
+            user=viewer,
+            novel=self.novel,
+            source=make_source(self.novel, title="Viewer's Title"),
         )
         self.client.force_login(viewer)
         auth_small_count, auth_with_five = count_queries()
@@ -502,7 +580,9 @@ class ProfileCommentsTests(TestCase):
     def test_profile_comments_pagination_envelope(self):
         comments = [
             Comment.objects.create(
-                user=self.owner, author_name="commenter", novel=self.novel,
+                user=self.owner,
+                author_name="commenter",
+                novel=self.novel,
                 message=f"Comment {index:02d}",
             )
             for index in range(25)

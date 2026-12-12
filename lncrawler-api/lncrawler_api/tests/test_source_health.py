@@ -94,8 +94,12 @@ class FailureCounterTests(HealthTestCase):
         for _ in range(12):
             source = self._finish()
         a_week = timedelta(days=7).total_seconds()
-        self.assertLessEqual((source.paused_until - timezone.now()).total_seconds(), a_week)
-        self.assertGreater((source.paused_until - timezone.now()).total_seconds(), a_week - 60)
+        self.assertLessEqual(
+            (source.paused_until - timezone.now()).total_seconds(), a_week
+        )
+        self.assertGreater(
+            (source.paused_until - timezone.now()).total_seconds(), a_week - 60
+        )
 
     def test_the_streak_keeps_its_first_failing_since(self):
         first = self._finish()
@@ -151,7 +155,9 @@ class FailureKindsTests(HealthTestCase):
         )
 
     def test_an_http_message_is_kind_http(self):
-        source = self._finish(message="Download process error: HTTP Error 404: Not Found")
+        source = self._finish(
+            message="Download process error: HTTP Error 404: Not Found"
+        )
         self.assertEqual(source.last_failure_kind, "http")
 
     def test_an_empty_crawl_is_kind_zero_chapters(self):
@@ -207,7 +213,9 @@ class FailureKindsTests(HealthTestCase):
         self.assertEqual(self._reload().consecutive_failures, 0)
 
     def test_an_unsupported_url_is_not_a_site_failure(self):
-        self.assertIsNone(self._finish(message="No crawler available for host: x.example"))
+        self.assertIsNone(
+            self._finish(message="No crawler available for host: x.example")
+        )
         self.assertEqual(self._reload().consecutive_failures, 0)
 
 
@@ -408,7 +416,11 @@ class HarvestPauseTests(TestCase):
 
         self.assertEqual(harvest_service.enqueue_ready(self.config), 1)
         self.assertEqual(
-            list(Job.objects.filter(query__startswith="harvest:").values_list("query", flat=True)),
+            list(
+                Job.objects.filter(query__startswith="harvest:").values_list(
+                    "query", flat=True
+                )
+            ),
             ["harvest:fine.example"],
         )
 
@@ -438,7 +450,9 @@ class HarvestPauseTests(TestCase):
             source_name="paused.example",
             paused_until=timezone.now() + timedelta(hours=1),
         )
-        result = DownloaderService.start_direct_download("https://paused.example/novel/1")
+        result = DownloaderService.start_direct_download(
+            "https://paused.example/novel/1"
+        )
         self.assertEqual(result["status"], "success")
         job = Job.objects.get(pk=result["job_id"])
         self.assertEqual(job.status, Job.STATUS_CREATED)

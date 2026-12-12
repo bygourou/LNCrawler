@@ -29,7 +29,9 @@ class TrashMixin:
             or abs_src == trash
             or abs_src.startswith(trash + os.sep)
         ):
-            logger.error("prune_library: refusing to trash %r: outside the library", rel)
+            logger.error(
+                "prune_library: refusing to trash %r: outside the library", rel
+            )
             return None
         if not os.path.isdir(abs_src):
             return None
@@ -52,5 +54,7 @@ class TrashMixin:
     def _audit(self, entry):
         os.makedirs(self.trash_root, exist_ok=True)
         entry = {"ts": datetime.now().isoformat(), **entry}
-        with open(os.path.join(self.trash_root, "audit.jsonl"), "a", encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.trash_root, "audit.jsonl"), "a", encoding="utf-8"
+        ) as fh:
             fh.write(json.dumps(entry, default=str) + "\n")

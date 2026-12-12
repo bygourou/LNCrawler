@@ -54,7 +54,7 @@ class BakaCrawler(Crawler):
         for script in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(script.string or "")
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
             if isinstance(data, dict) and data.get("@type") == "Book":
                 return data
@@ -135,7 +135,7 @@ class BakaCrawler(Crawler):
             self.novel_author = author["name"].strip()
         else:
             link = soup.select_one('p.author a[rel="author"]') or soup.select_one(
-                'p.author a'
+                "p.author a"
             )
             if isinstance(link, Tag):
                 self.novel_author = link.get_text(" ", strip=True)
@@ -203,9 +203,11 @@ class BakaCrawler(Crawler):
             )
         original = section.select_one('li[title="Мова оригіналу"]')
         if isinstance(original, Tag):
-            self.original_language = original.get_text(" ", strip=True).replace(
-                "Мова оригіналу:", ""
-            ).strip()
+            self.original_language = (
+                original.get_text(" ", strip=True)
+                .replace("Мова оригіналу:", "")
+                .strip()
+            )
 
     def _read_chapter_list(self, soup, slug: str) -> None:
         sections = []
@@ -286,8 +288,10 @@ class BakaCrawler(Crawler):
                 continue
             seen.add(href)
             spans = link.find_all("span")
-            title = spans[-1].get_text(" ", strip=True) if spans else link.get_text(
-                " ", strip=True
+            title = (
+                spans[-1].get_text(" ", strip=True)
+                if spans
+                else link.get_text(" ", strip=True)
             )
             rows.append((self.absolute_url(href), title or "Chapter"))
         return rows

@@ -13,6 +13,7 @@ body, as the downloader would save both (title line dropped, whitespace
 collapsed). Every sampled chapter must come out identical, or the migration
 must return None for it (that chapter is then refetched).
 """
+
 import argparse
 import difflib
 import json
@@ -65,13 +66,19 @@ print(json.dumps({"version": getattr(cls, "version", 1), "bodies": bodies}))
 
 def old_tree(ref: str, target: str) -> str:
     """Extract the crawler at ``ref`` once; reused while the ref resolves the same."""
-    sha = subprocess.check_output(["git", "-C", ROOT, "rev-parse", ref], text=True).strip()
-    top = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--show-toplevel"], text=True).strip()
+    sha = subprocess.check_output(
+        ["git", "-C", ROOT, "rev-parse", ref], text=True
+    ).strip()
+    top = subprocess.check_output(
+        ["git", "-C", ROOT, "rev-parse", "--show-toplevel"], text=True
+    ).strip()
     prefix = os.path.relpath(ROOT, top)
     dest = os.path.join(target, sha[:12])
     if not os.path.isdir(dest):
         os.makedirs(dest + ".tmp", exist_ok=True)
-        archive = subprocess.Popen(["git", "-C", top, "archive", sha, prefix], stdout=subprocess.PIPE)
+        archive = subprocess.Popen(
+            ["git", "-C", top, "archive", sha, prefix], stdout=subprocess.PIPE
+        )
         subprocess.check_call(["tar", "-x", "-C", dest + ".tmp"], stdin=archive.stdout)
         archive.wait()
         os.rename(dest + ".tmp", dest)
@@ -87,7 +94,9 @@ def normalise(body: str, title: str) -> str:
 
 
 def blocks(body: str):
-    return re.sub(r"(</(?:p|h[1-6]|div|blockquote|li|table)>|<br/?>|<hr/?>)", r"\1\n", body).splitlines()
+    return re.sub(
+        r"(</(?:p|h[1-6]|div|blockquote|li|table)>|<br/?>|<hr/?>)", r"\1\n", body
+    ).splitlines()
 
 
 def check_novel(cls, source, url, tree, n_chapters):
@@ -95,15 +104,31 @@ def check_novel(cls, source, url, tree, n_chapters):
     crawler.initialize()
     crawler.novel_url = url
     crawler.read_novel_info()
-    crawler.chapters = [ch if isinstance(ch, Chapter) else Chapter(**ch) for ch in crawler.chapters]
+    crawler.chapters = [
+        ch if isinstance(ch, Chapter) else Chapter(**ch) for ch in crawler.chapters
+    ]
     if not crawler.chapters:
         return {"url": url, "error": "no chapters"}
-    picks = random.sample(list(crawler.chapters), min(n_chapters, len(crawler.chapters)))
+    picks = random.sample(
+        list(crawler.chapters), min(n_chapters, len(crawler.chapters))
+    )
     urls = [ch["url"] for ch in picks]
 
     proc = subprocess.run(
-        [sys.executable, "-I", "-c", OLD_RUNNER, tree, source, cls.__name__, url, json.dumps(urls)],
-        capture_output=True, text=True, timeout=900,
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            OLD_RUNNER,
+            tree,
+            source,
+            cls.__name__,
+            url,
+            json.dumps(urls),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=900,
     )
     lines = [line for line in proc.stdout.splitlines() if line.startswith("{")]
     if not lines:
@@ -121,7 +146,9 @@ def check_novel(cls, source, url, tree, n_chapters):
             continue
         new_body = crawler.download_chapter_body(chapter) or ""
         try:
-            migrated = crawler.migrate_body(stored["body"], chapter.to_dict(), old["version"])
+            migrated = crawler.migrate_body(
+                stored["body"], chapter.to_dict(), old["version"]
+            )
         except Exception as e:
             entry["status"] = "migration-error"
             entry["detail"] = f"{type(e).__name__}: {e}"
@@ -129,20 +156,32 @@ def check_novel(cls, source, url, tree, n_chapters):
             continue
         if migrated is None:
             entry["status"] = "refetch"
-        elif normalise(migrated, chapter["title"]) == normalise(new_body, chapter["title"]):
+        elif normalise(migrated, chapter["title"]) == normalise(
+            new_body, chapter["title"]
+        ):
             entry["status"] = "same"
         else:
             entry["status"] = "differs"
             diff = difflib.unified_diff(
                 blocks(normalise(migrated, chapter["title"])),
                 blocks(normalise(new_body, chapter["title"])),
-                "migrated", "current", n=0, lineterm="",
+                "migrated",
+                "current",
+                n=0,
+                lineterm="",
             )
             entry["detail"] = "\n".join(list(diff)[:40])
-        if normalise(stored["body"], chapter["title"]) == normalise(new_body, chapter["title"]):
+        if normalise(stored["body"], chapter["title"]) == normalise(
+            new_body, chapter["title"]
+        ):
             entry["unchanged"] = True
         results.append(entry)
-    return {"url": url, "old_version": old["version"], "version": cls.version, "chapters": results}
+    return {
+        "url": url,
+        "old_version": old["version"],
+        "version": cls.version,
+        "chapters": results,
+    }
 
 
 def main():
@@ -152,7 +191,9 @@ def main():
     ap.add_argument("--class", dest="cls")
     ap.add_argument("--chapters", type=int, default=5)
     ap.add_argument("--old-ref", default="HEAD")
-    ap.add_argument("--old-tree", default=os.path.join(tempfile.gettempdir(), "lncrawl-old-trees"))
+    ap.add_argument(
+        "--old-tree", default=os.path.join(tempfile.gettempdir(), "lncrawl-old-trees")
+    )
     ap.add_argument("--seed", type=int, default=1)
     args = ap.parse_args()
     random.seed(args.seed)
@@ -187,7 +228,9 @@ def main():
                 failed = True
                 print(f"{cls.__name__} {url}: ERROR {report['error']}")
                 continue
-            print(f"{cls.__name__} {url}: v{report['old_version']} -> v{report['version']}")
+            print(
+                f"{cls.__name__} {url}: v{report['old_version']} -> v{report['version']}"
+            )
             if report["old_version"] >= report["version"]:
                 # Nothing to migrate: --old-ref already has this version.
                 failed = True
@@ -201,7 +244,10 @@ def main():
                 if entry.get("detail"):
                     print("    " + entry["detail"].replace("\n", "\n    "))
                 failed |= entry["status"] in ("differs", "migration-error", "old-error")
-            print("  " + ", ".join(f"{n} {status}" for status, n in sorted(counts.items())))
+            print(
+                "  "
+                + ", ".join(f"{n} {status}" for status, n in sorted(counts.items()))
+            )
     if not checked:
         print("No novel checked")
         failed = True

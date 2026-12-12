@@ -33,9 +33,11 @@ class Command(BaseCommand):
             ),
             updated_at__lt=cutoff,
         )
-        protected = HarvestCandidate.objects.filter(
-            status=HarvestCandidate.STATUS_QUEUED
-        ).exclude(job_id__isnull=True).values_list("job_id", flat=True)
+        protected = (
+            HarvestCandidate.objects.filter(status=HarvestCandidate.STATUS_QUEUED)
+            .exclude(job_id__isnull=True)
+            .values_list("job_id", flat=True)
+        )
         stale = stale.exclude(id__in=list(protected))
 
         if options["dry_run"]:

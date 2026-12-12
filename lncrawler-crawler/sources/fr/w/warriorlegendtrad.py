@@ -138,7 +138,9 @@ class WarriorlegendtradCrawler(Crawler):
                 continue
 
             vol_id = None
-            for cat_name in (c.get("name", "") for c in post.get("categories", {}).values()):
+            for cat_name in (
+                c.get("name", "") for c in post.get("categories", {}).values()
+            ):
                 m = TOME_RE.search(self._clean(cat_name))
                 if m:
                     vol_id = int(m.group(1))
@@ -161,7 +163,9 @@ class WarriorlegendtradCrawler(Crawler):
         if skipped:
             logger.info("Skipped %d password-protected chapters", skipped)
         if untagged:
-            logger.warning("%d chapters have no 'Tome N' category; filed under Tome 1", untagged)
+            logger.warning(
+                "%d chapters have no 'Tome N' category; filed under Tome 1", untagged
+            )
         self.volumes = [volumes[k] for k in sorted(volumes)]
 
     def download_chapter_body(self, chapter) -> str:
@@ -170,6 +174,8 @@ class WarriorlegendtradCrawler(Crawler):
             raise LNException(f"No post id in chapter url: {chapter.url}")
         post = self.get_json(f"{API}posts/{m.group(1)}?fields=content")
         soup = self.make_soup(post.get("content") or "")
-        for tag in soup.select("script, style, iframe, form, .sharedaddy, .jp-relatedposts"):
+        for tag in soup.select(
+            "script, style, iframe, form, .sharedaddy, .jp-relatedposts"
+        ):
             tag.decompose()
         return self.cleaner.extract_contents(soup.body or soup)

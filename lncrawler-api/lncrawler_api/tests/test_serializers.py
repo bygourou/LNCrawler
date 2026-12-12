@@ -29,53 +29,142 @@ class SerializerProfileTests(TestCase):
 
     NOVEL_FIELDS = {
         "card": [
-            "id", "slug", "avg_rating", "rating_count", "total_views",
-            "weekly_views", "suggested_source", "languages", "is_adult",
-            "is_bookmarked", "comment_count", "reading_history", "reading_source",
-            "is_dmca", "created_at",
+            "id",
+            "slug",
+            "avg_rating",
+            "rating_count",
+            "total_views",
+            "weekly_views",
+            "suggested_source",
+            "languages",
+            "is_adult",
+            "is_bookmarked",
+            "comment_count",
+            "reading_history",
+            "reading_source",
+            "is_dmca",
+            "created_at",
         ],
         "detail": [
-            "id", "slug", "sources",
-            "avg_rating", "rating_count", "user_rating", "total_views",
-            "weekly_views", "suggested_source", "is_adult", "is_bookmarked",
-            "comment_count", "reading_history", "reading_source", "similar_novels",
-            "reading_lists", "is_dmca",
+            "id",
+            "slug",
+            "sources",
+            "avg_rating",
+            "rating_count",
+            "user_rating",
+            "total_views",
+            "weekly_views",
+            "suggested_source",
+            "is_adult",
+            "is_bookmarked",
+            "comment_count",
+            "reading_history",
+            "reading_source",
+            "similar_novels",
+            "reading_lists",
+            "is_dmca",
         ],
         "library": [
-            "id", "slug", "is_adult", "is_dmca", "is_bookmarked",
-            "bookmark_id", "note", "folder", "folder_name", "user_rating",
-            "suggested_source", "reading_source", "reading_history",
+            "id",
+            "slug",
+            "is_adult",
+            "is_dmca",
+            "is_bookmarked",
+            "bookmark_id",
+            "note",
+            "folder",
+            "folder_name",
+            "user_rating",
+            "suggested_source",
+            "reading_source",
+            "reading_history",
         ],
     }
 
     SOURCE_FIELDS = {
         "card": [
-            "id", "title", "source_slug", "novel_slug", "novel_id", "cover_min_url",
-            "authors", "tags", "chapters_count", "available_chapters_count",
-            "last_chapter_update", "latest_available_chapter", "is_adult", "edition",
+            "id",
+            "title",
+            "source_slug",
+            "novel_slug",
+            "novel_id",
+            "cover_min_url",
+            "authors",
+            "tags",
+            "chapters_count",
+            "available_chapters_count",
+            "last_chapter_update",
+            "latest_available_chapter",
+            "is_adult",
+            "edition",
         ],
         "detail": [
-            "id", "title", "source_url", "source_name", "source_slug", "edition", "authors",
-            "tags", "genres", "work_type", "translation_type", "language", "synopsis",
+            "id",
+            "title",
+            "source_url",
+            "source_name",
+            "source_slug",
+            "edition",
+            "authors",
+            "tags",
+            "genres",
+            "work_type",
+            "translation_type",
+            "language",
+            "synopsis",
             "has_crawler",
-            "chapters_count", "available_chapters_count", "volumes",
+            "chapters_count",
+            "available_chapters_count",
+            "volumes",
             "last_chapter_update",
-            "upvotes", "downvotes", "vote_score", "user_vote", "novel_id",
-            "novel_slug", "novel_title", "cover_url", "latest_available_chapter",
-            "first_available_chapter", "reading_history", "overview_url",
-            "novelupdates_url", "status", "editors", "translators",
-            "alternative_titles", "original_publisher", "english_publisher",
-            "is_adult", "adult_tags",
+            "upvotes",
+            "downvotes",
+            "vote_score",
+            "user_vote",
+            "novel_id",
+            "novel_slug",
+            "novel_title",
+            "cover_url",
+            "latest_available_chapter",
+            "first_available_chapter",
+            "reading_history",
+            "overview_url",
+            "novelupdates_url",
+            "status",
+            "editors",
+            "translators",
+            "alternative_titles",
+            "original_publisher",
+            "english_publisher",
+            "is_adult",
+            "adult_tags",
         ],
         "summary": [
-            "id", "title", "source_slug", "novel_slug", "source_name", "edition", "cover_min_url",
-            "language", "chapters_count", "available_chapters_count",
+            "id",
+            "title",
+            "source_slug",
+            "novel_slug",
+            "source_name",
+            "edition",
+            "cover_min_url",
+            "language",
+            "chapters_count",
+            "available_chapters_count",
             "latest_available_chapter",
-            "last_chapter_update", "vote_score", "user_vote", "is_disabled",
+            "last_chapter_update",
+            "vote_score",
+            "user_vote",
+            "is_disabled",
         ],
         "library": [
-            "title", "source_slug", "novel_slug", "novel_id", "cover_min_url",
-            "available_chapters_count", "latest_available_chapter", "is_adult",
+            "title",
+            "source_slug",
+            "novel_slug",
+            "novel_id",
+            "cover_min_url",
+            "available_chapters_count",
+            "latest_available_chapter",
+            "is_adult",
         ],
     }
 
@@ -112,88 +201,202 @@ class SerializerProfileTests(TestCase):
         )
 
         base_comment = [
-            "id", "author_name", "message", "contains_spoiler", "created_at",
-            "upvotes", "downvotes", "vote_score", "user", "replies",
+            "id",
+            "author_name",
+            "message",
+            "contains_spoiler",
+            "created_at",
+            "upvotes",
+            "downvotes",
+            "vote_score",
+            "user",
+            "replies",
             "user_vote",
         ]
         cases = {
             ChapterSerializer: {
                 "card": [
-                    "id", "chapter_id", "number", "title", "display_title", "url", "volume",
-                    "volume_title", "has_content",
+                    "id",
+                    "chapter_id",
+                    "number",
+                    "title",
+                    "display_title",
+                    "url",
+                    "volume",
+                    "volume_title",
+                    "has_content",
                 ],
                 "content": [
-                    "id", "chapter_id", "number", "title", "display_title", "url", "novel_title",
-                    "novel_id", "novel_slug", "source_id", "source_name", "source_slug", "language",
-                    "body", "prev_chapter", "next_chapter", "next_chapter_number",
-                    "prev_chapter_id", "next_chapter_id", "images_path",
+                    "id",
+                    "chapter_id",
+                    "number",
+                    "title",
+                    "display_title",
+                    "url",
+                    "novel_title",
+                    "novel_id",
+                    "novel_slug",
+                    "source_id",
+                    "source_name",
+                    "source_slug",
+                    "language",
+                    "body",
+                    "prev_chapter",
+                    "next_chapter",
+                    "next_chapter_number",
+                    "prev_chapter_id",
+                    "next_chapter_id",
+                    "images_path",
                     "source_overview_image_url",
-                    "comment_count", "top_comment",
+                    "comment_count",
+                    "top_comment",
                 ],
                 "unavailable": [
-                    "chapter_id", "number", "title", "display_title", "novel_title",
-                    "prev_chapter", "next_chapter",
+                    "chapter_id",
+                    "number",
+                    "title",
+                    "display_title",
+                    "novel_title",
+                    "prev_chapter",
+                    "next_chapter",
                 ],
             },
             ReadingHistorySerializer: {
                 "card": ["id", "current_chapter", "position", "last_read_at"],
                 "library": [
-                    "source_slug", "source_name", "current_chapter", "position",
-                    "unread_chapters", "source_latest_chapter", "resume",
+                    "source_slug",
+                    "source_name",
+                    "current_chapter",
+                    "position",
+                    "unread_chapters",
+                    "source_latest_chapter",
+                    "resume",
                 ],
                 "detail": [
-                    "id", "novel_slug", "source_slug", "source_name", "current_chapter",
-                    "position", "last_read_at", "resume", "unread_chapters",
+                    "id",
+                    "novel_slug",
+                    "source_slug",
+                    "source_name",
+                    "current_chapter",
+                    "position",
+                    "last_read_at",
+                    "resume",
+                    "unread_chapters",
                     "source_latest_chapter",
                 ],
             },
             ReadingListSerializer: {
                 "card": [
-                    "id", "title", "description", "is_public", "user", "user_role",
-                    "collaborators", "items_count", "created_at", "updated_at",
-                    "first_item", "items_ids",
+                    "id",
+                    "title",
+                    "description",
+                    "is_public",
+                    "user",
+                    "user_role",
+                    "collaborators",
+                    "items_count",
+                    "created_at",
+                    "updated_at",
+                    "first_item",
+                    "items_ids",
                 ],
                 "detail": [
-                    "id", "title", "description", "is_public", "user", "user_role",
-                    "collaborators", "items", "created_at", "updated_at",
+                    "id",
+                    "title",
+                    "description",
+                    "is_public",
+                    "user",
+                    "user_role",
+                    "collaborators",
+                    "items",
+                    "created_at",
+                    "updated_at",
                 ],
             },
             CommentSerializer: {
                 "novel": base_comment + ["type", "edited"],
-                "chapter": base_comment + [
-                    "type", "chapter_display_title", "chapter_id", "source_name",
-                    "source_slug", "edited",
+                "chapter": base_comment
+                + [
+                    "type",
+                    "chapter_display_title",
+                    "chapter_id",
+                    "source_name",
+                    "source_slug",
+                    "edited",
                 ],
-                "profile": base_comment + [
-                    "target_type", "target_title", "target_slug",
-                    "target_novel_slug", "target_source_slug",
+                "profile": base_comment
+                + [
+                    "target_type",
+                    "target_title",
+                    "target_slug",
+                    "target_novel_slug",
+                    "target_source_slug",
                     "target_chapter_number",
                 ],
             },
             ReviewSerializer: {
                 "card": [
-                    "id", "novel_title", "novel_slug", "user", "title", "content",
-                    "rating", "created_at",
+                    "id",
+                    "novel_title",
+                    "novel_slug",
+                    "user",
+                    "title",
+                    "content",
+                    "rating",
+                    "created_at",
                 ],
                 "detail": [
-                    "id", "novel_title", "novel_slug", "user", "title", "content",
-                    "rating", "created_at", "updated_at", "reaction_count",
-                    "reactions", "current_user_reaction",
+                    "id",
+                    "novel_title",
+                    "novel_slug",
+                    "user",
+                    "title",
+                    "content",
+                    "rating",
+                    "created_at",
+                    "updated_at",
+                    "reaction_count",
+                    "reactions",
+                    "current_user_reaction",
                 ],
             },
             UserSerializer: {
                 "me": [
-                    "id", "username", "email", "profile_pic", "banner", "bio",
-                    "social_links", "privacy_settings", "date_joined", "last_login",
-                    "chapters_read_count", "chapters_not_read_yet_count",
-                    "preferred_ui_language", "preferred_languages",
-                    "language_filter_enabled", "discoverable", "show_r18", "pinned_novels",
+                    "id",
+                    "username",
+                    "email",
+                    "profile_pic",
+                    "banner",
+                    "bio",
+                    "social_links",
+                    "privacy_settings",
+                    "date_joined",
+                    "last_login",
+                    "chapters_read_count",
+                    "chapters_not_read_yet_count",
+                    "preferred_ui_language",
+                    "preferred_languages",
+                    "language_filter_enabled",
+                    "discoverable",
+                    "show_r18",
+                    "pinned_novels",
                 ],
                 "compact": ["id", "username", "profile_pic"],
                 "public": [
-                    "id", "username", "profile_pic", "banner", "bio", "date_joined",
-                    "social_links", "friendship_status", "friend_count", "visibility",
-                    "pinned_novels", "stats", "currently_reading", "top_genres",
+                    "id",
+                    "username",
+                    "profile_pic",
+                    "banner",
+                    "bio",
+                    "date_joined",
+                    "social_links",
+                    "friendship_status",
+                    "friend_count",
+                    "visibility",
+                    "pinned_novels",
+                    "stats",
+                    "currently_reading",
+                    "top_genres",
                     "recent_reads",
                 ],
             },
@@ -263,10 +466,14 @@ class SerializerProfileTests(TestCase):
             return source
 
         def next_number(chapter):
-            return ChapterSerializer(chapter, profile="content").data["next_chapter_number"]
+            return ChapterSerializer(chapter, profile="content").data[
+                "next_chapter_number"
+            ]
 
         # A v3 next chapter: its number (2.5), not its position (2).
-        v3 = add_chapters(1, [(1, None, True), (2, Decimal("2.50"), True), (3, None, False)])
+        v3 = add_chapters(
+            1, [(1, None, True), (2, Decimal("2.50"), True), (3, None, False)]
+        )
         self.assertEqual(next_number(v3.chapters.get(chapter_id=1)), 2.5)
         # A v2 next chapter: no stored number, so the position it sits at.
         v2 = add_chapters(2, [(1, None, True), (5, None, True)])
@@ -300,8 +507,12 @@ class SerializerProfileTests(TestCase):
             has_content=False,
         )
 
-        self.assertEqual(ChapterSerializer(numbered, profile="unavailable").data["number"], 3.5)
-        self.assertEqual(ChapterSerializer(positional, profile="unavailable").data["number"], 7)
+        self.assertEqual(
+            ChapterSerializer(numbered, profile="unavailable").data["number"], 3.5
+        )
+        self.assertEqual(
+            ChapterSerializer(positional, profile="unavailable").data["number"], 7
+        )
 
     def test_library_user_rating_reads_bookmark_without_query(self):
         """The library profile's ``user_rating`` is the pre-annotated owner
@@ -318,7 +529,8 @@ class SerializerProfileTests(TestCase):
         novel.library_bookmark = SimpleNamespace(owner_rating=5)
 
         shown = NovelSerializer(
-            novel, profile="library",
+            novel,
+            profile="library",
             context={"request": None, "show_ratings": True},
         )
         with CaptureQueriesContext(connection) as captured:
@@ -326,7 +538,8 @@ class SerializerProfileTests(TestCase):
         self.assertEqual(len(captured), 0)
 
         hidden = NovelSerializer(
-            novel, profile="library",
+            novel,
+            profile="library",
             context={"request": None, "show_ratings": False},
         )
         self.assertIsNone(hidden.get_user_rating(novel))
@@ -348,7 +561,8 @@ class SerializerProfileTests(TestCase):
 
         with CaptureQueriesContext(connection) as captured:
             data = NovelSerializer(
-                novel, profile="library",
+                novel,
+                profile="library",
                 context={"request": SimpleNamespace(user=user)},
             ).data
 
@@ -369,7 +583,9 @@ class SerializerProfileTests(TestCase):
             synopsis="A long synopsis",
         )
         NovelRating.objects.create(novel=novel, ip_address="1.1.1.1", rating=4)
-        WeeklySourceView.objects.create(source=source, day=timezone.localdate(), views=3)
+        WeeklySourceView.objects.create(
+            source=source, day=timezone.localdate(), views=3
+        )
         refresh_naming(novel)
         return novel
 
@@ -409,22 +625,27 @@ class SerializerProfileTests(TestCase):
         novel = self._make_novel(1)
         source = novel.sources.first()
         read = Chapter.objects.create(
-            novel_from_source=source, chapter_id=1,
-            url="http://site/1", title="C1",
+            novel_from_source=source,
+            chapter_id=1,
+            url="http://site/1",
+            title="C1",
         )
         for chapter_id in (2, 3):
             Chapter.objects.create(
-                novel_from_source=source, chapter_id=chapter_id,
-                url=f"http://site/{chapter_id}", title=f"C{chapter_id}",
+                novel_from_source=source,
+                chapter_id=chapter_id,
+                url=f"http://site/{chapter_id}",
+                title=f"C{chapter_id}",
                 has_content=True,
             )
         ReadingHistory.objects.create(
-            user=user, novel=novel, source=source, current_chapter=read,
+            user=user,
+            novel=novel,
+            source=source,
+            current_chapter=read,
         )
 
-        prefetched = novel_queryset(
-            Novel.objects.filter(pk=novel.pk), user
-        ).get()
+        prefetched = novel_queryset(Novel.objects.filter(pk=novel.pk), user).get()
         history = prefetched.user_histories[0]
 
         with CaptureQueriesContext(connection) as captured:
@@ -458,8 +679,10 @@ class SerializerProfileTests(TestCase):
         source = self._make_novel(1).sources.first()
         for chapter_id, has_content in ((1, True), (2, False), (3, True)):
             Chapter.objects.create(
-                novel_from_source=source, chapter_id=chapter_id,
-                url=f"http://site/{chapter_id}", title=f"C{chapter_id}",
+                novel_from_source=source,
+                chapter_id=chapter_id,
+                url=f"http://site/{chapter_id}",
+                title=f"C{chapter_id}",
                 has_content=has_content,
             )
         refresh_chapter_stats([source.pk])
@@ -494,11 +717,14 @@ class SerializerProfileTests(TestCase):
             self._make_novel(index).sources.update(total_views=10)
         make_novel(title="No Source", slug="no-source", novel_path="ns")
         from ..services.novel_rankings import refresh_novel_rankings
+
         refresh_novel_rankings()
 
         from ..utils.query_helpers import novel_queryset
 
-        detail = novel_queryset(Novel.objects.filter(pk=target.pk), profile="detail").get()
+        detail = novel_queryset(
+            Novel.objects.filter(pk=target.pk), profile="detail"
+        ).get()
         data = NovelSerializer(detail, profile="detail", context={"request": None}).data
         titles = [item["suggested_source"]["title"] for item in data["similar_novels"]]
         self.assertEqual(titles[-1], "No Source")
@@ -509,7 +735,10 @@ class SerializerProfileTests(TestCase):
     def test_source_detail_endpoint_serves_full_detail_profile(self):
         self._make_novel(1)
         response = self.client.get(
-            reverse("source_detail", kwargs={"novel_slug": "novel-1", "source_slug": "site-1"})
+            reverse(
+                "source_detail",
+                kwargs={"novel_slug": "novel-1", "source_slug": "site-1"},
+            )
         )
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["synopsis"], "A long synopsis")
@@ -520,7 +749,10 @@ class SerializerProfileTests(TestCase):
         summary sources) so the page no longer needs a second request."""
         self._make_novel(1)
         response = self.client.get(
-            reverse("source_detail", kwargs={"novel_slug": "novel-1", "source_slug": "site-1"})
+            reverse(
+                "source_detail",
+                kwargs={"novel_slug": "novel-1", "source_slug": "site-1"},
+            )
         )
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["novel"]["slug"], "novel-1")
@@ -562,7 +794,7 @@ class SerializerProfileTests(TestCase):
                 source_slug=f"extra-{index}",
                 language="en",
             )
-        queryset = sources_queryset('summary', ip="127.0.0.1").filter(novel=novel)
+        queryset = sources_queryset("summary", ip="127.0.0.1").filter(novel=novel)
 
         # The summary profile's user_vote must come from the prefetch, not a
         # per-source query. With a bare request context a dropped prefetch
@@ -573,7 +805,9 @@ class SerializerProfileTests(TestCase):
         def count(number):
             with CaptureQueriesContext(connection) as captured:
                 NovelSourceSerializer(
-                    queryset[:number], many=True, context={"request": None},
+                    queryset[:number],
+                    many=True,
+                    context={"request": None},
                     profile="summary",
                 ).data
             return len(captured)
@@ -589,32 +823,45 @@ class SerializerProfileTests(TestCase):
         weak = NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(source_name="weak"),
-            title="Weak", source_url="http://weak/1", source_slug="weak",
-            language="en", upvotes=2, downvotes=0,
+            title="Weak",
+            source_url="http://weak/1",
+            source_slug="weak",
+            language="en",
+            upvotes=2,
+            downvotes=0,
         )
         strong = NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(source_name="strong"),
-            title="Strong", source_url="http://strong/1", source_slug="strong",
-            language="en", upvotes=2, downvotes=0,
+            title="Strong",
+            source_url="http://strong/1",
+            source_slug="strong",
+            language="en",
+            upvotes=2,
+            downvotes=0,
         )
         for chapter_id, has_content in ((1, True), (2, False)):
             Chapter.objects.create(
-                novel_from_source=weak, chapter_id=chapter_id,
-                url=f"http://weak/{chapter_id}", title=f"c{chapter_id}",
+                novel_from_source=weak,
+                chapter_id=chapter_id,
+                url=f"http://weak/{chapter_id}",
+                title=f"c{chapter_id}",
                 has_content=has_content,
             )
         for chapter_id in range(1, 4):
             Chapter.objects.create(
-                novel_from_source=strong, chapter_id=chapter_id,
-                url=f"http://strong/{chapter_id}", title=f"c{chapter_id}",
+                novel_from_source=strong,
+                chapter_id=chapter_id,
+                url=f"http://strong/{chapter_id}",
+                title=f"c{chapter_id}",
                 has_content=True,
             )
 
         from ..utils.query_helpers import novel_queryset
 
         data = NovelSerializer(
-            novel_queryset(Novel.objects.filter(pk=novel.pk)).get(), context={"request": None}
+            novel_queryset(Novel.objects.filter(pk=novel.pk)).get(),
+            context={"request": None},
         ).data
         self.assertEqual(data["suggested_source"]["source_slug"], "strong")
 
@@ -628,13 +875,18 @@ class SerializerProfileTests(TestCase):
         chapters = {}
         for chapter_id, has_content in ((1, True), (2, False), (3, True), (4, False)):
             chapters[chapter_id] = Chapter.objects.create(
-                novel_from_source=source, chapter_id=chapter_id,
-                url=f"http://site/{chapter_id}", title=f"C{chapter_id}",
+                novel_from_source=source,
+                chapter_id=chapter_id,
+                url=f"http://site/{chapter_id}",
+                title=f"C{chapter_id}",
                 has_content=has_content,
             )
         user = get_user_model().objects.create_user(username="reader", password="x")
         history = ReadingHistory.objects.create(
-            user=user, novel=novel, source=source, current_chapter=chapters[1],
+            user=user,
+            novel=novel,
+            source=source,
+            current_chapter=chapters[1],
         )
 
         data = ReadingHistorySerializer(history, profile="detail").data
@@ -649,7 +901,9 @@ class SerializerProfileTests(TestCase):
         novel = self._make_novel(1)
         user = get_user_model().objects.create_user(username="reader2", password="x")
         history = ReadingHistory.objects.create(
-            user=user, novel=novel, source=novel.sources.first(),
+            user=user,
+            novel=novel,
+            source=novel.sources.first(),
         )
 
         data = ReadingHistorySerializer(history, profile="detail").data
@@ -665,19 +919,25 @@ class NovelCardCountersTests(TestCase):
         for language, total_views, views in (("en", 100, 3), ("fr", 7, 5)):
             source = NovelFromSource.objects.create(
                 novel=novel,
-                external_source=ExternalSource.objects.create(source_name=f"site-{language}"),
+                external_source=ExternalSource.objects.create(
+                    source_name=f"site-{language}"
+                ),
                 title=f"Source {language}",
                 source_url=f"http://site/{language}",
                 source_slug=f"site-{language}",
                 language=language,
                 total_views=total_views,
             )
-            WeeklySourceView.objects.create(source=source, day=timezone.localdate(), views=views)
+            WeeklySourceView.objects.create(
+                source=source, day=timezone.localdate(), views=views
+            )
         return novel
 
     def _rate(self, novel, ratings):
         for index, rating in enumerate(ratings):
-            NovelRating.objects.create(novel=novel, ip_address=f"10.0.0.{index}", rating=rating)
+            NovelRating.objects.create(
+                novel=novel, ip_address=f"10.0.0.{index}", rating=rating
+            )
 
     def test_card_and_detail_profiles_read_the_same_counters(self):
         from ..serializers import NovelSerializer
@@ -687,8 +947,12 @@ class NovelCardCountersTests(TestCase):
         # 20 ratings averaging 2.45: the card rounds it to 2.5, the same float round the Python average used.
         self._rate(novel, [2] * 13 + [3] * 5 + [4] * 2)
         for profile in ("card", "detail"):
-            loaded = novel_queryset(Novel.objects.filter(pk=novel.pk), profile=profile).get()
-            data = NovelSerializer(loaded, profile=profile, context={"request": None}).data
+            loaded = novel_queryset(
+                Novel.objects.filter(pk=novel.pk), profile=profile
+            ).get()
+            data = NovelSerializer(
+                loaded, profile=profile, context={"request": None}
+            ).data
             self.assertEqual(data["avg_rating"], 2.5, profile)
             self.assertEqual(data["rating_count"], 20, profile)
             self.assertEqual(data["total_views"], 107, profile)
@@ -709,7 +973,9 @@ class NovelCardCountersTests(TestCase):
         from ..utils.query_helpers import novel_queryset
 
         novel = self._novel()
-        scoped = novel_queryset(Novel.objects.filter(pk=novel.pk), languages=["fr"]).get()
+        scoped = novel_queryset(
+            Novel.objects.filter(pk=novel.pk), languages=["fr"]
+        ).get()
         self.assertEqual(scoped.card_total_views, 7)
         self.assertEqual(scoped.card_weekly_views, 5)
         data = NovelSerializer(scoped, context={"request": None}).data

@@ -18,7 +18,9 @@ from ..serializers.comments_serializers import CommentSerializer
 from ..serializers.reading_lists_serializers import ReadingListSerializer
 from ..serializers.users_serializers import UserSerializer
 from ..utils.pagination import (
-    paginate, paginated_response as _paginated_response, paginated_reviews_response,
+    paginate,
+    paginated_response as _paginated_response,
+    paginated_reviews_response,
 )
 from ..utils.responses import forbidden as _forbidden
 from ..utils.query_helpers import adult_allowed, exclude_adult
@@ -33,7 +35,9 @@ COMMENTS_MAX_PAGE_SIZE = 100
 # What CommentSerializer reads off a profile comment and each of its replies:
 # the author and the comment's target (novel or chapter).
 COMMENT_SELECT_RELATED = (
-    'user', 'novel__canonical_source', 'chapter__novel_from_source__novel',
+    "user",
+    "novel__canonical_source",
+    "chapter__novel_from_source__novel",
 )
 
 
@@ -55,11 +59,15 @@ def _comment_title_prefetches(viewer):
 
     prefetches = []
     if viewer.is_authenticated:
-        prefetches.append(Prefetch(
-            'novel__reading_histories',
-            queryset=ReadingHistory.objects.filter(user=viewer).select_related('source'),
-            to_attr='viewer_histories',
-        ))
+        prefetches.append(
+            Prefetch(
+                "novel__reading_histories",
+                queryset=ReadingHistory.objects.filter(user=viewer).select_related(
+                    "source"
+                ),
+                to_attr="viewer_histories",
+            )
+        )
     return prefetches
 
 
@@ -68,7 +76,7 @@ def user_public_profile(request, username):
     """Public profile header for a user (bio, banner, socials, pinned novels,
     plus stats/genres/recent reads when visibility allows)."""
     owner = _target(username)
-    serializer = UserSerializer(owner, context={"request": request}, profile='public')
+    serializer = UserSerializer(owner, context={"request": request}, profile="public")
     return Response(serializer.data)
 
 
@@ -76,14 +84,17 @@ def user_public_profile(request, username):
 def user_library(request, username):
     owner = _target(username)
     viewer = request.user
-    if not can_view(viewer, owner, 'library'):
+    if not can_view(viewer, owner, "library"):
         return _forbidden("This user's library is private.")
     from .users_views import _library_response
+
     # The public mirror never carries reading progress, not even for its owner.
     return _library_response(
-        owner, viewer, request,
-        show_notes=can_view(viewer, owner, 'library_notes'),
-        show_ratings=can_view(viewer, owner, 'library_ratings'),
+        owner,
+        viewer,
+        request,
+        show_notes=can_view(viewer, owner, "library_notes"),
+        show_ratings=can_view(viewer, owner, "library_ratings"),
         with_progress=False,
     )
 
@@ -91,34 +102,33 @@ def user_library(request, username):
 @api_view(["GET"])
 def user_reviews(request, username):
     owner = _target(username)
-    if not can_view(request.user, owner, 'reviews'):
+    if not can_view(request.user, owner, "reviews"):
         return _forbidden("This user's reviews are private.")
     reviews = (
-        Review.objects
-        .filter(user=owner)
-        .select_related('novel__canonical_source', 'user')
-        .prefetch_related('reactions__user')
+        Review.objects.filter(user=owner)
+        .select_related("novel__canonical_source", "user")
+        .prefetch_related("reactions__user")
     )
-    reviews = exclude_adult(reviews, request.user, 'novel__')
+    reviews = exclude_adult(reviews, request.user, "novel__")
     return paginated_reviews_response(request, reviews, ReviewSerializer)
 
 
 @api_view(["GET"])
 def user_comments(request, username):
     owner = _target(username)
-    if not can_view(request.user, owner, 'comments'):
+    if not can_view(request.user, owner, "comments"):
         return _forbidden("This user's comments are private.")
     comments = (
-        Comment.objects
-        .filter(user=owner)
+        Comment.objects.filter(user=owner)
         .select_related(*COMMENT_SELECT_RELATED)
         .prefetch_related(*_comment_title_prefetches(request.user))
-        .order_by('-created_at')
+        .order_by("-created_at")
     )
     if not adult_allowed(request.user):
         # Comments can target a novel directly or a chapter of one.
         comments = comments.exclude(
-            Q(novel__is_adult=True) | Q(chapter__novel_from_source__novel__is_adult=True)
+            Q(novel__is_adult=True)
+            | Q(chapter__novel_from_source__novel__is_adult=True)
         )
     # Paginate first, then resolve the page's reply trees and the viewer's
     # votes in bulk — the same ``comment_children``/``comment_user_votes``
@@ -135,23 +145,25 @@ def user_comments(request, username):
         select_related=COMMENT_SELECT_RELATED,
         prefetches=_comment_title_prefetches(request.user),
     )
-    user_votes = viewer_votes(
-        request, [comment.id for comment in roots] + reply_ids
-    )
+    user_votes = viewer_votes(request, [comment.id for comment in roots] + reply_ids)
     results = CommentSerializer(
-        roots, many=True, profile='profile',
+        roots,
+        many=True,
+        profile="profile",
         context={
-            'request': request,
-            'comment_children': children,
-            'comment_user_votes': user_votes,
+            "request": request,
+            "comment_children": children,
+            "comment_user_votes": user_votes,
         },
     ).data
-    return Response({
-        'count': paginator.count,
-        'total_pages': paginator.num_pages,
-        'current_page': page_obj.number,
-        'results': results,
-    })
+    return Response(
+        {
+            "count": paginator.count,
+            "total_pages": paginator.num_pages,
+            "current_page": page_obj.number,
+            "results": results,
+        }
+    )
 
 
 @api_view(["GET"])
@@ -159,24 +171,28 @@ def user_reading_lists(request, username):
     owner = _target(username)
     viewer = request.user
     is_owner = viewer.is_authenticated and viewer.id == owner.id
-    if not is_owner and not can_view(viewer, owner, 'reading_lists'):
+    if not is_owner and not can_view(viewer, owner, "reading_lists"):
         return _forbidden("This user's reading lists are private.")
     from ..utils.query_helpers import reading_lists_queryset
+
     query_set = reading_lists_queryset(viewer, full=False).filter(user=owner)
     if not is_owner:
         query_set = query_set.filter(is_public=True)
-    return _paginated_response(request, query_set.order_by('-updated_at'), ReadingListSerializer)
+    return _paginated_response(
+        request, query_set.order_by("-updated_at"), ReadingListSerializer
+    )
 
 
 @api_view(["GET"])
 def user_friends(request, username):
     owner = _target(username)
-    if not can_view(request.user, owner, 'friends'):
+    if not can_view(request.user, owner, "friends"):
         return _forbidden("This user's friends are private.")
     from .friends_views import friend_user_queryset
-    friends = friend_user_queryset(owner).order_by('username')
+
+    friends = friend_user_queryset(owner).order_by("username")
     return _paginated_response(
-        request, friends, partial(UserSerializer, profile='compact')
+        request, friends, partial(UserSerializer, profile="compact")
     )
 
 
@@ -186,8 +202,14 @@ def pinned_novel(request, novel_id):
     """Pin or unpin a novel on the authenticated user's own profile."""
     novel = get_object_or_404(Novel, id=novel_id)
     if request.method == "POST":
-        pin, created = ProfilePinnedNovel.objects.get_or_create(user=request.user, novel=novel)
-        if created and ProfilePinnedNovel.objects.filter(user=request.user).count() > MAX_PINNED_NOVELS:
+        pin, created = ProfilePinnedNovel.objects.get_or_create(
+            user=request.user, novel=novel
+        )
+        if (
+            created
+            and ProfilePinnedNovel.objects.filter(user=request.user).count()
+            > MAX_PINNED_NOVELS
+        ):
             pin.delete()
             return Response(
                 {"detail": f"You can pin at most {MAX_PINNED_NOVELS} novels."},

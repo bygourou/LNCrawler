@@ -4,6 +4,7 @@ Pair signatures and ordering, shared by the novel, tag and author merge code.
 None of them import models, so the model modules can use them without a circular
 import. Row locks live in ``db_locks``.
 """
+
 import hashlib
 
 

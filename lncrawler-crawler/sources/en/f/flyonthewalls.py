@@ -8,6 +8,7 @@ line in the blurb overrides it. Rows with ``_premium`` / ``_password`` / a lock
 icon are skipped and counted; the scheduled ``_future`` rows are skipped by the
 base. The rating span on the story page sets ``is_adult``.
 """
+
 import logging
 import re
 from typing import Optional
@@ -89,12 +90,16 @@ class FlyOnTheWallsCrawler(FictioneerTemplate):
         summary = page.select_one(".story__summary")
         if summary is None:
             return
-        for junk in summary.select(".jp-relatedposts, .wordads-tag, .code-block, script, style"):
+        for junk in summary.select(
+            ".jp-relatedposts, .wordads-tag, .code-block, script, style"
+        ):
             junk.decompose()
         _cut_at_label(summary)
         # drop trailing divider paragraphs such as "∞ ∞ ∞"
         tail = summary.find_all(True, recursive=False)
-        while tail and re.fullmatch(r"[\s∞⋆*~=_·•\-]*", tail[-1].get_text("", strip=True)):
+        while tail and re.fullmatch(
+            r"[\s∞⋆*~=_·•\-]*", tail[-1].get_text("", strip=True)
+        ):
             tail.pop().decompose()
         tail = summary.find_all(True, recursive=False)
         while tail and _is_keyword_line(tail[-1].get_text(" ", strip=True)):

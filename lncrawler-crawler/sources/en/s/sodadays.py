@@ -7,6 +7,7 @@ label too, and its title is the novel's title; it holds the status, the
 synopsis (modal), the cover and the genre tags. Free chapters are the public
 feed. The "Advanced Chapters" are sold ahead of release and are not in it.
 """
+
 import logging
 import re
 import time
@@ -83,14 +84,20 @@ class SodaDaysCrawler(BloggerLabelTemplate):
                 batch = feed.get("entry") or []
                 for e in batch:
                     link = next(
-                        (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
+                        (
+                            x["href"]
+                            for x in e.get("link", [])
+                            if x.get("rel") == "alternate"
+                        ),
                         None,
                     )
-                    posts.append({
-                        "title": _clean(e.get("title", {}).get("$t", "")),
-                        "link": link,
-                        "cats": [c.get("term", "") for c in e.get("category", [])],
-                    })
+                    posts.append(
+                        {
+                            "title": _clean(e.get("title", {}).get("$t", "")),
+                            "link": link,
+                            "cats": [c.get("term", "") for c in e.get("category", [])],
+                        }
+                    )
                 total = int(feed.get("openSearch$totalResults", {}).get("$t", 0) or 0)
                 start += len(batch)
                 if not batch or start > total:
@@ -125,14 +132,27 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         chapters: List[Chapter] = []
         seen = set()
         for e in sorted(posts, key=lambda e: e.get("published", {}).get("$t", "")):
-            link = next((x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"), None)
+            link = next(
+                (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
+                None,
+            )
             title = _clean(e.get("title", {}).get("$t", ""))
-            if not link or link in seen or link in info_links or self.skip_title_re.search(title):
+            if (
+                not link
+                or link in seen
+                or link in info_links
+                or self.skip_title_re.search(title)
+            ):
                 continue
             seen.add(link)
-            chapters.append(Chapter(
-                id=len(chapters) + 1, title=self._drop_name(title, label), url=link, volume=1,
-            ))
+            chapters.append(
+                Chapter(
+                    id=len(chapters) + 1,
+                    title=self._drop_name(title, label),
+                    url=link,
+                    volume=1,
+                )
+            )
         if not chapters:
             raise LNException(f"No free chapter posts under label {label}")
         self.chapters = chapters
@@ -163,12 +183,14 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         cut = _norm(self.post_title_chapter_re.sub("", title or ""))
         best = None
         for key, lab in names.items():
-            if (cut == key or cut.startswith(key + " ")) and (best is None or len(key) > len(best[0])):
+            if (cut == key or cut.startswith(key + " ")) and (
+                best is None or len(key) > len(best[0])
+            ):
                 best = (key, lab)
         return best[1] if best else origin
 
     def _drop_name(self, title: str, label: str) -> str:
-        """"Dragon Chapter 14" -> "Chapter 14": the novel name prefix goes."""
+        """ "Dragon Chapter 14" -> "Chapter 14": the novel name prefix goes."""
         for name in (label, self.novel_title):
             cut = re.sub(rf"^\s*{re.escape(name)}\s+(?=\S)", "", title, flags=re.I)
             if cut != title:
@@ -183,7 +205,9 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         soup = self.get_soup(info["link"])
         main = soup.select_one("main") or soup
 
-        statuses = {s.get("data-status", "").lower() for s in main.select("span[data-status]")}
+        statuses = {
+            s.get("data-status", "").lower() for s in main.select("span[data-status]")
+        }
         for word, status in _STATUS:
             if word in statuses:
                 self.status = status
@@ -192,7 +216,8 @@ class SodaDaysCrawler(BloggerLabelTemplate):
         # The info post's "Adult" label marks an adult novel; no label, no flag.
         self.is_adult = any(c.lower() == "adult" for c in info["cats"])
         self.novel_tags = [
-            c for c in info["cats"]
+            c
+            for c in info["cats"]
             if c != label and c != _TYPE_LABEL and not _NON_NOVEL.search(c)
         ]
 

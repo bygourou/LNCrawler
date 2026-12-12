@@ -17,7 +17,10 @@ from urllib.parse import urlparse
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
-_WATERMARK = re.compile(r"reading this elsewhere|this chapter has been stolen|original translation is from", re.I)
+_WATERMARK = re.compile(
+    r"reading this elsewhere|this chapter has been stolen|original translation is from",
+    re.I,
+)
 
 _ABBR_PREFIX = re.compile(r"^[A-Z]{2,8}\s+(?=Chapter\b)")
 _ABBR_SUFFIX = re.compile(r"\s*\([A-Z0-9]{2,8}\)\s*$")
@@ -57,7 +60,9 @@ class BobaTeaCrawler(WPCategoryTemplate):
                 text = " ".join(a.get_text(" ", strip=True).split())
                 m = re.search(r"\(([A-Z0-9]{2,8})\)\s*$", text)
                 if len(path) == 2 and path[0] == "projects" and m:
-                    self._menu_title_cache.setdefault(m.group(1).lower(), _ABBR_SUFFIX.sub("", text).strip())
+                    self._menu_title_cache.setdefault(
+                        m.group(1).lower(), _ABBR_SUFFIX.sub("", text).strip()
+                    )
         return self._menu_title_cache
 
     def _project_url(self, slug: str):
@@ -66,7 +71,11 @@ class BobaTeaCrawler(WPCategoryTemplate):
         found, status = "", NovelStatus.unknown
         for li in soup.select("li.menu-item-has-children"):
             head = li.find("a", href=True)
-            group = _NAV_STATUS.get(head.get_text(" ", strip=True).lower()) if head else None
+            group = (
+                _NAV_STATUS.get(head.get_text(" ", strip=True).lower())
+                if head
+                else None
+            )
             if group is None:
                 continue
             for a in li.find_all("a", href=True):
@@ -80,7 +89,11 @@ class BobaTeaCrawler(WPCategoryTemplate):
     @staticmethod
     def _is_project(href: str, slug: str) -> bool:
         path = urlparse(href).path.strip("/").split("/")
-        return len(path) == 2 and path[0] == "projects" and (path[1] == slug or path[1].endswith("-" + slug))
+        return (
+            len(path) == 2
+            and path[0] == "projects"
+            and (path[1] == slug or path[1].endswith("-" + slug))
+        )
 
     def parse_novel_extras(self, cat: dict) -> None:
         slug = self.novel_url.rstrip("/").split("/")[-1]
@@ -121,7 +134,9 @@ class BobaTeaCrawler(WPCategoryTemplate):
                     fields[key].append(ln)
         if fields.get("author"):
             self.novel_author = ", ".join(fields["author"])
-        blurb = fields.get("summary") or fields.get("synopsis") or fields.get("synposis")
+        blurb = (
+            fields.get("summary") or fields.get("synopsis") or fields.get("synposis")
+        )
         if blurb:
             self.novel_synopsis = "\n".join(blurb)
 

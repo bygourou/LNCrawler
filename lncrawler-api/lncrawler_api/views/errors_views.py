@@ -85,7 +85,7 @@ def _is_extension_error(stack: str) -> bool:
 def report_error(request):
     try:
         payload = json.loads(request.body or b"{}")
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         payload = {}
 
     message = str(payload.get("message", "Unknown frontend error"))[:2000]

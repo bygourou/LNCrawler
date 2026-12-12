@@ -37,7 +37,9 @@ class RenewTests(TestCase):
     def test_current_attempt_reads_the_claim_and_tolerates_a_missing_job(self):
         job = make_job(attempt=7)
         self.assertEqual(job_lease.current_attempt(job.pk), 7)
-        self.assertIsNone(job_lease.current_attempt("00000000-0000-0000-0000-000000000000"))
+        self.assertIsNone(
+            job_lease.current_attempt("00000000-0000-0000-0000-000000000000")
+        )
 
     def test_without_a_pin_nothing_is_fenced(self):
         # API and admin code load the row outside a claim: there is no attempt to fence on,
@@ -46,7 +48,9 @@ class RenewTests(TestCase):
         job = make_job(attempt=4)
         job_lease.pin(4)
         self.assertEqual(job_lease.load(job.pk).fence_attempt, 4)
-        self.assertIsNone(job_lease.load_or_none("00000000-0000-0000-0000-000000000000"))
+        self.assertIsNone(
+            job_lease.load_or_none("00000000-0000-0000-0000-000000000000")
+        )
         job_lease.unpin()
         self.assertIsNone(job_lease.load(job.pk).fence_attempt)
 

@@ -9,6 +9,7 @@
   ``<hex>:T<hexlen>,<html>`` row (length in bytes). The chapter API detail endpoint
   needs a login, so it is not used.
 """
+
 import logging
 from typing import List
 from urllib.parse import quote_plus
@@ -41,7 +42,9 @@ class MistMintHavenCrawler(Crawler):
 
     def _result(self, n: dict) -> SearchResult:
         genres = ", ".join(g["name"] for g in n.get("genres") or [] if g.get("name"))
-        info = " · ".join(x for x in [_STATUS_TEXT.get(n.get("status"), ""), genres] if x)
+        info = " · ".join(
+            x for x in [_STATUS_TEXT.get(n.get("status"), ""), genres] if x
+        )
         cover = self.absolute_url(n["avatarUrl"]) if n.get("avatarUrl") else None
         return SearchResult(
             title=n["title"].strip(),
@@ -51,13 +54,17 @@ class MistMintHavenCrawler(Crawler):
         )
 
     def search_novel(self, query: str) -> List[SearchResult]:
-        data = self._api(f"novel?keyword={quote_plus(query)}&skipPage=0&limit=50")["data"]
+        data = self._api(f"novel?keyword={quote_plus(query)}&skipPage=0&limit=50")[
+            "data"
+        ]
         return [self._result(n) for n in data]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         items = []
         for page in range(min((offset + limit) // _PAGE + 1, _MAX_PAGES)):
-            data = self._api(f"novel?skipPage={page}&limit={_PAGE}&sort=popular")["data"]
+            data = self._api(f"novel?skipPage={page}&limit={_PAGE}&sort=popular")[
+                "data"
+            ]
             items += data
             if len(data) < _PAGE:
                 break
@@ -69,7 +76,9 @@ class MistMintHavenCrawler(Crawler):
 
         self.novel_title = d["title"].strip()
         self.novel_author = (d.get("author") or "").strip()
-        self.novel_cover = self.absolute_url(d["avatarUrl"]) if d.get("avatarUrl") else None
+        self.novel_cover = (
+            self.absolute_url(d["avatarUrl"]) if d.get("avatarUrl") else None
+        )
         self.novel_synopsis = (d.get("description") or "").strip()
         self.novel_tags = [g["name"] for g in d.get("genres") or [] if g.get("name")]
         self.alternative_titles = [d["altTitle"].strip()] if d.get("altTitle") else []

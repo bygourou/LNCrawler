@@ -18,12 +18,19 @@ class NameCountRefreshTests(TestCase):
         self.kiryu = Author.objects.create(name="Kiryu")
 
         # Alpha has two sources with the same tag and author: one novel, not two.
-        self.a1 = self._source(self.alpha, "a1", self.isekai, self.romance, author=self.kiryu)
+        self.a1 = self._source(
+            self.alpha, "a1", self.isekai, self.romance, author=self.kiryu
+        )
         self.a2 = self._source(self.alpha, "a2", self.isekai, author=self.kiryu)
         self.b1 = self._source(self.beta, "b1", self.isekai)
 
     def _source(self, novel, slug, *tags, author=None):
-        source = make_source(novel, external=self.external, source_url=f"http://count/{slug}", source_slug=slug)
+        source = make_source(
+            novel,
+            external=self.external,
+            source_url=f"http://count/{slug}",
+            source_slug=slug,
+        )
         source.tags.add(*tags)
         if author is not None:
             source.authors.add(author)

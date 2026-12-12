@@ -7,6 +7,7 @@ not read). The catalog lists the categories that hold chapters and links to each
 Series pages linked from the site's Projects / Dropped listings give the cover and adult flag.
 Translator and proofreader credit lines are recorded and removed from the chapter text.
 """
+
 import re
 from html import unescape
 from typing import Dict, List, Optional, Tuple
@@ -16,23 +17,37 @@ from bs4 import BeautifulSoup
 from slugify import slugify
 
 from lncrawl.models import Chapter, SearchResult
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # WordPress buckets and site notices, not novels.
-_NON_NOVEL = re.compile(r"^(?:announcements?|uncategorized|updates?|news|donate|no-category)$")
+_NON_NOVEL = re.compile(
+    r"^(?:announcements?|uncategorized|updates?|news|donate|no-category)$"
+)
 # Home-menu pages that list series pages (e.g. Projects, Dropped).
 _LISTING = re.compile(r"project|dropped|series|novel|works?")
 _SOCIAL = ("wordpress.com", "wp.me", "gravatar.com")
 _TEXT_MIN = 300  # a chapter body has at least this much text
-_IMAGE_TEXT = 80  # fewer text characters per image than this: an image page (manga / manhua)
-_OFFSITE_MAX = 1000  # a body this short with an outside link is a hand-off to another site
+_IMAGE_TEXT = (
+    80  # fewer text characters per image than this: an image page (manga / manhua)
+)
+_OFFSITE_MAX = (
+    1000  # a body this short with an outside link is a hand-off to another site
+)
 
 _ROLES = r"TLC?|PR|Translators?|Editors?|Proofreaders?|Cleaners?"
 # A credit paragraph: 'TL: Liz PR: May'. 'TL/N:' (a translator's note) does not match.
 _CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:.{{0,250}}$", re.I)
 _CREDIT_PAIR = re.compile(rf"\b({_ROLES})\s*:\s*(.*?)(?=\s+(?:{_ROLES})\s*:|$)", re.I)
-_NAV_TOKEN = re.compile(r"(?:previous|next)\s+(?:chapter|post)\b.{0,30}|toc|table of contents|project page|index", re.I)
-_CHAPTER_TITLE = re.compile(r"chapter|episode|part|prologue|epilogue|side story|volume|\d", re.I)
+_NAV_TOKEN = re.compile(
+    r"(?:previous|next)\s+(?:chapter|post)\b.{0,30}|toc|table of contents|project page|index",
+    re.I,
+)
+_CHAPTER_TITLE = re.compile(
+    r"chapter|episode|part|prologue|epilogue|side story|volume|\d", re.I
+)
 
 
 def _is_nav(text: str) -> bool:
@@ -40,14 +55,19 @@ def _is_nav(text: str) -> bool:
     parts = [x.strip(" []\u2192\u2190\u00bb\u00ab>") for x in text.split("|")]
     parts = [x for x in parts if x]
     return bool(parts) and all(_NAV_TOKEN.fullmatch(x) for x in parts)
+
+
 # A paragraph that is only the 'support the author' line of a reposting site, or a bare link.
-_WATERMARK = re.compile(r"^\s*(?:Please support the author\b.{0,250}|https?://\S+)\s*$", re.I)
+_WATERMARK = re.compile(
+    r"^\s*(?:Please support the author\b.{0,250}|https?://\S+)\s*$", re.I
+)
 _ADULT = re.compile(r"\bR-?(?:18|19)\b|\bNSFW\b|\badult\b", re.I)
 # Chapter titles: a '(CODE) ' tag, a novel-name prefix, and an abbreviation before 'Chapter N'.
 _CODE_TAG = re.compile(r"^\(\s*[^)]{1,20}\)\s*")
 _ABBREV = re.compile(
     r"^(?!Chapter\b)[A-Z][\w']{1,11}\s*(?:[—–-]\s*)?(?=(?:Chapter|Part|Episode|Prologue|Epilogue|Volume|Side Story)\b)"
-    r"|^[^\s—–-]{1,12}\s*[—–-]\s*(?=(?:Chapter|Part|Episode|Prologue|Epilogue|Volume|Side Story)\b)", re.I
+    r"|^[^\s—–-]{1,12}\s*[—–-]\s*(?=(?:Chapter|Part|Episode|Prologue|Epilogue|Volume|Side Story)\b)",
+    re.I,
 )
 
 
@@ -58,7 +78,9 @@ def _text(el) -> str:
 def _chapter_title(title: str, novel: str) -> str:
     t = _CODE_TAG.sub("", unescape(title)).strip()
     if novel:
-        t = re.sub(rf"^{re.escape(novel)}\s*(?:[—–:|-]\s*|(?=Chapter\b))", "", t, flags=re.I).strip()
+        t = re.sub(
+            rf"^{re.escape(novel)}\s*(?:[—–:|-]\s*|(?=Chapter\b))", "", t, flags=re.I
+        ).strip()
     return _ABBREV.sub("", t).strip() or title.strip()
 
 
@@ -71,7 +93,11 @@ def _credits(posts) -> Tuple[List[str], List[str]]:
             if not _CREDIT.match(t):
                 continue
             for label, value in _CREDIT_PAIR.findall(t):
-                role = "translator" if label.upper() == "TL" or label.lower().startswith("translat") else "editor"
+                role = (
+                    "translator"
+                    if label.upper() == "TL" or label.lower().startswith("translat")
+                    else "editor"
+                )
                 for name in re.split(r"\s*(?:&|/|,|\band\b)\s*", value):
                     name = name.strip(" .")
                     if name and len(name.split()) <= 3 and not re.search(r"\d", name):
@@ -85,7 +111,8 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
     non_novel_re = _NON_NOVEL
     # A Patreon early-access / locked-chapter notice in the body.
     locked_re = re.compile(
-        r"\bpatreon\b[^.]{0,80}\b(?:early access|exclusive|unlock\w*)\b|\bthis chapter is locked\b", re.I
+        r"\bpatreon\b[^.]{0,80}\b(?:early access|exclusive|unlock\w*)\b|\bthis chapter is locked\b",
+        re.I,
     )
     adult_re = _ADULT
 
@@ -96,7 +123,6 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
         self._catalog_cache = None
         # The cleaner joins these as text, so pass the pattern strings.
         self.cleaner.bad_text_regex.add(_CREDIT.pattern)
-
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
@@ -129,7 +155,11 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
             host = self.home_url.split("/")[2]
             for a in soup.select("a[href]"):
                 h = urlparse(a["href"]).netloc.lower()
-                if h and host not in h and not any(h == s or h.endswith("." + s) for s in _SOCIAL):
+                if (
+                    h
+                    and host not in h
+                    and not any(h == s or h.endswith("." + s) for s in _SOCIAL)
+                ):
                     return False
         return True
 

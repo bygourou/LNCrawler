@@ -9,6 +9,7 @@
 - Body: the API has no content. ``/book/chapter/{id}/_payload.json`` is a
   devalue-encoded Nuxt payload; the chapter object holds ``content`` (HTML).
 """
+
 import logging
 from typing import List
 from urllib.parse import quote
@@ -35,7 +36,9 @@ def _resolve_chapter(arr: list) -> dict:
     for item in arr:
         if isinstance(item, dict) and "content" in item and "is_paid" in item:
             return {
-                k: arr[v] if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < len(arr) else v
+                k: arr[v]
+                if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < len(arr)
+                else v
                 for k, v in item.items()
             }
     return {}
@@ -89,7 +92,9 @@ class ReadRiftCrawler(Crawler):
         desc = detail.get("description") or ""
         soup = BeautifulSoup(desc, "lxml")
         paras = [p.get_text(" ", strip=True) for p in soup.find_all("p")]
-        self.novel_synopsis = "\n".join(p for p in paras if p) or soup.get_text(" ", strip=True)
+        self.novel_synopsis = "\n".join(p for p in paras if p) or soup.get_text(
+            " ", strip=True
+        )
         self.status = _STATUS.get(detail.get("status"), NovelStatus.unknown)
         self.is_adult = bool(detail.get("is_adult"))
         self.novel_edition = (detail.get("type") or {}).get("name", "")
@@ -100,7 +105,11 @@ class ReadRiftCrawler(Crawler):
         staff = (detail.get("staff") or {}).get("title", "").strip()
         if staff:
             self.translators = [staff]
-        names = [t["name"] for t in (detail.get("categories") or []) + (detail.get("tags") or []) if t.get("name")]
+        names = [
+            t["name"]
+            for t in (detail.get("categories") or []) + (detail.get("tags") or [])
+            if t.get("name")
+        ]
         self.novel_tags = list(dict.fromkeys(names))
 
         rows: List[dict] = []
@@ -113,7 +122,9 @@ class ReadRiftCrawler(Crawler):
 
         locked = [r for r in rows if (r.get("cost") or 0) > 0 or r.get("ad_unlock")]
         if locked:
-            logger.info("%s: skipped %d locked chapters of %d", slug, len(locked), len(rows))
+            logger.info(
+                "%s: skipped %d locked chapters of %d", slug, len(locked), len(rows)
+            )
         for row in rows:
             if (row.get("cost") or 0) > 0 or row.get("ad_unlock"):
                 continue

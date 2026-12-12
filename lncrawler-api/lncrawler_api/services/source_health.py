@@ -75,7 +75,11 @@ def pause_delay(failures):
 
 def is_dead(now, *, kind, failures, failing_since, last_success_at):
     """The dead rule: a name that stopped resolving for a week, or 30 days of nothing."""
-    if kind == "dns" and failing_since is not None and now - failing_since > DEAD_DNS_AFTER:
+    if (
+        kind == "dns"
+        and failing_since is not None
+        and now - failing_since > DEAD_DNS_AFTER
+    ):
         return True
     if failures >= PAUSE_FROM_FAILURES:
         reference = last_success_at or failing_since
@@ -278,7 +282,9 @@ def finish_download_job(job_id, attempt=None):
     if not _is_site_failure(message):
         return None
     kind, already_counted = classify_failure(message, job["selected_novel"])
-    logger.info("Recording a %s failure for %s (job %s)", kind, source.source_name, job_id)
+    logger.info(
+        "Recording a %s failure for %s (job %s)", kind, source.source_name, job_id
+    )
     if kind == "dns":
         # The host that did not resolve is logged, not stored. A column only held the
         # normalized guess, and a maintainer needs the real name to check whether the site

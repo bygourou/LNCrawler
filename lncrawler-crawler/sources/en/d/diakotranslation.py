@@ -9,6 +9,7 @@ NSFW stories page sets ``is_adult``. Chapters are sorted by chapter number, then
 part, then publish date. Of posts with the same chapter number and part, only the
 newest is kept (an older translation of the same chapter). Bodies come from the feed content.
 """
+
 import logging
 import re
 from collections import Counter, defaultdict
@@ -18,7 +19,10 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from lncrawl.core.exeptions import LockedChapter, LNException
 from lncrawl.models import Chapter, Volume
 from lncrawl.templates.blogger import (
-    _PAGE_LINK, BloggerLabelTemplate, _alt_link, _clean_title,
+    _PAGE_LINK,
+    BloggerLabelTemplate,
+    _alt_link,
+    _clean_title,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,7 +35,10 @@ _NOT_SERIES = re.compile(
     r"|special episode|short story)\b",
     re.I,
 )
-_STOP = re.compile(r"^(Table of Contents|Tables of Contents|Chapter\s*\d|Illustrator|Original Work|Synopsis\b)", re.I)
+_STOP = re.compile(
+    r"^(Table of Contents|Tables of Contents|Chapter\s*\d|Illustrator|Original Work|Synopsis\b)",
+    re.I,
+)
 _NAV = re.compile(
     r"^(?=.*\b(?:Prev(?:ious)?|Next|TOC|Index|Contents)\b)"
     r"(?:(?:Prev(?:ious)?|Next|TOC|ToC|Table of Contents|Index|Contents|[|·•/>«»←→])\s*)+$",
@@ -45,7 +52,14 @@ def _norm(text: str) -> str:
 
 
 def _lines(node) -> List[str]:
-    return [s for s in (x.replace("​", "").strip() for x in node.get_text("\n", strip=True).split("\n")) if s]
+    return [
+        s
+        for s in (
+            x.replace("​", "").strip()
+            for x in node.get_text("\n", strip=True).split("\n")
+        )
+        if s
+    ]
 
 
 def _prefix(title: str) -> str:
@@ -63,7 +77,9 @@ def _order(title: str) -> float:
     m = re.search(r"\b(?:chapter|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)", title, re.I)
     if m and not re.search(r"\b(?:epilogue|afterword)\b", title, re.I):
         return float(m.group(1))
-    if re.search(r"\b(?:epilogue|afterword|final chapter|finale)\b|-\s*end$", title, re.I):
+    if re.search(
+        r"\b(?:epilogue|afterword|final chapter|finale)\b|-\s*end$", title, re.I
+    ):
         return float("inf")
     if re.search(r"\bprologue\b", title, re.I):
         return 0.0
@@ -119,7 +135,9 @@ class DiakoCrawler(BloggerLabelTemplate):
     def _nsfw_slugs(self) -> set:
         soup = self.get_soup(_NSFW_PAGE)
         body = soup.select_one(".post-body") or soup
-        return {s for a in body.select("a[href]") for s in _PAGE_LINK.findall(a["href"])}
+        return {
+            s for a in body.select("a[href]") for s in _PAGE_LINK.findall(a["href"])
+        }
 
     def _groups(self) -> Dict[str, dict]:
         """Novel key -> {title, url, slug, adult, chapters: [(title, link, body)]}, by title."""
@@ -138,7 +156,16 @@ class DiakoCrawler(BloggerLabelTemplate):
             body = e.get("content", {}).get("$t", "")
             links = Counter(s for s in _PAGE_LINK.findall(body) if s in page_ok)
             slug = links.most_common(1)[0][0] if links else None
-            rows.append((slug, _prefix(title), title, link, e.get("published", {}).get("$t", ""), body))
+            rows.append(
+                (
+                    slug,
+                    _prefix(title),
+                    title,
+                    link,
+                    e.get("published", {}).get("$t", ""),
+                    body,
+                )
+            )
         # a prefix that a linked post names belongs to that post's page
         votes: Dict[str, Counter] = defaultdict(Counter)
         for slug, prefix, *_ in rows:
@@ -165,7 +192,10 @@ class DiakoCrawler(BloggerLabelTemplate):
         for key, g in groups.items():
             slug = g["slug"]
             if slug:
-                title = self._clean_page_title(pages[slug]) or (g["names"].most_common(1) or [(slug,)])[0][0]
+                title = (
+                    self._clean_page_title(pages[slug])
+                    or (g["names"].most_common(1) or [(slug,)])[0][0]
+                )
                 url = f"{self.home_url}p/{slug}"
             else:
                 title = g["names"].most_common(1)[0][0]
@@ -180,15 +210,24 @@ class DiakoCrawler(BloggerLabelTemplate):
                     slots.add(slot)
                 newest.append(row)
             if len(newest) < len(g["rows"]):
-                logger.debug("Dropped %d superseded post(s) of %s", len(g["rows"]) - len(newest), title)
+                logger.debug(
+                    "Dropped %d superseded post(s) of %s",
+                    len(g["rows"]) - len(newest),
+                    title,
+                )
             chapters, seen = [], set()
-            for t, link, _, body in sorted(newest, key=lambda r: (_order(r[0]), _part(r[0]), r[2])):
+            for t, link, _, body in sorted(
+                newest, key=lambda r: (_order(r[0]), _part(r[0]), r[2])
+            ):
                 if link not in seen:
                     seen.add(link)
                     chapters.append((t, link, body))
             out[key] = {
-                "title": title, "url": url, "slug": slug,
-                "adult": bool(slug) and slug in adult_slugs, "chapters": chapters,
+                "title": title,
+                "url": url,
+                "slug": slug,
+                "adult": bool(slug) and slug in adult_slugs,
+                "chapters": chapters,
             }
         result = dict(sorted(out.items(), key=lambda kv: kv[1]["title"].lower()))
         cache["groups"] = result
@@ -213,12 +252,18 @@ class DiakoCrawler(BloggerLabelTemplate):
             return "p:" + unquote(m.group(1))
         q = parse_qs(urlparse(self.novel_url).query).get("q", [""])[0]
         if not q:
-            raise LNException(f"Expected a novel page or search?q= URL: {self.novel_url}")
+            raise LNException(
+                f"Expected a novel page or search?q= URL: {self.novel_url}"
+            )
         return "t:" + _norm(q)
 
     def parse_novel_extras(self, label: str) -> None:
         slug = self._groups()[label]["slug"]
-        body = self.get_soup(f"{self.home_url}p/{slug}").select_one("div.post-body") if slug else None
+        body = (
+            self.get_soup(f"{self.home_url}p/{slug}").select_one("div.post-body")
+            if slug
+            else None
+        )
         if body is None:
             return
         lines = _lines(body)
@@ -240,7 +285,11 @@ class DiakoCrawler(BloggerLabelTemplate):
                 name, start = " ".join(block[1:]), i + len(block)
             else:
                 continue
-            if start < len(lines) and lines[start].startswith("(") and lines[start].endswith(")"):
+            if (
+                start < len(lines)
+                and lines[start].startswith("(")
+                and lines[start].endswith(")")
+            ):
                 name, start = f"{name} {lines[start]}", start + 1
             self.novel_author = name
             break
@@ -265,7 +314,9 @@ class DiakoCrawler(BloggerLabelTemplate):
         self.is_adult = group["adult"]
         for title, link, body in group["chapters"]:
             self._bodies[link] = body
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=title, url=link, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, title=title, url=link, volume=1)
+            )
         if not self.chapters:
             raise LNException(f"No posts for {self.novel_title}")
         self.volumes = [Volume(id=1)]

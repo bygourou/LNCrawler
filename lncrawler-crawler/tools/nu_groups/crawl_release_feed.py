@@ -31,7 +31,7 @@ DELAY = 5  # seconds between pages, NovelUpdates answers 429 when called faster
 
 # A date header ("<b>Monday, December 7, 2026</b>") or a group link, in page order.
 FEED_RE = re.compile(
-    r'<b>(\w+day, \w+ \d+, \d{4})</b>'
+    r"<b>(\w+day, \w+ \d+, \d{4})</b>"
     r'|title="([^"]*)" href="https://www.novelupdates.com/group/([a-z0-9-]+)/"'
 )
 
@@ -79,7 +79,9 @@ def crawl(out: Path) -> None:
 
         entries = FEED_RE.findall(html)
         slugs_on_page = [slug for _, _, slug in entries if slug]
-        if slugs_on_page == previous_page:  # checked before counting, so a repeated page adds nothing
+        if (
+            slugs_on_page == previous_page
+        ):  # checked before counting, so a repeated page adds nothing
             print("page", page, "repeats the previous one, stopping", flush=True)
             break
         previous_page = slugs_on_page
@@ -89,7 +91,9 @@ def crawl(out: Path) -> None:
             if date_header:
                 date = date_header
                 continue
-            group = groups.setdefault(slug, {"name": name, "releases": 0, "latest": date, "oldest": date})
+            group = groups.setdefault(
+                slug, {"name": name, "releases": 0, "latest": date, "oldest": date}
+            )
             group["releases"] += 1
             group["oldest"] = date
         if page % 25 == 0:

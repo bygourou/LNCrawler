@@ -22,7 +22,7 @@ def _apply_memory_limit():
 
         limit = limit_mb * 1024 * 1024
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-    except (ImportError, ValueError, OSError):
+    except ImportError, ValueError, OSError:
         pass
 
 
@@ -126,7 +126,9 @@ class Command(BaseCommand):
             # The loop is opt-in, and this is what keeps it out of everything else: a command
             # started without a job and without --worker refuses instead of claiming, so no
             # caller (a test included) can start a worker against a database by accident.
-            raise CommandError("a job id is needed, or --worker to run the warm worker loop")
+            raise CommandError(
+                "a job id is needed, or --worker to run the warm worker loop"
+            )
 
         job_type = options.get("job_type")
         if not job_type:
@@ -158,5 +160,7 @@ class Command(BaseCommand):
         reason, jobs = worker.run()
         logger.info(
             "Warm worker %s stopped after %s job(s) (%s); the supervisor starts a new one",
-            os.getpid(), jobs, reason,
+            os.getpid(),
+            jobs,
+            reason,
         )

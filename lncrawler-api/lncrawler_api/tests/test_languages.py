@@ -12,16 +12,20 @@ from ..models import (
     NovelFromSource,
     ReadingHistory,
 )
-from .helpers import LanguageAwareSourceTestCase, bare_novel, make_novel, make_source, set_adult
+from .helpers import (
+    LanguageAwareSourceTestCase,
+    bare_novel,
+    make_novel,
+    make_source,
+    set_adult,
+)
 
 
 class LanguageHelperTests(TestCase):
     def test_parse_languages_splits_dedupes_and_filters(self):
         from ..languages import parse_languages
 
-        self.assertEqual(
-            parse_languages(["fr,en", "fr", "xx", "", None]), ["fr", "en"]
-        )
+        self.assertEqual(parse_languages(["fr,en", "fr", "xx", "", None]), ["fr", "en"])
         self.assertEqual(parse_languages(None), [])
         self.assertEqual(parse_languages("JA,ja"), ["ja"])
 
@@ -204,7 +208,9 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
             SourceSitemap,
         )
 
-        NovelFromSource.objects.filter(pk=self.en_source.pk).update(source_slug="en-site")
+        NovelFromSource.objects.filter(pk=self.en_source.pk).update(
+            source_slug="en-site"
+        )
         self.clean.sources.update(source_slug="clean-site")
         self._flag_adult()
 

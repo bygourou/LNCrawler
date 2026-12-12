@@ -130,40 +130,39 @@ def _chunks(ids, size=_QUERY_CHUNK):
     """Bounded slices of an id set, in a deterministic order."""
     ordered = sorted(ids, key=str)
     for start in range(0, len(ordered), size):
-        yield ordered[start:start + size]
+        yield ordered[start : start + size]
 
 
 def _sources(registry):
     """Every ``NovelFromSource`` row, classified, in pk order."""
-    rows = (
-        NovelFromSource.objects.values(
-            "pk",
-            "novel_id",
-            "title",
-            "source_url",
-            "translation_type",
-            "external_source_id",
-            "external_source__source_name",
-            "external_source__status",
-            "external_source__key",
-        )
-        .order_by("pk")
-    )
+    rows = NovelFromSource.objects.values(
+        "pk",
+        "novel_id",
+        "title",
+        "source_url",
+        "translation_type",
+        "external_source_id",
+        "external_source__source_name",
+        "external_source__status",
+        "external_source__key",
+    ).order_by("pk")
     sources = []
     for row in rows.iterator():
         source_name = row["external_source__source_name"]
-        sources.append(_Source(
-            id=row["pk"],
-            novel_id=row["novel_id"],
-            title=row["title"],
-            source_url=row["source_url"],
-            external_id=row["external_source_id"],
-            source_name=source_name,
-            status=row["external_source__status"],
-            translation_type=row["translation_type"],
-            key=row["external_source__key"],
-            entry=entry_for(registry, source_name, row["external_source__key"]),
-        ))
+        sources.append(
+            _Source(
+                id=row["pk"],
+                novel_id=row["novel_id"],
+                title=row["title"],
+                source_url=row["source_url"],
+                external_id=row["external_source_id"],
+                source_name=source_name,
+                status=row["external_source__status"],
+                translation_type=row["translation_type"],
+                key=row["external_source__key"],
+                entry=entry_for(registry, source_name, row["external_source__key"]),
+            )
+        )
     return sources
 
 
@@ -190,7 +189,9 @@ def _content_counts(novel_ids):
     counts = {}
     for chunk in _chunks(novel_ids):
         rows = (
-            Chapter.objects.filter(has_content=True, novel_from_source__novel_id__in=chunk)
+            Chapter.objects.filter(
+                has_content=True, novel_from_source__novel_id__in=chunk
+            )
             .values("novel_from_source_id")
             .annotate(n=Count("id"))
         )
@@ -219,7 +220,10 @@ def _fingerprints(novel_ids):
             )
             .order_by("chapter__novel_from_source_id", "chapter_id")
             .values_list(
-                "chapter__novel_from_source_id", "chapter_id", "fingerprint", "norm_length",
+                "chapter__novel_from_source_id",
+                "chapter_id",
+                "fingerprint",
+                "norm_length",
             )
             .iterator()
         )
@@ -338,10 +342,14 @@ def _user_data(source_id, matched_chapter_pks):
     comments = Comment.objects.filter(chapter__novel_from_source_id=source_id)
     if matched_chapter_pks is not None:
         comments = comments.exclude(chapter_id__in=matched_chapter_pks)
-    rows = list(comments.values_list("chapter_id", "chapter__chapter_id").order_by("chapter_id"))
+    rows = list(
+        comments.values_list("chapter_id", "chapter__chapter_id").order_by("chapter_id")
+    )
     history = sorted(
         str(pk)
-        for pk in ReadingHistory.objects.filter(source_id=source_id).values_list("pk", flat=True)
+        for pk in ReadingHistory.objects.filter(source_id=source_id).values_list(
+            "pk", flat=True
+        )
     )
     return (
         {
@@ -422,9 +430,13 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
 
     if not siblings:
         return _record(
-            source, novel, "nothing", "no_live_sibling",
+            source,
+            novel,
+            "nothing",
+            "no_live_sibling",
             "no live sibling: nothing could receive its user data, so it is kept",
-            [], sample=sample,
+            [],
+            sample=sample,
         )
 
     # The siblings are listed even when coverage is not computed: the spot-check reads why a
@@ -437,47 +449,65 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
         if sample["enough"] and y_values:
             matched = _matched_chapters(x_values, y_values)
             matched_by_sibling[sibling.id] = matched
-        entries.append({
-            "source_id": sibling.id,
-            "source_name": sibling.source_name,
-            "title": sibling.title,
-            "content": content.get(sibling.id, 0),
-            "fingerprinted": len(y_values),
-            "compared": compared,
-            "matched": None if matched is None else len(matched),
-            "coverage": (
-                None if matched is None or not compared
-                else round(len(matched) / compared, 4)
-            ),
-        })
+        entries.append(
+            {
+                "source_id": sibling.id,
+                "source_name": sibling.source_name,
+                "title": sibling.title,
+                "content": content.get(sibling.id, 0),
+                "fingerprinted": len(y_values),
+                "compared": compared,
+                "matched": None if matched is None else len(matched),
+                "coverage": (
+                    None
+                    if matched is None or not compared
+                    else round(len(matched) / compared, 4)
+                ),
+            }
+        )
 
     if not sample["enough"]:
         return _record(
-            source, novel, "nothing", "not_enough_fingerprints",
+            source,
+            novel,
+            "nothing",
+            "not_enough_fingerprints",
             (
                 f"{compared} of its {with_content} chapter(s) with content are fingerprinted: "
                 f"needs {MIN_SAMPLE} and {MIN_FINGERPRINTED_SHARE:.0%}, so coverage is not "
                 f"computed"
             ),
-            entries, sample=sample,
+            entries,
+            sample=sample,
         )
 
     candidates = [entry for entry in entries if entry["fingerprinted"]]
     if not candidates:
         return _record(
-            source, novel, "nothing", "sibling_has_no_fingerprints",
+            source,
+            novel,
+            "nothing",
+            "sibling_has_no_fingerprints",
             (
                 "no live sibling has a single fingerprint, so coverage cannot be measured "
                 "there (the fingerprint pass has not reached it)"
             ),
-            entries, sample=sample,
+            entries,
+            sample=sample,
         )
 
     best = _pick_sibling(candidates)
-    coverage = {"compared": best["compared"], "matched": best["matched"], "ratio": best["coverage"]}
+    coverage = {
+        "compared": best["compared"],
+        "matched": best["matched"],
+        "ratio": best["coverage"],
+    }
     if not _meets_coverage(best["matched"], best["compared"]):
         return _record(
-            source, novel, "nothing", "not_covered",
+            source,
+            novel,
+            "nothing",
+            "not_covered",
             (
                 f"no live sibling covers it: the best is {best['source_name']} at "
                 f"{best['matched']} of {best['compared']} chapter(s) "
@@ -490,7 +520,10 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
 
     comments, history = _user_data(source.id, matched_by_sibling[best["source_id"]])
     record = _record(
-        source, novel, "delete", "covered",
+        source,
+        novel,
+        "delete",
+        "covered",
         (
             f"coverage(x⊆{best['source_name']}) = {best['coverage']:.2%} "
             f"({best['matched']} of {best['compared']} chapter(s)), at or above "
@@ -504,8 +537,16 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
         reading_history=history,
     )
     record["sibling"] = {
-        key: best[key] for key in ("source_id", "source_name", "title", "content",
-                                   "fingerprinted", "matched", "coverage")
+        key: best[key]
+        for key in (
+            "source_id",
+            "source_name",
+            "title",
+            "content",
+            "fingerprinted",
+            "matched",
+            "coverage",
+        )
     }
     return record
 
@@ -513,15 +554,20 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
 def _mtl_decision(source, siblings, novel, content):
     """The MTL decision: always deleted; the novel with it when no source is left."""
     entries = [_mtl_entry(sibling, content.get(sibling.id, 0)) for sibling in siblings]
-    label = "translation_type = 'mtl'" if source.mtl_from == "translation_type" else (
-        "its crawler is disabled as mtl"
+    label = (
+        "translation_type = 'mtl'"
+        if source.mtl_from == "translation_type"
+        else ("its crawler is disabled as mtl")
     )
     if not entries:
         # The novel is deleted with its last source by the apply step; here the decision
         # is the same one, and every comment is lost either way.
         comments, history = _user_data(source.id, None)
         return _record(
-            source, novel, "delete", "mtl_last_source",
+            source,
+            novel,
+            "delete",
+            "mtl_last_source",
             f"MTL ({label}) and no live sibling is left: the source goes, then the novel",
             entries,
             comments_lost=comments,
@@ -532,7 +578,10 @@ def _mtl_decision(source, siblings, novel, content):
     winner = _pick_mtl_sibling(entries)
     comments, history = _user_data(source.id, None)
     record = _record(
-        source, novel, "delete", "mtl",
+        source,
+        novel,
+        "delete",
+        "mtl",
         (
             f"MTL ({label}): delete it and move its reading history to {winner['source_name']} "
             f"({winner['content']} chapter(s) with content, the most among the live siblings); "
@@ -554,7 +603,11 @@ def _mtl_chosen_by(winner, entries):
     others = [entry for entry in entries if entry["source_id"] != winner["source_id"]]
     if not others:
         return "only_sibling"
-    return "chapters" if all(winner["content"] > other["content"] for other in others) else "pk"
+    return (
+        "chapters"
+        if all(winner["content"] > other["content"] for other in others)
+        else "pk"
+    )
 
 
 # -- the entry points ---------------------------------------------------------
@@ -570,7 +623,9 @@ def evaluate(registry=None):
     """
     registry = load_registry() if registry is None else registry
     if registry is None:
-        return _skipped("the crawler registry could not be loaded, so no source can be called dead")
+        return _skipped(
+            "the crawler registry could not be loaded, so no source can be called dead"
+        )
 
     sources = _sources(registry)
     by_novel = defaultdict(list)
@@ -587,10 +642,13 @@ def evaluate(registry=None):
     decisions = []
     for source in sorted(candidates, key=lambda s: (str(s.novel_id), s.id)):
         siblings = [
-            other for other in by_novel[source.novel_id]
+            other
+            for other in by_novel[source.novel_id]
             if other.id != source.id and other.live
         ]
-        novel = novels.get(source.novel_id, {"id": str(source.novel_id), "slug": "", "title": ""})
+        novel = novels.get(
+            source.novel_id, {"id": str(source.novel_id), "slug": "", "title": ""}
+        )
         if source.case == "mtl":
             decisions.append(_mtl_decision(source, siblings, novel, content))
         else:
@@ -601,7 +659,9 @@ def evaluate(registry=None):
     return {
         "status": "evaluated",
         "reason": None,
-        "summary": _summary(sources, candidates, candidate_novels, fingerprints_read, decisions),
+        "summary": _summary(
+            sources, candidates, candidate_novels, fingerprints_read, decisions
+        ),
         "decisions": decisions,
     }
 
@@ -617,7 +677,9 @@ def _skipped(reason):
 
 def _summary(sources, candidates, candidate_novels, fingerprints_read, decisions):
     """The counts the report opens with; every one of them is derived from the decisions."""
-    by_case = {case: {"delete": 0, "nothing": 0} for case in ("dead", "disabled", "mtl")}
+    by_case = {
+        case: {"delete": 0, "nothing": 0} for case in ("dead", "disabled", "mtl")
+    }
     by_reason = {}
     comments = history = novels_deleted = 0
     for decision in decisions:
@@ -633,8 +695,12 @@ def _summary(sources, candidates, candidate_novels, fingerprints_read, decisions
         "candidate_sources": len(candidates),
         "fingerprints_read": fingerprints_read,
         "decisions": {
-            "delete": sum(1 for decision in decisions if decision["action"] == "delete"),
-            "nothing": sum(1 for decision in decisions if decision["action"] == "nothing"),
+            "delete": sum(
+                1 for decision in decisions if decision["action"] == "delete"
+            ),
+            "nothing": sum(
+                1 for decision in decisions if decision["action"] == "nothing"
+            ),
         },
         "by_case": by_case,
         "by_reason": by_reason,
@@ -663,4 +729,3 @@ def write_decisions(report, path=None):
 
     atomic_write(path, json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     return path
-

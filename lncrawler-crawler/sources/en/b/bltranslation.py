@@ -15,6 +15,7 @@ synopsis (text after a "Synopsis:" line, if the post has one). Chapter posts are
 early-access footer (0 locked posts in a 101-post sample).
 Human translators; the site has no per-novel page.
 """
+
 import logging
 import re
 from urllib.parse import quote
@@ -82,15 +83,17 @@ class BlTranslationCrawler(BloggerLabelTemplate):
         post (not only the info record). Manhua, Author, Short Story and the
         other prefixes are not novels."""
         return [
-            t for t in super().list_labels()
-            if t.startswith(_NOVEL_PREFIX) and any(
+            t
+            for t in super().list_labels()
+            if t.startswith(_NOVEL_PREFIX)
+            and any(
                 "info" not in [c["term"] for c in e.get("category", [])]
                 for e in self.label_posts(t)
             )
         ]
 
     def label_title(self, label: str) -> str:
-        return label[len(_NOVEL_PREFIX):].strip()
+        return label[len(_NOVEL_PREFIX) :].strip()
 
     def _info_entry(self, label: str):
         """The label's info post (feed entry), or None. One feed walk per label."""
@@ -105,7 +108,9 @@ class BlTranslationCrawler(BloggerLabelTemplate):
             )
             batch = (data.get("feed", {}) or {}).get("entry") or []
             for e in batch:
-                if found is None and "info" in [c["term"] for c in e.get("category", [])]:
+                if found is None and "info" in [
+                    c["term"] for c in e.get("category", [])
+                ]:
                     found = e
             if not batch:
                 break
@@ -118,14 +123,21 @@ class BlTranslationCrawler(BloggerLabelTemplate):
         info = self._info_entry(label)
         info_link = None
         if info:
-            info_link = next(x["href"] for x in info["link"] if x.get("rel") == "alternate")
+            info_link = next(
+                x["href"] for x in info["link"] if x.get("rel") == "alternate"
+            )
         super().read_novel_info()
         before = len(self.chapters)
         if info_link:
             self.chapters = [c for c in self.chapters if c.url != info_link]
         for i, c in enumerate(self.chapters, 1):
             c.id = i
-        logger.info("%s: %d chapters, %d info record skipped", label, len(self.chapters), before - len(self.chapters))
+        logger.info(
+            "%s: %d chapters, %d info record skipped",
+            label,
+            len(self.chapters),
+            before - len(self.chapters),
+        )
         if not self.chapters:
             raise LNException(f"No posts under label {label}")
 
@@ -137,7 +149,7 @@ class BlTranslationCrawler(BloggerLabelTemplate):
         terms = [c["term"] for c in info.get("category", [])]
         for t in terms:
             if t.startswith("Author: "):
-                self.novel_author = t[len("Author: "):].strip()
+                self.novel_author = t[len("Author: ") :].strip()
         if "completed" in terms:
             self.status = NovelStatus.completed
         elif "dropped" in terms:
@@ -158,10 +170,10 @@ class BlTranslationCrawler(BloggerLabelTemplate):
         self.novel_tags = _genres(text.split("\n"))
         m = _SYNOPSIS_RE.search(text)
         if m:
-            rest = text[m.end():]
+            rest = text[m.end() :]
             end = _SYNOPSIS_END_RE.search(rest)
             if end:
-                rest = rest[:end.start()]
+                rest = rest[: end.start()]
             self.novel_synopsis = rest.strip()[:_SYNOPSIS_MAX_LEN]
 
     def download_chapter_body(self, chapter: Chapter) -> str:

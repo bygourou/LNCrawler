@@ -19,13 +19,23 @@ from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 # Site sections that hold articles, not novels.
-_NOT_NOVEL = {"articles", "glossaries", "guides", "interviews", "magazine", "polls", "uncategorized"}
+_NOT_NOVEL = {
+    "articles",
+    "glossaries",
+    "guides",
+    "interviews",
+    "magazine",
+    "polls",
+    "uncategorized",
+}
 _INDEX_POST = re.compile(r"\bIndex\b(?:\s*\[[^\]]*\])?\s*$", re.I)
 _SEPARATOR = re.compile(r"^\s*[:\-–—|~]+\s*")
 _LABEL_LINE = re.compile(r"^[A-Za-z][A-Za-z ]{1,40}:$")
 # A line of the chapter list that some index posts put under the blurb: "Raws", "Chapters",
 # "CHAPTER 4 [TRANSLATOR]".
-_CHAPTER_LIST_LINE = re.compile(r"^(?:raws?|chapters?):?$|^chapter\s*\d+\s*(?:\[[^\]]*\])?$", re.I)
+_CHAPTER_LIST_LINE = re.compile(
+    r"^(?:raws?|chapters?):?$|^chapter\s*\d+\s*(?:\[[^\]]*\])?$", re.I
+)
 
 
 def _norm(text: str) -> str:
@@ -37,14 +47,31 @@ def _norm(text: str) -> str:
 _NAV_WORD = r"(?:(?:pre\w*|previous|next)\s+chapter|pre\w*\s*v?|previous|next|index|toc|table of contents|home|back)"
 _NAV_BLOCK = re.compile(rf"^[\W_]*{_NAV_WORD}(?:[\W_]+{_NAV_WORD})*[\W_]*$", re.I)
 # Translator and editor credit lines.
-_CREDIT_LINE = re.compile(r"^\s*(?:TL|ED|PR|Editors?|Translators?|Proofreaders?)\s*:", re.I)
+_CREDIT_LINE = re.compile(
+    r"^\s*(?:TL|ED|PR|Editors?|Translators?|Proofreaders?)\s*:", re.I
+)
 # A separator rule: dashes, stars, tildes and the like. Dots and ellipses are text.
 _RULE_LINE = re.compile(r"^[\s*~\-–—_=+#•|]+$")
 # WordPress poll shortcode left as text.
 _POLL_SHORTCODE = re.compile(r"^\[poll\b[^\]]*\]$", re.I)
 # Promo posts: teaser bundles and newsletter issues, matched on title and excerpt.
-_PROMO = re.compile(r"teasers?\b.*\bbundle|bundle\b.*\bteasers?|\bnewsletter|\bedgenotes\b", re.I | re.S)
-_BLOCK_TAGS = ["p", "div", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote"]
+_PROMO = re.compile(
+    r"teasers?\b.*\bbundle|bundle\b.*\bteasers?|\bnewsletter|\bedgenotes\b", re.I | re.S
+)
+_BLOCK_TAGS = [
+    "p",
+    "div",
+    "ul",
+    "ol",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "blockquote",
+]
 
 
 class AmeryEdgeCrawler(WPCategoryTemplate):
@@ -104,7 +131,8 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
     def search_novel(self, query: str) -> List[SearchResult]:
         words = query.lower().split()
         cats = [
-            c for c in self._novel_cats()
+            c
+            for c in self._novel_cats()
             if all(w in unescape(c.get("name", "")).lower() for w in words)
         ]
         return [self._cat_result(c) for c in cats][:50]
@@ -145,7 +173,11 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
 
     def _index_post(self, name: str) -> Optional[dict]:
         """The "<novel> – Index" post for a novel, found by title."""
-        ids = [c["id"] for c in self._all_categories() if (c.get("slug") or "").endswith("-index")]
+        ids = [
+            c["id"]
+            for c in self._all_categories()
+            if (c.get("slug") or "").endswith("-index")
+        ]
         if not ids:
             return None
         posts = self.get_json(
@@ -164,13 +196,17 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
     def _index_fields(self, post: dict) -> Tuple[str, str, Optional[str]]:
         """Author, synopsis and cover from an index post's "Label:" paragraphs."""
         soup = self.make_soup(post.get("content", {}).get("rendered", ""))
-        texts = [" ".join(p.get_text(" ", strip=True).split()) for p in soup.find_all("p")]
+        texts = [
+            " ".join(p.get_text(" ", strip=True).split()) for p in soup.find_all("p")
+        ]
         author, summary = "", []
         for i, text in enumerate(texts):
             if text.lower().startswith("author:") and not author:
-                author = text[len("author:"):].strip() or (texts[i + 1] if i + 1 < len(texts) else "")
+                author = text[len("author:") :].strip() or (
+                    texts[i + 1] if i + 1 < len(texts) else ""
+                )
             elif text.lower().startswith("summary:"):
-                rest = text[len("summary:"):].strip()
+                rest = text[len("summary:") :].strip()
                 if rest:
                     summary.append(rest)
                 for t in texts[i + 1 :]:
@@ -203,8 +239,10 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 continue
             # Post titles start with the novel name; the chapter title is the rest.
             if name and title.lower().startswith(name):
-                title = _SEPARATOR.sub("", title[len(name):]).strip() or title
+                title = _SEPARATOR.sub("", title[len(name) :]).strip() or title
             kept.append(
-                Chapter(id=len(kept) + 1, title=title, url=c.url, volume=1, extra=c.extra)
+                Chapter(
+                    id=len(kept) + 1, title=title, url=c.url, volume=1, extra=c.extra
+                )
             )
         self.chapters = kept

@@ -27,7 +27,9 @@ def make_novel_with_sources(test, slug="reading-position", chapters_by_source=No
     for source_slug, chapters in (chapters_by_source or {}).items():
         source = NovelFromSource.objects.create(
             novel=novel,
-            external_source=ExternalSource.objects.create(source_name=f"Name {source_slug}"),
+            external_source=ExternalSource.objects.create(
+                source_name=f"Name {source_slug}"
+            ),
             title=slug,
             source_url=f"http://{source_slug}/{slug}",
             source_slug=source_slug,
@@ -54,11 +56,14 @@ class ReadingPositionEndpointTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="reader", email="reader@example.com", password="pw12345!"
         )
-        self.novel, sources = make_novel_with_sources(self, chapters_by_source={
-            "source-a": {1: True, 2: True, 3: True},
-            # Chapter 4 is listed but has no content, so it cannot be read.
-            "source-b": {1: True, 2: True, 3: True, 4: False, 5: True},
-        })
+        self.novel, sources = make_novel_with_sources(
+            self,
+            chapters_by_source={
+                "source-a": {1: True, 2: True, 3: True},
+                # Chapter 4 is listed but has no content, so it cannot be read.
+                "source-b": {1: True, 2: True, 3: True, 4: False, 5: True},
+            },
+        )
         self.source_a = sources["source-a"]
         self.source_b = sources["source-b"]
         self.client.force_login(self.user)
@@ -72,7 +77,9 @@ class ReadingPositionEndpointTests(TestCase):
                 "chapter_number": chapter_number,
             },
         )
-        return self.client.post(url, data=json.dumps(body), content_type="application/json")
+        return self.client.post(
+            url, data=json.dumps(body), content_type="application/json"
+        )
 
     def _history(self):
         return ReadingHistory.objects.get(user=self.user, novel=self.novel)
@@ -103,7 +110,9 @@ class ReadingPositionEndpointTests(TestCase):
         self._save(self.source_b, 1, {"progress": 0})
 
         self.assertEqual(self._history().source, self.source_b)
-        self.assertEqual(ReadingHistory.objects.filter(user=self.user, novel=self.novel).count(), 1)
+        self.assertEqual(
+            ReadingHistory.objects.filter(user=self.user, novel=self.novel).count(), 1
+        )
 
     def test_progress_is_clamped_to_zero_and_one(self):
         self._save(self.source_a, 1, {"progress": 1.7})
@@ -136,7 +145,9 @@ class ReadingPositionEndpointTests(TestCase):
                 "chapter_number": 1,
             },
         )
-        response = self.client.post(url, data='{"progress": NaN}', content_type="application/json")
+        response = self.client.post(
+            url, data='{"progress": NaN}', content_type="application/json"
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_chapter_without_content_is_a_conflict(self):
@@ -163,8 +174,10 @@ class ReadingPositionEndpointTests(TestCase):
         self.assertNotIn("word_read", response.data)
         with connection.cursor() as cursor:
             columns = {
-                column.name for column in connection.introspection.get_table_description(
-                    cursor, get_user_model()._meta.db_table,
+                column.name
+                for column in connection.introspection.get_table_description(
+                    cursor,
+                    get_user_model()._meta.db_table,
                 )
             }
         self.assertNotIn("word_read", columns)
@@ -177,18 +190,24 @@ class ResumeRuleTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="resumer", email="resumer@example.com", password="pw12345!"
         )
-        self.novel, sources = make_novel_with_sources(self, chapters_by_source={
-            # Chapter 2 is a gap: listed but without content.
-            "source-a": {1: True, 2: False, 3: True, 4: True, 5: True},
-        })
+        self.novel, sources = make_novel_with_sources(
+            self,
+            chapters_by_source={
+                # Chapter 2 is a gap: listed but without content.
+                "source-a": {1: True, 2: False, 3: True, 4: True, 5: True},
+            },
+        )
         self.source = sources["source-a"]
         self.chapters = {
-            chapter.chapter_id: chapter for chapter in Chapter.objects.filter(novel_from_source=self.source)
+            chapter.chapter_id: chapter
+            for chapter in Chapter.objects.filter(novel_from_source=self.source)
         }
 
     def _history(self, current=None, position=0):
         return ReadingHistory.objects.create(
-            user=self.user, novel=self.novel, source=self.source,
+            user=self.user,
+            novel=self.novel,
+            source=self.source,
             current_chapter=self.chapters[current] if current is not None else None,
             position=position,
         )
@@ -244,7 +263,10 @@ class ResumeRuleTests(TestCase):
         annotated = self._data(
             annotate_reading_history(
                 ReadingHistory.objects.filter(user=self.user).select_related(
-                    "source__latest_available_chapter", "source__external_source", "novel", "current_chapter",
+                    "source__latest_available_chapter",
+                    "source__external_source",
+                    "novel",
+                    "current_chapter",
                 )
             ).get()
         )
@@ -260,20 +282,34 @@ class SetReadingPositionTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="helper", email="helper@example.com", password="pw12345!"
         )
-        self.novel, sources = make_novel_with_sources(self, chapters_by_source={
-            "source-a": {1: True, 2: True, 3: True},
-            "source-b": {1: True, 2: True, 3: True, 4: True},
-        })
+        self.novel, sources = make_novel_with_sources(
+            self,
+            chapters_by_source={
+                "source-a": {1: True, 2: True, 3: True},
+                "source-b": {1: True, 2: True, 3: True, 4: True},
+            },
+        )
         self.source_a = sources["source-a"]
         self.source_b = sources["source-b"]
-        self.chapters_a = {c.chapter_id: c for c in Chapter.objects.filter(novel_from_source=self.source_a)}
-        self.chapters_b = {c.chapter_id: c for c in Chapter.objects.filter(novel_from_source=self.source_b)}
+        self.chapters_a = {
+            c.chapter_id: c
+            for c in Chapter.objects.filter(novel_from_source=self.source_a)
+        }
+        self.chapters_b = {
+            c.chapter_id: c
+            for c in Chapter.objects.filter(novel_from_source=self.source_b)
+        }
 
     def _set(self, chapter_number, position, forward_only=False, source=None):
         source = source or self.source_a
         chapters = self.chapters_a if source == self.source_a else self.chapters_b
         return set_reading_position(
-            self.user, self.novel, source, chapters[chapter_number], position, forward_only=forward_only,
+            self.user,
+            self.novel,
+            source,
+            chapters[chapter_number],
+            position,
+            forward_only=forward_only,
         )
 
     def _row(self):
@@ -312,7 +348,9 @@ class SetReadingPositionTests(TestCase):
         self.assertEqual(row.source, self.source_b)
 
     def test_forward_only_sets_a_row_without_a_current_chapter(self):
-        ReadingHistory.objects.create(user=self.user, novel=self.novel, source=self.source_a)
+        ReadingHistory.objects.create(
+            user=self.user, novel=self.novel, source=self.source_a
+        )
 
         row = self._set(1, 1, forward_only=True)
 
@@ -339,10 +377,13 @@ class SourcePageReadingHistoryTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="sourcepage", email="sourcepage@example.com", password="pw12345!"
         )
-        self.novel, sources = make_novel_with_sources(self, chapters_by_source={
-            "source-a": {1: True, 2: True, 3: True},
-            "source-b": {1: True, 2: True, 3: True, 4: True},
-        })
+        self.novel, sources = make_novel_with_sources(
+            self,
+            chapters_by_source={
+                "source-a": {1: True, 2: True, 3: True},
+                "source-b": {1: True, 2: True, 3: True, 4: True},
+            },
+        )
         self.source_a = sources["source-a"]
         self.source_b = sources["source-b"]
         self.client.force_login(self.user)
@@ -358,8 +399,12 @@ class SourcePageReadingHistoryTests(TestCase):
 
     def test_history_on_another_source_of_the_novel_is_shown_with_its_resume(self):
         ReadingHistory.objects.create(
-            user=self.user, novel=self.novel, source=self.source_a,
-            current_chapter=Chapter.objects.get(novel_from_source=self.source_a, chapter_id=1),
+            user=self.user,
+            novel=self.novel,
+            source=self.source_a,
+            current_chapter=Chapter.objects.get(
+                novel_from_source=self.source_a, chapter_id=1
+            ),
             position=0.3,
         )
 
@@ -373,8 +418,12 @@ class SourcePageReadingHistoryTests(TestCase):
 
     def test_the_page_of_the_row_source_shows_the_same_history(self):
         ReadingHistory.objects.create(
-            user=self.user, novel=self.novel, source=self.source_a,
-            current_chapter=Chapter.objects.get(novel_from_source=self.source_a, chapter_id=2),
+            user=self.user,
+            novel=self.novel,
+            source=self.source_a,
+            current_chapter=Chapter.objects.get(
+                novel_from_source=self.source_a, chapter_id=2
+            ),
             position=0.5,
         )
 
@@ -384,7 +433,9 @@ class SourcePageReadingHistoryTests(TestCase):
         self.assertEqual(history["current_chapter"]["chapter_id"], 2)
 
     def test_no_current_chapter_shows_no_history(self):
-        ReadingHistory.objects.create(user=self.user, novel=self.novel, source=self.source_a)
+        ReadingHistory.objects.create(
+            user=self.user, novel=self.novel, source=self.source_a
+        )
 
         self.assertIsNone(self._detail(self.source_b)["reading_history"])
 
@@ -394,17 +445,26 @@ class PublicProfileReadingTests(TestCase):
 
     def setUp(self):
         self.owner = get_user_model().objects.create_user(
-            username="profilereader", email="profilereader@example.com", password="pw12345!"
+            username="profilereader",
+            email="profilereader@example.com",
+            password="pw12345!",
         )
         self.owner.privacy_settings = {"reading_history": "public"}
         self.owner.save()
-        self.novel, sources = make_novel_with_sources(self, chapters_by_source={
-            "source-a": {1: True, 2: True, 3: True},
-        })
+        self.novel, sources = make_novel_with_sources(
+            self,
+            chapters_by_source={
+                "source-a": {1: True, 2: True, 3: True},
+            },
+        )
         self.source = sources["source-a"]
         ReadingHistory.objects.create(
-            user=self.owner, novel=self.novel, source=self.source,
-            current_chapter=Chapter.objects.get(novel_from_source=self.source, chapter_id=2),
+            user=self.owner,
+            novel=self.novel,
+            source=self.source,
+            current_chapter=Chapter.objects.get(
+                novel_from_source=self.source, chapter_id=2
+            ),
             position=0.6,
         )
 
@@ -414,7 +474,9 @@ class PublicProfileReadingTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
-    def test_currently_reading_and_recent_reads_carry_current_chapter_and_position(self):
+    def test_currently_reading_and_recent_reads_carry_current_chapter_and_position(
+        self,
+    ):
         data = self._profile()
 
         entry = data["currently_reading"]

@@ -86,7 +86,9 @@ Reply with one compact JSON object giving, for each set id, the labels of the me
 def load_embeddings():
     """Return ``(tag_ids, matrix)`` for every tag embedded by the current model."""
     rows = list(
-        Tag.objects.filter(embedding__isnull=False, embedding_model=settings.EMBED_MODEL)
+        Tag.objects.filter(
+            embedding__isnull=False, embedding_model=settings.EMBED_MODEL
+        )
         .order_by("pk")
         .values_list("pk", "embedding")
     )
@@ -130,9 +132,14 @@ def embed_missing(batch_size=None, sleep=time.sleep):
                 if attempt == EMBED_MAX_RETRIES:
                     logger.warning("Tag embedding rate limited; stopping for this run")
                     return done
-                sleep(llm_service.retry_after_seconds(
-                    exc.retry_after, DEFAULT_RETRY_SECONDS, minimum=None, number=float,
-                ))
+                sleep(
+                    llm_service.retry_after_seconds(
+                        exc.retry_after,
+                        DEFAULT_RETRY_SECONDS,
+                        minimum=None,
+                        number=float,
+                    )
+                )
             except llm_service.LLMError as exc:
                 logger.warning("Tag embedding failed: %s", exc)
                 return done
@@ -201,7 +208,9 @@ def cooccurrence_edges(rows, min_novels, min_ratio, top_k, block=COOC_BLOCK):
     # M: source x tag membership; P: novel x source membership (both binary).
     M = sparse.csr_matrix((ones, (src, tag)), shape=(len(source_index), len(tag_ids)))
     M.data[:] = 1
-    P = sparse.csr_matrix((ones, (nov, src)), shape=(len(novel_index), len(source_index)))
+    P = sparse.csr_matrix(
+        (ones, (nov, src)), shape=(len(novel_index), len(source_index))
+    )
     P.data[:] = 1
     # T: novel x tag, binary. A novel carries a tag if any of its sources does.
     T = (P @ M).tocsr()
@@ -252,7 +261,8 @@ def trigram_edges(threshold):
     with transaction.atomic(), connection.cursor() as cursor:
         # set_config(..., true) is SET LOCAL that accepts a bound parameter.
         cursor.execute(
-            "SELECT set_config('pg_trgm.similarity_threshold', %s, true)", [str(threshold)]
+            "SELECT set_config('pg_trgm.similarity_threshold', %s, true)",
+            [str(threshold)],
         )
         cursor.execute(sql)
         rows = cursor.fetchall()
@@ -336,7 +346,11 @@ def store_clusters(clusters):
         _row, made = Candidate.objects.get_or_create(
             kind=Candidate.KIND_TAG_MERGE,
             signature=signature,
-            defaults={"target_ids": ids, "target_names": [names[pk] for pk in ids], "signals": signals},
+            defaults={
+                "target_ids": ids,
+                "target_names": [names[pk] for pk in ids],
+                "signals": signals,
+            },
         )
         created += made
     return created
@@ -390,7 +404,7 @@ def parse_judge_response(data, label_maps):
             continue
         try:
             index = int(item.get("group")) - 1
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         if not 0 <= index < len(label_maps):
             continue
@@ -424,11 +438,15 @@ def parse_judge_response(data, label_maps):
             if not canonical or len(canonical) > 100:
                 continue
             used.update(members)
-            results[index].append({
-                "members": [labels[label] for label in members],
-                "canonical": canonical,
-                "confidence": llm_service.parse_confidence(raw_set.get("confidence"), default=None),
-            })
+            results[index].append(
+                {
+                    "members": [labels[label] for label in members],
+                    "canonical": canonical,
+                    "confidence": llm_service.parse_confidence(
+                        raw_set.get("confidence"), default=None
+                    ),
+                }
+            )
     return results
 
 
@@ -486,7 +504,9 @@ def parse_verify_response(content, set_ids):
             answers[set_id] = [label for label in keep if isinstance(label, str)]
     for set_id in set_ids:
         if set_id not in answers:
-            raise llm_service.LLMParseError(f"verification reply has no answer for set {set_id}")
+            raise llm_service.LLMParseError(
+                f"verification reply has no answer for set {set_id}"
+            )
     return answers
 
 
@@ -521,14 +541,16 @@ def plan_sets(sets):
         else:
             survivor = max(members, key=lambda tag: (usage.get(tag.pk, 0), -tag.pk))
             rename = True
-        plans.append({
-            "proposed": proposed,
-            "members": members,
-            "survivor": survivor,
-            "rename": rename,
-            "outside": existing is not None and existing.pk not in member_ids,
-            "ids": member_ids | {survivor.pk},
-        })
+        plans.append(
+            {
+                "proposed": proposed,
+                "members": members,
+                "survivor": survivor,
+                "rename": rename,
+                "outside": existing is not None and existing.pk not in member_ids,
+                "ids": member_ids | {survivor.pk},
+            }
+        )
     return plans, usage
 
 
@@ -550,7 +572,9 @@ def review_reasons(plans, usage):
             )
         if sum(1 for pk in plan["ids"] if usage.get(pk, 0) > big_usage) >= 2:
             reasons.append(f"'{name}' joins several widely used tags")
-        if any(pair_key(a, b) in blocked for a, b in combinations(sorted(plan["ids"]), 2)):
+        if any(
+            pair_key(a, b) in blocked for a, b in combinations(sorted(plan["ids"]), 2)
+        ):
             reasons.append(f"'{name}' contains a pair marked as not mergeable")
     return reasons
 
@@ -589,7 +613,9 @@ def _apply_set(plan, candidate):
     entries = []
     survivor = plan["survivor"]
     if not Tag.objects.filter(pk=survivor.pk).exists():
-        raise MergeError(f"'{survivor.name}' was merged away while this cluster was applied.")
+        raise MergeError(
+            f"'{survivor.name}' was merged away while this cluster was applied."
+        )
     if plan["rename"]:
         entry = apply_rename(survivor, plan["proposed"]["canonical"])
         if entry is not None:

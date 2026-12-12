@@ -49,7 +49,9 @@ class RegistryEntry:
 def crawler_enabled(cls) -> bool:
     """The liveness test, the same one ``crawler_registry.has_crawler`` uses.
     (A `disabled.yaml` row is not a crawler and never reaches this test.)"""
-    return not (getattr(cls, "is_disabled", False) or getattr(cls, "disable_reason", None))
+    return not (
+        getattr(cls, "is_disabled", False) or getattr(cls, "disable_reason", None)
+    )
 
 
 def _handles(cls):
@@ -94,7 +96,9 @@ def load_registry():
             key=normalize_source_name(getattr(cls, "key", "") or ""),
             enabled=enabled,
             disable_kind=getattr(cls, "disable_kind", None) if not enabled else None,
-            disable_reason=getattr(cls, "disable_reason", None) if not enabled else None,
+            disable_reason=getattr(cls, "disable_reason", None)
+            if not enabled
+            else None,
         )
         for handle in _handles(cls):
             previous = registry.get(handle)
@@ -113,7 +117,9 @@ def load_registry():
 
         disabled_rows = load_disabled()
     except Exception as exc:
-        logger.warning("sources/disabled.yaml failed to load, its sites stay unresolved: %s", exc)
+        logger.warning(
+            "sources/disabled.yaml failed to load, its sites stay unresolved: %s", exc
+        )
         disabled_rows = []
     for row in disabled_rows:
         entry = RegistryEntry(
@@ -182,18 +188,21 @@ def sync_disabled_statuses(registry=None):
 
     disabled = cleared = 0
     if to_disable:
-        disabled = ExternalSource.objects.filter(pk__in=to_disable, status="alive").update(
-            status="disabled"
-        )
+        disabled = ExternalSource.objects.filter(
+            pk__in=to_disable, status="alive"
+        ).update(status="disabled")
     if to_clear:
-        cleared = ExternalSource.objects.filter(pk__in=to_clear, status="disabled").update(
-            status="alive"
-        )
+        cleared = ExternalSource.objects.filter(
+            pk__in=to_clear, status="disabled"
+        ).update(status="alive")
     if (len(to_disable), len(to_clear)) != (disabled, cleared):
         logger.info(
             "source status changed under sync_source_registry: planned %d -> disabled, "
             "%d -> alive; wrote %d and %d",
-            len(to_disable), len(to_clear), disabled, cleared,
+            len(to_disable),
+            len(to_clear),
+            disabled,
+            cleared,
         )
     return disabled, cleared
 
@@ -233,7 +242,9 @@ def backfill_keys(registry=None):
     # above, so "named first, then oldest" holds.
     resolved.sort(key=lambda row: normalize_source_name(row[1]) != row[2])
 
-    taken = set(ExternalSource.objects.exclude(key__isnull=True).values_list("key", flat=True))
+    taken = set(
+        ExternalSource.objects.exclude(key__isnull=True).values_list("key", flat=True)
+    )
     filled, conflicts = 0, []
     for pk, source_name, key in resolved:
         if key in taken:

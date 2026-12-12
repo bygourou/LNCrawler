@@ -276,7 +276,9 @@ class ArmaellLibraryCrawler(EpubCrawler):
             self.progress = index
 
         if not self.novel_title:
-            self.novel_title = self.novel_url.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+            self.novel_title = (
+                self.novel_url.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+            )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)

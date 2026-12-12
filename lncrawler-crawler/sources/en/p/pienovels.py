@@ -8,6 +8,7 @@ browse only read it. Novel page splits chapters into a "Free Content" and a "Pai
 Content" dropdown (paid = pie coins). Bodies: ``wp/v2/chapter?slug=``. Paywall
 is per novel: paid chapters are skipped and counted.
 """
+
 import logging
 import random
 import re
@@ -72,11 +73,17 @@ class PieNovelsCrawler(Crawler):
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
                 time.sleep(random.uniform(1.0, 2.5))
-            url = f"{self.home_url}novels/feed/" + (f"?paged={page}" if page > 1 else "")
+            url = f"{self.home_url}novels/feed/" + (
+                f"?paged={page}" if page > 1 else ""
+            )
             try:
                 text = self.get_response(url).text
             except Exception as e:
-                if page > 1 and getattr(getattr(e, "response", None), "status_code", None) == 404:
+                if (
+                    page > 1
+                    and getattr(getattr(e, "response", None), "status_code", None)
+                    == 404
+                ):
                     break
                 raise
             items = re.findall(r"<item>(.*?)</item>", text, re.S)
@@ -97,7 +104,9 @@ class PieNovelsCrawler(Crawler):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.strip().lower()
-        return [SearchResult(**r) for r in self._catalog() if q in r["title"].lower()][:50]
+        return [SearchResult(**r) for r in self._catalog() if q in r["title"].lower()][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return [SearchResult(**r) for r in self._catalog()[offset : offset + limit]]
@@ -151,13 +160,17 @@ class PieNovelsCrawler(Crawler):
             if url in seen:
                 continue
             seen.add(url)
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1)
+            )
         if locked:
             logger.info("Skipped %d paid chapter(s) of %s", locked, self.novel_url)
 
     def download_chapter_body(self, chapter) -> str:
         slug = chapter.url.rstrip("/").split("/")[-1]
-        data = self.get_json(f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content")
+        data = self.get_json(
+            f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content"
+        )
         if not data:
             raise LNException(f"Chapter not found: {chapter.url}")
         html = data[0]["content"]["rendered"]

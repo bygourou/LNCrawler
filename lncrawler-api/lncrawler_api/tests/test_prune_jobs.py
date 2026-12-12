@@ -19,8 +19,8 @@ def make_job(job_type, status, *, age_days):
     job = Job.objects.create(
         job_type=job_type,
         status=status,
-        query='{}',
-        search_results={'scorecard_path': '/srv/reports/verify/2026-01-01/a.test.json'},
+        query="{}",
+        search_results={"scorecard_path": "/srv/reports/verify/2026-01-01/a.test.json"},
     )
     # `updated_at` is auto_now on save(); a queryset update sets the age directly.
     Job.objects.filter(pk=job.pk).update(
@@ -32,32 +32,26 @@ def make_job(job_type, status, *, age_days):
 class PruneJobsTests(TestCase):
     def run_prune(self):
         out = io.StringIO()
-        call_command('prune_jobs', '--days', '30', stdout=out)
+        call_command("prune_jobs", "--days", "30", stdout=out)
         return out.getvalue()
 
     def test_an_old_completed_verify_job_is_deleted(self):
-        job = make_job(
-            Job.JOB_TYPE_VERIFY, Job.STATUS_SEARCH_COMPLETED, age_days=31
-        )
+        job = make_job(Job.JOB_TYPE_VERIFY, Job.STATUS_SEARCH_COMPLETED, age_days=31)
 
         output = self.run_prune()
 
         self.assertFalse(Job.objects.filter(pk=job.pk).exists())
-        self.assertIn('Deleted 1 old job(s)', output)
+        self.assertIn("Deleted 1 old job(s)", output)
 
     def test_a_recent_completed_verify_job_is_kept(self):
-        job = make_job(
-            Job.JOB_TYPE_VERIFY, Job.STATUS_SEARCH_COMPLETED, age_days=29
-        )
+        job = make_job(Job.JOB_TYPE_VERIFY, Job.STATUS_SEARCH_COMPLETED, age_days=29)
 
         self.run_prune()
 
         self.assertTrue(Job.objects.filter(pk=job.pk).exists())
 
     def test_an_old_completed_search_job_is_kept_as_before(self):
-        job = make_job(
-            Job.JOB_TYPE_SEARCH, Job.STATUS_SEARCH_COMPLETED, age_days=31
-        )
+        job = make_job(Job.JOB_TYPE_SEARCH, Job.STATUS_SEARCH_COMPLETED, age_days=31)
 
         self.run_prune()
 

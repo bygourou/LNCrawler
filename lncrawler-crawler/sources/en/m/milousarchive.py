@@ -24,6 +24,7 @@ published in the REST data, so those stay empty.
 Not on the site: adult flag and tags. Locked posts, if any, are skipped by the
 template (no lock marker was seen in the sampled chapters).
 """
+
 import logging
 import re
 

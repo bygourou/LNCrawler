@@ -73,7 +73,9 @@ class TruyenHoanCrawler(Crawler):
         return results[offset : offset + limit]
 
     def read_novel_info(self):
-        match = re.search(r"^(https://truyenhoan\.com/[a-z0-9-]+\.\d+)/?", self.novel_url)
+        match = re.search(
+            r"^(https://truyenhoan\.com/[a-z0-9-]+\.\d+)/?", self.novel_url
+        )
         assert match, "No TruyenHoan novel id in url"
         base = match.group(1) + "/"
         self.novel_url = base
@@ -126,7 +128,9 @@ class TruyenHoanCrawler(Crawler):
             # Scope to the main list: the novel page also shows a "latest chapters" box first.
             for a in page_soup.select("ul.list-chapter a[href*='/chuong-']"):
                 href = a.get("href", "")
-                if not re.match(r"^https://truyenhoan\.com/[a-z0-9-]+/chuong-\d+\.html$", href):
+                if not re.match(
+                    r"^https://truyenhoan\.com/[a-z0-9-]+/chuong-\d+\.html$", href
+                ):
                     continue
                 if href in seen:
                     continue

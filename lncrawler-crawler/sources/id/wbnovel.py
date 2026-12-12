@@ -93,9 +93,7 @@ class WBNovelCrawler(Crawler):
 
         alt = info.get("alternative", "")
         if alt.lower() not in ("", "updating"):
-            self.alternative_titles = [
-                x.strip() for x in alt.split(",") if x.strip()
-            ]
+            self.alternative_titles = [x.strip() for x in alt.split(",") if x.strip()]
 
         status = info.get("status", "").lower()
         if status == "ongoing":

@@ -6,6 +6,7 @@ through the admin or the API, and record ``decided_by`` human, except
 as decided by the LLM), and ``rejudge_candidate``, which puts a candidate back in the
 LLM queue.
 """
+
 import logging
 
 from django.db import transaction
@@ -48,7 +49,9 @@ def _lock(candidate):
 
 def _ensure_unclaimed(candidate):
     if candidate.claimed_at is not None:
-        raise CandidateError("This candidate is being judged by the LLM; try again once the judgement is saved.")
+        raise CandidateError(
+            "This candidate is being judged by the LLM; try again once the judgement is saved."
+        )
 
 
 def _mark(candidate, status):
@@ -57,7 +60,9 @@ def _mark(candidate, status):
     candidate.decided_by = Candidate.DECIDED_HUMAN
     candidate.decided_at = timezone.now()
     candidate.reason = ""
-    candidate.save(update_fields=["status", "decided_by", "decided_at", "reason", "updated_at"])
+    candidate.save(
+        update_fields=["status", "decided_by", "decided_at", "reason", "updated_at"]
+    )
 
 
 def _apply(candidate, decided_by=Candidate.DECIDED_HUMAN):
@@ -73,7 +78,9 @@ def _apply(candidate, decided_by=Candidate.DECIDED_HUMAN):
     try:
         with transaction.atomic():
             entries = task.apply_change(
-                candidate, candidate.verdict or {}, by_human=decided_by == Candidate.DECIDED_HUMAN,
+                candidate,
+                candidate.verdict or {},
+                by_human=decided_by == Candidate.DECIDED_HUMAN,
             )
     except (MergeError, NeedsReview, PlanChanged) as exc:
         raise CandidateError(str(exc)) from exc
@@ -83,7 +90,9 @@ def _apply(candidate, decided_by=Candidate.DECIDED_HUMAN):
     candidate.status = Candidate.STATUS_APPLIED
     candidate.decided_by = decided_by
     candidate.decided_at = timezone.now()
-    candidate.save(update_fields=["undo", "status", "decided_by", "decided_at", "updated_at"])
+    candidate.save(
+        update_fields=["undo", "status", "decided_by", "decided_at", "updated_at"]
+    )
     return candidate
 
 
@@ -98,21 +107,31 @@ def _apply_two_phase(task, candidate, decided_by=Candidate.DECIDED_HUMAN):
     with transaction.atomic():
         locked = Candidate.objects.select_for_update().filter(pk=candidate.pk).first()
         if locked is None or locked.status != candidate.status:
-            raise CandidateError("This candidate changed while it was being decided; reload it.")
+            raise CandidateError(
+                "This candidate changed while it was being decided; reload it."
+            )
         _ensure_unclaimed(locked)
         Candidate.objects.filter(pk=candidate.pk).update(claimed_at=token)
     try:
         entries = task.apply_change(
-            candidate, candidate.verdict or {}, by_human=decided_by == Candidate.DECIDED_HUMAN,
+            candidate,
+            candidate.verdict or {},
+            by_human=decided_by == Candidate.DECIDED_HUMAN,
         )
     except (MergeError, NeedsReview, PlanChanged) as exc:
-        Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(claimed_at=None)
+        Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(
+            claimed_at=None
+        )
         raise CandidateError(str(exc)) from exc
     except FolderBusy as exc:
-        Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(claimed_at=None)
+        Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(
+            claimed_at=None
+        )
         raise CandidateError(BUSY_MESSAGE) from exc
     except Exception:
-        Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(claimed_at=None)
+        Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(
+            claimed_at=None
+        )
         raise
     now = timezone.now()
     # The change ran: it is recorded whatever happened to the claim, or it could not be undone.
@@ -125,8 +144,15 @@ def _apply_two_phase(task, candidate, decided_by=Candidate.DECIDED_HUMAN):
         updated_at=now,
     )
     if not written:
-        logger.error("Candidate %s (%s) vanished while applying; undo entries %s", candidate.pk, candidate.kind, entries)
-        raise CandidateError("The change ran, but the candidate was deleted meanwhile; its undo entries are in the log.")
+        logger.error(
+            "Candidate %s (%s) vanished while applying; undo entries %s",
+            candidate.pk,
+            candidate.kind,
+            entries,
+        )
+        raise CandidateError(
+            "The change ran, but the candidate was deleted meanwhile; its undo entries are in the log."
+        )
     candidate.refresh_from_db()
     return candidate
 
@@ -165,12 +191,23 @@ def redecide_candidate(candidate):
         _ensure_status(candidate, Candidate.STATUS_REVIEW, Candidate.STATUS_REJECTED)
         _ensure_unclaimed(candidate)
         if candidate.decided_by != Candidate.DECIDED_LLM:
-            raise CandidateError("Only a decision made by the LLM can be decided again.")
+            raise CandidateError(
+                "Only a decision made by the LLM can be decided again."
+            )
         if not isinstance(candidate.verdict, dict) or "answer" not in candidate.verdict:
-            raise CandidateError("This candidate has no usable verdict to decide on; re-judge it instead.")
+            raise CandidateError(
+                "This candidate has no usable verdict to decide on; re-judge it instead."
+            )
         status, reason = llm_tasks._judge(task, candidate, candidate.verdict)
         if status != Candidate.STATUS_APPLIED:
-            llm_tasks._record(candidate, status, reason, candidate.verdict, Candidate.DECIDED_LLM, timezone.now())
+            llm_tasks._record(
+                candidate,
+                status,
+                reason,
+                candidate.verdict,
+                Candidate.DECIDED_LLM,
+                timezone.now(),
+            )
             candidate.save()
             return candidate
         if task.apply_in_transaction:
@@ -181,7 +218,11 @@ def redecide_candidate(candidate):
 
 def _undo_novel(entry):
     """Split the sources a novel merge moved back out, as a new novel under its old id."""
-    moved = list(NovelFromSource.objects.filter(pk__in=entry["moved_source_ids"]).select_related("novel"))
+    moved = list(
+        NovelFromSource.objects.filter(pk__in=entry["moved_source_ids"]).select_related(
+            "novel"
+        )
+    )
     if not moved:
         raise CandidateError("The sources moved by this merge no longer exist.")
     # Later changes may have moved them on: they must all sit on one novel, the holder.
@@ -194,7 +235,9 @@ def _undo_novel(entry):
         raise CandidateError("The merged-away novel's id is taken.")
     try:
         restored = split_novel(
-            holder, moved, new_slug=entry["slug"],
+            holder,
+            moved,
+            new_slug=entry["slug"],
             novel_id=entry["source_id"],
         )
     except SplitError as exc:
@@ -202,7 +245,8 @@ def _undo_novel(entry):
     except FolderBusy as exc:
         raise CandidateError(BUSY_MESSAGE) from exc
     Novel.objects.filter(pk=restored.pk).update(
-        is_dmca=entry["is_dmca"], added_by_id=entry["added_by"],
+        is_dmca=entry["is_dmca"],
+        added_by_id=entry["added_by"],
     )
 
 
@@ -211,7 +255,9 @@ def _undo_entry(entry):
     kind = entry["type"]
     if entry.get("undoable") is False:
         # Copied from the old journals without the ids undo needs.
-        raise CandidateError("This change was recorded without the data needed to undo it.")
+        raise CandidateError(
+            "This change was recorded without the data needed to undo it."
+        )
     if kind == "novel_merge":
         _undo_novel(entry)
     elif kind in ("tag_merge", "tag_rename"):
@@ -239,7 +285,9 @@ def _write_back_ids(candidate, entry, restored):
             # Kept on the entry too: blocked_pairs reads the pairs an undone merge rules out.
             entry[f"restored_{field}"] = new
         if old is not None and new is not None and old != new:
-            candidate.target_ids = [new if pk == old else pk for pk in candidate.target_ids]
+            candidate.target_ids = [
+                new if pk == old else pk for pk in candidate.target_ids
+            ]
 
 
 def _undo_all(candidate):
@@ -259,7 +307,9 @@ def _undo_all(candidate):
     candidate.undo = entries
     candidate.status = Candidate.STATUS_UNDONE
     candidate.undone_at = now
-    candidate.save(update_fields=["target_ids", "undo", "status", "undone_at", "updated_at"])
+    candidate.save(
+        update_fields=["target_ids", "undo", "status", "undone_at", "updated_at"]
+    )
 
 
 def _ensure_undoable(candidate):
@@ -268,10 +318,14 @@ def _ensure_undoable(candidate):
     pending = [entry for entry in candidate.undo if not entry.get("undone_at")]
     if not pending:
         # e.g. a novel merge copied from before this change: no record of what it moved.
-        raise CandidateError("Nothing was recorded for this change, so it cannot be undone.")
+        raise CandidateError(
+            "Nothing was recorded for this change, so it cannot be undone."
+        )
     if any(entry.get("undoable") is False for entry in pending):
         # Refused before anything is reversed, so the candidate is never left half undone.
-        raise CandidateError("This change was recorded without the data needed to undo it.")
+        raise CandidateError(
+            "This change was recorded without the data needed to undo it."
+        )
 
 
 def undo_candidate(candidate):
@@ -292,7 +346,9 @@ def undo_candidate(candidate):
         try:
             _undo_all(candidate)
         finally:
-            Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(claimed_at=None)
+            Candidate.objects.filter(pk=candidate.pk, claimed_at=token).update(
+                claimed_at=None
+            )
     logger.info("Undid candidate %s (%s)", candidate.pk, candidate.kind)
     return candidate
 
@@ -307,8 +363,12 @@ def rejudge_candidate(candidate):
 
 def _rejudge(candidate):
     _ensure_status(
-        candidate, Candidate.STATUS_PENDING, Candidate.STATUS_REVIEW,
-        Candidate.STATUS_REJECTED, Candidate.STATUS_ERROR, Candidate.STATUS_UNDONE,
+        candidate,
+        Candidate.STATUS_PENDING,
+        Candidate.STATUS_REVIEW,
+        Candidate.STATUS_REJECTED,
+        Candidate.STATUS_ERROR,
+        Candidate.STATUS_UNDONE,
     )
     _ensure_unclaimed(candidate)
     candidate.status = Candidate.STATUS_PENDING
@@ -318,7 +378,15 @@ def _rejudge(candidate):
     candidate.decided_by = ""
     candidate.decided_at = None
     candidate.reason = ""
-    candidate.save(update_fields=[
-        "status", "attempts", "not_before", "claimed_at", "decided_by", "decided_at",
-        "reason", "updated_at",
-    ])
+    candidate.save(
+        update_fields=[
+            "status",
+            "attempts",
+            "not_before",
+            "claimed_at",
+            "decided_by",
+            "decided_at",
+            "reason",
+            "updated_at",
+        ]
+    )

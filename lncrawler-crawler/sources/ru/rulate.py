@@ -28,14 +28,8 @@ class RulateCrawler(Crawler):
 
     def login(self, email: str, password: str):
         login_url = "https://tl.rulate.ru/"
-        login_data = {
-            'login[login]': email,
-            'login[pass]': password
-        }
-        self.post_response(
-            login_url,
-            data=login_data
-        )
+        login_data = {"login[login]": email, "login[pass]": password}
+        self.post_response(login_url, data=login_data)
 
     def search_novel(self, query):
         soup = self.get_soup(f"{self.base_url[0]}/search?t={quote_plus(query)}")
@@ -43,7 +37,9 @@ class RulateCrawler(Crawler):
             {
                 "title": a.text.strip(),
                 "url": self.absolute_url(a["href"]),
-                "cover": self.image_url((a.find_parent("li") or a).select_one(".th img")),
+                "cover": self.image_url(
+                    (a.find_parent("li") or a).select_one(".th img")
+                ),
             }
             for a in soup.select(".search-results p.book-tooltip a[href^='/book/']")
             if a.text.strip()
@@ -107,9 +103,9 @@ class RulateCrawler(Crawler):
 
         # The full text sits in book-description-full; the summary above it is
         # a truncated copy with the "read more" toggle.
-        possible_synopsis = soup.select_one("#Info div.book-description-full") or soup.select_one(
-            "#Info > div:nth-child(3)"
-        )
+        possible_synopsis = soup.select_one(
+            "#Info div.book-description-full"
+        ) or soup.select_one("#Info > div:nth-child(3)")
         if possible_synopsis:
             # The team's footer (other translations, fanfic source link) is not blurb.
             for marker in possible_synopsis.find_all("p"):
@@ -119,7 +115,9 @@ class RulateCrawler(Crawler):
                     re.IGNORECASE,
                 ):
                     previous = marker.find_previous_sibling()
-                    if previous is not None and re.fullmatch(r"[_\s]+", previous.get_text()):
+                    if previous is not None and re.fullmatch(
+                        r"[_\s]+", previous.get_text()
+                    ):
                         previous.decompose()
                     for sibling in list(marker.find_next_siblings()):
                         sibling.decompose()

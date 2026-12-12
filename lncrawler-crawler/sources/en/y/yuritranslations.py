@@ -6,6 +6,7 @@ category is not a novel. A novel's info post (titled with the novel's name, or w
 is the category slug) gives the author, synopsis and cover; it is not a chapter. The credit
 line of each chapter names the translating group.
 """
+
 import re
 from html import unescape
 from typing import Dict
@@ -14,7 +15,10 @@ from urllib.parse import unquote, urlparse
 from slugify import slugify
 
 from lncrawl.models import NovelStatus
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # Support, site-credit and navigation paragraphs of the translation template.
 # Scoped flag: cleaner.bad_text_regex is matched case-sensitively.
@@ -31,8 +35,16 @@ _CREDIT = re.compile(r"fan translation presented by\s+([^.<]+?)\s*\.", re.I)
 _CREDIT_LABEL = r"^\s*(?i:co-?translators?|editors?|editor\(s\)|proofreaders?|cleaners?|typesetters?)\s*[:：]"
 # Labels of an info post: "Label: value", or a label line followed by its value lines.
 _INFO_LABELS = {
-    "author", "authors", "synopsis", "summary", "description", "status",
-    "table of contents", "table of content", "total chapters", "raw link",
+    "author",
+    "authors",
+    "synopsis",
+    "summary",
+    "description",
+    "status",
+    "table of contents",
+    "table of content",
+    "total chapters",
+    "raw link",
 }
 _STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed}
 _TOC_LABELS = {"table of contents", "table of content"}
@@ -45,7 +57,9 @@ def _info_fields(root) -> Dict[str, str]:
     table of contents. Without a synopsis label, the text after the author is the synopsis."""
     parsed = []
     for el in root.find_all(_BLOCKS):
-        if el.find(_BLOCKS) is not None:  # a container: its leaf blocks are read instead
+        if (
+            el.find(_BLOCKS) is not None
+        ):  # a container: its leaf blocks are read instead
             continue
         text = el.get_text(" ", strip=True)
         if not text:
@@ -109,7 +123,9 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
     language = "en"
     category_fallback = True
     non_novel_re = re.compile(r"^(announcements?|no-category|uncategorized)$")
-    locked_re = re.compile(r"(?:contact|message) me (?:on|via) ko-?fi|to get the password", re.I)
+    locked_re = re.compile(
+        r"(?:contact|message) me (?:on|via) ko-?fi|to get the password", re.I
+    )
 
     def initialize(self) -> None:
         super().initialize()
@@ -124,7 +140,9 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
                 continue
             if self._is_info_post(post, name, cat_slug):
                 # Keep the info post of the novel being read; it is not a chapter.
-                if getattr(self, "_info_post", None) is None and _slug_of_url(self.novel_url) == slugify(unquote(cat_slug)):
+                if getattr(self, "_info_post", None) is None and _slug_of_url(
+                    self.novel_url
+                ) == slugify(unquote(cat_slug)):
                     self._info_post = post
                 return None
             return name
@@ -152,7 +170,9 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
             self.novel_author = fields.get("author", "")
             self.novel_synopsis = fields.get("synopsis", "")
             if "status" in fields:
-                self.status = _STATUS.get(fields["status"].strip().lower(), NovelStatus.unknown)
+                self.status = _STATUS.get(
+                    fields["status"].strip().lower(), NovelStatus.unknown
+                )
             img = root.find("img")
             if img is not None:
                 self.novel_cover = img.get("data-orig-file") or self.image_url(img)

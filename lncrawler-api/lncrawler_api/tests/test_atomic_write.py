@@ -129,7 +129,10 @@ class AtomicWriteTests(_TempDirMixin, SimpleTestCase):
             calls.append("replace")
             return real_replace(src, dst)
 
-        with mock.patch.object(atomic.os, "fsync", fsync), mock.patch.object(atomic.os, "replace", replace):
+        with (
+            mock.patch.object(atomic.os, "fsync", fsync),
+            mock.patch.object(atomic.os, "replace", replace),
+        ):
             atomic.atomic_write(target, "texte")
         self.assertEqual(calls, ["fsync", "replace"])
 
@@ -158,7 +161,10 @@ class AtomicWriteTests(_TempDirMixin, SimpleTestCase):
         target = tmp_dir / "meta.json"
         target.write_text('{"novel": {"title": "complete"}}', encoding="utf-8")
         self.run_killed_writer(tmp_dir, KILLED_WRITER, target)
-        self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"novel": {"title": "complete"}})
+        self.assertEqual(
+            json.loads(target.read_text(encoding="utf-8")),
+            {"novel": {"title": "complete"}},
+        )
         # The partial bytes stay in the temp file, never under the real name.
         tmp = target.with_name(target.name + ".tmp")
         self.assertEqual(tmp.read_text(encoding="utf-8"), '{"novel": {"title": "trunc')
@@ -191,12 +197,17 @@ class MetadataWriteTests(_TempDirMixin, SimpleTestCase):
         tmp = self.make_tmp()
         novel_info.save_metadata(make_app(tmp))
         meta_file = tmp / "meta.json"
-        self.assertEqual(json.loads(meta_file.read_text(encoding="utf-8"))["novel"]["title"], "A Novel")
+        self.assertEqual(
+            json.loads(meta_file.read_text(encoding="utf-8"))["novel"]["title"],
+            "A Novel",
+        )
         self.assertFalse(meta_file.with_name(meta_file.name + ".tmp").exists())
 
     def test_metadata_write_failure_is_not_swallowed(self):
         # A failed write must fail the job, not leave the crawl reporting success.
-        with mock.patch.object(novel_info, "atomic_write", side_effect=OSError("disk full")):
+        with mock.patch.object(
+            novel_info, "atomic_write", side_effect=OSError("disk full")
+        ):
             with self.assertRaises(OSError):
                 novel_info.save_metadata(make_app(self.make_tmp()))
 
@@ -210,7 +221,10 @@ class MetadataWriteTests(_TempDirMixin, SimpleTestCase):
         meta_file.write_text('{"novel": {"title": "Old Title"}}', encoding="utf-8")
         # The writer script takes its output folder, not a file.
         self.run_killed_writer(tmp, KILLED_METADATA_WRITER, tmp)
-        self.assertEqual(json.loads(meta_file.read_text(encoding="utf-8"))["novel"]["title"], "Old Title")
+        self.assertEqual(
+            json.loads(meta_file.read_text(encoding="utf-8"))["novel"]["title"],
+            "Old Title",
+        )
 
 
 class ChapterWriteTests(_TempDirMixin, SimpleTestCase):
@@ -221,17 +235,29 @@ class ChapterWriteTests(_TempDirMixin, SimpleTestCase):
 
     def test_chapter_file_is_replaced_without_leaving_a_temp_file(self):
         self.file_name.write_text('{"title": "old"}', encoding="utf-8")
-        downloader._write_chapter_json(str(self.output), self.file_name, {"title": "new", "body": "text"})
-        self.assertEqual(json.loads(self.file_name.read_text(encoding="utf-8"))["title"], "new")
-        self.assertFalse(self.file_name.with_name(self.file_name.name + ".tmp").exists())
+        downloader._write_chapter_json(
+            str(self.output), self.file_name, {"title": "new", "body": "text"}
+        )
+        self.assertEqual(
+            json.loads(self.file_name.read_text(encoding="utf-8"))["title"], "new"
+        )
+        self.assertFalse(
+            self.file_name.with_name(self.file_name.name + ".tmp").exists()
+        )
 
     def test_failed_chapter_write_keeps_the_old_file(self):
         self.file_name.write_text('{"title": "old"}', encoding="utf-8")
         with mock.patch.object(atomic.os, "replace", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
-                downloader._write_chapter_json(str(self.output), self.file_name, {"title": "new"})
-        self.assertEqual(json.loads(self.file_name.read_text(encoding="utf-8")), {"title": "old"})
-        self.assertFalse(self.file_name.with_name(self.file_name.name + ".tmp").exists())
+                downloader._write_chapter_json(
+                    str(self.output), self.file_name, {"title": "new"}
+                )
+        self.assertEqual(
+            json.loads(self.file_name.read_text(encoding="utf-8")), {"title": "old"}
+        )
+        self.assertFalse(
+            self.file_name.with_name(self.file_name.name + ".tmp").exists()
+        )
 
 
 class _ImageCrawler:
@@ -254,7 +280,9 @@ class CoverWriteTests(_TempDirMixin, SimpleTestCase):
     def fetch(self, fail=False):
         app = mock.Mock()
         app.crawler = _ImageCrawler(fail=fail)
-        downloader._fetch_content_image(app, "https://site.example/cover.jpg", self.cover, force=True)
+        downloader._fetch_content_image(
+            app, "https://site.example/cover.jpg", self.cover, force=True
+        )
 
     def test_cover_is_replaced_without_leaving_a_temp_file(self):
         self.cover.write_bytes(b"old cover")

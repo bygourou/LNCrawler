@@ -50,7 +50,7 @@ class BotUserAgentTests(SimpleTestCase):
             reverse("report_error"),
             json.dumps({"message": "boom"}),
             content_type="application/json",
-            headers={"user-agent": user_agent}
+            headers={"user-agent": user_agent},
         )
 
     def test_crawler_user_agents_are_ignored(self):
@@ -58,7 +58,9 @@ class BotUserAgentTests(SimpleTestCase):
             "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
             "bingbot/2.0",
         ):
-            self.assertEqual(self._post(user_agent).json(), {"detail": "ignored"}, user_agent)
+            self.assertEqual(
+                self._post(user_agent).json(), {"detail": "ignored"}, user_agent
+            )
 
     def test_browser_user_agents_are_reported(self):
         for user_agent in (
@@ -69,13 +71,18 @@ class BotUserAgentTests(SimpleTestCase):
         ):
             # assertLogs swaps out the GitHub-issue handler, so nothing is filed.
             with self.assertLogs("frontend", level="ERROR"):
-                self.assertEqual(self._post(user_agent).json(), {"detail": "ok"}, user_agent)
+                self.assertEqual(
+                    self._post(user_agent).json(), {"detail": "ok"}, user_agent
+                )
 
     def test_render_seo_header_marks_a_bot_even_with_a_browser_user_agent(self):
         response = self.client.post(
             reverse("report_error"),
             json.dumps({"message": "boom"}),
             content_type="application/json",
-            headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36", "x-render-seo": "1"}
+            headers={
+                "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+                "x-render-seo": "1",
+            },
         )
         self.assertEqual(response.json(), {"detail": "ignored"})

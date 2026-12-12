@@ -23,13 +23,15 @@ def _folder_is_other_work(novel_rel, title):
         return False
     novel = (
         Novel.objects.filter(novel_path=novel_rel)
-        .select_related('canonical_source')
-        .order_by('pk')
+        .select_related("canonical_source")
+        .order_by("pk")
         .first()
     )
     if novel is None or novel.canonical_source is None:
         return False
-    return not same_work(novel.canonical_source.title, _ANY_EDITION, title, _ANY_EDITION)
+    return not same_work(
+        novel.canonical_source.title, _ANY_EDITION, title, _ANY_EDITION
+    )
 
 
 def choose_crawl_output_path(source_host, title, edition="", source_url=""):
@@ -50,16 +52,16 @@ def choose_crawl_output_path(source_host, title, edition="", source_url=""):
     url_known = False
     if source_url:
         url_rows = list(
-            NovelFromSource.objects.filter(source_url=source_url).select_related('novel').order_by('pk')
+            NovelFromSource.objects.filter(source_url=source_url)
+            .select_related("novel")
+            .order_by("pk")
         )
         url_row = next((row for row in url_rows if row.source_path), None)
         if url_row is not None:
             return os.path.join(settings.LNCRAWL_OUTPUT_PATH, url_row.source_path)
         url_known = bool(url_rows)
 
-    default = lncrawler_paths.get_novel_output_path(
-        source=source_host, novel=title
-    )
+    default = lncrawler_paths.get_novel_output_path(source=source_host, novel=title)
     rel = os.path.relpath(default, settings.LNCRAWL_OUTPUT_PATH)
     novel_rel = os.path.dirname(rel)
     if not url_known and _folder_is_other_work(novel_rel, title):
@@ -68,7 +70,9 @@ def choose_crawl_output_path(source_host, title, edition="", source_url=""):
         from .novel_naming import create_free_novel_folder
 
         return os.path.join(
-            settings.LNCRAWL_OUTPUT_PATH, create_free_novel_folder(novel_rel), os.path.basename(default)
+            settings.LNCRAWL_OUTPUT_PATH,
+            create_free_novel_folder(novel_rel),
+            os.path.basename(default),
         )
 
     owner = NovelFromSource._folder_owner(rel)
@@ -80,12 +84,17 @@ def choose_crawl_output_path(source_host, title, edition="", source_url=""):
     novel_abs = os.path.dirname(default)
     # The sources of the novel folder: their folder names are what is taken.
     taken = set(
-        NovelFromSource.objects.filter(novel__novel_path=novel_rel, source_folder__isnull=False)
-        .exclude(source_folder='')
-        .values_list('source_folder', flat=True)
+        NovelFromSource.objects.filter(
+            novel__novel_path=novel_rel, source_folder__isnull=False
+        )
+        .exclude(source_folder="")
+        .values_list("source_folder", flat=True)
     )
     folder = lncrawler_paths.free_source_folder(
-        novel_abs, os.path.basename(default), edition or edition_label_from_title(title), taken
+        novel_abs,
+        os.path.basename(default),
+        edition or edition_label_from_title(title),
+        taken,
     )
     return os.path.join(novel_abs, folder)
 
@@ -118,9 +127,11 @@ def _format_search_results(app):
             if source.get("cover"):
                 entry["cover"] = source["cover"]
             sources.append(entry)
-        results.append({
-            "index": novel_index,
-            "title": novel.get("title", ""),
-            "sources": sources,
-        })
+        results.append(
+            {
+                "index": novel_index,
+                "title": novel.get("title", ""),
+                "sources": sources,
+            }
+        )
     return results

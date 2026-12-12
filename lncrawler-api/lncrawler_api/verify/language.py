@@ -17,7 +17,7 @@ from ..languages import SUPPORTED_LANGUAGES
 logger = logging.getLogger(__name__)
 
 _detector = None
-_unavailable = ''
+_unavailable = ""
 
 
 def _strip_tags(text):
@@ -34,8 +34,10 @@ def detector():
         return _detector
     try:
         from lingua import Language, LanguageDetectorBuilder
-    except ImportError:  # pragma: no cover - the image ships it, a bare checkout may not
-        _unavailable = 'lingua-language-detector is not installed'
+    except (
+        ImportError
+    ):  # pragma: no cover - the image ships it, a bare checkout may not
+        _unavailable = "lingua-language-detector is not installed"
         return None
     supported = set(SUPPORTED_LANGUAGES)
     languages = [
@@ -43,9 +45,15 @@ def detector():
         for language in Language.all()
         if language.iso_code_639_1 and language.iso_code_639_1.name.lower() in supported
     ]
-    missing = supported - {language.iso_code_639_1.name.lower() for language in languages}
-    if missing:  # pragma: no cover - every code of shared_constants is a lingua language today
-        logger.warning('lingua does not know %s; they cannot be verified', sorted(missing))
+    missing = supported - {
+        language.iso_code_639_1.name.lower() for language in languages
+    }
+    if (
+        missing
+    ):  # pragma: no cover - every code of shared_constants is a lingua language today
+        logger.warning(
+            "lingua does not know %s; they cannot be verified", sorted(missing)
+        )
     _detector = LanguageDetectorBuilder.from_languages(*languages).build()
     return _detector
 

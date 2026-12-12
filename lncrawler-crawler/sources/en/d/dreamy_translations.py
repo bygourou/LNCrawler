@@ -113,7 +113,9 @@ class DreamyTranslationsCrawler(Crawler):
             return []
         results: List[SearchResult] = []
         for item in self._catalog():
-            haystack = " ".join(str(item.get(key) or "") for key in ("title", "author")).lower()
+            haystack = " ".join(
+                str(item.get(key) or "") for key in ("title", "author")
+            ).lower()
             if needle in haystack:
                 results.append(self._result(item))
                 if len(results) >= _SEARCH_LIMIT:

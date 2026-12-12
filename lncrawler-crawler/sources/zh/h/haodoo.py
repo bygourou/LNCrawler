@@ -39,6 +39,7 @@ def _normalize(text: str) -> str:
     text = (text or "").strip().lower()
     return _to_simplified(text)
 
+
 SITE = "https://haodoo.net"
 BOOK_ID_RE = re.compile(r"M=book&P=([0-9A-Za-z]+)")
 READ_ONLINE_RE = re.compile(r"ReadOnline\('([^']+)',\s*'book'\)")
@@ -86,7 +87,9 @@ class HaodooCrawler(Crawler):
         """Like _listing_entries, but fails fast on a bot challenge page."""
         resp = self.get_response(f"{SITE}/?M=hd&P={cat}-{page}")
         if any(marker in resp.text[:4096] for marker in _CHALLENGE_MARKERS):
-            raise LNException(f"Listing {cat}-{page} is a bot challenge, catalog not built")
+            raise LNException(
+                f"Listing {cat}-{page} is a bot challenge, catalog not built"
+            )
         return self._parse_entries(self.make_soup(resp))
 
     def _download_all_novels(self) -> List[dict]:
@@ -111,7 +114,11 @@ class HaodooCrawler(Crawler):
                 if not ids:
                     break
             else:
-                logger.warning("haodoo: page cap (%d) reached in category %s", MAX_BROWSE_PAGES, cat)
+                logger.warning(
+                    "haodoo: page cap (%d) reached in category %s",
+                    MAX_BROWSE_PAGES,
+                    cat,
+                )
                 self._add_records(held, records, seen)
         return records
 
@@ -160,7 +167,7 @@ class HaodooCrawler(Crawler):
             held, held_ids = [], set()
             for page in range(1, MAX_BROWSE_PAGES + 1):
                 if len(results) >= need:
-                    return results[offset:offset + limit]
+                    return results[offset : offset + limit]
                 entries = self._listing_entries(cat, page)
                 ids = {sid for sid, _ in entries}
                 # Past the last page the site repeats one generic listing. If this page
@@ -175,7 +182,7 @@ class HaodooCrawler(Crawler):
             else:
                 # Page cap reached with nothing to compare against; keep the last page.
                 self._add_entries(entries=held, cat=cat, results=results, seen=seen)
-        return results[offset:offset + limit]
+        return results[offset : offset + limit]
 
     def _listing_entries(self, cat, page):
         """(series id, title) for each book link on one listing page; audio is skipped."""
@@ -238,7 +245,9 @@ class HaodooCrawler(Crawler):
         lines = [l.strip() for l in soup.get_text("\n", strip=True).split("\n")]
         syn = self._synopsis_lines(lines)
         if syn:
-            self.novel_synopsis = "".join(f"<p>{escape(p, quote=False)}</p>" for p in syn)
+            self.novel_synopsis = "".join(
+                f"<p>{escape(p, quote=False)}</p>" for p in syn
+            )
         self.novel_tags = ["世紀百強"] if "世紀百強" in lines else []
 
         if ENDING_RE.search(" ".join(lines)):
@@ -277,7 +286,11 @@ class HaodooCrawler(Crawler):
                 continue
 
             # Prefer the TOC lines when they line up one-to-one with the chapter ids.
-            titles = toc if len(toc) == max_id else [l for l in toc if CHAPTER_HEAD_RE.search(l)]
+            titles = (
+                toc
+                if len(toc) == max_id
+                else [l for l in toc if CHAPTER_HEAD_RE.search(l)]
+            )
             if len(titles) != max_id:
                 titles = []
 
@@ -313,7 +326,9 @@ class HaodooCrawler(Crawler):
                 )
             )
         assert self.chapters, "No chapters found"
-        logger.info("Found %d chapters in %d volumes", len(self.chapters), len(self.volumes))
+        logger.info(
+            "Found %d chapters in %d volumes", len(self.chapters), len(self.volumes)
+        )
 
     def download_chapter_body(self, chapter):
         soup = self.get_soup(chapter["url"])

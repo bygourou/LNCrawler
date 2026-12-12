@@ -72,7 +72,11 @@ class EatApplePiesCrawler(Crawler):
 
     @staticmethod
     def _plain(html: str) -> str:
-        return re.sub(r"\s+", " ", BeautifulSoup(html or "", "html.parser").get_text(" ", strip=True)).strip()
+        return re.sub(
+            r"\s+",
+            " ",
+            BeautifulSoup(html or "", "html.parser").get_text(" ", strip=True),
+        ).strip()
 
     @staticmethod
     def _labeled(text: str, label: str) -> str:
@@ -108,8 +112,13 @@ class EatApplePiesCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         utility = {
-            "home", "mybookmarks", "originals", "information",
-            "eap-merchandise-store", "recruitment", "privacy-policy",
+            "home",
+            "mybookmarks",
+            "originals",
+            "information",
+            "eap-merchandise-store",
+            "recruitment",
+            "privacy-policy",
         }
         soup = self.get_soup(self.home_url)
         results, seen = [], set()
@@ -140,7 +149,9 @@ class EatApplePiesCrawler(Crawler):
             if isinstance(media, dict) and media.get("source_url"):
                 self.novel_cover = media["source_url"]
 
-        info_soup = BeautifulSoup(page.get("content", {}).get("rendered", ""), "html.parser")
+        info_soup = BeautifulSoup(
+            page.get("content", {}).get("rendered", ""), "html.parser"
+        )
         text = re.sub(r"\s+", " ", info_soup.get_text(" ", strip=True))
         self.novel_author = self._labeled(text, "Author")
         translators = self._labeled(text, "Translator")

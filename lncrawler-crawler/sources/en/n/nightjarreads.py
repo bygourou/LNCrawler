@@ -95,14 +95,20 @@ def _body_html(body) -> str:
     for block in body or []:
         if not isinstance(block, dict) or block.get("kind") != "paragraph":
             continue
-        lines = [_clean(line) for line in block.get("lines") or [] if isinstance(line, str)]
+        lines = [
+            _clean(line) for line in block.get("lines") or [] if isinstance(line, str)
+        ]
         lines = [line for line in lines if line and not _END_MARK.match(line)]
         if not lines:
             continue
         text = "\n".join(lines)
         if _WATERMARK.search(text):
             continue
-        paragraphs.append("<p>" + "<br>".join(html_lib.escape(line, quote=False) for line in lines) + "</p>")
+        paragraphs.append(
+            "<p>"
+            + "<br>".join(html_lib.escape(line, quote=False) for line in lines)
+            + "</p>"
+        )
     return "\n".join(paragraphs)
 
 
@@ -185,7 +191,9 @@ class NightjarReadsCrawler(Crawler):
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
-        return [self._card_result(card) for card in self._catalog()[offset : offset + limit]]
+        return [
+            self._card_result(card) for card in self._catalog()[offset : offset + limit]
+        ]
 
     def read_novel_info(self) -> None:
         slug = self._novel_slug()
@@ -204,7 +212,10 @@ class NightjarReadsCrawler(Crawler):
         for label in soup.select("dt"):
             value = label.find_next_sibling("dd")
             if value is not None:
-                fields.setdefault(_clean(label.get_text()).lower(), _clean(value.get_text(" ", strip=True)))
+                fields.setdefault(
+                    _clean(label.get_text()).lower(),
+                    _clean(value.get_text(" ", strip=True)),
+                )
         self.novel_author = fields.get("author", "")
         translator = fields.get("translator", "")
         if translator:
@@ -235,7 +246,11 @@ class NightjarReadsCrawler(Crawler):
                 continue
             for chip in chips:
                 text = _clean(chip.get_text())
-                if not text or text.startswith("#") or parse_status(text.lower()) is not None:
+                if (
+                    not text
+                    or text.startswith("#")
+                    or parse_status(text.lower()) is not None
+                ):
                     continue
                 if text.lower() in _TYPE_LABELS or text in genres:
                     continue
@@ -258,7 +273,9 @@ class NightjarReadsCrawler(Crawler):
         free_rows = list(free.get("rows") or [])
         page_count = min(int(free.get("pageCount") or 1), _MAX_PLAN_PAGES)
         for page in range(2, page_count + 1):
-            more = _plan(rsc_payload(self.get_response(f"{url}?page={page}").text)) or {}
+            more = (
+                _plan(rsc_payload(self.get_response(f"{url}?page={page}").text)) or {}
+            )
             rows = (more.get("free") or {}).get("rows") or []
             if not rows:
                 break

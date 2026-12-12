@@ -55,19 +55,19 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
 
     # Category slugs that are buckets, not novels (checked live; post counts in brackets):
     excluded_categories = WPCategoryTemplate.excluded_categories | {
-        "esports",         # genre bucket, ESPORTS
-        "abo",             # genre bucket, ABO (Alpha/Beta/Omega)
-        "bl-yaoi",         # genre bucket, BL/YAOI [113]: shared listing, not one novel
-        "bxg",             # genre bucket, BxG [18]
-        "yuri",            # genre bucket, Yuri [3]
-        "romance",         # genre bucket, ROMANCE [0]
-        "reverse-harem",   # genre bucket, REVERSE HAREM [0]
+        "esports",  # genre bucket, ESPORTS
+        "abo",  # genre bucket, ABO (Alpha/Beta/Omega)
+        "bl-yaoi",  # genre bucket, BL/YAOI [113]: shared listing, not one novel
+        "bxg",  # genre bucket, BxG [18]
+        "yuri",  # genre bucket, Yuri [3]
+        "romance",  # genre bucket, ROMANCE [0]
+        "reverse-harem",  # genre bucket, REVERSE HAREM [0]
         "transmigration",  # genre bucket, TRANSMIGRATION [0]
-        "complete",        # status bucket, Complete [35]: groups finished novels
-        "new-releases",    # status bucket, New Releases [5]
-        "novel-library",   # site index, Novel Library [135]: groups all novels
-        "website-forms",   # site page, Website Forms [2]: not a novel
-        "uncategorized",   # WordPress default [2]
+        "complete",  # status bucket, Complete [35]: groups finished novels
+        "new-releases",  # status bucket, New Releases [5]
+        "novel-library",  # site index, Novel Library [135]: groups all novels
+        "website-forms",  # site page, Website Forms [2]: not a novel
+        "uncategorized",  # WordPress default [2]
     }
 
     def read_novel_info(self) -> None:
@@ -97,12 +97,16 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             # author/status/tags then stay empty. A missing playwright is the usual
             # cause of a failed challenge bootstrap; the mixin only logs that at debug.
             hint = (
-                "" if _playwright_importable()
+                ""
+                if _playwright_importable()
                 else " Playwright is not installed: install it and its Chromium to pass the challenge."
             )
             logger.warning(
                 "No ToC page for %s (%s: %s): author/status/tags left empty.%s",
-                slug, type(e).__name__, e, hint,
+                slug,
+                type(e).__name__,
+                e,
+                hint,
             )
             return
 
@@ -119,7 +123,9 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             for label in grid.select(".novel-label"):
                 key = label.get_text(strip=True).lower()
                 if key == "tags":
-                    tags = [a.get_text(strip=True) for a in grid.select("a[href*='/tag/']")]
+                    tags = [
+                        a.get_text(strip=True) for a in grid.select("a[href*='/tag/']")
+                    ]
                     self.novel_tags = list(dict.fromkeys(t for t in tags if t))
                     continue
                 value = label.find_next_sibling("span")
@@ -135,7 +141,9 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
                 self.novel_cover = self.absolute_url(img["src"])
 
         els = entry.find_all(recursive=False)
-        rules = [i for i, el in enumerate(els) if _RULE.match(el.get_text(" ", strip=True))]
+        rules = [
+            i for i, el in enumerate(els) if _RULE.match(el.get_text(" ", strip=True))
+        ]
         if len(rules) < 2:
             return
         lines = []
@@ -145,5 +153,9 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
                 break
             if text and not _SYNOPSIS_LABEL.match(text):
                 lines.append(text)
-        if lines and len(lines) <= _MAX_SYNOPSIS_PARAS and sum(map(len, lines)) <= _MAX_SYNOPSIS_CHARS:
+        if (
+            lines
+            and len(lines) <= _MAX_SYNOPSIS_PARAS
+            and sum(map(len, lines)) <= _MAX_SYNOPSIS_CHARS
+        ):
             self.novel_synopsis = "\n".join(lines)

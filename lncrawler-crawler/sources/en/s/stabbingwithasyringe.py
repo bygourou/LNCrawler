@@ -15,6 +15,7 @@ introduction and prologue pages come first; other unnumbered pages (epilogue,
 afterstories) come last. "Full Text" pages repeat a whole volume and are dropped.
 Translator credit lines are removed from each body.
 """
+
 import re
 from urllib.parse import urlparse, urlunparse
 
@@ -28,7 +29,8 @@ _FRONT = re.compile(r"introduction|prologue", re.I)
 _FULL_TEXT = re.compile(r"full-text/?$", re.I)
 # The site's own adult marking on a novel page: its warning paragraph.
 _ADULT = re.compile(
-    r"\bwarning\.?\s*this novel has adult\b|\bnot safe for work\b|\b18\+|\bR-?18\b|\bsmut\b", re.I
+    r"\bwarning\.?\s*this novel has adult\b|\bnot safe for work\b|\b18\+|\bR-?18\b|\bsmut\b",
+    re.I,
 )
 # A section link with no number ("...afterstories-chapter-") serves Chapter 1 again.
 _NO_NUMBER = re.compile(r"-chapter-?/?$", re.I)
@@ -76,10 +78,14 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
     base_url = ["https://stabbingwithasyringe.home.blog/"]
     language = "en"
 
-    novel_index = ["https://stabbingwithasyringe.home.blog/stabbingwithasyringe-translated-works/"]
+    novel_index = [
+        "https://stabbingwithasyringe.home.blog/stabbingwithasyringe-translated-works/"
+    ]
     novel_link_selector = "div.entry-content a[href]"
     # A chapter is a page two levels below the section: <section>/<novel>/<chapter>/
-    chapter_link_re = r"/(?:stabbingwithasyringe-translated-works|translations)/[^/]+/[^/]+/?$"
+    chapter_link_re = (
+        r"/(?:stabbingwithasyringe-translated-works|translations)/[^/]+/[^/]+/?$"
+    )
     body_selector = "div.entry-content"
 
     def _own_novel_href(self, href, page_url):
@@ -98,7 +104,10 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
         return _canonical(url) if url else None
 
     def is_chapter(self, url, title):
-        return not _FULL_TEXT.search(urlparse(url).path) and title.strip().lower() != "full text"
+        return (
+            not _FULL_TEXT.search(urlparse(url).path)
+            and title.strip().lower() != "full text"
+        )
 
     def _novel_links(self, soup, page_url):
         """Index links with titles from their link text. Image-only anchors have none, so the
@@ -118,14 +127,21 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             title = texts.get(url)
             if not title:
                 h1 = self.get_soup(url).select_one("h1")
-                title = " ".join(h1.get_text(" ", strip=True).split()) if h1 else url.rstrip("/").split("/")[-1]
+                title = (
+                    " ".join(h1.get_text(" ", strip=True).split())
+                    if h1
+                    else url.rstrip("/").split("/")[-1]
+                )
             found.append((url, title))
         return found
 
     def _live_novels(self):
         """The index is one page, read live (no catalog cache). Read once per instance."""
         if self._novels is None:
-            self._novels = [SearchResult(title=r["title"], url=r["url"]) for r in self._crawl_novels()]
+            self._novels = [
+                SearchResult(title=r["title"], url=r["url"])
+                for r in self._crawl_novels()
+            ]
         return self._novels
 
     def search_novel(self, query):
@@ -138,7 +154,9 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
     def read_novel_info(self):
         super().read_novel_info()
         self.chapters = [
-            ch for ch in self.chapters if not _FULL_TEXT.search(ch.url) and not _NO_NUMBER.search(ch.url)
+            ch
+            for ch in self.chapters
+            if not _FULL_TEXT.search(ch.url) and not _NO_NUMBER.search(ch.url)
         ]
         keyed = []
         for i, ch in enumerate(self.chapters):
@@ -159,7 +177,9 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             ch.volume = vol
             ch.id = len(self.chapters) + 1
             self.chapters.append(ch)
-        self.volumes = [Volume(id=v) for v in sorted({ch.volume for ch in self.chapters})]
+        self.volumes = [
+            Volume(id=v) for v in sorted({ch.volume for ch in self.chapters})
+        ]
 
         page = self.get_soup(self.novel_url).select_one("div.entry-content")
         if page is None:
@@ -167,7 +187,9 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
         if _ADULT.search(" ".join(page.get_text(" ", strip=True).split())):
             self.is_adult = True
         # The author is a paragraph; the blurb is the paragraphs that follow it.
-        paras = [" ".join(p.get_text(" ", strip=True).split()) for p in page.find_all("p")]
+        paras = [
+            " ".join(p.get_text(" ", strip=True).split()) for p in page.find_all("p")
+        ]
         paras = [t for t in paras if t]
         for i, text in enumerate(paras):
             m = _AUTHOR_P.match(text)

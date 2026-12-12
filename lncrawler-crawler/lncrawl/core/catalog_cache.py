@@ -115,7 +115,7 @@ def _last_attempt(attempt_path: str) -> Optional[float]:
     try:
         with open(attempt_path) as f:
             return float(f.read().strip())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 
@@ -179,7 +179,9 @@ def cached_catalog(
         last = _last_attempt(attempt_path)
         if last is not None and 0 <= time.time() - last < min_interval.total_seconds():
             if has_stale:
-                logger.warning("Catalog %s: last build attempt is recent, using stale cache", name)
+                logger.warning(
+                    "Catalog %s: last build attempt is recent, using stale cache", name
+                )
                 return stale[0]
             raise LNException(
                 f"Catalog {name} unavailable: last build attempt is recent and no cached copy exists"
@@ -195,7 +197,9 @@ def cached_catalog(
             data = builder()
         except Exception as e:
             if has_stale:
-                logger.warning("Catalog %s rebuild failed, using stale cache: %s", name, e)
+                logger.warning(
+                    "Catalog %s rebuild failed, using stale cache: %s", name, e
+                )
                 return stale[0]
             raise
 
@@ -204,4 +208,3 @@ def cached_catalog(
         except (OSError, TypeError, ValueError) as e:
             raise _cache_error(key, path, e) from e
         return data
-

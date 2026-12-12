@@ -11,7 +11,9 @@ logger = logging.getLogger(__name__)
 # Per-chapter navigation blocks ("Lanjut ke -> ...", "Baca Semua Volume -> ...").
 nav_regex = re.compile(r"^(Kembali|Lanjut)\s+ke\s*(:|->)|^Baca\s+Semua\s+Volume\s*->")
 # Same markers anywhere in a line: found mid-line in a stored body, the text cut cannot fix it.
-nav_anywhere_regex = re.compile(r"(Kembali|Lanjut)\s+ke\s*(:|->)|Baca\s+Semua\s+Volume\s*->")
+nav_anywhere_regex = re.compile(
+    r"(Kembali|Lanjut)\s+ke\s*(:|->)|Baca\s+Semua\s+Volume\s*->"
+)
 
 
 class ZhiEnd(Crawler):

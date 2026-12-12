@@ -75,9 +75,7 @@ class EBanglaLibraryCrawler(Crawler):
         if len(parts) == 2:
             title, suffix = parts[0].strip(), parts[1].strip()
             if suffix.startswith("অনুবাদ"):
-                self.translators = [
-                    re.sub(r"^অনুবাদ\s*:?\s*", "", suffix).strip()
-                ]
+                self.translators = [re.sub(r"^অনুবাদ\s*:?\s*", "", suffix).strip()]
                 if not author:
                     author = self.translators[0]
             elif not author:

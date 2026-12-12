@@ -16,6 +16,7 @@ shows no cover or author on it, so those stay empty.
 Live check: no locked posts found (triage: 0 in the newest 51; QC chapters are
 full text). ``is_adult`` is set when a novel's posts carry an adult-content label.
 """
+
 import logging
 import re
 from collections import Counter
@@ -30,7 +31,12 @@ logger = logging.getLogger(__name__)
 
 _FEED_PAGE = 50  # Blogger returns about 50 entries per page whatever max-results says
 _MAX_PAGES = 40
-_NAV_TEXTS = {"previous chapter", "next chapter", "table of content", "table of contents"}
+_NAV_TEXTS = {
+    "previous chapter",
+    "next chapter",
+    "table of content",
+    "table of contents",
+}
 _STATUS = {
     "completed": NovelStatus.completed,
     "ongoing": NovelStatus.ongoing,
@@ -40,7 +46,9 @@ _STATUS = {
 # Separator-only lines ("----------", "——", "**") in bodies and blurbs.
 _SEPARATOR_RE = re.compile(r"[\s\-–—_*~=]{2,}|\*\*")
 # Content-warning labels on posts ("Rape" is one on the live site).
-_ADULT_LABEL_RE = re.compile(r"^(?:rape|r-?18\+?|smut|mature|nsfw|adult|explicit|18\+)$", re.I)
+_ADULT_LABEL_RE = re.compile(
+    r"^(?:rape|r-?18\+?|smut|mature|nsfw|adult|explicit|18\+)$", re.I
+)
 
 
 def _norm(text: str) -> str:
@@ -129,7 +137,11 @@ class OyensBlogCrawler(BloggerLabelTemplate):
             new = 0
             for e in batch:
                 link = next(
-                    (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),
+                    (
+                        x["href"]
+                        for x in e.get("link", [])
+                        if x.get("rel") == "alternate"
+                    ),
                     None,
                 )
                 if link and link not in seen:
@@ -187,15 +199,20 @@ class OyensBlogCrawler(BloggerLabelTemplate):
         for url in dict.fromkeys([self.chapters[-1].url, self.chapters[0].url]):
             soup = self.get_soup(url)
             if translator is None:
-                m = re.search(r"Translator\s*:\s*([^\n<]{1,60})", soup.get_text("\n", strip=True))
+                m = re.search(
+                    r"Translator\s*:\s*([^\n<]{1,60})", soup.get_text("\n", strip=True)
+                )
                 if m:
                     translator = m.group(1).strip()
             if toc_link is None:
                 body = soup.select_one(self.body_selector)
                 if body is not None:
                     toc_link = next(
-                        (a.get("href") for a in body.find_all("a")
-                         if a.get_text(" ", strip=True).lower() == "table of content"),
+                        (
+                            a.get("href")
+                            for a in body.find_all("a")
+                            if a.get_text(" ", strip=True).lower() == "table of content"
+                        ),
                         None,
                     )
             if translator and toc_link:
@@ -208,7 +225,8 @@ class OyensBlogCrawler(BloggerLabelTemplate):
         if toc is None:
             return
         lines = [
-            x.strip() for x in toc.get_text("\n", strip=True).split("\n")
+            x.strip()
+            for x in toc.get_text("\n", strip=True).split("\n")
             if x.strip() and not _SEPARATOR_RE.fullmatch(x.strip())
         ]
         self._parse_toc(lines)
@@ -220,7 +238,9 @@ class OyensBlogCrawler(BloggerLabelTemplate):
                 title = re.sub(r"\s*\([A-Za-z ]{1,12}\)\s*$", "", m.group(1)).strip()
                 if title:
                     self.novel_title = title
-            m = re.match(r"^CHAPTER\s*:.*\((Completed|Ongoing|Hiatus|On Hiatus)\)", line, re.I)
+            m = re.match(
+                r"^CHAPTER\s*:.*\((Completed|Ongoing|Hiatus|On Hiatus)\)", line, re.I
+            )
             if m:
                 key = m.group(1).lower().replace("on ", "")
                 self.status = _STATUS.get(key, NovelStatus.unknown)
@@ -233,7 +253,9 @@ class OyensBlogCrawler(BloggerLabelTemplate):
             r"^(TITLE|CHAPTER|SCHEDULE|Raw)\s*:|^[-–—]{5,}$|^\($|^\)$|^here$|^jjwxc$|^Novel\s?update|^Raw link$",
             re.I,
         )
-        stop = re.compile(r"^(Table of Content|Chapter\s+\d|Extra\s+\d|-?Bonus|Prologue)", re.I)
+        stop = re.compile(
+            r"^(Table of Content|Chapter\s+\d|Extra\s+\d|-?Bonus|Prologue)", re.I
+        )
         out: List[str] = []
         started = False
         for line in lines:
@@ -263,6 +285,8 @@ class OyensBlogCrawler(BloggerLabelTemplate):
                 if len(nav.get_text(" ", strip=True)) < 200:
                     nav.decompose()
         for el in body.find_all(["p", "div", "span"]):
-            if _SEPARATOR_RE.fullmatch(el.get_text("", strip=True)) and not el.find(["img", "iframe"]):
+            if _SEPARATOR_RE.fullmatch(el.get_text("", strip=True)) and not el.find(
+                ["img", "iframe"]
+            ):
                 el.decompose()
         return self.cleaner.extract_contents(body)

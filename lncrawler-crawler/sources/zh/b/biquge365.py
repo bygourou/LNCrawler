@@ -10,6 +10,7 @@ Reprints of web novels, chapters copied from readers' uploads. Not MTL.
   /newbook/<id>/ (one page, oldest first).
 - Chapter body is in div#txt, <br>-separated, with one site banner <p>.
 """
+
 import logging
 import re
 from typing import List
@@ -155,9 +156,7 @@ class Biquge365Crawler(Crawler):
             logger.warning("No book id in %s", self.novel_url)
             return
 
-        chapter_soup = self.get_soup(
-            self._url(f"/newbook/{book_id.group(1)}/")
-        )
+        chapter_soup = self.get_soup(self._url(f"/newbook/{book_id.group(1)}/"))
         seen = set()
         volume_title = "正文"
         self.volumes.append(Volume(id=1, title=volume_title))

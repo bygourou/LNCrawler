@@ -18,13 +18,17 @@ Translator and editor credits in the chapter text are stripped from the body and
 recorded as translators and editors, names as the site writes them. Patreon begging
 paragraphs are dropped. The synopsis is only the series page's blurb, never a chapter note.
 """
+
 import re
 from collections import Counter
 from html import unescape
 from urllib.parse import urlparse
 
 from lncrawl.models import Chapter, NovelStatus, Volume
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # A post with an off-site link and fewer words than this (outside the links) is a pointer.
 _POINTER_WORDS = 120
@@ -32,11 +36,23 @@ _POINTER_WORDS = 120
 _NOTICE_WORDS = 20
 # Hosts that are share or social buttons, not chapter sources.
 _SOCIAL_SUFFIXES = (
-    "facebook.com", "twitter.com", "x.com", "t.co", "t.me", "wa.me", "wp.me",
-    "gravatar.com", "linkedin.com", "pinterest.com", "reddit.com", "whatsapp.com",
+    "facebook.com",
+    "twitter.com",
+    "x.com",
+    "t.co",
+    "t.me",
+    "wa.me",
+    "wp.me",
+    "gravatar.com",
+    "linkedin.com",
+    "pinterest.com",
+    "reddit.com",
+    "whatsapp.com",
 )
 # Blog buckets that are not novels (announcements, games, other posts, patron posts).
-_NON_NOVEL_RE = re.compile(r"^(?:announcement|games|others|patron-post|no-category|uncategorized)$")
+_NON_NOVEL_RE = re.compile(
+    r"^(?:announcement|games|others|patron-post|no-category|uncategorized)$"
+)
 # Credit inside a body paragraph: 'Translator: Raizu Editor: Mirp', 'TLC: Ascending_'. A name is
 # a few plain words; it ends before the next credit or the first greeting or chapter word.
 _CREDIT_RE = re.compile(
@@ -50,15 +66,22 @@ _NOTICE_TITLE_RE = re.compile(r"announce|illustration|preview|\binfo\b|\bPV\b", 
 # Chapter number in a title: 'ch.97', 'Chapter 58.5', 'ch.96-5(A)'; the rest of the title follows it.
 _CHAPTER_RE = re.compile(r"\bch(?:apter)?\.?\s*(\d+(?:\.\d+)?)(.*)$", re.I)
 # A rest-of-title naming another work (a side story or epilogue), not the main text of the chapter.
-_SIDE_RE = re.compile(r"side\s*story|interlude|intermission|epilogue|prologue|bonus|special|glossary", re.I)
+_SIDE_RE = re.compile(
+    r"side\s*story|interlude|intermission|epilogue|prologue|bonus|special|glossary",
+    re.I,
+)
 # The chapter number a post's text names: 'Chapter 97' in the body.
 _BODY_NUM_RE = re.compile(r"\bchapter\s*(\d+(?:\.\d+)?)\b", re.I)
 # An unnumbered first entry of a series.
 _PROLOGUE_RE = re.compile(r"\bprologue\b", re.I)
 # A rest-of-title that marks a part of a chapter rather than a repost.
-_PART_RE = re.compile(r"^\s*(?:[-–—]\s*\d+|\(\s*[A-Za-z0-9]{1,3}\s*\)|EXTRA\b|Part\b)", re.I)
+_PART_RE = re.compile(
+    r"^\s*(?:[-–—]\s*\d+|\(\s*[A-Za-z0-9]{1,3}\s*\)|EXTRA\b|Part\b)", re.I
+)
 # Where the series name ends in a chapter title ('<Series> Vol.4 ch.5', '<Series> ch.5').
-_SERIES_CUT_RE = re.compile(r"\s*(?:\bvol(?:ume)?\.?\s*\d|\bch(?:apter)?\.?\s*\d|\(|[-–—]\s*\d)", re.I)
+_SERIES_CUT_RE = re.compile(
+    r"\s*(?:\bvol(?:ume)?\.?\s*\d|\bch(?:apter)?\.?\s*\d|\(|[-–—]\s*\d)", re.I
+)
 # Words dropped when comparing a title with a series name.
 _STOP_WORDS = {"the", "a", "an", "of", "and"}
 # Blog navigation lines left in the body ('[ Previous Chapter ] – [ Table Of Contents ] – [Next Chapter]').
@@ -72,7 +95,9 @@ _PATRON_MAX_CHARS = 400
 _LABELS = r"Full Title|Original|Author|Artist|Translators?|Editors?|Sypnosis|Synopsis|Summary|Description|Status|Genres?|Tags?|Alternative(?:\s+titles?|\s+names?)?"
 _PAIR = re.compile(rf"\b({_LABELS})\s*:\s*(.*?)(?=\s+(?:{_LABELS})\s*:|$)", re.I)
 _DATED_RE = re.compile(r"/\d{4}/\d{2}/")
-_FULL_TITLE_RE = re.compile(rf"\bFull Title\s*:\s*(.*?)(?=\s+(?:{_LABELS})\s*:|$)", re.I)
+_FULL_TITLE_RE = re.compile(
+    rf"\bFull Title\s*:\s*(.*?)(?=\s+(?:{_LABELS})\s*:|$)", re.I
+)
 
 
 def _status(text: str) -> NovelStatus:
@@ -91,7 +116,11 @@ def _status(text: str) -> NovelStatus:
 
 def _key(text: str) -> tuple:
     """Words of a title, lower case, without articles: 'The Return of Former Hero' -> (return, former, hero)."""
-    return tuple(w for w in re.findall(r"[a-z0-9]+", unescape(text).lower()) if w not in _STOP_WORDS)
+    return tuple(
+        w
+        for w in re.findall(r"[a-z0-9]+", unescape(text).lower())
+        if w not in _STOP_WORDS
+    )
 
 
 def _kind(rest: str) -> tuple:
@@ -121,7 +150,11 @@ def _split_names(raw: str) -> list:
     for part in re.split(r"\s*(?:&|/|\band\b)\s*", raw):
         name = _NAME_CUT_RE.sub("", part).strip(" ,.:;-_")
         key = re.sub(r"\s+", "", name).lower()
-        if name and len(name) <= 30 and key not in [re.sub(r"\s+", "", n).lower() for n in out]:
+        if (
+            name
+            and len(name) <= 30
+            and key not in [re.sub(r"\s+", "", n).lower() for n in out]
+        ):
             out.append(name)
     return out
 
@@ -166,12 +199,17 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         self._split_volumes()
         self._collect_credits()
         page = self._series_page()
-        info, blurb = (self._parse_page(page) if page else ({}, ""))
+        info, blurb = self._parse_page(page) if page else ({}, "")
         self.novel_synopsis = blurb
         self.novel_author = info.get("author") or info.get("artist") or ""
         tags = info.get("tags") or info.get("genres") or info.get("genre") or ""
         self.novel_tags = [t.strip() for t in re.split(r"[;,]", tags) if t.strip()]
-        alt = info.get("alternative titles") or info.get("alternative names") or info.get("alternative") or ""
+        alt = (
+            info.get("alternative titles")
+            or info.get("alternative names")
+            or info.get("alternative")
+            or ""
+        )
         if alt:
             self.alternative_titles = [alt]
         self.status = _status(info.get("status", ""))
@@ -214,10 +252,18 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         nums = [_CHAPTER_RE.search(ch.title) for ch in self.chapters]
         slots = [i for i, m in enumerate(nums) if m]
         chapters = list(self.chapters)
-        for slot, i in zip(slots, sorted(slots, key=lambda i: (float(nums[i].group(1)), i))):
+        for slot, i in zip(
+            slots, sorted(slots, key=lambda i: (float(nums[i].group(1)), i))
+        ):
             chapters[slot] = self.chapters[i]
-        heads = [ch for ch in chapters if not _CHAPTER_RE.search(ch.title) and _PROLOGUE_RE.search(ch.title)]
-        self.chapters = heads + [ch for ch in chapters if all(ch is not h for h in heads)]
+        heads = [
+            ch
+            for ch in chapters
+            if not _CHAPTER_RE.search(ch.title) and _PROLOGUE_RE.search(ch.title)
+        ]
+        self.chapters = heads + [
+            ch for ch in chapters if all(ch is not h for h in heads)
+        ]
         for n, ch in enumerate(self.chapters, 1):
             ch.id = n
 
@@ -228,9 +274,11 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             m = _VOL_RE.search(ch.title)
             if m:
                 current = int(m.group(1))
-                ch.title = (ch.title[: m.start()] + ch.title[m.end():]).strip()
+                ch.title = (ch.title[: m.start()] + ch.title[m.end() :]).strip()
             ch.volume = current
-        self.volumes = [Volume(id=i) for i in sorted({ch.volume for ch in self.chapters})]
+        self.volumes = [
+            Volume(id=i) for i in sorted({ch.volume for ch in self.chapters})
+        ]
 
     def _series_name(self) -> tuple:
         """The series name most chapter titles start with ('The Return of the former hero ch.5' -> ...)."""
@@ -252,7 +300,9 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 body = None
             text = " ".join(body.get_text(" ", strip=True).split()) if body else ""
             m = _FULL_TITLE_RE.search(text)
-            self._labels[url] = re.split(r"~|―|–|\bDescription\b", m.group(1))[0] if m else ""
+            self._labels[url] = (
+                re.split(r"~|―|–|\bDescription\b", m.group(1))[0] if m else ""
+            )
         return self._labels[url]
 
     def _series_page(self):
@@ -266,7 +316,8 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
 
         def matches(page_key: tuple) -> bool:
             return bool(page_key) and any(
-                page_key == n or (len(n) >= 2 and page_key[: len(n)] == n) for n in names
+                page_key == n or (len(n) >= 2 and page_key[: len(n)] == n)
+                for n in names
             )
 
         # Dated URLs (/YYYY/MM/...) are posts, not series pages.
@@ -289,18 +340,30 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         info = {}
         for key, value in _PAIR.findall(text):
             info.setdefault(key.lower(), value.strip())
-        blurb = info.get("sypnosis") or info.get("synopsis") or info.get("summary") or info.get("description") or ""
+        blurb = (
+            info.get("sypnosis")
+            or info.get("synopsis")
+            or info.get("summary")
+            or info.get("description")
+            or ""
+        )
         return info, blurb
 
     def _collect_credits(self):
         """Translator and editor names from the chapter credits, first appearance first."""
         for body in self._bodies.values():
-            for m in _CREDIT_RE.finditer(" ".join(self.make_soup(body).get_text(" ", strip=True).split())):
+            for m in _CREDIT_RE.finditer(
+                " ".join(self.make_soup(body).get_text(" ", strip=True).split())
+            ):
                 role = m.group(1).lower()
                 for name in _split_names(m.group(2)):
                     if role.startswith("translat"):
                         self._add_name(self._translators, name)
-                    elif role.startswith("editor") or role in ("tlc", "proofreader", "cleaner"):
+                    elif role.startswith("editor") or role in (
+                        "tlc",
+                        "proofreader",
+                        "cleaner",
+                    ):
                         self._add_name(self._editors, name)
 
     @staticmethod
@@ -320,7 +383,11 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 el.decompose()
                 continue
             # Only a paragraph that is nothing but nav links goes; a sentence naming 'next chapter' stays.
-            if _NAV_RE.search(text) and len(text) < 200 and not re.sub(r"[\W_]+", "", _NAV_RE.sub("", text)):
+            if (
+                _NAV_RE.search(text)
+                and len(text) < 200
+                and not re.sub(r"[\W_]+", "", _NAV_RE.sub("", text))
+            ):
                 el.decompose()
                 continue
             # Credit runs inside an otherwise normal paragraph are removed from the text.

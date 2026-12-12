@@ -12,6 +12,7 @@
 - Body: the chapter page's ``content`` reference points to a ``T<hex length>,<html>``
   row of the flight payload.
 """
+
 import html as htmllib
 import json
 import logging
@@ -103,7 +104,9 @@ class NovelsOceanCrawler(Crawler):
                     f"{_SITE}/api/novels?page={page}&limit={_PAGE_SIZE}&sortBy=createdAt-desc",
                     headers={"Referer": f"{_SITE}/novel"},
                 )
-                rows = [n for n in data.get("novels") or [] if n.get("slug") not in seen]
+                rows = [
+                    n for n in data.get("novels") or [] if n.get("slug") not in seen
+                ]
                 if not rows:
                     break
                 for n in rows:
@@ -179,9 +182,15 @@ class NovelsOceanCrawler(Crawler):
         self.novel_title = (entry.get("title") or slug).strip()
         self.novel_author = (entry.get("author") or "").strip()
         self.novel_cover = entry.get("coverImage") or None
-        self.novel_synopsis = _SPLIT_POSSESSIVE.sub(r"\1", (entry.get("summary") or "").strip())
-        self.novel_tags = [g.strip() for g in entry.get("genres") or [] if g and g.strip()]
-        self.status = _STATUS.get(str(entry.get("status") or "").upper(), NovelStatus.unknown)
+        self.novel_synopsis = _SPLIT_POSSESSIVE.sub(
+            r"\1", (entry.get("summary") or "").strip()
+        )
+        self.novel_tags = [
+            g.strip() for g in entry.get("genres") or [] if g and g.strip()
+        ]
+        self.status = _STATUS.get(
+            str(entry.get("status") or "").upper(), NovelStatus.unknown
+        )
         self.is_adult = "18+" in self.novel_tags
         self.volumes = [Volume(id=1)]
 

@@ -65,17 +65,17 @@ from ..models import Chapter, NovelStatus, Volume
 
 # The separators `format_novel` splits a tag list on, and the ones it splits alternative
 # titles on (`novel_info.__format_tags`, `__split_values`).
-_TAG_SEPARATORS = r'[,;/|\n]+'
-_TITLE_SEPARATORS = r'[\n;]+'
+_TAG_SEPARATORS = r"[,;/|\n]+"
+_TITLE_SEPARATORS = r"[\n;]+"
 
 # NovelStatus -> NovelFromSource.STATUS_CHOICES (lncrawler_api/models/sources_models.py).
 # `Hiatus` is the only value that is not identical.
 STATUS_VALUES = {
-    NovelStatus.unknown: 'Unknown',
-    NovelStatus.ongoing: 'Ongoing',
-    NovelStatus.completed: 'Completed',
-    NovelStatus.hiatus: 'On Hiatus',
-    NovelStatus.cancelled: 'Cancelled',
+    NovelStatus.unknown: "Unknown",
+    NovelStatus.ongoing: "Ongoing",
+    NovelStatus.completed: "Completed",
+    NovelStatus.hiatus: "On Hiatus",
+    NovelStatus.cancelled: "Cancelled",
 }
 
 
@@ -83,7 +83,7 @@ def status_value(status) -> Optional[str]:
     """The record's status value for a crawler's `NovelStatus`, or None when it says nothing."""
     if status is None:
         return None
-    value = status.value if hasattr(status, 'value') else str(status)
+    value = status.value if hasattr(status, "value") else str(status)
     if value in STATUS_VALUES.values():
         return value
     return STATUS_VALUES.get(getattr(NovelStatus, str(value).lower(), None))
@@ -92,7 +92,7 @@ def status_value(status) -> Optional[str]:
 def chapter_key_for(crawler=None):
     """The key builder of a crawl: the source's own `chapter_key` override, else the default."""
     if crawler is not None:
-        builder = getattr(crawler, 'chapter_key', None)
+        builder = getattr(crawler, "chapter_key", None)
         if builder is not None:
             return builder
     return default_chapter_key
@@ -103,10 +103,10 @@ def adapt_crawler(crawler, completed: bool = False, body_files=None) -> Record:
     novel = novel_from_crawler(crawler)
     return record_from_novel(
         novel,
-        source_key=getattr(crawler, 'key', '') or key_of_url([crawler.novel_url]),
+        source_key=getattr(crawler, "key", "") or key_of_url([crawler.novel_url]),
         chapter_key=chapter_key_for(crawler),
         completed=completed,
-        rate_limited=bool(getattr(crawler, 'rate_limited', False)),
+        rate_limited=bool(getattr(crawler, "rate_limited", False)),
         body_files=body_files,
     )
 
@@ -128,10 +128,12 @@ def record_from_novel(
     """
     return Record(
         novel=novel_record(novel, source_key=source_key),
-        volumes=[volume_record(volume) for volume in _models(novel.get('volumes'), Volume)],
+        volumes=[
+            volume_record(volume) for volume in _models(novel.get("volumes"), Volume)
+        ],
         chapters=[
             chapter_record(chapter, chapter_key, body_files=body_files)
-            for chapter in _models(novel.get('chapters'), Chapter)
+            for chapter in _models(novel.get("chapters"), Chapter)
         ],
         crawl=CrawlRecord(rate_limited=rate_limited, completed=completed),
     )
@@ -140,79 +142,81 @@ def record_from_novel(
 def novel_record(novel, *, source_key: str) -> NovelRecord:
     """The novel half of the record: everything a v2 `Novel` states, nothing it does not."""
     genres, tags = _genres_and_tags(novel)
-    status = status_value(novel.get('status'))
+    status = status_value(novel.get("status"))
     return NovelRecord(
-        title=str(novel.get('title') or ''),
-        url=str(novel.get('url') or ''),
-        authors=_values(novel.get('authors')),
-        synopsis=novel.get('synopsis') or None,
-        cover_url=novel.get('cover_url') or None,
-        language=novel.get('language') or None,
-        alternative_titles=_values(novel.get('alternative_titles'), _TITLE_SEPARATORS),
+        title=str(novel.get("title") or ""),
+        url=str(novel.get("url") or ""),
+        authors=_values(novel.get("authors")),
+        synopsis=novel.get("synopsis") or None,
+        cover_url=novel.get("cover_url") or None,
+        language=novel.get("language") or None,
+        alternative_titles=_values(novel.get("alternative_titles"), _TITLE_SEPARATORS),
         source_key=source_key,
         genres=genres,
         tags=tags,
-        work_type='unknown',
+        work_type="unknown",
         translation_type=_translation_type(novel),
         original_language=None,
         original_status=None,
         translation_status=status,
         # : the record's `groups[]` is the existing `translators` M2M.
-        groups=_values(novel.get('translators')),
+        groups=_values(novel.get("translators")),
         # Both are real fields of the record, not `extra` keys; the 100-char cap on the
         # edition is the DB column's own limit.
-        editors=_values(novel.get('editors')),
-        edition=str(novel.get('edition') or '').strip()[:100],
-        year=parse_year(novel.get('year')),
+        editors=_values(novel.get("editors")),
+        edition=str(novel.get("edition") or "").strip()[:100],
+        year=parse_year(novel.get("year")),
         source_rating=None,
         source_views=None,
-        age_rating='r18' if novel.get('is_adult') else None,
-        novelupdates_url=novel.get('novelupdates_url') or None,
-        original_publisher=novel.get('original_publisher') or None,
-        english_publisher=novel.get('english_publisher') or None,
-        source_version=int(novel.get('source_version') or 1),
+        age_rating="r18" if novel.get("is_adult") else None,
+        novelupdates_url=novel.get("novelupdates_url") or None,
+        original_publisher=novel.get("original_publisher") or None,
+        english_publisher=novel.get("english_publisher") or None,
+        source_version=int(novel.get("source_version") or 1),
     )
 
 
 def volume_record(volume) -> VolumeRecord:
     """One volume: the id a chapter points at, its title and its cover."""
     return VolumeRecord(
-        id=_positive_int(volume.get('id')),
+        id=_positive_int(volume.get("id")),
         number=None,
-        title=str(volume.get('title') or ''),
-        cover_url=volume.get('cover_url') or None,
-        synopsis=volume.get('synopsis') or None,
-        release_date=parse_date(volume.get('release_date')),
-        isbn=volume.get('isbn') or None,
+        title=str(volume.get("title") or ""),
+        cover_url=volume.get("cover_url") or None,
+        synopsis=volume.get("synopsis") or None,
+        release_date=parse_date(volume.get("release_date")),
+        isbn=volume.get("isbn") or None,
     )
 
 
-def chapter_record(chapter, chapter_key=default_chapter_key, body_files=None) -> ChapterRecord:
+def chapter_record(
+    chapter, chapter_key=default_chapter_key, body_files=None
+) -> ChapterRecord:
     """One chapter: its key, its parsed number, its kind, and whatever the source set."""
-    url = str(chapter.get('url') or '')
-    title = str(chapter.get('title') or '')
+    url = str(chapter.get("url") or "")
+    title = str(chapter.get("title") or "")
     parsed = parse_title(title)
-    kind = str(chapter.get('kind') or '')
-    fingerprint = chapter.get('fingerprint')
-    norm_length = chapter.get('norm_length')
+    kind = str(chapter.get("kind") or "")
+    fingerprint = chapter.get("fingerprint")
+    norm_length = chapter.get("norm_length")
     if fingerprint is None or norm_length is None:
         fingerprint = norm_length = None
-    body_file = chapter.get('body_file') or None
+    body_file = chapter.get("body_file") or None
     if body_files is not None:
-        body_file = body_files.get(chapter.get('id')) or body_file
+        body_file = body_files.get(chapter.get("id")) or body_file
     return ChapterRecord(
         key=chapter_key(url),
         url=url,
         title=title,
         number=parsed.number,
         number_source=parsed.number_source,
-        kind=kind if kind in KINDS else 'main',
-        volume=_positive_int(chapter.get('volume')),
+        kind=kind if kind in KINDS else "main",
+        volume=_positive_int(chapter.get("volume")),
         number_in_volume=None,
-        published_at=parse_datetime(chapter.get('published_at')),
-        locked=bool(chapter.get('locked')),
+        published_at=parse_datetime(chapter.get("published_at")),
+        locked=bool(chapter.get("locked")),
         body_file=body_file,
-        word_count=_count(chapter.get('word_count')),
+        word_count=_count(chapter.get("word_count")),
         fingerprint=fingerprint,
         norm_length=norm_length,
     )
@@ -250,11 +254,11 @@ def _genres_and_tags(novel):
     a genre is in both lists. Keeping the source's tags and dropping the genres from them is
     the split the record asks for without losing anything the site showed.
     """
-    genres = _values(novel.get('genres'), _TAG_SEPARATORS)
-    tags = _values(novel.get('tags'), _TAG_SEPARATORS)
+    genres = _values(novel.get("genres"), _TAG_SEPARATORS)
+    tags = _values(novel.get("tags"), _TAG_SEPARATORS)
     if not genres and not tags:
-        return [], _values(novel.get('novel_tags'), _TAG_SEPARATORS)
-    merged = _values(novel.get('novel_tags'), _TAG_SEPARATORS)
+        return [], _values(novel.get("novel_tags"), _TAG_SEPARATORS)
+    merged = _values(novel.get("novel_tags"), _TAG_SEPARATORS)
     for tag in tags + merged:
         if tag not in genres and tag not in tags:
             tags.append(tag)
@@ -263,11 +267,11 @@ def _genres_and_tags(novel):
 
 def _translation_type(novel) -> str:
     """`mtl` from the site's own per-novel label, or from a disclosure in its synopsis."""
-    if novel.get('has_mtl'):
-        return 'mtl'
-    if DISCLOSURE_RE.search(str(novel.get('synopsis') or '')):
-        return 'mtl'
-    return 'unknown'
+    if novel.get("has_mtl"):
+        return "mtl"
+    if DISCLOSURE_RE.search(str(novel.get("synopsis") or "")):
+        return "mtl"
+    return "unknown"
 
 
 def _positive_int(value):

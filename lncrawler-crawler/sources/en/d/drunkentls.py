@@ -32,7 +32,10 @@ from slugify import slugify
 from lncrawl.core.exeptions import LNException
 from lncrawl.core.mtl_flags import DISCLOSURE_RE
 from lncrawl.models import SearchResult
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +50,16 @@ _ORPHAN_SKIP_RE = re.compile(r"announcement|notice|hiatus|update", re.I)
 # Navigation and support links at the foot of a chapter: "Previous Chapter", "Index", and
 # the Ko-fi / NovelUpdates buttons. Matched by link text or by the link's host.
 _NAV_LINK_RE = re.compile(
-    r"^\W*((previous|next|prev)\s+chapter|index|table of contents|support on|review on)\b", re.I
+    r"^\W*((previous|next|prev)\s+chapter|index|table of contents|support on|review on)\b",
+    re.I,
 )
-_SUPPORT_HOST_RE = re.compile(r"(^|\.)(ko-fi\.com|novelupdates\.com|patreon\.com)$", re.I)
+_SUPPORT_HOST_RE = re.compile(
+    r"(^|\.)(ko-fi\.com|novelupdates\.com|patreon\.com)$", re.I
+)
 # A short block made only of nav phrases and "|||" separators ("Previous Chapter ||| Index |||").
 _NAV_PHRASE_RE = re.compile(
-    r"(previous|next|prev)\s+chapter|\bindex\b|table of contents|(support|review) on\s+\S+", re.I
+    r"(previous|next|prev)\s+chapter|\bindex\b|table of contents|(support|review) on\s+\S+",
+    re.I,
 )
 
 
@@ -111,13 +118,17 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
             cat = cats.get(key)
             if cat is not None:
                 url: Optional[str] = self._page_for(cat, pages)
-            elif any("|" in t for t in group["titles"]) and not _ORPHAN_SKIP_RE.search(group["name"]):
+            elif any("|" in t for t in group["titles"]) and not _ORPHAN_SKIP_RE.search(
+                group["name"]
+            ):
                 # Only in Uncategorized: the novel's URL is its name's slug, read by title.
                 url = f"{self.home_url}{key}/"
             else:
                 url = None
             if url:
-                out.append(SearchResult(title=group["name"], url=url, info=self.catalog_info))
+                out.append(
+                    SearchResult(title=group["name"], url=url, info=self.catalog_info)
+                )
         out.sort(key=lambda r: r.title.lower())
         self._catalog_cache = out
         return out
@@ -127,7 +138,9 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
         if self._mtl_slugs_cache is not None:
             return self._mtl_slugs_cache
         host = urlparse(self.home_url).netloc
-        data = self.get_json(f"{_API}{host}/posts/?search=MTL&number=100&fields=ID,title,categories,content")
+        data = self.get_json(
+            f"{_API}{host}/posts/?search=MTL&number=100&fields=ID,title,categories,content"
+        )
         slugs: Set[str] = set()
         for post in data.get("posts") or []:
             text = self.make_soup(post.get("content") or "").get_text(" ", strip=True)
@@ -136,7 +149,10 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
                 if self.novel_key(post):
                     slugs.add(self.novel_key(post))
         if (data.get("meta") or {}).get("next_page"):
-            logger.warning("MTL search on %s has more than one page; later MTL posts not read", host)
+            logger.warning(
+                "MTL search on %s has more than one page; later MTL posts not read",
+                host,
+            )
         self._mtl_slugs_cache = {slugify(unquote(s)) for s in slugs}
         if self._mtl_slugs_cache:
             logger.info("MTL novels left out: %s", sorted(self._mtl_slugs_cache))
@@ -145,7 +161,8 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
     def _categories(self):
         mtl = self._mtl_slugs()
         return [
-            c for c in super()._categories()
+            c
+            for c in super()._categories()
             if slugify(unquote(c.get("slug", ""))) not in mtl
         ]
 
@@ -155,15 +172,26 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
             soup = self.make_soup(html)
             for a in soup.select("a[href]"):
                 host = urlparse(a["href"]).netloc
-                if _NAV_LINK_RE.match(a.get_text(" ", strip=True)) or _SUPPORT_HOST_RE.search(host):
+                if _NAV_LINK_RE.match(
+                    a.get_text(" ", strip=True)
+                ) or _SUPPORT_HOST_RE.search(host):
                     parent = a.parent
                     a.decompose()
-                    if parent is not None and parent.name in ("p", "div") and not parent.get_text(strip=True):
+                    if (
+                        parent is not None
+                        and parent.name in ("p", "div")
+                        and not parent.get_text(strip=True)
+                    ):
                         parent.decompose()
             for block in soup.select("p, div"):
                 text = block.get_text(" ", strip=True)
-                if text and len(text) <= 160 and (
-                    _FOOTER_RE.search(text) or not re.sub(r"[|\s]+", "", _NAV_PHRASE_RE.sub("", text))
+                if (
+                    text
+                    and len(text) <= 160
+                    and (
+                        _FOOTER_RE.search(text)
+                        or not re.sub(r"[|\s]+", "", _NAV_PHRASE_RE.sub("", text))
+                    )
                 ):
                     block.decompose()
             self._bodies[chapter.url] = str(soup)

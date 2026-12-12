@@ -34,7 +34,9 @@ class GenreVoteTestCase(TestCase):
         external = ExternalSource.objects.create(source_name=site_name)
         novel = bare_novel(f"g{n}", f"g{n}")
         source = NovelFromSource.objects.create(
-            novel=novel, external_source=external, title=f"N{n}",
+            novel=novel,
+            external_source=external,
+            title=f"N{n}",
             source_url=f"http://{site_name}/{n}",
         )
         tags = set(genres) | set(tag_only)
@@ -67,7 +69,9 @@ class GenreVoteTests(GenreVoteTestCase):
         # Only the voter counts, despite three only-genre and three only-tag sites.
         self.assertEqual(self._votes(self.fantasy), (1, 0, False))
 
-    def test_site_with_genre_on_one_novel_and_same_tag_only_on_another_does_not_vote(self):
+    def test_site_with_genre_on_one_novel_and_same_tag_only_on_another_does_not_vote(
+        self,
+    ):
         # Diverging case: Fantasy is a genre on src1 and tag-only on src2 of
         # the same site, with no other tags. Site-wide Fantasy is a genre
         # link, so the site has no tag link that is not a genre link and
@@ -77,7 +81,9 @@ class GenreVoteTests(GenreVoteTestCase):
             n = next(self.counter)
             novel = bare_novel(f"g{n}", f"g{n}")
             source = NovelFromSource.objects.create(
-                novel=novel, external_source=diverging, title=f"N{n}",
+                novel=novel,
+                external_source=diverging,
+                title=f"N{n}",
                 source_url=f"http://diverging/{n}",
             )
             source.tags.add(self.fantasy)
@@ -97,7 +103,9 @@ class GenreVoteTests(GenreVoteTestCase):
             n = next(self.counter)
             novel = bare_novel(f"g{n}", f"g{n}")
             source = NovelFromSource.objects.create(
-                novel=novel, external_source=external, title=f"N{n}",
+                novel=novel,
+                external_source=external,
+                title=f"N{n}",
                 source_url=f"http://big/{n}",
             )
             source.tags.add(self.fantasy, self.plain)
@@ -118,7 +126,9 @@ class GenreVoteTests(GenreVoteTestCase):
             n = next(self.counter)
             novel = bare_novel(f"g{n}", f"g{n}")
             source = NovelFromSource.objects.create(
-                novel=novel, external_source=external, title=f"N{n}",
+                novel=novel,
+                external_source=external,
+                title=f"N{n}",
                 source_url=f"http://both/{n}",
             )
             source.tags.add(self.plain, *genres, *tag_only)
@@ -149,9 +159,7 @@ class GenreVoteTests(GenreVoteTestCase):
         self.assertEqual(self._votes(self.fantasy), (3, 3, False))
 
     def test_dropping_below_threshold_flips_is_genre_back(self):
-        sources = [
-            self._source(f"dv{i}", genres=[self.fantasy]) for i in range(3)
-        ]
+        sources = [self._source(f"dv{i}", genres=[self.fantasy]) for i in range(3)]
         solo = Tag.objects.create(name="SoloTag")
         self._source("solo-site", genres=[], tag_only=[solo])
         # Stale values on a tag no voting site links: the refresh must reset them.
@@ -203,7 +211,9 @@ class GenreTagMergeTests(TestCase):
 
         # The source spelling's genre links moved to the target, once per source:
         # ``both`` already linked the target as a genre, so no duplicate.
-        self.assertEqual(set(self.target.genre_sources.all()), {self.both, self.only_source})
+        self.assertEqual(
+            set(self.target.genre_sources.all()), {self.both, self.only_source}
+        )
         self.assertCountEqual(
             entry["all_genre_source_ids"], [self.both.pk, self.only_source.pk]
         )
@@ -213,7 +223,9 @@ class GenreTagMergeTests(TestCase):
 
         restored = Tag.objects.get(pk=result["source_id"])
         self.assertEqual(restored.name, "Sci-fi")
-        self.assertEqual(set(restored.genre_sources.all()), {self.both, self.only_source})
+        self.assertEqual(
+            set(restored.genre_sources.all()), {self.both, self.only_source}
+        )
         # Only the link the merge added is removed from the target; the link it
         # already had on ``both`` stays (mirrors the novels undo).
         self.assertEqual(set(self.target.genre_sources.all()), {self.both})
@@ -227,15 +239,21 @@ class GenreAdminTests(TestCase):
             self.assertIn(field, TagAdmin.list_display)
         self.assertIn("is_genre", TagAdmin.list_filter)
 
-        genre_tag = Tag.objects.create(name="ZzGenreTag", genre_sites=3, tag_sites=0, is_genre=True)
-        plain_tag = Tag.objects.create(name="ZzPlainTag", genre_sites=0, tag_sites=2, is_genre=False)
+        genre_tag = Tag.objects.create(
+            name="ZzGenreTag", genre_sites=3, tag_sites=0, is_genre=True
+        )
+        plain_tag = Tag.objects.create(
+            name="ZzPlainTag", genre_sites=0, tag_sites=2, is_genre=False
+        )
         # Staff user with the view permission only (cf. make_staff in
         # test_admin_operations): no superuser bypass.
         staff = get_user_model().objects.create_user(
             "genre-admin", "genre-admin@example.com", "pw", is_staff=True
         )
         staff.user_permissions.add(
-            Permission.objects.get(codename="view_tag", content_type__app_label="lncrawler_api")
+            Permission.objects.get(
+                codename="view_tag", content_type__app_label="lncrawler_api"
+            )
         )
         self.client.force_login(staff)
 

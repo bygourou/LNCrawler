@@ -49,7 +49,11 @@ def __title_segment(segment: str) -> str:
             break
         if ch.isalpha():
             # Letter after an apostrophe inside a word, or after a leading "'" ("'tis").
-            if index and lower[index - 1] in TITLE_APOSTROPHES and (index == 1 or lower[index - 2].isalpha()):
+            if (
+                index
+                and lower[index - 1] in TITLE_APOSTROPHES
+                and (index == 1 or lower[index - 2].isalpha())
+            ):
                 break
             return lower[:index] + ch.upper() + lower[index + 1 :]
     return lower
@@ -85,9 +89,15 @@ def __is_junk_synopsis(text: str, title: str) -> bool:
     if len(text) < __min_synopsis_length(text):
         return True
     norm = __normalise_text(text)
-    if not norm or norm in title or (title and title in norm and len(title) >= 0.8 * len(norm)):
+    if (
+        not norm
+        or norm in title
+        or (title and title in norm and len(title) >= 0.8 * len(norm))
+    ):
         return True
-    return len(text) < BOILERPLATE_MAX_LENGTH and bool(SYNOPSIS_BOILERPLATE_RE.search(text))
+    return len(text) < BOILERPLATE_MAX_LENGTH and bool(
+        SYNOPSIS_BOILERPLATE_RE.search(text)
+    )
 
 
 def __synopsis_fallback(crawler: Crawler) -> str:
@@ -124,7 +134,9 @@ def __format_volume(crawler: Crawler, vol_id_map: Dict[int, int]) -> None:
             }
         )
         if chapter_volumes:
-            crawler.volumes = [Volume(id=vol_id, title="") for vol_id in chapter_volumes]
+            crawler.volumes = [
+                Volume(id=vol_id, title="") for vol_id in chapter_volumes
+            ]
 
     for index, vol in enumerate(crawler.volumes):
         if not isinstance(vol.id, int) or vol.id < 0:
@@ -306,7 +318,9 @@ def save_metadata(app, completed: bool = False) -> None:
     """
     from ..legacy_v2.adapter import adapt_crawler
 
-    record = adapt_crawler(app.crawler, completed=completed, body_files=_body_files(app))
+    record = adapt_crawler(
+        app.crawler, completed=completed, body_files=_body_files(app)
+    )
 
     # No mkdir: the source folder must already exist (a stale path raises FileNotFoundError).
     # A failed write raises: the job fails instead of importing a crawl whose

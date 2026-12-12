@@ -77,7 +77,11 @@ class ApnaCrawler(Crawler):
         page_url, _, panel = chapter.url.partition("#")
         soup = self.get_soup(page_url)
         section = soup.select_one(f'section.apna-rb-poem[data-rb-panel="{panel}"]')
-        content = section.select_one("div.apna-rb-content") if isinstance(section, Tag) else None
+        content = (
+            section.select_one("div.apna-rb-content")
+            if isinstance(section, Tag)
+            else None
+        )
         if not isinstance(content, Tag):
             return ""
         for label in content.find_all(string=lambda s: s.strip() == _HOME_LABEL):

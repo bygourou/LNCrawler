@@ -9,6 +9,7 @@ are dropped. A novel page not named by its label's words is found through the
 home menu link whose text names the label or appears in its post titles.
 The apex host fails TLS, so the www host is used.
 """
+
 import logging
 import re
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -17,7 +18,9 @@ from lncrawl.templates.blogger import BloggerLabelTemplate, _clean
 logger = logging.getLogger(__name__)
 
 #: site-level words that are never a novel label
-_NON_NOVEL = re.compile(r"^(?:off ?topic|announcements?|news|raws?|support|projects?)$", re.I)
+_NON_NOVEL = re.compile(
+    r"^(?:off ?topic|announcements?|news|raws?|support|projects?)$", re.I
+)
 #: site watermark line ("...latest updates at Sousetsuka .com", "...any other site...")
 _WATERMARK = r"(?i:(?:catch the latest updates and edits at|reading this novel at any other site than)\s+sousetsuka)"
 #: navigation text at the end of a chapter body
@@ -34,7 +37,9 @@ class SousetsukaCrawler(BloggerLabelTemplate):
     base_url = ["https://www.sousetsuka.com/"]
     language = "en"
     excluded_label_re = _NON_NOVEL
-    menu_page_re = re.compile(r"(?:https?://(?:www\.)?sousetsuka\.com)?/p/([^/?#]+\.html)")
+    menu_page_re = re.compile(
+        r"(?:https?://(?:www\.)?sousetsuka\.com)?/p/([^/?#]+\.html)"
+    )
 
     def initialize(self) -> None:
         super().initialize()
@@ -57,20 +62,31 @@ class SousetsukaCrawler(BloggerLabelTemplate):
         paras = [p for p in paras if p]
 
         # "Author:" / "Author :" line; the name is inline or on the next line.
-        author_at = next((i for i, p in enumerate(paras) if _FIELD_AUTHOR.match(p)), None)
+        author_at = next(
+            (i for i, p in enumerate(paras) if _FIELD_AUTHOR.match(p)), None
+        )
         if author_at is not None:
             inline = _clean(_FIELD_AUTHOR.match(paras[author_at]).group(1))
-            self.novel_author = inline or (paras[author_at + 1] if author_at + 1 < len(paras) else "")
+            self.novel_author = inline or (
+                paras[author_at + 1] if author_at + 1 < len(paras) else ""
+            )
             start = author_at + (1 if inline else 2)
             # Synopsis: after its "Synopsis:" header when the page has one.
-            syn_at = next((i for i in range(start, len(paras)) if _FIELD_SYN.match(paras[i])), None)
+            syn_at = next(
+                (i for i in range(start, len(paras)) if _FIELD_SYN.match(paras[i])),
+                None,
+            )
             rest, body_from = [], start
             if syn_at is not None:
                 inline_syn = _clean(_FIELD_SYN.match(paras[syn_at]).group(1))
                 rest = [inline_syn] if inline_syn else []
                 body_from = syn_at + 1
             stop = next(
-                (i for i in range(body_from, len(paras)) if _FIELD_STOP.match(paras[i])),
+                (
+                    i
+                    for i in range(body_from, len(paras))
+                    if _FIELD_STOP.match(paras[i])
+                ),
                 len(paras),
             )
             self.novel_synopsis = "\n".join(rest + paras[body_from:stop])
@@ -85,7 +101,10 @@ class SousetsukaCrawler(BloggerLabelTemplate):
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
         for el in body.find_all(["a", "div", "p", "span", "b", "i"]):
-            if _NAV.match(_clean(el.get_text(" ", strip=True))) and el.find("img") is None:
+            if (
+                _NAV.match(_clean(el.get_text(" ", strip=True)))
+                and el.find("img") is None
+            ):
                 el.decompose()
         if self.locked_re and self.locked_re.search(body.get_text(" ", strip=True)):
             raise LockedChapter(f"Locked chapter (early access): {chapter.url}")

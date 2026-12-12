@@ -62,7 +62,9 @@ class EsjZoneCrawler(Crawler):
         parsed = urlparse(url)
         if "esjzone" not in parsed.netloc:
             return url
-        return urlunparse(parsed._replace(scheme=self.origin.scheme, netloc=self.origin.netloc))
+        return urlunparse(
+            parsed._replace(scheme=self.origin.scheme, netloc=self.origin.netloc)
+        )
 
     @staticmethod
     def _to_int(text: str) -> int:
@@ -76,7 +78,9 @@ class EsjZoneCrawler(Crawler):
             if not isinstance(strong, Tag):
                 continue
             label = strong.get_text(strip=True).rstrip(":").strip()
-            value = li.get_text(" ", strip=True)[len(strong.get_text(strip=True)):].strip()
+            value = li.get_text(" ", strip=True)[
+                len(strong.get_text(strip=True)) :
+            ].strip()
             if label and value:
                 info[_LABELS.get(label, label)] = value
         return info
@@ -95,7 +99,9 @@ class EsjZoneCrawler(Crawler):
         soup = self.get_soup(f"{self.home_url}tags/{quote(query)}/")
         results: List[SearchResult] = []
         for card in soup.select(".card.mb-30"):
-            link = card.select_one(".card-title a") or card.select_one("a.card-img-tiles")
+            link = card.select_one(".card-title a") or card.select_one(
+                "a.card-img-tiles"
+            )
             if not isinstance(link, Tag) or not link.get("href"):
                 continue
             author = card.select_one(".card-author a")
@@ -114,13 +120,19 @@ class EsjZoneCrawler(Crawler):
         results: List[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
-            url = f"{self.home_url}list-04/" if page == 1 else f"{self.home_url}list-04/{page}/"
+            url = (
+                f"{self.home_url}list-04/"
+                if page == 1
+                else f"{self.home_url}list-04/{page}/"
+            )
             soup = self.get_soup(url)
             cards = soup.select(".card.mb-30")
             if not cards:
                 break
             for card in cards:
-                link = card.select_one(".card-title a") or card.select_one("a.card-img-tiles")
+                link = card.select_one(".card-title a") or card.select_one(
+                    "a.card-img-tiles"
+                )
                 if not isinstance(link, Tag) or not link.get("href"):
                     continue
                 author = card.select_one(".card-author a")
@@ -212,7 +224,9 @@ class EsjZoneCrawler(Crawler):
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,
-                    title=(item.get("data-title") or item.get_text(" ", strip=True)).strip(),
+                    title=(
+                        item.get("data-title") or item.get_text(" ", strip=True)
+                    ).strip(),
                     url=self._mirror(item["href"]),
                     volume=volume.id if volume else None,
                     volume_title=volume.title if volume else None,

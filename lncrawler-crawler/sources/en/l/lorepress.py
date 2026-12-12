@@ -197,7 +197,11 @@ class LorePressCrawler(Crawler):
                 if part
             )
             image = card.select_one("img")
-            cover = urljoin(self.home_url, image["src"]) if image and image.get("src") else None
+            cover = (
+                urljoin(self.home_url, image["src"])
+                if image and image.get("src")
+                else None
+            )
             rows.append(
                 SearchResult(
                     title=title,
@@ -240,7 +244,11 @@ class LorePressCrawler(Crawler):
             key = _clean(label.get_text()).lower()
             fields[key] = _clean(value.get_text(" ", strip=True))
             if key == "genres":
-                genres = [_clean(a.get_text()) for a in value.select("a") if _clean(a.get_text())]
+                genres = [
+                    _clean(a.get_text())
+                    for a in value.select("a")
+                    if _clean(a.get_text())
+                ]
 
         self.novel_author = fields.get("author", "")
         translator = fields.get("translator", "")
@@ -250,7 +258,9 @@ class LorePressCrawler(Crawler):
         if original:
             self.alternative_titles = [original]
         self.novel_tags = genres
-        self.status = parse_status(fields.get("status", "").lower()) or NovelStatus.unknown
+        self.status = (
+            parse_status(fields.get("status", "").lower()) or NovelStatus.unknown
+        )
 
         blurb = about.select_one(".np-about__synopsis")
         if blurb is not None:
@@ -277,9 +287,7 @@ class LorePressCrawler(Crawler):
             if isinstance(number, int):
                 volume_numbers[vol.get("id")] = number
                 name = _clean(vol.get("name"))
-                self.volumes.append(
-                    Volume(id=number, title=name or f"Volume {number}")
-                )
+                self.volumes.append(Volume(id=number, title=name or f"Volume {number}"))
 
         free = 0
         priced = 0
@@ -300,7 +308,9 @@ class LorePressCrawler(Crawler):
                 illustrations += 1
                 continue
             free += 1
-            volume = volume_numbers.get(row.get("volumeId")) or row.get("volumeNumber") or 1
+            volume = (
+                volume_numbers.get(row.get("volumeId")) or row.get("volumeNumber") or 1
+            )
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,

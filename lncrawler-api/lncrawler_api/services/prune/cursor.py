@@ -19,7 +19,9 @@ class CursorMixin:
         if not self.apply:
             return
         os.makedirs(self.trash_root, exist_ok=True)
-        write_json_atomic(os.path.join(self.trash_root, "prune_cursor.json"), self.cursor)
+        write_json_atomic(
+            os.path.join(self.trash_root, "prune_cursor.json"), self.cursor
+        )
 
     def _cursor_key(self, phase):
         return f"{phase}:{self.cursor_scope}"

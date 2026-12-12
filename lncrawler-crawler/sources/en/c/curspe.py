@@ -10,6 +10,7 @@
   paywalled and skipped (counted in the log).
 - Body: ``div.chapter-content`` of the chapter page.
 """
+
 import logging
 import re
 from html import unescape
@@ -21,7 +22,12 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 
 _NOVEL_RE = re.compile(r"https://curspe\.com/novels/[^/\"]+/")
-_STATUS = {"ongoing": NovelStatus.ongoing, "translating": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "translating": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 
 
 class CurspeCrawler(Crawler):
@@ -30,7 +36,9 @@ class CurspeCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self.cleaner.bad_css.update({'[class*="ai-viewport"]', '[class*="ai-insert"]', 'a[href*="/jbm/"]'})
+        self.cleaner.bad_css.update(
+            {'[class*="ai-viewport"]', '[class*="ai-insert"]', 'a[href*="/jbm/"]'}
+        )
 
     def _slugs(self) -> list:
         """Every novel URL from the webnovel sitemap (sorted, de-duplicated)."""
@@ -52,7 +60,9 @@ class CurspeCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list:
         urls = self._slugs()[offset : offset + limit]
         return [
-            SearchResult(title=u.rstrip("/").split("/")[-1].replace("-", " ").title(), url=u)
+            SearchResult(
+                title=u.rstrip("/").split("/")[-1].replace("-", " ").title(), url=u
+            )
             for u in urls
         ]
 
@@ -78,13 +88,19 @@ class CurspeCrawler(Crawler):
         self.novel_author = self._meta(soup, "Author")
         self.novel_tags = [a.get_text(strip=True) for a in soup.select("a.wn-genre")]
         pill = soup.select_one(".wn-status-pill")
-        self.status = _STATUS.get(pill.get_text(strip=True).lower(), NovelStatus.unknown) if pill else NovelStatus.unknown
+        self.status = (
+            _STATUS.get(pill.get_text(strip=True).lower(), NovelStatus.unknown)
+            if pill
+            else NovelStatus.unknown
+        )
         syn = soup.select_one(".wn-synopsis")
         for hidden in syn.select('a[href*="/jbm/"]') if syn else []:  # hidden SEO links
             hidden.decompose()
         self.novel_synopsis = syn.get_text("\n", strip=True) if syn else ""
         img = soup.select_one(".wn-cover img")
-        self.novel_cover = self.absolute_url(img["src"]) if img and img.get("src") else None
+        self.novel_cover = (
+            self.absolute_url(img["src"]) if img and img.get("src") else None
+        )
 
         self.volumes = [Volume(id=1)]
         locked, seen = 0, set()
@@ -97,8 +113,12 @@ class CurspeCrawler(Crawler):
                 continue
             seen.add(url)
             h = item.select_one("h4.wn-chapter-title")
-            name = (h.get_text(strip=True) if h else item.get("data-title", "")) or f"Chapter {len(seen)}"
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1))
+            name = (
+                h.get_text(strip=True) if h else item.get("data-title", "")
+            ) or f"Chapter {len(seen)}"
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1)
+            )
         if not self.chapters and not locked:
             raise LNException(f"No chapter list on {self.novel_url}")
         logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
@@ -110,8 +130,15 @@ class CurspeCrawler(Crawler):
             raise LNException(f"No chapter body at {chapter.url}")
         text = self.cleaner.extract_contents(body)
         # Drop the leading paragraph that repeats the chapter title (the downloader adds its own).
-        key = lambda s: (re.match(r"\s*(chapter\s+\d+|prologue|epilogue)", s, re.I) or [None])[0]
+        key = lambda s: (
+            re.match(r"\s*(chapter\s+\d+|prologue|epilogue)", s, re.I) or [None]
+        )[0]
         m = re.match(r"<p>(.*?)</p>", text)
-        if m and len(m.group(1)) < 150 and key(m.group(1)) and key(m.group(1)).lower() == (key(chapter.title) or "").lower():
-            text = text[m.end():]
+        if (
+            m
+            and len(m.group(1)) < 150
+            and key(m.group(1))
+            and key(m.group(1)).lower() == (key(chapter.title) or "").lower()
+        ):
+            text = text[m.end() :]
         return text

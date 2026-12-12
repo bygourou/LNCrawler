@@ -48,6 +48,7 @@ _FOOTER_MARKERS = (
 # Longest line of the supporter list in a stored body (one name per <p>).
 _SUPPORTER_LINE_MAX = 80
 
+
 class TsundokuCrawler(Crawler):
     base_url = "https://tsundoku.com.br/"
     version = 2
@@ -61,7 +62,9 @@ class TsundokuCrawler(Crawler):
         title = (a.get("title") or "").strip()
         if not title:
             node = a.select_one(".tt")
-            title = node.get_text(" ", strip=True) if node else a.get_text(" ", strip=True)
+            title = (
+                node.get_text(" ", strip=True) if node else a.get_text(" ", strip=True)
+            )
         latest = a.select_one(".epxs")
         return SearchResult(
             title=title,
@@ -83,7 +86,11 @@ class TsundokuCrawler(Crawler):
         results: List[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
-            url = f"{self.home_url}manga/" if page == 1 else f"{self.home_url}manga/?page={page}"
+            url = (
+                f"{self.home_url}manga/"
+                if page == 1
+                else f"{self.home_url}manga/?page={page}"
+            )
             soup = self.get_soup(url)
             items = soup.select(".listupd .bsx a[href*='/manga/']")
             if not items:
@@ -133,7 +140,10 @@ class TsundokuCrawler(Crawler):
                 self.has_manga = value.lower().startswith("manga")
             elif label == "author" and value:
                 authors.append(value)
-            elif label in ("posted by", "translated by", "tradução", "tradutor") and value:
+            elif (
+                label in ("posted by", "translated by", "tradução", "tradutor")
+                and value
+            ):
                 translators.append(value)
         if authors:
             self.novel_author = ", ".join(dict.fromkeys(authors))
@@ -180,7 +190,9 @@ class TsundokuCrawler(Crawler):
                     volume=current_vol,
                 )
             )
-        self.volumes = [Volume(id=vid, title=title) for vid, title in sorted(vol_titles.items())]
+        self.volumes = [
+            Volume(id=vid, title=title) for vid, title in sorted(vol_titles.items())
+        ]
         logger.info("Found %d chapters", len(self.chapters))
 
     # -- chapter body -------------------------------------------------- #
@@ -224,20 +236,27 @@ class TsundokuCrawler(Crawler):
         blocks = soup.find_all(recursive=False)
         texts = [body_migrations.block_text(b) for b in blocks]
         anchor = next(
-            (i for i, t in enumerate(texts) if len(t) <= 300 and "Outras Informações" in t),
+            (
+                i
+                for i, t in enumerate(texts)
+                if len(t) <= 300 and "Outras Informações" in t
+            ),
             None,
         )
         if anchor is None:
             if any("Agradecemos a todos" in t for t in texts):
                 return None
             return body
+
         # Stored bodies have the supporter list as many <p>, so search back for
         # the nearest thanks block across short lines only (supporter names): a
         # story paragraph on the way means the thanks block is not the footer.
         # Then climb over the thanks blocks right above it (heading, then
         # "Agradecemos a todos").
         def is_thanks(text):
-            return len(text) <= 300 and ("Agradecimentos" in text or "Agradecemos a todos" in text)
+            return len(text) <= 300 and (
+                "Agradecimentos" in text or "Agradecemos a todos" in text
+            )
 
         start = anchor
         nearest = None

@@ -10,6 +10,7 @@ Patreon early-access chapters ("Unlock with Patreon") are skipped and counted
 in the log. Patreon-only content off the site is not read. The Patreon,
 Discord and ad-free promo lines are removed from the body.
 """
+
 import re
 from html import unescape
 from typing import Optional
@@ -51,7 +52,9 @@ class MattReadingCrawler(WPCategoryTemplate):
     has_mtl = False
     excluded_categories = WPCategoryTemplate.excluded_categories | {"novels"}
     #: Patreon early-access posts show this wall in their body
-    locked_body_re = re.compile(r"To view this content, you must be a member of|Unlock with Patreon", re.I)
+    locked_body_re = re.compile(
+        r"To view this content, you must be a member of|Unlock with Patreon", re.I
+    )
 
     def initialize(self) -> None:
         super().initialize()
@@ -69,7 +72,9 @@ class MattReadingCrawler(WPCategoryTemplate):
         body = self.make_soup(html).body
         # the post repeats its chapter heading as the first paragraph
         paras = [p for p in body.find_all("p") if p.get_text(strip=True)]
-        if paras and re.match(re.escape(chapter.title) + r"\b", paras[0].get_text(" ", strip=True), re.I):
+        if paras and re.match(
+            re.escape(chapter.title) + r"\b", paras[0].get_text(" ", strip=True), re.I
+        ):
             paras[0].decompose()
         # trailing Patreon / Discord promo paragraphs; translator notes above them stay
         for p in reversed([p for p in body.find_all("p") if p.get_text(strip=True)]):
@@ -100,7 +105,14 @@ class MattReadingCrawler(WPCategoryTemplate):
         if body is None:
             return
         self.status = _STATUS.get(status.lower(), NovelStatus.unknown)
-        img = next((i for i in body.find_all("img") if "/wp-content/uploads/" in (i.get("src") or "")), None)
+        img = next(
+            (
+                i
+                for i in body.find_all("img")
+                if "/wp-content/uploads/" in (i.get("src") or "")
+            ),
+            None,
+        )
         if img is not None:
             self.novel_cover = self.image_url(img)
         paras = [p.get_text(" ", strip=True) for p in body.find_all("p")]

@@ -24,4 +24,3 @@ class CappedCountPaginator(Paginator):
         if isinstance(qs, QuerySet):
             return qs.order_by()[: self.count_cap].count()
         return len(qs)
-

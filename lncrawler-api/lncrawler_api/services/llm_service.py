@@ -129,7 +129,9 @@ class Provider:
 
     @property
     def configured(self):
-        return bool(self.url and self.model) and (self.name in KEYLESS_PROVIDERS or bool(self.api_key))
+        return bool(self.url and self.model) and (
+            self.name in KEYLESS_PROVIDERS or bool(self.api_key)
+        )
 
 
 def providers():
@@ -137,20 +139,22 @@ def providers():
     chain = []
     for name in settings.LLM_PROVIDERS:
         entry = settings.LLM_PROVIDER_SETTINGS[name]
-        chain.append(Provider(
-            name=name,
-            url=entry["base_url"] or PROVIDER_URLS.get(name),
-            api_key=entry["api_key"],
-            model=entry["model"],
-            reasoning_effort=entry["reasoning_effort"],
-            daily_requests=entry["daily_requests"],
-            daily_tokens=entry["daily_tokens"],
-            requests_per_minute=entry["requests_per_minute"],
-            tokens_per_minute=entry["tokens_per_minute"],
-            cooldown=entry["cooldown"],
-            extra_body=entry.get("extra_body") or {},
-            json_schema=entry.get("json_schema", True),
-        ))
+        chain.append(
+            Provider(
+                name=name,
+                url=entry["base_url"] or PROVIDER_URLS.get(name),
+                api_key=entry["api_key"],
+                model=entry["model"],
+                reasoning_effort=entry["reasoning_effort"],
+                daily_requests=entry["daily_requests"],
+                daily_tokens=entry["daily_tokens"],
+                requests_per_minute=entry["requests_per_minute"],
+                tokens_per_minute=entry["tokens_per_minute"],
+                cooldown=entry["cooldown"],
+                extra_body=entry.get("extra_body") or {},
+                json_schema=entry.get("json_schema", True),
+            )
+        )
     return chain
 
 
@@ -204,7 +208,7 @@ def parse_confidence(value, default=0.0, strict=False):
         return default
     try:
         number = float(value)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         return default
     if not math.isfinite(number):
         return default
@@ -236,7 +240,7 @@ def parse_json_object(text, what="reply"):
     if start == -1 or end <= start:
         raise LLMParseError(f"no JSON object in {what}")
     try:
-        return json.loads(text[start:end + 1])
+        return json.loads(text[start : end + 1])
     except ValueError as exc:
         raise LLMParseError(f"invalid JSON in {what}: {exc}") from exc
 
@@ -270,11 +274,20 @@ def _total_tokens(payload):
         return 0
     try:
         return int(usage.get("total_tokens") or 0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 
-def _log_call(purpose, provider, model, prompt_version, candidate_ids, tokens, raw_response, error=""):
+def _log_call(
+    purpose,
+    provider,
+    model,
+    prompt_version,
+    candidate_ids,
+    tokens,
+    raw_response,
+    error="",
+):
     """Write the LLMCall of one provider reply: the call history and the budget read it."""
     return LLMCall.objects.create(
         kind=purpose,
@@ -288,8 +301,16 @@ def _log_call(purpose, provider, model, prompt_version, candidate_ids, tokens, r
     )
 
 
-def _post_chat(messages, max_tokens, purpose, provider, session=None, response_schema=None,
-               candidate_ids=None, prompt_version=""):
+def _post_chat(
+    messages,
+    max_tokens,
+    purpose,
+    provider,
+    session=None,
+    response_schema=None,
+    candidate_ids=None,
+    prompt_version="",
+):
     """POST one chat-completions request to ``provider``. Returns ``(content, total_tokens, call)``.
 
     ``response_schema`` is sent as structured output when the provider takes it. Every
@@ -324,7 +345,9 @@ def _post_chat(messages, max_tokens, purpose, provider, session=None, response_s
 
     poster = (session or requests).post
     try:
-        resp = poster(provider.url, headers=headers, json=body, timeout=settings.LLM_TIMEOUT)
+        resp = poster(
+            provider.url, headers=headers, json=body, timeout=settings.LLM_TIMEOUT
+        )
     except requests.RequestException as exc:
         raise ProviderUnavailable(f"{type(exc).__name__}: {exc}") from exc
     if resp.status_code == 429:
@@ -337,7 +360,16 @@ def _post_chat(messages, max_tokens, purpose, provider, session=None, response_s
         payload = resp.json()
     except ValueError as exc:
         error = f"non-JSON response (HTTP {resp.status_code}): {resp.text[:300]}"
-        _log_call(purpose, provider, provider.model, prompt_version, candidate_ids, 0, resp.text, error)
+        _log_call(
+            purpose,
+            provider,
+            provider.model,
+            prompt_version,
+            candidate_ids,
+            0,
+            resp.text,
+            error,
+        )
         raise LLMError(error) from exc
 
     total_tokens = _total_tokens(payload)
@@ -346,7 +378,16 @@ def _post_chat(messages, max_tokens, purpose, provider, session=None, response_s
         content = choice["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         error = f"unexpected response shape: {payload}"
-        _log_call(purpose, provider, provider.model, prompt_version, candidate_ids, total_tokens, resp.text, error)
+        _log_call(
+            purpose,
+            provider,
+            provider.model,
+            prompt_version,
+            candidate_ids,
+            total_tokens,
+            resp.text,
+            error,
+        )
         raise LLMError(error) from exc
     finish_reason = choice.get("finish_reason")
     if finish_reason == "length" or not isinstance(content, str) or not content.strip():
@@ -355,9 +396,26 @@ def _post_chat(messages, max_tokens, purpose, provider, session=None, response_s
             f"LLM reply truncated or empty (finish_reason={finish_reason!r}, "
             f"completion_tokens={completion}, total_tokens={total_tokens})"
         )
-        _log_call(purpose, provider, provider.model, prompt_version, candidate_ids, total_tokens, resp.text, error)
+        _log_call(
+            purpose,
+            provider,
+            provider.model,
+            prompt_version,
+            candidate_ids,
+            total_tokens,
+            resp.text,
+            error,
+        )
         raise LLMTruncated(error)
-    call = _log_call(purpose, provider, provider.model, prompt_version, candidate_ids, total_tokens, resp.text)
+    call = _log_call(
+        purpose,
+        provider,
+        provider.model,
+        prompt_version,
+        candidate_ids,
+        total_tokens,
+        resp.text,
+    )
     return content, total_tokens, call
 
 
@@ -375,7 +433,9 @@ def _usage(provider=None):
 def tokens_used_today(provider=None):
     """Tokens charged today across every workflow, or by ``provider`` alone."""
     today = timezone.localdate()
-    used = _usage(provider).filter(created_at__date=today).aggregate(total=Sum("tokens"))
+    used = (
+        _usage(provider).filter(created_at__date=today).aggregate(total=Sum("tokens"))
+    )
     return used["total"] or 0
 
 
@@ -400,8 +460,13 @@ def requests_used_today(provider=None):
 def minute_usage(provider=None):
     """``(requests, tokens)`` charged in the last 60 seconds, for the per-minute caps."""
     since = timezone.now() - timedelta(seconds=60)
-    used = _usage(provider).filter(created_at__gte=since).aggregate(
-        requests=Count("pk"), tokens=Sum("tokens"),
+    used = (
+        _usage(provider)
+        .filter(created_at__gte=since)
+        .aggregate(
+            requests=Count("pk"),
+            tokens=Sum("tokens"),
+        )
     )
     return used["requests"], used["tokens"] or 0
 
@@ -413,20 +478,31 @@ def _affordable(provider):
     it fits under every cap that is set, charged at CALL_TOKENS.
     """
     minute_requests, minute_tokens = minute_usage(provider)
-    if provider.daily_requests is not None and requests_used_today(provider) >= provider.daily_requests:
+    if (
+        provider.daily_requests is not None
+        and requests_used_today(provider) >= provider.daily_requests
+    ):
         return False
     if provider.daily_tokens is not None and token_budget_left(provider) < CALL_TOKENS:
         return False
-    if provider.requests_per_minute is not None and minute_requests >= provider.requests_per_minute:
+    if (
+        provider.requests_per_minute is not None
+        and minute_requests >= provider.requests_per_minute
+    ):
         return False
-    if provider.tokens_per_minute is not None and minute_tokens + CALL_TOKENS > provider.tokens_per_minute:
+    if (
+        provider.tokens_per_minute is not None
+        and minute_tokens + CALL_TOKENS > provider.tokens_per_minute
+    ):
         return False
     return True
 
 
 def cooldown_until(provider):
     """When ``provider`` stops cooling down, or None when it is ready."""
-    cooling = LLMProviderCooldown.objects.filter(name=provider.name, until__gt=timezone.now()).first()
+    cooling = LLMProviderCooldown.objects.filter(
+        name=provider.name, until__gt=timezone.now()
+    ).first()
     return cooling.until if cooling else None
 
 
@@ -434,9 +510,14 @@ def start_cooldown(provider, seconds, reason):
     """Skip ``provider`` in the chain for ``seconds``."""
     LLMProviderCooldown.objects.update_or_create(
         name=provider.name,
-        defaults={"until": timezone.now() + timedelta(seconds=seconds), "reason": reason[:1000]},
+        defaults={
+            "until": timezone.now() + timedelta(seconds=seconds),
+            "reason": reason[:1000],
+        },
     )
-    logger.warning("LLM provider %s cooling down for %ss: %s", provider.name, seconds, reason)
+    logger.warning(
+        "LLM provider %s cooling down for %ss: %s", provider.name, seconds, reason
+    )
 
 
 def retry_after_seconds(retry_after, default, minimum=1, number=int):
@@ -446,7 +527,7 @@ def retry_after_seconds(retry_after, default, minimum=1, number=int):
     """
     try:
         seconds = number(retry_after)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     return seconds if minimum is None else max(seconds, minimum)
 
@@ -465,8 +546,15 @@ def can_afford(provider=None):
     )
 
 
-def chat(messages, max_tokens, purpose, session=None, response_schema=None, candidate_ids=None,
-         prompt_version=""):
+def chat(
+    messages,
+    max_tokens,
+    purpose,
+    session=None,
+    response_schema=None,
+    candidate_ids=None,
+    prompt_version="",
+):
     """Send one call to the first provider of the chain that takes it.
 
     Returns ``(content, total_tokens, provider, call)``, ``call`` being the LLMCall of
@@ -483,16 +571,29 @@ def chat(messages, max_tokens, purpose, session=None, response_schema=None, cand
     error = None
     reasons = []
     for provider in providers():
-        if not provider.configured or cooldown_until(provider) or not _affordable(provider):
+        if (
+            not provider.configured
+            or cooldown_until(provider)
+            or not _affordable(provider)
+        ):
             continue
         try:
             content, tokens, call = _post_chat(
-                messages, max_tokens, purpose, provider=provider, session=session,
-                response_schema=response_schema, candidate_ids=candidate_ids,
+                messages,
+                max_tokens,
+                purpose,
+                provider=provider,
+                session=session,
+                response_schema=response_schema,
+                candidate_ids=candidate_ids,
                 prompt_version=prompt_version,
             )
         except RateLimited as exc:
-            start_cooldown(provider, retry_after_seconds(exc.retry_after, provider.cooldown), "HTTP 429")
+            start_cooldown(
+                provider,
+                retry_after_seconds(exc.retry_after, provider.cooldown),
+                "HTTP 429",
+            )
             reasons.append(f"{provider.name}: HTTP 429")
             continue
         except ProviderUnavailable as exc:
@@ -502,14 +603,20 @@ def chat(messages, max_tokens, purpose, session=None, response_schema=None, cand
         except LLMParseError:
             raise
         except LLMError as exc:
-            logger.warning("LLM provider %s failed, trying the next one: %s", provider.name, exc)
+            logger.warning(
+                "LLM provider %s failed, trying the next one: %s", provider.name, exc
+            )
             error = exc
             continue
         return content, tokens, provider, call
 
     if error is not None:
         raise error
-    ends = [until for until in (cooldown_until(p) for p in providers() if p.configured) if until]
+    ends = [
+        until
+        for until in (cooldown_until(p) for p in providers() if p.configured)
+        if until
+    ]
     retry_after = None
     if ends:
         retry_after = max(math.ceil((min(ends) - timezone.now()).total_seconds()), 1)

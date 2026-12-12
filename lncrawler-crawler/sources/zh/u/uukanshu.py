@@ -29,7 +29,9 @@ logger = logging.getLogger(__name__)
 
 BOOK_ID_RE = re.compile(r"/book/(\d+)")
 PAGE_SIZE = 30  # novels per /quanben/ page
-MAX_QUANBEN_PAGE = 320  # safety cap; the site had 282 pages when written (last one has 6 novels)
+MAX_QUANBEN_PAGE = (
+    320  # safety cap; the site had 282 pages when written (last one has 6 novels)
+)
 
 
 class UukanshuCrawler(Crawler):

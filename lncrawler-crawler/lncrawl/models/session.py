@@ -16,6 +16,8 @@ class Session(Model):
         self.user_input = user_input
         self.output_path = output_path
         self.completed = completed
-        self.download_chapters = download_chapters if download_chapters is not None else []
+        self.download_chapters = (
+            download_chapters if download_chapters is not None else []
+        )
         self.good_file_name = good_file_name
         self.update(kwargs)

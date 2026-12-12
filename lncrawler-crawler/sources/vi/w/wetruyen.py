@@ -150,8 +150,7 @@ class WeTruyenCrawler(Crawler):
         logger.info("Novel title: %s", self.novel_title)
 
         authors = [
-            _clean(a.get_text())
-            for a in soup.select('div.info a[itemprop="author"]')
+            _clean(a.get_text()) for a in soup.select('div.info a[itemprop="author"]')
         ]
         self.novel_author = ", ".join(dict.fromkeys(x for x in authors if x))
         logger.info("Novel author: %s", self.novel_author)
@@ -178,7 +177,9 @@ class WeTruyenCrawler(Crawler):
         if isinstance(desc, Tag):
             for text in desc.find_all(string=True):
                 # Site text mixes decomposed accents and no-break spaces: normalize first.
-                if unicodedata.normalize("NFC", _clean(text)).startswith(_SYNOPSIS_INTRO):
+                if unicodedata.normalize("NFC", _clean(text)).startswith(
+                    _SYNOPSIS_INTRO
+                ):
                     text.extract()
             self.novel_synopsis = self.cleaner.extract_contents(desc)
 

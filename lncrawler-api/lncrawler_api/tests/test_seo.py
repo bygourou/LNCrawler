@@ -25,7 +25,9 @@ class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
         self.fr_source.save(update_fields=["source_slug"])
         # The canonical source (English, the naming language) drives the Book node.
         self.en_source.refresh_from_db()
-        self.en_source.novelupdates_url = "https://www.novelupdates.com/series/bilingue/"
+        self.en_source.novelupdates_url = (
+            "https://www.novelupdates.com/series/bilingue/"
+        )
         self.en_source.original_publisher = "Example Publisher"
         self.en_source.save()
         self.en_source.alternative_titles.add(
@@ -153,10 +155,16 @@ class SeoChapterListDeadLinkTests(LanguageAwareSourceTestCase):
         self.en_source.source_slug = "src"
         self.en_source.save()
         Chapter.objects.create(
-            novel_from_source=self.en_source, chapter_id=1, title="Live", has_content=True
+            novel_from_source=self.en_source,
+            chapter_id=1,
+            title="Live",
+            has_content=True,
         )
         Chapter.objects.create(
-            novel_from_source=self.en_source, chapter_id=2, title="Dead", has_content=False
+            novel_from_source=self.en_source,
+            chapter_id=2,
+            title="Dead",
+            has_content=False,
         )
 
         html = self.client.get(

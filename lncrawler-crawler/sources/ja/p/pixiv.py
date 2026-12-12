@@ -239,7 +239,9 @@ class PixivCrawler(Crawler):
             NovelStatus.completed if info.get("isConcluded") else NovelStatus.ongoing
         )
 
-        for index, (_, episode_id, title) in enumerate(self._series_episodes(series_id), 1):
+        for index, (_, episode_id, title) in enumerate(
+            self._series_episodes(series_id), 1
+        ):
             title = _strip_series_prefix(title, self.novel_title)
             self.chapters.append(
                 Chapter(

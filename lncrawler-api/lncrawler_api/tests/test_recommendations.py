@@ -73,7 +73,9 @@ class ProjectionInvariantTests(TestCase):
         buckets = WeeklySourceView.objects.filter(
             source=source, granularity=WeeklySourceView.DAY
         ).order_by("is_bot")
-        self.assertEqual(list(buckets.values_list("is_bot", "views")), [(False, 2), (True, 1)])
+        self.assertEqual(
+            list(buckets.values_list("is_bot", "views")), [(False, 2), (True, 1)]
+        )
         source.refresh_from_db()
         self.assertEqual(source.total_views, 3)
 
@@ -83,32 +85,52 @@ class ChapterViewBotSplitTests(TestCase):
         self.novel = make_novel("Views", "views", source_slug="site")
         self.source = self.novel.sources.get()
         Chapter.objects.create(
-            novel_from_source=self.source, chapter_id=1, url="http://views/1",
-            title="Chapter 1", has_content=True,
+            novel_from_source=self.source,
+            chapter_id=1,
+            url="http://views/1",
+            title="Chapter 1",
+            has_content=True,
         )
-        self.url = reverse("chapter_content_by_number", kwargs={
-            "novel_slug": "views", "source_slug": "site", "chapter_number": 1,
-        })
+        self.url = reverse(
+            "chapter_content_by_number",
+            kwargs={
+                "novel_slug": "views",
+                "source_slug": "site",
+                "chapter_number": 1,
+            },
+        )
 
     def test_googlebot_chapter_read_is_recorded_as_bot(self):
         response = self.client.get(
             self.url,
-            headers={"user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"}
+            headers={
+                "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            list(WeeklySourceView.objects.filter(source=self.source).values_list("is_bot", "views")),
+            list(
+                WeeklySourceView.objects.filter(source=self.source).values_list(
+                    "is_bot", "views"
+                )
+            ),
             [(True, 1)],
         )
 
     def test_browser_chapter_read_is_recorded_as_user(self):
         response = self.client.get(
             self.url,
-            headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"}
+            headers={
+                "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            list(WeeklySourceView.objects.filter(source=self.source).values_list("is_bot", "views")),
+            list(
+                WeeklySourceView.objects.filter(source=self.source).values_list(
+                    "is_bot", "views"
+                )
+            ),
             [(False, 1)],
         )
 
@@ -188,10 +210,10 @@ class RecommendationDedupTests(TestCase):
         target = make_novel(title="Target", slug="target", novel_path="t")
         for i in range(3):
             source = make_novel(
-        title=f"Book {i}",
-        slug=f"book-{i}",
-        novel_path=f"b{i}",
-    )
+                title=f"Book {i}",
+                slug=f"book-{i}",
+                novel_path=f"b{i}",
+            )
             NovelBookmark.objects.create(user=user, novel=source)
             NovelSimilarity.objects.create(
                 from_novel=source, to_novel=target, similarity=0.1 * (i + 1)
@@ -233,8 +255,12 @@ class HomeRecommendationTests(TestCase):
                 user=user, novel=novel, source=make_source(novel)
             )
         candidate = make_novel("candidate", "candidate")
-        NovelSimilarity.objects.create(from_novel=seed, to_novel=candidate, similarity=0.9)
-        NovelSimilarity.objects.create(from_novel=seed, to_novel=already, similarity=0.9)
+        NovelSimilarity.objects.create(
+            from_novel=seed, to_novel=candidate, similarity=0.9
+        )
+        NovelSimilarity.objects.create(
+            from_novel=seed, to_novel=already, similarity=0.9
+        )
 
         self.client.force_login(user)
         response = self.client.get(reverse("home_page"))
@@ -345,7 +371,9 @@ class HomeRecommendationTests(TestCase):
                         user, [seed.id], viewer=user, exclude_ids=exclude
                     )
                 )
-                NovelSerializer(recommendations, many=True, context={"request": None}).data
+                NovelSerializer(
+                    recommendations, many=True, context={"request": None}
+                ).data
             self.assertEqual(len(recommendations), n)
             return len(captured)
 
@@ -368,7 +396,9 @@ class RecommendationScoringTests(TestCase):
         strong = make_novel("strong", "strong")
         weak = make_novel("weak", "weak")
         # ``weak`` has two votes but tiny scores; ``strong`` has one large score.
-        NovelSimilarity.objects.create(from_novel=seed_a, to_novel=strong, similarity=0.9)
+        NovelSimilarity.objects.create(
+            from_novel=seed_a, to_novel=strong, similarity=0.9
+        )
         NovelSimilarity.objects.create(from_novel=seed_a, to_novel=weak, similarity=0.1)
         NovelSimilarity.objects.create(from_novel=seed_b, to_novel=weak, similarity=0.1)
 
@@ -386,8 +416,12 @@ class RecommendationScoringTests(TestCase):
         real = make_novel("real", "real")
         # Zero-padded rows used to count as votes, so ``padded`` (two seeds)
         # would have taken the only slot ahead of ``real``.
-        NovelSimilarity.objects.create(from_novel=seed_a, to_novel=padded, similarity=0.0)
-        NovelSimilarity.objects.create(from_novel=seed_b, to_novel=padded, similarity=0.0)
+        NovelSimilarity.objects.create(
+            from_novel=seed_a, to_novel=padded, similarity=0.0
+        )
+        NovelSimilarity.objects.create(
+            from_novel=seed_b, to_novel=padded, similarity=0.0
+        )
         NovelSimilarity.objects.create(from_novel=seed_a, to_novel=real, similarity=0.3)
 
         recommendations = get_novel_recommendations(
@@ -418,9 +452,15 @@ class RecommendationScoringTests(TestCase):
         recent_neighbour = make_novel("recent-neighbour", "recent-neighbour")
         mid_neighbour = make_novel("mid-neighbour", "mid-neighbour")
         old_neighbour = make_novel("old-neighbour", "old-neighbour")
-        NovelSimilarity.objects.create(from_novel=recent, to_novel=recent_neighbour, similarity=0.5)
-        NovelSimilarity.objects.create(from_novel=mid, to_novel=mid_neighbour, similarity=0.4)
-        NovelSimilarity.objects.create(from_novel=old, to_novel=old_neighbour, similarity=0.9)
+        NovelSimilarity.objects.create(
+            from_novel=recent, to_novel=recent_neighbour, similarity=0.5
+        )
+        NovelSimilarity.objects.create(
+            from_novel=mid, to_novel=mid_neighbour, similarity=0.4
+        )
+        NovelSimilarity.objects.create(
+            from_novel=old, to_novel=old_neighbour, similarity=0.9
+        )
 
         self.client.force_login(self.user)
         with mock.patch.object(users_views, "RECOMMENDATION_MAX_SEEDS", 2):
@@ -437,10 +477,14 @@ class RecommendationScoringTests(TestCase):
         english = bare_novel("english-neighbour")
         make_source(english, language="en")
         NovelSimilarity.objects.create(from_novel=seed, to_novel=french, similarity=0.9)
-        NovelSimilarity.objects.create(from_novel=seed, to_novel=english, similarity=0.5)
+        NovelSimilarity.objects.create(
+            from_novel=seed, to_novel=english, similarity=0.5
+        )
 
         self.client.force_login(self.user)
-        response = self.client.get(reverse("list_bookmarked_novels"), {"languages": "en"})
+        response = self.client.get(
+            reverse("list_bookmarked_novels"), {"languages": "en"}
+        )
         self.assertEqual(response.status_code, 200, response.data)
         ids = [item["id"] for item in response.data["recommendations"]]
         self.assertIn(str(english.id), ids)
@@ -453,7 +497,9 @@ class RecommendationScoringTests(TestCase):
         removed.is_dmca = True
         removed.save(update_fields=["is_dmca"])
         kept = make_novel("kept", "kept")
-        NovelSimilarity.objects.create(from_novel=seed, to_novel=removed, similarity=0.9)
+        NovelSimilarity.objects.create(
+            from_novel=seed, to_novel=removed, similarity=0.9
+        )
         NovelSimilarity.objects.create(from_novel=seed, to_novel=kept, similarity=0.4)
 
         response = self.client.get(

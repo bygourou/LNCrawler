@@ -5,6 +5,7 @@ Stories and series are split into "Page X of N" chunks (?page=N), so a body
 is the concatenation of every chunk. Locale subdomains (de., fr., es., ...)
 redirect to www, so only the main host is covered.
 """
+
 import logging
 import re
 from typing import List

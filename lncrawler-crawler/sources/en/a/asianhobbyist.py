@@ -117,7 +117,9 @@ class AsianHobbyistCrawler(Crawler):
 
             status = re.search(r"\bStatus\s*:\s*([^\n]+)", text)
             if status:
-                self.status = parse_status(status.group(1).strip().lower()) or NovelStatus.unknown
+                self.status = (
+                    parse_status(status.group(1).strip().lower()) or NovelStatus.unknown
+                )
 
             self.novel_synopsis = _synopsis_html(text)
 
@@ -140,8 +142,12 @@ class AsianHobbyistCrawler(Crawler):
         links = soup.select(".tableBody a[href]")
         if not links:
             slug = self.novel_url.rstrip("/").split("/")[-1]
-            pattern = re.compile(r"^https?://[^/]+/{0}/[^/]+/?$".format(re.escape(slug)))
-            links = [a for a in soup.select("a[href]") if pattern.match(a.get("href", ""))]
+            pattern = re.compile(
+                r"^https?://[^/]+/{0}/[^/]+/?$".format(re.escape(slug))
+            )
+            links = [
+                a for a in soup.select("a[href]") if pattern.match(a.get("href", ""))
+            ]
 
         chapters = {}
         for a in links:
@@ -152,9 +158,7 @@ class AsianHobbyistCrawler(Crawler):
             chapters[self.absolute_url(href)] = title
 
         for index, url in enumerate(chapters):
-            self.chapters.append(
-                {"id": index + 1, "title": chapters[url], "url": url}
-            )
+            self.chapters.append({"id": index + 1, "title": chapters[url], "url": url})
 
     def download_chapter_body(self, chapter):
         soup = self.get_soup(chapter["url"])

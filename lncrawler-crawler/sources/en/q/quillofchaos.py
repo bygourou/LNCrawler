@@ -50,7 +50,9 @@ class QuillOfChaosCrawler(BloggerKofiTemplate):
             if "No free posts" not in str(exc):
                 raise
             label = self.novel_label()
-            logger.warning("%s: every post is early access; no readable chapters", label)
+            logger.warning(
+                "%s: every post is early access; no readable chapters", label
+            )
             self.parse_novel_extras(label)
 
     def parse_novel_extras(self, label: str) -> None:

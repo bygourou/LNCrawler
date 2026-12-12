@@ -15,6 +15,7 @@ Uses the public REST API (``/wp-json/wp/v2``):
 Subclasses set ``base_url`` and can override ``parse_novel_extras(cat)``
 to read a separate novel page for cover / author / status.
 """
+
 import logging
 import re
 from html import unescape
@@ -32,8 +33,17 @@ _MAX_PAGES = 50
 class WPCategoryTemplate(Crawler):
     is_template = True
 
-    excluded_categories = {"uncategorized", "announcements", "announcement", "news", "teasers", "updates"}
-    locked_title_re: Optional[re.Pattern] = re.compile(r"^\s*(Protected|Private):", re.I)
+    excluded_categories = {
+        "uncategorized",
+        "announcements",
+        "announcement",
+        "news",
+        "teasers",
+        "updates",
+    }
+    locked_title_re: Optional[re.Pattern] = re.compile(
+        r"^\s*(Protected|Private):", re.I
+    )
     locked_body_re: Optional[re.Pattern] = re.compile(
         r"Premium Chapter Locked|This chapter is locked|unlock this chapter", re.I
     )
@@ -61,7 +71,11 @@ class WPCategoryTemplate(Crawler):
             )
             if not isinstance(data, list) or not data:
                 break
-            out += [c for c in data if c.get("slug", "").lower() not in self.excluded_categories]
+            out += [
+                c
+                for c in data
+                if c.get("slug", "").lower() not in self.excluded_categories
+            ]
             if len(data) < 100:
                 break
         return out
@@ -139,8 +153,10 @@ class WPCategoryTemplate(Crawler):
             data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
             html = data["content"]["rendered"]
         else:
-            data = self.get_json(f"{self.api}posts?_fields=content&slug="
-                                 + quote_plus(chapter.url.rstrip("/").split("/")[-1]))
+            data = self.get_json(
+                f"{self.api}posts?_fields=content&slug="
+                + quote_plus(chapter.url.rstrip("/").split("/")[-1])
+            )
             html = data[0]["content"]["rendered"]
         if self.locked_body_re and self.locked_body_re.search(html[:3000]):
             raise LockedChapter(f"Locked chapter: {chapter.url}")

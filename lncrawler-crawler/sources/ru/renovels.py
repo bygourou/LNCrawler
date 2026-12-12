@@ -35,9 +35,7 @@ class RenovelsCrawler(Crawler):
     base_url = ["https://renovels.org/"]
 
     def search_novel(self, query):
-        data = self.get_json(
-            f"{api_base}/search/?query={quote_plus(query)}&count=10"
-        )
+        data = self.get_json(f"{api_base}/search/?query={quote_plus(query)}&count=10")
         results, seen = [], set()
         for item in data.get("content", []):
             slug = item.get("dir")
@@ -86,8 +84,10 @@ class RenovelsCrawler(Crawler):
         content = self.get_json(f"{api_base}/titles/{slug}/")["content"]
 
         self.novel_title = (
-            content.get("secondary_name") or content.get("main_name") or ""
-        ).split("[")[0].strip()
+            (content.get("secondary_name") or content.get("main_name") or "")
+            .split("[")[0]
+            .strip()
+        )
         logger.info("Novel title: %s", self.novel_title)
 
         # Plain text, one paragraph per line.
@@ -158,9 +158,7 @@ class RenovelsCrawler(Crawler):
         )
 
     def download_chapter_body(self, chapter):
-        data = self.get_json(
-            f"{api_base}/v2/titles/chapters/{chapter['chapter_id']}/"
-        )
+        data = self.get_json(f"{api_base}/v2/titles/chapters/{chapter['chapter_id']}/")
         content = data.get("content") or ""
         soup = self.make_soup(content)
         # Read the <body> only; the document wrapper would leak into the text.

@@ -7,6 +7,7 @@ lists the categories with posts, minus _NON_NOVEL. The
 ("Illustrations") are skipped. The credits block and nav line at the end of a
 chapter are cut.
 """
+
 import re
 from typing import Optional
 from urllib.parse import unquote, urlparse
@@ -43,7 +44,11 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
 
     def _url_slug(self) -> Optional[str]:
         """Category slug of the novel URL (category/<slug>/), decoded; None for other URLs."""
-        segs = [s for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/") if s]
+        segs = [
+            s
+            for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/")
+            if s
+        ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
     def novel_key(self, post):
@@ -63,7 +68,9 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
         if super()._is_locked(post):
             return True
         # An image-only chapter has no text: skipped like a locked one.
-        return not _cut(self.make_soup(post.get("content") or "").get_text(" ", strip=True)).strip()
+        return not _cut(
+            self.make_soup(post.get("content") or "").get_text(" ", strip=True)
+        ).strip()
 
     def download_chapter_body(self, chapter):
         body = super().download_chapter_body(chapter)
@@ -77,11 +84,14 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
 
     def browse_novels(self, offset=0, limit=50):
         rows = [
-            c for c in self._categories()
+            c
+            for c in self._categories()
             if self._is_novel(c) and (c.get("post_count") or 0) > 0
         ]
         return [
-            SearchResult(title=c["name"].strip(), url=f"{self.home_url}category/{c['slug']}/")
+            SearchResult(
+                title=c["name"].strip(), url=f"{self.home_url}category/{c['slug']}/"
+            )
             for c in rows[offset : offset + limit]
         ]
 
@@ -92,5 +102,7 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
             if want and unquote(c["slug"]) == want:
                 self.novel_title = c["name"].strip()
                 if c.get("description"):
-                    self.novel_synopsis = self.make_soup(c["description"]).get_text(" ", strip=True)
+                    self.novel_synopsis = self.make_soup(c["description"]).get_text(
+                        " ", strip=True
+                    )
                 break

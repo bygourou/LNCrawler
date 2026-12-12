@@ -1,9 +1,10 @@
 import os
 
+
 def _env_int(name: str, default: int) -> int:
     try:
         return int(os.getenv(name, ""))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
 
 

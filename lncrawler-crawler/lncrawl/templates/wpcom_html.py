@@ -48,6 +48,7 @@ Subclass example:
         body_selector = "div.entry-content"
         use_feed_fallback = False
 """
+
 import logging
 import re
 from datetime import timedelta
@@ -65,11 +66,21 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 _CATALOG_TTL = timedelta(days=7)
 _BODY_FALLBACK = "article .entry-content"
-_CHROME_CSS = ", ".join([
-    "#jp-post-flair", ".sharedaddy", ".sd-sharing", "#likes-widget-container",
-    ".jp-relatedposts", ".post-navigation", ".wp-post-navigation", ".nav-links",
-    "nav.navigation", ".post-author", ".wp-block-post-author",
-])
+_CHROME_CSS = ", ".join(
+    [
+        "#jp-post-flair",
+        ".sharedaddy",
+        ".sd-sharing",
+        "#likes-widget-container",
+        ".jp-relatedposts",
+        ".post-navigation",
+        ".wp-post-navigation",
+        ".nav-links",
+        "nav.navigation",
+        ".post-author",
+        ".wp-block-post-author",
+    ]
+)
 _NAV_TEXT_RE = re.compile(r"^\W*(previous|next|prev)\b", re.I)
 _GENERIC_TEXT_RE = re.compile(
     r"^\W*(read|continue|more|previous|next|prev|click|here)\b"
@@ -98,7 +109,11 @@ _PAGING_KEYS = ("paged", "page")
 
 def _drop_paging_keys(query: str) -> str:
     """The query without the ``paged`` and ``page`` keys; other keys and their order are kept."""
-    pairs = [(k, v) for k, v in parse_qsl(query, keep_blank_values=True) if k not in _PAGING_KEYS]
+    pairs = [
+        (k, v)
+        for k, v in parse_qsl(query, keep_blank_values=True)
+        if k not in _PAGING_KEYS
+    ]
     return urlencode(pairs)
 
 
@@ -124,8 +139,14 @@ page_url = _page_url
 # that import it. A comparison ("better than MTL") or a negation ("not an MTL", "no MTL")
 # does not match; a bare "MTL version" does.
 _MTL_DISCLOSURE_RE = DISCLOSURE_RE
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
-_NAV_ONLY_RE = re.compile(r"^(\W*(toc|table of contents?|index|next|previous|prev|home)\W*)+$", re.I)
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
+_NAV_ONLY_RE = re.compile(
+    r"^(\W*(toc|table of contents?|index|next|previous|prev|home)\W*)+$", re.I
+)
 _COMMENTS_RE = re.compile(r"Leave a Reply|Liked by \d+|^share this\b", re.I)
 _CREDIT_RE = re.compile(r"^\W*(translators?|editors?)\s*:\s*(.+)$", re.I)
 _CREDIT_SPLIT_RE = re.compile(r"(?=\b(?:translators?|editors?)\s*:)", re.I)
@@ -155,7 +176,9 @@ def _credit_lines(body) -> Tuple[List[str], List[str]]:
         for piece in _CREDIT_SPLIT_RE.split(text):
             m = _CREDIT_RE.match(piece.strip())
             if m:
-                (tr if m.group(1).lower().startswith("translat") else ed).extend(_names(m.group(2)))
+                (tr if m.group(1).lower().startswith("translat") else ed).extend(
+                    _names(m.group(2))
+                )
         el.decompose()
     return tr, ed
 
@@ -225,7 +248,9 @@ class WPComHTMLTemplate(Crawler):
                     code = getattr(getattr(e, "response", None), "status_code", None)
                     if page == 1 or code not in (404, 410):
                         raise
-                    logger.warning("Stopped paging at page %d of %s: %s", page, first_url, e)
+                    logger.warning(
+                        "Stopped paging at page %d of %s: %s", page, first_url, e
+                    )
                     break
             new = []
             for item_url, title in extract(soup, url):
@@ -236,7 +261,11 @@ class WPComHTMLTemplate(Crawler):
                 break
             out += new
         else:
-            logger.warning("Stopped after %d pages of %s: later pages not read", self.max_pages, first_url)
+            logger.warning(
+                "Stopped after %d pages of %s: later pages not read",
+                self.max_pages,
+                first_url,
+            )
         return out
 
     def _own_novel_href(self, href: str, page_url: str) -> Optional[str]:
@@ -245,7 +274,11 @@ class WPComHTMLTemplate(Crawler):
         segs = [s for s in p.path.split("/") if s]
         # A static page is ``/<slug>/`` or, on the home path, ``?page_id=N`` / ``?p=N``.
         static_by_id = not segs and re.fullmatch(r"(?:page_id|p)=\d+", p.query or "")
-        if p.netloc != self._host or p.fragment or not (static_by_id or (len(segs) == 1 and not p.query)):
+        if (
+            p.netloc != self._host
+            or p.fragment
+            or not (static_by_id or (len(segs) == 1 and not p.query))
+        ):
             return None
         url = url.rstrip("/")
         if url == page_url.rstrip("/"):
@@ -276,7 +309,9 @@ class WPComHTMLTemplate(Crawler):
             return None
         return urlunparse((p.scheme, p.netloc, p.path, "", "", ""))
 
-    def _chapter_links(self, soup: BeautifulSoup, page_url: str) -> List[Tuple[str, str]]:
+    def _chapter_links(
+        self, soup: BeautifulSoup, page_url: str
+    ) -> List[Tuple[str, str]]:
         areas = (
             soup.select(self.body_selector)
             or soup.select(_BODY_FALLBACK)
@@ -289,7 +324,11 @@ class WPComHTMLTemplate(Crawler):
                 url = self._chapter_href(a["href"], page_url)
                 if url:
                     text = _text(a)
-                    title = text if text and not _GENERIC_TEXT_RE.search(text) else _slug_title(url)
+                    title = (
+                        text
+                        if text and not _GENERIC_TEXT_RE.search(text)
+                        else _slug_title(url)
+                    )
                     found.append((url, title))
         return found
 
@@ -304,7 +343,11 @@ class WPComHTMLTemplate(Crawler):
         feeds = []
         base_path = urlparse(_page_base(self.novel_url)).path
         if re.search(r"/(?:category|tag)/.+/$", base_path):
-            feeds.append(urlunparse((novel_p.scheme, novel_p.netloc, base_path + "feed/", "", "", "")))
+            feeds.append(
+                urlunparse(
+                    (novel_p.scheme, novel_p.netloc, base_path + "feed/", "", "", "")
+                )
+            )
         feeds.append(f"{self.home_url}feed/")
         for feed_url in feeds:
             try:
@@ -327,7 +370,10 @@ class WPComHTMLTemplate(Crawler):
                     out.append((url, _text(title) if title else _slug_title(url)))
             if out:
                 if len(items) >= 10:
-                    logger.warning("Feed %s holds only its 10 newest items; chapters may be missing", feed_url)
+                    logger.warning(
+                        "Feed %s holds only its 10 newest items; chapters may be missing",
+                        feed_url,
+                    )
                 else:
                     logger.info("Chapter links taken from the feed %s", feed_url)
                 return out
@@ -350,7 +396,9 @@ class WPComHTMLTemplate(Crawler):
         return f"wpcom_html:{self._host}"
 
     def _catalog(self, build: bool = False) -> List[SearchResult]:
-        rows = cached_catalog(self._catalog_key, self._crawl_novels, ttl=_CATALOG_TTL, build=build)
+        rows = cached_catalog(
+            self._catalog_key, self._crawl_novels, ttl=_CATALOG_TTL, build=build
+        )
         return [SearchResult(title=r["title"], url=r["url"]) for r in rows]
 
     def _all_novels(self) -> List[SearchResult]:
@@ -381,14 +429,18 @@ class WPComHTMLTemplate(Crawler):
             if h1:
                 break
         og_title = soup.select_one("meta[property='og:title']")
-        self.novel_title = _text(h1) if h1 else (og_title.get("content", "") if og_title else "")
+        self.novel_title = (
+            _text(h1) if h1 else (og_title.get("content", "") if og_title else "")
+        )
         og_image = soup.select_one("meta[property='og:image']")
         if og_image and og_image.get("content"):
             self.novel_cover = self.absolute_url(og_image["content"], self.novel_url)
         desc = soup.select_one("meta[name='description']")
         if desc and desc.get("content"):
             self.novel_synopsis = desc["content"].strip()
-        if self.adult_re and any(self.adult_re.search(_text(a)) for a in soup.select("a[rel~=tag]")):
+        if self.adult_re and any(
+            self.adult_re.search(_text(a)) for a in soup.select("a[rel~=tag]")
+        ):
             self.is_adult = True
 
         items = self._paged(self.novel_url, self._chapter_links, first_soup=soup)
@@ -442,7 +494,9 @@ class WPComHTMLTemplate(Crawler):
             if block is None:
                 parent = a.parent
                 if (
-                    parent is not None and parent is not body and parent.name in ("p", "div")
+                    parent is not None
+                    and parent is not body
+                    and parent.name in ("p", "div")
                     and _text(parent) == _text(a)
                 ):
                     block = parent

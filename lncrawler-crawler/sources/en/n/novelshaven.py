@@ -9,6 +9,7 @@
   ("Padded chapter ...") are skipped too.
 - Body: chapter page, one ``div#paragraph-N`` per paragraph.
 """
+
 import html
 import logging
 import re
@@ -58,10 +59,14 @@ class NovelShavenCrawler(Crawler):
                 continue
             window = text[m.end() : m.end() + 1500]
             alt = re.search(r'alt="([^"]+?) cover"', window)
-            cover = re.search(r'src="(https://cdn\.novelshaven\.com/series-covers/[^"]+)"', window)
+            cover = re.search(
+                r'src="(https://cdn\.novelshaven\.com/series-covers/[^"]+)"', window
+            )
             out.append(
                 SearchResult(
-                    title=html.unescape(alt.group(1)).strip() if alt else slug.replace("-", " "),
+                    title=html.unescape(alt.group(1)).strip()
+                    if alt
+                    else slug.replace("-", " "),
                     url=f"{_SITE}/series/{slug}",
                     info=None,
                     cover=html.unescape(cover.group(1)) if cover else None,
@@ -97,7 +102,9 @@ class NovelShavenCrawler(Crawler):
         slug = self.novel_url.rstrip("/").rsplit("/", 1)[-1]
         page = self.get_response(f"{_SITE}/series/{slug}").text
         payload = rsc_payload(page, rsc_push=True)
-        series = rsc_objects(payload, re.compile(_SERIES_START.pattern % re.escape(slug)))
+        series = rsc_objects(
+            payload, re.compile(_SERIES_START.pattern % re.escape(slug))
+        )
         if not series:
             raise LNException(f"Series payload not found: {slug}")
         s = series[0]
@@ -111,11 +118,19 @@ class NovelShavenCrawler(Crawler):
             text = rsc_rows(payload).get(synopsis[1:], "")
             synopsis = text if isinstance(text, str) else ""
         synopsis = synopsis.strip()
-        self.alternative_titles = [s["original_title"].strip()] if s.get("original_title") else []
+        self.alternative_titles = (
+            [s["original_title"].strip()] if s.get("original_title") else []
+        )
         self.status = _STATUS.get((s.get("status") or "").lower(), NovelStatus.unknown)
         self.novel_tags = [
-            t["tags"]["name"].strip() for t in s.get("series_tags") or [] if t.get("tags", {}).get("name")
-        ] + [g["genres"]["name"].strip() for g in s.get("series_genres") or [] if g.get("genres", {}).get("name")]
+            t["tags"]["name"].strip()
+            for t in s.get("series_tags") or []
+            if t.get("tags", {}).get("name")
+        ] + [
+            g["genres"]["name"].strip()
+            for g in s.get("series_genres") or []
+            if g.get("genres", {}).get("name")
+        ]
         # the site writes some tags as a bracketed line at the top of the synopsis
         lead = _LEAD_TAGS.match(synopsis)
         if lead:
@@ -123,7 +138,7 @@ class NovelShavenCrawler(Crawler):
                 tag = tag.strip()
                 if tag and tag not in self.novel_tags:
                     self.novel_tags.append(tag)
-            synopsis = synopsis[lead.end():].strip()
+            synopsis = synopsis[lead.end() :].strip()
         self.novel_synopsis = synopsis
 
         rating = (s.get("content_rating") or "").upper()
@@ -158,12 +173,17 @@ class NovelShavenCrawler(Crawler):
             )
         logger.info(
             "%s: %d free chapters, skipped %d locked and %d padding placeholders",
-            slug, len(self.chapters), premium, padding,
+            slug,
+            len(self.chapters),
+            premium,
+            padding,
         )
 
     # ---- body --------------------------------------------------------
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
-        paras = [p.get_text(" ", strip=True) for p in soup.select('div[id^="paragraph-"]')]
+        paras = [
+            p.get_text(" ", strip=True) for p in soup.select('div[id^="paragraph-"]')
+        ]
         return "".join(f"<p>{html.escape(t, quote=False)}</p>" for t in paras if t)

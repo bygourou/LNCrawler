@@ -32,16 +32,16 @@ MAX_KEY_LENGTH = 500
 # A key longer than the column keeps its head and a hash of the whole key, so two long
 # keys that share a long prefix (a query string cut off mid-way, two ids differing at the
 # end) stay distinct: a collision is a `chapter_key_uniq` violation the import cannot fix.
-_TRUNCATION_MARK = '#'
+_TRUNCATION_MARK = "#"
 _TRUNCATION_HASH_LENGTH = 16
 
 # Tracking parameters: they change on every visit, so they cannot be part of an identity.
-_DROPPED_PARAMS = frozenset(('fbclid', 'gclid', 'ref'))
-_DROPPED_PREFIX = 'utm_'
+_DROPPED_PARAMS = frozenset(("fbclid", "gclid", "ref"))
+_DROPPED_PREFIX = "utm_"
 
 _INVALID_FILENAME_CHARS = re.compile(r'[\\/:*?"<>|]')
-_CONTROL_CHARS = re.compile(r'[\x00-\x1f\x7f]')
-_WHITESPACE = re.compile(r'\s+')
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+_WHITESPACE = re.compile(r"\s+")
 
 
 def normalize_source_name(name: str) -> str:
@@ -50,21 +50,21 @@ def normalize_source_name(name: str) -> str:
     The API's ``sanitize()`` runs on this before ``.lower()``; hosts are ASCII, so the steps
     are repeated here in the same order rather than imported (the crawler is Django-free).
     """
-    text = str(name or '')
+    text = str(name or "")
     if not text:
-        return ''
-    text = text.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ')
-    text = text.replace('-', ' ').replace('_', ' ')
-    text = text.replace('’', "'").replace('“', '"').replace('”', '"').strip()
+        return ""
+    text = text.replace("\n", " ").replace("\r", " ").replace("\t", " ")
+    text = text.replace("-", " ").replace("_", " ")
+    text = text.replace("’", "'").replace("“", '"').replace("”", '"').strip()
     # Decompose and drop the combining marks (é -> e), as the API does.
-    text = unicodedata.normalize('NFKD', text)
-    text = ''.join(char for char in text if not unicodedata.combining(char))
-    text = _INVALID_FILENAME_CHARS.sub('', text)
-    text = _CONTROL_CHARS.sub(' ', text)
-    text = _WHITESPACE.sub(' ', text).strip()
-    text = text.rstrip('. ')
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = _INVALID_FILENAME_CHARS.sub("", text)
+    text = _CONTROL_CHARS.sub(" ", text)
+    text = _WHITESPACE.sub(" ", text).strip()
+    text = text.rstrip(". ")
     text = text.lower()
-    if text.startswith('www.'):
+    if text.startswith("www."):
         text = text[4:]
     return text
 
@@ -77,7 +77,7 @@ def source_key(base_urls) -> str:
         host = urlsplit(str(url).strip()).hostname
         if host:
             return normalize_source_name(host)
-    return ''
+    return ""
 
 
 def chapter_key(url: str) -> str:
@@ -89,11 +89,11 @@ def chapter_key(url: str) -> str:
     record schema rejects an empty key, so the bug surfaces there instead of every such
     chapter of the novel sharing the homepage's key.
     """
-    text = str(url or '').strip()
+    text = str(url or "").strip()
     if not text:
-        return ''
+        return ""
     parts = urlsplit(text)
-    path = parts.path.rstrip('/') or '/'
+    path = parts.path.rstrip("/") or "/"
     key = path
     if parts.query:
         params = [
@@ -103,7 +103,7 @@ def chapter_key(url: str) -> str:
         ]
         if params:
             params.sort()
-            key = path + '?' + urlencode(params)
+            key = path + "?" + urlencode(params)
     return _truncate(key)
 
 
@@ -111,7 +111,7 @@ def _truncate(key: str) -> str:
     """Fit the column without letting two long keys become one under the unique index."""
     if len(key) <= MAX_KEY_LENGTH:
         return key
-    digest = hashlib.sha1(key.encode('utf-8')).hexdigest()[:_TRUNCATION_HASH_LENGTH]
+    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:_TRUNCATION_HASH_LENGTH]
     head = key[: MAX_KEY_LENGTH - _TRUNCATION_HASH_LENGTH - 1]
     return head + _TRUNCATION_MARK + digest
 
@@ -120,14 +120,14 @@ def lock_text(crawlers: Iterable[type]) -> str:
     """The ``sources/keys.lock`` body: one ``key<TAB>source file`` line per crawler, sorted."""
     lines: List[str] = []
     for crawler in crawlers:
-        path = getattr(crawler, 'file_path', '') or ''
+        path = getattr(crawler, "file_path", "") or ""
         # The file path is absolute and machine-specific: keep it relative to `sources/`,
         # so a checkout under a folder that happens to be named `sources` still matches.
         if path:
             relative = os.path.relpath(path, SOURCES_DIR)
-            if not relative.startswith('..'):
-                path = relative.replace(os.sep, '/')
-        lines.append(f'{crawler.key}\t{path}')
+            if not relative.startswith(".."):
+                path = relative.replace(os.sep, "/")
+        lines.append(f"{crawler.key}\t{path}")
     if not lines:
-        return ''
-    return '\n'.join(sorted(lines)) + '\n'
+        return ""
+    return "\n".join(sorted(lines)) + "\n"

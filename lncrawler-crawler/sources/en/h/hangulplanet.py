@@ -87,7 +87,7 @@ class HangulPlanetCrawler(Crawler):
         for tag in soup.select('script[type="application/ld+json"]'):
             try:
                 data = json.loads(tag.get_text() or "")
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
             for item in data if isinstance(data, list) else [data]:
                 if isinstance(item, dict) and item.get("@type") == "Book":
@@ -103,7 +103,9 @@ class HangulPlanetCrawler(Crawler):
         results: List[SearchResult] = []
         seen = set()
         for a in soup.select('a[href^="/novel/"]'):
-            match = _NOVEL_PATH_RE.match(str(a.get("href") or "").split("?")[0].split("#")[0])
+            match = _NOVEL_PATH_RE.match(
+                str(a.get("href") or "").split("?")[0].split("#")[0]
+            )
             if not match or match.group(1) in seen:
                 continue
             title_tag = a.select_one("h2")
@@ -122,7 +124,9 @@ class HangulPlanetCrawler(Crawler):
             )
         return results
 
-    def _chapter_rows(self, soup: BeautifulSoup, slug: str) -> List[Tuple[int, str, str]]:
+    def _chapter_rows(
+        self, soup: BeautifulSoup, slug: str
+    ) -> List[Tuple[int, str, str]]:
         """(number, url, title) for each chapter link of this novel on the page."""
         rows = []
         pattern = re.compile(rf"^/novel/{re.escape(slug)}/chapter-(\d+)/?$")
@@ -200,14 +204,22 @@ class HangulPlanetCrawler(Crawler):
             self.novel_cover = self.absolute_url(str(cover))
         else:
             meta = soup.select_one('meta[property="og:image"]')
-            self.novel_cover = self.absolute_url(meta["content"]) if meta and meta.get("content") else None
+            self.novel_cover = (
+                self.absolute_url(meta["content"])
+                if meta and meta.get("content")
+                else None
+            )
 
         self.novel_synopsis = self._synopsis(soup)
 
         tags = _names(book.get("genre")) + _split_keywords(book.get("keywords"))
         self.novel_tags = list(dict.fromkeys(t for t in tags if t))
 
-        alt = [a for a in _split_keywords(book.get("alternateName")) if a != self.novel_title]
+        alt = [
+            a
+            for a in _split_keywords(book.get("alternateName"))
+            if a != self.novel_title
+        ]
         self.alternative_titles = list(dict.fromkeys(alt))
 
         status = str(book.get("creativeWorkStatus") or "").strip().lower()
@@ -217,7 +229,11 @@ class HangulPlanetCrawler(Crawler):
         found: Dict[int, Tuple[str, str]] = {}
         pages = self._chapter_page_count(soup)
         for page in range(1, pages + 1):
-            page_soup = soup if page == 1 else self.get_soup(f"{self.novel_url.split('?')[0]}?cpage={page}")
+            page_soup = (
+                soup
+                if page == 1
+                else self.get_soup(f"{self.novel_url.split('?')[0]}?cpage={page}")
+            )
             added = 0
             for number, url, title in self._chapter_rows(page_soup, slug):
                 if number not in found:
@@ -251,9 +267,9 @@ class HangulPlanetCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
-        body = soup.select_one("article[data-reader-article] div.reader-prose") or soup.select_one(
-            "div.reader-prose"
-        )
+        body = soup.select_one(
+            "article[data-reader-article] div.reader-prose"
+        ) or soup.select_one("div.reader-prose")
         if body is None:
             raise LNException(f"Chapter body not found: {chapter.url}")
         for para in body.find_all("p"):

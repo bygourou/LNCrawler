@@ -9,6 +9,7 @@
   skipped before download and counted in the log.
 - Body: ``/chapters/{id}`` returns ``content`` (HTML paragraphs).
 """
+
 import logging
 from typing import List
 
@@ -61,7 +62,8 @@ class GreenzCrawler(Crawler):
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.strip().lower()
         hits = [
-            n for n in self._catalog()
+            n
+            for n in self._catalog()
             if q in n["name"].lower() or q in (n.get("alternativeNames") or "").lower()
         ]
         return [self._result(n) for n in hits[:50]]
@@ -86,17 +88,25 @@ class GreenzCrawler(Crawler):
         alt = (novel.get("alternativeNames") or "").strip()
         if alt and alt != self.novel_title:
             self.alternative_titles = [alt]
-        self.novel_tags = [t["name"] for t in novel.get("genres", []) + novel.get("tags", []) if t.get("name")]
+        self.novel_tags = [
+            t["name"]
+            for t in novel.get("genres", []) + novel.get("tags", [])
+            if t.get("name")
+        ]
 
         rows: List[dict] = []
         for page in range(1, 21):
-            data = self.get_json(f"{_API}/chapters?novelId={novel['id']}&page={page}&limit=100")["data"]
+            data = self.get_json(
+                f"{_API}/chapters?novelId={novel['id']}&page={page}&limit=100"
+            )["data"]
             rows += data["items"]
             if not data["meta"]["hasNextPage"]:
                 break
         locked = [r for r in rows if r.get("isPremium")]
         if locked:
-            logger.info("%s: skipped %d premium chapters of %d", slug, len(locked), len(rows))
+            logger.info(
+                "%s: skipped %d premium chapters of %d", slug, len(locked), len(rows)
+            )
         for row in sorted(rows, key=lambda r: r.get("position") or 0):
             if row.get("isPremium"):
                 continue
@@ -104,7 +114,9 @@ class GreenzCrawler(Crawler):
                 Chapter(
                     id=len(self.chapters) + 1,
                     url=f"{_API}/chapters/{row['id']}",
-                    title=(row.get("name") or f"Chapter {row.get('chapterNumber')}").strip(),
+                    title=(
+                        row.get("name") or f"Chapter {row.get('chapterNumber')}"
+                    ).strip(),
                 )
             )
 

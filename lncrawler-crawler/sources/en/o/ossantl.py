@@ -6,6 +6,7 @@ with the stock markup. Novels are listed at /series/ (browsed by popularity);
 chapters are listed in .eplister. Genres and tags are in the article's info
 block; the sidebar genre menu is excluded.
 """
+
 from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 

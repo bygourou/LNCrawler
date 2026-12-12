@@ -52,9 +52,7 @@ class QuanbenCrawler(Crawler):
                     continue
                 seen.add(href)
                 added = True
-                results.append(
-                    SearchResult(title=title, url=self.absolute_url(href))
-                )
+                results.append(SearchResult(title=title, url=self.absolute_url(href)))
             if not added:
                 break
             page += 1

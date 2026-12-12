@@ -14,6 +14,7 @@ Human translation by PurplyLy (author notes "PurpleLy has something to say"
 are kept); no MTL marker was found. Chapter bodies lose the ad blocks and the
 list of the site's other novels at the end of each chapter.
 """
+
 import logging
 import re
 from difflib import SequenceMatcher
@@ -32,7 +33,9 @@ _LABEL_RE = re.compile(
     re.I,
 )
 _MULTI = {"tags", "summary", "novel synopsis", "synopsis"}
-_JUNK_LINE = re.compile(r"(?i)ko-?fi|buy me a coffee|^\s*(table of contents|toc|(previous|next) chapter)\s*$")
+_JUNK_LINE = re.compile(
+    r"(?i)ko-?fi|buy me a coffee|^\s*(table of contents|toc|(previous|next) chapter)\s*$"
+)
 
 
 def _sections(lines: List[str]) -> Dict[str, str]:
@@ -132,4 +135,3 @@ class PurplelyTranslations(WPCategoryTemplate):
             self.status = NovelStatus.completed
         elif "ongoing" in chapters or "ongoing" in translation:
             self.status = NovelStatus.ongoing
-

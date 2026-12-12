@@ -132,7 +132,9 @@ class RaeiNovelsCrawler(Crawler):
 
         self.volumes.append(Volume(id=1, title="Volume 1"))
         self._list_chapters(title_id)
-        logger.info("Found %d free chapters for %s", len(self.chapters), self.novel_title)
+        logger.info(
+            "Found %d free chapters for %s", len(self.chapters), self.novel_title
+        )
 
     def _list_chapters(self, title_id: str) -> None:
         page = 1
@@ -141,9 +143,10 @@ class RaeiNovelsCrawler(Crawler):
             params = urlencode(
                 {"public": "true", "status": "posted", "page": page, "limit": 200}
             )
-            data = self.get_json(
-                f"{_API}/novels/{quote(title_id)}/chapters?{params}"
-            ) or {}
+            data = (
+                self.get_json(f"{_API}/novels/{quote(title_id)}/chapters?{params}")
+                or {}
+            )
             payload = data.get("data", data) if isinstance(data, dict) else {}
             chapters = payload.get("chapters") or []
             if not chapters:

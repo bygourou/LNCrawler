@@ -14,6 +14,7 @@ Human translation by the site's own team (translator credits and T/N notes in
 the bodies); no MTL marker was found. Chapter bodies lose the ko-fi supporter
 blocks, the previous/TOC/next nav and the ko-fi advance-chapter list.
 """
+
 import logging
 import re
 from difflib import SequenceMatcher
@@ -33,7 +34,9 @@ _LABEL_RE = re.compile(
 _MULTI = {"tags", "summary", "novel synopsis", "synopsis"}
 #: site tag prepended to some chapter titles, e.g. "[ILivestreamDivination] Chapter 47.3 ..."
 _TITLE_TAG = re.compile(r"^\s*\[ILivestreamDivination\]\s*")
-_JUNK_LINE = re.compile(r"(?i)ko-?fi|buy me a coffee|^\s*(table of contents|toc|(previous|next) chapter)\s*$")
+_JUNK_LINE = re.compile(
+    r"(?i)ko-?fi|buy me a coffee|^\s*(table of contents|toc|(previous|next) chapter)\s*$"
+)
 
 
 def _sections(lines: List[str]) -> Dict[str, str]:

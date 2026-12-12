@@ -7,6 +7,7 @@ category's posts (its menu page, e.g. '/law/' -> 'First-Class Lawyer'). A catego
 posts all sit inside another category is an arc of that series (e.g. 'Ant Nest' in the law
 series) and is not listed. A category with no such page is not listed.
 """
+
 import re
 from collections import Counter
 from html import unescape
@@ -15,7 +16,10 @@ from urllib.parse import urljoin, urlparse
 from lncrawl.core import body_migrations
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # WordPress's default buckets, and a bucket of posts with no series.
 _NON_NOVEL_RE = re.compile(r"^(?:uncategorized|no-category)$")
@@ -77,7 +81,8 @@ def _synopsis(paras: list, chapter1: str) -> str:
     3 letters) or lines that are chapter 1 text. Empty when nothing is left."""
     last = max((i for i, p in enumerate(paras) if _SPEAKER_RE.match(p)), default=-1)
     keep = [
-        p for p in paras[last + 1:]
+        p
+        for p in paras[last + 1 :]
         if sum(ch.isalpha() for ch in p) >= 3 and not (len(p) >= 20 and p in chapter1)
     ]
     return "\n".join(keep)
@@ -103,8 +108,17 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         pages = {}
         base = self.home_url.rstrip("/")
         for a in self.get_soup(self.home_url).select("a[href]"):
-            href = urljoin(self.home_url, a["href"]).split("?")[0].split("#")[0].rstrip("/")
-            if href.startswith(base + "/") and "/category/" not in href and "/tag/" not in href:
+            href = (
+                urljoin(self.home_url, a["href"])
+                .split("?")[0]
+                .split("#")[0]
+                .rstrip("/")
+            )
+            if (
+                href.startswith(base + "/")
+                and "/category/" not in href
+                and "/tag/" not in href
+            ):
                 pages.setdefault(href.rsplit("/", 1)[-1], href + "/")
         return pages
 
@@ -129,11 +143,19 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     members.setdefault(c["slug"], set()).add(_path(post["URL"]))
                     names[c["slug"]] = c["name"]
                     if c["slug"] not in first:
-                        first[c["slug"]] = " ".join(self.make_soup(post.get("content") or "").get_text(" ").split())
+                        first[c["slug"]] = " ".join(
+                            self.make_soup(post.get("content") or "")
+                            .get_text(" ")
+                            .split()
+                        )
         # An arc category: all its posts are in another category (equal sets keep the first slug).
         series = {
-            s for s, m in members.items()
-            if not any(o != s and (m < members[o] or (m == members[o] and o < s)) for o in members)
+            s
+            for s, m in members.items()
+            if not any(
+                o != s and (m < members[o] or (m == members[o] and o < s))
+                for o in members
+            )
         }
         pages = {}  # page url -> (title, paths of the posts it links, blurb paragraphs)
         for url in set(self._menu_pages().values()):
@@ -150,8 +172,11 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             pages[url] = (title, links, _blurb(soup))
         out = {}
         for s in series:
-            url, (title, links, paras) = max(pages.items(), key=lambda kv: len(kv[1][1] & members[s]),
-                                             default=(None, ("", set(), [])))
+            url, (title, links, paras) = max(
+                pages.items(),
+                key=lambda kv: len(kv[1][1] & members[s]),
+                default=(None, ("", set(), [])),
+            )
             if title and len(links & members[s]) >= _LINK_SHARE * len(members[s]):
                 out[s] = title
                 self._info[title] = (url, _synopsis(paras, first.get(s, "")))
@@ -174,7 +199,11 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if getattr(self, "_catalog_cache", None) is None:
             series = self._series_map()
             self._catalog_cache = [
-                SearchResult(title=series[c["slug"]], url=self._page_for(c, {}), info=self.catalog_info)
+                SearchResult(
+                    title=series[c["slug"]],
+                    url=self._page_for(c, {}),
+                    info=self.catalog_info,
+                )
                 for c in self._categories()
             ]
         return self._catalog_cache
@@ -209,7 +238,12 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 continue
             self._bodies[url] = (post.get("content") or "").strip()
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, url=url, title=unescape(post.get("title") or "").strip(), volume=1)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=url,
+                    title=unescape(post.get("title") or "").strip(),
+                    volume=1,
+                )
             )
         if not self.chapters:
             raise LNException(f"No unlocked chapters for {self.novel_url}")

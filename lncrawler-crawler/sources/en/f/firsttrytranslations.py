@@ -6,6 +6,7 @@ name in its post titles ('Series: Chapter 3', 'Series – C3', 'Series (LN): Pro
 the series found in the posts; a novel URL is <home>/<series slug>/. A series' table-of-contents page
 (home menu, '*-table-of-contents/' or '*-toc/') gives 'Raw Title:', 'Author:' and 'Description:'.
 """
+
 import re
 from html import unescape
 from urllib.parse import unquote
@@ -20,7 +21,10 @@ _NOT_CHAPTER = re.compile(r"^\[|illustrations?\b", re.I)
 # The series name is the title before its '(LN)', colon, or dash-separated chapter part.
 _SPLIT = re.compile(r"\s*(?:\(LN\)|:|\s[–-]\s)")
 _TOC = re.compile(r"(?:table-of-contents|-toc)$")
-_LABEL = re.compile(r"(Raw Title|Author|Artist|Illustrations?|Description|Share this)\s*:|(Table of Contents)\s*:?", re.I)
+_LABEL = re.compile(
+    r"(Raw Title|Author|Artist|Illustrations?|Description|Share this)\s*:|(Table of Contents)\s*:?",
+    re.I,
+)
 _PLACEHOLDER = re.compile(r"gravatar|blavatar", re.I)
 
 
@@ -47,14 +51,19 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
                 if name:
                     names.setdefault(name.lower(), name)
             base = self.home_url.rstrip("/")
-            self._cat = [SearchResult(title=n, url=f"{base}/{slugify(n)}/") for n in names.values()]
+            self._cat = [
+                SearchResult(title=n, url=f"{base}/{slugify(n)}/")
+                for n in names.values()
+            ]
         return self._cat
 
     def search_novel(self, query):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset=0, limit=50):
         return self._catalog()[offset : offset + limit]
@@ -90,7 +99,9 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
         fields = {}
         for i, m in enumerate(labels):
             end = labels[i + 1].start() if i + 1 < len(labels) else len(text)
-            fields.setdefault((m.group(1) or m.group(2)).lower(), text[m.end() : end].strip())
+            fields.setdefault(
+                (m.group(1) or m.group(2)).lower(), text[m.end() : end].strip()
+            )
         self.novel_author = fields.get("author", "")
         raw = fields.get("raw title", "")
         self.alternative_titles = [raw] if raw else []

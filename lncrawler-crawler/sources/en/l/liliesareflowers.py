@@ -8,6 +8,7 @@ announcements holds no chapters and is not listed. Some chapters are behind a
 password on an off-site link ("Please ensure that you are of legal age ...
 Password: ..."): those are skipped and counted, not read.
 """
+
 import re
 from typing import List
 
@@ -21,13 +22,20 @@ _BOILERPLATE = [
     r"^[\s|•·-]*(?:[Tt][Oo][Cc]|[Tt]able of [Cc]ontents|[Pp]revious|[Nn]ext)(?:[\s|•·-]+(?:[Tt][Oo][Cc]|[Tt]able of [Cc]ontents|[Pp]revious|[Nn]ext))*[\s|•·-]*$",
 ]
 #: a link whose whole text is a nav word ("Next", "ToC") is removed from the body
-_NAV_LINK_RE = re.compile(r"^\s*(?:[Tt][Oo][Cc]|[Tt]able of [Cc]ontents|[Pp]revious|[Nn]ext)\s*$")
+_NAV_LINK_RE = re.compile(
+    r"^\s*(?:[Tt][Oo][Cc]|[Tt]able of [Cc]ontents|[Pp]revious|[Nn]ext)\s*$"
+)
 #: an announcement post: its title or a category says so ("[Announcement]", "[Annoucement]")
 _ANNOUNCE_RE = re.compile(r"^\s*\[?\s*annou", re.I)
 #: "Author: X" on a novel page; the value ends at the next field label
-_AUTHOR_RE = re.compile(r"\bAuthor:\s*(.+?)(?=\s+(?:Chapters?|Synopsis|Contents?|Support|Raws?|Raw title|Title|Translat\w*)\b\s*:?|$)", re.I)
+_AUTHOR_RE = re.compile(
+    r"\bAuthor:\s*(.+?)(?=\s+(?:Chapters?|Synopsis|Contents?|Support|Raws?|Raw title|Title|Translat\w*)\b\s*:?|$)",
+    re.I,
+)
 #: the synopsis: text after "Synopsis:" up to the contents list or the author's note
-_SYNOPSIS_RE = re.compile(r"\bSynopsis:\s*(.+?)(?=\s*(?:Contents?:|Chapters?:|A/N|———|$))", re.I | re.S)
+_SYNOPSIS_RE = re.compile(
+    r"\bSynopsis:\s*(.+?)(?=\s*(?:Contents?:|Chapters?:|A/N|———|$))", re.I | re.S
+)
 #: the lock emoji in a novel page title (the locked posts' title mark)
 _LOCK_MARK_RE = re.compile(r"\s*🔒\s*")
 
@@ -35,7 +43,9 @@ _LOCK_MARK_RE = re.compile(r"\s*🔒\s*")
 def _is_announcement(entry: dict) -> bool:
     terms = [c.get("term", "") for c in entry.get("category", [])]
     title = entry.get("title", {}).get("$t", "")
-    return bool(_ANNOUNCE_RE.search(title)) or any(_ANNOUNCE_RE.search(t) for t in terms)
+    return bool(_ANNOUNCE_RE.search(title)) or any(
+        _ANNOUNCE_RE.search(t) for t in terms
+    )
 
 
 class LiliesAreFlowersCrawler(BloggerLabelTemplate):
@@ -52,7 +62,8 @@ class LiliesAreFlowersCrawler(BloggerLabelTemplate):
     # The full-content feed is read so password-gated posts are skipped here.
     skip_locked_in_feed = True
     locked_re = re.compile(
-        r"Please ensure that you are of legal age before proceeding|To view, key \"", re.I
+        r"Please ensure that you are of legal age before proceeding|To view, key \"",
+        re.I,
     )
 
     def initialize(self) -> None:

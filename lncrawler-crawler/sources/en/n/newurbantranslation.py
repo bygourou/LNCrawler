@@ -15,6 +15,7 @@
 - Body: the "NEXT"/"PREV" links to other posts are removed.
 - Paywall: none seen. A body matching ``locked_re`` is refused as locked.
 """
+
 import logging
 import re
 from collections import Counter
@@ -56,7 +57,11 @@ _LABEL_LINE_RE = re.compile(
     re.I,
 )
 _CHAPTER_LINE_RE = re.compile(r"^\s*(?:chapter|chap\.?|ch\.?|episode)\b", re.I)
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 #: navigation links: a permalink whose text is a misspelling of one of these words
 _NAV_WORDS = ("next", "previous", "prev", "back", "home")
 _NAV_MAX_LEN = 14
@@ -120,8 +125,8 @@ def _page_fields(page: dict, soup) -> dict:
     if not syn:
         syn = after[:40]
     # the page's own title element is cleaner than the "Title:" line when set
-    own = (page.get("title", {}).get("$t", "") or "").strip().strip("\"“”").strip()
-    out["title"] = own or out["title"].strip("\"“”").strip()
+    own = (page.get("title", {}).get("$t", "") or "").strip().strip('"“”').strip()
+    out["title"] = own or out["title"].strip('"“”').strip()
     out["synopsis"] = "\n".join(syn)[:3000]
     return out
 
@@ -130,7 +135,9 @@ class NewUrbanTranslationCrawler(Crawler):
     base_url = ["https://newurbantranslation.blogspot.com/"]
     language = "en"
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content"
-    locked_re = re.compile(r"Get instant access to all chapters|This chapter is locked", re.I)
+    locked_re = re.compile(
+        r"Get instant access to all chapters|This chapter is locked", re.I
+    )
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -155,7 +162,9 @@ class NewUrbanTranslationCrawler(Crawler):
         else:
             raise LNException(f"Feed {path} exceeds {_MAX_PAGES} pages")
         if total and len(entries) < total:
-            raise LNException(f"Feed {path} incomplete: {len(entries)} of {total} entries")
+            raise LNException(
+                f"Feed {path} incomplete: {len(entries)} of {total} entries"
+            )
         return entries
 
     def _page_meta(self, path_key: Dict[str, str]) -> Dict[str, dict]:
@@ -186,9 +195,13 @@ class NewUrbanTranslationCrawler(Crawler):
                 continue
             key = m.group(1).upper()
             g = groups.setdefault(key, {"key": key, "posts": [], "mtl": False})
-            g["posts"].append({"t": title, "u": link, "n": m.group(2), "p": _publish(e)})
+            g["posts"].append(
+                {"t": title, "u": link, "n": m.group(2), "p": _publish(e)}
+            )
             path_key[urlparse(link).path] = key
-            if not g["mtl"] and _MTL_RE.search(_plain(e.get("content", {}).get("$t", ""))):
+            if not g["mtl"] and _MTL_RE.search(
+                _plain(e.get("content", {}).get("$t", ""))
+            ):
                 g["mtl"] = True
 
         meta = self._page_meta(path_key)
@@ -198,14 +211,16 @@ class NewUrbanTranslationCrawler(Crawler):
                 logger.info("Left out machine-translated novel %s", key)
                 continue
             info = meta.get(key, {})
-            novels.append({
-                "key": key,
-                "title": info.get("title") or key,
-                "author": info.get("author", ""),
-                "status": info.get("status", ""),
-                "synopsis": info.get("synopsis", ""),
-                "posts": g["posts"],
-            })
+            novels.append(
+                {
+                    "key": key,
+                    "title": info.get("title") or key,
+                    "author": info.get("author", ""),
+                    "status": info.get("status", ""),
+                    "synopsis": info.get("synopsis", ""),
+                    "posts": g["posts"],
+                }
+            )
         novels.sort(key=lambda n: (-len(n["posts"]), n["key"]))
         logger.info("Catalog: %d novels, %d with a static page", len(novels), len(meta))
         return novels
@@ -231,7 +246,9 @@ class NewUrbanTranslationCrawler(Crawler):
         for n in self._catalog():
             text = f"{n['key']} {n['title']}".lower()
             if all(w in text for w in words):
-                results.append(SearchResult(title=n["title"], url=self._novel_url(n["key"])))
+                results.append(
+                    SearchResult(title=n["title"], url=self._novel_url(n["key"]))
+                )
         return results[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:

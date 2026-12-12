@@ -16,7 +16,14 @@ from typing import Any, Dict, List, Optional, Union
 
 from bs4 import BeautifulSoup, Tag
 
-__all__ = ["balanced_end", "next_data", "rsc_payload", "rsc_objects", "rsc_rows", "rsc_value"]
+__all__ = [
+    "balanced_end",
+    "next_data",
+    "rsc_payload",
+    "rsc_objects",
+    "rsc_rows",
+    "rsc_value",
+]
 
 # Chunk text is a JSON string body: escapes are matched as a unit so that an
 # escaped quote does not end the chunk.
@@ -40,7 +47,11 @@ def next_data(page: Union[str, BeautifulSoup, Tag, None]) -> Optional[Any]:
     """
     if isinstance(page, (BeautifulSoup, Tag)):
         tag = page
-        if not (isinstance(tag, Tag) and tag.name == "script" and tag.get("id") == "__NEXT_DATA__"):
+        if not (
+            isinstance(tag, Tag)
+            and tag.name == "script"
+            and tag.get("id") == "__NEXT_DATA__"
+        ):
             tag = page.find("script", id="__NEXT_DATA__")
         raw = tag.get_text() if tag is not None else ""
     elif isinstance(page, str):

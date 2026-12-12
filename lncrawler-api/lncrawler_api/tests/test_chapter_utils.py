@@ -57,7 +57,9 @@ class ChapterArchiveWriteTests(TestCase):
         from ..utils import chapter_utils
 
         crawler_path = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "..", "..", "lncrawler-crawler")
+            os.path.join(
+                os.path.dirname(__file__), "..", "..", "..", "lncrawler-crawler"
+            )
         )
         if crawler_path not in sys.path:
             sys.path.insert(0, crawler_path)
@@ -71,11 +73,19 @@ class ChapterArchiveWriteTests(TestCase):
             with open(os.path.join(json_dir, f"{number:05}.json"), "w") as fh:
                 json.dump({"title": f"c{number}", "body": "word " * 100}, fh)
 
-        self.assertTrue(chapter_utils.compress_folder_to_tar_7zip(tmp, "json", os.path.join(tmp, "json.7z")))
+        self.assertTrue(
+            chapter_utils.compress_folder_to_tar_7zip(
+                tmp, "json", os.path.join(tmp, "json.7z")
+            )
+        )
         self.assertFalse(os.path.exists(json_dir))
         self.assertTrue(os.path.exists(os.path.join(tmp, "json.7z")))
 
-        downloader._write_chapter_json(tmp, Path(os.path.join(json_dir, "00003.json")), {"title": "c3", "body": "x"})
+        downloader._write_chapter_json(
+            tmp,
+            Path(os.path.join(json_dir, "00003.json")),
+            {"title": "c3", "body": "x"},
+        )
 
         self.assertTrue(os.path.exists(os.path.join(json_dir, "00001.json")))
         self.assertTrue(os.path.exists(os.path.join(json_dir, "00002.json")))

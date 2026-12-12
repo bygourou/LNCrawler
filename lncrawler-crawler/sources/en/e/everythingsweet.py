@@ -9,6 +9,7 @@ are excluded by ``excluded_label_re``. The novel title comes from the post title
 since the blog has no per-series page. Image-source credit lines at the chapter
 tail are dropped.
 """
+
 import re
 from typing import Dict, List, Set
 from urllib.parse import quote
@@ -56,7 +57,10 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
             for i in range(len(groups)):
                 for j in range(i + 1, len(groups)):
                     if groups[i][1] & groups[j][1]:
-                        groups[i] = (groups[i][0] | groups[j][0], groups[i][1] | groups[j][1])
+                        groups[i] = (
+                            groups[i][0] | groups[j][0],
+                            groups[i][1] | groups[j][1],
+                        )
                         del groups[j]
                         merged_any = True
                         break
@@ -71,7 +75,9 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
         return sorted(novels, key=str.lower)
 
     def download_chapter_body(self, chapter: Chapter) -> str:
-        return body_migrations.drop_matching(super().download_chapter_body(chapter), _CREDIT_RE)
+        return body_migrations.drop_matching(
+            super().download_chapter_body(chapter), _CREDIT_RE
+        )
 
     def label_title(self, label: str) -> str:
         # A post-title initials code ("FOF") takes the full title of the label it spells.
@@ -79,7 +85,9 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
         if not re.fullmatch(r"[A-Z]{2,6}", title):
             return title
         for full in self.list_labels():
-            words = [w for w in re.findall(r"[A-Za-z][A-Za-z']*", full) if w.lower() != "the"]
+            words = [
+                w for w in re.findall(r"[A-Za-z][A-Za-z']*", full) if w.lower() != "the"
+            ]
             if "".join(w[0] for w in words).upper() == title:
                 return full
         return title

@@ -20,6 +20,7 @@ Body: the REST ``content.rendered``. Removed: the kakuyomu source pullquote, the
 Ko-fi / Saweria donation lines, and the "Toc Next" button row. Protected or
 "Private:" posts are skipped and counted by the template.
 """
+
 import logging
 import re
 from typing import Dict, List, Optional
@@ -33,8 +34,13 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 logger = logging.getLogger(__name__)
 
 _CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
-_LABEL_RE = re.compile(r"^(Chapter \d+\s*:|Volume \d+\s*$|Table of contents|Episode \d+|Synopsis$|Author\s*:)", re.I)
-_CONTENT_START_RE = re.compile(r"^(Chapter \d+\s*:|Volume \d+|Table of contents|Episode \d+)", re.I)
+_LABEL_RE = re.compile(
+    r"^(Chapter \d+\s*:|Volume \d+\s*$|Table of contents|Episode \d+|Synopsis$|Author\s*:)",
+    re.I,
+)
+_CONTENT_START_RE = re.compile(
+    r"^(Chapter \d+\s*:|Volume \d+|Table of contents|Episode \d+)", re.I
+)
 _VOL_RE = re.compile(r"^((?:Chapter|Volume)\s+\d+)\s*(.*)$", re.I)
 
 
@@ -51,9 +57,13 @@ def _vol_label(text: str) -> Optional[str]:
     if not rest or re.match(r"^(Episode|Prologue|Epilogue|Interlude)\b", rest, re.I):
         return m.group(1)
     return text
+
+
 _SOURCE_RE = re.compile(r"^Source\s*:?\s*https?://", re.I)
 _DONATE_RE = re.compile(r"ko-fi\.com|saweria\.co|patreon\.com|donate", re.I)
-_NAV_ONLY_RE = re.compile(r"^(prev|previous|toc|next)(\s+(prev|previous|toc|next))*$", re.I)
+_NAV_ONLY_RE = re.compile(
+    r"^(prev|previous|toc|next)(\s+(prev|previous|toc|next))*$", re.I
+)
 # Text made only of separators and nav words, used to trim the chapter ends.
 _EDGE_JUNK_RE = re.compile(r"^(?:[\s\-–—_*•·~|]|prev|previous|toc|next)*$", re.I)
 
@@ -97,7 +107,10 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             self.novel_author = author
 
         synopsis: List[str] = []
-        start = next((i + 1 for i, x in enumerate(lines) if re.match(r"^Synopsis$", x, re.I)), None)
+        start = next(
+            (i + 1 for i, x in enumerate(lines) if re.match(r"^Synopsis$", x, re.I)),
+            None,
+        )
         for line in lines[start or len(lines) :]:
             if _LABEL_RE.match(line) or _CJK_RE.search(line) or _SOURCE_RE.match(line):
                 break
@@ -164,7 +177,9 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
                 current = t
             ch.volume = len(self.volumes)
         if unmapped:
-            logger.info("%d chapter(s) of %s had no volume heading", unmapped, self.novel_url)
+            logger.info(
+                "%d chapter(s) of %s had no volume heading", unmapped, self.novel_url
+            )
 
     # -- chapter body -------------------------------------------------- #
 
@@ -221,12 +236,20 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
     def _trim_edges(body: Tag) -> None:
         for side in ("first", "last"):
             while True:
-                kids = [k for k in body.contents if getattr(k, "name", None) or str(k).strip()]
+                kids = [
+                    k
+                    for k in body.contents
+                    if getattr(k, "name", None) or str(k).strip()
+                ]
                 if not kids:
                     break
                 edge = kids[0] if side == "first" else kids[-1]
                 is_tag = bool(getattr(edge, "name", None))
-                text = " ".join(edge.get_text(" ", strip=True).split()) if is_tag else str(edge).strip()
+                text = (
+                    " ".join(edge.get_text(" ", strip=True).split())
+                    if is_tag
+                    else str(edge).strip()
+                )
                 if (is_tag and edge.name == "hr") or _EDGE_JUNK_RE.match(text):
                     edge.extract()
                 else:

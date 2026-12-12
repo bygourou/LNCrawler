@@ -40,9 +40,12 @@ def two_novels(test):
     for novel, title in ((first, "Alpha Tale"), (second, "Beta Tale")):
         for site in ("site-1", "site-2"):
             test.make_source(
-                novel, ExternalSource.objects.create(source_name=f"{novel.slug}-{site}"),
-                title, f"http://{novel.slug}/{site}",
-                novel.slug, f"{novel.slug}-{site}",
+                novel,
+                ExternalSource.objects.create(source_name=f"{novel.slug}-{site}"),
+                title,
+                f"http://{novel.slug}/{site}",
+                novel.slug,
+                f"{novel.slug}-{site}",
             )
     return first, second
 
@@ -50,7 +53,10 @@ def two_novels(test):
 def novel_pair(first, second, status=Candidate.STATUS_REVIEW, **extra):
     extra.setdefault("verdict", YES)
     return pair_row(
-        Candidate.KIND_NOVEL_MERGE, [str(first.pk), str(second.pk)], status, **extra,
+        Candidate.KIND_NOVEL_MERGE,
+        [str(first.pk), str(second.pk)],
+        status,
+        **extra,
     )
 
 
@@ -113,9 +119,13 @@ class TwoPhaseNovelApplyTests(TransactionTestCase):
         first, second = two_novels(self)
         candidate = novel_pair(first, second)
         # The in-memory copy still says review; the row was rejected meanwhile.
-        Candidate.objects.filter(pk=candidate.pk).update(status=Candidate.STATUS_REJECTED)
+        Candidate.objects.filter(pk=candidate.pk).update(
+            status=Candidate.STATUS_REJECTED
+        )
 
-        with self.assertRaisesMessage(CandidateError, "changed while it was being decided"):
+        with self.assertRaisesMessage(
+            CandidateError, "changed while it was being decided"
+        ):
             apply_candidate(candidate)
 
         self.assertEqual(Novel.objects.filter(pk__in=[first.pk, second.pk]).count(), 2)
@@ -142,7 +152,9 @@ class NovelUndoTests(MergeTestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_UNDONE)
         restored = Novel.objects.get(pk=entry["source_id"])
         self.assertEqual(restored.slug, entry["slug"])
-        self.assertIn(restored.canonical_source_id, restored.sources.values_list("pk", flat=True))
+        self.assertIn(
+            restored.canonical_source_id, restored.sources.values_list("pk", flat=True)
+        )
         for source in moved:
             source.refresh_from_db()
             self.assertEqual(str(source.novel_id), entry["source_id"])
@@ -199,7 +211,9 @@ class UndoBlocksReproposalTests(MergeTestCase):
 
         row.refresh_from_db()
         self.assertEqual(row.status, Candidate.STATUS_UNDONE)
-        self.assertEqual(blocked_pairs(Candidate.KIND_TAG_MERGE), {pair_key(*row.target_ids)})
+        self.assertEqual(
+            blocked_pairs(Candidate.KIND_TAG_MERGE), {pair_key(*row.target_ids)}
+        )
 
     def test_undone_author_merge_is_not_queued_again(self):
         source = Author.objects.create(name="Tomato Eater")
@@ -210,13 +224,17 @@ class UndoBlocksReproposalTests(MergeTestCase):
         undo_candidate(row)
         call_command("find_author_candidates", stdout=StringIO())
 
-        self.assertEqual(Candidate.objects.filter(kind=Candidate.KIND_AUTHOR_MERGE).count(), 1)
+        self.assertEqual(
+            Candidate.objects.filter(kind=Candidate.KIND_AUTHOR_MERGE).count(), 1
+        )
         row.refresh_from_db()
         self.assertEqual(row.status, Candidate.STATUS_UNDONE)
 
     def test_claimed_review_candidate_cannot_be_rejected(self):
         candidate = pair_row(
-            Candidate.KIND_TAG_MERGE, [1, 2], Candidate.STATUS_REVIEW,
+            Candidate.KIND_TAG_MERGE,
+            [1, 2],
+            Candidate.STATUS_REVIEW,
             claimed_at=timezone.now(),
         )
 
@@ -242,7 +260,9 @@ class RedecideTests(TransactionTestCase):
     def test_rejected_llm_verdict_that_now_clears_the_threshold_is_applied(self):
         first, second = two_novels(self)
         candidate = novel_pair(
-            first, second, status=Candidate.STATUS_REJECTED,
+            first,
+            second,
+            status=Candidate.STATUS_REJECTED,
             verdict={"answer": "yes", "confidence": 0.99, "reason": "same work"},
             decided_by=Candidate.DECIDED_LLM,
         )
@@ -257,7 +277,9 @@ class RedecideTests(TransactionTestCase):
     def test_review_verdict_below_the_threshold_stays_in_review(self):
         first, second = two_novels(self)
         candidate = novel_pair(
-            first, second, decided_by=Candidate.DECIDED_LLM,
+            first,
+            second,
+            decided_by=Candidate.DECIDED_LLM,
             verdict={"answer": "yes", "confidence": 0.5, "reason": "unsure"},
         )
 
@@ -271,7 +293,9 @@ class RedecideTests(TransactionTestCase):
     def test_rejected_verdict_is_rejected_again_as_llm(self):
         first, second = two_novels(self)
         candidate = novel_pair(
-            first, second, status=Candidate.STATUS_REVIEW,
+            first,
+            second,
+            status=Candidate.STATUS_REVIEW,
             verdict={"answer": "no", "confidence": 0.99, "reason": "different"},
             decided_by=Candidate.DECIDED_LLM,
         )
@@ -285,7 +309,9 @@ class RedecideTests(TransactionTestCase):
     def test_human_decision_is_refused(self):
         first, second = two_novels(self)
         candidate = novel_pair(
-            first, second, status=Candidate.STATUS_REJECTED,
+            first,
+            second,
+            status=Candidate.STATUS_REJECTED,
             decided_by=Candidate.DECIDED_HUMAN,
         )
 

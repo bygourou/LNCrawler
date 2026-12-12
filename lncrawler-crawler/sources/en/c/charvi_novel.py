@@ -17,6 +17,7 @@ paragraphs, then the cover image, then an #extra-info list with an "Author:"
 entry. The footer "Charvinovel" is removed from the bodies, and so is a body
 heading that repeats the chapter title (the downloader adds its own).
 """
+
 import logging
 import re
 from urllib.parse import quote
@@ -35,7 +36,8 @@ class CharviNovelCrawler(BloggerLabelTemplate):
     base_url = ["https://charvi-novel.blogspot.com/"]
     language = "en"
     locked_re = re.compile(
-        r"set to be released|Get instant access to all chapters|This chapter is locked", re.I
+        r"set to be released|Get instant access to all chapters|This chapter is locked",
+        re.I,
     )
 
     def initialize(self) -> None:
@@ -56,13 +58,18 @@ class CharviNovelCrawler(BloggerLabelTemplate):
                 )
                 batch = (data.get("feed", {}) or {}).get("entry") or []
                 for e in batch:
-                    titles.add(re.sub(r"[^a-z0-9]+", "", e.get("title", {}).get("$t", "").lower()))
+                    titles.add(
+                        re.sub(
+                            r"[^a-z0-9]+", "", e.get("title", {}).get("$t", "").lower()
+                        )
+                    )
                 if not batch:
                     break
                 start += len(batch)
             self._info_titles = titles
         return [
-            t for t in super().list_labels()
+            t
+            for t in super().list_labels()
             if re.sub(r"[^a-z0-9]+", "", t.lower()) in self._info_titles
         ]
 
@@ -82,10 +89,14 @@ class CharviNovelCrawler(BloggerLabelTemplate):
             for e in batch:
                 scan["total"] += 1
                 link = next(x["href"] for x in e["link"] if x.get("rel") == "alternate")
-                if re.sub(r"[^a-z0-9]+", "", e.get("title", {}).get("$t", "").lower()) == re.sub(r"[^a-z0-9]+", "", label.lower()):
+                if re.sub(
+                    r"[^a-z0-9]+", "", e.get("title", {}).get("$t", "").lower()
+                ) == re.sub(r"[^a-z0-9]+", "", label.lower()):
                     scan["info"] = e
                     continue
-                text = self.make_soup(e.get("content", {}).get("$t", "")).get_text(" ", strip=True)
+                text = self.make_soup(e.get("content", {}).get("$t", "")).get_text(
+                    " ", strip=True
+                )
                 if self.locked_re.search(text):
                     scan["locked"].add(link)
             if not batch:
@@ -114,14 +125,24 @@ class CharviNovelCrawler(BloggerLabelTemplate):
         skip = set(scan["locked"])
         info_links = set()
         if scan["info"]:
-            info_links.add(next(x["href"] for x in scan["info"]["link"] if x.get("rel") == "alternate"))
+            info_links.add(
+                next(
+                    x["href"]
+                    for x in scan["info"]["link"]
+                    if x.get("rel") == "alternate"
+                )
+            )
         skip |= info_links
         self.chapters = [c for c in self.chapters if c.url not in skip]
         for i, c in enumerate(self.chapters, 1):
             c.id = i
         logger.info(
             "%s: %d feed posts, %d free chapters, %d early-access (locked) skipped, %d info record skipped",
-            label, scan["total"], len(self.chapters), len(scan["locked"]), len(info_links),
+            label,
+            scan["total"],
+            len(self.chapters),
+            len(scan["locked"]),
+            len(info_links),
         )
         if not self.chapters:
             raise LNException(f"No free posts under label {label}")
@@ -140,14 +161,17 @@ class CharviNovelCrawler(BloggerLabelTemplate):
         if any(t.lower() == "nsfw" for t in terms):
             self.is_adult = True
         self.novel_tags = [
-            t for t in terms
+            t
+            for t in terms
             if t != label
             and t.lower() not in _NOT_TAGS
             and t.lower() not in _STATUS
             and not re.fullmatch(r"[A-Za-z]", t)
             and not re.fullmatch(r"[\d.]+", t)
         ]
-        soup = self.get_soup(next(x["href"] for x in info["link"] if x.get("rel") == "alternate"))
+        soup = self.get_soup(
+            next(x["href"] for x in info["link"] if x.get("rel") == "alternate")
+        )
         for dl in soup.select("#extra-info dl"):
             dt, dd = dl.find("dt"), dl.find("dd")
             if dt and dd and dt.get_text(strip=True).lower() == "author:":
@@ -158,5 +182,6 @@ class CharviNovelCrawler(BloggerLabelTemplate):
         if cover:
             self.novel_cover = cover["src"]
         blurb = soup.select("#synopsis p")
-        self.novel_synopsis = "\n".join(t for t in (p.get_text(" ", strip=True) for p in blurb) if t)
-
+        self.novel_synopsis = "\n".join(
+            t for t in (p.get_text(" ", strip=True) for p in blurb) if t
+        )

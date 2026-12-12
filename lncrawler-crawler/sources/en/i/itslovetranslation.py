@@ -5,6 +5,7 @@ One novel is one label: ``Novel: <title>`` or ``NL Novel: <title>``. Other label
 (``Author: ...``, ``Summaries``) are not novels. The title is the label without its
 prefix. Summary posts ("... Summary") that carry a novel label are not chapters.
 """
+
 import re
 
 from lncrawl.core import body_migrations as bm

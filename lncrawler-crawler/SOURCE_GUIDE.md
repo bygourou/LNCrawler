@@ -41,14 +41,24 @@ Goal: one pass per source, no re-discovery. §6b is the quality-control pass for
 `getent hosts site` first: failure or `::1`/`127.0.0.1`/`0.0.0.0` = dead. Then probe **through the crawler's scraper** — it already impersonates Chrome (curl_cffi), so plain-curl 403s are often false bot walls (Royal Road, mvlempyr, uukanshu pass this way):
 
 ```python
-import sys; sys.path.insert(0, "<lncrawler-crawler dir>")
+import sys
+
+sys.path.insert(0, "<lncrawler-crawler dir>")
 from lncrawl.core.crawler import Crawler
+
+
 class P(Crawler):
     base_url = "https://site/"
+
     def read_novel_info(self): ...
     def download_chapter_body(self, c): ...
-p = P(); p.initialize()   # __init__ doesn't call initialize(); needed in every smoke test
-r = p.scraper.get("https://site/", timeout=20)   # raw: get_response() raises on 4xx and hides the body
+
+
+p = P()
+p.initialize()  # __init__ doesn't call initialize(); needed in every smoke test
+r = p.scraper.get(
+    "https://site/", timeout=20
+)  # raw: get_response() raises on 4xx and hides the body
 print(r.status_code, r.text[:300])
 ```
 
@@ -120,6 +130,7 @@ Harvest walks `browse_novels` on every new source and many jobs hit one host; a 
 ```python
 # -*- coding: utf-8 -*-
 """Site — what it hosts, language, route used (API/HTML), quirks."""
+
 import logging
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume

@@ -8,6 +8,7 @@ Search: GET /search.html?q=<q>&f=all&p=<n>.
 Browse: /all/order/<sort>.html?page=<n>.
 dxmwx.org is not an alias: its www host is a Cloudflare self-redirect loop.
 """
+
 import logging
 import re
 from urllib.parse import quote
@@ -35,12 +36,16 @@ URL_RE = re.compile(r"https?://|www\.|[\w-]+\.(?:com|net|org|cc)\b", re.IGNORECA
 def _is_mirror(text):
     if MIRROR_RE.search(text):
         return True
-    return len(text) <= 60 and bool(MIRROR_IDIOM_RE.search(text) and URL_RE.search(text))
+    return len(text) <= 60 and bool(
+        MIRROR_IDIOM_RE.search(text) and URL_RE.search(text)
+    )
 
 
 def _drop_junk_paragraphs(root):
     first = root.find("p")
-    if isinstance(first, Tag) and PASTED_HEADER_RE.fullmatch(first.get_text(strip=True)):
+    if isinstance(first, Tag) and PASTED_HEADER_RE.fullmatch(
+        first.get_text(strip=True)
+    ):
         first.decompose()
     for p in root.select("p"):
         text = p.get_text(strip=True)
@@ -62,9 +67,7 @@ class AliceSWCrawler(Crawler):
         results = []
         seen = set()
         for page in range(1, 11):
-            url = self.absolute_url(
-                f"/search.html?q={quote(query)}&f=all&p={page}"
-            )
+            url = self.absolute_url(f"/search.html?q={quote(query)}&f=all&p={page}")
             soup = self.get_soup(url)
             items = soup.select(".list-group .list-group-item")
             if not items:
@@ -81,10 +84,12 @@ class AliceSWCrawler(Crawler):
                 status = item.select_one("small")
                 author = item.select_one("p.text-muted a")
                 info = " · ".join(
-                    x for x in [
+                    x
+                    for x in [
                         author.get_text(strip=True) if author else "",
                         status.get_text(strip=True) if status else "",
-                    ] if x
+                    ]
+                    if x
                 )
                 results.append(
                     SearchResult(
@@ -118,10 +123,12 @@ class AliceSWCrawler(Crawler):
                 author = li_parent.select_one("li.four") if li_parent else None
                 words = li_parent.select_one("li.five") if li_parent else None
                 info = " · ".join(
-                    x for x in [
+                    x
+                    for x in [
                         author.get_text(strip=True) if author else "",
                         words.get_text(strip=True) + "字" if words else "",
-                    ] if x
+                    ]
+                    if x
                 )
                 results.append(
                     SearchResult(

@@ -12,6 +12,7 @@
   Those rows are skipped before download and counted in the log. A body check
   backs this up: a locked chapter body is short and says "Early access".
 """
+
 import json
 import logging
 import re
@@ -56,10 +57,17 @@ class DragonsHeavenCrawler(Crawler):
             img = a.select_one("img")
             heading = a.select_one("h3")
             title = heading.get_text(" ", strip=True) if heading else ""
-            title = title or (img.get("alt", "") if img else "") or m.group(1).replace("-", " ")
+            title = (
+                title
+                or (img.get("alt", "") if img else "")
+                or m.group(1).replace("-", " ")
+            )
             info = " · ".join(
                 el.get_text(" ", strip=True)
-                for el in (a.select_one(".poster-pill"), a.select_one(".poster-chapters"))
+                for el in (
+                    a.select_one(".poster-pill"),
+                    a.select_one(".poster-chapters"),
+                )
                 if el is not None
             )
             results.append(
@@ -79,11 +87,18 @@ class DragonsHeavenCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         found, seen = [], set()
         for page in range(1, _MAX_CATALOG_PAGES + 1):
-            url = f"{self.home_url}catalog" if page == 1 else f"{self.home_url}catalog/page/{page}"
+            url = (
+                f"{self.home_url}catalog"
+                if page == 1
+                else f"{self.home_url}catalog/page/{page}"
+            )
             try:
                 soup = self.get_soup(url)
             except Exception as e:
-                if getattr(getattr(e, "response", None), "status_code", None) in (404, 410):
+                if getattr(getattr(e, "response", None), "status_code", None) in (
+                    404,
+                    410,
+                ):
                     break
                 raise
             new = [r for r in self._novel_links(soup) if r.url not in seen]
@@ -102,7 +117,9 @@ class DragonsHeavenCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
         data = self._json_ld_book(soup)
         h1 = soup.select_one("h1")
-        self.novel_title = (data.get("name") or (h1.get_text(" ", strip=True) if h1 else "")).strip()
+        self.novel_title = (
+            data.get("name") or (h1.get_text(" ", strip=True) if h1 else "")
+        ).strip()
         if not self.novel_title:
             raise LNException(f"Not a Dragon's Heaven novel page: {self.novel_url}")
 
@@ -119,8 +136,7 @@ class DragonsHeavenCrawler(Crawler):
         self.novel_synopsis = blurb or data.get("description") or None
         self.novel_tags = list(dict.fromkeys(data.get("genre") or []))
         self.novel_tags += [
-            a.get_text(" ", strip=True)
-            for a in soup.select('a[href^="/catalog?tag="]')
+            a.get_text(" ", strip=True) for a in soup.select('a[href^="/catalog?tag="]')
         ]
         self.novel_tags = list(dict.fromkeys(self.novel_tags))
 
@@ -149,7 +165,9 @@ class DragonsHeavenCrawler(Crawler):
 
         age = soup.find(string=re.compile(r"^\s*Age rating\s*$"))
         if age is not None:
-            nxt = next((s.strip() for s in age.find_all_next(string=True) if s.strip()), "")
+            nxt = next(
+                (s.strip() for s in age.find_all_next(string=True) if s.strip()), ""
+            )
             if nxt.startswith("18"):
                 self.is_adult = True
 
@@ -208,7 +226,11 @@ class DragonsHeavenCrawler(Crawler):
                 )
             )
         if locked:
-            logger.info("Skipped %d early-access (locked) chapter(s) of %s", locked, self.novel_url)
+            logger.info(
+                "Skipped %d early-access (locked) chapter(s) of %s",
+                locked,
+                self.novel_url,
+            )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)

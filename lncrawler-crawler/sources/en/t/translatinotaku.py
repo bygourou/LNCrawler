@@ -48,7 +48,9 @@ def _has_gravatar(tag: Tag, images: dict) -> bool:
     imgs = [tag] if tag.name == "img" else tag.find_all("img")
     for img in imgs:
         src = img.get("src") or ""
-        if "gravatar.com" in src or "gravatar.com" in images.get(src.rsplit("/", 1)[-1], ""):
+        if "gravatar.com" in src or "gravatar.com" in images.get(
+            src.rsplit("/", 1)[-1], ""
+        ):
             return True
     return False
 
@@ -119,9 +121,9 @@ class TranslatinOtakuCrawler(MadaraTemplate):
     def parse_summary(self, soup: BeautifulSoup) -> str:
         # The base template targets `.description-summary a`, which on this theme
         # is the trailing Patreon image link rather than the synopsis.
-        node = soup.select_one(".description-summary .summary__content") or soup.select_one(
-            ".description-summary"
-        )
+        node = soup.select_one(
+            ".description-summary .summary__content"
+        ) or soup.select_one(".description-summary")
         if isinstance(node, Tag):
             return self.cleaner.extract_contents(node)
         return ""

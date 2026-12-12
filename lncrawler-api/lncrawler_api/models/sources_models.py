@@ -9,9 +9,17 @@ from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db.models.functions import Upper
 from django.utils.text import slugify as django_slugify
 
-from .novels_models import Novel, NovelAlias, Author, Editor, Translator, Tag, AlternativeTitle
+from .novels_models import (
+    Novel,
+    NovelAlias,
+    Author,
+    Editor,
+    Translator,
+    Tag,
+    AlternativeTitle,
+)
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 from .chapter_models import Volume, Chapter
 from .external_source_models import ExternalSource
 from .source_helpers import resolve_output_path
@@ -33,8 +41,6 @@ CHAPTER_BULK_CHUNK = 500
 
 class SourceFolderConflict(Exception):
     """A source folder belongs to another source, so its import is refused."""
-
-
 
 
 def _set_source_tags(novel_from_source, names, genre_names=None):
@@ -69,16 +75,22 @@ def _set_source_tags(novel_from_source, names, genre_names=None):
                             tag = Tag.resolve(name)
                             genre_tags[tag.pk] = tag
                 pks = sorted(tags)
-                if lock_pks(Tag, sorted(set(tags) | set(genre_tags))) != set(tags) | set(genre_tags):
+                if lock_pks(Tag, sorted(set(tags) | set(genre_tags))) != set(
+                    tags
+                ) | set(genre_tags):
                     raise TagImportRetry()
                 novel_from_source.tags.set([tags[pk] for pk in pks])
                 if genre_names is not None:
                     genre_pks = sorted(set(genre_tags) & set(tags))
                     novel_from_source.genres.set([genre_tags[pk] for pk in genre_pks])
-                is_adult = novel_from_source.adult_from_source or any(tags[pk].is_adult for pk in pks)
+                is_adult = novel_from_source.adult_from_source or any(
+                    tags[pk].is_adult for pk in pks
+                )
                 if is_adult != novel_from_source.is_adult:
                     novel_from_source.is_adult = is_adult
-                    NovelFromSource.objects.filter(pk=novel_from_source.pk).update(is_adult=is_adult)
+                    NovelFromSource.objects.filter(pk=novel_from_source.pk).update(
+                        is_adult=is_adult
+                    )
                     refresh_novel_adult([novel_from_source.novel_id])
                 return
         except TagImportRetry:
@@ -159,7 +171,11 @@ def refresh_novel_adult(novel_ids=None):
         novel_ids = list(novel_ids)
         if not novel_ids:
             return 0
-    novels = Novel.objects.all() if novel_ids is None else Novel.objects.filter(pk__in=novel_ids)
+    novels = (
+        Novel.objects.all()
+        if novel_ids is None
+        else Novel.objects.filter(pk__in=novel_ids)
+    )
     adult = _majority_adult_novels(novel_ids)
     flagged = novels.filter(is_adult=False, pk__in=adult).update(is_adult=True)
     cleared = novels.filter(is_adult=True).exclude(pk__in=adult).update(is_adult=False)
@@ -171,7 +187,7 @@ def bulk_update_chunked(objects, fields, chunk_size=CHAPTER_BULK_CHUNK):
     # field; a large chapter list becomes a single multi-MB query that can OOM
     # the postgres backend. Chunk it. bulk_update has no batch_size argument.
     for start in range(0, len(objects), chunk_size):
-        Chapter.objects.bulk_update(objects[start:start + chunk_size], fields)
+        Chapter.objects.bulk_update(objects[start : start + chunk_size], fields)
 
 
 class NovelFromSource(models.Model):
@@ -179,34 +195,45 @@ class NovelFromSource(models.Model):
     Represents a novel from a specific source with its metadata
     Maps directly to the structure found in meta.json files
     """
+
     STATUS_CHOICES = [
-        ('Ongoing', 'Ongoing'),
-        ('Completed', 'Completed'),
-        ('Unknown', 'Unknown'),
-        ('On Hiatus', 'On Hiatus'),
-        ('Cancelled', 'Cancelled'),
+        ("Ongoing", "Ongoing"),
+        ("Completed", "Completed"),
+        ("Unknown", "Unknown"),
+        ("On Hiatus", "On Hiatus"),
+        ("Cancelled", "Cancelled"),
     ]
 
     id = models.BigAutoField(primary_key=True)
-    novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name='sources')
-    
+    novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="sources")
+
     # Basic metadata
     title = models.CharField(max_length=500)
     # Accent/case-folded title for search (see utils/search.py).
-    search_title = models.GeneratedField(expression=search_norm('title'), output_field=models.TextField(), db_persist=True)
+    search_title = models.GeneratedField(
+        expression=search_norm("title"),
+        output_field=models.TextField(),
+        db_persist=True,
+    )
     # Free-form edition label supplied by the crawler (e.g. "Web Novel",
     # "Official translation"). Blank when unknown; see title_signals.effective_edition.
     edition = models.CharField(max_length=100, blank=True, default="")
     source_url = models.CharField(max_length=500)
-    external_source = models.ForeignKey(ExternalSource, on_delete=models.CASCADE, related_name='novels')
+    external_source = models.ForeignKey(
+        ExternalSource, on_delete=models.CASCADE, related_name="novels"
+    )
     source_slug = models.SlugField(max_length=100, blank=True)
     cover_url = models.CharField(max_length=500, null=True, blank=True)
-    
+
     # Storage, as names only: the novel folder is Novel.novel_path, so a rename of
     # the novel folder changes that one field. The full paths are the read-only
     # properties source_path, cover_path, cover_min_path and overview_picture_path.
-    source_folder = models.CharField(max_length=500, null=True, blank=True)  # folder name inside the novel folder
-    cover_file = models.CharField(max_length=500, null=True, blank=True)  # file name inside the source folder
+    source_folder = models.CharField(
+        max_length=500, null=True, blank=True
+    )  # folder name inside the novel folder
+    cover_file = models.CharField(
+        max_length=500, null=True, blank=True
+    )  # file name inside the source folder
     cover_min_file = models.CharField(max_length=500, null=True, blank=True)
     overview_picture_file = models.CharField(max_length=500, null=True, blank=True)
 
@@ -214,24 +241,26 @@ class NovelFromSource(models.Model):
     # cover across sources/languages. Computed from cover.min.webp only for real
     # (non-placeholder) covers; NULL when there is no cover.
     cover_phash = models.CharField(max_length=16, null=True, blank=True, db_index=True)
-    
+
     # People relationships (many-to-many)
-    authors = models.ManyToManyField(Author, related_name='novels', blank=True)
-    editors = models.ManyToManyField(Editor, related_name='novels', blank=True)
-    translators = models.ManyToManyField(Translator, related_name='novels', blank=True)
-    
+    authors = models.ManyToManyField(Author, related_name="novels", blank=True)
+    editors = models.ManyToManyField(Editor, related_name="novels", blank=True)
+    translators = models.ManyToManyField(Translator, related_name="novels", blank=True)
+
     # Additional metadata
-    language = models.CharField(max_length=100, default='en')
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Unknown')
+    language = models.CharField(max_length=100, default="en")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="Unknown")
     synopsis = models.TextField(blank=True, null=True)
-    
+
     # Categories (many-to-many)
-    tags = models.ManyToManyField(Tag, related_name='novels', blank=True)
+    tags = models.ManyToManyField(Tag, related_name="novels", blank=True)
     # The record's genres[]: the subset of `tags` this site put in its genre box.
     # Invariant: genres ⊆ tags (the importer writes both from the same resolved tags).
-    genres = models.ManyToManyField(Tag, related_name='genre_sources', blank=True)
-    alternative_titles = models.ManyToManyField(AlternativeTitle, related_name='novels', blank=True)
-    
+    genres = models.ManyToManyField(Tag, related_name="genre_sources", blank=True)
+    alternative_titles = models.ManyToManyField(
+        AlternativeTitle, related_name="novels", blank=True
+    )
+
     # Extra metadata fields that may be in the JSON
     # Effective adult flag, the one every query filters on. Derived: the
     # source's own flag OR any R18 tag (see refresh_adult). Never edit it directly.
@@ -241,7 +270,7 @@ class NovelFromSource(models.Model):
     original_publisher = models.CharField(max_length=500, null=True, blank=True)
     english_publisher = models.CharField(max_length=500, null=True, blank=True)
     novelupdates_url = models.URLField(max_length=500, null=True, blank=True)
-    
+
     # Tracking
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -257,28 +286,30 @@ class NovelFromSource(models.Model):
     model_version = models.SmallIntegerField(default=3)
 
     WORK_TYPE_CHOICES = [
-        ('web_novel', 'Web novel'),
-        ('light_novel', 'Light novel'),
-        ('published_novel', 'Published novel'),
-        ('fanfic', 'Fanfic'),
-        ('unknown', 'Unknown'),
+        ("web_novel", "Web novel"),
+        ("light_novel", "Light novel"),
+        ("published_novel", "Published novel"),
+        ("fanfic", "Fanfic"),
+        ("unknown", "Unknown"),
     ]
     TRANSLATION_TYPE_CHOICES = [
-        ('original', 'Original'),
-        ('fan_tl', 'Fan translation'),
-        ('official_tl', 'Official translation'),
-        ('mtl', 'Machine translation'),
-        ('unknown', 'Unknown'),
+        ("original", "Original"),
+        ("fan_tl", "Fan translation"),
+        ("official_tl", "Official translation"),
+        ("mtl", "Machine translation"),
+        ("unknown", "Unknown"),
     ]
     AGE_RATING_CHOICES = [
-        ('all', 'All'),
-        ('r15', '15+'),
-        ('r18', '18+'),
+        ("all", "All"),
+        ("r15", "15+"),
+        ("r18", "18+"),
     ]
 
-    work_type = models.CharField(max_length=20, choices=WORK_TYPE_CHOICES, default='unknown')
+    work_type = models.CharField(
+        max_length=20, choices=WORK_TYPE_CHOICES, default="unknown"
+    )
     translation_type = models.CharField(
-        max_length=20, choices=TRANSLATION_TYPE_CHOICES, default='unknown'
+        max_length=20, choices=TRANSLATION_TYPE_CHOICES, default="unknown"
     )
     # The language the work was written in, when the site says it (the served text's
     # language is `language`).
@@ -291,11 +322,15 @@ class NovelFromSource(models.Model):
     translation_status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, null=True, blank=True
     )
-    age_rating = models.CharField(max_length=10, choices=AGE_RATING_CHOICES, default='all')
+    age_rating = models.CharField(
+        max_length=10, choices=AGE_RATING_CHOICES, default="all"
+    )
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     # What the site itself shows: its rating and its own view counter (`total_views` below is
     # ours, and must stay the one every query reads).
-    source_rating = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    source_rating = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True
+    )
     source_views = models.BigIntegerField(default=0)
     # The fingerprint backfill's cursor: set when the pass has finished this
     # source, so a re-run skips it. `fingerprint_attempts` counts its failed reads; after a
@@ -312,37 +347,54 @@ class NovelFromSource(models.Model):
     # Voting fields
     upvotes = models.IntegerField(default=0)
     downvotes = models.IntegerField(default=0)
-    
+
     # Chapter stats, written only by services/chapter_stats.py: readers use these
     # instead of counting chapters per request. Never set them directly.
     chapters_count = models.PositiveIntegerField(default=0)
     available_chapters_count = models.PositiveIntegerField(default=0)
     first_available_chapter = models.ForeignKey(
-        'lncrawler_api.Chapter', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+        "lncrawler_api.Chapter",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
     )
     latest_available_chapter = models.ForeignKey(
-        'lncrawler_api.Chapter', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+        "lncrawler_api.Chapter",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
     )
-    
+
     class Meta:
-        unique_together = ('novel', 'source_url')
+        unique_together = ("novel", "source_url")
         constraints = [
             # Views look sources up by (novel, source_slug); two rows sharing a
             # slug would make that lookup raise MultipleObjectsReturned.
             models.UniqueConstraint(
-                fields=['novel', 'source_slug'],
-                condition=~models.Q(source_slug=''),
-                name='unique_source_slug_per_novel',
+                fields=["novel", "source_slug"],
+                condition=~models.Q(source_slug=""),
+                name="unique_source_slug_per_novel",
             ),
         ]
         indexes = [
-            models.Index(fields=['-last_chapter_update'], name='nfs_last_chapter_upd_idx'),
-            models.Index(fields=['language'], name='nfs_language_idx'),
-            models.Index(fields=['-total_views'], name='nfs_total_views_idx'),
-            GinIndex(OpClass(Upper('synopsis'), name='gin_trgm_ops'), name='nfs_synopsis_trgm_idx'),
-            GinIndex(fields=['search_title'], opclasses=['gin_trgm_ops'], name='nfs_search_title_trgm_idx'),
+            models.Index(
+                fields=["-last_chapter_update"], name="nfs_last_chapter_upd_idx"
+            ),
+            models.Index(fields=["language"], name="nfs_language_idx"),
+            models.Index(fields=["-total_views"], name="nfs_total_views_idx"),
+            GinIndex(
+                OpClass(Upper("synopsis"), name="gin_trgm_ops"),
+                name="nfs_synopsis_trgm_idx",
+            ),
+            GinIndex(
+                fields=["search_title"],
+                opclasses=["gin_trgm_ops"],
+                name="nfs_search_title_trgm_idx",
+            ),
         ]
-    
+
     def __str__(self):
         return f"{self.title} ({self.external_source.source_name})"
 
@@ -381,11 +433,11 @@ class NovelFromSource(models.Model):
         if self.source_path:
             return resolve_output_path(self.source_path)
         return None
-    
+
     @property
     def vote_score(self):
         return self.upvotes - self.downvotes
-    
+
     @classmethod
     def unique_source_slug(cls, novel, base, exclude_pk=None):
         """Return a slug that no other source of ``novel`` already uses.
@@ -417,10 +469,14 @@ class NovelFromSource(models.Model):
     @classmethod
     def _taken_folder_names(cls, novel, exclude_pk=None):
         """Folder names already used by the sources of ``novel``."""
-        rows = cls.objects.filter(novel=novel).exclude(source_folder__isnull=True).exclude(source_folder='')
+        rows = (
+            cls.objects.filter(novel=novel)
+            .exclude(source_folder__isnull=True)
+            .exclude(source_folder="")
+        )
         if exclude_pk is not None:
             rows = rows.exclude(pk=exclude_pk)
-        return set(rows.values_list('source_folder', flat=True))
+        return set(rows.values_list("source_folder", flat=True))
 
     @classmethod
     def _folder_owner(cls, source_rel, exclude_pk=None):
@@ -435,10 +491,12 @@ class NovelFromSource(models.Model):
         rows = cls.objects.filter(novel__novel_path=novel_rel, source_folder=folder)
         if exclude_pk is not None:
             rows = rows.exclude(pk=exclude_pk)
-        return rows.order_by('pk').first()
+        return rows.order_by("pk").first()
 
     @classmethod
-    def _consolidate_source_directory(cls, source_dir, output_path, novel, existing_source, title='', edition=''):
+    def _consolidate_source_directory(
+        cls, source_dir, output_path, novel, existing_source, title="", edition=""
+    ):
         """
         Return the canonical ``(source_dir, source_folder)`` for a source,
         relocating its files when needed. ``source_folder`` is the folder name
@@ -472,7 +530,9 @@ class NovelFromSource(models.Model):
                 # row pointing at nothing. Fail the import of this folder instead.
                 logger.error(
                     "Refusing to import '%s': it belongs to source %s ('%s')",
-                    source_rel, owner.pk, owner.title,
+                    source_rel,
+                    owner.pk,
+                    owner.title,
                 )
                 raise SourceFolderConflict(
                     f"'{source_rel}' belongs to another source ('{owner.title}'); "
@@ -494,20 +554,28 @@ class NovelFromSource(models.Model):
             if target_abs is not None:
                 taken = cls._taken_folder_names(novel, exclude_pk=own_pk)
                 target_rel = os.path.relpath(target_abs, settings.LNCRAWL_OUTPUT_PATH)
-                target_owned = cls._folder_owner(target_rel, exclude_pk=own_pk) is not None
-                name_taken = existing_source is None and os.path.basename(target_abs) in taken
+                target_owned = (
+                    cls._folder_owner(target_rel, exclude_pk=own_pk) is not None
+                )
+                name_taken = (
+                    existing_source is None and os.path.basename(target_abs) in taken
+                )
                 if target_owned or name_taken:
                     # Never merge into another row's folder: pick a free one beside it.
                     folder = lncrawler_paths.free_source_folder(
                         parent_abs,
-                        lncrawler_paths.site_name_from_folder(os.path.basename(source_dir)),
+                        lncrawler_paths.site_name_from_folder(
+                            os.path.basename(source_dir)
+                        ),
                         edition or edition_label_from_title(title),
                         taken,
                     )
                     target_abs = os.path.join(parent_abs, folder)
 
             old_novel_dir = os.path.dirname(source_dir)
-            if target_abs and os.path.abspath(target_abs) != os.path.abspath(source_dir):
+            if target_abs and os.path.abspath(target_abs) != os.path.abspath(
+                source_dir
+            ):
                 lncrawler_paths.move_and_merge_directory(source_dir, target_abs)
                 source_dir = target_abs
                 # Remove the old novel folder if this was its only source.
@@ -529,7 +597,7 @@ class NovelFromSource(models.Model):
         # ponytail: novel_path has no unique constraint; order_by('pk') keeps a
         # shared path deterministic. Add a partial unique index if dupes appear.
         novel_slug = slugify(os.path.basename(novel_path), max_length=255)
-        novel = Novel.objects.filter(novel_path=novel_path).order_by('pk').first()
+        novel = Novel.objects.filter(novel_path=novel_path).order_by("pk").first()
         if novel is None:
             # Rows imported before novel_path was recorded, or before the switch
             # to python-slugify, still carry a slug derived by Django's slugify
@@ -539,7 +607,11 @@ class NovelFromSource(models.Model):
             if legacy_slug != novel_slug:
                 novel = Novel.objects.filter(slug=legacy_slug).first()
         if novel is None:
-            alias = NovelAlias.objects.filter(slug=novel_slug).select_related('novel').first()
+            alias = (
+                NovelAlias.objects.filter(slug=novel_slug)
+                .select_related("novel")
+                .first()
+            )
             if alias is not None:
                 novel = alias.novel
         return novel
@@ -566,11 +638,12 @@ class NovelFromSource(models.Model):
         try:
             # Use dynamic import to avoid circular dependency
             from ..services.covers.overview import generate_overview
+
             return generate_overview(self)
         except Exception as e:
             print(f"Error generating overview image for {self.title}: {e}")
             return False
-    
+
     def generate_cover_min(self, width=200, height=300, quality=80):
         """
         Generate a miniature WebP version of the cover image
@@ -578,6 +651,7 @@ class NovelFromSource(models.Model):
         try:
             # Use dynamic import to avoid circular dependency
             from ..services.covers.resize import generate_cover_min
+
             return generate_cover_min(self, width, height, quality)
         except Exception as e:
             print(f"Error generating miniature cover for {self.title}: {e}")
@@ -598,17 +672,25 @@ class NovelFromSource(models.Model):
         from ..services.novel_operations import file_journal
         from ..utils.lncrawler_paths import new_quarantine_path, remove_quarantined
 
-        with (nullcontext(files) if files is not None else file_journal()) as journal, locked_move(self.novel):
+        with (
+            nullcontext(files) if files is not None else file_journal() as journal,
+            locked_move(self.novel),
+        ):
             full_source_path = self.absolute_source_path
             shared = (
                 self.source_folder
-                and NovelFromSource.objects.filter(novel_id=self.novel_id, source_folder=self.source_folder)
-                .exclude(pk=self.pk).exists()
+                and NovelFromSource.objects.filter(
+                    novel_id=self.novel_id, source_folder=self.source_folder
+                )
+                .exclude(pk=self.pk)
+                .exists()
             )
             if full_source_path and not shared and os.path.isdir(full_source_path):
                 quarantine = new_quarantine_path()
                 journal.move(full_source_path, quarantine)
-                transaction.on_commit(partial(remove_quarantined, quarantine), robust=True)
+                transaction.on_commit(
+                    partial(remove_quarantined, quarantine), robust=True
+                )
 
             # Call the parent delete method to delete the database record
             super().delete(*args, **kwargs)

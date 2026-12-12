@@ -8,7 +8,7 @@ from .hashing import dhash_file
 from .overview import generate_overview
 from .placeholders import is_placeholder_hash
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 
 def generate_cover_min(source, width=200, height=300, quality=80) -> bool:
@@ -27,12 +27,12 @@ def generate_cover_min(source, width=200, height=300, quality=80) -> bool:
         # The source folder must exist (folder guard, rule 1): no mkdir here.
         output_dir = Path(settings.LNCRAWL_OUTPUT_PATH) / source.source_path
 
-        cover_min_filename = 'cover.min.webp'
+        cover_min_filename = "cover.min.webp"
         cover_min_path = output_dir / cover_min_filename
 
         with Image.open(cover_full_path) as img:
-            if img.mode not in ('RGB', 'RGBA'):
-                img = img.convert('RGB')
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGB")
 
             img_width, img_height = img.size
             aspect_ratio = img_width / img_height
@@ -45,14 +45,18 @@ def generate_cover_min(source, width=200, height=300, quality=80) -> bool:
                 new_width = int(height * aspect_ratio)
 
             img_resized = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
-            img_resized.save(cover_min_path, 'WEBP', quality=quality)
+            img_resized.save(cover_min_path, "WEBP", quality=quality)
 
         # Hash the saved thumbnail (not the full-size source) so import-time and
         # backfill hashes are identical and therefore comparable.
         cover_phash = dhash_file(cover_min_path)
 
         if is_placeholder_hash(cover_phash):
-            logger.info("Dropping placeholder cover for: %s (hash %s)", source.title, cover_phash)
+            logger.info(
+                "Dropping placeholder cover for: %s (hash %s)",
+                source.title,
+                cover_phash,
+            )
             # Point the source at the file just written so remove_cover deletes it too.
             source.cover_min_file = cover_min_filename
             remove_cover(source)
@@ -60,7 +64,7 @@ def generate_cover_min(source, width=200, height=300, quality=80) -> bool:
 
         source.cover_min_file = cover_min_filename
         source.cover_phash = cover_phash
-        source.save(update_fields=['cover_min_file', 'cover_phash'])
+        source.save(update_fields=["cover_min_file", "cover_phash"])
 
         logger.info("Generated miniature cover for: %s", source.title)
         return True
@@ -88,7 +92,13 @@ def remove_cover(source) -> None:
     source.cover_phash = None
     source.cover_url = None
     source.overview_picture_file = None
-    source.save(update_fields=[
-        'cover_file', 'cover_min_file', 'cover_phash', 'cover_url', 'overview_picture_file',
-    ])
+    source.save(
+        update_fields=[
+            "cover_file",
+            "cover_min_file",
+            "cover_phash",
+            "cover_url",
+            "overview_picture_file",
+        ]
+    )
     generate_overview(source)

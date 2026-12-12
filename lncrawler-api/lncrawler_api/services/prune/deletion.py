@@ -84,7 +84,8 @@ class DeletionMixin:
                                 raise StaleNovel(
                                     f"novel {novel_id} no longer exists: source "
                                     f"{source_id} and its novel are gone",
-                                    gone=True, side="novel",
+                                    gone=True,
+                                    side="novel",
                                 )
                             # Under the lock: the folder name may have changed
                             # since the scan, and ``source_path`` reads it through
@@ -101,7 +102,9 @@ class DeletionMixin:
                         trash_path = self._move_to_trash(rel, files) if rel else None
                         # Last source of its novel: the novel goes too, its folder to the trash.
                         novel_deletion = after_source_deleted(
-                            novel_id, trash=partial(self._move_to_trash, files=files), files=files,
+                            novel_id,
+                            trash=partial(self._move_to_trash, files=files),
+                            files=files,
                         )
             except StaleNovel:
                 # Not a failure of the deletion itself: the caller records it as one (stale
@@ -112,37 +115,49 @@ class DeletionMixin:
                 # row is already gone, so prepare never ran: with a prepare hook
                 # that is the benign both-gone case, not a busy novel. Without
                 # one (``empty.py``) the busy handling below is unchanged.
-                if prepare is not None and Novel.objects.filter(pk=novel_id).first() is None:
+                if (
+                    prepare is not None
+                    and Novel.objects.filter(pk=novel_id).first() is None
+                ):
                     raise StaleNovel(
                         f"novel {novel_id} no longer exists: source {source_id} "
                         f"and its novel are gone",
-                        gone=True, side="novel",
+                        gone=True,
+                        side="novel",
                     )
                 self.stdout.write(
                     f"  busy, source {source_id} {title!r} kept for a later run"
                 )
                 return False
             except Exception as exc:
-                logger.error("prune_library: failed deleting source %s: %s", source_id, exc)
+                logger.error(
+                    "prune_library: failed deleting source %s: %s", source_id, exc
+                )
                 return False
 
-            self._audit({
-                "kind": "source",
-                "id": source_id,
-                "title": title,
-                "source_name": source_name,
-                "reason": reason,
-                "trash_path": trash_path,
-            })
+            self._audit(
+                {
+                    "kind": "source",
+                    "id": source_id,
+                    "title": title,
+                    "source_name": source_name,
+                    "reason": reason,
+                    "trash_path": trash_path,
+                }
+            )
             if novel_deletion is not None:
-                self._audit({
-                    "kind": "novel",
-                    "id": novel_id,
-                    "reason": "last source deleted",
-                    "trash_path": novel_deletion.trash_path,
-                })
+                self._audit(
+                    {
+                        "kind": "novel",
+                        "id": novel_id,
+                        "reason": "last source deleted",
+                        "trash_path": novel_deletion.trash_path,
+                    }
+                )
             self.stdout.write(
-                self.style.SUCCESS(f"  deleted source {source_id} {title!r} ({source_name}): {reason}")
+                self.style.SUCCESS(
+                    f"  deleted source {source_id} {title!r} ({source_name}): {reason}"
+                )
             )
         self.deleted += 1
         self._maybe_sleep()

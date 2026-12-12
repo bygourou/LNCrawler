@@ -22,7 +22,9 @@ MAX_CHAPTER_PAGES = 200
 # should the block ever render inline ("Thể loại: … Convert: X"), `^` would only match at
 # offset 0 and `has_mtl` would silently stay False. The site answers 521, so that shape is
 # unverified live; the capture test beside `tests/data/` covers only the newline form.
-_CONVERT_CREDIT_RE = re.compile(r"^\s*(?:convert(?:er)?|cv)\s*:", re.IGNORECASE | re.MULTILINE)
+_CONVERT_CREDIT_RE = re.compile(
+    r"^\s*(?:convert(?:er)?|cv)\s*:", re.IGNORECASE | re.MULTILINE
+)
 SITE_BOILERPLATE = "Chúng tôi rất vui khi các bạn đến với Website"
 
 
@@ -87,7 +89,9 @@ class TruyenYyCrawler(Crawler):
         self.novel_tags = list(dict.fromkeys(t for t in genres if t))
 
         status_tag = soup.select_one(".info .text-success")
-        self.status = self._parse_status(status_tag.get_text(strip=True) if status_tag else "")
+        self.status = self._parse_status(
+            status_tag.get_text(strip=True) if status_tag else ""
+        )
 
         cover = soup.select_one(".book img[src]")
         if cover:
@@ -120,13 +124,19 @@ class TruyenYyCrawler(Crawler):
         total = int(re.sub(r"\D", "", total_tag.get_text()) or 0) if total_tag else 0
         last_page = min(
             MAX_CHAPTER_PAGES,
-            max(1, math.ceil(total / CHAPTERS_PER_PAGE)) if total else MAX_CHAPTER_PAGES,
+            max(1, math.ceil(total / CHAPTERS_PER_PAGE))
+            if total
+            else MAX_CHAPTER_PAGES,
         )
 
         self.volumes.append({"id": 1, "title": "Volume 1"})
         seen = set()
         for page in range(1, last_page + 1):
-            page_soup = soup if page == 1 else self.get_soup(self.novel_url, params={"trang": page})
+            page_soup = (
+                soup
+                if page == 1
+                else self.get_soup(self.novel_url, params={"trang": page})
+            )
             new = 0
             for a in page_soup.select("ul.list-chapter li a[href]"):
                 href = self.absolute_url(a["href"])
@@ -166,7 +176,11 @@ class TruyenYyCrawler(Crawler):
         n = len(paragraphs)
         if n >= 2 and n % 2 == 0 and texts[: n // 2] == texts[n // 2 :]:
             paragraphs = paragraphs[: n // 2]
-        elif n >= 2 and n % 2 == 0 and all(texts[i] == texts[i + 1] for i in range(0, n, 2)):
+        elif (
+            n >= 2
+            and n % 2 == 0
+            and all(texts[i] == texts[i + 1] for i in range(0, n, 2))
+        ):
             paragraphs = paragraphs[::2]
         return "".join(str(p) for p in paragraphs if p.get_text(strip=True))
 

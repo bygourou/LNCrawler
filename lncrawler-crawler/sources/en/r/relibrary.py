@@ -44,7 +44,9 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         )
 
     def _search_cover(self, item: dict) -> Optional[str]:
-        page = BeautifulSoup(item.get("content", {}).get("rendered") or "", "html.parser")
+        page = BeautifulSoup(
+            item.get("content", {}).get("rendered") or "", "html.parser"
+        )
         tag = page.select_one("table img.rounded")
         if tag is None or "no-image" in str(tag.get("src")):
             return None
@@ -52,9 +54,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         params = {"search": query, "parent": 30, "per_page": 50}
-        data = self.get_json(
-            f"{self.home_url}wp-json/wp/v2/pages?{urlencode(params)}"
-        )
+        data = self.get_json(f"{self.home_url}wp-json/wp/v2/pages?{urlencode(params)}")
         return [
             SearchResult(
                 title=unescape(item["title"]["rendered"]),
@@ -95,7 +95,10 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             return
 
         info = cells[1]
-        names = [d.get_text(" ", strip=True) for d in info.find_all("div", recursive=False)[:2]]
+        names = [
+            d.get_text(" ", strip=True)
+            for d in info.find_all("div", recursive=False)[:2]
+        ]
         self.alternative_titles = list(
             dict.fromkeys(n for n in names if n and n != self.novel_title)
         )
@@ -105,12 +108,16 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         for tr in table.find_all("tr") if table else []:
             tds = tr.find_all("td")
             if len(tds) >= 2:
-                fields[tds[0].get_text(strip=True).lower()] = tds[1].get_text(" ", strip=True)
+                fields[tds[0].get_text(strip=True).lower()] = tds[1].get_text(
+                    " ", strip=True
+                )
 
         translator = fields.get("translator")
         if translator:
             self.translators = [translator]
-        self.status = parse_status((fields.get("status") or "").lower()) or NovelStatus.unknown
+        self.status = (
+            parse_status((fields.get("status") or "").lower()) or NovelStatus.unknown
+        )
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".entry-title")
@@ -145,7 +152,11 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         self, soup: BeautifulSoup
     ) -> Generator[Union[Chapter, Volume], None, None]:
         # The index groups chapters in spoiler blocks, one per volume ("Forums" too).
-        sections = [s for s in soup.select(".su-spoiler") if s.select_one(".rl-subpages a[href]")]
+        sections = [
+            s
+            for s in soup.select(".su-spoiler")
+            if s.select_one(".rl-subpages a[href]")
+        ]
         grouped = bool(sections)
         if not grouped:
             sections = [soup]
@@ -187,4 +198,6 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         return soup.select_one(".entry-content")
 
     def _migrate_v2(self, body, chapter):
-        return body_migrations.drop_matching(body, r"^Views:\s*[\d,.]+[KkMm]?$", max_length=40)
+        return body_migrations.drop_matching(
+            body, r"^Views:\s*[\d,.]+[KkMm]?$", max_length=40
+        )

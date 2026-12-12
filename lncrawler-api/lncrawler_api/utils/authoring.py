@@ -17,22 +17,25 @@ def resolve_author(request, author_name):
 
     if author_name is not None:
         if not isinstance(author_name, str):
-            raise ValidationError('Invalid author name')
+            raise ValidationError("Invalid author name")
         author_name = author_name.strip()
 
     if not author_name:
         if user:
             return user, user.username
-        raise ValidationError('Author name is required for anonymous messages')
+        raise ValidationError("Author name is required for anonymous messages")
 
     if len(author_name) > MAX_AUTHOR_NAME_LENGTH:
         raise ValidationError(
-            f'Author name must be at most {MAX_AUTHOR_NAME_LENGTH} characters'
+            f"Author name must be at most {MAX_AUTHOR_NAME_LENGTH} characters"
         )
 
-    if user is None and get_user_model().objects.filter(username__iexact=author_name).exists():
+    if (
+        user is None
+        and get_user_model().objects.filter(username__iexact=author_name).exists()
+    ):
         raise ValidationError(
-            'This name belongs to a registered user. Please log in or pick another name.'
+            "This name belongs to a registered user. Please log in or pick another name."
         )
 
     return user, author_name
@@ -41,8 +44,10 @@ def resolve_author(request, author_name):
 def validate_message(message):
     """Return the stripped message text, or raise ``ValidationError`` when it is blank or too long."""
     if not isinstance(message, str) or not message.strip():
-        raise ValidationError('Message is required')
+        raise ValidationError("Message is required")
     message = message.strip()
     if len(message) > MAX_MESSAGE_LENGTH:
-        raise ValidationError(f'Message must be at most {MAX_MESSAGE_LENGTH} characters')
+        raise ValidationError(
+            f"Message must be at most {MAX_MESSAGE_LENGTH} characters"
+        )
     return message

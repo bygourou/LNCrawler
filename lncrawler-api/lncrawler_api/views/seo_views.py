@@ -8,6 +8,7 @@ seen by the client is unchanged and canonical links stay consistent.
 These pages are read-only: they never increment view counters and never expose
 adult/R18 novels (matching the sitemap filters).
 """
+
 import json
 import os
 
@@ -125,8 +126,12 @@ def _load_page(request, novel_slug, source_slug=None, source_queryset=None):
     if source_slug is None:
         return novel, None
     if source_queryset is None:
-        source_queryset = NovelFromSource.objects.select_related("novel", "external_source")
-    source = get_object_or_404(source_queryset.filter(novel=novel), source_slug=source_slug)
+        source_queryset = NovelFromSource.objects.select_related(
+            "novel", "external_source"
+        )
+    source = get_object_or_404(
+        source_queryset.filter(novel=novel), source_slug=source_slug
+    )
     if novel.is_adult:
         raise Http404("Source not available")
     return novel, source
@@ -243,7 +248,12 @@ def seo_novel(request, novel_slug):
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{SITE_URL}/"},
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": f"{SITE_URL}/",
+            },
             {
                 "@type": "ListItem",
                 "position": 2,
@@ -280,9 +290,12 @@ def seo_novel(request, novel_slug):
 
 def seo_source(request, novel_slug, source_slug):
     loaded = _load_page(
-        request, novel_slug, source_slug,
-        source_queryset=NovelFromSource.objects.select_related("novel", "external_source")
-        .prefetch_related("authors", "tags", "alternative_titles"),
+        request,
+        novel_slug,
+        source_slug,
+        source_queryset=NovelFromSource.objects.select_related(
+            "novel", "external_source"
+        ).prefetch_related("authors", "tags", "alternative_titles"),
     )
     if isinstance(loaded, HttpResponse):
         return loaded
@@ -297,7 +310,9 @@ def seo_source(request, novel_slug, source_slug):
         else f"Read {source.title} from {source_name} on {SITE_NAME}."
     )
     image = _source_image(source)
-    chapterlist_url = f"{SITE_URL}/novels/{novel.slug}/{source.source_slug}/chapterlist/"
+    chapterlist_url = (
+        f"{SITE_URL}/novels/{novel.slug}/{source.source_slug}/chapterlist/"
+    )
 
     book = {
         "@context": "https://schema.org",
@@ -343,7 +358,12 @@ def seo_source(request, novel_slug, source_slug):
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{SITE_URL}/"},
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": f"{SITE_URL}/",
+            },
             {
                 "@type": "ListItem",
                 "position": 2,
@@ -365,7 +385,9 @@ def seo_source(request, novel_slug, source_slug):
         {
             "title": f"{source.title} ({source_name}) - Read on {SITE_NAME}",
             "description": description,
-            "keywords": ", ".join([source.title, source_name, *author_names, *tags][:15]),
+            "keywords": ", ".join(
+                [source.title, source_name, *author_names, *tags][:15]
+            ),
             "canonical": f"{SITE_URL}/novels/{novel.slug}/{source.source_slug}/",
             "og_image": image,
             "og_type": "book",
@@ -410,7 +432,12 @@ def seo_chapterlist(request, novel_slug, source_slug):
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{SITE_URL}/"},
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": f"{SITE_URL}/",
+            },
             {
                 "@type": "ListItem",
                 "position": 2,
@@ -462,7 +489,9 @@ def seo_chapter(request, novel_slug, source_slug, chapter_number):
     if not chapter.has_content:
         raise Http404("Chapter content not available")
 
-    parsed = get_chapter(source.absolute_source_path, body_path=body_path(chapter)) or {}
+    parsed = (
+        get_chapter(source.absolute_source_path, body_path=body_path(chapter)) or {}
+    )
     body = parsed.get("body") or ""
     if not body:
         raise Http404("Chapter content not available")
@@ -474,9 +503,8 @@ def seo_chapter(request, novel_slug, source_slug, chapter_number):
 
     label = _chapter_label(chapter, source)
     source_name = source.external_source.source_name
-    description = (
-        f"Read {label} of the light novel {source.title}. "
-        + _clean_text(body, 150)
+    description = f"Read {label} of the light novel {source.title}. " + _clean_text(
+        body, 150
     )
     image = _source_image(source)
     canonical = (
@@ -505,7 +533,12 @@ def seo_chapter(request, novel_slug, source_slug, chapter_number):
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{SITE_URL}/"},
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": f"{SITE_URL}/",
+            },
             {
                 "@type": "ListItem",
                 "position": 2,
@@ -543,5 +576,3 @@ def seo_chapter(request, novel_slug, source_slug, chapter_number):
         },
         lastmod=source.last_chapter_update or source.updated_at,
     )
-
-

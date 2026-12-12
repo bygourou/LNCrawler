@@ -54,8 +54,16 @@ URL = "http://site.test/story"
 # Builders: a v3 record for the story
 # ---------------------------------------------------------------------------------------
 
-def v3_record(chapters, title=TITLE, url=URL, source_key="site.test", crawl=None,
-              volumes=None, **novel):
+
+def v3_record(
+    chapters,
+    title=TITLE,
+    url=URL,
+    source_key="site.test",
+    crawl=None,
+    volumes=None,
+    **novel,
+):
     record = {
         "record_version": 3,
         "novel": {"title": title, "url": url, "source_key": source_key, **novel},
@@ -63,7 +71,9 @@ def v3_record(chapters, title=TITLE, url=URL, source_key="site.test", crawl=None
         "chapters": chapters,
         "crawl": crawl or {"completed": True},
     }
-    Record.model_validate(record)  # the schema is the contract: fail here, not in the import
+    Record.model_validate(
+        record
+    )  # the schema is the contract: fail here, not in the import
     return record
 
 
@@ -124,9 +134,23 @@ def chapter_update_fields(sql):
     after_set = sql.split(" SET ", 1)[1]
     # Django writes `SET "col" = CASE WHEN ...` for bulk_update, plain `SET "col" = x` otherwise.
     fields = []
-    for column in ("chapter_id", "key", "url", "title", "has_content", "word_count",
-                   "body_ref", "number", "number_source", "number_in_volume", "kind",
-                   "published_at", "locked", "volume", "images"):
+    for column in (
+        "chapter_id",
+        "key",
+        "url",
+        "title",
+        "has_content",
+        "word_count",
+        "body_ref",
+        "number",
+        "number_source",
+        "number_in_volume",
+        "kind",
+        "published_at",
+        "locked",
+        "volume",
+        "images",
+    ):
         if f'"{column}" =' in after_set:
             fields.append(column)
     return sorted(fields)
@@ -176,7 +200,9 @@ class ImportFolderTestCase(TestCase):
 
 
 class RunImportTests(ImportFolderTestCase):
-    def make_source(self, novel_folder="wrong-name", source_folder="site", chapter_files="json"):
+    def make_source(
+        self, novel_folder="wrong-name", source_folder="site", chapter_files="json"
+    ):
         """A source folder in the import folder with junk; ``chapter_files`` is "json", "archive" or None."""
         folder = os.path.join(self.imports, novel_folder, source_folder)
         write_meta(folder, v3_record([entry(n) for n in (1, 2)]))
@@ -204,7 +230,9 @@ class RunImportTests(ImportFolderTestCase):
             real(meta_path, **kwargs)
             raise RuntimeError("disk full")
 
-        with patch.object(NovelFromSource, "from_meta_json", side_effect=import_then_fail):
+        with patch.object(
+            NovelFromSource, "from_meta_json", side_effect=import_then_fail
+        ):
             return self.run_import("--action", action)
 
     def run_with_foreign_target(self, action):
@@ -216,7 +244,10 @@ class RunImportTests(ImportFolderTestCase):
             _write(foreign, b"mine")
             raise FolderBusy()
 
-        with patch("lncrawler_api.management.commands.run_import.locked_move", side_effect=appear_then_busy):
+        with patch(
+            "lncrawler_api.management.commands.run_import.locked_move",
+            side_effect=appear_then_busy,
+        ):
             out = self.run_import("--action", action)
 
         with open(foreign, "rb") as handle:
@@ -224,7 +255,12 @@ class RunImportTests(ImportFolderTestCase):
         self.assertIn("1 failed", out)
         self.assertFalse(NovelFromSource.objects.exists())
         self.assertEqual(
-            [name for name in os.listdir(self.library) if name.startswith(".importing-")], []
+            [
+                name
+                for name in os.listdir(self.library)
+                if name.startswith(".importing-")
+            ],
+            [],
         )
         return folder
 
@@ -279,7 +315,9 @@ class RunImportTests(ImportFolderTestCase):
 
         self.assertIn("no chapters on disk", out)
         self.assertTrue(os.path.isdir(os.path.join(folder, "audio")))
-        self.assertFalse(os.path.exists(os.path.join(self.library, novel_folder_name(TITLE))))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.library, novel_folder_name(TITLE)))
+        )
         self.assertFalse(NovelFromSource.objects.exists())
 
     def test_skips_zero_byte_archive(self):
@@ -311,7 +349,10 @@ class RunImportTests(ImportFolderTestCase):
             write_body(folder, name, f"body-{number}")
             chapters.append(
                 v3_chapter(
-                    number, key=key, body_file=name, word_count=400,
+                    number,
+                    key=key,
+                    body_file=name,
+                    word_count=400,
                     url=f"https://site.test/ch{number}",
                 )
             )
@@ -341,7 +382,9 @@ class RunImportTests(ImportFolderTestCase):
 
         self.assertIn("already imported", out)
         self.assertTrue(os.path.isfile(os.path.join(folder, "meta.json")))
-        self.assertFalse(os.path.exists(os.path.join(self.library, novel_folder_name(TITLE))))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.library, novel_folder_name(TITLE)))
+        )
         self.assertEqual(NovelFromSource.objects.count(), 1)
 
     def test_skips_existing_library_folder_and_leaves_it_alone(self):
@@ -363,12 +406,18 @@ class RunImportTests(ImportFolderTestCase):
         self.make_source()
         self.run_import()
 
-        self.assertTrue(os.path.isfile(os.path.join(self.library, "old-folder", "site", "meta.json")))
+        self.assertTrue(
+            os.path.isfile(
+                os.path.join(self.library, "old-folder", "site", "meta.json")
+            )
+        )
         self.assertFalse(os.path.exists(self.library_folder()))
         self.assertEqual(NovelFromSource.objects.get().novel, novel)
 
     def test_skips_when_novel_already_has_a_source_from_that_site(self):
-        novel = Novel.objects.create(slug="story-title", novel_path=novel_folder_name(TITLE))
+        novel = Novel.objects.create(
+            slug="story-title", novel_path=novel_folder_name(TITLE)
+        )
         NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(source_name="site"),
@@ -419,7 +468,10 @@ class RunImportTests(ImportFolderTestCase):
         out = self.run_import("--dry-run")
 
         self.assertIn(f"would import {TITLE} -> {self.library_folder()}", out)
-        self.assertIn("would delete: .lncrawl.lock, audio, cover.min.webp, cover.url, overview.jpg", out)
+        self.assertIn(
+            "would delete: .lncrawl.lock, audio, cover.min.webp, cover.url, overview.jpg",
+            out,
+        )
         self.assertTrue(os.path.isdir(os.path.join(folder, "audio")))
         self.assertTrue(os.path.isfile(os.path.join(folder, "meta.json")))
         self.assertEqual(os.listdir(self.library), [])
@@ -429,12 +481,17 @@ class RunImportTests(ImportFolderTestCase):
         self.make_source()
         out = self.run_import("--dry-run", "--action", "copy")
 
-        self.assertIn("library copy omits: .lncrawl.lock, audio, cover.min.webp, cover.url, overview.jpg", out)
+        self.assertIn(
+            "library copy omits: .lncrawl.lock, audio, cover.min.webp, cover.url, overview.jpg",
+            out,
+        )
         self.assertEqual(os.listdir(self.library), [])
 
     def test_import_does_not_run_the_prune(self):
         """The import no longer prunes; an empty source a prune would delete survives."""
-        with patch.object(PruneCommand, "handle", side_effect=AssertionError("pruned after import")):
+        with patch.object(
+            PruneCommand, "handle", side_effect=AssertionError("pruned after import")
+        ):
             self.make_source()
             self.run_import()
 
@@ -443,7 +500,9 @@ class RunImportTests(ImportFolderTestCase):
     def test_a_failed_import_leaves_nothing_behind(self):
         """The import is one transaction, so a failure rolls back the metadata too."""
         folder = os.path.join(self.imports, "wrong-name", "site")
-        write_meta(folder, v3_record([entry(1, body_file="json/00001.json", word_count=401)]))
+        write_meta(
+            folder, v3_record([entry(1, body_file="json/00001.json", word_count=401)])
+        )
         write_chapter(folder, 1)
 
         with patch(
@@ -464,13 +523,18 @@ class RunImportTests(ImportFolderTestCase):
         does not, so a kill between the metadata write and the chapters must leave nothing.
         """
         folder = os.path.join(self.imports, "wrong-name", "site")
-        write_meta(folder, v3_record([entry(1, body_file="json/00001.json", word_count=401)]))
+        write_meta(
+            folder, v3_record([entry(1, body_file="json/00001.json", word_count=401)])
+        )
         write_chapter(folder, 1)
 
-        with patch(
-            "lncrawler_api.services.importer._write_chapters",
-            side_effect=RuntimeError("boom"),
-        ), self.assertRaises(RuntimeError):
+        with (
+            patch(
+                "lncrawler_api.services.importer._write_chapters",
+                side_effect=RuntimeError("boom"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
             NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
         self.assertFalse(NovelFromSource.objects.exists())
@@ -513,16 +577,23 @@ class ImportHasContentStreamTests(ImportFolderTestCase):
         # The last member: the earlier bodies read fine and must still be discarded.
         offset = data.rindex(b"word")
         with open(archive, "wb") as handle:
-            handle.write(data[:offset] + b"X" + data[offset + 1:])
+            handle.write(data[:offset] + b"X" + data[offset + 1 :])
 
     def test_a_placeholder_meta_reads_archived_bodies_in_one_stream(self):
         folder = self.make_source()
         self.archive(folder)
 
-        with patch.object(
-            chapter_utils, "iter_source_chapters", wraps=chapter_utils.iter_source_chapters
-        ) as stream, patch.object(
-            chapter_utils, "get_chapter", side_effect=AssertionError("one read per chapter")
+        with (
+            patch.object(
+                chapter_utils,
+                "iter_source_chapters",
+                wraps=chapter_utils.iter_source_chapters,
+            ) as stream,
+            patch.object(
+                chapter_utils,
+                "get_chapter",
+                side_effect=AssertionError("one read per chapter"),
+            ),
         ):
             self.run_import()
 
@@ -551,10 +622,14 @@ class ImportHasContentStreamTests(ImportFolderTestCase):
 
         # The import folder is moved before it is read, and the move drops the lock file, so a
         # lock held here would not be contended: the busy source is stated directly.
-        with patch.object(
-            chapter_utils, "iter_source_chapters",
-            side_effect=chapter_utils.SourceLockTimeout("no lock"),
-        ), self.assertLogs("lncrawler_api", "WARNING") as caught:
+        with (
+            patch.object(
+                chapter_utils,
+                "iter_source_chapters",
+                side_effect=chapter_utils.SourceLockTimeout("no lock"),
+            ),
+            self.assertLogs("lncrawler_api", "WARNING") as caught,
+        ):
             out = self.run_import()
 
         self.assertIn("source busy", "\n".join(caught.output))
@@ -573,9 +648,11 @@ class ImportHasContentStreamTests(ImportFolderTestCase):
         source = NovelFromSource.from_meta_json(path)
         self.assertEqual(source.chapters.filter(has_content=True).count(), 2)
 
-        with chapter_utils.source_lock(folder), patch.object(
-            chapter_utils, "SOURCE_LOCK_TIMEOUT", 0.1
-        ), self.assertLogs("lncrawler_api", "WARNING") as caught:
+        with (
+            chapter_utils.source_lock(folder),
+            patch.object(chapter_utils, "SOURCE_LOCK_TIMEOUT", 0.1),
+            self.assertLogs("lncrawler_api", "WARNING") as caught,
+        ):
             again = NovelFromSource.from_meta_json(path)
 
         self.assertIn("source busy", "\n".join(caught.output))
@@ -586,14 +663,19 @@ class ImportHasContentStreamTests(ImportFolderTestCase):
     def test_a_v3_record_that_counted_a_body_reads_nothing(self):
         folder = self.source_dir(site="site.test")
         chapters = [
-            v3_chapter(n, body_file=write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}"),
-                       word_count=401)
+            v3_chapter(
+                n,
+                body_file=write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}"),
+                word_count=401,
+            )
             for n in (1, 2)
         ]
         write_meta(folder, v3_record(chapters))
 
         with patch.object(
-            chapter_utils, "iter_source_chapters", side_effect=AssertionError("read a body")
+            chapter_utils,
+            "iter_source_chapters",
+            side_effect=AssertionError("read a body"),
         ):
             source = NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
@@ -642,13 +724,27 @@ class ImportFormatTests(ImportFolderTestCase):
         self.assertEqual(source.translation_status, "Completed")
         self.assertEqual(source.edition, "Web Novel")
         self.assertEqual(source.model_version, 3)
-        self.assertEqual(sorted(source.authors.values_list("name", flat=True)), ["A. Author"])
-        self.assertEqual(sorted(source.editors.values_list("name", flat=True)), ["E. Ditor"])
-        self.assertEqual(sorted(source.translators.values_list("name", flat=True)), ["Team"])
-        self.assertEqual(sorted(source.tags.values_list("name", flat=True)), ["Dragons", "Fantasy"])
-        self.assertEqual(sorted(source.alternative_titles.values_list("name", flat=True)), ["Alt"])
         self.assertEqual(
-            sorted(source.chapters.values_list("chapter_id", "url", "body_ref", "word_count")),
+            sorted(source.authors.values_list("name", flat=True)), ["A. Author"]
+        )
+        self.assertEqual(
+            sorted(source.editors.values_list("name", flat=True)), ["E. Ditor"]
+        )
+        self.assertEqual(
+            sorted(source.translators.values_list("name", flat=True)), ["Team"]
+        )
+        self.assertEqual(
+            sorted(source.tags.values_list("name", flat=True)), ["Dragons", "Fantasy"]
+        )
+        self.assertEqual(
+            sorted(source.alternative_titles.values_list("name", flat=True)), ["Alt"]
+        )
+        self.assertEqual(
+            sorted(
+                source.chapters.values_list(
+                    "chapter_id", "url", "body_ref", "word_count"
+                )
+            ),
             [
                 (1, f"{URL}/1", "json/00001.json", 120),
                 (2, f"{URL}/2", "json/00002.json", None),
@@ -659,11 +755,21 @@ class ImportFormatTests(ImportFolderTestCase):
 
     def test_a_v3_record_imports_its_metadata_and_chapters(self):
         folder = self.source_dir(site="site.test")
-        names = {n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}") for n in (1, 2)}
+        names = {
+            n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}") for n in (1, 2)
+        }
         chapters = [
-            v3_chapter(1, number="1", number_source="site", body_file=names[1], word_count=401),
-            v3_chapter(2, number="2.5", number_source="parsed", body_file=names[2],
-                       word_count=401, kind="side"),
+            v3_chapter(
+                1, number="1", number_source="site", body_file=names[1], word_count=401
+            ),
+            v3_chapter(
+                2,
+                number="2.5",
+                number_source="parsed",
+                body_file=names[2],
+                word_count=401,
+                kind="side",
+            ),
         ]
         write_meta(
             folder,
@@ -697,12 +803,20 @@ class ImportFormatTests(ImportFolderTestCase):
         self.assertEqual(str(source.source_rating), "4.50")
         self.assertEqual(source.source_views, 123)
         self.assertEqual(source.edition, "Web Novel")
-        self.assertEqual(sorted(source.editors.values_list("name", flat=True)), ["E. Ditor"])
-        self.assertEqual(sorted(source.translators.values_list("name", flat=True)), ["Team"])
+        self.assertEqual(
+            sorted(source.editors.values_list("name", flat=True)), ["E. Ditor"]
+        )
+        self.assertEqual(
+            sorted(source.translators.values_list("name", flat=True)), ["Team"]
+        )
         # Genres are tags too: every record name is a tag, and the genre-box subset
         # is linked as genres (genres ⊆ tags).
-        self.assertEqual(sorted(source.tags.values_list("name", flat=True)), ["Dragons", "Fantasy"])
-        self.assertEqual(sorted(source.genres.values_list("name", flat=True)), ["Fantasy"])
+        self.assertEqual(
+            sorted(source.tags.values_list("name", flat=True)), ["Dragons", "Fantasy"]
+        )
+        self.assertEqual(
+            sorted(source.genres.values_list("name", flat=True)), ["Fantasy"]
+        )
         rows = {
             chapter.chapter_id: chapter
             for chapter in source.chapters.select_related().all()
@@ -714,9 +828,7 @@ class ImportFormatTests(ImportFolderTestCase):
         self.assertTrue(rows[1].has_content)
 
     def test_an_on_hiatus_status_stays_on_hiatus(self):
-        source = self.import_meta(
-            v3_record([entry(1)], translation_status="On Hiatus")
-        )
+        source = self.import_meta(v3_record([entry(1)], translation_status="On Hiatus"))
 
         self.assertEqual(source.status, "On Hiatus")
         self.assertEqual(source.translation_status, "On Hiatus")
@@ -731,7 +843,10 @@ class ImportFormatTests(ImportFolderTestCase):
         volume = source.volumes.get()
         self.assertEqual(volume.volume_id, 7)
         self.assertEqual(volume.title, "Book Seven")
-        self.assertEqual((volume.start_chapter, volume.final_chapter, volume.chapter_count), (1, 2, 2))
+        self.assertEqual(
+            (volume.start_chapter, volume.final_chapter, volume.chapter_count),
+            (1, 2, 2),
+        )
 
 
 class ImportDeltaTests(ImportFolderTestCase):
@@ -750,8 +865,13 @@ class ImportDeltaTests(ImportFolderTestCase):
 
     def test_a_v3_import_that_changes_nothing_writes_no_chapter(self):
         folder = self.source_dir(site="site.test")
-        names = {n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}") for n in (1, 2, 3)}
-        chapters = [v3_chapter(n, body_file=names[n], word_count=401) for n in (1, 2, 3)]
+        names = {
+            n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}")
+            for n in (1, 2, 3)
+        }
+        chapters = [
+            v3_chapter(n, body_file=names[n], word_count=401) for n in (1, 2, 3)
+        ]
         write_meta(folder, v3_record(chapters))
         NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
@@ -772,12 +892,30 @@ class ImportDeltaTests(ImportFolderTestCase):
         # position it now holds and in the body file its new id names.
         inserted = [
             entry(1, body_file="json/00001.json", word_count=401),
-            entry(2, key="/new", url=f"{URL}/new", title="Chapter New",
-                  body_file="json/00002.json", word_count=401),
-            entry(3, key="/ch2", url=f"{URL}/2", title="Chapter 2",
-                  body_file="json/00003.json", word_count=401),
-            entry(4, key="/ch3", url=f"{URL}/3", title="Chapter 3",
-                  body_file="json/00004.json", word_count=401),
+            entry(
+                2,
+                key="/new",
+                url=f"{URL}/new",
+                title="Chapter New",
+                body_file="json/00002.json",
+                word_count=401,
+            ),
+            entry(
+                3,
+                key="/ch2",
+                url=f"{URL}/2",
+                title="Chapter 2",
+                body_file="json/00003.json",
+                word_count=401,
+            ),
+            entry(
+                4,
+                key="/ch3",
+                url=f"{URL}/3",
+                title="Chapter 3",
+                body_file="json/00004.json",
+                word_count=401,
+            ),
         ]
         with CaptureQueriesContext(connection) as queries:
             source = self.import_meta(v3_record(inserted))
@@ -797,8 +935,13 @@ class ImportDeltaTests(ImportFolderTestCase):
 
     def test_a_v3_insert_only_rewrites_the_renumbered_tail(self):
         folder = self.source_dir(site="site.test")
-        names = {n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}") for n in (1, 2, 3)}
-        chapters = [v3_chapter(n, body_file=names[n], word_count=401) for n in (1, 2, 3)]
+        names = {
+            n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}")
+            for n in (1, 2, 3)
+        }
+        chapters = [
+            v3_chapter(n, body_file=names[n], word_count=401) for n in (1, 2, 3)
+        ]
         write_meta(folder, v3_record(chapters))
         NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
@@ -806,12 +949,30 @@ class ImportDeltaTests(ImportFolderTestCase):
         new_name = write_body(folder, key_body_name("/new"), "body-new")
         inserted = [
             v3_chapter(1, body_file=names[1], word_count=401),
-            v3_chapter(2, key="/new", url=f"{URL}/new", title="Chapter New",
-                       body_file=new_name, word_count=401),
-            v3_chapter(3, key="/ch2", url=f"{URL}/2", title="Chapter 2",
-                       body_file=names[2], word_count=401),
-            v3_chapter(4, key="/ch3", url=f"{URL}/3", title="Chapter 3",
-                       body_file=names[3], word_count=401),
+            v3_chapter(
+                2,
+                key="/new",
+                url=f"{URL}/new",
+                title="Chapter New",
+                body_file=new_name,
+                word_count=401,
+            ),
+            v3_chapter(
+                3,
+                key="/ch2",
+                url=f"{URL}/2",
+                title="Chapter 2",
+                body_file=names[2],
+                word_count=401,
+            ),
+            v3_chapter(
+                4,
+                key="/ch3",
+                url=f"{URL}/3",
+                title="Chapter 3",
+                body_file=names[3],
+                word_count=401,
+            ),
         ]
         write_meta(folder, v3_record(inserted))
         with CaptureQueriesContext(connection) as queries:
@@ -827,11 +988,13 @@ class ImportDeltaTests(ImportFolderTestCase):
             [(1, "/ch1"), (2, "/new"), (3, "/ch2"), (4, "/ch3")],
         )
 
-
     def test_a_renumbering_keeps_the_word_count(self):
         """The count describes the body, which no longer moves with the position."""
         folder = self.source_dir(site="site.test")
-        names = {n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}") for n in (1, 2, 3)}
+        names = {
+            n: write_body(folder, key_body_name(f"/ch{n}"), f"body-{n}")
+            for n in (1, 2, 3)
+        }
         counted = [v3_chapter(n, body_file=names[n], word_count=401) for n in (1, 2, 3)]
         write_meta(folder, v3_record(counted))
         NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
@@ -840,13 +1003,38 @@ class ImportDeltaTests(ImportFolderTestCase):
         new_name = write_body(folder, key_body_name("/new"), "body-new")
         write_meta(
             folder,
-            v3_record([
-                v3_chapter(1, key="/new", url=f"{URL}/new", title="Chapter New",
-                           body_file=new_name),
-                v3_chapter(2, key="/ch1", url=f"{URL}/1", title="Chapter 1", body_file=names[1]),
-                v3_chapter(3, key="/ch2", url=f"{URL}/2", title="Chapter 2", body_file=names[2]),
-                v3_chapter(4, key="/ch3", url=f"{URL}/3", title="Chapter 3", body_file=names[3]),
-            ]),
+            v3_record(
+                [
+                    v3_chapter(
+                        1,
+                        key="/new",
+                        url=f"{URL}/new",
+                        title="Chapter New",
+                        body_file=new_name,
+                    ),
+                    v3_chapter(
+                        2,
+                        key="/ch1",
+                        url=f"{URL}/1",
+                        title="Chapter 1",
+                        body_file=names[1],
+                    ),
+                    v3_chapter(
+                        3,
+                        key="/ch2",
+                        url=f"{URL}/2",
+                        title="Chapter 2",
+                        body_file=names[2],
+                    ),
+                    v3_chapter(
+                        4,
+                        key="/ch3",
+                        url=f"{URL}/3",
+                        title="Chapter 3",
+                        body_file=names[3],
+                    ),
+                ]
+            ),
         )
         source = NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
@@ -861,25 +1049,50 @@ class ImportRenumberBodyTests(ImportFolderTestCase):
 
     def test_a_renumbered_position_named_row_keeps_reading_its_own_body(self):
         folder = self.source_dir(site="site.test")
-        names = {n: write_body(folder, f"json/{n:05}.json", f"body-{n}") for n in (1, 2, 3)}
-        write_meta(folder, v3_record([
-            entry(n, body_file=f"json/{n:05}.json") for n in (1, 2, 3)
-        ]))
+        names = {
+            n: write_body(folder, f"json/{n:05}.json", f"body-{n}") for n in (1, 2, 3)
+        }
+        write_meta(
+            folder,
+            v3_record([entry(n, body_file=f"json/{n:05}.json") for n in (1, 2, 3)]),
+        )
         NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
         # The site prepends a chapter: every old chapter's file is renamed by its new position.
         write_meta(
             folder,
-            v3_record([
-                entry(1, key="/new", url=f"{URL}/new", title="Chapter New",
-                      body_file="json/00001.json"),
-                entry(2, key="/ch1", url=f"{URL}/1", title="Chapter 1",
-                      body_file="json/00002.json"),
-                entry(3, key="/ch2", url=f"{URL}/2", title="Chapter 2",
-                      body_file="json/00003.json"),
-                entry(4, key="/ch3", url=f"{URL}/3", title="Chapter 3",
-                      body_file="json/00004.json"),
-            ]),
+            v3_record(
+                [
+                    entry(
+                        1,
+                        key="/new",
+                        url=f"{URL}/new",
+                        title="Chapter New",
+                        body_file="json/00001.json",
+                    ),
+                    entry(
+                        2,
+                        key="/ch1",
+                        url=f"{URL}/1",
+                        title="Chapter 1",
+                        body_file="json/00002.json",
+                    ),
+                    entry(
+                        3,
+                        key="/ch2",
+                        url=f"{URL}/2",
+                        title="Chapter 2",
+                        body_file="json/00003.json",
+                    ),
+                    entry(
+                        4,
+                        key="/ch3",
+                        url=f"{URL}/3",
+                        title="Chapter 3",
+                        body_file="json/00004.json",
+                    ),
+                ]
+            ),
         )
         moved = {2: names[1], 3: names[2], 4: names[3]}
         for position, old_name in sorted(moved.items(), reverse=True):
@@ -901,9 +1114,19 @@ class ImportRenumberBodyTests(ImportFolderTestCase):
         """The stored row points at a position file; the crawl renamed the body by key."""
         folder = self.source_dir(site="site.test")
         write_body(folder, "json/00001.json", "body-v2")
-        write_meta(folder, v3_record([
-            entry(1, key="/ch1", url="http://site.test/ch1", body_file="json/00001.json")
-        ]))
+        write_meta(
+            folder,
+            v3_record(
+                [
+                    entry(
+                        1,
+                        key="/ch1",
+                        url="http://site.test/ch1",
+                        body_file="json/00001.json",
+                    )
+                ]
+            ),
+        )
         source = NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
         self.assertEqual(source.chapters.get().body_ref, "json/00001.json")
 
@@ -911,8 +1134,15 @@ class ImportRenumberBodyTests(ImportFolderTestCase):
         write_meta(
             folder,
             v3_record(
-                [v3_chapter(1, key="/ch1", url="http://site.test/ch1", body_file=name,
-                            word_count=401)],
+                [
+                    v3_chapter(
+                        1,
+                        key="/ch1",
+                        url="http://site.test/ch1",
+                        body_file=name,
+                        word_count=401,
+                    )
+                ],
                 url=URL,
             ),
         )
@@ -932,11 +1162,15 @@ class ImportRenumberBodyTests(ImportFolderTestCase):
 
         for bad in ("../../etc/passwd", "/etc/passwd", "-o.json"):
             with self.subTest(body_file=bad):
-                write_meta(folder, v3_record([v3_chapter(1, body_file=bad, word_count=401)]))
+                write_meta(
+                    folder, v3_record([v3_chapter(1, body_file=bad, word_count=401)])
+                )
                 with self.assertLogs("lncrawler_api", "ERROR"):
                     NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
                 # Refused: the row keeps the body it already pointed at.
-                self.assertEqual(NovelFromSource.objects.get().chapters.get().body_ref, name)
+                self.assertEqual(
+                    NovelFromSource.objects.get().chapters.get().body_ref, name
+                )
 
                 # A refused name is not read either, so it cannot say the body is empty: the
                 # stored has_content (and word_count) stand when the record states no count.
@@ -957,9 +1191,7 @@ class ImportAnomalyTests(ImportFolderTestCase):
         self.external = None
 
     def import_with_counted_bodies(self, count, word_count=1000, rate_limited=False):
-        chapters = [
-            v3_chapter(n, word_count=word_count) for n in range(1, count + 1)
-        ]
+        chapters = [v3_chapter(n, word_count=word_count) for n in range(1, count + 1)]
         meta = v3_record(
             chapters, crawl={"completed": True, "rate_limited": rate_limited}
         )
@@ -1023,7 +1255,11 @@ class ImportAnomalyTests(ImportFolderTestCase):
         )
         NovelFromSource.from_meta_json(path)
         self.assertEqual(
-            list(NovelFromSource.objects.get().chapters.values_list("word_count", flat=True)),
+            list(
+                NovelFromSource.objects.get().chapters.values_list(
+                    "word_count", flat=True
+                )
+            ),
             [400] * 5,
         )
 
@@ -1067,7 +1303,9 @@ class ImportAnomalyTests(ImportFolderTestCase):
                 word_count=1000,
                 has_content=True,
             )
-            Comment.objects.create(chapter=row, author_name="reader", message="I read this")
+            Comment.objects.create(
+                chapter=row, author_name="reader", message="I read this"
+            )
 
     def test_a_first_import_is_never_guarded(self):
         source = self.import_meta(v3_record([], crawl={"completed": True}))
@@ -1102,7 +1340,8 @@ class ImportAnomalyTests(ImportFolderTestCase):
         # And the rule still fires: 9 is under half of the 20 a fresh source's crawl described.
         other = self.import_meta(
             v3_record([v3_chapter(n, word_count=1000) for n in range(1, 21)]),
-            novel="other-story", site="other.test",
+            novel="other-story",
+            site="other.test",
         )
         self.keep_orphans(other, 21, 10)
         other_path = write_meta(
@@ -1119,7 +1358,9 @@ class ImportFencingTests(ImportFolderTestCase):
 
     def make_job(self, attempt=1):
         return Job.objects.create(
-            status=Job.STATUS_DOWNLOADING, job_type=Job.JOB_TYPE_DOWNLOAD, attempt=attempt
+            status=Job.STATUS_DOWNLOADING,
+            job_type=Job.JOB_TYPE_DOWNLOAD,
+            attempt=attempt,
         )
 
     def test_a_job_that_lost_its_attempt_imports_nothing(self):
@@ -1209,7 +1450,9 @@ class ImportFingerprintTests(ImportFolderTestCase):
         # The crawl came back with a short body: no fingerprint, no norm_length.
         folder = self.source_dir(site="site.test")
         name = write_body(folder, key_body_name("/ch1"), "tiny")
-        write_meta(folder, v3_record([v3_chapter(1, key="/ch1", body_file=name, word_count=3)]))
+        write_meta(
+            folder, v3_record([v3_chapter(1, key="/ch1", body_file=name, word_count=3)])
+        )
 
         NovelFromSource.from_meta_json(path)
 
@@ -1226,11 +1469,19 @@ class ImportFingerprintTests(ImportFolderTestCase):
         fp = fingerprint("alpha " + "word " * 401)
         write_meta(
             folder,
-            v3_record([
-                v3_chapter(1, key="/ch0", body_file=name1, word_count=402),
-                v3_chapter(2, key="/ch1", body_file=name2, word_count=402,
-                           fingerprint=fp[0], norm_length=fp[1]),
-            ]),
+            v3_record(
+                [
+                    v3_chapter(1, key="/ch0", body_file=name1, word_count=402),
+                    v3_chapter(
+                        2,
+                        key="/ch1",
+                        body_file=name2,
+                        word_count=402,
+                        fingerprint=fp[0],
+                        norm_length=fp[1],
+                    ),
+                ]
+            ),
         )
         with CaptureQueriesContext(connection) as queries:
             source = NovelFromSource.from_meta_json(path)
@@ -1248,7 +1499,9 @@ class ImportSourceLookupTests(ImportFolderTestCase):
         folder = self.source_dir(site="www.site.test")
         write_meta(
             folder,
-            v3_record([v3_chapter(1)], url="https://site.test/story", source_key="site.test"),
+            v3_record(
+                [v3_chapter(1)], url="https://site.test/story", source_key="site.test"
+            ),
         )
 
         source = NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
@@ -1257,7 +1510,9 @@ class ImportSourceLookupTests(ImportFolderTestCase):
         self.assertEqual(source.external_source.source_name, "site.test")
 
     def test_a_new_v3_row_takes_the_site_that_already_carries_its_key(self):
-        existing = ExternalSource.objects.create(source_name="Site Test", key="site.test")
+        existing = ExternalSource.objects.create(
+            source_name="Site Test", key="site.test"
+        )
         folder = self.source_dir(site="site.test")
         write_meta(folder, v3_record([v3_chapter(1)], source_key="site.test"))
 
@@ -1294,28 +1549,45 @@ class ImportMatchFallbackTests(ImportFolderTestCase):
     def v3_rows(self, position, title, url=None, body_file=None, key=None, **fields):
         folder = self.source_dir(site="site.test")
         chapter = v3_chapter(
-            position, key=key or f"/h{position}", title=title,
-            url=url or f"{URL}/{position}", body_file=body_file, **fields,
+            position,
+            key=key or f"/h{position}",
+            title=title,
+            url=url or f"{URL}/{position}",
+            body_file=body_file,
+            **fields,
         )
         path = write_meta(folder, v3_record([chapter]))
         return path
 
     def test_a_legacy_row_is_matched_by_fingerprint(self):
         """The crawler's key override changed, so only the body identifies the chapter."""
-        source = self.import_meta(v3_record([v3_chapter(1, key="/old-key", word_count=500)]))
+        source = self.import_meta(
+            v3_record([v3_chapter(1, key="/old-key", word_count=500)])
+        )
         row = source.chapters.get()
         fp = fingerprint("word " * 500)
         ChapterFingerprint.objects.create(
             chapter=row, fingerprint=to_signed(fp[0]), norm_length=fp[1]
         )
 
-        path = self.v3_rows(1, "Chapter 1", key="/new-key", number="1", number_source="site")
+        path = self.v3_rows(
+            1, "Chapter 1", key="/new-key", number="1", number_source="site"
+        )
         # The record carries the same hash: it is the same body under a new key and title.
         folder = self.source_dir(site="site.test")
-        meta = v3_record([
-            v3_chapter(1, key="/new-key", title="Renamed", number="1", number_source="site",
-                       fingerprint=fp[0], norm_length=fp[1]),
-        ])
+        meta = v3_record(
+            [
+                v3_chapter(
+                    1,
+                    key="/new-key",
+                    title="Renamed",
+                    number="1",
+                    number_source="site",
+                    fingerprint=fp[0],
+                    norm_length=fp[1],
+                ),
+            ]
+        )
         write_meta(folder, meta)
         again = NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
@@ -1326,15 +1598,35 @@ class ImportMatchFallbackTests(ImportFolderTestCase):
 
     def test_a_legacy_row_is_matched_by_number_and_title(self):
         source = self.import_meta(
-            v3_record([v3_chapter(1, key="/old", number="1", number_source="site",
-                                  title="Chapter One", word_count=500)])
+            v3_record(
+                [
+                    v3_chapter(
+                        1,
+                        key="/old",
+                        number="1",
+                        number_source="site",
+                        title="Chapter One",
+                        word_count=500,
+                    )
+                ]
+            )
         )
 
         folder = self.source_dir(site="site.test")
         write_meta(
             folder,
-            v3_record([v3_chapter(1, key="/new", number="1", number_source="site",
-                                  title="  chapter   ONE ", word_count=500)]),
+            v3_record(
+                [
+                    v3_chapter(
+                        1,
+                        key="/new",
+                        number="1",
+                        number_source="site",
+                        title="  chapter   ONE ",
+                        word_count=500,
+                    )
+                ]
+            ),
         )
         again = NovelFromSource.from_meta_json(os.path.join(folder, "meta.json"))
 
@@ -1382,7 +1674,8 @@ class ImportKeylessRowTests(ImportFolderTestCase):
         Chapter.objects.filter(novel_from_source=source).update(key=None)
         Comment.objects.create(
             chapter=source.chapters.get(chapter_id=2),
-            author_name="reader", message="keep me",
+            author_name="reader",
+            message="keep me",
         )
 
         # The next crawl lists only chapter 1: it matches by its computed key, and
@@ -1402,14 +1695,13 @@ class ImportKeylessRowTests(ImportFolderTestCase):
         as the verify-live tests patch it) by the row's ``ExternalSource`` key; the incoming
         chapter carries the hooked key, so the row matches by key and keeps it.
         """
+
         class HookedCrawler:
             def chapter_key(self, url):
-                return 'id:' + url.rsplit('/', 1)[-1]
+                return "id:" + url.rsplit("/", 1)[-1]
 
         folder = self.source_dir(site="site.test")
-        path = write_meta(
-            folder, v3_record([entry(1, key="/story/1", word_count=401)])
-        )
+        path = write_meta(folder, v3_record([entry(1, key="/story/1", word_count=401)]))
         source = NovelFromSource.from_meta_json(path)
         Chapter.objects.filter(novel_from_source=source).update(key=None)
 
@@ -1419,7 +1711,7 @@ class ImportKeylessRowTests(ImportFolderTestCase):
         )
         with patch.object(
             verify_sources,
-            'build_crawler_class',
+            "build_crawler_class",
             lambda source, name=None: HookedCrawler,
         ):
             again = NovelFromSource.from_meta_json(path)
@@ -1436,7 +1728,9 @@ class PruneSourceIdsTests(TestCase):
         override = override_settings(LNCRAWL_OUTPUT_PATH=self.library)
         override.enable()
         self.addCleanup(override.disable)
-        registry = patch.object(PruneCommand, "_load_handled_sources", return_value=set())
+        registry = patch.object(
+            PruneCommand, "_load_handled_sources", return_value=set()
+        )
         registry.start()
         self.addCleanup(registry.stop)
 
@@ -1454,27 +1748,41 @@ class PruneSourceIdsTests(TestCase):
         wanted = self.empty_source("wanted")
         self.empty_source("other")
         # Both novels are newer than the age cutoff, so a plain run examines neither.
-        with patch.object(PruneCommand, "_delete_source_named", return_value=True) as delete:
+        with patch.object(
+            PruneCommand, "_delete_source_named", return_value=True
+        ) as delete:
             call_command("prune_library", "--apply", stdout=StringIO())
             self.assertEqual(delete.call_count, 0)
 
             out = StringIO()
-            call_command("prune_library", "--apply", "--source-ids", str(wanted.pk), stdout=out)
+            call_command(
+                "prune_library", "--apply", "--source-ids", str(wanted.pk), stdout=out
+            )
 
-        self.assertEqual([call.args[0].pk for call in delete.call_args_list], [wanted.pk])
+        self.assertEqual(
+            [call.args[0].pk for call in delete.call_args_list], [wanted.pk]
+        )
         self.assertIn("1 candidate(s) examined", out.getvalue())
 
     def test_plain_run_still_applies_the_age_cutoff(self):
         old = self.empty_source("old")
         self.empty_source("fresh")
-        Novel.objects.filter(pk=old.novel_id).update(created_at=timezone.now() - timedelta(days=30))
-        with patch.object(PruneCommand, "_delete_source_named", return_value=True) as delete:
+        Novel.objects.filter(pk=old.novel_id).update(
+            created_at=timezone.now() - timedelta(days=30)
+        )
+        with patch.object(
+            PruneCommand, "_delete_source_named", return_value=True
+        ) as delete:
             call_command("prune_library", "--apply", stdout=StringIO())
 
         self.assertEqual([call.args[0].pk for call in delete.call_args_list], [old.pk])
 
     def test_invalid_source_ids_raise(self):
-        for args in (["--source-ids", "x"], ["--source-ids", ""], ["--source-ids", "1", "--sweep-unregistered"]):
+        for args in (
+            ["--source-ids", "x"],
+            ["--source-ids", ""],
+            ["--source-ids", "1", "--sweep-unregistered"],
+        ):
             with self.subTest(args=args), self.assertRaises(CommandError):
                 call_command("prune_library", *args, stdout=StringIO())
 
@@ -1496,8 +1804,12 @@ class RealMetaTests(ImportFolderTestCase):
     def setUp(self):
         super().setUp()
         real = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-            "..", "Lightnovels", REAL_SOURCES["folder"],
+            os.path.dirname(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            ),
+            "..",
+            "Lightnovels",
+            REAL_SOURCES["folder"],
         )
         if not os.path.isdir(real):
             self.skipTest(f"no dev library at {real}")

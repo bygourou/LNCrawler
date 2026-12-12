@@ -43,57 +43,68 @@ from lncrawl.core.record import RECORD_VERSION  # noqa: E402
 # json.7z, es) — both enabled, both with every body present in the dev library and a
 # passing language check on their samples (verified against the live library).
 LIBRARY_SOURCES = (
-    ('cyrisia.com', 'template', 'a contract marriage with the maid/cyrisia.com', 'en'),
-    ('freewebnovel.com', 'template', "earth's greatest magus/freewebnovel.com", 'en'),
-    ('ranobehub.org', 'template', 'магия напрокат/ranobehub.org', 'ru'),
-    ('wuxiaworld.site', 'template', 'lord of mysteries/wuxiaworld.site', 'en'),
-    ('www.webfic.com', 'custom', 'wrong ride, right lover/www.webfic.com', 'en'),
-    ('ixdzs8.tw', 'custom', '爺爺,我是重生,真不是鬼上身/ixdzs8.tw', 'zh'),
-    ('chireads.com', 'custom', 'je suis nul en intrigues politiques !/chireads.com', 'fr'),
+    ("cyrisia.com", "template", "a contract marriage with the maid/cyrisia.com", "en"),
+    ("freewebnovel.com", "template", "earth's greatest magus/freewebnovel.com", "en"),
+    ("ranobehub.org", "template", "магия напрокат/ranobehub.org", "ru"),
+    ("wuxiaworld.site", "template", "lord of mysteries/wuxiaworld.site", "en"),
+    ("www.webfic.com", "custom", "wrong ride, right lover/www.webfic.com", "en"),
+    ("ixdzs8.tw", "custom", "爺爺,我是重生,真不是鬼上身/ixdzs8.tw", "zh"),
     (
-        'truyenhoan.com',
-        'custom',
-        'tram tuoi tu tien tu thuc tinh thien linh can bat đau/truyenhoan.com',
-        'vi',
+        "chireads.com",
+        "custom",
+        "je suis nul en intrigues politiques !/chireads.com",
+        "fr",
     ),
-    ('www.skynovels.net', 'custom', 'maestro daoista gu/www.skynovels.net', 'es'),
+    (
+        "truyenhoan.com",
+        "custom",
+        "tram tuoi tu tien tu thuc tinh thien linh can bat đau/truyenhoan.com",
+        "vi",
+    ),
+    ("www.skynovels.net", "custom", "maestro daoista gu/www.skynovels.net", "es"),
 )
 
 BODIES = [
-    'The lamp room smelled of hot brass and salt. ' * 60,
-    'Mira unlocked the shop at four and the ovens were already warm. ' * 55,
-    'The map said the ridge ran north for another mile before it turned. ' * 58,
+    "The lamp room smelled of hot brass and salt. " * 60,
+    "Mira unlocked the shop at four and the ovens were already warm. " * 55,
+    "The map said the ridge ran north for another mile before it turned. " * 58,
 ]
 
 
 def record_path(relative: str) -> Path:
-    return Path(settings.LNCRAWL_OUTPUT_PATH) / relative / 'meta.json'
+    return Path(settings.LNCRAWL_OUTPUT_PATH) / relative / "meta.json"
 
 
 def only(scorecard, name):
     for item in scorecard.checks:
         if item.name == name:
             return item
-    raise AssertionError(f'{name} is not in the scorecard: {[c.name for c in scorecard.checks]}')
+    raise AssertionError(
+        f"{name} is not in the scorecard: {[c.name for c in scorecard.checks]}"
+    )
 
 
 class DevLibraryTests(SimpleTestCase):
     """Nine crawled sources, verified offline, one per source folder of the dev library."""
 
     def setUp(self):
-        missing = [name for name, _, path, _ in LIBRARY_SOURCES if not record_path(path).is_file()]
+        missing = [
+            name
+            for name, _, path, _ in LIBRARY_SOURCES
+            if not record_path(path).is_file()
+        ]
         if missing:
-            self.skipTest(f'not in the dev library: {missing}')
+            self.skipTest(f"not in the dev library: {missing}")
 
     def test_the_named_sources_are_the_families_they_claim(self):
         # The template/custom split is the source file's own, not a claim of this table.
         for name, family, _, _ in LIBRARY_SOURCES:
             with self.subTest(source=name):
                 cls = build_crawler_class(name)
-                self.assertIsNotNone(cls, f'no crawler registered for {name}')
-                source = Path(cls.file_path).read_text(encoding='utf-8')
-                is_template = 'lncrawl.templates' in source
-                self.assertEqual(is_template, family == 'template', cls.file_path)
+                self.assertIsNotNone(cls, f"no crawler registered for {name}")
+                source = Path(cls.file_path).read_text(encoding="utf-8")
+                is_template = "lncrawl.templates" in source
+                self.assertEqual(is_template, family == "template", cls.file_path)
 
     def test_every_named_source_is_refused_as_a_v2_record(self):
         # Every named dev-library record is still a v2 meta.json, and
@@ -107,12 +118,14 @@ class DevLibraryTests(SimpleTestCase):
                 scorecard = verify_offline(str(record_path(relative)))
                 read += 1
                 self.assertEqual(scorecard.source, name)
-                self.assertEqual([item.name for item in scorecard.checks], list(CHECK_NAMES))
-                record_check = only(scorecard, 'record')
+                self.assertEqual(
+                    [item.name for item in scorecard.checks], list(CHECK_NAMES)
+                )
+                record_check = only(scorecard, "record")
                 self.assertEqual(record_check.verdict, FAIL)
-                self.assertIn('record_version None', record_check.detail)
-                self.assertIn('no longer supported', record_check.detail)
-                others = [item for item in scorecard.checks if item.name != 'record']
+                self.assertIn("record_version None", record_check.detail)
+                self.assertIn("no longer supported", record_check.detail)
+                others = [item for item in scorecard.checks if item.name != "record"]
                 self.assertTrue(
                     all(item.verdict == NA for item in others),
                     {item.name: item.verdict for item in scorecard.checks},
@@ -121,7 +134,7 @@ class DevLibraryTests(SimpleTestCase):
                 self.assertEqual(scorecard.bodies_read, 0)
                 self.assertIsNone(scorecard.language)
                 self.assertFalse(scorecard.passes)
-                self.assertEqual([item.name for item in scorecard.failures], ['record'])
+                self.assertEqual([item.name for item in scorecard.failures], ["record"])
         self.assertEqual(read, len(LIBRARY_SOURCES))
 
     def test_a_v3_record_in_the_library_would_be_checked_in_full(self):
@@ -130,10 +143,11 @@ class DevLibraryTests(SimpleTestCase):
         # fails and the refusal test above should be narrowed to the sources that remain.
         for name, family, relative, language in LIBRARY_SOURCES:
             with self.subTest(source=name):
-                meta = json.loads(record_path(relative).read_text(encoding='utf-8'))
+                meta = json.loads(record_path(relative).read_text(encoding="utf-8"))
                 self.assertNotEqual(
-                    meta.get('record_version'), RECORD_VERSION,
-                    f'{name} is now a v3 record: update DevLibraryTests to check it in full',
+                    meta.get("record_version"),
+                    RECORD_VERSION,
+                    f"{name} is now a v3 record: update DevLibraryTests to check it in full",
                 )
 
 
@@ -142,59 +156,69 @@ class ConstructedTemplateSourceTests(SimpleTestCase):
 
     def record(self) -> dict:
         return {
-            'record_version': RECORD_VERSION,
-            'novel': {
-                'title': 'The Storm Engine',
-                'url': 'https://novelfull.com/novel/the-storm-engine.html',
-                'source_key': 'novelfull.com',
-                'language': 'en',
-                'authors': ['A. Writer'],
-                'genres': ['Fantasy'],
-                'groups': ['The Team'],
-                'work_type': 'web_novel',
+            "record_version": RECORD_VERSION,
+            "novel": {
+                "title": "The Storm Engine",
+                "url": "https://novelfull.com/novel/the-storm-engine.html",
+                "source_key": "novelfull.com",
+                "language": "en",
+                "authors": ["A. Writer"],
+                "genres": ["Fantasy"],
+                "groups": ["The Team"],
+                "work_type": "web_novel",
             },
-            'volumes': [
+            "volumes": [
                 {
-                    'id': 1,
-                    'number': '1',
-                    'title': 'Volume 1',
-                    'cover_url': 'https://novelfull.com/cover/the-storm-engine.jpg',
+                    "id": 1,
+                    "number": "1",
+                    "title": "Volume 1",
+                    "cover_url": "https://novelfull.com/cover/the-storm-engine.jpg",
                 }
             ],
-            'chapters': [
+            "chapters": [
                 {
-                    'key': f'/novel/the-storm-engine/{index}.html',
-                    'url': f'https://novelfull.com/novel/the-storm-engine/{index}.html',
-                    'title': f'Chapter {index}',
-                    'number': str(index),
-                    'number_source': 'site',
-                    'kind': 'main',
-                    'volume': 1,
+                    "key": f"/novel/the-storm-engine/{index}.html",
+                    "url": f"https://novelfull.com/novel/the-storm-engine/{index}.html",
+                    "title": f"Chapter {index}",
+                    "number": str(index),
+                    "number_source": "site",
+                    "kind": "main",
+                    "volume": 1,
                 }
                 for index in (1, 2, 3)
             ],
-            'crawl': {'completed': True},
+            "crawl": {"completed": True},
         }
 
     def test_the_source_is_the_template_family_it_is_named_for(self):
-        cls = build_crawler_class('novelfull.com')
+        cls = build_crawler_class("novelfull.com")
         self.assertIsNotNone(cls)
-        self.assertIn('lncrawl.templates', Path(cls.file_path).read_text(encoding='utf-8'))
+        self.assertIn(
+            "lncrawl.templates", Path(cls.file_path).read_text(encoding="utf-8")
+        )
 
     def test_its_record_passes_every_check_it_can_answer(self):
         with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary) / 'the storm engine' / 'novelfull.com'
-            (folder / 'json').mkdir(parents=True)
-            (folder / 'meta.json').write_text(json.dumps(self.record()), encoding='utf-8')
+            folder = Path(temporary) / "the storm engine" / "novelfull.com"
+            (folder / "json").mkdir(parents=True)
+            (folder / "meta.json").write_text(
+                json.dumps(self.record()), encoding="utf-8"
+            )
             for index, body in enumerate(BODIES, start=1):
-                (folder / 'json' / f'{index:05d}.json').write_text(
-                    json.dumps({'body': body}), encoding='utf-8'
+                (folder / "json" / f"{index:05d}.json").write_text(
+                    json.dumps({"body": body}), encoding="utf-8"
                 )
-            scorecard = verify_offline(str(folder / 'meta.json'))
+            scorecard = verify_offline(str(folder / "meta.json"))
         self.assertEqual([item.name for item in scorecard.checks], list(CHECK_NAMES))
-        self.assertEqual(scorecard.failures, [], [item.detail for item in scorecard.failures])
+        self.assertEqual(
+            scorecard.failures, [], [item.detail for item in scorecard.failures]
+        )
         self.assertEqual(scorecard.bodies_read, 3)
         self.assertEqual(
-            {item.name: item.verdict for item in scorecard.checks if item.verdict == NA},
-            {'search': NA, 'browse': NA, 'cover': NA, 'locked': NA},
+            {
+                item.name: item.verdict
+                for item in scorecard.checks
+                if item.verdict == NA
+            },
+            {"search": NA, "browse": NA, "cover": NA, "locked": NA},
         )

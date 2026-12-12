@@ -82,13 +82,18 @@ class Wenku8Crawler(BasicBrowserTemplate):
             raise ValueError("Novel info block not found")
 
         first_table = content.select_one("table")
-        head = first_table.get_text(" ", strip=True) if isinstance(first_table, Tag) else ""
+        head = (
+            first_table.get_text(" ", strip=True)
+            if isinstance(first_table, Tag)
+            else ""
+        )
         match = re.match(r"(.+?)\s*\[", head)
         self.novel_title = (match.group(1) if match else head).strip()
         if not self.novel_title:
             title_tag = soup.select_one("title")
-            self.novel_title = (title_tag.get_text(strip=True).split(" - ")[0]
-                                if title_tag else "")
+            self.novel_title = (
+                title_tag.get_text(strip=True).split(" - ")[0] if title_tag else ""
+            )
 
         cover = content.select_one(f"img[src*='/image/'][src*='{book_id}s.jpg']")
         if not isinstance(cover, Tag):
@@ -98,7 +103,9 @@ class Wenku8Crawler(BasicBrowserTemplate):
 
         text = self._info_text(soup)
 
-        match = re.search(r"小说作者：(.*?)(?=\s+(?:文章状态|最后更新|全文长度)：|$)", text)
+        match = re.search(
+            r"小说作者：(.*?)(?=\s+(?:文章状态|最后更新|全文长度)：|$)", text
+        )
         if match and match.group(1).strip():
             self.novel_author = match.group(1).strip()
 
@@ -135,7 +142,9 @@ class Wenku8Crawler(BasicBrowserTemplate):
         volume = None
         for cell in catalog.select("td.vcss, td.ccss"):
             if "vcss" in (cell.get("class") or []):
-                volume = Volume(id=len(self.volumes) + 1, title=cell.get_text(" ", strip=True))
+                volume = Volume(
+                    id=len(self.volumes) + 1, title=cell.get_text(" ", strip=True)
+                )
                 self.volumes.append(volume)
                 continue
             link = cell.select_one("a[href]")
@@ -152,7 +161,9 @@ class Wenku8Crawler(BasicBrowserTemplate):
                     volume=volume.id,
                 )
             )
-        logger.info("Found %d volumes, %d chapters", len(self.volumes), len(self.chapters))
+        logger.info(
+            "Found %d volumes, %d chapters", len(self.volumes), len(self.chapters)
+        )
 
     # -- chapter body -------------------------------------------------- #
 

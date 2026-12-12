@@ -38,5 +38,7 @@ class ForgotPasswordEmailTests(TestCase):
         # the emailed link hashes back to the stored row.
         raw = re.search(r"token=([\w\-]+)", message.body).group(1)
         self.assertEqual(PasswordResetToken.hash_token(raw), token.token)
-        html = next(content for content, mime in message.alternatives if mime == "text/html")
+        html = next(
+            content for content, mime in message.alternatives if mime == "text/html"
+        )
         self.assertIn(raw, html)

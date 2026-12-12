@@ -43,7 +43,9 @@ _LOCKED_ROW = re.compile(r"(^|\s)_(password|premium|private)(\s|$)")
 _UNRELEASED_ROW = re.compile(r"(^|\s)_(scheduled|future|draft)(\s|$)")
 _META_LABEL = re.compile(r"background|genre|setting|keyword", re.I)
 # a block that opens with a metadata label: "Work Keywords: ...", "• Genre: ..."
-_BLOCK_LABEL = re.compile(r"^[^\w]*(?:background|genre|keywords?|setting)[^:]{0,40}:", re.I)
+_BLOCK_LABEL = re.compile(
+    r"^[^\w]*(?:background|genre|keywords?|setting)[^:]{0,40}:", re.I
+)
 _SCHEDULE = re.compile(r"^[^\w]*(?:update|release) schedule", re.I)
 _STORY_HREF = re.compile(r"/stories/[^/?#]+/?$")
 # country-of-origin labels that the site files under genre taxonomy (e.g. KR)
@@ -70,9 +72,7 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
             raise LNException(f"Not a Two Moons Library story page: {self.novel_url}")
         self.novel_title = title.get_text(" ", strip=True)
 
-        authors = [
-            a.get_text(" ", strip=True) for a in soup.select(".story__author a")
-        ]
+        authors = [a.get_text(" ", strip=True) for a in soup.select(".story__author a")]
         self.novel_author = ", ".join(dict.fromkeys(a for a in authors if a))
 
         cover = soup.select_one("img.story__cover")
@@ -132,7 +132,9 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
 
     def _synopsis_html(self, container: Tag) -> str:
         """Blurb without the keyword/setting blocks and the update schedule."""
-        root = self.make_soup(str(container)).select_one(".story__synopsis") or container
+        root = (
+            self.make_soup(str(container)).select_one(".story__synopsis") or container
+        )
         # the blurb sits in div.story__content; flatten it so headings are siblings
         for wrap in root.select("div.story__content"):
             wrap.unwrap()

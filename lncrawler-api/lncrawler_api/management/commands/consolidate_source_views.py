@@ -10,8 +10,8 @@ from lncrawler_api.models import WeeklySourceView
 
 class Command(BaseCommand):
     help = (
-        'Rolls daily view buckets older than the consolidation window into '
-        'one bucket per ISO week so the table stays small'
+        "Rolls daily view buckets older than the consolidation window into "
+        "one bucket per ISO week so the table stays small"
     )
 
     def handle(self, *args, **options):
@@ -21,8 +21,8 @@ class Command(BaseCommand):
             WeeklySourceView.objects.filter(
                 granularity=WeeklySourceView.DAY, day__lt=cutoff
             )
-            .order_by('source_id', 'day')
-            .values_list('source_id', 'day', 'views', 'is_bot')
+            .order_by("source_id", "day")
+            .values_list("source_id", "day", "views", "is_bot")
         )
 
         consumed = 0
@@ -53,11 +53,11 @@ class Command(BaseCommand):
                         granularity=WeeklySourceView.WEEK,
                         day=week_start,
                         is_bot=is_bot,
-                        defaults={'views': views},
+                        defaults={"views": views},
                     )
                     if not created:
                         WeeklySourceView.objects.filter(pk=weekly.pk).update(
-                            views=F('views') + views
+                            views=F("views") + views
                         )
                     weeks_written += 1
 
@@ -69,7 +69,7 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f'Rolled up {consumed} daily buckets into {weeks_written} weekly '
-                f'buckets across {sources_seen} sources (daily rows before {cutoff})'
+                f"Rolled up {consumed} daily buckets into {weeks_written} weekly "
+                f"buckets across {sources_seen} sources (daily rows before {cutoff})"
             )
         )

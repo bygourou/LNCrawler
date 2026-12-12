@@ -63,13 +63,17 @@ class LinovelibCrawler(Crawler):
                 time.sleep(random.uniform(1.0, 2.5))
             resp = self.get_response(self.absolute_url(_RANK_URL.format(page=page)))
             if any(marker in resp.text[:4096] for marker in _CHALLENGE_MARKERS):
-                raise LNException(f"Rank page {page} is a bot challenge, catalog not built")
+                raise LNException(
+                    f"Rank page {page} is a bot challenge, catalog not built"
+                )
             soup = self.make_soup(resp)
             items = soup.select(".rank_d_list .rank_d_b_name a[href]")
             if not items:
                 # An empty first page or a page without the rank list is a block, not the end
                 if page == 1 or not soup.select(".rank_d_list"):
-                    raise LNException(f"Rank page {page} has no listing, catalog not built")
+                    raise LNException(
+                        f"Rank page {page} has no listing, catalog not built"
+                    )
                 break
             new_items = 0
             for a in items:
@@ -80,14 +84,21 @@ class LinovelibCrawler(Crawler):
                 seen.add(url)
                 new_items += 1
                 novels.append(
-                    {"title": title, "url": url, "rank": len(novels) + 1, "cover": self._cover(a)}
+                    {
+                        "title": title,
+                        "url": url,
+                        "rank": len(novels) + 1,
+                        "cover": self._cover(a),
+                    }
                 )
             if new_items == 0:
                 break
         else:
             logger.warning("linovelib: rank page cap (%d) reached", MAX_RANK_PAGES)
         if len(novels) < 20:
-            raise LNException(f"Rank walk found only {len(novels)} novels, catalog not built")
+            raise LNException(
+                f"Rank walk found only {len(novels)} novels, catalog not built"
+            )
         return novels
 
     def _fetch_all_novels(self, build: bool = False) -> List[dict]:
@@ -111,7 +122,9 @@ class LinovelibCrawler(Crawler):
             title = _normalize(rec.get("title", ""))
             if all(term in title for term in terms):
                 results.append(
-                    SearchResult(title=rec["title"], url=rec["url"], cover=rec.get("cover"))
+                    SearchResult(
+                        title=rec["title"], url=rec["url"], cover=rec.get("cover")
+                    )
                 )
                 if len(results) >= 20:
                     break
@@ -172,7 +185,9 @@ class LinovelibCrawler(Crawler):
 
         cover = soup.select_one(".book-img img")
         if cover:
-            src = cover.get("data-original") or cover.get("data-src") or cover.get("src")
+            src = (
+                cover.get("data-original") or cover.get("data-src") or cover.get("src")
+            )
             if src:
                 self.novel_cover = self.absolute_url(src)
 
@@ -180,7 +195,7 @@ class LinovelibCrawler(Crawler):
         for p in soup.select(".book-dec.Jbook-dec p"):
             text = p.get_text(" ", strip=True)
             if text.startswith("别名："):
-                alias = text[len("别名："):].strip()
+                alias = text[len("别名：") :].strip()
                 if alias:
                     self.alternative_titles.append(alias)
             elif text:
@@ -221,9 +236,7 @@ class LinovelibCrawler(Crawler):
             # Special volumes show the series cover: that is not a volume cover.
             if cover_url and _image_path(cover_url) == _image_path(self.novel_cover):
                 cover_url = None
-            self.volumes.append(
-                Volume(id=vol_id, title=vol_title, cover_url=cover_url)
-            )
+            self.volumes.append(Volume(id=vol_id, title=vol_title, cover_url=cover_url))
 
             for a in vol_block.select("ul.chapter-list li a[href]"):
                 href = a["href"]

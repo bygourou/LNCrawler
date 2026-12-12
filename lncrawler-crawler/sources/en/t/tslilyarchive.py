@@ -5,6 +5,7 @@ Catalog: /novels/ paginated (/novels/page/N/). Novel page lists every chapter in
 ``#all-chapters li`` with a ``.free-span`` badge on free chapters. Bodies:
 ``wp/v2/chapter?slug=``. Paywall is per novel: paid chapters are skipped and counted.
 """
+
 import logging
 import re
 from typing import List
@@ -56,7 +57,13 @@ class TSLilyArchiveCrawler(Crawler):
                 node = a
                 for _ in range(3):
                     node = node.parent
-                    if node is None or len({x.get("href") for x in node.select('a[href*="/novels/"]')}) > 1:
+                    if (
+                        node is None
+                        or len(
+                            {x.get("href") for x in node.select('a[href*="/novels/"]')}
+                        )
+                        > 1
+                    ):
                         break
                     h = node.select_one("h1, h2, h3, h4, .title")
                     if h and h.get_text(strip=True):
@@ -75,7 +82,11 @@ class TSLilyArchiveCrawler(Crawler):
             try:
                 soup = self.get_soup(url)
             except Exception as e:
-                if page > 1 and getattr(getattr(e, "response", None), "status_code", None) == 404:
+                if (
+                    page > 1
+                    and getattr(getattr(e, "response", None), "status_code", None)
+                    == 404
+                ):
                     break
                 raise
             for r in self._novel_cards(soup):
@@ -141,13 +152,17 @@ class TSLilyArchiveCrawler(Crawler):
             if url in seen:
                 continue
             seen.add(url)
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1)
+            )
         if locked:
             logger.info("Skipped %d paid chapter(s) of %s", locked, self.novel_url)
 
     def download_chapter_body(self, chapter) -> str:
         slug = chapter.url.rstrip("/").split("/")[-1]
-        data = self.get_json(f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content")
+        data = self.get_json(
+            f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content"
+        )
         if not data:
             raise LNException(f"Chapter not found: {chapter.url}")
         html = data[0]["content"]["rendered"]

@@ -33,7 +33,9 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
 
     def read_novel_info(self) -> None:
         slug = self.novel_url.rstrip("/").split("/")[-1]
-        recs = self.get_json(f"{self.api}webnovel?slug={quote_plus(slug)}&_embed=wp:featuredmedia")
+        recs = self.get_json(
+            f"{self.api}webnovel?slug={quote_plus(slug)}&_embed=wp:featuredmedia"
+        )
         if not isinstance(recs, list) or not recs:
             raise LNException(f"No webnovel record for {self.novel_url}")
         rec = recs[0]
@@ -42,7 +44,9 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
         self.novel_cover = self._embedded_cover(rec)
         self.novel_synopsis = self._text_of(rec.get("content", {}).get("rendered", ""))
         self.novel_tags = self._names_of("novel_genre", rec.get("novel_genre"))
-        self.translators = self._names_of("novel_translator", rec.get("novel_translator"))
+        self.translators = self._names_of(
+            "novel_translator", rec.get("novel_translator")
+        )
         self.status = self._status_of(rec.get("novel_status"))
 
         for item in self._feed_items(slug):
@@ -57,7 +61,9 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
         items: List[Tuple[str, str]] = []
         seen = set()
         for page in range(1, 41):  # 50 chapters per feed page
-            url = f"{self.novel_url.rstrip('/')}/feed/" + (f"?paged={page}" if page > 1 else "")
+            url = f"{self.novel_url.rstrip('/')}/feed/" + (
+                f"?paged={page}" if page > 1 else ""
+            )
             try:
                 xml = self.get_response(url).text
             except Exception:
@@ -69,7 +75,16 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
                 if not link or link.group(1) in seen:
                     continue
                 seen.add(link.group(1))
-                items.append((link.group(1), unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", title.group(1)) if title else "")))
+                items.append(
+                    (
+                        link.group(1),
+                        unescape(
+                            re.sub(r"<!\[CDATA\[|\]\]>", "", title.group(1))
+                            if title
+                            else ""
+                        ),
+                    )
+                )
                 found += 1
             if found == 0:
                 break
@@ -78,7 +93,9 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         slug = chapter.url.rstrip("/").split("/")[-1]
-        recs = self.get_json(f"{self.api}chapter?slug={quote_plus(slug)}&_fields=content")
+        recs = self.get_json(
+            f"{self.api}chapter?slug={quote_plus(slug)}&_fields=content"
+        )
         if not isinstance(recs, list) or not recs:
             raise LNException(f"No chapter record for {chapter.url}")
         body = recs[0].get("content", {}).get("rendered", "")

@@ -13,15 +13,23 @@ from ..models import Author, HarvestConfig, ScheduledTask
 
 def make_staff(username, *codenames):
     """A staff user holding the given lncrawler_api permissions (no superuser bypass)."""
-    user = get_user_model().objects.create_user(username, f"{username}@example.com", "pw", is_staff=True)
+    user = get_user_model().objects.create_user(
+        username, f"{username}@example.com", "pw", is_staff=True
+    )
     for codename in codenames:
-        user.user_permissions.add(Permission.objects.get(content_type__app_label="lncrawler_api", codename=codename))
+        user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="lncrawler_api", codename=codename
+            )
+        )
     return user
 
 
 class OperationsPageTests(TestCase):
     def setUp(self):
-        user = get_user_model().objects.create_superuser("ops-admin", "ops@example.com", "pw")
+        user = get_user_model().objects.create_superuser(
+            "ops-admin", "ops@example.com", "pw"
+        )
         self.client.force_login(user)
         self.url = reverse("admin:lncrawler_api_scheduledtask_management")
         self.home = reverse("admin:index")
@@ -29,11 +37,15 @@ class OperationsPageTests(TestCase):
     def test_page_renders_and_lists_the_last_run(self):
         last_run = timezone.now() - timedelta(hours=2)
         ScheduledTask.objects.create(
-            name="prune_jobs", interval_seconds=86400, last_run_at=last_run,
+            name="prune_jobs",
+            interval_seconds=86400,
+            last_run_at=last_run,
             next_run_at=timezone.now() + timedelta(hours=22),
         )
         ScheduledTask.objects.create(
-            name="prune_epub_cache", interval_seconds=86400, next_run_at=timezone.now(),
+            name="prune_epub_cache",
+            interval_seconds=86400,
+            next_run_at=timezone.now(),
         )
 
         response = self.client.get(self.home)
@@ -48,7 +60,9 @@ class OperationsPageTests(TestCase):
 
     def test_only_registered_tasks_are_listed(self):
         ScheduledTask.objects.create(
-            name="update_popular_sources", interval_seconds=3600, next_run_at=timezone.now(),
+            name="update_popular_sources",
+            interval_seconds=3600,
+            next_run_at=timezone.now(),
         )
 
         response = self.client.get(self.home)
@@ -57,8 +71,11 @@ class OperationsPageTests(TestCase):
 
     def test_failed_task_links_to_its_change_page(self):
         task = ScheduledTask.objects.create(
-            name="prune_jobs", interval_seconds=86400, next_run_at=timezone.now(),
-            status="failed", error_message="boom",
+            name="prune_jobs",
+            interval_seconds=86400,
+            next_run_at=timezone.now(),
+            status="failed",
+            error_message="boom",
         )
 
         response = self.client.get(self.home)
@@ -69,8 +86,11 @@ class OperationsPageTests(TestCase):
 
     def test_run_task_pulls_next_run_at_forward(self):
         task = ScheduledTask.objects.create(
-            name="prune_jobs", interval_seconds=86400, next_run_at=timezone.now() + timedelta(days=1),
-            status="failed", error_message="boom",
+            name="prune_jobs",
+            interval_seconds=86400,
+            next_run_at=timezone.now() + timedelta(days=1),
+            status="failed",
+            error_message="boom",
         )
 
         response = self.client.post(self.url, {"action": "run_task", "name": task.name})
@@ -86,12 +106,18 @@ class OperationsPageTests(TestCase):
         lock_until = timezone.now() + timedelta(minutes=10)
         later = timezone.now() + timedelta(days=1)
         task = ScheduledTask.objects.create(
-            name="prune_jobs", interval_seconds=86400, next_run_at=later,
-            status="running", locked_until=lock_until, worker_id="worker-1",
+            name="prune_jobs",
+            interval_seconds=86400,
+            next_run_at=later,
+            status="running",
+            locked_until=lock_until,
+            worker_id="worker-1",
         )
 
         response = self.client.post(
-            self.url, {"action": "run_task", "name": task.name}, follow=True,
+            self.url,
+            {"action": "run_task", "name": task.name},
+            follow=True,
         )
 
         self.assertContains(response, "&#x27;prune_jobs&#x27; is already running.")
@@ -101,11 +127,17 @@ class OperationsPageTests(TestCase):
         self.assertEqual(task.worker_id, "worker-1")
         self.assertEqual(task.next_run_at, later)
 
-    def test_run_task_pulls_next_run_at_forward_for_a_running_task_with_an_expired_lock(self):
+    def test_run_task_pulls_next_run_at_forward_for_a_running_task_with_an_expired_lock(
+        self,
+    ):
         lock_until = timezone.now() - timedelta(minutes=5)
         task = ScheduledTask.objects.create(
-            name="prune_jobs", interval_seconds=86400, next_run_at=timezone.now() + timedelta(days=1),
-            status="running", locked_until=lock_until, worker_id="worker-1",
+            name="prune_jobs",
+            interval_seconds=86400,
+            next_run_at=timezone.now() + timedelta(days=1),
+            status="running",
+            locked_until=lock_until,
+            worker_id="worker-1",
         )
 
         self.client.post(self.url, {"action": "run_task", "name": task.name})
@@ -119,14 +151,20 @@ class OperationsPageTests(TestCase):
     def test_run_task_refuses_a_name_the_scheduler_does_not_run(self):
         later = timezone.now() + timedelta(days=1)
         task = ScheduledTask.objects.create(
-            name="update_popular_sources", interval_seconds=3600, next_run_at=later,
+            name="update_popular_sources",
+            interval_seconds=3600,
+            next_run_at=later,
         )
 
         response = self.client.post(
-            self.url, {"action": "run_task", "name": task.name}, follow=True,
+            self.url,
+            {"action": "run_task", "name": task.name},
+            follow=True,
         )
 
-        self.assertContains(response, "No task named &#x27;update_popular_sources&#x27;.")
+        self.assertContains(
+            response, "No task named &#x27;update_popular_sources&#x27;."
+        )
         task.refresh_from_db()
         self.assertEqual(task.next_run_at, later)
 
@@ -142,14 +180,20 @@ class OperationsPageTests(TestCase):
         ):
             with self.subTest(action=data["action"]):
                 response = self.client.post(self.url, data, follow=True)
-                self.assertContains(response, "You need permission to change the harvest settings.")
+                self.assertContains(
+                    response, "You need permission to change the harvest settings."
+                )
                 self.assertNotContains(response, "Harvest scan started")
 
         config.refresh_from_db()
-        self.assertEqual((config.enabled, config.max_concurrent), (enabled, concurrency))
+        self.assertEqual(
+            (config.enabled, config.max_concurrent), (enabled, concurrency)
+        )
 
     def test_harvest_toggle_works_with_change_harvestconfig(self):
-        self.client.force_login(make_staff("harvest-ops", "change_scheduledtask", "change_harvestconfig"))
+        self.client.force_login(
+            make_staff("harvest-ops", "change_scheduledtask", "change_harvestconfig")
+        )
         enabled = HarvestConfig.get_solo().enabled
 
         self.client.post(self.url, {"action": "toggle_harvest"})
@@ -169,16 +213,22 @@ class OperationsPageTests(TestCase):
         self.assertNotContains(response, 'value="toggle_harvest"')
 
     def test_scheduled_task_changelist_redirects_to_the_home(self):
-        response = self.client.get(reverse("admin:lncrawler_api_scheduledtask_changelist"))
+        response = self.client.get(
+            reverse("admin:lncrawler_api_scheduledtask_changelist")
+        )
 
         self.assertRedirects(response, self.home, fetch_redirect_response=False)
 
     def test_scheduled_task_change_page_still_works(self):
         task = ScheduledTask.objects.create(
-            name="prune_jobs", interval_seconds=86400, next_run_at=timezone.now(),
+            name="prune_jobs",
+            interval_seconds=86400,
+            next_run_at=timezone.now(),
         )
 
-        response = self.client.get(reverse("admin:lncrawler_api_scheduledtask_change", args=[task.pk]))
+        response = self.client.get(
+            reverse("admin:lncrawler_api_scheduledtask_change", args=[task.pk])
+        )
 
         self.assertEqual(response.status_code, 200)
 
@@ -192,14 +242,20 @@ def _in_calling_thread(target):
 @patch("lncrawler_api.admin.scheduler_admin.connection")
 class RunScanAdvisoryLockTests(TestCase):
     def setUp(self):
-        user = get_user_model().objects.create_superuser("scan-admin", "scan@example.com", "pw")
+        user = get_user_model().objects.create_superuser(
+            "scan-admin", "scan@example.com", "pw"
+        )
         self.client.force_login(user)
         self.url = reverse("admin:lncrawler_api_scheduledtask_management")
 
     @patch("lncrawler_api.services.harvest_service.release_scan_lock")
     @patch("lncrawler_api.services.harvest_service.run_scan_subprocess")
-    @patch("lncrawler_api.services.harvest_service.acquire_scan_lock", return_value=False)
-    def test_scan_is_skipped_when_the_advisory_lock_is_held(self, acquire, run_scan, release, _connection):
+    @patch(
+        "lncrawler_api.services.harvest_service.acquire_scan_lock", return_value=False
+    )
+    def test_scan_is_skipped_when_the_advisory_lock_is_held(
+        self, acquire, run_scan, release, _connection
+    ):
         with self.assertLogs("lncrawler_api.harvest", "INFO") as logs:
             response = self.client.post(self.url, {"action": "run_scan"}, follow=True)
 
@@ -210,8 +266,12 @@ class RunScanAdvisoryLockTests(TestCase):
 
     @patch("lncrawler_api.services.harvest_service.release_scan_lock")
     @patch("lncrawler_api.services.harvest_service.run_scan_subprocess")
-    @patch("lncrawler_api.services.harvest_service.acquire_scan_lock", return_value=True)
-    def test_scan_runs_and_releases_the_advisory_lock(self, acquire, run_scan, release, _connection):
+    @patch(
+        "lncrawler_api.services.harvest_service.acquire_scan_lock", return_value=True
+    )
+    def test_scan_runs_and_releases_the_advisory_lock(
+        self, acquire, run_scan, release, _connection
+    ):
         self.client.post(self.url, {"action": "run_scan"})
 
         run_scan.assert_called_once_with()
@@ -220,14 +280,18 @@ class RunScanAdvisoryLockTests(TestCase):
 
 class AuthorSoftDeleteAdminTests(TestCase):
     def setUp(self):
-        user = get_user_model().objects.create_superuser("author-admin", "author@example.com", "pw")
+        user = get_user_model().objects.create_superuser(
+            "author-admin", "author@example.com", "pw"
+        )
         self.client.force_login(user)
         self.url = reverse("admin:lncrawler_api_author_changelist")
         self.author = Author.objects.create(name="Kiyoshi")
 
     def test_soft_delete_then_restore(self):
         response = self.client.post(
-            self.url, {"action": "soft_delete_selected", "_selected_action": [self.author.pk]}, follow=True,
+            self.url,
+            {"action": "soft_delete_selected", "_selected_action": [self.author.pk]},
+            follow=True,
         )
 
         self.assertContains(response, "Soft-deleted 1 author(s)")
@@ -235,22 +299,33 @@ class AuthorSoftDeleteAdminTests(TestCase):
         self.assertFalse(Author.objects.filter(pk=self.author.pk).exists())
 
         response = self.client.post(
-            self.url, {"action": "restore_selected", "_selected_action": [self.author.pk]}, follow=True,
+            self.url,
+            {"action": "restore_selected", "_selected_action": [self.author.pk]},
+            follow=True,
         )
 
         self.assertContains(response, "Restored 1 author(s).")
         self.assertFalse(Author.all_objects.get(pk=self.author.pk).is_blocked)
         self.assertTrue(Author.objects.filter(pk=self.author.pk).exists())
 
-    def test_autocomplete_offers_only_visible_authors_but_the_list_keeps_deleted_ones(self):
+    def test_autocomplete_offers_only_visible_authors_but_the_list_keeps_deleted_ones(
+        self,
+    ):
         autocomplete = reverse("admin:autocomplete")
         params = {
-            "app_label": "lncrawler_api", "model_name": "novelfromsource",
-            "field_name": "authors", "term": "Kiyoshi",
+            "app_label": "lncrawler_api",
+            "model_name": "novelfromsource",
+            "field_name": "authors",
+            "term": "Kiyoshi",
         }
-        self.assertEqual(len(self.client.get(autocomplete, params).json()["results"]), 1)
+        self.assertEqual(
+            len(self.client.get(autocomplete, params).json()["results"]), 1
+        )
 
-        self.client.post(self.url, {"action": "soft_delete_selected", "_selected_action": [self.author.pk]})
+        self.client.post(
+            self.url,
+            {"action": "soft_delete_selected", "_selected_action": [self.author.pk]},
+        )
 
         self.assertEqual(self.client.get(autocomplete, params).json()["results"], [])
         self.assertContains(self.client.get(self.url), "Kiyoshi")

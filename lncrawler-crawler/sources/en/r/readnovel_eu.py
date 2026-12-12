@@ -19,6 +19,7 @@ not exclude them, and listings have no server-side exclude parameter, so MTL
 novels are filtered out of search and browse on the client side. Novels whose
 detail says MTL are still read, with ``has_mtl`` set.
 """
+
 import html
 import logging
 import re
@@ -209,7 +210,12 @@ class ReadNovelEuCrawler(Crawler):
             self.has_mtl = True
             logger.info("'%s' is MTL-tagged on the site; has_mtl set", self.novel_title)
 
-        logger.info("Novel: %s by %s (%s)", self.novel_title, self.novel_author, self.status.value)
+        logger.info(
+            "Novel: %s by %s (%s)",
+            self.novel_title,
+            self.novel_author,
+            self.status.value,
+        )
 
         toc = pp.get("toc") or {}
         numbered: Dict[int, dict] = {}
@@ -220,8 +226,12 @@ class ReadNovelEuCrawler(Crawler):
             if page is None or page in pages_read:
                 continue
             pages_read.append(page)
-            page_data = self._next_data(f"novel/{slug}", f"slug={quote(slug, safe='')}&page={page}")
-            items.extend(((page_data.get("pageProps") or {}).get("toc") or {}).get("items") or [])
+            page_data = self._next_data(
+                f"novel/{slug}", f"slug={quote(slug, safe='')}&page={page}"
+            )
+            items.extend(
+                ((page_data.get("pageProps") or {}).get("toc") or {}).get("items") or []
+            )
 
         for item in items:
             number = item.get("number")

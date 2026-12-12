@@ -124,8 +124,7 @@ class Kanshu101Crawler(Crawler):
         if syn:
             lines = [l.strip() for l in syn.get_text("\n").split("\n")]
             lines = [
-                l for l in lines
-                if l and not l.startswith(("小說關鍵詞", "【老書"))
+                l for l in lines if l and not l.startswith(("小說關鍵詞", "【老書"))
             ]
             self.novel_synopsis = "\n".join(lines)
 
@@ -159,9 +158,7 @@ class Kanshu101Crawler(Crawler):
             )
         ]
         for i, (title, url) in enumerate(items, 1):
-            self.chapters.append(
-                Chapter(id=i, title=title, url=url, volume=1)
-            )
+            self.chapters.append(Chapter(id=i, title=title, url=url, volume=1))
         logger.info("Found %d chapters", len(items))
 
     def download_chapter_body(self, chapter):

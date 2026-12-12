@@ -29,7 +29,7 @@ ensure_crawler_on_path()
 from lncrawl.core.fingerprint import fingerprint, to_signed  # noqa: E402
 from lncrawl.utils.words import count_words  # noqa: E402
 
-BODY = 'word ' * 240
+BODY = "word " * 240
 
 
 class FakeClock:
@@ -51,7 +51,7 @@ class FakeClock:
 
 
 def pending_source():
-    novel = bare_novel(f'bg-{os.urandom(4).hex()}')
+    novel = bare_novel(f"bg-{os.urandom(4).hex()}")
     return make_source(novel)
 
 
@@ -67,9 +67,9 @@ def run_with_fake_processing(clock, advance_by, **kwargs):
         )
         return runner.DONE
 
-    kwargs.setdefault('clock', clock.monotonic)
-    kwargs.setdefault('sleep', clock.sleep)
-    with mock.patch.object(runner, '_fingerprint_source', side_effect=fake_process):
+    kwargs.setdefault("clock", clock.monotonic)
+    kwargs.setdefault("sleep", clock.sleep)
+    with mock.patch.object(runner, "_fingerprint_source", side_effect=fake_process):
         summary = runner.run_background_runner(**kwargs)
     return calls, summary
 
@@ -78,11 +78,11 @@ class RegistrationTests(TestCase):
     def test_the_runner_is_registered_every_minute_with_a_hang_guard(self):
         from ..scheduler import DEFAULT_TASK_MAX_RUNTIME, scheduler
 
-        self.assertIn('background_runner', scheduler.registered_tasks)
+        self.assertIn("background_runner", scheduler.registered_tasks)
         # The default 2 h budget, passed explicitly — a hang guard for the
         # watchdog, never the runner's own ~10 minute self-limit.
         self.assertEqual(
-            scheduler.task_max_runtime['background_runner'], DEFAULT_TASK_MAX_RUNTIME
+            scheduler.task_max_runtime["background_runner"], DEFAULT_TASK_MAX_RUNTIME
         )
         self.assertEqual(DEFAULT_TASK_MAX_RUNTIME, 2 * 3600)
         # The row is written by the decorator at import time, and that write is
@@ -90,8 +90,8 @@ class RegistrationTests(TestCase):
         # reachable yet — which is exactly what a ``--parallel`` worker sees), so the
         # interval is pinned through the same call instead of assuming the import
         # happened against this test's database.
-        ScheduledTask.get_or_create_task('background_runner', 60)
-        row = ScheduledTask.objects.get(name='background_runner')
+        ScheduledTask.get_or_create_task("background_runner", 60)
+        row = ScheduledTask.objects.get(name="background_runner")
         self.assertEqual(row.interval_seconds, 60)
 
 
@@ -114,7 +114,11 @@ class BudgetAndOrderTests(TestCase):
 
         # The next run continues where the cursor stopped: no source twice, none skipped.
         calls2, _ = run_with_fake_processing(
-            FakeClock(), advance_by=300, budget_seconds=600, pause_seconds=50, concurrency=5
+            FakeClock(),
+            advance_by=300,
+            budget_seconds=600,
+            pause_seconds=50,
+            concurrency=5,
         )
         self.assertEqual(calls + calls2, [s.pk for s in sources])
         for source in sources:
@@ -131,18 +135,25 @@ class BudgetAndOrderTests(TestCase):
             clock.advance(100)
             return runner.DONE
 
-        with mock.patch.object(runner, '_fingerprint_source', side_effect=fake_process):
+        with mock.patch.object(runner, "_fingerprint_source", side_effect=fake_process):
             runner.run_background_runner(
-                budget_seconds=10_000, pause_seconds=7, concurrency=5,
-                clock=clock.monotonic, sleep=clock.sleep,
+                budget_seconds=10_000,
+                pause_seconds=7,
+                concurrency=5,
+                clock=clock.monotonic,
+                sleep=clock.sleep,
             )
 
-        self.assertEqual(clock.sleeps, [7, 7])  # between sources 1-2 and 2-3, never first
-        self.assertEqual(entered_at, [0, 107, 214])  # each source starts after the pause
+        self.assertEqual(
+            clock.sleeps, [7, 7]
+        )  # between sources 1-2 and 2-3, never first
+        self.assertEqual(
+            entered_at, [0, 107, 214]
+        )  # each source starts after the pause
 
     def test_multi_source_novels_go_first_then_by_pk(self):
         single = pending_source()
-        novel = bare_novel('bg-multi')
+        novel = bare_novel("bg-multi")
         multi = [make_source(novel), make_source(novel)]
         clock = FakeClock()
         calls, _ = run_with_fake_processing(
@@ -155,19 +166,21 @@ class BudgetAndOrderTests(TestCase):
 class ConcurrencyTests(TestCase):
     def test_a_full_concurrency_returns_without_touching_anything(self):
         source = pending_source()
-        for target in ('http://a/1', 'http://b/1'):
+        for target in ("http://a/1", "http://b/1"):
             Job.objects.create(
-                status=Job.STATUS_DOWNLOADING, job_type=Job.JOB_TYPE_DOWNLOAD,
+                status=Job.STATUS_DOWNLOADING,
+                job_type=Job.JOB_TYPE_DOWNLOAD,
                 target_url=target,
             )
         with mock.patch.object(
-            runner, '_fingerprint_source',
-            side_effect=AssertionError('must not process a source when full'),
+            runner,
+            "_fingerprint_source",
+            side_effect=AssertionError("must not process a source when full"),
         ):
             summary = runner.run_background_runner(
                 budget_seconds=600, pause_seconds=0, concurrency=2
             )
-        self.assertTrue(summary['concurrency_full'])
+        self.assertTrue(summary["concurrency_full"])
         self.assertEqual(summary[runner.DONE], 0)
         source.refresh_from_db()
         self.assertIsNone(source.fingerprinted_at)
@@ -178,14 +191,16 @@ class ConcurrencyTests(TestCase):
         source = pending_source()
         other = pending_source()
         Job.objects.create(
-            status=Job.STATUS_DOWNLOADING, job_type=Job.JOB_TYPE_DOWNLOAD,
-            novel=other.novel, target_url=other.source_url,
+            status=Job.STATUS_DOWNLOADING,
+            job_type=Job.JOB_TYPE_DOWNLOAD,
+            novel=other.novel,
+            target_url=other.source_url,
         )
         clock = FakeClock()
         calls, summary = run_with_fake_processing(
             clock, advance_by=0, budget_seconds=600, pause_seconds=0, concurrency=2
         )
-        self.assertFalse(summary['concurrency_full'])
+        self.assertFalse(summary["concurrency_full"])
         self.assertEqual(calls, [source.pk, other.pk])
 
 
@@ -197,19 +212,24 @@ class RunnerFixture(MergeTestCase):
     def make_pending_source(self, chapters=()):
         """A source (with its own novel/folders) plus chapters per ``chapters`` tuples."""
         self.counter += 1
-        novel = bare_novel(f'bg-runner-{self.counter}')
-        external = ExternalSource.objects.create(source_name=f'bg-site-{self.counter}')
+        novel = bare_novel(f"bg-runner-{self.counter}")
+        external = ExternalSource.objects.create(source_name=f"bg-site-{self.counter}")
         source = self.make_source(
-            novel, external, title=str(novel), url=f'http://bg{self.counter}/1',
-            novel_folder=f'bg-novel-{self.counter}',
-            source_folder=f'bg-source-{self.counter}',
+            novel,
+            external,
+            title=str(novel),
+            url=f"http://bg{self.counter}/1",
+            novel_folder=f"bg-novel-{self.counter}",
+            source_folder=f"bg-source-{self.counter}",
         )
         rows = []
         for number, body, fields in chapters:
             row = Chapter.objects.create(
-                novel_from_source=source, chapter_id=number,
-                url=f'http://bg{self.counter}/1/ch{number}', title=f'Chapter {number}',
-                **{'has_content': True, **fields},
+                novel_from_source=source,
+                chapter_id=number,
+                url=f"http://bg{self.counter}/1/ch{number}",
+                title=f"Chapter {number}",
+                **{"has_content": True, **fields},
             )
             if body is not None:
                 self.write_chapter_file(source, number, body)
@@ -217,13 +237,15 @@ class RunnerFixture(MergeTestCase):
         return source, rows
 
     def write_chapter_file(self, source, number, body):
-        json_dir = os.path.join(source.absolute_source_path, 'json')
+        json_dir = os.path.join(source.absolute_source_path, "json")
         os.makedirs(json_dir, exist_ok=True)
-        with open(os.path.join(json_dir, f'{number:05}.json'), 'w', encoding='utf-8') as handle:
-            if isinstance(body, str) and body.startswith('{not json'):
+        with open(
+            os.path.join(json_dir, f"{number:05}.json"), "w", encoding="utf-8"
+        ) as handle:
+            if isinstance(body, str) and body.startswith("{not json"):
                 handle.write(body)
             else:
-                json.dump({'title': f'Chapter {number}', 'body': body}, handle)
+                json.dump({"title": f"Chapter {number}", "body": body}, handle)
 
 
 class ActiveJobTests(RunnerFixture):
@@ -231,8 +253,10 @@ class ActiveJobTests(RunnerFixture):
         busy, _ = self.make_pending_source(chapters=[(1, BODY, {})])
         free, _ = self.make_pending_source(chapters=[(1, BODY, {})])
         Job.objects.create(
-            status=Job.STATUS_DOWNLOADING, job_type=Job.JOB_TYPE_DOWNLOAD,
-            novel=busy.novel, target_url=busy.source_url,
+            status=Job.STATUS_DOWNLOADING,
+            job_type=Job.JOB_TYPE_DOWNLOAD,
+            novel=busy.novel,
+            target_url=busy.source_url,
         )
 
         summary = runner.run_background_runner(pause_seconds=0)
@@ -242,26 +266,30 @@ class ActiveJobTests(RunnerFixture):
         busy.refresh_from_db()
         self.assertIsNone(busy.fingerprinted_at)
         self.assertEqual(busy.fingerprint_attempts, 0)  # a skip is not a failed read
-        self.assertFalse(ChapterFingerprint.objects.filter(
-            chapter__novel_from_source=busy).exists())
+        self.assertFalse(
+            ChapterFingerprint.objects.filter(chapter__novel_from_source=busy).exists()
+        )
         free.refresh_from_db()
         self.assertIsNotNone(free.fingerprinted_at)
 
 
 class ProcessingTests(RunnerFixture):
     def test_only_the_chapters_that_need_it_are_read_and_derived(self):
-        existing_body = 'other ' * 240
+        existing_body = "other " * 240
         source, (counted, preset_count, no_content, short, already) = (
-            self.make_pending_source(chapters=[
-                (1, BODY, {}),                                        # needs both
-                (2, BODY, {'word_count': 999}),                       # fingerprint only
-                (3, BODY, {'has_content': False}),                    # never read
-                (4, 'word ' * 10, {}),                                # word count only (too short)
-                (5, BODY, {'word_count': 240}),                       # already done: never read
-            ])
+            self.make_pending_source(
+                chapters=[
+                    (1, BODY, {}),  # needs both
+                    (2, BODY, {"word_count": 999}),  # fingerprint only
+                    (3, BODY, {"has_content": False}),  # never read
+                    (4, "word " * 10, {}),  # word count only (too short)
+                    (5, BODY, {"word_count": 240}),  # already done: never read
+                ]
+            )
         )
         stored = ChapterFingerprint.objects.create(
-            chapter=already, fingerprint=to_signed(fingerprint(existing_body)[0]),
+            chapter=already,
+            fingerprint=to_signed(fingerprint(existing_body)[0]),
             norm_length=240,
         )
 
@@ -269,10 +297,12 @@ class ProcessingTests(RunnerFixture):
         real_iter = runner.iter_source_chapters
 
         def recording_iter(path, **kwargs):
-            requested.append(set(kwargs.get('wanted_names') or ()))
+            requested.append(set(kwargs.get("wanted_names") or ()))
             yield from real_iter(path, **kwargs)
 
-        with mock.patch.object(runner, 'iter_source_chapters', side_effect=recording_iter):
+        with mock.patch.object(
+            runner, "iter_source_chapters", side_effect=recording_iter
+        ):
             summary = runner.run_background_runner(pause_seconds=0)
 
         self.assertEqual(summary[runner.DONE], 1)
@@ -295,8 +325,12 @@ class ProcessingTests(RunnerFixture):
         self.assertEqual(counted.word_count, count_words(BODY))
 
         preset_count.refresh_from_db()
-        self.assertTrue(ChapterFingerprint.objects.filter(chapter=preset_count).exists())
-        self.assertEqual(preset_count.word_count, 999)  # an existing count is not rewritten
+        self.assertTrue(
+            ChapterFingerprint.objects.filter(chapter=preset_count).exists()
+        )
+        self.assertEqual(
+            preset_count.word_count, 999
+        )  # an existing count is not rewritten
 
         self.assertFalse(ChapterFingerprint.objects.filter(chapter=no_content).exists())
         self.assertFalse(ChapterFingerprint.objects.filter(chapter=short).exists())
@@ -309,17 +343,21 @@ class ProcessingTests(RunnerFixture):
         # Idempotent: the finished source is no longer pending, so a second run
         # reads nothing at all.
         with mock.patch.object(
-            runner, 'iter_source_chapters',
-            side_effect=AssertionError('a finished source must not be re-read'),
+            runner,
+            "iter_source_chapters",
+            side_effect=AssertionError("a finished source must not be re-read"),
         ):
             summary = runner.run_background_runner(pause_seconds=0)
         self.assertEqual(summary[runner.DONE], 0)
 
     def test_a_source_with_no_candidates_is_marked_done_without_a_read(self):
-        source, _ = self.make_pending_source(chapters=[(1, None, {'has_content': False})])
+        source, _ = self.make_pending_source(
+            chapters=[(1, None, {"has_content": False})]
+        )
         with mock.patch.object(
-            runner, 'iter_source_chapters',
-            side_effect=AssertionError('nothing to derive means nothing to read'),
+            runner,
+            "iter_source_chapters",
+            side_effect=AssertionError("nothing to derive means nothing to read"),
         ):
             summary = runner.run_background_runner(pause_seconds=0)
         self.assertEqual(summary[runner.DONE], 1)
@@ -327,10 +365,12 @@ class ProcessingTests(RunnerFixture):
         self.assertIsNotNone(source.fingerprinted_at)
 
     def test_unreadable_bodies_are_left_for_the_next_run_not_marked_done(self):
-        source, (good, broken) = self.make_pending_source(chapters=[
-            (1, BODY, {}),
-            (2, '{not json', {}),
-        ])
+        source, (good, broken) = self.make_pending_source(
+            chapters=[
+                (1, BODY, {}),
+                (2, "{not json", {}),
+            ]
+        )
 
         summary = runner.run_background_runner(pause_seconds=0)
 
@@ -339,8 +379,11 @@ class ProcessingTests(RunnerFixture):
         self.assertIsNone(source.fingerprinted_at)
         self.assertEqual(source.fingerprint_attempts, 1)
         # A failed streamed read discards every body of the source.
-        self.assertFalse(ChapterFingerprint.objects.filter(
-            chapter__novel_from_source=source).exists())
+        self.assertFalse(
+            ChapterFingerprint.objects.filter(
+                chapter__novel_from_source=source
+            ).exists()
+        )
 
         # The exit rule: after a few failed reads the source is marked done
         # (and reported as unreadable) instead of blocking the backfill forever.
@@ -351,7 +394,9 @@ class ProcessingTests(RunnerFixture):
         self.assertIsNotNone(source.fingerprinted_at)
 
     def test_a_freeze_mid_source_leaves_it_unfinished_and_rereads_only_it(self):
-        frozen, (one, two) = self.make_pending_source(chapters=[(1, BODY, {}), (2, BODY, {})])
+        frozen, (one, two) = self.make_pending_source(
+            chapters=[(1, BODY, {}), (2, BODY, {})]
+        )
         other, (three,) = self.make_pending_source(chapters=[(1, BODY, {})])
 
         read_paths = []
@@ -361,9 +406,11 @@ class ProcessingTests(RunnerFixture):
             read_paths.append(path)
             yield from real_iter(path, **kwargs)
 
-        with mock.patch.object(runner, 'iter_source_chapters', side_effect=recording_iter):
+        with mock.patch.object(
+            runner, "iter_source_chapters", side_effect=recording_iter
+        ):
             with mock.patch.object(
-                runner, 'fingerprint', side_effect=KeyboardInterrupt('freeze')
+                runner, "fingerprint", side_effect=KeyboardInterrupt("freeze")
             ):
                 with self.assertRaises(KeyboardInterrupt):
                     runner.run_background_runner(pause_seconds=0)
@@ -371,11 +418,18 @@ class ProcessingTests(RunnerFixture):
         frozen.refresh_from_db()
         self.assertIsNone(frozen.fingerprinted_at)
         self.assertEqual(frozen.fingerprint_attempts, 0)
-        self.assertFalse(ChapterFingerprint.objects.filter(
-            chapter__novel_from_source=frozen).exists())
-        self.assertEqual(read_paths, [frozen.absolute_source_path])  # the other source untouched
+        self.assertFalse(
+            ChapterFingerprint.objects.filter(
+                chapter__novel_from_source=frozen
+            ).exists()
+        )
+        self.assertEqual(
+            read_paths, [frozen.absolute_source_path]
+        )  # the other source untouched
 
-        with mock.patch.object(runner, 'iter_source_chapters', side_effect=recording_iter):
+        with mock.patch.object(
+            runner, "iter_source_chapters", side_effect=recording_iter
+        ):
             summary = runner.run_background_runner(pause_seconds=0)
 
         self.assertEqual(summary[runner.DONE], 2)

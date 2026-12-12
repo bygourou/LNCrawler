@@ -10,6 +10,7 @@ those post pages. Novels hosted elsewhere (external links) are not listed.
 No lock: the REST API reports ``content.protected`` false for all 5422 posts.
 No MTL markers on the site (no "machine translation" claim; human-style English).
 """
+
 import logging
 import re
 from collections import Counter
@@ -30,7 +31,9 @@ _STATUS = {
     "on hold": NovelStatus.hiatus,
     "dropped": NovelStatus.cancelled,
 }
-_LABEL_RE = re.compile(r"^(title|author|作者|translator|status|chapters?|synopsis)\s*[:：]", re.I)
+_LABEL_RE = re.compile(
+    r"^(title|author|作者|translator|status|chapters?|synopsis)\s*[:：]", re.I
+)
 _NAV_RE = re.compile(r"\bTOC\b|Novelupdates|^CH\d", re.I)
 # Chapter slug: <prefix>-ch-<n>, <prefix>-ch-<n>-<part> or <prefix>-<n>-<part> (part 1 of 82 = 82.1).
 # Safety cap on REST search pages (100 posts each) per novel; hitting it is logged.
@@ -74,9 +77,14 @@ class AwanderingPotatoCrawler(Crawler):
             url = a["href"].split("#")[0].split("?")[0]
             if not url.startswith(self.home_url):
                 continue
-            path = url[len(self.home_url):].strip("/")
+            path = url[len(self.home_url) :].strip("/")
             label = _text(a)
-            if path and "/" not in path and label and url.rstrip("/") + "/" not in [u for u, _ in out]:
+            if (
+                path
+                and "/" not in path
+                and label
+                and url.rstrip("/") + "/" not in [u for u, _ in out]
+            ):
                 out.append((url.rstrip("/") + "/", label))
         return out
 
@@ -101,19 +109,32 @@ class AwanderingPotatoCrawler(Crawler):
                         continue  # chapter rows of a novel page, not catalog entries
                     for a in p.select("a[href]"):
                         url = a["href"].split("#")[0]
-                        if url.startswith(self.home_url) and url not in seen and _text(a):
-                            seen[url] = {"url": url, "title": _text(a), "status": status, "genre": label}
+                        if (
+                            url.startswith(self.home_url)
+                            and url not in seen
+                            and _text(a)
+                        ):
+                            seen[url] = {
+                                "url": url,
+                                "title": _text(a),
+                                "status": status,
+                                "genre": label,
+                            }
             if not seen:
                 raise LNException("No novel lists found in the site menu")
             self._novels = list(seen.values())
         return self._novels
 
     def _result(self, n: dict) -> SearchResult:
-        return SearchResult(title=n["title"], url=n["url"], info=n["status"] or n["genre"])
+        return SearchResult(
+            title=n["title"], url=n["url"], info=n["status"] or n["genre"]
+        )
 
     def search_novel(self, query: str) -> List[SearchResult]:
         q = query.strip().lower()
-        return [self._result(n) for n in self._catalog() if q in n["title"].lower()][:50]
+        return [self._result(n) for n in self._catalog() if q in n["title"].lower()][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return [self._result(n) for n in self._catalog()[offset : offset + limit]]
@@ -137,7 +158,14 @@ class AwanderingPotatoCrawler(Crawler):
         status = listed.get("status", "").lower()
         self.status = _STATUS.get(status, NovelStatus.unknown)
 
-        img = next((i for i in ec.select("img") if not re.search(r"kofi|button", i.get("src", ""))), None)
+        img = next(
+            (
+                i
+                for i in ec.select("img")
+                if not re.search(r"kofi|button", i.get("src", ""))
+            ),
+            None,
+        )
         if img is not None:
             self.novel_cover = self.image_url(img)
 
@@ -174,14 +202,21 @@ class AwanderingPotatoCrawler(Crawler):
                 prefixes[m.group(1)] += 1
             found.setdefault(url, (_text(a) or slug, _chapter_key(slug)))
         if prefixes:
-            for url, title in self._rest_chapters(prefixes.most_common(1)[0][0]).items():
-                found.setdefault(url, (title, _chapter_key(url.rstrip("/").split("/")[-1])))
+            for url, title in self._rest_chapters(
+                prefixes.most_common(1)[0][0]
+            ).items():
+                found.setdefault(
+                    url, (title, _chapter_key(url.rstrip("/").split("/")[-1]))
+                )
         # Numbered chapters by (chapter, part); unnumbered posts last, by publish date.
         ordered = sorted(
-            found.items(), key=lambda kv: (kv[1][1] is None, kv[1][1] or (0, 0), _date(kv[0]))
+            found.items(),
+            key=lambda kv: (kv[1][1] is None, kv[1][1] or (0, 0), _date(kv[0])),
         )
         for url, (title, _) in ordered:
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1)
+            )
         self.volumes = [Volume(id=1)]
 
     def _rest_chapters(self, prefix: str) -> Dict[str, str]:

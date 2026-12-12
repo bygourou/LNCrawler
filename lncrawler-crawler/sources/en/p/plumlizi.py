@@ -9,6 +9,7 @@ A hand-off post (a short body whose only link is one page of this site) is repla
 body of that page. Translator and editor credit lines ("Translated by X", "TL: X", "Edited by Y")
 are removed from the body and recorded as the novel's translators and editors.
 """
+
 import re
 from html import unescape
 from typing import List
@@ -39,12 +40,26 @@ _PROMO_PATTERNS = [
 #: a paragraph that is only the 'Previous | Index | Next' links of a chapter
 _NAV_LINE = re.compile(r"^\s*<?\s*previous\s*\|\s*index\s*\|\s*next\s*>?\s*$", re.I)
 #: element tags that can hold a credit line
-_TEXT_TAGS = ["p", "div", "span", "h1", "h2", "h3", "h4", "strong", "em", "b", "i", "font"]
+_TEXT_TAGS = [
+    "p",
+    "div",
+    "span",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "strong",
+    "em",
+    "b",
+    "i",
+    "font",
+]
 #: a body this short whose only link is one same-site page is a hand-off to that page
 _HANDOFF_MAX = 1000
 #: a site-wide notice paragraph (donation box, Discord, character list, chapter links)
 _PROMO_LINE = re.compile(
-    r"donate by going|donations? for faster|join our discord|character list:|chapter links?:", re.I
+    r"donate by going|donations? for faster|join our discord|character list:|chapter links?:",
+    re.I,
 )
 #: the cleaner puts a space between an inline tag and the punctuation after it: 'Liu <em>jie</em> .'
 _INLINE_SPACE = re.compile(r"(</(?:em|i|strong|b|span|u)>) (?=[.,!?;:)’”])")
@@ -54,7 +69,9 @@ class PlumliziCrawler(WPCategoryTemplate):
     base_url = ["https://plumlizi.com/"]
     language = "en"
     has_mtl = False
-    locked_body_re = re.compile(r"This chapter is locked|unlock this chapter|Premium Chapter", re.I)
+    locked_body_re = re.compile(
+        r"This chapter is locked|unlock this chapter|Premium Chapter", re.I
+    )
 
     def initialize(self) -> None:
         super().initialize()
@@ -67,7 +84,10 @@ class PlumliziCrawler(WPCategoryTemplate):
         cats = super()._categories(query, pages)
 
         def is_non_novel(c: dict) -> bool:
-            return any(_NON_NOVEL_RE.search(unescape(str(c.get(k) or ""))) for k in ("slug", "name"))
+            return any(
+                _NON_NOVEL_RE.search(unescape(str(c.get(k) or "")))
+                for k in ("slug", "name")
+            )
 
         return [c for c in cats if not is_non_novel(c) and c.get("count", 0) > 0]
 
@@ -78,7 +98,9 @@ class PlumliziCrawler(WPCategoryTemplate):
         role, names = m.group(1).lower(), m.group(2)
         is_editor = role.startswith(("edit", "proof", "pr"))
         target = self.editors if is_editor else self.translators
-        for name in re.split(r"\s*(?:&|,| and )\s*", re.split(r"\s+from\s+", names)[0].strip(" .")):
+        for name in re.split(
+            r"\s*(?:&|,| and )\s*", re.split(r"\s+from\s+", names)[0].strip(" .")
+        ):
             name = name.strip()
             if name and len(name) <= 80 and name not in target:
                 target.append(name)
@@ -89,7 +111,9 @@ class PlumliziCrawler(WPCategoryTemplate):
         if len(soup.get_text(" ", strip=True)) >= _HANDOFF_MAX:
             return ""
         # the hand-off link is often bare text (a URL in a paragraph), not an <a> element
-        found = [a["href"] for a in soup.select("a[href]")] + re.findall(r"https?://[^\s<>\"']+", soup.get_text(" "))
+        found = [a["href"] for a in soup.select("a[href]")] + re.findall(
+            r"https?://[^\s<>\"']+", soup.get_text(" ")
+        )
         host = urlparse(self.home_url).netloc.lower()
         # off-site links (Discord, donation pages) are promotion; only same-site pages count
         hrefs = {urljoin(chapter.url, h.rstrip(".,;)")).split("#")[0] for h in found}
@@ -109,8 +133,12 @@ class PlumliziCrawler(WPCategoryTemplate):
             slug = chapter.url.rstrip("/").split("/")[-1]
             data = self.get_json(f"{self.api}posts?_fields=content&slug={slug}")
         try:
-            html = data["content"]["rendered"] if isinstance(data, dict) else data[0]["content"]["rendered"]
-        except (KeyError, IndexError, TypeError):
+            html = (
+                data["content"]["rendered"]
+                if isinstance(data, dict)
+                else data[0]["content"]["rendered"]
+            )
+        except KeyError, IndexError, TypeError:
             raise LNException(f"No chapter body at {chapter.url}")
         if self.locked_body_re and self.locked_body_re.search(html[:3000]):
             raise LockedChapter(f"Locked chapter: {chapter.url}")

@@ -9,40 +9,40 @@ from ..utils.pagination import paginated_response
 from ..serializers.chat_serializers import ChatMessageSerializer
 
 
-@api_view(['GET'])
+@api_view(["GET"])
 def list_chat(request):
     """List chat messages, newest first. Envelope: {count, total_pages, current_page, results}."""
-    messages = ChatMessage.objects.select_related('parent', 'user')
+    messages = ChatMessage.objects.select_related("parent", "user")
     return paginated_response(
         request, messages, ChatMessageSerializer, default_size=100, max_size=100
     )
 
 
-@api_view(['POST'])
+@api_view(["POST"])
 def add_chat_message(request):
     """Post a chat message, optionally as a reply to an existing one."""
-    parent_id = request.data.get('parent_id')
-    message = request.data.get('message')
-    author_name = request.data.get('author_name')
-    contains_spoiler = bool(request.data.get('contains_spoiler', False))
+    parent_id = request.data.get("parent_id")
+    message = request.data.get("message")
+    author_name = request.data.get("author_name")
+    contains_spoiler = bool(request.data.get("contains_spoiler", False))
 
     try:
         user_instance, author_name = resolve_author(request, author_name)
     except ValidationError as exc:
-        return Response({'error': exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
         message = validate_message(message)
     except ValidationError as exc:
-        return Response({'error': exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     parent = None
     if parent_id:
         try:
             parent = ChatMessage.objects.get(id=parent_id)
-        except (ChatMessage.DoesNotExist, ValidationError, ValueError):
+        except ChatMessage.DoesNotExist, ValidationError, ValueError:
             return Response(
-                {'error': 'Parent message not found'},
+                {"error": "Parent message not found"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -55,31 +55,35 @@ def add_chat_message(request):
         parent=parent,
     )
 
-    serializer = ChatMessageSerializer(chat_message, context={'request': request})
+    serializer = ChatMessageSerializer(chat_message, context={"request": request})
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-@api_view(['PUT'])
+@api_view(["PUT"])
 def edit_chat_message(request, message_id):
     """Edit the text of a chat message. Only the message's registered author can edit it."""
     if not request.user.is_authenticated:
-        return Response({'error': 'You must be logged in to edit a message'},
-                        status=status.HTTP_401_UNAUTHORIZED)
+        return Response(
+            {"error": "You must be logged in to edit a message"},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
 
     chat_message = get_object_or_404(ChatMessage, id=message_id)
 
     if chat_message.user_id is None or chat_message.user_id != request.user.id:
-        return Response({'error': 'You can only edit your own messages'},
-                        status=status.HTTP_403_FORBIDDEN)
+        return Response(
+            {"error": "You can only edit your own messages"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     try:
-        message = validate_message(request.data.get('message'))
+        message = validate_message(request.data.get("message"))
     except ValidationError as exc:
-        return Response({'error': exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     chat_message.message = message
     chat_message.edited = True
-    chat_message.save(update_fields=['message', 'edited'])
+    chat_message.save(update_fields=["message", "edited"])
 
-    serializer = ChatMessageSerializer(chat_message, context={'request': request})
+    serializer = ChatMessageSerializer(chat_message, context={"request": request})
     return Response(serializer.data, status=status.HTTP_200_OK)

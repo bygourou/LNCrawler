@@ -4,7 +4,14 @@ from django.urls import reverse
 
 from ..models.sources_models import refresh_novel_adult
 from ..services.novel_naming import refresh_naming
-from ..models import AlternativeTitle, ExternalSource, Novel, NovelFromSource, Tag, TagAlias
+from ..models import (
+    AlternativeTitle,
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    Tag,
+    TagAlias,
+)
 from ..utils.pagination import paginate
 from .helpers import bare_novel, make_novel, make_source
 
@@ -13,10 +20,10 @@ class FuzzyTitleSearchTests(TestCase):
     def setUp(self):
         cache.clear()
         make_novel(
-        title="Bungou Stray Dogs",
-        slug="bungou-stray-dogs",
-        novel_path="b",
-    )
+            title="Bungou Stray Dogs",
+            slug="bungou-stray-dogs",
+            novel_path="b",
+        )
 
     def _titles(self, query):
         response = self.client.get(reverse("search_novels"), {"query": query})
@@ -60,7 +67,9 @@ class HiddenAdultCountTests(TestCase):
     def test_hide_counts_the_adult_matches_it_drops(self):
         data = self._search(adult="hide")
         self.assertEqual(data["count"], 1)
-        self.assertEqual([n["suggested_source"]["title"] for n in data["results"]], ["Clean Story"])
+        self.assertEqual(
+            [n["suggested_source"]["title"] for n in data["results"]], ["Clean Story"]
+        )
         self.assertEqual(data["hidden_adult"], 1)
 
     def test_hidden_count_follows_the_other_filters(self):
@@ -71,7 +80,9 @@ class HiddenAdultCountTests(TestCase):
         self.assertEqual(self._search(adult="show")["hidden_adult"], 0)
         only = self._search(adult="only")
         self.assertEqual(only["hidden_adult"], 0)
-        self.assertEqual([n["suggested_source"]["title"] for n in only["results"]], ["Smutty Story"])
+        self.assertEqual(
+            [n["suggested_source"]["title"] for n in only["results"]], ["Smutty Story"]
+        )
 
 
 class MultiTitleSearchTests(TestCase):
@@ -86,7 +97,9 @@ class MultiTitleSearchTests(TestCase):
             source_url="http://martial/1",
             language="en",
         )
-        novel_b = make_novel(title="Martial God", slug="martial-god", novel_path="martial-god")
+        novel_b = make_novel(
+            title="Martial God", slug="martial-god", novel_path="martial-god"
+        )
         NovelFromSource.objects.create(
             novel=novel_b,
             external_source=ExternalSource.objects.create(source_name="en-god"),
@@ -103,10 +116,14 @@ class MultiTitleSearchTests(TestCase):
             source_url="http://roi/1",
             language="fr",
         )
-        source_d.alternative_titles.add(AlternativeTitle.objects.create(name="L'Épée du Roi"))
+        source_d.alternative_titles.add(
+            AlternativeTitle.objects.create(name="L'Épée du Roi")
+        )
 
     def _titles(self, query):
-        response = self.client.get(reverse("search_novels"), {"query": query, "adult": "show"})
+        response = self.client.get(
+            reverse("search_novels"), {"query": query, "adult": "show"}
+        )
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in response.data["results"]]
 
@@ -128,13 +145,17 @@ class MultiTitleSearchTests(TestCase):
     def test_wildcard_characters_in_query_are_literal(self):
         # "100%_x" can't be used here: its "100" word fuzzy-matches the title on purpose.
         # Unescaped, "%_" would LIKE-match every title, and "%" / "_" would too.
-        make_novel(title="Chapter 100 X", slug="chapter-100-x", novel_path="chapter-100-x")
+        make_novel(
+            title="Chapter 100 X", slug="chapter-100-x", novel_path="chapter-100-x"
+        )
         self.assertEqual(self._titles("%_"), [])
         self.assertEqual(self._titles("%"), [])
         self.assertEqual(self._titles("_"), [])
 
     def test_synopsis_only_match_comes_after_title_match(self):
-        synopsis_novel = make_novel(title="Quiet Hall", slug="quiet-hall", novel_path="quiet-hall")
+        synopsis_novel = make_novel(
+            title="Quiet Hall", slug="quiet-hall", novel_path="quiet-hall"
+        )
         NovelFromSource.objects.create(
             novel=synopsis_novel,
             external_source=ExternalSource.objects.create(source_name="quiet-src"),
@@ -143,11 +164,17 @@ class MultiTitleSearchTests(TestCase):
             language="en",
             synopsis="A tale of dragon riders over the sea.",
         )
-        make_novel(title="Dragon Riders", slug="dragon-riders", novel_path="dragon-riders")
-        self.assertEqual(self._titles("dragon riders")[:2], ["Dragon Riders", "Quiet Hall"])
+        make_novel(
+            title="Dragon Riders", slug="dragon-riders", novel_path="dragon-riders"
+        )
+        self.assertEqual(
+            self._titles("dragon riders")[:2], ["Dragon Riders", "Quiet Hall"]
+        )
 
     def test_text_query_with_last_updated_sort(self):
-        novel = make_novel(title="Sorted Story", slug="sorted-story", novel_path="sorted-story")
+        novel = make_novel(
+            title="Sorted Story", slug="sorted-story", novel_path="sorted-story"
+        )
         NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(source_name="sorted-src"),
@@ -157,14 +184,23 @@ class MultiTitleSearchTests(TestCase):
         )
         response = self.client.get(
             reverse("search_novels"),
-            {"query": "sorted story", "adult": "show", "sort_by": "last_updated", "sort_order": "desc"},
+            {
+                "query": "sorted story",
+                "adult": "show",
+                "sort_by": "last_updated",
+                "sort_order": "desc",
+            },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([n["slug"] for n in response.data["results"]], ["sorted-story"])
+        self.assertEqual(
+            [n["slug"] for n in response.data["results"]], ["sorted-story"]
+        )
 
     def test_sort_breaks_ties_between_equal_title_matches(self):
         for slug, views in (("twin-a", 10), ("twin-b", 500)):
-            novel = Novel.objects.create(slug=slug, novel_path=slug, rank_total_views=views)
+            novel = Novel.objects.create(
+                slug=slug, novel_path=slug, rank_total_views=views
+            )
             NovelFromSource.objects.create(
                 novel=novel,
                 external_source=ExternalSource.objects.create(source_name=slug),
@@ -175,10 +211,17 @@ class MultiTitleSearchTests(TestCase):
             refresh_naming(novel)
         response = self.client.get(
             reverse("search_novels"),
-            {"query": "twin title", "adult": "show", "sort_by": "popularity", "sort_order": "desc"},
+            {
+                "query": "twin title",
+                "adult": "show",
+                "sort_by": "popularity",
+                "sort_order": "desc",
+            },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([n["slug"] for n in response.data["results"]][:2], ["twin-b", "twin-a"])
+        self.assertEqual(
+            [n["slug"] for n in response.data["results"]][:2], ["twin-b", "twin-a"]
+        )
 
 
 class HiddenAdultDistinctCountTests(TestCase):
@@ -187,12 +230,17 @@ class HiddenAdultDistinctCountTests(TestCase):
     def setUp(self):
         cache.clear()
         action = Tag.objects.create(name="Action")
-        for title, slug, is_adult in (("Clean Dup", "clean-dup", False), ("Adult Dup", "adult-dup", True)):
+        for title, slug, is_adult in (
+            ("Clean Dup", "clean-dup", False),
+            ("Adult Dup", "adult-dup", True),
+        ):
             novel = make_novel(title=title, slug=slug, novel_path=slug)
             for index in range(2):
                 source = make_source(
                     novel,
-                    external=ExternalSource.objects.create(source_name=f"{slug}-{index}"),
+                    external=ExternalSource.objects.create(
+                        source_name=f"{slug}-{index}"
+                    ),
                     source_url=f"http://{slug}/{index}",
                     is_adult=is_adult,
                 )
@@ -210,7 +258,9 @@ class HiddenAdultDistinctCountTests(TestCase):
         self.assertEqual((only["count"], only["hidden_adult"]), (1, 0))
         hide = self._data(adult="hide", tag="Action")
         self.assertEqual((hide["count"], hide["hidden_adult"]), (1, 1))
-        self.assertEqual([n["suggested_source"]["title"] for n in hide["results"]], ["Clean Dup"])
+        self.assertEqual(
+            [n["suggested_source"]["title"] for n in hide["results"]], ["Clean Dup"]
+        )
 
     def test_language_filter_counts_each_novel_once(self):
         self.assertEqual(self._data(adult="show", languages="en")["count"], 2)
@@ -235,12 +285,20 @@ class GenreFilterTests(TestCase):
         self.fantasy = Tag.objects.create(name="Fantasy", is_genre=True)
         self.isekai = Tag.objects.create(name="Isekai", is_genre=True)
         self.fantasy_source = make_source(
-            make_novel(title="Fantasy Story", slug="fantasy-story", novel_path="fantasy-story")
+            make_novel(
+                title="Fantasy Story", slug="fantasy-story", novel_path="fantasy-story"
+            )
         )
         self.isekai_source = make_source(
-            make_novel(title="Isekai Story", slug="isekai-story", novel_path="isekai-story")
+            make_novel(
+                title="Isekai Story", slug="isekai-story", novel_path="isekai-story"
+            )
         )
-        make_source(make_novel(title="Plain Story", slug="plain-story", novel_path="plain-story"))
+        make_source(
+            make_novel(
+                title="Plain Story", slug="plain-story", novel_path="plain-story"
+            )
+        )
         self.fantasy_source.tags.add(self.fantasy)
         self.fantasy_source.genres.add(self.fantasy)
         self.isekai_source.tags.add(self.isekai)
@@ -252,13 +310,17 @@ class GenreFilterTests(TestCase):
         return response.data
 
     def _titles(self, **params):
-        return sorted(n["suggested_source"]["title"] for n in self._data(**params)["results"])
+        return sorted(
+            n["suggested_source"]["title"] for n in self._data(**params)["results"]
+        )
 
     def test_one_genre_returns_only_its_novels(self):
         self.assertEqual(self._titles(genre="Fantasy"), ["Fantasy Story"])
 
     def test_genre_autocomplete_offers_only_flagged_tags(self):
-        Tag.objects.create(name="Fantasy Tales")  # matching name, but not flagged a genre
+        Tag.objects.create(
+            name="Fantasy Tales"
+        )  # matching name, but not flagged a genre
         response = self.client.get(
             reverse("autocomplete_suggestion"), {"type": "genre", "query": "fantasy"}
         )
@@ -298,9 +360,7 @@ class GenreFilterTests(TestCase):
         second.tags.add(self.isekai)
         second.genres.add(self.isekai)
 
-        self.assertEqual(
-            self._titles(genre=["Fantasy", "Isekai"]), ["Fantasy Story"]
-        )
+        self.assertEqual(self._titles(genre=["Fantasy", "Isekai"]), ["Fantasy Story"])
 
     def test_a_non_genre_tag_name_still_matches_as_genre(self):
         # Pinned decision: `is_genre` is not re-checked by the genre filter, so
@@ -357,11 +417,15 @@ class GenreFilterTests(TestCase):
 class PaginateCountParamTests(TestCase):
     def setUp(self):
         for index in range(5):
-            make_novel(title=f"Pag {index}", slug=f"pag-{index}", novel_path=f"pag-{index}")
+            make_novel(
+                title=f"Pag {index}", slug=f"pag-{index}", novel_path=f"pag-{index}"
+            )
 
     def _paginate(self, **kwargs):
         request = RequestFactory().get("/", {"page": "2", "page_size": "2"})
-        return paginate(request, Novel.objects.order_by("canonical_source__title"), 20, 50, **kwargs)
+        return paginate(
+            request, Novel.objects.order_by("canonical_source__title"), 20, 50, **kwargs
+        )
 
     def test_count_sets_the_total_without_counting(self):
         # Only the page SELECT runs: no COUNT.

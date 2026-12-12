@@ -3,6 +3,7 @@
 one novel, posts = chapters (WP REST). Lock state measured on 12 of 82
 novels (~2,600 chapters listed, 60 bodies sampled): no protected posts, no
 lock markup. Novel cover from the series page (/series/<slug>/)."""
+
 import re
 from urllib.parse import urlparse
 
@@ -10,7 +11,10 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 
 class SutekiSTeaKCrawler(WPCategoryTemplate):
-    base_url = ["https://sutekisteaktranslations.com/", "https://www.sutekisteaktranslations.com/"]
+    base_url = [
+        "https://sutekisteaktranslations.com/",
+        "https://www.sutekisteaktranslations.com/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -23,6 +27,8 @@ class SutekiSTeaKCrawler(WPCategoryTemplate):
         soup = self.get_soup(f"{self.home_url}series/{slug}/")
         for img in soup.find_all("img"):
             src = self.image_url(img) or ""
-            if "/wp-content/uploads/" in src and not re.search(r"giphy|logo", src, re.I):
+            if "/wp-content/uploads/" in src and not re.search(
+                r"giphy|logo", src, re.I
+            ):
                 self.novel_cover = src
                 break

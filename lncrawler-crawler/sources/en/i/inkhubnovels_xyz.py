@@ -17,6 +17,7 @@ pages show "This chapter is locked!" with no body.
   have no body.
 - body: ``.reading-content .text-left`` without the promo and support boxes.
 """
+
 import logging
 import re
 from html import unescape
@@ -46,7 +47,9 @@ _UPLOADER = {"ink hub", "inkhub", "translator"}
 _NOVEL_RE = re.compile(r"^https?://inkhubnovels\.xyz/manga/([a-z0-9-]+)/?$")
 # Genre slugs that mark a comic, not a novel (site type categories).
 _NON_NOVEL_GENRE_RE = re.compile(r"^(manga|manhwa|manhua|comics?|webtoons?)$", re.I)
-_SYN_LABEL_RE = re.compile(r"^(official\s+)?(synopsis|summary|description)(\s*&\s*teaser)?\s*:?$", re.I)
+_SYN_LABEL_RE = re.compile(
+    r"^(official\s+)?(synopsis|summary|description)(\s*&\s*teaser)?\s*:?$", re.I
+)
 
 
 class InkHubCrawler(Crawler):
@@ -71,7 +74,9 @@ class InkHubCrawler(Crawler):
 
     @staticmethod
     def _readable(soup) -> bool:
-        return soup.select_one(".reading-content") is not None and _LOCKED not in soup.get_text(" ")
+        return soup.select_one(
+            ".reading-content"
+        ) is not None and _LOCKED not in soup.get_text(" ")
 
     @staticmethod
     def _first_url(soup, slug: str) -> str:
@@ -86,7 +91,9 @@ class InkHubCrawler(Crawler):
     def _toc_soup(self, soup):
         """The full Madara chapter list, one request: ajax/chapters, else admin-ajax."""
         try:
-            toc = self.submit_form_for_soup(self.novel_url.rstrip("/") + "/ajax/chapters/")
+            toc = self.submit_form_for_soup(
+                self.novel_url.rstrip("/") + "/ajax/chapters/"
+            )
             if toc.select("li.wp-manga-chapter"):
                 return toc
         except Exception as e:
@@ -144,7 +151,9 @@ class InkHubCrawler(Crawler):
             seen.add(m.group(1))
             out.append(
                 SearchResult(
-                    title=unescape(a.get("title") or a.get_text(" ", strip=True)).strip(),
+                    title=unescape(
+                        a.get("title") or a.get_text(" ", strip=True)
+                    ).strip(),
                     url=a["href"],
                     info="",
                     cover=self._cover(item.select_one("img")),
@@ -158,12 +167,16 @@ class InkHubCrawler(Crawler):
             excluded: set = set()
             genres = {
                 a["href"].rstrip("/")
-                for a in self.get_soup(f"{self.home_url}manga/").select('a[href*="/manga-genre/"]')
+                for a in self.get_soup(f"{self.home_url}manga/").select(
+                    'a[href*="/manga-genre/"]'
+                )
                 if _NON_NOVEL_GENRE_RE.match(a["href"].rstrip("/").rsplit("/", 1)[-1])
             }
             for genre in sorted(genres):
                 for page in range(1, 41):
-                    soup = self.get_soup(genre + ("/" if page == 1 else f"/page/{page}/"))
+                    soup = self.get_soup(
+                        genre + ("/" if page == 1 else f"/page/{page}/")
+                    )
                     items = self._items(soup)
                     excluded.update(i.url.rstrip("/") for i in items)
                     if not items or not soup.select_one("a.next, link[rel=next]"):
@@ -190,7 +203,9 @@ class InkHubCrawler(Crawler):
         return len(body.select("p")) >= 5 and not body.select("img")
 
     def search_novel(self, query: str) -> List[SearchResult]:
-        soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}&post_type=wp-manga")
+        soup = self.get_soup(
+            f"{self.home_url}?s={quote_plus(query)}&post_type=wp-manga"
+        )
         excluded = self._non_novel_urls()
         out, seen = [], set()
         for h in soup.select(".post-title a[href]"):
@@ -198,7 +213,9 @@ class InkHubCrawler(Crawler):
             if not m or m.group(1) in seen or h["href"].rstrip("/") in excluded:
                 continue
             seen.add(m.group(1))
-            out.append(SearchResult(title=h.get_text(" ", strip=True), url=h["href"], info=""))
+            out.append(
+                SearchResult(title=h.get_text(" ", strip=True), url=h["href"], info="")
+            )
         return out[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
@@ -207,7 +224,11 @@ class InkHubCrawler(Crawler):
         seen = set()
         page = 1
         while len(out) < offset + limit and page <= 40:
-            url = f"{self.home_url}manga/" if page == 1 else f"{self.home_url}manga/page/{page}/"
+            url = (
+                f"{self.home_url}manga/"
+                if page == 1
+                else f"{self.home_url}manga/page/{page}/"
+            )
             soup = self.get_soup(url)
             items = self._items(soup)
             if not items:
@@ -236,14 +257,24 @@ class InkHubCrawler(Crawler):
             self.novel_title = title.get_text(" ", strip=True)
         else:
             og = soup.select_one('meta[property="og:title"]')
-            self.novel_title = (og.get("content") if og else "").replace(" - Ink Hub Novels", "").strip()
+            self.novel_title = (
+                (og.get("content") if og else "")
+                .replace(" - Ink Hub Novels", "")
+                .strip()
+            )
         # the summary image is a 300px thumbnail; og:image is the full cover
         og_img = soup.select_one('meta[property="og:image"]')
         self.novel_cover = (og_img.get("content") or "").strip() if og_img else ""
-        self.novel_cover = self.novel_cover or self._cover(soup.select_one(".summary_image img"))
+        self.novel_cover = self.novel_cover or self._cover(
+            soup.select_one(".summary_image img")
+        )
 
-        genres = [a.get_text(" ", strip=True) for a in soup.select('a[href*="/manga-genre/"]')]
-        tags = [a.get_text(" ", strip=True) for a in soup.select('a[href*="/manga-tag/"]')]
+        genres = [
+            a.get_text(" ", strip=True) for a in soup.select('a[href*="/manga-genre/"]')
+        ]
+        tags = [
+            a.get_text(" ", strip=True) for a in soup.select('a[href*="/manga-tag/"]')
+        ]
         self.novel_tags = list(dict.fromkeys(t for t in genres + tags if t))
 
         # the info row reads "Author: Translator: <name>" when only a translator is credited
@@ -252,13 +283,19 @@ class InkHubCrawler(Crawler):
             text = re.sub(r"^(?:authors?\s*:\s*)+", "", text, flags=re.I)
             tm = re.search(r"translators?\s*:\s*(.+)$", text, re.I)
             if tm:
-                self.translators = [x.strip() for x in tm.group(1).split(",") if x.strip()]
+                self.translators = [
+                    x.strip() for x in tm.group(1).split(",") if x.strip()
+                ]
                 text = text[: tm.start()].strip(" ,")
             if text and text.lower() not in _UPLOADER:
                 self.novel_author = text
 
         text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-        status_m = re.search(r"Chapters\s+(Completed|OnGoing|Ongoing|On Hold|Hiatus|Dropped)\b", text, re.I)
+        status_m = re.search(
+            r"Chapters\s+(Completed|OnGoing|Ongoing|On Hold|Hiatus|Dropped)\b",
+            text,
+            re.I,
+        )
         if status_m:
             self.status = _STATUS.get(status_m.group(1).lower(), NovelStatus.unknown)
         total_m = re.search(r"(\d+)\s+Chapters", text)
@@ -266,9 +303,14 @@ class InkHubCrawler(Crawler):
 
         excerpt = soup.select_one(".manga-excerpt")
         if excerpt:
-            for junk in excerpt.select("script, style, .ink-quest-board, .isl-support-box, .idb-box, .code-block"):
+            for junk in excerpt.select(
+                "script, style, .ink-quest-board, .isl-support-box, .idb-box, .code-block"
+            ):
                 junk.decompose()
-            paras = [re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip() for p in excerpt.find_all("p")]
+            paras = [
+                re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
+                for p in excerpt.find_all("p")
+            ]
             body_paras = []
             for p in paras:
                 # a bare separator line starts another title's promo block: stop here
@@ -276,8 +318,11 @@ class InkHubCrawler(Crawler):
                     break
                 body_paras.append(p)
             paras = [
-                p for p in body_paras
-                if re.search(r"\w", p) and not _PROMO_RE.search(p) and not _SYN_LABEL_RE.match(p)
+                p
+                for p in body_paras
+                if re.search(r"\w", p)
+                and not _PROMO_RE.search(p)
+                and not _SYN_LABEL_RE.match(p)
             ]
             self.novel_synopsis = "\n".join(dict.fromkeys(paras))
 
@@ -290,7 +335,9 @@ class InkHubCrawler(Crawler):
         for n, url in enumerate(urls, 1):
             self.chapters.append(Chapter(id=n, title=f"Chapter {n}", url=url, volume=1))
         if total > len(urls):
-            logger.info("Skipped %d locked chapter(s) of %s", total - len(urls), self.novel_url)
+            logger.info(
+                "Skipped %d locked chapter(s) of %s", total - len(urls), self.novel_url
+            )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
@@ -306,7 +353,9 @@ class InkHubCrawler(Crawler):
             junk.decompose()
         # the translator's "Cultural Lore & Footnotes Index" is a notes block after the
         # story text; drop it and everything after it
-        marker = body.find(string=re.compile(r"Cultural Lore\s*(&|&amp;)\s*Footnotes", re.I))
+        marker = body.find(
+            string=re.compile(r"Cultural Lore\s*(&|&amp;)\s*Footnotes", re.I)
+        )
         if marker is not None:
             block = marker.find_parent("p") or marker.parent
             for sib in list(block.find_next_siblings()):

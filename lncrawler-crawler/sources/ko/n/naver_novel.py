@@ -197,7 +197,9 @@ class NaverNovelCrawler(Crawler):
         if author is not None:
             self.novel_author = author.get_text(" ", strip=True)
 
-        items = [s.get_text(" ", strip=True) for s in soup.select("div.info_group span.item")]
+        items = [
+            s.get_text(" ", strip=True) for s in soup.select("div.info_group span.item")
+        ]
         if items:
             # First item is the genre, e.g. 로맨스.
             self.novel_tags = [items[0]]
@@ -215,9 +217,13 @@ class NaverNovelCrawler(Crawler):
             lines = [line for line in lines if line and not _EMAIL_RE.match(line)]
             if lines and _SIGNATURE_RE.match(lines[-1]):
                 lines.pop()
-            self.novel_synopsis = "\n".join(f"<p>{html.escape(line)}</p>" for line in lines)
+            self.novel_synopsis = "\n".join(
+                f"<p>{html.escape(line)}</p>" for line in lines
+            )
 
-        for index, (number, title_text) in enumerate(self._episodes(prefix, novel_id), 1):
+        for index, (number, title_text) in enumerate(
+            self._episodes(prefix, novel_id), 1
+        ):
             self.chapters.append(
                 Chapter(
                     id=index,
@@ -254,7 +260,9 @@ class NaverNovelCrawler(Crawler):
         soup = self.get_soup(chapter.url)
         body = soup.select_one("div.detail_view_content")
         if body is None:
-            logger.info("No readable text at %s (paid or unavailable); skipping", chapter.url)
+            logger.info(
+                "No readable text at %s (paid or unavailable); skipping", chapter.url
+            )
             return ""
         for br in body.find_all("br"):
             br.replace_with("\n")

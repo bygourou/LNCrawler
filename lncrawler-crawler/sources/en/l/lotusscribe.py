@@ -53,7 +53,7 @@ def _truthy(value) -> bool:
 def _int(value) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 
@@ -167,10 +167,16 @@ class LotusScribeCrawler(Crawler):
         self.novel_title = (novel.get("novel_title") or "").strip()
         self.novel_author = (novel.get("author") or "").strip()
         original = (novel.get("novel_title_original") or "").strip()
-        self.alternative_titles = [original] if original and original != self.novel_title else []
+        self.alternative_titles = (
+            [original] if original and original != self.novel_title else []
+        )
 
         translator = props.get("novel_translator") or {}
-        name = (translator.get("translator_name") or "").strip() if isinstance(translator, dict) else ""
+        name = (
+            (translator.get("translator_name") or "").strip()
+            if isinstance(translator, dict)
+            else ""
+        )
         self.translators = [name] if name else []
 
         self.genres = _unique(str(novel.get("genre") or "").split(","))
@@ -182,7 +188,11 @@ class LotusScribeCrawler(Crawler):
         self.novel_synopsis = self._html_paragraphs(novel.get("synopsis") or "")
 
         status_tag = soup.select_one(".nd-status")
-        key = status_tag.get_text(strip=True).lower() if isinstance(status_tag, Tag) else ""
+        key = (
+            status_tag.get_text(strip=True).lower()
+            if isinstance(status_tag, Tag)
+            else ""
+        )
         self.status = parse_status(key) or NovelStatus.unknown
 
         links: dict = {}

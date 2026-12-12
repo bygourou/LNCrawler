@@ -73,7 +73,11 @@ class TrxsCrawler(Crawler):
         Returns at most a few result pages (about 15 per page). Returns [] when
         the site's per-minute search limit is hit.
         """
-        body = "keyboard=" + quote(query.encode("gbk", errors="ignore")) + "&show=title&classid=0"
+        body = (
+            "keyboard="
+            + quote(query.encode("gbk", errors="ignore"))
+            + "&show=title&classid=0"
+        )
         soup = self.post_soup(
             self.absolute_url("/e/search/index.php"),
             data=body,
@@ -172,7 +176,8 @@ class TrxsCrawler(Crawler):
         # The title and 作者 can share one line ("title 作者：name"), hence the search.
         first = next((j for j, t in enumerate(raw) if t.startswith("　")), 0)
         if any(
-            re.search(r"作者[:：]", t) or t.strip().startswith("简介") for t in raw[:first]
+            re.search(r"作者[:：]", t) or t.strip().startswith("简介")
+            for t in raw[:first]
         ):
             raw = raw[first:]
         paragraphs = [t.strip() for t in raw]

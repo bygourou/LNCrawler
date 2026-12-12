@@ -6,10 +6,19 @@ scheduler task, so the values can be up to one scheduler interval stale. Tag.nov
 by refresh_name_counts, for the autocomplete; that refresh also runs the
 genre vote, writing Tag.genre_sites/tag_sites/is_genre.
 """
+
 from django.conf import settings
 from django.db import connection
 
-from ..models import Author, ExternalSource, Novel, NovelFromSource, NovelRating, Tag, WeeklySourceView
+from ..models import (
+    Author,
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    NovelRating,
+    Tag,
+    WeeklySourceView,
+)
 
 
 def refresh_novel_rankings():
@@ -76,10 +85,16 @@ def refresh_name_counts():
     """
     source = NovelFromSource._meta.db_table
     tag_updated = _refresh_name_count(
-        Tag._meta.db_table, NovelFromSource.tags.through._meta.db_table, "tag_id", source,
+        Tag._meta.db_table,
+        NovelFromSource.tags.through._meta.db_table,
+        "tag_id",
+        source,
     )
     author_updated = _refresh_name_count(
-        Author._meta.db_table, NovelFromSource.authors.through._meta.db_table, "author_id", source,
+        Author._meta.db_table,
+        NovelFromSource.authors.through._meta.db_table,
+        "author_id",
+        source,
     )
     genre_updated = _refresh_genre_vote()
     return tag_updated + author_updated + genre_updated

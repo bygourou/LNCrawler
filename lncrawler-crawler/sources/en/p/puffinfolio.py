@@ -126,7 +126,9 @@ class PuffinFolioCrawler(Crawler):
         if subtitle:
             # "十贯娘子 · Shi Guan Niangzi": original script, then romanisation.
             parts = [p.strip() for p in subtitle.get_text(" ", strip=True).split("·")]
-            self.alternative_titles = [p for p in parts[:2] if p and p != self.novel_title]
+            self.alternative_titles = [
+                p for p in parts[:2] if p and p != self.novel_title
+            ]
 
         cover = soup.select_one("img.cover-art")
         if cover:

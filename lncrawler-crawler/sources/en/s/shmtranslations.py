@@ -29,9 +29,7 @@ _FIELD_RE = re.compile(
     r"Anime Trailer|Vol\s*\d+\s*Trailer|Equivalent Chapters|Just a reminder|Please)\b\s*:?\s*(.*)$",
     re.I,
 )
-_NAV_TEXT = (
-    r"^\s*(Previous|Next|ToC|\|)(\s*\|?\s*(Previous|Next|ToC))*\s*\|?\s*$"
-)
+_NAV_TEXT = r"^\s*(Previous|Next|ToC|\|)(\s*\|?\s*(Previous|Next|ToC))*\s*\|?\s*$"
 
 
 def _norm(text: str) -> str:
@@ -90,7 +88,11 @@ class ShmTranslationsCrawler(WPCategoryTemplate):
             m = _FIELD_RE.match(line)
             if m:
                 key = m.group(1).lower().split()[0]
-                current = key if key in ("alternative", "synopsis", "author", "tags") else None
+                current = (
+                    key
+                    if key in ("alternative", "synopsis", "author", "tags")
+                    else None
+                )
                 if current and m.group(2):
                     fields.setdefault(current, []).append(m.group(2))
                 continue

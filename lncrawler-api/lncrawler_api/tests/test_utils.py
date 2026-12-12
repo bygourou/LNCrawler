@@ -13,11 +13,19 @@ class DedupHelperTests(TestCase):
         from ..views.friends_views import friend_user_queryset
 
         User = get_user_model()
-        alice = User.objects.create_user(username="alice", email="alice@x.com", password="x")
+        alice = User.objects.create_user(
+            username="alice", email="alice@x.com", password="x"
+        )
         bob = User.objects.create_user(username="bob", email="bob@x.com", password="x")
-        carol = User.objects.create_user(username="carol", email="carol@x.com", password="x")
-        Friendship.objects.create(requester=alice, addressee=bob, status=Friendship.ACCEPTED)
-        Friendship.objects.create(requester=carol, addressee=alice, status=Friendship.PENDING)
+        carol = User.objects.create_user(
+            username="carol", email="carol@x.com", password="x"
+        )
+        Friendship.objects.create(
+            requester=alice, addressee=bob, status=Friendship.ACCEPTED
+        )
+        Friendship.objects.create(
+            requester=carol, addressee=alice, status=Friendship.PENDING
+        )
 
         self.assertEqual(set(friend_user_queryset(alice)), {bob})
         self.assertEqual(set(friend_user_queryset(bob)), {alice})

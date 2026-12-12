@@ -66,7 +66,7 @@ class MochistarCrawler(WPWebnovelTemplate):
     def _embedded_cover(w: dict) -> Optional[str]:
         try:
             return w["_embedded"]["wp:featuredmedia"][0]["source_url"] or None
-        except (KeyError, IndexError, TypeError):
+        except KeyError, IndexError, TypeError:
             return None
 
     def _result(self, w: dict) -> SearchResult:
@@ -163,7 +163,9 @@ class MochistarCrawler(WPWebnovelTemplate):
         # plain paragraphs: the editor's <span style=...> wrappers are dropped
         soup = BeautifulSoup(f"<div>{rendered}</div>", "lxml")
         paras = [
-            p.get_text(" ", strip=True) for p in soup.select("p") if p.get_text(strip=True)
+            p.get_text(" ", strip=True)
+            for p in soup.select("p")
+            if p.get_text(strip=True)
         ]
         if not paras and soup.get_text(strip=True):
             paras = [soup.get_text(" ", strip=True)]

@@ -9,6 +9,7 @@ not read; they are skipped as locked. Status comes from the site's
 translated-novels page. Translator notes stay; the watermark lines and the
 "Title (CODE)" header are removed.
 """
+
 import re
 from datetime import timedelta
 from typing import Dict, List, Optional, Tuple
@@ -43,7 +44,9 @@ _WATERMARKS = [
 ]
 
 # The "Title (CODE)" line that opens a chapter body, with any wrapping tags.
-_HEADER = re.compile(r"^\s*(?:<[^>]+>\s*)*[^<>()\n]{2,80}\([A-Z][A-Z0-9 ]{1,19}\)\s*(?:</[^>]+>\s*)*")
+_HEADER = re.compile(
+    r"^\s*(?:<[^>]+>\s*)*[^<>()\n]{2,80}\([A-Z][A-Z0-9 ]{1,19}\)\s*(?:</[^>]+>\s*)*"
+)
 
 
 def _key(text: str) -> str:
@@ -68,7 +71,9 @@ def _intro_fields(lines: List[str]) -> Tuple[str, str]:
     for i, line in enumerate(lines):
         low = line.lower()
         if not author and low.startswith("author:"):
-            author = line[len("author:"):].strip() or (lines[i + 1] if i + 1 < len(lines) else "")
+            author = line[len("author:") :].strip() or (
+                lines[i + 1] if i + 1 < len(lines) else ""
+            )
         if low in ("synopsis:", "description:"):
             in_synopsis = True
         elif in_synopsis:
@@ -82,7 +87,9 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
     base_url = ["https://inkytranslator.blogspot.com/"]
     language = "en"
     # Moved off-site: the chapter text is a stub here, so the chapter is locked.
-    locked_re = re.compile(r"no longer available on this website|moved to Wattpad", re.I)
+    locked_re = re.compile(
+        r"no longer available on this website|moved to Wattpad", re.I
+    )
     skip_title_re = re.compile(
         r"^\s*(announcement|notice|index|table of contents)\b|\([A-Z][A-Z0-9 ]{1,19}\)\s*$",
         re.I,
@@ -110,14 +117,19 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             entries: List[dict] = []
             start = 1
             while True:
-                feed = (self.get_json(
-                    f"{self.home_url}feeds/posts/summary/-/{quote(label, safe='')}"
-                    f"?alt=json&max-results=150&start-index={start}"
-                ).get("feed") or {})
+                feed = (
+                    self.get_json(
+                        f"{self.home_url}feeds/posts/summary/-/{quote(label, safe='')}"
+                        f"?alt=json&max-results=150&start-index={start}"
+                    ).get("feed")
+                    or {}
+                )
                 batch = feed.get("entry") or []
                 entries += batch
                 start += len(batch)
-                total = int((feed.get("openSearch$totalResults") or {}).get("$t", 0) or 0)
+                total = int(
+                    (feed.get("openSearch$totalResults") or {}).get("$t", 0) or 0
+                )
                 if not batch or start > total:
                     break
             _SUMMARY[key] = entries
@@ -203,11 +215,19 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
         if self.home_url not in _STATUS:
             table: Dict[str, NovelStatus] = {}
             slug = next(
-                (s for s, t in self.pages().items() if re.search(r"translated novels", t, re.I)),
+                (
+                    s
+                    for s, t in self.pages().items()
+                    if re.search(r"translated novels", t, re.I)
+                ),
                 None,
             )
             if slug:
-                text = " ".join(self.get_soup(f"{self.home_url}p/{slug}").get_text("\n", strip=True).split("\n"))
+                text = " ".join(
+                    self.get_soup(f"{self.home_url}p/{slug}")
+                    .get_text("\n", strip=True)
+                    .split("\n")
+                )
                 for chunk in text.split("➺")[1:]:
                     m = re.match(r"\s*(.+?)\s*\(\s*([^()]+?)\s*\)", chunk)
                     if not m:
@@ -226,7 +246,10 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
         intro = self._intro(label)
         if intro and intro["link"]:
             body = self.get_soup(intro["link"]).select_one(self.body_selector)
-            lines = [x.strip() for x in (body.get_text("\n", strip=True) if body else "").split("\n")]
+            lines = [
+                x.strip()
+                for x in (body.get_text("\n", strip=True) if body else "").split("\n")
+            ]
             author, synopsis = _intro_fields(lines)
             if author:
                 self.novel_author = author

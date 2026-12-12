@@ -14,6 +14,7 @@ Usage (run with -I so no local file shadows the stdlib):
     python3 -I nf_crawl.py directory
     python3 -I nf_crawl.py sites [--min-series 6]
 """
+
 import argparse
 import csv
 import html
@@ -29,8 +30,10 @@ from pathlib import Path
 BASE = "https://novelfinder.net"
 OUT = Path(os.path.expanduser("~/.cache/nu-groups/nf"))
 DELAY = float(os.environ.get("NF_DELAY", "1.5"))
-UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
+UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+)
 HEADERS = {
     "User-Agent": UA,
     "Accept": "text/html,application/xhtml+xml",
@@ -40,8 +43,7 @@ HEADERS = {
 CARD_SPLIT = '<article class="groupDirectoryCard">'
 CARD_SERIES = re.compile(r'<span class="metricPill">([\d,]+)<!-- --> series</span>')
 CARD_LINK = re.compile(r'<a href="/groups/([^"]+)">([^<]*)</a>')
-SITE_LINK = re.compile(
-    r'<a href="(https?://[^"]+)"[^>]*class="groupMetricsBar__link"')
+SITE_LINK = re.compile(r'<a href="(https?://[^"]+)"[^>]*class="groupMetricsBar__link"')
 MANGA_WORDS = re.compile(r"\b(manga|manhwa|manhua|comic|webtoon|scanlation)\b", re.I)
 SKIP_HOSTS = ("novelfinder.net", "discord.gg")
 
@@ -68,11 +70,13 @@ def parse_directory(page_html):
         link = CARD_LINK.search(chunk)
         if not (series and link):
             continue
-        rows.append({
-            "slug": link.group(1),
-            "name": html.unescape(link.group(2)),
-            "series": int(series.group(1).replace(",", "")),
-        })
+        rows.append(
+            {
+                "slug": link.group(1),
+                "name": html.unescape(link.group(2)),
+                "series": int(series.group(1).replace(",", "")),
+            }
+        )
     return rows
 
 
@@ -92,8 +96,11 @@ def crawl_directory():
         for r in new:
             seen.add(r["slug"])
         rows.extend(new)
-        print(f"page {page}: {len(page_rows)} cards, total {len(rows)}",
-              file=sys.stderr, flush=True)
+        print(
+            f"page {page}: {len(page_rows)} cards, total {len(rows)}",
+            file=sys.stderr,
+            flush=True,
+        )
         page += 1
         time.sleep(DELAY)
     tmp = OUT / "directory.csv.tmp"
@@ -120,8 +127,11 @@ def crawl_sites(min_series):
     cache_path = OUT / "sites.json"
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
     todo = [g for g in groups if g["slug"] not in cache]
-    print(f"{len(groups)} groups over threshold, {len(todo)} to fetch",
-          file=sys.stderr, flush=True)
+    print(
+        f"{len(groups)} groups over threshold, {len(todo)} to fetch",
+        file=sys.stderr,
+        flush=True,
+    )
     for i, g in enumerate(todo, 1):
         try:
             page_html = get(f"{BASE}/groups/{g['slug']}")
@@ -149,14 +159,22 @@ def crawl_sites(min_series):
             info = cache.get(g["slug"])
             if info is None:
                 continue
-            writer.writerow([g["slug"], g["name"], g["series"],
-                             info["website"] or "", int(info["manga_hint"])])
+            writer.writerow(
+                [
+                    g["slug"],
+                    g["name"],
+                    g["series"],
+                    info["website"] or "",
+                    int(info["manga_hint"]),
+                ]
+            )
     print(f"wrote {OUT / 'groups_sites.csv'}", file=sys.stderr)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("directory")
     sites = sub.add_parser("sites")

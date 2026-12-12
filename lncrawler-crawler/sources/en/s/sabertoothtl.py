@@ -16,6 +16,7 @@ The header name links to the WordPress account (``/author/<slug>/``) and the
 blurb has no author line, so no real author is shown: ``novel_author`` stays
 empty.
 """
+
 import logging
 from typing import List
 
@@ -39,7 +40,9 @@ class SabertoothTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
         try:
             return self._browse_rest_catalog(offset, limit)
         except Exception as e:
-            logger.warning("REST story list unavailable (%s); reading the home-page cards", e)
+            logger.warning(
+                "REST story list unavailable (%s); reading the home-page cards", e
+            )
         self.rest_story_catalog = False
         try:
             return super().browse_novels(offset, limit)
@@ -53,5 +56,9 @@ class SabertoothTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
     def parse_chapter_groups(self, soup: BeautifulSoup) -> None:
         premium = len(soup.select("li.chapter-group__list-item .premium-badge"))
         if premium:
-            logger.info("Skipped %d premium chapter(s) (not published) of %s", premium, self.novel_url)
+            logger.info(
+                "Skipped %d premium chapter(s) (not published) of %s",
+                premium,
+                self.novel_url,
+            )
         super().parse_chapter_groups(soup)

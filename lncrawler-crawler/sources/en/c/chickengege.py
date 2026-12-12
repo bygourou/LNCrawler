@@ -40,7 +40,9 @@ class ChickenGegeCrawler(Crawler):
         url = f"{self.base_url[0]}/wp-json/wp/v2/novels?per_page=100"
         response = self.get_response(url)
         return [
-            SearchResult(title=item["name"], url=item["link"], info=f"{item['count']} chapters")
+            SearchResult(
+                title=item["name"], url=item["link"], info=f"{item['count']} chapters"
+            )
             for item in response.json()
             if query in item["name"].lower() and item.get("count", 0) > 0
         ][:10]

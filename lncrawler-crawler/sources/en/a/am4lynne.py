@@ -7,6 +7,7 @@ category, oldest first, read by WordPressComBlogTemplate. Posts that carry a sit
 bucket (the Novel Index entries) are not chapters. The novel's Novel Index post gives
 author, status, synopsis and cover.
 """
+
 import re
 import threading
 from html import unescape
@@ -14,11 +15,16 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from lncrawl.models import Chapter, NovelStatus
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 _NON_NOVEL_RE = re.compile(r"(novel-index|uncategorized|no-category|announcements?)")
 _KEYS = r"Description|Status|Author|Artist|TL/Edit|Translator|Editor|Genres?|Tags?|Note|Raws?|Table of Contents"
-_LABEL = re.compile(rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS})\s*:|\s+Table of Contents|$)", re.I)
+_LABEL = re.compile(
+    rf"\b({_KEYS})\s*:\s*(.*?)(?=\s+(?:{_KEYS})\s*:|\s+Table of Contents|$)", re.I
+)
 # Navigation line at the end of a post ('Previous | Table of Contents | Next').
 _NAV_RE = re.compile(r"^(previous|prev)\b.*\b(contents?|next)\b", re.I)
 _STATUS_RE = re.compile(r"^(ongoing|completed|hiatus|cancelled|dropped)\b", re.I)
@@ -29,7 +35,9 @@ _BOILER_RE = re.compile(
     re.I,
 )
 # Credit line inside a chapter ('TL/Edit : Name'): the names are recorded, the line dropped.
-_CREDIT_RE = re.compile(r"^(tl\s*/\s*edit|tl|translators?|editors?|edit|author|artist)\s*:\s*(.+)$", re.I)
+_CREDIT_RE = re.compile(
+    r"^(tl\s*/\s*edit|tl|translators?|editors?|edit|author|artist)\s*:\s*(.+)$", re.I
+)
 _NAME_SPLIT_RE = re.compile(r"\s*(?:,|&| and )\s*")
 _CREDIT_LOCK = threading.Lock()
 
@@ -109,7 +117,10 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             "?category=novel-index&number=100&fields=ID,title,URL,content,featured_image,categories,tags&order=ASC"
         )
         for post in data.get("posts") or []:
-            cats = [unescape(c.get("name", "")) for c in (post.get("categories") or {}).values()]
+            cats = [
+                unescape(c.get("name", ""))
+                for c in (post.get("categories") or {}).values()
+            ]
             if self.novel_title in cats:
                 self._parse_index(post)
                 break
@@ -124,7 +135,9 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if fields.get("status"):
             m = _STATUS_RE.match(fields["status"])
             if m:
-                self.status = NovelStatus.__members__.get(m.group(1).lower(), NovelStatus.unknown)
+                self.status = NovelStatus.__members__.get(
+                    m.group(1).lower(), NovelStatus.unknown
+                )
         if fields.get("description"):
             self.novel_synopsis = fields["description"]
         tl_edit = fields.get("tl/edit")
@@ -134,7 +147,12 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         ed = fields.get("editor") or fields.get("edit") or tl_edit
         if ed:
             self.editors = _names(ed)
-        raw = fields.get("genres") or fields.get("genre") or fields.get("tags") or fields.get("tag")
+        raw = (
+            fields.get("genres")
+            or fields.get("genre")
+            or fields.get("tags")
+            or fields.get("tag")
+        )
         tags = [g.strip() for g in (raw or "").split(",") if g.strip()]
         tags += [t.get("name", "").strip() for t in (post.get("tags") or {}).values()]
         tags = list(dict.fromkeys(t for t in tags if t))

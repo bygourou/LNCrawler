@@ -15,6 +15,7 @@ Adult content: the site marks no R18 / adult flag; its BL tag is a genre
 label, so ``is_adult`` is not set. Human translation: credits in the bodies;
 no MTL marker was found.
 """
+
 import logging
 import re
 from difflib import SequenceMatcher
@@ -34,7 +35,9 @@ _LABEL_RE = re.compile(
     re.I,
 )
 _MULTI = {"tags", "summary", "novel synopsis", "synopsis"}
-_JUNK_LINE = re.compile(r"(?i)ko-?fi|buy me a coffee|^\s*(table of contents|toc|(previous|next) chapter)\s*$")
+_JUNK_LINE = re.compile(
+    r"(?i)ko-?fi|buy me a coffee|^\s*(table of contents|toc|(previous|next) chapter)\s*$"
+)
 
 
 def _strip_abbr(title: str) -> str:
@@ -122,7 +125,11 @@ class ZiaReads(WPCategoryTemplate):
         for a in soup.select("a[href]"):
             href = a["href"]
             title = a.get_text(strip=True)
-            if not re.search(r"ziareads\.com/\d{4}/\d{2}/\d{2}/", href) or not title or title == "More…":
+            if (
+                not re.search(r"ziareads\.com/\d{4}/\d{2}/\d{2}/", href)
+                or not title
+                or title == "More…"
+            ):
                 continue
             if _same_title(name, title):
                 return href, title
@@ -143,7 +150,11 @@ class ZiaReads(WPCategoryTemplate):
         sec = _sections(el.get_text("\n", strip=True).split("\n"))
 
         cover = next(
-            (i.get("src", "") for i in el.select("img") if "cover" in i.get("src", "").lower()),
+            (
+                i.get("src", "")
+                for i in el.select("img")
+                if "cover" in i.get("src", "").lower()
+            ),
             "",
         )
         if cover:

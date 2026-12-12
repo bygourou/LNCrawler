@@ -89,7 +89,9 @@ class NovelDaysCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
         info = self._info_map(soup)
-        self.status = _STATUSES.get(info.get("執筆状況", "").strip(), NovelStatus.unknown)
+        self.status = _STATUSES.get(
+            info.get("執筆状況", "").strip(), NovelStatus.unknown
+        )
 
         self.volumes.append(Volume(id=1, title="Volume 1"))
         for item in soup.select("ol > li > a[href*='/works/episode/']"):

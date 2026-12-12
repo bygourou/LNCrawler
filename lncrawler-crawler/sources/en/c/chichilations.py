@@ -7,6 +7,7 @@ navigation, not a novel. Categories with no series page (poems, notices) are lef
 Chapters are the category's posts (WordPress.com API). Excerpt posts that end with "[…]" link to an
 outside copy; they are locked and skipped.
 """
+
 import logging
 import re
 from collections import Counter
@@ -34,15 +35,32 @@ _BOILERPLATE = re.compile(
     re.I,
 )
 
-_LABELS = {"CH", "Author", "Pairing", "Rating", "Genre", "Status", "Alt Titles", "Chapter total", "Wordcount"}
-_LABEL_LINE = re.compile(r"^(%s):\s*(.+)$" % "|".join(re.escape(x) for x in sorted(_LABELS, key=len, reverse=True)))
+_LABELS = {
+    "CH",
+    "Author",
+    "Pairing",
+    "Rating",
+    "Genre",
+    "Status",
+    "Alt Titles",
+    "Chapter total",
+    "Wordcount",
+}
+_LABEL_LINE = re.compile(
+    r"^(%s):\s*(.+)$"
+    % "|".join(re.escape(x) for x in sorted(_LABELS, key=len, reverse=True))
+)
 _TOC = re.compile(r"^table of contents:?$", re.I)
 
 
 def _page_title(soup) -> str:
     """Series name of a page: og:title, else <title>, without the site name."""
     meta = soup.select_one('meta[property="og:title"]')
-    raw = meta.get("content") if meta and meta.get("content") else (soup.title.get_text(" ", strip=True) if soup.title else "")
+    raw = (
+        meta.get("content")
+        if meta and meta.get("content")
+        else (soup.title.get_text(" ", strip=True) if soup.title else "")
+    )
     return re.split(r"\s+[|–—]\s+", raw)[0].strip()
 
 
@@ -68,7 +86,9 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._series_cache: Optional[Dict[str, Tuple[str, str]]] = None  # category slug -> (title, page URL)
+        self._series_cache: Optional[Dict[str, Tuple[str, str]]] = (
+            None  # category slug -> (title, page URL)
+        )
         self._novel_page: Optional[str] = None
 
     # -- discovery ----------------------------------------------------- #
@@ -84,25 +104,42 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
                     if seg and "/" not in seg and seg not in _NOT_PAGE:
                         index.setdefault(seg, prefix + seg + "/")
 
-            cats = self.get_json(f"{_API}{_SITE}/categories?number=100").get("categories") or []
+            cats = (
+                self.get_json(f"{_API}{_SITE}/categories?number=100").get("categories")
+                or []
+            )
             totals: Dict[str, int] = {}
-            shares: Dict[str, Counter] = {}  # page slug -> category slug -> posts linking that page
+            shares: Dict[
+                str, Counter
+            ] = {}  # page slug -> category slug -> posts linking that page
             for c in cats:
                 slug = c.get("slug") or ""
-                if not c.get("post_count") or _NON_NOVEL.search(f"{slug} {c.get('name') or ''}"):
+                if not c.get("post_count") or _NON_NOVEL.search(
+                    f"{slug} {c.get('name') or ''}"
+                ):
                     continue
-                posts = self.get_json(
-                    f"{_API}{_SITE}/posts/?number=100&fields=URL,content&category={quote(slug)}"
-                ).get("posts") or []
+                posts = (
+                    self.get_json(
+                        f"{_API}{_SITE}/posts/?number=100&fields=URL,content&category={quote(slug)}"
+                    ).get("posts")
+                    or []
+                )
                 totals[slug] = len(posts)
                 for p in posts:
-                    for seg in {m.strip("/").split("/")[-1] for m in _POST_LINK.findall(p.get("content") or "")}:
+                    for seg in {
+                        m.strip("/").split("/")[-1]
+                        for m in _POST_LINK.findall(p.get("content") or "")
+                    }:
                         if seg in index:
                             shares.setdefault(seg, Counter())[slug] += 1
 
-            best: Dict[str, Tuple[int, str]] = {}  # category -> (posts linking its page, page slug)
+            best: Dict[
+                str, Tuple[int, str]
+            ] = {}  # category -> (posts linking its page, page slug)
             for seg, counts in shares.items():
-                heavy = [s for s, n in counts.items() if totals.get(s) and 2 * n >= totals[s]]
+                heavy = [
+                    s for s, n in counts.items() if totals.get(s) and 2 * n >= totals[s]
+                ]
                 if len(heavy) > 1:
                     continue  # linked by most posts of several categories: navigation
                 owner, n = counts.most_common(1)[0]
@@ -116,11 +153,15 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
         return self._series_cache
 
     def _catalog(self) -> List[SearchResult]:
-        return [SearchResult(title=title, url=url) for title, url in self._series().values()]
+        return [
+            SearchResult(title=title, url=url) for title, url in self._series().values()
+        ]
 
     def search_novel(self, query: str) -> List[SearchResult]:
         terms = [t for t in query.lower().split() if t]
-        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._catalog() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._catalog()[offset : offset + limit]
@@ -130,7 +171,9 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
     def novel_key(self, post: dict) -> Optional[str]:
         """Series title of the post's category, or None for a post outside the novel categories."""
         series = self._series()
-        for term in (post.get("categories") or {}).values():  # keyed by name, so read each term's slug
+        for term in (
+            post.get("categories") or {}
+        ).values():  # keyed by name, so read each term's slug
             if term.get("slug") in series:
                 return series[term["slug"]][0]
         return None
@@ -156,7 +199,11 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
     def _is_locked(self, post: dict) -> bool:
         if super()._is_locked(post):
             return True
-        return bool(_EXCERPT_END.search(self.make_soup(post.get("content") or "").get_text(" ", strip=True)))
+        return bool(
+            _EXCERPT_END.search(
+                self.make_soup(post.get("content") or "").get_text(" ", strip=True)
+            )
+        )
 
     # -- novel --------------------------------------------------------- #
 
@@ -176,12 +223,16 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
             self.novel_url = page
         ec = self.get_soup(page).select_one("div.entry-content")
         if not ec:
-            logger.warning("No entry-content on %s: no synopsis, tags or cover", self.novel_url)
+            logger.warning(
+                "No entry-content on %s: no synopsis, tags or cover", self.novel_url
+            )
             return
         self._parse_header(ec)
 
     def _parse_header(self, ec) -> None:
-        lines = [x.strip() for x in ec.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in ec.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         end = next((i for i, ln in enumerate(lines) if _TOC.match(ln)), len(lines))
         fields, blurb = {}, []
         i = 0
@@ -208,11 +259,22 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
         if fields.get("Author"):
             self.novel_author = re.sub(r"\s*\(.*?\)\s*", " ", fields["Author"]).strip()
         self.novel_synopsis = "\n".join(blurb)
-        self.novel_tags = [g.strip() for g in fields.get("Genre", "").split("/") if g.strip()]
+        self.novel_tags = [
+            g.strip() for g in fields.get("Genre", "").split("/") if g.strip()
+        ]
         alt = fields.get("CH") or fields.get("Alt Titles", "")
-        self.alternative_titles = [a.strip() for a in re.split(r"[/,]", alt) if a.strip()]
+        self.alternative_titles = [
+            a.strip() for a in re.split(r"[/,]", alt) if a.strip()
+        ]
         self.status = _status_from(fields.get("Status", "")) or NovelStatus.unknown
 
-        img = next((i for i in ec.select("img") if "wp-content/uploads" in (i.get("src") or "")), None)
+        img = next(
+            (
+                i
+                for i in ec.select("img")
+                if "wp-content/uploads" in (i.get("src") or "")
+            ),
+            None,
+        )
         if img:
             self.novel_cover = self.image_url(img).split("?")[0]

@@ -101,11 +101,7 @@ class WuxiaClick(Crawler):
         needed = offset + limit
         page = 1
         total_pages = 1
-        while (
-            len(results) < needed
-            and page <= total_pages
-            and page <= MAX_LIST_PAGES
-        ):
+        while len(results) < needed and page <= total_pages and page <= MAX_LIST_PAGES:
             url = home_url + "browse"
             if page > 1:
                 url += "?page=%d" % page

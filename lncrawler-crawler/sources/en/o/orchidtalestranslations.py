@@ -16,6 +16,7 @@ author's name and "X by Y" entries. Translator is not shown on these pages, so n
 recorded. Chapters are the posts themselves: password-protected or paywalled posts are
 skipped and counted, and translator notes stay in the body.
 """
+
 import logging
 import re
 from typing import Dict, Optional
@@ -25,7 +26,10 @@ from urllib.parse import quote, unquote, urlparse
 from bs4 import NavigableString
 from slugify import slugify
 
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +38,9 @@ _NON_NOVEL = re.compile(r"^(no-category|uncategorized|author)$")
 # Adult-content category or tag names.
 _ADULT = re.compile(r"^(18\+|r-?18|adult|nsfw|mature)$", re.I)
 # Paywall text on a post (early access, Patreon-only).
-_LOCKED = re.compile(r"\b(?:early access|available on patreon|patreon exclusive)\b", re.I)
+_LOCKED = re.compile(
+    r"\b(?:early access|available on patreon|patreon exclusive)\b", re.I
+)
 # Labels on a series page: "Author:" (value on the same or next line), "Synopsis:" block,
 # and the end of the synopsis block.
 _AUTHOR = re.compile(r"^Author:\s*(.*)$")
@@ -45,18 +51,25 @@ _TAGS = re.compile(r"^Custom Tags:\s*(.*)$")
 
 # Watermark sentences the site adds to each chapter; the blog's own name is never written here.
 _WATERMARK = [
-    re.compile(r"If you are not reading this on\s+\S+,?\s+(?:then\s+)?this has been posted without (?:the )?translator[’']s consent\.?", re.I),
+    re.compile(
+        r"If you are not reading this on\s+\S+,?\s+(?:then\s+)?this has been posted without (?:the )?translator[’']s consent\.?",
+        re.I,
+    ),
     re.compile(r"This translation is the property of [^.]*\.?", re.I),
     re.compile(r"^\s*©[^.\n]{0,80}$"),
 ]
 
 
 def _lines(soup) -> list:
-    root = soup.select_one("div.entry-content") or soup.select_one("article") or soup.body
+    root = (
+        soup.select_one("div.entry-content") or soup.select_one("article") or soup.body
+    )
     return [l.strip() for l in root.get_text("\n", strip=True).split("\n") if l.strip()]
 
 
-class OrchidTalesTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
+class OrchidTalesTranslationsCrawler(
+    WordPressComCatalogMixin, WordPressComBlogTemplate
+):
     base_url = ["https://orchidtalestranslations.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL
@@ -98,7 +111,14 @@ class OrchidTalesTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogT
         slug = unquote(term.split("=", 1)[1])
         cats = self._raw_categories()
         cat = next((c for c in cats if c.get("slug") == slug), None)
-        bucket = next((c for c in cats if cat and cat.get("parent") and c.get("ID") == cat["parent"]), None)
+        bucket = next(
+            (
+                c
+                for c in cats
+                if cat and cat.get("parent") and c.get("ID") == cat["parent"]
+            ),
+            None,
+        )
         if bucket and bucket.get("slug"):
             return f"category={quote(bucket['slug'], safe='')}"
         return term
@@ -115,11 +135,21 @@ class OrchidTalesTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogT
             if len(t) < 300 and re.search(r"\b(TOC|Table of Contents)\b", t, re.I):
                 parent = tb.parent
                 tb.decompose()
-                if parent is not None and parent.name in ("figure", "p") and not parent.get_text(strip=True):
+                if (
+                    parent is not None
+                    and parent.name in ("figure", "p")
+                    and not parent.get_text(strip=True)
+                ):
                     parent.decompose()
         want = " ".join((chapter.title or "").lower().split())
         first = next(iter(root.find_all("p", recursive=False)[:2]), None)
-        if want and first is not None and " ".join(first.get_text(" ", strip=True).lower().split()).startswith(want):
+        if (
+            want
+            and first is not None
+            and " ".join(first.get_text(" ", strip=True).lower().split()).startswith(
+                want
+            )
+        ):
             first.decompose()  # the downloader adds the chapter title itself
         for node in list(root.find_all(string=True)):
             if not isinstance(node, NavigableString):
@@ -140,8 +170,10 @@ class OrchidTalesTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogT
 
     def novel_key(self, post: dict) -> Optional[str]:
         cats = [
-            c for c in (post.get("categories") or {}).values()
-            if unescape(c.get("name") or "").strip() and not self.non_novel_re.match(c.get("slug", ""))
+            c
+            for c in (post.get("categories") or {}).values()
+            if unescape(c.get("name") or "").strip()
+            and not self.non_novel_re.match(c.get("slug", ""))
         ]
         children = self._bucket_children()
         novel = [c for c in cats if c.get("ID") not in children]
@@ -179,7 +211,9 @@ class OrchidTalesTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogT
         for i, line in enumerate(lines):
             m = _AUTHOR.match(line)
             if m and not author:
-                author = (m.group(1) or (lines[i + 1] if i + 1 < len(lines) else "")).strip()
+                author = (
+                    m.group(1) or (lines[i + 1] if i + 1 < len(lines) else "")
+                ).strip()
                 continue
             m = _SYN_HEAD.match(line)
             if m and not synopsis:
@@ -196,7 +230,11 @@ class OrchidTalesTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogT
             if m and not tags:
                 for t in m.group(1).split(","):
                     t = t.strip()
-                    if t and not t.lower().startswith(("by ", "custom")) and " by " not in t.lower():
+                    if (
+                        t
+                        and not t.lower().startswith(("by ", "custom"))
+                        and " by " not in t.lower()
+                    ):
                         if t.lower() != author.lower():
                             tags.append(t)
         if author:

@@ -26,15 +26,24 @@ logger = logging.getLogger(__name__)
 
 _VOLUME_RE = re.compile(r"^\s*Volume\s+(\d+)", re.I)
 # PDF/EPUB link text after a volume heading, e.g. "Volume 1 ( PDF – Epub )": not part of the title.
-_FILE_LABEL_RE = re.compile(r"\s*\(\s*(?:(?:pdf|epub|mobi|azw3?)\s*[–—\-/,&]*\s*)+\)\s*$", re.I)
+_FILE_LABEL_RE = re.compile(
+    r"\s*\(\s*(?:(?:pdf|epub|mobi|azw3?)\s*[–—\-/,&]*\s*)+\)\s*$", re.I
+)
 _FILE_RE = re.compile(r"\.(pdf|epub|jpe?g|png|zip)(\?|$)", re.I)
-_NAV_RE = re.compile(r"^\s*((index|content|contents|previous|prev|next|chapter|table of contents|toc|back to top|[«»←→|])\s*)+$", re.I)
-_SUPPORT_RE = re.compile(r"^\s*(support the series|want to give me a thank you|ko-fi)", re.I)
+_NAV_RE = re.compile(
+    r"^\s*((index|content|contents|previous|prev|next|chapter|table of contents|toc|back to top|[«»←→|])\s*)+$",
+    re.I,
+)
+_SUPPORT_RE = re.compile(
+    r"^\s*(support the series|want to give me a thank you|ko-fi)", re.I
+)
 # Start of the reader-comment area: "5 responses to ..." (or "Leave a Reply" when there are none).
 _COMMENTS_RE = re.compile(r"^(?:\d+ responses? to |One response to |Leave a Reply)")
 # Full chapter nav line ("Previous Chapter | TOC | Next Chapter"); the reader comments follow it.
 # Only a whole short line matches, so prose such as "Next chapter will be out Friday..." does not.
-_NAV_PART = r"(?:table of contents|toc|afterword|previous(?: chapter)?|next(?: chapter)?)"
+_NAV_PART = (
+    r"(?:table of contents|toc|afterword|previous(?: chapter)?|next(?: chapter)?)"
+)
 _NAV_END_RE = re.compile(
     rf"^(?:(?:previous|next) chapter(?:\s*\|\s*{_NAV_PART})*|(?:previous|next)(?:\s*\|\s*{_NAV_PART})+)\s*$",
     re.I,
@@ -77,7 +86,11 @@ def _drop_from_nav(root) -> bool:
     for i, tag in enumerate(blocks):
         if _is_nav_block(tag):
             after = blocks[i + 1 :]
-            trailing = sum(len(body_migrations.block_text(b)) for b in after if not _is_nav_block(b))
+            trailing = sum(
+                len(body_migrations.block_text(b))
+                for b in after
+                if not _is_nav_block(b)
+            )
             if before >= _NAV_MIN_BEFORE and trailing < _NAV_TRAILING_MAX:
                 for later in [tag, *after]:
                     later.decompose()
@@ -94,7 +107,9 @@ def _drop_from_nav(root) -> bool:
 class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
     base_url = ["https://megatranslations5.wordpress.com/"]
     language = "en"
-    non_novel_re = re.compile(r"^(no-category|uncategorized|ramblings|title-and-status)$")
+    non_novel_re = re.compile(
+        r"^(no-category|uncategorized|ramblings|title-and-status)$"
+    )
     version = 2
     # v2 drops the reader comments that v1 stored after the story (no refetch).
     body_migrations = {2: "_migrate_v2"}
@@ -141,8 +156,15 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
                 slug = href.rstrip("/").rsplit("/", 1)[-1]
                 if (
                     (
-                        (href.startswith(self.novel_url) and href.rstrip("/").count("/") == self.novel_url.rstrip("/").count("/") + 1)
-                        or (href.startswith(self.home_url) and slug.startswith(f"{series}-volume-"))
+                        (
+                            href.startswith(self.novel_url)
+                            and href.rstrip("/").count("/")
+                            == self.novel_url.rstrip("/").count("/") + 1
+                        )
+                        or (
+                            href.startswith(self.home_url)
+                            and slug.startswith(f"{series}-volume-")
+                        )
                     )
                     and ("-chapter-" in slug or "-volume-" in slug)
                     and href.rstrip("/") != self.novel_url.rstrip("/")
@@ -153,7 +175,12 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
                 ):
                     seen.add(href)
                     self.chapters.append(
-                        Chapter(id=len(self.chapters) + 1, url=href, title=text, volume=volume_id)
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            url=href,
+                            title=text,
+                            volume=volume_id,
+                        )
                     )
                 continue
 
@@ -165,18 +192,29 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
                     volume_id = int(m.group(1))
                     volume_titles[volume_id] = _FILE_LABEL_RE.sub("", text)
                 continue
-            if el.name == "p" and not el.find("a", href=re.compile(re.escape(self.novel_url))):
+            if el.name == "p" and not el.find(
+                "a", href=re.compile(re.escape(self.novel_url))
+            ):
                 if text.lower().startswith("author:") and not self.novel_author:
                     self.novel_author = text.split(":", 1)[1].strip()
-                elif section.startswith("synopsis") and text and not _SUPPORT_RE.match(text):
+                elif (
+                    section.startswith("synopsis")
+                    and text
+                    and not _SUPPORT_RE.match(text)
+                ):
                     synopsis.append(text)
                 elif section.startswith("other names") and text:
                     other_names.append(text)
 
         self.novel_synopsis = "\n".join(synopsis)
-        self.alternative_titles = [n for n in other_names if n.lower() not in ("other names",)]
+        self.alternative_titles = [
+            n for n in other_names if n.lower() not in ("other names",)
+        ]
         # Every volume id a chapter uses must exist; a volume without a heading gets an empty title.
-        self.volumes = [Volume(id=v, title=volume_titles.get(v, "")) for v in sorted({c.volume for c in self.chapters})]
+        self.volumes = [
+            Volume(id=v, title=volume_titles.get(v, ""))
+            for v in sorted({c.volume for c in self.chapters})
+        ]
 
         if not self.chapters:
             self._read_category_chapters(series)
@@ -197,7 +235,11 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
                 href = post.get("URL") or ""
                 title = unescape(post.get("title") or "").strip()
                 if href and title:
-                    self.chapters.append(Chapter(id=len(self.chapters) + 1, url=href, title=title, volume=1))
+                    self.chapters.append(
+                        Chapter(
+                            id=len(self.chapters) + 1, url=href, title=title, volume=1
+                        )
+                    )
             handle = (data.get("meta") or {}).get("next_page")
             if not handle or not batch:
                 break
@@ -215,7 +257,9 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
             raise LNException(f"No chapter body at {chapter.url}")
 
         # Comments go first: their text would otherwise count as story and block the nav cut.
-        for bad in body.select("script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login, .wp-block-buttons, .wp-block-comments, .comment-respond"):
+        for bad in body.select(
+            "script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login, .wp-block-buttons, .wp-block-comments, .comment-respond"
+        ):
             bad.extract()
         # Cut at the bottom nav before the short-line pass: that pass now also matches the nav
         # line, which would remove it and leave anything after it uncut.
@@ -224,7 +268,9 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
             text = p.get_text(" ", strip=True)
             if not text and not p.find("img"):
                 p.extract()
-            elif (len(text) <= 60 and (_NAV_RE.match(text) or _NAV_END_RE.match(text))) or _SUPPORT_RE.match(text):
+            elif (
+                len(text) <= 60 and (_NAV_RE.match(text) or _NAV_END_RE.match(text))
+            ) or _SUPPORT_RE.match(text):
                 p.extract()
 
         return self.cleaner.extract_contents(body)

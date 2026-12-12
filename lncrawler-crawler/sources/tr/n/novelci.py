@@ -53,7 +53,10 @@ class NovelciCrawler(Crawler):
         url = f"{_SUPABASE_URL}/{table}?{urlencode(params)}"
         return self.get_json(
             url,
-            headers={"apikey": _SUPABASE_KEY, "Authorization": f"Bearer {_SUPABASE_KEY}"},
+            headers={
+                "apikey": _SUPABASE_KEY,
+                "Authorization": f"Bearer {_SUPABASE_KEY}",
+            },
         )
 
     def _select_all(self, table: str, params: Dict[str, str], page_size: int = 1000):
@@ -71,9 +74,7 @@ class NovelciCrawler(Crawler):
         return match.group(1) if match else ""
 
     def _search_result(self, item: dict) -> SearchResult:
-        info = " | ".join(
-            str(x) for x in (item.get("durum"), item.get("tip")) if x
-        )
+        info = " | ".join(str(x) for x in (item.get("durum"), item.get("tip")) if x)
         return SearchResult(
             title=(item.get("ad") or "").strip(),
             url=f"{self.home_url}novel/{item.get('slug')}",
@@ -86,7 +87,9 @@ class NovelciCrawler(Crawler):
         if cached:
             return cached
         slug = self._slug(self.novel_url)
-        rows = self._rest("romanlar", {"select": "id", "slug": f"eq.{slug}", "limit": "1"})
+        rows = self._rest(
+            "romanlar", {"select": "id", "slug": f"eq.{slug}", "limit": "1"}
+        )
         if not rows:
             raise LNException(f"No novel for slug {slug!r}")
         self._nc_id = rows[0]["id"]
@@ -97,7 +100,9 @@ class NovelciCrawler(Crawler):
         text = text or ""
         if re.search(r"<(p|br|div|em|strong|i|b)[\s>/]", text, re.I):
             return text
-        lines = [html_lib.escape(line.strip()) for line in text.splitlines() if line.strip()]
+        lines = [
+            html_lib.escape(line.strip()) for line in text.splitlines() if line.strip()
+        ]
         return "".join(f"<p>{line}</p>" for line in lines)
 
     # -- search / browse ---------------------------------------------- #
@@ -134,7 +139,9 @@ class NovelciCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         slug = self._slug(self.novel_url)
-        rows = self._rest("romanlar", {"select": "*", "slug": f"eq.{slug}", "limit": "1"})
+        rows = self._rest(
+            "romanlar", {"select": "*", "slug": f"eq.{slug}", "limit": "1"}
+        )
         if not rows:
             raise LNException(f"No novel for slug {slug!r}")
         novel = rows[0]
@@ -180,7 +187,9 @@ class NovelciCrawler(Crawler):
         if ids.get("author"):
             self.novel_author = names.get(ids["author"], "")
         if ids.get("translator"):
-            self.translators = [names[ids["translator"]]] if names.get(ids["translator"]) else []
+            self.translators = (
+                [names[ids["translator"]]] if names.get(ids["translator"]) else []
+            )
         if ids.get("editor"):
             self.editors = [names[ids["editor"]]] if names.get(ids["editor"]) else []
 

@@ -85,7 +85,7 @@ class OpowiadaniaCrawler(Crawler):
         )
         try:
             data = response.json()
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             data = {}
         user = data.get("user") if isinstance(data, dict) else None
         if response.status_code != 200 or not isinstance(user, dict):
@@ -94,7 +94,9 @@ class OpowiadaniaCrawler(Crawler):
                 f"opowiadania.pl login failed (HTTP {response.status_code}): {message or 'no session'}"
             )
         self._logged_in = True
-        logger.info("Logged in to opowiadania.pl as %s", user.get("displayName") or "user")
+        logger.info(
+            "Logged in to opowiadania.pl as %s", user.get("displayName") or "user"
+        )
 
     # -- helpers ------------------------------------------------------- #
 
@@ -110,7 +112,7 @@ class OpowiadaniaCrawler(Crawler):
         for tag in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(tag.string or "")
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             if isinstance(data, dict) and data.get("@type") == kind:
                 return data
@@ -186,8 +188,13 @@ class OpowiadaniaCrawler(Crawler):
 
         if self._is_locked(soup):
             # One text is one chapter: a locked text leaves nothing to download.
-            logger.warning("Locked for this account (paid or monthly full-read pool used up): %s", slug)
-            raise LockedChapter(f"opowiadania.pl text {slug!r} is locked for this account")
+            logger.warning(
+                "Locked for this account (paid or monthly full-read pool used up): %s",
+                slug,
+            )
+            raise LockedChapter(
+                f"opowiadania.pl text {slug!r} is locked for this account"
+            )
 
         article = self._ld_json(soup, "Article")
         self.novel_title = article.get("headline") or ""

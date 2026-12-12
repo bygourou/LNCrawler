@@ -11,6 +11,7 @@
 - Paywall: coin-locked chapters (``isLocked``) are skipped and counted in the log.
   Their page renders "Loading chapter…" and no article.
 """
+
 import json
 import logging
 import re
@@ -114,17 +115,28 @@ class OpheliaScansCrawler(Crawler):
             self.novel_author = author["name"].strip()
 
         status = _STATUS_VALUE.search(payload)
-        self.status = _STATUS.get(status.group(1).strip().lower(), NovelStatus.unknown) if status else NovelStatus.unknown
+        self.status = (
+            _STATUS.get(status.group(1).strip().lower(), NovelStatus.unknown)
+            if status
+            else NovelStatus.unknown
+        )
         genres = rsc_value(payload, '"genres":[')
         if isinstance(genres, list):
-            self.novel_tags = [g.strip() for g in genres if isinstance(g, str) and g.strip()]
+            self.novel_tags = [
+                g.strip() for g in genres if isinstance(g, str) and g.strip()
+            ]
 
         rows = rsc_value(payload, '"chapters":[')
         if not isinstance(rows, list) or not rows:
             raise LNException(f"Chapter list not found: {slug}")
         locked = [r for r in rows if r.get("isLocked")]
         if locked:
-            logger.info("%s: skipped %d coin-locked chapters of %d", slug, len(locked), len(rows))
+            logger.info(
+                "%s: skipped %d coin-locked chapters of %d",
+                slug,
+                len(locked),
+                len(rows),
+            )
         for row in sorted(rows, key=lambda r: r.get("number") or 0):
             if row.get("isLocked") or not row.get("number"):
                 continue

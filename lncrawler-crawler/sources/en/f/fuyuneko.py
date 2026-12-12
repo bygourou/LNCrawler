@@ -81,7 +81,7 @@ def _slug(href: str) -> str:
     """Collection/TOC slug of a site-relative or absolute link, or ''."""
     href = str(href or "").split("?")[0].split("#")[0]
     if href.startswith(_BASE):
-        href = href[len(_BASE):]
+        href = href[len(_BASE) :]
     m = _SLUG_RE.match(href)
     if m and m.group(1) not in _NOT_COLLECTIONS:
         return m.group(1)
@@ -185,7 +185,9 @@ class FuyunekoCrawler(Crawler):
                 break
             path = nxt + ("&" if "?" in nxt else "?") + "format=json"
         else:
-            logger.warning("Collection %s exceeds %d pages; list truncated", slug, _MAX_PAGES)
+            logger.warning(
+                "Collection %s exceeds %d pages; list truncated", slug, _MAX_PAGES
+            )
         return items
 
     def _items(self, slugs: List[str]) -> Tuple[int, List[dict]]:
@@ -317,7 +319,9 @@ class FuyunekoCrawler(Crawler):
             else:
                 gid, name = ("title", it["key"]), it["name"]
             group = groups.setdefault(gid, {"name": name, "chapters": []})
-            group["chapters"].append({"url": it["url"], "title": it["label"], "num": it["num"]})
+            group["chapters"].append(
+                {"url": it["url"], "title": it["label"], "num": it["num"]}
+            )
 
         novels = []
         for gid, group in groups.items():
@@ -330,7 +334,9 @@ class FuyunekoCrawler(Crawler):
                     "count": len(chapters),
                     "chapters": chapters,
                     "toc": toc["slug"] if toc else "",
-                    "translators": [toc["translator"]] if toc and toc["translator"] else [],
+                    "translators": [toc["translator"]]
+                    if toc and toc["translator"]
+                    else [],
                     "alt": [toc["alt"]] if toc and toc["alt"] else [],
                     "cover": toc["cover"] if toc else None,
                     "synopsis": toc["synopsis"] if toc else "",
@@ -419,7 +425,7 @@ class FuyunekoCrawler(Crawler):
                 m = re.search(r"\bSummary:\s*", text, re.I)
                 if not m:
                     continue
-                parts = [text[m.end():].strip()]
+                parts = [text[m.end() :].strip()]
                 for nxt in ps[i + 1 :]:
                     t = nxt.get_text(" ", strip=True)
                     if not t or _NAV_RE.search(t) or "Copyright" in t:

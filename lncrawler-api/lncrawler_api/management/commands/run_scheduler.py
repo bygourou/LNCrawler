@@ -5,7 +5,7 @@ import logging
 
 from django.core.management.base import BaseCommand
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 
 class Command(BaseCommand):
@@ -23,12 +23,12 @@ class Command(BaseCommand):
         from ...services import harvest_service
         import watchdog
 
-        state = {'running': True}
+        state = {"running": True}
         stop_harvest = threading.Event()
 
         def _stop(signum, frame):
             logger.info("Scheduler received signal %s; stopping.", signum)
-            state['running'] = False
+            state["running"] = False
             stop_harvest.set()
 
         def _feeder_ticked():
@@ -60,7 +60,7 @@ class Command(BaseCommand):
             ", ".join(sorted(scheduler.registered_tasks)),
         )
 
-        while state['running']:
+        while state["running"]:
             time.sleep(1)
 
         stop_harvest.set()

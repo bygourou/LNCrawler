@@ -7,6 +7,7 @@
 - Chapter bodies are in div.read_chapterDetail; the site injects remote-eval ad scripts
   (hbs.js) and an obfuscated eval loader on 404 pages, so scripts and ad blocks are stripped.
 """
+
 import html
 import logging
 import re
@@ -51,7 +52,9 @@ class JpXs123Crawler(Crawler):
             card = h3.find_parent(class_="bk")
             cover = self.image_url(card.select_one(".pic img") if card else None)
             results.append(
-                SearchResult(title=a.get_text(strip=True), url=url, info=info, cover=cover)
+                SearchResult(
+                    title=a.get_text(strip=True), url=url, info=info, cover=cover
+                )
             )
         return results
 
@@ -128,17 +131,17 @@ class JpXs123Crawler(Crawler):
             in_synopsis = not has_label
             for line in lines:
                 if line.startswith("别名："):
-                    alias = line[len("别名："):].strip()
+                    alias = line[len("别名：") :].strip()
                     if alias:
                         self.alternative_titles.append(alias)
                 elif line.startswith("标签："):
-                    for tag in re.split(r"[,，]", line[len("标签："):]):
+                    for tag in re.split(r"[,，]", line[len("标签：") :]):
                         tag = tag.strip()
                         if tag:
                             tags.append(tag)
                 elif line.startswith("简介："):
                     in_synopsis = True
-                    text = line[len("简介："):].strip()
+                    text = line[len("简介：") :].strip()
                     if text:
                         synopsis_lines.append(text)
                 elif in_synopsis:

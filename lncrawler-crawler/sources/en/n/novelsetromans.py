@@ -36,7 +36,9 @@ logger = logging.getLogger(__name__)
 _SITE = "https://novelsetromans.eklablog.com"
 _MAX_LIST_PAGES = 60  # the blog had 25 listing pages when this was written
 _POST_ID = re.compile(r"-a(\d{9})/?$")
-_NON_ENGLISH = re.compile(r"Fran[cç]ais|Espa[nñ]ol|Spanish|French|Chapitre|Cap[ií]tulo", re.I)
+_NON_ENGLISH = re.compile(
+    r"Fran[cç]ais|Espa[nñ]ol|Spanish|French|Chapitre|Cap[ií]tulo", re.I
+)
 _PART = re.compile(r"\s+(?:chapter|prologue|extras?|epilogue)\b.*$", re.I)
 _NUMBER = re.compile(r"\bchapter\s*(\d+)\b", re.I)
 # Plain strings only: the cleaner joins them into one alternation. The footer has a
@@ -127,7 +129,12 @@ class NovelSetRomansCrawler(Crawler):
                 continue
             group = groups.setdefault(key, {"title": series, "posts": []})
             group["posts"].append(
-                {"url": url, "title": title, "id": _post_id(url), "order": _order(title)}
+                {
+                    "url": url,
+                    "title": title,
+                    "id": _post_id(url),
+                    "order": _order(title),
+                }
             )
 
         # A stub group (a title cut short, e.g. "Since I wasn't a Saint" for a post of
@@ -138,7 +145,8 @@ class NovelSetRomansCrawler(Crawler):
             if stub is None or len(stub["posts"]) > 2:
                 continue
             targets = [
-                k for k, g in groups.items()
+                k
+                for k, g in groups.items()
                 if k.startswith(key + " ") and len(g["posts"]) > len(stub["posts"])
             ]
             if not targets:
@@ -194,9 +202,7 @@ class NovelSetRomansCrawler(Crawler):
         self.status = NovelStatus.unknown
 
         for i, p in enumerate(group["posts"], start=1):
-            self.chapters.append(
-                Chapter(id=i, url=p["url"], title=p["title"])
-            )
+            self.chapters.append(Chapter(id=i, url=p["url"], title=p["title"]))
 
     # -- body ---------------------------------------------------------- #
 

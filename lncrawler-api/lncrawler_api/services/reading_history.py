@@ -1,4 +1,5 @@
 """Reading history: where each user is in each novel."""
+
 from django.db import transaction
 
 from ..models.users_models import ReadingHistory
@@ -16,7 +17,11 @@ def set_reading_position(user, novel, source, chapter, position, forward_only=Fa
         reading_history, created = ReadingHistory.objects.get_or_create(
             user=user,
             novel=novel,
-            defaults={'source': source, 'current_chapter': chapter, 'position': position},
+            defaults={
+                "source": source,
+                "current_chapter": chapter,
+                "position": position,
+            },
         )
         if created:
             return reading_history
@@ -26,9 +31,16 @@ def set_reading_position(user, novel, source, chapter, position, forward_only=Fa
             .get(pk=reading_history.pk)
         )
         current = reading_history.current_chapter
-        if forward_only and current is not None and (
-            chapter.chapter_id < current.chapter_id
-            or (chapter.chapter_id == current.chapter_id and position <= reading_history.position)
+        if (
+            forward_only
+            and current is not None
+            and (
+                chapter.chapter_id < current.chapter_id
+                or (
+                    chapter.chapter_id == current.chapter_id
+                    and position <= reading_history.position
+                )
+            )
         ):
             return reading_history
         reading_history.source = source

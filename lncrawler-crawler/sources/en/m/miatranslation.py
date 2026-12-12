@@ -20,7 +20,10 @@ logger = logging.getLogger(__name__)
 _CHAPTER_RE = re.compile(r"/20\d\d/\d\d/\d\d/")
 _DESC_LABEL_RE = re.compile(r"^description\W*$", re.I)
 _NOTE_RE = re.compile(r"^translator'?s?\s+note", re.I)
-_NAV_RE = re.compile(r"^\s*((index|content|contents|previous|prev|next|table of contents|back to top|[«»←→|])\s*)+$", re.I)
+_NAV_RE = re.compile(
+    r"^\s*((index|content|contents|previous|prev|next|table of contents|back to top|[«»←→|])\s*)+$",
+    re.I,
+)
 
 
 class MiaTranslationCrawler(WordPressComCatalogMixin, Crawler):
@@ -72,14 +75,20 @@ class MiaTranslationCrawler(WordPressComCatalogMixin, Crawler):
         for a in content.select("a[href]"):
             href = a["href"].split("?")[0].split("#")[0]
             text = a.get_text(" ", strip=True)
-            if not _CHAPTER_RE.search(href) or href.rstrip("/") == self.novel_url.rstrip("/") or not text:
+            if (
+                not _CHAPTER_RE.search(href)
+                or href.rstrip("/") == self.novel_url.rstrip("/")
+                or not text
+            ):
                 continue
             if "Opens in new window" in text or text.lower().startswith("share"):
                 continue
             if href in seen:
                 continue
             seen.add(href)
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=href, title=text, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=href, title=text, volume=1)
+            )
 
         if self.chapters:
             self.volumes = [Volume(id=1)]
@@ -96,10 +105,14 @@ class MiaTranslationCrawler(WordPressComCatalogMixin, Crawler):
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
 
-        for bad in body.select("script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login"):
+        for bad in body.select(
+            "script, style, ins, iframe, form, .sharedaddy, .jp-relatedposts, .wpcom-remote-login"
+        ):
             bad.extract()
         for p in body.find_all("p"):
-            if len(p.get_text(" ", strip=True)) <= 60 and _NAV_RE.match(p.get_text(" ", strip=True)):
+            if len(p.get_text(" ", strip=True)) <= 60 and _NAV_RE.match(
+                p.get_text(" ", strip=True)
+            ):
                 p.extract()
 
         return self.cleaner.extract_contents(body)

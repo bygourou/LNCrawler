@@ -39,4 +39,6 @@ class RedpandaTranslations(PassiveChallengeMixin, MangaStreamTLTemplate):
         )
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one("div.tts_content_wrapper_1") or super().select_chapter_body(soup)
+        return soup.select_one(
+            "div.tts_content_wrapper_1"
+        ) or super().select_chapter_body(soup)

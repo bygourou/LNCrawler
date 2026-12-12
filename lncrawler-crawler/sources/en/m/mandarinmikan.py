@@ -13,6 +13,7 @@ is one teaser preview is not listed. Locked content is not used on this site.
 Metadata comes from the work's "Project Page" link. Translator, editor and author credit lines are
 recorded (the team's own name is not) and removed from the chapter text. Translator notes are kept.
 """
+
 import re
 from collections import OrderedDict
 from html import unescape
@@ -21,28 +22,48 @@ from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # Non-novel buckets, matched on category slugs. A teaser bucket post is a chapter only with its work.
 _TEASER = re.compile(r"^teasers?$", re.I)
-_NON_NOVEL = re.compile(r"^(?:teasers?|announcements?|miscellaneous|no-category|uncategorized)$", re.I)
+_NON_NOVEL = re.compile(
+    r"^(?:teasers?|announcements?|miscellaneous|no-category|uncategorized)$", re.I
+)
 # Short-story bucket, matched on category names: each post in it is one work.
 _ONE_SHOT = re.compile(r"1-?pg|one-?shot|short[- ]?stor", re.I)
 _FAKE = re.compile(r"this was a fake chapter|not part of the original story", re.I)
-_TEXT_MIN = 300  # prose characters (paragraphs of 60+ characters) a text post has at least
+_TEXT_MIN = (
+    300  # prose characters (paragraphs of 60+ characters) a text post has at least
+)
 _IMAGE_MIN = 3  # posts with this many images or more may be image pages
-_IMAGE_TEXT = 80  # prose characters per image below which a post is an image page (manga, manhua)
-_VIDEO_TEXT = 1000  # a post with an embedded video and less prose than this is video-only
+_IMAGE_TEXT = (
+    80  # prose characters per image below which a post is an image page (manga, manhua)
+)
+_VIDEO_TEXT = (
+    1000  # a post with an embedded video and less prose than this is video-only
+)
 _PROSE_PARA = 60
 _ROLES = r"TLC?|PR|Translators?|Editors?|Proofreaders?|Cleaners?|Authors?"
 _CREDIT = re.compile(rf"^\s*(?:{_ROLES})\s*:.{{0,250}}$", re.I)
 _CREDIT_PAIR = re.compile(rf"\b({_ROLES})\s*:\s*(.*?)(?=\s+(?:{_ROLES})\s*:|$)", re.I)
 # The footer labels, as the whole text of one element: prose that merely contains the words is not nav.
-_NAV = re.compile(r"^[\W_]*(?:(?:Previous Chapter|Next Chapter|Project Page)[\W_]*)+$", re.I)
+_NAV = re.compile(
+    r"^[\W_]*(?:(?:Previous Chapter|Next Chapter|Project Page)[\W_]*)+$", re.I
+)
 _DECOR = re.compile(r"^[\s❀⥳⥴«»|]*$")
-_TEAM = {"mandarin", "mikan", "mandarin mikan"}  # the team's own name: a credit naming it is skipped
+_TEAM = {
+    "mandarin",
+    "mikan",
+    "mandarin mikan",
+}  # the team's own name: a credit naming it is skipped
 _PROJECT = re.compile(r"Project Page", re.I)
-_LABEL = re.compile(r"^\s*(Alt(?:ernative)?\.?\s*(?:Names?|Titles?)|Author|Synopsis|Status)\s*:\s*(.*)$", re.I)
+_LABEL = re.compile(
+    r"^\s*(Alt(?:ernative)?\.?\s*(?:Names?|Titles?)|Author|Synopsis|Status)\s*:\s*(.*)$",
+    re.I,
+)
 _NSFW = re.compile(r"\bNSFW\b")
 _DROPPED = re.compile(r"\bdrop(?:ping|ped)\b", re.I)
 _STATUS = (
@@ -86,10 +107,16 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if pid in self._story_cache:
             return self._story_cache[pid]
         soup = self.make_soup(post.get("content") or "")
-        prose = sum(len(t) for t in (_text(p) for p in soup.find_all("p")) if len(t) >= _PROSE_PARA)
+        prose = sum(
+            len(t)
+            for t in (_text(p) for p in soup.find_all("p"))
+            if len(t) >= _PROSE_PARA
+        )
         imgs = len(soup.find_all("img"))
         video = len(soup.find_all(["iframe", "video"]))
-        ok = prose >= _TEXT_MIN and any(_NAV.match(_text(el)) for el in soup.find_all(True))
+        ok = prose >= _TEXT_MIN and any(
+            _NAV.match(_text(el)) for el in soup.find_all(True)
+        )
         if ok and imgs >= _IMAGE_MIN and prose < _IMAGE_TEXT * imgs:
             ok = False
         if ok and video and prose < _VIDEO_TEXT:
@@ -126,7 +153,9 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     name, url = work
                     g = groups.setdefault(url, [name, 0, False])
                     g[1] += 1
-                    g[2] = g[2] or any(_TEASER.match(c.get("slug", "")) for c in _terms(p))
+                    g[2] = g[2] or any(
+                        _TEASER.match(c.get("slug", "")) for c in _terms(p)
+                    )
             # A work whose only post is a single teaser preview is not listed.
             self._catalog_cache = [
                 SearchResult(title=name, url=url, info=f"{n} chapter(s)")
@@ -140,7 +169,9 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         soup = self.make_soup(html)
         for el in list(soup.find_all(True)):
             t = _text(el)
-            if _NAV.match(t) or (el.name == "p" and (_CREDIT.match(t) or _DECOR.match(t))):
+            if _NAV.match(t) or (
+                el.name == "p" and (_CREDIT.match(t) or _DECOR.match(t))
+            ):
                 el.decompose()
         return str(soup)
 
@@ -149,7 +180,9 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         url = self.novel_url.rstrip("/")
         self.status = NovelStatus.unknown
         posts = self._posts()
-        mine = [(w[0], p) for p in posts if (w := self._work(p)) and w[1].rstrip("/") == url]
+        mine = [
+            (w[0], p) for p in posts if (w := self._work(p)) and w[1].rstrip("/") == url
+        ]
         if not mine:
             raise LNException(f"No posts for {self.novel_url}")
         self.novel_title = mine[0][0]
@@ -180,14 +213,20 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             work = self._work(p)
             if work is None:
                 # A notice in the work's own bucket can say the project is dropped.
-                if any(c.get("slug") == slug for c in _terms(p)) and _DROPPED.search(_text(soup)):
+                if any(c.get("slug") == slug for c in _terms(p)) and _DROPPED.search(
+                    _text(soup)
+                ):
                     self.status = NovelStatus.cancelled
                 continue
             if work[0] != self.novel_title:
                 continue
             for a in soup.find_all("a", href=True):
                 # A fragment link (teasers#...) points into a shared page, not the work's own page.
-                if project is None and _PROJECT.search(_text(a)) and "#" not in a["href"]:
+                if (
+                    project is None
+                    and _PROJECT.search(_text(a))
+                    and "#" not in a["href"]
+                ):
                     project = a["href"]
             for el in soup.find_all("p"):
                 t = _text(el)
@@ -202,10 +241,14 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     else:
                         target = editors
                     for name in re.split(r"\s*(?:&|/|,|\band\b)\s*", value):
-                        name = re.sub(r"\s*\((?:part|partial)\)", "", name, flags=re.I).strip(" .")
+                        name = re.sub(
+                            r"\s*\((?:part|partial)\)", "", name, flags=re.I
+                        ).strip(" .")
                         if not name or len(name.split()) > 3 or re.search(r"\d", name):
                             continue
-                        if name.lower() in _TEAM or name.lower() in (n.lower() for n in target):
+                        if name.lower() in _TEAM or name.lower() in (
+                            n.lower() for n in target
+                        ):
                             continue
                         target.append(name)
         self.translators = translators
@@ -237,11 +280,15 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 continue
             label, value = m.group(1).lower(), m.group(2).strip()
             if label.startswith("alt"):
-                self.alternative_titles = [v.strip() for v in re.split(r"\s*;\s*", value) if v.strip()]
+                self.alternative_titles = [
+                    v.strip() for v in re.split(r"\s*;\s*", value) if v.strip()
+                ]
             elif label.startswith("author") and value:
                 self.novel_author = value
             elif label == "status":
-                self.status = next((s for rx, s in _STATUS if rx.search(value)), NovelStatus.unknown)
+                self.status = next(
+                    (s for rx, s in _STATUS if rx.search(value)), NovelStatus.unknown
+                )
             elif label.startswith("synopsis"):
                 lines = [value] if value else []
                 for sib in p.find_next_siblings():

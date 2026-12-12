@@ -18,6 +18,7 @@ Quirks handled here:
 - Chapter bodies end with a plain "Prev / Table of Contents / Next" line, which
   is dropped. Translator notes are kept.
 """
+
 import logging
 import re
 from collections import Counter
@@ -45,7 +46,9 @@ def _toc_sections(soup) -> List[tuple]:
     sections: List[tuple] = []
     for el in soup.select(".sh-link, .sh-content"):
         if "sh-link" in (el.get("class") or []):
-            name = re.sub(r"\s*\(?\s*Show\s*\)?\s*$", "", el.get_text(" ", strip=True)).strip()
+            name = re.sub(
+                r"\s*\(?\s*Show\s*\)?\s*$", "", el.get_text(" ", strip=True)
+            ).strip()
             sections.append((name, []))
         elif sections:
             for a in el.select("a[href]"):
@@ -77,8 +80,13 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         href = (href or "").split("#")[0].split("?")[0]
         if not href.startswith(self.home_url):
             return None
-        path = href[len(self.home_url):].strip("/")
-        if not path or "/" in path or path.startswith("wp-") or path in _NON_NOVEL_PAGES:
+        path = href[len(self.home_url) :].strip("/")
+        if (
+            not path
+            or "/" in path
+            or path.startswith("wp-")
+            or path in _NON_NOVEL_PAGES
+        ):
             return None
         return path
 
@@ -134,8 +142,17 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
                 text = el.get_text(" ", strip=True)
                 if text:
                     fields.setdefault(key, []).append(text)
-        title = unescape(soup.title.string or "").rsplit(" – ", 1)[0].strip() if soup.title else ""
-        return {"title": title, "fields": fields, "url": url, "toc": _toc_sections(soup)}
+        title = (
+            unescape(soup.title.string or "").rsplit(" – ", 1)[0].strip()
+            if soup.title
+            else ""
+        )
+        return {
+            "title": title,
+            "fields": fields,
+            "url": url,
+            "toc": _toc_sections(soup),
+        }
 
     def _novel_menu(self) -> List[dict]:
         if self._menu is not None:

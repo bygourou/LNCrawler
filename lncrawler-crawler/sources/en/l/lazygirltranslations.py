@@ -129,7 +129,9 @@ class LazyGirlTranslationsCrawler(Crawler):
                 path = "" if page == 1 else f"page/{page}/"
                 soup = self.get_soup(f"{self.home_url}az-lists/{path}?show={letter}")
                 if soup.title and "Just a moment" in soup.title.get_text():
-                    raise LNException(f"A–Z index page {letter}/{page} is a challenge page")
+                    raise LNException(
+                        f"A–Z index page {letter}/{page} is a challenge page"
+                    )
                 arts = soup.select("article.maindet")
                 new = 0
                 for art in arts:
@@ -214,7 +216,10 @@ class LazyGirlTranslationsCrawler(Crawler):
 
         status = soup.select_one(".sertostat")
         if status is not None:
-            self.status = parse_status(_clean(status.get_text(" ")).lower()) or NovelStatus.unknown
+            self.status = (
+                parse_status(_clean(status.get_text(" ")).lower())
+                or NovelStatus.unknown
+            )
 
         synopsis = soup.select_one(".sersys")
         if synopsis is not None:
@@ -252,7 +257,7 @@ class LazyGirlTranslationsCrawler(Crawler):
             title_tag = item.select_one(".epl-title")
             chapter_title = _clean(title_tag.get_text(" ")) if title_tag else ""
             if chapter_title.lower().startswith(self.novel_title.lower()):
-                chapter_title = chapter_title[len(self.novel_title):].strip()
+                chapter_title = chapter_title[len(self.novel_title) :].strip()
 
             self.chapters.append(
                 Chapter(
@@ -266,9 +271,7 @@ class LazyGirlTranslationsCrawler(Crawler):
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_title)
         volume_ids = sorted({c.volume for c in self.chapters})
-        self.volumes = [
-            Volume(id=v, title=f"Volume {v}") for v in volume_ids
-        ]
+        self.volumes = [Volume(id=v, title=f"Volume {v}") for v in volume_ids]
         if not self.chapters:
             logger.warning("No chapters found for %s", self.novel_url)
 

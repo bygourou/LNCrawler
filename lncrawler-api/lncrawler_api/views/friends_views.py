@@ -21,10 +21,14 @@ MAX_FRIENDS_PER_REQUEST = 50
 def friend_user_queryset(user):
     """Users who have an accepted friendship with ``user``."""
     return User.objects.filter(
-        Q(friend_requests_sent__addressee=user,
-          friend_requests_sent__status=Friendship.ACCEPTED)
-        | Q(friend_requests_received__requester=user,
-            friend_requests_received__status=Friendship.ACCEPTED)
+        Q(
+            friend_requests_sent__addressee=user,
+            friend_requests_sent__status=Friendship.ACCEPTED,
+        )
+        | Q(
+            friend_requests_received__requester=user,
+            friend_requests_received__status=Friendship.ACCEPTED,
+        )
     ).distinct()
 
 
@@ -43,10 +47,14 @@ def list_friends(request):
     The frontend consumes a bare array (User[]), so we keep the response shape
     and cap the result via page_size instead of returning a paginated envelope.
     """
-    limit = parse_page_size(request, default=MAX_FRIENDS_PER_REQUEST, max_size=MAX_FRIENDS_PER_REQUEST)
+    limit = parse_page_size(
+        request, default=MAX_FRIENDS_PER_REQUEST, max_size=MAX_FRIENDS_PER_REQUEST
+    )
     serializer = UserSerializer(
-        _friend_users(request.user, limit=limit), many=True,
-        context={"request": request}, profile='compact',
+        _friend_users(request.user, limit=limit),
+        many=True,
+        context={"request": request},
+        profile="compact",
     )
     return Response(serializer.data)
 
@@ -57,11 +65,19 @@ def list_friend_requests(request):
     """List the authenticated user's friend requests: ?type=incoming (default) or outgoing."""
     direction = request.query_params.get("type", "incoming")
     if direction == "outgoing":
-        friendships = Friendship.objects.filter(requester=request.user, status=Friendship.PENDING)
+        friendships = Friendship.objects.filter(
+            requester=request.user, status=Friendship.PENDING
+        )
     else:
-        friendships = Friendship.objects.filter(addressee=request.user, status=Friendship.PENDING)
-    friendships = friendships.select_related('requester', 'addressee').order_by('-created_at')
-    serializer = FriendshipSerializer(friendships, many=True, context={"request": request})
+        friendships = Friendship.objects.filter(
+            addressee=request.user, status=Friendship.PENDING
+        )
+    friendships = friendships.select_related("requester", "addressee").order_by(
+        "-created_at"
+    )
+    serializer = FriendshipSerializer(
+        friendships, many=True, context={"request": request}
+    )
     return Response(serializer.data)
 
 
@@ -72,21 +88,35 @@ def send_friend_request(request, username):
     accepted automatically (both sides clearly want it)."""
     target = get_object_or_404(User, username=username)
     if target.id == request.user.id:
-        return Response({"detail": "You cannot add yourself."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {"detail": "You cannot add yourself."}, status=status.HTTP_400_BAD_REQUEST
+        )
 
     try:
         with transaction.atomic():
-            existing = Friendship.objects.filter(
-                Q(requester=request.user, addressee=target) | Q(requester=target, addressee=request.user)
-            ).select_for_update().first()
+            existing = (
+                Friendship.objects.filter(
+                    Q(requester=request.user, addressee=target)
+                    | Q(requester=target, addressee=request.user)
+                )
+                .select_for_update()
+                .first()
+            )
             if existing:
                 if existing.status == Friendship.ACCEPTED:
-                    return Response({"detail": "Already friends."}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response(
+                        {"detail": "Already friends."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
                 if existing.addressee_id == request.user.id:
                     existing.status = Friendship.ACCEPTED
-                    existing.save(update_fields=['status', 'updated_at'])
-                    return Response({"status": "accepted", "friendship_id": existing.id})
-                return Response({"status": "request_sent", "friendship_id": existing.id})
+                    existing.save(update_fields=["status", "updated_at"])
+                    return Response(
+                        {"status": "accepted", "friendship_id": existing.id}
+                    )
+                return Response(
+                    {"status": "request_sent", "friendship_id": existing.id}
+                )
 
             pending_count = Friendship.objects.filter(
                 requester=request.user, status=Friendship.PENDING
@@ -97,23 +127,31 @@ def send_friend_request(request, username):
                     status=status.HTTP_429_TOO_MANY_REQUESTS,
                 )
 
-            friendship = Friendship.objects.create(requester=request.user, addressee=target)
+            friendship = Friendship.objects.create(
+                requester=request.user, addressee=target
+            )
     except IntegrityError:
         # Lost a concurrent send: the other direction won the unique-pair race.
         existing = Friendship.objects.filter(
-            Q(requester=request.user, addressee=target) | Q(requester=target, addressee=request.user)
+            Q(requester=request.user, addressee=target)
+            | Q(requester=target, addressee=request.user)
         ).first()
         if existing is None:
             return Response({"status": "request_sent", "friendship_id": None})
         if existing.status == Friendship.ACCEPTED:
-            return Response({"detail": "Already friends."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "Already friends."}, status=status.HTTP_400_BAD_REQUEST
+            )
         if existing.addressee_id == request.user.id:
             existing.status = Friendship.ACCEPTED
-            existing.save(update_fields=['status', 'updated_at'])
+            existing.save(update_fields=["status", "updated_at"])
             return Response({"status": "accepted", "friendship_id": existing.id})
         return Response({"status": "request_sent", "friendship_id": existing.id})
 
-    return Response({"status": "request_sent", "friendship_id": friendship.id}, status=status.HTTP_201_CREATED)
+    return Response(
+        {"status": "request_sent", "friendship_id": friendship.id},
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])
@@ -122,7 +160,10 @@ def respond_friend_request(request, friendship_id):
     """Accept or decline an incoming request. Declining deletes the request."""
     action = request.data.get("action")
     if action not in ("accept", "decline"):
-        return Response({"detail": "action must be 'accept' or 'decline'."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {"detail": "action must be 'accept' or 'decline'."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     with transaction.atomic():
         friendship = get_object_or_404(
@@ -137,7 +178,7 @@ def respond_friend_request(request, friendship_id):
             )
         if action == "accept":
             friendship.status = Friendship.ACCEPTED
-            friendship.save(update_fields=['status', 'updated_at'])
+            friendship.save(update_fields=["status", "updated_at"])
             return Response({"status": "accepted", "friendship_id": friendship.id})
         friendship.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -149,9 +190,12 @@ def remove_friend(request, username):
     """Unfriend someone, or cancel an outgoing request."""
     target = get_object_or_404(User, username=username)
     friendships = Friendship.objects.filter(
-        Q(requester=request.user, addressee=target) | Q(requester=target, addressee=request.user)
+        Q(requester=request.user, addressee=target)
+        | Q(requester=target, addressee=request.user)
     )
     deleted, _ = friendships.delete()
     if not deleted:
-        return Response({"detail": "No friendship found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {"detail": "No friendship found."}, status=status.HTTP_404_NOT_FOUND
+        )
     return Response(status=status.HTTP_204_NO_CONTENT)

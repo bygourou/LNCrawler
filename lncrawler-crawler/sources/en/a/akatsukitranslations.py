@@ -5,6 +5,7 @@ Category names are short codes (``Dash``, ``Econ``). The title, author, synopsis
 cover come from the site's own novel page: the page (WP ``pages``) whose post links
 include the category's first or last post. Categories with no novel page keep their name.
 """
+
 import re
 from typing import Dict, List, Optional
 
@@ -31,7 +32,9 @@ class AkatsukiCrawler(WPCategoryTemplate):
 
     def _novel_pages(self) -> List[dict]:
         if self._pages is None:
-            data = self.get_json(f"{self.api}pages?per_page=100&_fields=slug,title,content.rendered")
+            data = self.get_json(
+                f"{self.api}pages?per_page=100&_fields=slug,title,content.rendered"
+            )
             self._pages = [p for p in data or [] if _slugs(p)]
         return self._pages
 
@@ -39,11 +42,16 @@ class AkatsukiCrawler(WPCategoryTemplate):
         if cat_id not in self._by_cat:
             found = None
             for order in ("asc", "desc"):
-                posts = self.get_json(
-                    f"{self.api}posts?categories={cat_id}&per_page=1&orderby=date&order={order}&_fields=link"
-                ) or []
+                posts = (
+                    self.get_json(
+                        f"{self.api}posts?categories={cat_id}&per_page=1&orderby=date&order={order}&_fields=link"
+                    )
+                    or []
+                )
                 slug = posts[0]["link"].rstrip("/").split("/")[-1] if posts else None
-                found = next((p for p in self._novel_pages() if slug and slug in _slugs(p)), None)
+                found = next(
+                    (p for p in self._novel_pages() if slug and slug in _slugs(p)), None
+                )
                 if found:
                     break
             self._by_cat[cat_id] = found
@@ -90,5 +98,7 @@ class AkatsukiCrawler(WPCategoryTemplate):
             src = img.get("src", "")
             if "uploads" in src and "LOGO" not in src:
                 # The page links covers as http://, which the site serves only over https.
-                self.novel_cover = self.absolute_url(src).replace("http://", "https://", 1)
+                self.novel_cover = self.absolute_url(src).replace(
+                    "http://", "https://", 1
+                )
                 break

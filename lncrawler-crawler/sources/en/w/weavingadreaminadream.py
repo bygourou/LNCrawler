@@ -19,7 +19,10 @@ from slugify import slugify
 
 from lncrawl.core import body_migrations
 from lncrawl.models import NovelStatus
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +88,11 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         hits = set()
         for a in links:
             href = a["href"].split("?")[0].split("#")[0].rstrip("/")
-            if not href.startswith(base + "/") or "/category/" in href or "/tag/" in href:
+            if (
+                not href.startswith(base + "/")
+                or "/category/" in href
+                or "/tag/" in href
+            ):
                 continue
             path = slugify(unquote(href.rsplit("/", 1)[-1]))
             text = slugify(a.get_text(" ", strip=True))
@@ -110,7 +117,9 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return
 
         # og:image is the cover; the site icon (logo/avatar) is not.
-        icons = {link["href"].split("?")[0] for link in soup.select("link[rel~=icon][href]")}
+        icons = {
+            link["href"].split("?")[0] for link in soup.select("link[rel~=icon][href]")
+        }
         og = soup.select_one('meta[property="og:image"]')
         if og and og.get("content") and og["content"].split("?")[0] not in icons:
             self.novel_cover = og["content"]
@@ -142,9 +151,13 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 elif "ongoing" in status:
                     self.status = NovelStatus.ongoing
             elif m := _TAGS_RE.match(text):
-                self.novel_tags += [t for t in re.split(r"\s*[,;·]\s*", m.group(3)) if t]
+                self.novel_tags += [
+                    t for t in re.split(r"\s*[,;·]\s*", m.group(3)) if t
+                ]
                 in_synopsis = False
-            elif in_synopsis and " | " not in text:  # " | " lines are genre/warning lists
+            elif (
+                in_synopsis and " | " not in text
+            ):  # " | " lines are genre/warning lists
                 blurb.append(text)
         if blurb:
             self.novel_synopsis = "\n".join(blurb)

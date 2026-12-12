@@ -22,7 +22,9 @@ logger = logging.getLogger(__name__)
 
 _TIER_RE = re.compile(r"^tier|-t\d$")
 _SECTION_NAME_RE = re.compile(r"^\d+-")
-_LABEL_RE = re.compile(r"^(Author|Genre|Associated names|Other links|Summary|Chapters)\s*:\s*(.*)$", re.I)
+_LABEL_RE = re.compile(
+    r"^(Author|Genre|Associated names|Other links|Summary|Chapters)\s*:\s*(.*)$", re.I
+)
 _STATUS = {
     "ongoing": NovelStatus.ongoing,
     "finished": NovelStatus.completed,
@@ -47,7 +49,9 @@ def _chapter_key(text: str) -> Optional[tuple]:
 class LazyTranslationsCrawler(WPCategoryTemplate):
     base_url = ["https://lazytranslations.com/"]
     language = "en"
-    locked_body_re = re.compile(r"Membership Required|You must be a member to access this content", re.I)
+    locked_body_re = re.compile(
+        r"Membership Required|You must be a member to access this content", re.I
+    )
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -76,7 +80,9 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         if getattr(self, "_parent_ids", None) is None:
             full = super()._categories("", _MAX_PAGES)
             self._parent_ids = {c.get("parent") for c in full}
-            self._tier_ids = {c["id"] for c in full if _TIER_RE.search(c.get("slug", ""))}
+            self._tier_ids = {
+                c["id"] for c in full if _TIER_RE.search(c.get("slug", ""))
+            }
 
     def _categories(self, query: str, pages: int) -> List[dict]:
         # Paging, search and browse sorting come from the template; this only drops
@@ -120,7 +126,9 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         seen = set()
         prefix = self.novel_title + " "
         for p in posts:
-            if (p.get("content") or {}).get("protected") or set(p.get("categories") or []) & self._tier_ids:
+            if (p.get("content") or {}).get("protected") or set(
+                p.get("categories") or []
+            ) & self._tier_ids:
                 locked += 1
                 continue
             if p["link"] in seen:
@@ -128,7 +136,7 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             seen.add(p["link"])
             title = unescape(p.get("title", {}).get("rendered", "")).strip()
             if title.startswith(prefix):
-                title = title[len(prefix):].lstrip(" :-–|")
+                title = title[len(prefix) :].lstrip(" :-–|")
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,
@@ -139,14 +147,18 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
                 )
             )
         if locked:
-            logger.info("Skipped %d membership-only chapter(s) of %s", locked, self.novel_url)
+            logger.info(
+                "Skipped %d membership-only chapter(s) of %s", locked, self.novel_url
+            )
         self.parse_novel_extras(cat)
 
     def parse_novel_extras(self, cat: dict) -> None:
         soup = self.get_soup(f"{self.home_url}{cat['slug']}/")
         body = soup.select_one(".entry-content")
         if body is None:
-            logger.warning("No .entry-content on %s; no metadata, one volume", self.novel_url)
+            logger.warning(
+                "No .entry-content on %s; no metadata, one volume", self.novel_url
+            )
             self.volumes = [Volume(id=1)]
             return
 
@@ -174,14 +186,28 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
             return list(dict.fromkeys(out))
 
         self.novel_author = ", ".join(items("author"))
-        status_text = [t.split(":", 1)[1].strip().lower() for t in items("genre") if t.lower().startswith("status:")]
-        self.novel_tags = [t for t in items("genre") if not t.lower().startswith("status:")]
+        status_text = [
+            t.split(":", 1)[1].strip().lower()
+            for t in items("genre")
+            if t.lower().startswith("status:")
+        ]
+        self.novel_tags = [
+            t for t in items("genre") if not t.lower().startswith("status:")
+        ]
         self.alternative_titles = items("associated names")
         self.novel_synopsis = "\n".join(sections.get("summary", []))
 
-        link = soup.find("a", href=lambda h: h and h.rstrip("/") == f"{self.home_url}{cat['slug']}")
+        link = soup.find(
+            "a", href=lambda h: h and h.rstrip("/") == f"{self.home_url}{cat['slug']}"
+        )
         group = link.find_parent("li") if link is not None else None
-        group = group.find_parent("li", class_=lambda c: c and "menu-item-has-children" in c) if group else None
+        group = (
+            group.find_parent(
+                "li", class_=lambda c: c and "menu-item-has-children" in c
+            )
+            if group
+            else None
+        )
         label = status_text[0] if status_text else None
         if label is None and group is not None and group.find("a") is not None:
             label = group.find("a").get_text(" ", strip=True).lower()
@@ -194,7 +220,9 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         link keep the previous volume."""
         vol_of: Dict[tuple, str] = {}
         current = None
-        for el in body.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p", "strong", "li", "a"]):
+        for el in body.find_all(
+            ["h1", "h2", "h3", "h4", "h5", "h6", "p", "strong", "li", "a"]
+        ):
             if el.name == "a":
                 key = _chapter_key(el.get_text(" ", strip=True))
                 if current is not None and key is not None:

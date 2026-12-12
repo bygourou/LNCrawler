@@ -13,11 +13,15 @@ from ..utils import chapter_utils
 from ..utils.crawler_path import CRAWLER_DIR, META_FILE_NAME, ensure_crawler_on_path
 from ..utils.lncrawler_paths import job_host
 from . import job_lease
-from .downloader_helpers import _format_search_results, _is_expected_crawler_error, choose_crawl_output_path
+from .downloader_helpers import (
+    _format_search_results,
+    _is_expected_crawler_error,
+    choose_crawl_output_path,
+)
 from .folder_guard import FolderBusy, register_crawl
 
 # Configure logger
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 # Set once the crawler package has been added to sys.path.
 _crawler_package_loaded = False
@@ -30,9 +34,12 @@ def _load_app():
     ensure_crawler_on_path()
     if not _crawler_package_loaded:
         if not (crawler_dir / "lncrawl" / "core" / "app.py").exists():
-            raise ImportError(f"Could not find lncrawler-crawler package at {crawler_dir}")
+            raise ImportError(
+                f"Could not find lncrawler-crawler package at {crawler_dir}"
+            )
         _crawler_package_loaded = True
     from lncrawl.core.app import App
+
     return App
 
 
@@ -47,7 +54,9 @@ def _poll_download_progress(job, app, phase, total_chapters):
     """
     if phase.get("chapters"):
         unit = getattr(app, "progress_unit", "chapters")
-        total = getattr(app, "progress_total", 0) if unit == "images" else total_chapters
+        total = (
+            getattr(app, "progress_total", 0) if unit == "images" else total_chapters
+        )
         job.update_progress(app.progress, total, unit)
     else:
         crawler = app.crawler
@@ -56,7 +65,9 @@ def _poll_download_progress(job, app, phase, total_chapters):
             getattr(crawler, "progress_total", 0),
             # "chapters" is the crawler default; report "toc" so the UI does
             # not mistake TOC fetching for the chapter download phase.
-            "volumes" if getattr(crawler, "progress_unit", None) == "volumes" else "toc",
+            "volumes"
+            if getattr(crawler, "progress_unit", None) == "volumes"
+            else "toc",
         )
 
 
@@ -79,16 +90,19 @@ def _flag_existing_sources(results):
     urls = {source.get("url") for source in sources if source.get("url")}
     existing = set()
     if urls:
-        bare = {url.rstrip('/') for url in urls}
-        candidates = urls | bare | {url + '/' for url in bare}
+        bare = {url.rstrip("/") for url in urls}
+        candidates = urls | bare | {url + "/" for url in bare}
         existing = set(
-            NovelFromSource.objects.filter(source_url__in=candidates)
-            .values_list('source_url', flat=True)
+            NovelFromSource.objects.filter(source_url__in=candidates).values_list(
+                "source_url", flat=True
+            )
         )
     for source in sources:
         url = source.get("url") or ""
-        bare = url.rstrip('/')
-        source["added"] = bool(bare) and (url in existing or bare in existing or bare + '/' in existing)
+        bare = url.rstrip("/")
+        source["added"] = bool(bare) and (
+            url in existing or bare in existing or bare + "/" in existing
+        )
 
 
 def _start_progress_monitor(poll, interval=2):
@@ -113,6 +127,7 @@ def _start_progress_monitor(poll, interval=2):
             # Threads get their own DB connection; close it so a
             # long-lived worker does not accumulate Postgres sessions.
             from django.db import connection
+
             connection.close()
 
     monitor_thread = threading.Thread(target=monitor_progress)
@@ -121,18 +136,17 @@ def _start_progress_monitor(poll, interval=2):
     return stop_monitoring, monitor_thread
 
 
-
 # How often a crawl re-reads its novel after registering, before it gives up.
 REGISTER_ATTEMPTS = 5
 
-_FILE_SAFE = re.compile(r'[^A-Za-z0-9._-]+')
+_FILE_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def _validate_sweep_date(value):
     """A payload sweep_date is one `YYYY-MM-DD` day — also the report folder name."""
     from datetime import datetime
 
-    datetime.strptime(value, '%Y-%m-%d')
+    datetime.strptime(value, "%Y-%m-%d")
 
 
 class DownloaderService:
@@ -145,7 +159,7 @@ class DownloaderService:
     def _setup_django():
         """Set up Django environment in a subprocess"""
         try:
-            os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'api_project.settings')
+            os.environ.setdefault("DJANGO_SETTINGS_MODULE", "api_project.settings")
             django.setup()
             DownloaderService.refresh_connection()
         except Exception as e:
@@ -159,6 +173,7 @@ class DownloaderService:
         This is useful in a subprocess to ensure the connection is valid
         """
         from django.db import connection
+
         try:
             connection.close()
             connection.connect()
@@ -186,12 +201,14 @@ class DownloaderService:
             # most chapters, then the lowest pk, so the choice is stable.
             return (
                 NovelFromSource.objects.filter(source_url=url)
-                .order_by('-chapters_count', 'pk')
+                .order_by("-chapters_count", "pk")
                 .first()
             )
 
         try:
-            novel_source = _most_complete(novel_url) or _most_complete(novel_url.rstrip("/"))
+            novel_source = _most_complete(novel_url) or _most_complete(
+                novel_url.rstrip("/")
+            )
             if novel_source is None:
                 return None
             # A bumped source version must rebuild the TOC: reusing the old list would skip reopening EPUB archives.
@@ -230,13 +247,16 @@ class DownloaderService:
             DownloaderService._setup_django()
 
             from ..models import Job
+
             job = job_lease.load(job_id)
             # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
-            if not Job.objects.filter(pk=job.id, attempt=job.attempt).exclude(
-                status=Job.STATUS_FAILED
-            ).update(
-                status=Job.STATUS_SEARCHING,
-                updated_at=timezone.now(),
+            if (
+                not Job.objects.filter(pk=job.id, attempt=job.attempt)
+                .exclude(status=Job.STATUS_FAILED)
+                .update(
+                    status=Job.STATUS_SEARCHING,
+                    updated_at=timezone.now(),
+                )
             ):
                 return
 
@@ -246,11 +266,13 @@ class DownloaderService:
 
             # A direct novel URL needs no search.
             if app.crawler is not None:
-                job.update_search_results({
-                    "status": "success",
-                    "direct_novel": True,
-                    "novel_url": app.crawler.novel_url,
-                })
+                job.update_search_results(
+                    {
+                        "status": "success",
+                        "direct_novel": True,
+                        "novel_url": app.crawler.novel_url,
+                    }
+                )
                 job.update_status(Job.STATUS_SEARCH_COMPLETED)
                 return
 
@@ -277,11 +299,13 @@ class DownloaderService:
                     if search_ended or count <= written_count:
                         return
                     written_count = count
-                    job.update_search_results({
-                        "status": "success",
-                        "results": snapshot,
-                        "partial": True,
-                    })
+                    job.update_search_results(
+                        {
+                            "status": "success",
+                            "results": snapshot,
+                            "partial": True,
+                        }
+                    )
 
             stop_monitoring, monitor_thread = _start_progress_monitor(
                 poll_search, interval=1
@@ -299,13 +323,17 @@ class DownloaderService:
             if Job.objects.filter(pk=job.id, status=Job.STATUS_FAILED).exists():
                 return
 
-            job.update_search_results({
-                "status": "success",
-                "results": _format_search_results(app),
-            })
+            job.update_search_results(
+                {
+                    "status": "success",
+                    "results": _format_search_results(app),
+                }
+            )
             job.update_progress(0, 0)
             # Conditional so a cancel that landed after the check above keeps its FAILED status.
-            Job.objects.filter(pk=job.id, status=Job.STATUS_SEARCHING, attempt=job.attempt).update(
+            Job.objects.filter(
+                pk=job.id, status=Job.STATUS_SEARCHING, attempt=job.attempt
+            ).update(
                 status=Job.STATUS_SEARCH_COMPLETED,
                 lease_until=None,
                 updated_at=timezone.now(),
@@ -350,7 +378,9 @@ class DownloaderService:
             if (
                 novel is not None
                 and register_crawl(job, novel)
-                and NovelFromSource.objects.filter(pk=source_pk, novel_id=novel_id).exists()
+                and NovelFromSource.objects.filter(
+                    pk=source_pk, novel_id=novel_id
+                ).exists()
             ):
                 return
         raise FolderBusy()
@@ -368,7 +398,9 @@ class DownloaderService:
 
         for _ in range(REGISTER_ATTEMPTS):
             path = choose_crawl_output_path(**choice)
-            novel_rel = os.path.dirname(os.path.relpath(path, settings.LNCRAWL_OUTPUT_PATH))
+            novel_rel = os.path.dirname(
+                os.path.relpath(path, settings.LNCRAWL_OUTPUT_PATH)
+            )
             novel = (
                 Novel.objects.filter(novel_path=novel_rel).order_by("pk").first()
                 if novel_rel
@@ -376,7 +408,10 @@ class DownloaderService:
             )
             if novel is None:
                 return path
-            if register_crawl(job, novel) and choose_crawl_output_path(**choice) == path:
+            if (
+                register_crawl(job, novel)
+                and choose_crawl_output_path(**choice) == path
+            ):
                 return path
         raise FolderBusy()
 
@@ -404,14 +439,21 @@ class DownloaderService:
 
             # One import (a v3 record; a v2 file is refused (UnsupportedRecordVersion) and
             # the job fails); the job row is locked and its attempt checked.
-            novel = NovelFromSource.from_meta_json(meta_json_path, added_by=job.user, job=job)
+            novel = NovelFromSource.from_meta_json(
+                meta_json_path, added_by=job.user, job=job
+            )
 
             if novel:
                 job.output_slug = novel.novel.slug + "/" + novel.source_slug
-                job.save_fenced(['output_slug', 'updated_at'])
+                job.save_fenced(["output_slug", "updated_at"])
 
-                logger.info(f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}")
-                return True, f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}"
+                logger.info(
+                    f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}"
+                )
+                return (
+                    True,
+                    f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}",
+                )
             else:
                 return False, "Failed to import novel from meta.json"
 
@@ -440,13 +482,16 @@ class DownloaderService:
             DownloaderService._setup_django()
 
             from ..models import Job
+
             job = job_lease.load(job_id)
             # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
-            if not Job.objects.filter(pk=job.id, attempt=job.attempt).exclude(
-                status=Job.STATUS_FAILED
-            ).update(
-                status=Job.STATUS_DOWNLOADING,
-                updated_at=timezone.now(),
+            if (
+                not Job.objects.filter(pk=job.id, attempt=job.attempt)
+                .exclude(status=Job.STATUS_FAILED)
+                .update(
+                    status=Job.STATUS_DOWNLOADING,
+                    updated_at=timezone.now(),
+                )
             ):
                 return
 
@@ -455,13 +500,17 @@ class DownloaderService:
             app.prepare_search()
 
             if app.crawler is None:
-                job.update_status(Job.STATUS_FAILED, f"No crawler found for URL: {novel_url}")
+                job.update_status(
+                    Job.STATUS_FAILED, f"No crawler found for URL: {novel_url}"
+                )
                 return
 
             # Give the crawler the previous chapter list/metadata (if any) so
             # sources with expensive tables of contents (EPUB volumes) can
             # reuse them instead of re-fetching every archive on update.
-            existing_source = DownloaderService._inject_existing_chapters(app, novel_url)
+            existing_source = DownloaderService._inject_existing_chapters(
+                app, novel_url
+            )
             # Before the crawl reads or writes the source folder: a move of its novel waits or sees this crawl.
             if existing_source is not None:
                 DownloaderService._register_existing_source(job, existing_source.pk)
@@ -490,7 +539,7 @@ class DownloaderService:
                     "chapters": len(app.crawler.chapters),
                     "url": app.crawler.novel_url,
                 }
-                job.save_fenced(['selected_novel', 'updated_at'])
+                job.save_fenced(["selected_novel", "updated_at"])
 
                 # Set custom output path. An existing source keeps writing to
                 # the folder it already lives in (important after a merge, so
@@ -503,8 +552,12 @@ class DownloaderService:
                 if existing_source is not None:
                     from ..models import NovelFromSource
 
-                    current = NovelFromSource.objects.filter(pk=existing_source.pk).first()
-                    existing_path = current.absolute_source_path if current is not None else None
+                    current = NovelFromSource.objects.filter(
+                        pk=existing_source.pk
+                    ).first()
+                    existing_path = (
+                        current.absolute_source_path if current is not None else None
+                    )
                 if existing_path and os.path.isdir(existing_path):
                     custom_output_path = existing_path
                 else:
@@ -524,15 +577,24 @@ class DownloaderService:
 
                 # The top-level library folder this crawl writes into. The unregistered-folder sweep
                 # reads it from selected_novel: a folder with no novel row yet has no other owner.
-                crawl_folder = os.path.relpath(custom_output_path, settings.LNCRAWL_OUTPUT_PATH).split(os.sep)[0]
-                job.selected_novel = {**(job.selected_novel or {}), "folder": crawl_folder}
-                job.save_fenced(['selected_novel', 'updated_at'])
+                crawl_folder = os.path.relpath(
+                    custom_output_path, settings.LNCRAWL_OUTPUT_PATH
+                ).split(os.sep)[0]
+                job.selected_novel = {
+                    **(job.selected_novel or {}),
+                    "folder": crawl_folder,
+                }
+                job.save_fenced(["selected_novel", "updated_at"])
 
                 # If the path exists and is compressed, decompress it
                 if os.path.exists(custom_output_path):
-                    potential_compressed_path = os.path.join(custom_output_path, "json.7z")
+                    potential_compressed_path = os.path.join(
+                        custom_output_path, "json.7z"
+                    )
                     if os.path.exists(potential_compressed_path):
-                        chapter_utils.extract_tar_7zip_folder(tar_file_path=Path(potential_compressed_path))
+                        chapter_utils.extract_tar_7zip_folder(
+                            tar_file_path=Path(potential_compressed_path)
+                        )
 
                 os.makedirs(custom_output_path, exist_ok=True)
                 app.output_path = custom_output_path
@@ -563,14 +625,19 @@ class DownloaderService:
 
             # Auto-import the novel to the database
             logger.debug(f"Attempting to import novel from {output_path}")
-            success, message = DownloaderService._import_novel_to_database(output_path, job)
+            success, message = DownloaderService._import_novel_to_database(
+                output_path, job
+            )
 
             if not success:
                 # An unusable meta.json (e.g. missing title) means nothing reached
                 # the library, so the job failed rather than merely warning.
                 job.import_message = message
-                job.save_fenced(['import_message'])
-                job.update_status(Job.STATUS_FAILED, f"Download completed but import failed: {message}")
+                job.save_fenced(["import_message"])
+                job.update_status(
+                    Job.STATUS_FAILED,
+                    f"Download completed but import failed: {message}",
+                )
                 return
 
             # Conditional so a cancel that landed during the import keeps its FAILED status.
@@ -582,7 +649,7 @@ class DownloaderService:
                 updated_at=timezone.now(),
             )
             job.import_message = message
-            job.save_fenced(['import_message'])
+            job.save_fenced(["import_message"])
 
             logger.debug(f"Download process completed successfully for job {job_id}")
 
@@ -628,6 +695,7 @@ class DownloaderService:
         Returns a job object that can be used to track progress.
         """
         from ..models import Job
+
         job = Job.objects.create(
             status=Job.STATUS_CREATED,
             job_type=Job.JOB_TYPE_SEARCH,
@@ -646,7 +714,7 @@ class DownloaderService:
         """
         if isinstance(payload, dict):
             return dict(payload)
-        if isinstance(payload, str) and payload.strip().startswith('{'):
+        if isinstance(payload, str) and payload.strip().startswith("{"):
             try:
                 data = json.loads(payload)
             except ValueError:
@@ -674,23 +742,25 @@ class DownloaderService:
             data = DownloaderService._parse_verify_payload(payload)
             job = job_lease.load(job_id)
             # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
-            if not Job.objects.filter(pk=job.id, attempt=job.attempt).exclude(
-                status=Job.STATUS_FAILED
-            ).update(
-                status=Job.STATUS_SEARCHING,
-                updated_at=timezone.now(),
+            if (
+                not Job.objects.filter(pk=job.id, attempt=job.attempt)
+                .exclude(status=Job.STATUS_FAILED)
+                .update(
+                    status=Job.STATUS_SEARCHING,
+                    updated_at=timezone.now(),
+                )
             ):
                 return
 
-            source_key = str(data.get('source_key') or '').strip()
-            sweep_date = str(data.get('sweep_date') or '').strip()
-            url = str(data.get('url') or '').strip()
-            name = str(data.get('name') or '').strip()
-            query = str(data.get('query') or '').strip()
+            source_key = str(data.get("source_key") or "").strip()
+            sweep_date = str(data.get("sweep_date") or "").strip()
+            url = str(data.get("url") or "").strip()
+            name = str(data.get("name") or "").strip()
+            query = str(data.get("query") or "").strip()
             if sum(bool(target) for target in (url, name, query)) > 1:
                 job.update_status(
                     Job.STATUS_FAILED,
-                    'Verify payload must name exactly one of url, name or query',
+                    "Verify payload must name exactly one of url, name or query",
                 )
                 return
             # A url too long for the 255-char `query` payload rides in
@@ -702,13 +772,14 @@ class DownloaderService:
                 _validate_sweep_date(sweep_date)
             except ValueError:
                 job.update_status(
-                    Job.STATUS_FAILED, f'Verify payload has no valid sweep_date: {sweep_date!r}'
+                    Job.STATUS_FAILED,
+                    f"Verify payload has no valid sweep_date: {sweep_date!r}",
                 )
                 return
             if not source_key or not (url or name or query):
                 job.update_status(
                     Job.STATUS_FAILED,
-                    'Verify payload needs source_key and exactly one target (url, name or query)',
+                    "Verify payload needs source_key and exactly one target (url, name or query)",
                 )
                 return
 
@@ -723,16 +794,16 @@ class DownloaderService:
                     job_deadline=0,
                 )
             except VerifyError as error:
-                job.update_status(Job.STATUS_FAILED, f'Verify process error: {error}')
+                job.update_status(Job.STATUS_FAILED, f"Verify process error: {error}")
                 return
 
             ensure_crawler_on_path()
             from lncrawl.utils.atomic import atomic_write
 
-            report_dir = Path(settings.BASE_DIR) / 'reports' / 'verify' / sweep_date
+            report_dir = Path(settings.BASE_DIR) / "reports" / "verify" / sweep_date
             report_dir.mkdir(parents=True, exist_ok=True)
-            stem = _FILE_SAFE.sub('_', source_key).strip('._') or 'source'
-            scorecard_path = report_dir / f'{stem}.json'
+            stem = _FILE_SAFE.sub("_", source_key).strip("._") or "source"
+            scorecard_path = report_dir / f"{stem}.json"
             payload_json = scorecard.to_json()
             atomic_write(
                 scorecard_path,
@@ -743,15 +814,19 @@ class DownloaderService:
             if Job.objects.filter(pk=job.id, status=Job.STATUS_FAILED).exists():
                 return
 
-            job.update_search_results({
-                'status': 'success',
-                'source_key': source_key,
-                'sweep_date': sweep_date,
-                'scorecard_path': str(scorecard_path),
-                'verdict': payload_json.get('verdict'),
-            })
+            job.update_search_results(
+                {
+                    "status": "success",
+                    "source_key": source_key,
+                    "sweep_date": sweep_date,
+                    "scorecard_path": str(scorecard_path),
+                    "verdict": payload_json.get("verdict"),
+                }
+            )
             # Conditional so a cancel that landed during the run keeps its FAILED status.
-            Job.objects.filter(pk=job.id, status=Job.STATUS_SEARCHING, attempt=job.attempt).update(
+            Job.objects.filter(
+                pk=job.id, status=Job.STATUS_SEARCHING, attempt=job.attempt
+            ).update(
                 status=Job.STATUS_SEARCH_COMPLETED,
                 lease_until=None,
                 updated_at=timezone.now(),
@@ -783,7 +858,9 @@ class DownloaderService:
         else:
             # A stale row of a removed job type is still claimed and dispatched here;
             # fail it instead of running a search it never asked for.
-            logger.error("Unknown job type %r for job %s; marking it failed", job_type, job_id)
+            logger.error(
+                "Unknown job type %r for job %s; marking it failed", job_type, job_id
+            )
             try:
                 job = job_lease.load(job_id)
                 job.update_status(Job.STATUS_FAILED, f"Unknown job type: {job_type!r}")
@@ -798,21 +875,24 @@ class DownloaderService:
         try:
             job = Job.objects.get(id=job_id)
             return {
-                'status': job.status,
-                'status_display': job.get_status_display(),
-                'query': job.query,
-                'search_completed': job.status == Job.STATUS_SEARCH_COMPLETED,
-                'progress': job.progress,
-                'total_items': job.total_items,
-                'progress_percentage': job.get_progress_percentage(),
-                'has_results': job.search_results is not None and len(job.search_results) > 0,
-                'result_count': sum(1 for _ in _iter_search_sources(job.search_results)),
-                'error': job.error_message,
+                "status": job.status,
+                "status_display": job.get_status_display(),
+                "query": job.query,
+                "search_completed": job.status == Job.STATUS_SEARCH_COMPLETED,
+                "progress": job.progress,
+                "total_items": job.total_items,
+                "progress_percentage": job.get_progress_percentage(),
+                "has_results": job.search_results is not None
+                and len(job.search_results) > 0,
+                "result_count": sum(
+                    1 for _ in _iter_search_sources(job.search_results)
+                ),
+                "error": job.error_message,
             }
         except Job.DoesNotExist:
             return {
-                'status': 'error',
-                'message': f'Job with ID {job_id} not found',
+                "status": "error",
+                "message": f"Job with ID {job_id} not found",
             }
 
     @classmethod
@@ -825,48 +905,49 @@ class DownloaderService:
 
             if job.status == Job.STATUS_FAILED:
                 return {
-                    'status': 'error',
-                    'message': job.error_message or 'Search failed',
+                    "status": "error",
+                    "message": job.error_message or "Search failed",
                 }
 
             if job.status in (Job.STATUS_CREATED, Job.STATUS_SEARCHING):
                 # Flag on a copy: the stored snapshot must stay as the crawler wrote it.
-                results = copy.deepcopy((job.search_results or {}).get('results') or [])
+                results = copy.deepcopy((job.search_results or {}).get("results") or [])
                 _flag_existing_sources(results)
                 return {
-                    'status': 'success',
-                    'results': results,
-                    'partial': True,
+                    "status": "success",
+                    "results": results,
+                    "partial": True,
                 }
 
             if job.status != Job.STATUS_SEARCH_COMPLETED:
                 return {
-                    'status': 'error',
-                    'message': 'Search not completed',
-                    'current_status': job.get_status_display(),
+                    "status": "error",
+                    "message": "Search not completed",
+                    "current_status": job.get_status_display(),
                 }
 
             # Return the search results
             data = copy.deepcopy(job.search_results)
             if data:
-                _flag_existing_sources(data.get('results') or [])
+                _flag_existing_sources(data.get("results") or [])
             return data
 
         except Job.DoesNotExist:
             return {
-                'status': 'error',
-                'message': f'Job with ID {job_id} not found',
+                "status": "error",
+                "message": f"Job with ID {job_id} not found",
             }
 
     @classmethod
     def start_direct_download(cls, novel_url, job=None, user=None):
         if not novel_url:
             return {
-                'status': 'error',
-                'message': 'Could not determine novel URL',
+                "status": "error",
+                "message": "Could not determine novel URL",
             }
 
         from ..models import Job
+
         if not job:
             job = Job.objects.create(
                 status=Job.STATUS_CREATED,
@@ -891,19 +972,29 @@ class DownloaderService:
         # The site the job fetches from, for the one-running-job-per-host claim rule.
         job.host = job_host(novel_url)
         job.error_message = None
-        job.save(update_fields=[
-            'status', 'job_type', 'target_url', 'host', 'error_message', 'user', 'updated_at',
-        ])
+        job.save(
+            update_fields=[
+                "status",
+                "job_type",
+                "target_url",
+                "host",
+                "error_message",
+                "user",
+                "updated_at",
+            ]
+        )
         logger.debug(f"Queued novel URL: {novel_url}")
 
         return {
-            'status': 'success',
-            'message': 'Download queued',
-            'job_id': str(job.id)
+            "status": "success",
+            "message": "Download queued",
+            "job_id": str(job.id),
         }
 
     @classmethod
-    def start_download(cls, job_id, novel_index=0, source_index=0, user=None, novel_url=None):
+    def start_download(
+        cls, job_id, novel_index=0, source_index=0, user=None, novel_url=None
+    ):
         """
         Start downloading a novel
 
@@ -918,6 +1009,7 @@ class DownloaderService:
             Updated job object
         """
         from ..models import Job
+
         try:
             job = Job.objects.get(id=job_id)
 
@@ -926,8 +1018,8 @@ class DownloaderService:
                 for source in _iter_search_sources(job.search_results)
             ):
                 return {
-                    'status': 'error',
-                    'message': 'Selected novel is not in the search results',
+                    "status": "error",
+                    "message": "Selected novel is not in the search results",
                 }
 
             # The search subprocess is still writing to this job: download
@@ -948,33 +1040,35 @@ class DownloaderService:
 
             if job.status != Job.STATUS_SEARCH_COMPLETED:
                 return {
-                    'status': 'error',
-                    'message': 'Cannot start download: search not completed',
-                    'current_status': job.get_status_display(),
+                    "status": "error",
+                    "message": "Cannot start download: search not completed",
+                    "current_status": job.get_status_display(),
                 }
 
             # if no direct url passed, get the selected novel URL
             if not novel_url:
                 try:
-                    novel_url = job.search_results["results"][novel_index]["sources"][source_index]["url"]
-                except (KeyError, IndexError):
+                    novel_url = job.search_results["results"][novel_index]["sources"][
+                        source_index
+                    ]["url"]
+                except KeyError, IndexError:
                     return {
-                        'status': 'error',
-                        'message': 'Invalid novel or source index',
+                        "status": "error",
+                        "message": "Invalid novel or source index",
                     }
 
             if not novel_url:
                 return {
-                    'status': 'error',
-                    'message': 'Could not determine novel URL',
+                    "status": "error",
+                    "message": "Could not determine novel URL",
                 }
 
             return cls.start_direct_download(novel_url, job, user=user)
 
         except Job.DoesNotExist:
             return {
-                'status': 'error',
-                'message': f'Job with ID {job_id} not found',
+                "status": "error",
+                "message": f"Job with ID {job_id} not found",
             }
 
     @classmethod
@@ -987,27 +1081,27 @@ class DownloaderService:
 
             if job.status == Job.STATUS_FAILED:
                 return {
-                    'status': 'error',
-                    'message': job.error_message or 'Download failed',
+                    "status": "error",
+                    "message": job.error_message or "Download failed",
                 }
 
             return {
-                'status': 'success',
-                'job_status': job.status,
-                'status_display': job.get_status_display(),
-                'download_completed': job.status == Job.STATUS_DOWNLOAD_COMPLETED,
-                'progress': job.progress,
-                'total_chapters': job.total_items,
-                'total_items': job.total_items,
-                'progress_unit': job.progress_unit,
-                'progress_percentage': job.get_progress_percentage(),
-                'selected_novel': job.selected_novel,
+                "status": "success",
+                "job_status": job.status,
+                "status_display": job.get_status_display(),
+                "download_completed": job.status == Job.STATUS_DOWNLOAD_COMPLETED,
+                "progress": job.progress,
+                "total_chapters": job.total_items,
+                "total_items": job.total_items,
+                "progress_unit": job.progress_unit,
+                "progress_percentage": job.get_progress_percentage(),
+                "selected_novel": job.selected_novel,
             }
 
         except Job.DoesNotExist:
             return {
-                'status': 'error',
-                'message': f'Job with ID {job_id} not found',
+                "status": "error",
+                "message": f"Job with ID {job_id} not found",
             }
 
     @classmethod
@@ -1020,35 +1114,35 @@ class DownloaderService:
 
             if job.status == Job.STATUS_FAILED:
                 return {
-                    'status': 'error',
-                    'message': job.error_message or 'Download failed',
+                    "status": "error",
+                    "message": job.error_message or "Download failed",
                 }
 
             if job.status != Job.STATUS_DOWNLOAD_COMPLETED:
                 return {
-                    'status': 'error',
-                    'message': 'Download not completed',
-                    'current_status': job.get_status_display(),
+                    "status": "error",
+                    "message": "Download not completed",
+                    "current_status": job.get_status_display(),
                 }
 
             result = {
-                'status': 'success',
-                'output_path': job.output_path,
-                'output_files': job.output_files,
-                'selected_novel': job.selected_novel,
-                'output_slug': job.output_slug
+                "status": "success",
+                "output_path": job.output_path,
+                "output_files": job.output_files,
+                "selected_novel": job.selected_novel,
+                "output_slug": job.output_slug,
             }
 
             # Include import message if available
             if job.import_message:
-                result['import_message'] = job.import_message
+                result["import_message"] = job.import_message
 
             return result
 
         except Job.DoesNotExist:
             return {
-                'status': 'error',
-                'message': f'Job with ID {job_id} not found',
+                "status": "error",
+                "message": f"Job with ID {job_id} not found",
             }
 
     @classmethod
@@ -1061,8 +1155,8 @@ class DownloaderService:
 
             if job.status == Job.STATUS_DOWNLOAD_COMPLETED:
                 return {
-                    'status': 'error',
-                    'message': 'Job already completed',
+                    "status": "error",
+                    "message": "Job already completed",
                 }
 
             # Mark it failed; a running worker checks this flag before
@@ -1070,12 +1164,12 @@ class DownloaderService:
             job.update_status(Job.STATUS_FAILED, "Job cancelled by user")
 
             return {
-                'status': 'success',
-                'message': 'Job cancelled',
+                "status": "success",
+                "message": "Job cancelled",
             }
 
         except Job.DoesNotExist:
             return {
-                'status': 'error',
-                'message': f'Job with ID {job_id} not found',
+                "status": "error",
+                "message": f"Job with ID {job_id} not found",
             }

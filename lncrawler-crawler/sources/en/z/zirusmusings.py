@@ -10,6 +10,7 @@
   are skipped and counted in the log.
 - Bodies: pageProps.content (HTML paragraphs) on /series/<id>/<volume>/<chapter>.
 """
+
 import datetime
 import logging
 import re
@@ -30,7 +31,7 @@ def _released(stamp: Optional[str]) -> Optional[datetime.date]:
     """Release date of a 'MM/DD/YYYY HH:MM:SS' stamp, None when missing or unparsable."""
     try:
         return datetime.datetime.strptime(stamp[:10], "%m/%d/%Y").date()
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -43,7 +44,9 @@ class ZirusMusingsCrawler(Crawler):
 
     def _page_data(self, url: str) -> Dict[str, Any]:
         data = next_data(self.get_response(url).text)
-        page = data.get("props", {}).get("pageProps") if isinstance(data, dict) else None
+        page = (
+            data.get("props", {}).get("pageProps") if isinstance(data, dict) else None
+        )
         if not isinstance(page, dict):
             raise LNException(f"Page data not found: {url}")
         return page
@@ -64,7 +67,9 @@ class ZirusMusingsCrawler(Crawler):
             title=(s.get("name") or "").strip(),
             url=f"{_SITE}/series/{s['seriesID']}",
             info=info,
-            cover=self.absolute_url(s["cover"], page_url=_SITE) if s.get("cover") else None,
+            cover=self.absolute_url(s["cover"], page_url=_SITE)
+            if s.get("cover")
+            else None,
         )
 
     def search_novel(self, query: str) -> List[SearchResult]:
@@ -97,7 +102,9 @@ class ZirusMusingsCrawler(Crawler):
         if d.get("cover"):
             self.novel_cover = self.absolute_url(d["cover"], page_url=_SITE)
         self.novel_synopsis = (d.get("summary") or "").strip()
-        self.novel_edition = "Light Novel" if d.get("type") == "lightnovel" else "Web Novel"
+        self.novel_edition = (
+            "Light Novel" if d.get("type") == "lightnovel" else "Web Novel"
+        )
         self.original_publisher = d.get("source") or None
         self.is_adult = bool(d.get("r18"))
         if d.get("ongoing"):
@@ -129,7 +136,9 @@ class ZirusMusingsCrawler(Crawler):
                         Volume(
                             id=vi,
                             title=vol_title,
-                            cover_url=self.absolute_url(cover, page_url=_SITE) if cover else None,
+                            cover_url=self.absolute_url(cover, page_url=_SITE)
+                            if cover
+                            else None,
                         )
                     )
                     added = True
@@ -146,11 +155,15 @@ class ZirusMusingsCrawler(Crawler):
         if locked or unreleased:
             logger.info(
                 "%s: skipped %d early-access and %d unreleased chapter(s)",
-                sid, locked, unreleased,
+                sid,
+                locked,
+                unreleased,
             )
 
     def download_chapter_body(self, chapter) -> str:
         page = self._page_data(chapter.url)
         if page.get("kind") != "published" or not page.get("content"):
             raise LNException(f"Chapter is not free: {chapter.url}")
-        return re.sub(r'src="(/[^"]*)"', lambda m: f'src="{_SITE}{m.group(1)}"', page["content"])
+        return re.sub(
+            r'src="(/[^"]*)"', lambda m: f'src="{_SITE}{m.group(1)}"', page["content"]
+        )

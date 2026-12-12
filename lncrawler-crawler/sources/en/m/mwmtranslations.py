@@ -6,22 +6,30 @@ category name. Teaser, commentary and meta categories are not novels. Posts that
 to another site (a manga reader, a few words and a link) and manga posts are skipped. A
 category with no readable post is not listed.
 """
+
 import re
 from html import unescape
 from urllib.parse import urlparse
 
 from lncrawl.core import body_migrations
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # Category slugs that are not novels: teasers, live commentary and let's-play posts, meta, the
 # "original" bucket, and uncategorized posts (matched on whole words of the slug).
-_NON_NOVEL_RE = re.compile(r".*(?:^|-)(?:teaser|meta|uncategorized|commentary|lets-play|original)(?:-|$)")
+_NON_NOVEL_RE = re.compile(
+    r".*(?:^|-)(?:teaser|meta|uncategorized|commentary|lets-play|original)(?:-|$)"
+)
 # A title that marks a manga post.
 _MANGA_RE = re.compile(r"\((?:manga|manhwa)\)", re.I)
 # A post with an off-site link and fewer words than this (outside the links) is a pointer.
 _POINTER_WORDS = 100
 # A navigation paragraph: arrows and nav words only, e.g. "<- Prev Next ->".
-_NAV_RE = re.compile(r"^(?:[\s<>\-–—←→«»|•·]|prev(?:ious)?|next|back|index|toc|home)+$", re.I)
+_NAV_RE = re.compile(
+    r"^(?:[\s<>\-–—←→«»|•·]|prev(?:ious)?|next|back|index|toc|home)+$", re.I
+)
 # A credit-only line, e.g. "Edited by: ApoPie" (translator notes are kept).
 _CREDIT_RE = re.compile(r"^edited by\b", re.I)
 _CREDIT_MAX = 120
@@ -45,7 +53,9 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
         return self._all
 
     def _is_locked(self, post) -> bool:
-        if super()._is_locked(post) or _MANGA_RE.search(unescape(post.get("title") or "")):
+        if super()._is_locked(post) or _MANGA_RE.search(
+            unescape(post.get("title") or "")
+        ):
             return True
         soup = self.make_soup(post.get("content") or "")
         offsite = any(
@@ -63,7 +73,11 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
 
     def _clean(self, body: str) -> str:
         soup = self.make_soup(body)
-        body = "".join(str(p) for p in soup.find_all("p") if not _NAV_RE.match(p.get_text(" ", strip=True)))
+        body = "".join(
+            str(p)
+            for p in soup.find_all("p")
+            if not _NAV_RE.match(p.get_text(" ", strip=True))
+        )
         return body_migrations.drop_matching(body, _CREDIT_RE, max_length=_CREDIT_MAX)
 
     def _migrate_v2(self, body, chapter):
@@ -73,7 +87,9 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
         readable = set()
         for post in self._all_posts():
             if not self._is_locked(post):
-                readable.update(c["slug"] for c in (post.get("categories") or {}).values())
+                readable.update(
+                    c["slug"] for c in (post.get("categories") or {}).values()
+                )
         return [c for c in super()._categories() if c["slug"] in readable]
 
     def _page_for(self, cat: dict, pages: dict):

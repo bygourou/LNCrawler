@@ -7,6 +7,7 @@ the pair as they would a merge the LLM applied.
 
 Imports only models and ``merge_common``, so the merge services can use it.
 """
+
 import uuid
 
 from django.utils import timezone
@@ -22,7 +23,9 @@ def _json_id(pk):
 
 def pair_candidate(kind, pks):
     """The candidate of ``kind`` that names this pair, in any status, or None."""
-    return Candidate.objects.filter(kind=kind, signature=sorted_pk_signature(pks)).first()
+    return Candidate.objects.filter(
+        kind=kind, signature=sorted_pk_signature(pks)
+    ).first()
 
 
 def record_manual_rename(tag_pk, entry):
@@ -65,5 +68,14 @@ def record_manual_merge(kind, pks, names, entry, row=None):
     row.decided_at = now
     row.undo = [*row.undo, entry]
     row.claimed_at = None
-    row.save(update_fields=["status", "decided_by", "decided_at", "undo", "claimed_at", "updated_at"])
+    row.save(
+        update_fields=[
+            "status",
+            "decided_by",
+            "decided_at",
+            "undo",
+            "claimed_at",
+            "updated_at",
+        ]
+    )
     return row

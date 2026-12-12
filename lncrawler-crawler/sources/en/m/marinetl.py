@@ -13,6 +13,7 @@ browser" (server: hcdn); the PassiveChallengeMixin passes it in a headless brows
 - Each chapter body carries ``div.marinetl-chapter-ad`` blocks, removed here.
 - No author is shown on the story page, so ``novel_author`` stays empty.
 """
+
 import re
 
 
@@ -30,7 +31,6 @@ class MarineTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_css.add(".marinetl-chapter-ad")
-
 
     def parse_chapter_groups(self, soup) -> None:
         super().parse_chapter_groups(soup)

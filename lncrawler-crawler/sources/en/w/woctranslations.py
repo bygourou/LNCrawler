@@ -45,16 +45,24 @@ _CHAPTER_TEXT_RE = re.compile(r"^\s*chapter\b", re.I)
 _CHAPTER_NUM_RE = re.compile(r"^\s*chapter\s+(\d+)\b", re.I)
 # A chapter-page line made only of navigation words ("Table of Contents | Next").
 _NAV_WORDS = {"previous", "next", "table", "of", "contents", "toc", "index", "|"}
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 _STATUS_RE = re.compile(r"Translation Status:\s*(\w+)", re.I)
 _AUTHOR_RE = re.compile(
-    r"\bAuthor:\s*(.+?)\s*(?=\bOriginal Published\b|\bChapters:|\bTranslation Status:|\bSynopsis\b|$)", re.I
+    r"\bAuthor:\s*(.+?)\s*(?=\bOriginal Published\b|\bChapters:|\bTranslation Status:|\bSynopsis\b|$)",
+    re.I,
 )
 _BRACKETS_RE = re.compile(r"\s*[\[(（].*?[\])）]")
 # The novel page's blurb: the paragraphs after its "Synopsis" label, up to a field line ("Tags:",
 # "Main Characters:"), a separator or a bracketed note.
 _SYNOPSIS_LABEL_RE = re.compile(r"^synopsis\b", re.I)
-_SYNOPSIS_END_RE = re.compile(r"^(?:\[|_{3,}|-{3,}|table of contents|(?:content\s+)?tags\s*:|main characters\s*:)", re.I)
+_SYNOPSIS_END_RE = re.compile(
+    r"^(?:\[|_{3,}|-{3,}|table of contents|(?:content\s+)?tags\s*:|main characters\s*:)",
+    re.I,
+)
 
 
 def _synopsis(soup) -> Optional[str]:
@@ -133,7 +141,9 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
         # Links are not always in reading order on the novel page: sort by the chapter number.
         nums = [_CHAPTER_NUM_RE.match(c.title or "") for c in self.chapters]
         if all(nums) and len({int(n.group(1)) for n in nums}) == len(nums):
-            self.chapters.sort(key=lambda c: int(_CHAPTER_NUM_RE.match(c.title).group(1)))
+            self.chapters.sort(
+                key=lambda c: int(_CHAPTER_NUM_RE.match(c.title).group(1))
+            )
             for i, c in enumerate(self.chapters, 1):
                 c.id = i
         # The page's own blurb; the meta description the base class reads is the header block.
@@ -148,12 +158,18 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
         soup = self.get_soup(chapter.url)
         if soup.select_one("form.post-password-form"):
             raise LockedChapter(f"Locked chapter (password): {chapter.url}")
-        body = soup.select_one(self.body_selector) or soup.select_one("article .entry-content")
+        body = soup.select_one(self.body_selector) or soup.select_one(
+            "article .entry-content"
+        )
         if body is None:
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)
         for p in body.select("p"):
             words = set(p.get_text(" ", strip=True).replace("|", " ").lower().split())
-            if words and words <= _NAV_WORDS | {" "} and words & {"table", "contents", "next", "previous"}:
+            if (
+                words
+                and words <= _NAV_WORDS | {" "}
+                and words & {"table", "contents", "next", "previous"}
+            ):
                 p.decompose()
         return self.cleaner.extract_contents(body)

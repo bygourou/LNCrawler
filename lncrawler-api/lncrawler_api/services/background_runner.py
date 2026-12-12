@@ -70,7 +70,7 @@ ensure_crawler_on_path()
 from lncrawl.core.fingerprint import fingerprint, to_signed  # noqa: E402
 from lncrawl.utils.words import count_words  # noqa: E402
 
-logger = logging.getLogger('lncrawler_api')
+logger = logging.getLogger("lncrawler_api")
 
 # One invocation's budget: checked between sources, so a single large source
 # is always finished (and marked) before the run returns — it may overshoot by that
@@ -86,21 +86,23 @@ FINGERPRINT_MAX_ATTEMPTS = 3
 # when .env sets it, so the runner's default mirrors compose's.
 DEFAULT_CRAWLER_CONCURRENCY = 5
 
-DONE = 'done'
-FAILED = 'failed'
-SKIPPED_ACTIVE = 'skipped_active'
-SKIPPED_LOCK = 'skipped_lock'
+DONE = "done"
+FAILED = "failed"
+SKIPPED_ACTIVE = "skipped_active"
+SKIPPED_LOCK = "skipped_lock"
 
 
 def _crawler_concurrency(explicit):
     """The total crawl slots the free-slot check is measured against."""
     if explicit is not None:
         return max(1, int(explicit))
-    raw = os.environ.get('CRAWLER_CONCURRENCY', str(DEFAULT_CRAWLER_CONCURRENCY))
+    raw = os.environ.get("CRAWLER_CONCURRENCY", str(DEFAULT_CRAWLER_CONCURRENCY))
     try:
         return max(1, int(raw))
     except ValueError:
-        logger.warning('Invalid CRAWLER_CONCURRENCY=%r; using %s', raw, DEFAULT_CRAWLER_CONCURRENCY)
+        logger.warning(
+            "Invalid CRAWLER_CONCURRENCY=%r; using %s", raw, DEFAULT_CRAWLER_CONCURRENCY
+        )
         return DEFAULT_CRAWLER_CONCURRENCY
 
 
@@ -126,17 +128,17 @@ def _pending_source_pks():
     """Multi-source novels first (the purge needs them), then by pk."""
     pending = (
         NovelFromSource.objects.filter(fingerprinted_at__isnull=True)
-        .annotate(_source_count=Count('novel__sources', distinct=True))
+        .annotate(_source_count=Count("novel__sources", distinct=True))
         .order_by(
             Case(
                 When(_source_count__gte=2, then=Value(0)),
                 default=Value(1),
                 output_field=IntegerField(),
             ),
-            'pk',
+            "pk",
         )
     )
-    return list(pending.values_list('pk', flat=True))
+    return list(pending.values_list("pk", flat=True))
 
 
 def _record_read_failure(source, exc):
@@ -144,14 +146,16 @@ def _record_read_failure(source, exc):
     with transaction.atomic():
         locked = NovelFromSource.objects.select_for_update().get(pk=source.pk)
         locked.fingerprint_attempts = (locked.fingerprint_attempts or 0) + 1
-        fields = ['fingerprint_attempts']
+        fields = ["fingerprint_attempts"]
         if locked.fingerprint_attempts >= FINGERPRINT_MAX_ATTEMPTS:
             locked.fingerprinted_at = timezone.now()
-            fields.append('fingerprinted_at')
+            fields.append("fingerprinted_at")
             logger.error(
-                'Background runner: giving up on source %s after %s failed reads (%s); '
-                'marked done so the backfill can finish',
-                source.pk, locked.fingerprint_attempts, exc,
+                "Background runner: giving up on source %s after %s failed reads (%s); "
+                "marked done so the backfill can finish",
+                source.pk,
+                locked.fingerprint_attempts,
+                exc,
             )
         locked.save(update_fields=fields)
 
@@ -169,8 +173,9 @@ def _write_results(source, fingerprints, word_counts):
         if locked.fingerprinted_at is not None:
             return  # another pass finished it meanwhile; nothing to redo
         existing = set(
-            ChapterFingerprint.objects.filter(chapter_id__in=fingerprints)
-            .values_list('chapter_id', flat=True)
+            ChapterFingerprint.objects.filter(chapter_id__in=fingerprints).values_list(
+                "chapter_id", flat=True
+            )
         )
         create = [
             ChapterFingerprint(
@@ -187,18 +192,17 @@ def _write_results(source, fingerprints, word_counts):
             # Only rows still uncounted: an import that landed meanwhile wins.
             pending = {
                 pk: count
-                for pk, count in Chapter.objects.filter(pk__in=word_counts)
-                .values_list('pk', 'word_count')
+                for pk, count in Chapter.objects.filter(pk__in=word_counts).values_list(
+                    "pk", "word_count"
+                )
                 if count is None
             }
-            rows = [
-                Chapter(pk=pk, word_count=word_counts[pk]) for pk in pending
-            ]
+            rows = [Chapter(pk=pk, word_count=word_counts[pk]) for pk in pending]
             if rows:
-                Chapter.objects.bulk_update(rows, ['word_count'])
+                Chapter.objects.bulk_update(rows, ["word_count"])
         locked.fingerprinted_at = timezone.now()
         locked.fingerprint_attempts = 0
-        locked.save(update_fields=['fingerprinted_at', 'fingerprint_attempts'])
+        locked.save(update_fields=["fingerprinted_at", "fingerprint_attempts"])
 
 
 def _fingerprint_source(source):
@@ -206,16 +210,15 @@ def _fingerprint_source(source):
     if _has_active_job(source):
         return SKIPPED_ACTIVE
 
-    chapters = list(
-        source.chapters.filter(has_content=True).order_by('chapter_id')
-    )
+    chapters = list(source.chapters.filter(has_content=True).order_by("chapter_id"))
     have_fingerprint = set(
         ChapterFingerprint.objects.filter(
             chapter__novel_from_source=source
-        ).values_list('chapter_id', flat=True)
+        ).values_list("chapter_id", flat=True)
     )
     candidates = [
-        chapter for chapter in chapters
+        chapter
+        for chapter in chapters
         if chapter.pk not in have_fingerprint or chapter.word_count is None
     ]
     if not candidates:
@@ -241,7 +244,7 @@ def _fingerprint_source(source):
                 chapter = by_name[name]
                 if not chapter_dict_has_content(data):
                     continue  # a placeholder body has nothing to derive
-                body = data.get('body')
+                body = data.get("body")
                 if chapter.pk not in have_fingerprint:
                     result = fingerprint(body)
                     if result is not None:
@@ -251,21 +254,28 @@ def _fingerprint_source(source):
         missing = set(by_name) - seen
         if missing:
             raise ChapterReadError(
-                f'no body on disk for {len(missing)} chapter(s) of source {source.pk}: '
-                f'{sorted(missing)[0]}'
+                f"no body on disk for {len(missing)} chapter(s) of source {source.pk}: "
+                f"{sorted(missing)[0]}"
             )
     except SourceLockTimeout:
         logger.info(
-            'Background runner: source %s is locked by a crawl; skipping this run',
+            "Background runner: source %s is locked by a crawl; skipping this run",
             source.pk,
         )
         return SKIPPED_LOCK
     except (ChapterReadError, ArchiveStreamError, OSError, ValueError) as e:
-        logger.warning('Background runner: cannot read source %s: %s', source.pk, e)
+        logger.warning("Background runner: cannot read source %s: %s", source.pk, e)
         _record_read_failure(source, e)
         return FAILED
-    except Exception as e:  # a body that will not parse into derived data is a failed read
-        logger.warning('Background runner: cannot process source %s: %s', source.pk, e, exc_info=True)
+    except (
+        Exception
+    ) as e:  # a body that will not parse into derived data is a failed read
+        logger.warning(
+            "Background runner: cannot process source %s: %s",
+            source.pk,
+            e,
+            exc_info=True,
+        )
         _record_read_failure(source, e)
         return FAILED
 
@@ -297,16 +307,16 @@ def run_background_runner(
         FAILED: 0,
         SKIPPED_ACTIVE: 0,
         SKIPPED_LOCK: 0,
-        'concurrency_full': False,
-        'elapsed_seconds': 0.0,
-        'sources_per_hour': 0.0,
+        "concurrency_full": False,
+        "elapsed_seconds": 0.0,
+        "sources_per_hour": 0.0,
     }
     started = clock()
 
     if _free_slots(capacity) < 1:
-        summary['concurrency_full'] = True
+        summary["concurrency_full"] = True
         logger.info(
-            'Background runner: crawl concurrency %s is full; doing nothing this run',
+            "Background runner: crawl concurrency %s is full; doing nothing this run",
             capacity,
         )
         return summary
@@ -321,9 +331,9 @@ def run_background_runner(
             if clock() - started >= budget_seconds:
                 break
         if _free_slots(capacity) < 1:
-            summary['concurrency_full'] = True
+            summary["concurrency_full"] = True
             logger.info(
-                'Background runner: crawl concurrency %s became full; stopping this run',
+                "Background runner: crawl concurrency %s became full; stopping this run",
                 capacity,
             )
             break
@@ -336,13 +346,17 @@ def run_background_runner(
             worked += 1
 
     elapsed = clock() - started
-    summary['elapsed_seconds'] = elapsed
+    summary["elapsed_seconds"] = elapsed
     if elapsed > 0:
-        summary['sources_per_hour'] = summary[DONE] / elapsed * 3600
+        summary["sources_per_hour"] = summary[DONE] / elapsed * 3600
     logger.info(
-        'Background runner: %s done, %s failed, %s skipped (active job), %s skipped '
-        '(locked) in %.1fs (%.1f sources/hour)',
-        summary[DONE], summary[FAILED], summary[SKIPPED_ACTIVE], summary[SKIPPED_LOCK],
-        elapsed, summary['sources_per_hour'],
+        "Background runner: %s done, %s failed, %s skipped (active job), %s skipped "
+        "(locked) in %.1fs (%.1f sources/hour)",
+        summary[DONE],
+        summary[FAILED],
+        summary[SKIPPED_ACTIVE],
+        summary[SKIPPED_LOCK],
+        elapsed,
+        summary["sources_per_hour"],
     )
     return summary

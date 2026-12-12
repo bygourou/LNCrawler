@@ -6,6 +6,7 @@ page), so the catalog is the default label list. Chapters are the label feed
 ("Title Chapter N Part M"); bodies are ``div.post-body``. The site has no novel
 index page, so only the title is set; no author, cover, synopsis or tags exist.
 """
+
 from lncrawl.models import Chapter
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
@@ -30,5 +31,7 @@ def dedupe_titles(chapters):
         if ch.title in seen:
             continue
         seen.add(ch.title)
-        kept.append(Chapter(id=len(kept) + 1, title=ch.title, url=ch.url, volume=ch.volume))
+        kept.append(
+            Chapter(id=len(kept) + 1, title=ch.title, url=ch.url, volume=ch.volume)
+        )
     return kept

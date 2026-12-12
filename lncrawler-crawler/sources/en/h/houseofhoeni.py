@@ -34,8 +34,12 @@ _NOVEL_LINK_RE = re.compile(r"^https://houseofhoeni\.com/novel/([^/]+)$")
 _CHAPTER_LINK_RE = re.compile(r"^https://houseofhoeni\.com/([^/]+)/\d+/?$")
 _CHAPTER_NUM_RE = re.compile(r"^Chapter\s+(\d+(?:\.\d+)?)", re.I)
 _LABEL_RE = re.compile(r"(Author|Artist|Tags|Alternative Title)\s*:\s*(.*)$", re.I)
-_NEAREST_NOVELS = 5  # novel pages tried, by name similarity, when the name's slug misses
-_MAX_GROUP_PAGES = 20  # group listing pages followed per status group (stops early, see _groups)
+_NEAREST_NOVELS = (
+    5  # novel pages tried, by name similarity, when the name's slug misses
+)
+_MAX_GROUP_PAGES = (
+    20  # group listing pages followed per status group (stops early, see _groups)
+)
 
 
 class HouseOfHoeniCrawler(WPCategoryTemplate):
@@ -73,17 +77,25 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             found: Dict[str, NovelStatus] = {}
             for page, status in _GROUP_PAGES.items():
                 for n in range(1, _MAX_GROUP_PAGES + 1):
-                    url = f"{self.home_url}{page}/" if n == 1 else f"{self.home_url}{page}/page/{n}/"
+                    url = (
+                        f"{self.home_url}{page}/"
+                        if n == 1
+                        else f"{self.home_url}{page}/page/{n}/"
+                    )
                     try:
                         soup = self.get_soup(url)
-                    except RetryErrorGroup as e:  # a missing group page only leaves status unknown
+                    except (
+                        RetryErrorGroup
+                    ) as e:  # a missing group page only leaves status unknown
                         logger.info("Group page %s unavailable: %s", url, e)
                         break
                     new = 0
                     for a in soup.select("a[href]"):
                         if _in_sidebar(a):
                             continue
-                        m = _NOVEL_LINK_RE.match(a["href"].split("#")[0].split("?")[0].rstrip("/"))
+                        m = _NOVEL_LINK_RE.match(
+                            a["href"].split("#")[0].split("?")[0].rstrip("/")
+                        )
                         if m and m.group(1) not in found:
                             found[m.group(1)] = status
                             new += 1
@@ -97,11 +109,14 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
         if self._novel_cache is None:
             try:
                 data = self.get_json(f"{self.api}novel?per_page=100&_fields=slug")
-            except RetryErrorGroup as e:  # no list: candidates come from the group pages only
+            except (
+                RetryErrorGroup
+            ) as e:  # no list: candidates come from the group pages only
                 logger.info("Novel list unavailable: %s", e)
                 data = []
             self._novel_cache = [
-                d["slug"] for d in (data if isinstance(data, list) else [])
+                d["slug"]
+                for d in (data if isinstance(data, list) else [])
                 if isinstance(d, dict) and d.get("slug")
             ]
         return self._novel_cache
@@ -122,8 +137,10 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 continue
             # Confirm: the page's own chapters are the category's posts.
             prefixes = Counter(
-                m.group(1) for a in body.select("a[href]")
-                for m in [_CHAPTER_LINK_RE.match(a["href"])] if m
+                m.group(1)
+                for a in body.select("a[href]")
+                for m in [_CHAPTER_LINK_RE.match(a["href"])]
+                if m
             )
             if prefixes and prefixes.most_common(1)[0][0] == cat["slug"]:
                 return slug, body
@@ -138,7 +155,13 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
         found = self._check_novel(first, cat)
         if found is None:
             pool = list(dict.fromkeys([*self._groups(), *self._novel_slugs()]))
-            near = [s for s in difflib.get_close_matches(base, pool, n=_NEAREST_NOVELS, cutoff=0.0) if s not in first]
+            near = [
+                s
+                for s in difflib.get_close_matches(
+                    base, pool, n=_NEAREST_NOVELS, cutoff=0.0
+                )
+                if s not in first
+            ]
             found = self._check_novel(near, cat)
         return found
 
@@ -146,7 +169,10 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
         self.is_adult = True
         found = self._novel_page(cat)
         if found is None:
-            logger.info("No novel page for %s; metadata and status left unknown", cat.get("name"))
+            logger.info(
+                "No novel page for %s; metadata and status left unknown",
+                cat.get("name"),
+            )
             return
         slug, body = found
         self.status = self._groups().get(slug, NovelStatus.unknown)
@@ -155,7 +181,9 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
         if img is not None:
             self.novel_cover = self.image_url(img)
 
-        lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         self.novel_author = ""
         authors: List[str] = []
         tags: List[str] = []
@@ -170,7 +198,11 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                     _add(cur, value, authors, tags, alt)
                 continue
             # An unlabeled line right after a label is that label's value; only one line is taken.
-            if cur in ("author", "tags", "alternative title") and not _CHAPTER_NUM_RE.match(line):
+            if cur in (
+                "author",
+                "tags",
+                "alternative title",
+            ) and not _CHAPTER_NUM_RE.match(line):
                 _add(cur, line, authors, tags, alt)
             cur = None
         self.novel_author = ", ".join(dict.fromkeys(authors))
@@ -187,7 +219,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             if "Begin Reading" not in line:
                 continue
             out = [line.split("Begin Reading", 1)[1].strip()]
-            for nxt in lines[i + 1:]:
+            for nxt in lines[i + 1 :]:
                 if nxt == "Table of Contents" or _CHAPTER_NUM_RE.match(nxt):
                     break
                 out.append(nxt)
@@ -207,7 +239,11 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 num = _CHAPTER_NUM_RE.match(line).group(1)
                 if current is not None:
                     vol_of_num.setdefault(num, current)
-            elif len(line) <= 60 and i + 1 < len(lines) and _CHAPTER_NUM_RE.match(lines[i + 1]):
+            elif (
+                len(line) <= 60
+                and i + 1 < len(lines)
+                and _CHAPTER_NUM_RE.match(lines[i + 1])
+            ):
                 current = line
         if not vol_of_num:
             return
@@ -220,7 +256,9 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 continue
             names.setdefault(name, len(names) + 1)
             ch.volume = names[name]
-        self.volumes = [Volume(id=i, title=n) for n, i in names.items()] or [Volume(id=1)]
+        self.volumes = [Volume(id=i, title=n) for n, i in names.items()] or [
+            Volume(id=1)
+        ]
 
 
 def _in_sidebar(tag) -> bool:
@@ -232,7 +270,9 @@ def _in_sidebar(tag) -> bool:
     return False
 
 
-def _add(label: str, value: str, authors: List[str], tags: List[str], alt: List[str]) -> None:
+def _add(
+    label: str, value: str, authors: List[str], tags: List[str], alt: List[str]
+) -> None:
     if label == "author":
         authors += [x.strip() for x in value.split("/") if x.strip()]
     elif label == "tags":

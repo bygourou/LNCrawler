@@ -38,9 +38,7 @@ _STATUSES = {
 }
 
 # Site footer line appended to some chapters, not part of the text.
-_SITE_FOOTER_RE = re.compile(
-    r"best reading experience at\s+(www\.)?novatls\.com", re.I
-)
+_SITE_FOOTER_RE = re.compile(r"best reading experience at\s+(www\.)?novatls\.com", re.I)
 
 
 def _strip_footer(body: str) -> str:
@@ -97,9 +95,9 @@ class NovaTlsCrawler(Crawler):
         query = (query or "").strip()
         if not query:
             return []
-        data = self.get_json(
-            f"{self.home_url}api/search?{urlencode({'q': query})}"
-        ) or {}
+        data = (
+            self.get_json(f"{self.home_url}api/search?{urlencode({'q': query})}") or {}
+        )
         results = data.get("results") if isinstance(data, dict) else []
         return [self._search_result(item) for item in (results or [])][:10]
 
@@ -195,7 +193,9 @@ class NovaTlsCrawler(Crawler):
                     volume=1,
                 )
             )
-        logger.info("Found %d free chapters for %s", len(self.chapters), self.novel_title)
+        logger.info(
+            "Found %d free chapters for %s", len(self.chapters), self.novel_title
+        )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)

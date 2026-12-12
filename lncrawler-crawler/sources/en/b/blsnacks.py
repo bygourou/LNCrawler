@@ -6,13 +6,17 @@ Route: WordPress.com public API (wpcom_api). One category per novel, named
 categories with posts; each novel's metadata comes from its menu page (labelled
 lines: Synopsis, Author, Raw, Tags, ...).
 """
+
 import difflib
 import re
 from html import unescape
 from urllib.parse import urljoin
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
-from lncrawl.templates.wpcom_api import WordPressComBlogTemplate, WordPressComCatalogMixin
+from lncrawl.templates.wpcom_api import (
+    WordPressComBlogTemplate,
+    WordPressComCatalogMixin,
+)
 
 # Site language prefix of a category name ('En - Ai wo ...') and of its slug ('en-ai-wo-...').
 _LANG_PREFIX = re.compile(r"^(?:En|Fr)\s*-\s*")
@@ -29,12 +33,20 @@ _AGE_LABEL = re.compile(r"^(novel\s*|r-?)?1[5-9]\+?$", re.I)
 _CJK = r"　-〿぀-ヿ㐀-䶿一-鿿＀-￯"
 _CJK_GAP = re.compile(rf"(?<=[{_CJK}])\s+(?=[{_CJK}])")
 # Credit line in a chapter body: 'Translator/Editor : Léabyss', or 'Translator : Leca / Editor : Léabyss'.
-_CREDIT = re.compile(r"^(?:Translat\s*\w*|Editor\w*)(?:\s*/\s*Editor\w*)?\s*:.{1,80}$", re.I)
+_CREDIT = re.compile(
+    r"^(?:Translat\s*\w*|Editor\w*)(?:\s*/\s*Editor\w*)?\s*:.{1,80}$", re.I
+)
 # One role and its name in a credit line; a role joined to 'Editor' names both a translator and an editor.
-_CREDIT_PAIR = re.compile(r"(Translat\s*\w*|Editor\w*)(\s*/\s*Editor\w*)?\s*:\s*([^/:]+?)(?=\s*(?:/|$))", re.I)
+_CREDIT_PAIR = re.compile(
+    r"(Translat\s*\w*|Editor\w*)(\s*/\s*Editor\w*)?\s*:\s*([^/:]+?)(?=\s*(?:/|$))", re.I
+)
 _DISCORD_BUTTON = "Discord 🤗"
 # Menu groups of the home page and the status each gives a novel listed in them.
-_GROUP_STATUS = {"completed": NovelStatus.completed, "ongoing": NovelStatus.ongoing, "in progress": NovelStatus.ongoing}
+_GROUP_STATUS = {
+    "completed": NovelStatus.completed,
+    "ongoing": NovelStatus.ongoing,
+    "in progress": NovelStatus.ongoing,
+}
 
 
 def _parse(soup):
@@ -45,7 +57,10 @@ def _parse(soup):
         pairs = _PAIR.findall(text)
         if len(pairs) > 1:
             for key, value in pairs:
-                info.setdefault("raw" if key.lower().startswith("raw") else key.lower(), value.strip())
+                info.setdefault(
+                    "raw" if key.lower().startswith("raw") else key.lower(),
+                    value.strip(),
+                )
             in_blurb = False
             continue
         m = _LABEL.match(text)
@@ -85,10 +100,10 @@ def _split_volumes(chapters):
         m, s = _VOL.match(ch.title), _SIDE.match(ch.title)
         if m:
             current = int(m.group(1))
-            ch.title = ch.title[m.end():]
+            ch.title = ch.title[m.end() :]
         elif s:
             current = main + int(s.group(1))
-            ch.title = ch.title[s.end():]
+            ch.title = ch.title[s.end() :]
         ch.volume = current
     return [Volume(id=i) for i in sorted({ch.volume for ch in chapters})]
 
@@ -150,7 +165,9 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         super().read_novel_info()
         slug = self.novel_url.rstrip("/").split("/")[-1]
         self.novel_title = _LANG_PREFIX.sub("", self.novel_title)
-        name = re.escape(self.novel_title).replace("'", "['’]")  # site titles may use a curly apostrophe
+        name = re.escape(self.novel_title).replace(
+            "'", "['’]"
+        )  # site titles may use a curly apostrophe
         skip = re.compile(rf"^{name}[\s:\-–]*", re.I)
         for ch in self.chapters:
             ch.title = skip.sub("", ch.title)
@@ -167,11 +184,15 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if alt:
             self.alternative_titles = [_CJK_GAP.sub("", alt)]
         raw = info.get("raw", "").strip()
-        self.is_adult = bool(_AGE_LABEL.match(raw))  # 'novel18' or '18+' in the Raw line
+        self.is_adult = bool(
+            _AGE_LABEL.match(raw)
+        )  # 'novel18' or '18+' in the Raw line
         if self.is_adult:
             raw = ""
         self.original_publisher = raw or None
-        self.status = self._menu_status().get(page.rstrip("/") if page else "") or _status(info.get("status", ""))
+        self.status = self._menu_status().get(
+            page.rstrip("/") if page else ""
+        ) or _status(info.get("status", ""))
         og = soup.select_one("meta[property='og:image']") if soup else None
         self.novel_cover = og["content"] if og else None
 
@@ -180,11 +201,18 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if getattr(self, "_status_cache", None) is None:
             out = {}
             for group in self.get_soup(self.home_url).select("a[href]"):
-                status = _GROUP_STATUS.get(" ".join(group.get_text(" ", strip=True).lower().split()))
+                status = _GROUP_STATUS.get(
+                    " ".join(group.get_text(" ", strip=True).lower().split())
+                )
                 if status is None or group.parent is None:
                     continue
                 for a in group.parent.select("a[href]"):
-                    href = urljoin(self.home_url, a["href"]).split("?")[0].split("#")[0].rstrip("/")
+                    href = (
+                        urljoin(self.home_url, a["href"])
+                        .split("?")[0]
+                        .split("#")[0]
+                        .rstrip("/")
+                    )
                     if href != urljoin(self.home_url, group["href"]).rstrip("/"):
                         out.setdefault(href, status)
             self._status_cache = out
@@ -202,9 +230,13 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     name = name.strip()
                     if not name:
                         continue
-                    if (role.lower().startswith("translat") or both) and name not in translators:
+                    if (
+                        role.lower().startswith("translat") or both
+                    ) and name not in translators:
                         translators.append(name)
-                    if (role.lower().startswith("editor") or both) and name not in editors:
+                    if (
+                        role.lower().startswith("editor") or both
+                    ) and name not in editors:
                         editors.append(name)
                 break
         return translators, editors

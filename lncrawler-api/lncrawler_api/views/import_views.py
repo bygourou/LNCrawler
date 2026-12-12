@@ -63,9 +63,7 @@ def parse_novelupdates_import(request):
         Novel.objects.filter(id__in=novel_ids),
         request.user,
     )
-    serialized = NovelSerializer(
-        novels, many=True, context={"request": request}
-    ).data
+    serialized = NovelSerializer(novels, many=True, context={"request": request}).data
     by_id = {str(item["id"]): item for item in serialized}
 
     payload = []
@@ -90,14 +88,14 @@ def parse_novelupdates_import(request):
 def _as_int(value):
     try:
         return min(max(0, int(value)), 2**31 - 1)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 
 def _as_uuid(value):
     try:
         return uuid.UUID(str(value))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -105,7 +103,9 @@ def _resolve_chapter(novel, chapter_id, volume_id):
     """Best-effort local Chapter for an NU progress marker, or ``None``."""
     if chapter_id > 0:
         chapter = (
-            Chapter.objects.filter(novel_from_source__novel=novel, chapter_id=chapter_id)
+            Chapter.objects.filter(
+                novel_from_source__novel=novel, chapter_id=chapter_id
+            )
             .order_by("novel_from_source_id")
             .first()
         )
@@ -129,7 +129,9 @@ def _resolve_chapter(novel, chapter_id, volume_id):
             )
         if target is not None:
             return (
-                Chapter.objects.filter(novel_from_source__novel=novel, chapter_id=target)
+                Chapter.objects.filter(
+                    novel_from_source__novel=novel, chapter_id=target
+                )
                 .order_by("novel_from_source_id")
                 .first()
             )
@@ -147,9 +149,7 @@ def apply_novelupdates_import(request):
         )
 
     wanted_ids = {
-        _as_uuid(item.get("novel_id"))
-        for item in raw_entries
-        if isinstance(item, dict)
+        _as_uuid(item.get("novel_id")) for item in raw_entries if isinstance(item, dict)
     }
     wanted_ids.discard(None)
     novels = {str(n.id): n for n in Novel.objects.filter(id__in=wanted_ids)}
@@ -216,7 +216,12 @@ def apply_novelupdates_import(request):
                         .first()
                     )
                     row = set_reading_position(
-                        request.user, novel, chapter.novel_from_source, chapter, 1, forward_only=True,
+                        request.user,
+                        novel,
+                        chapter.novel_from_source,
+                        chapter,
+                        1,
+                        forward_only=True,
                     )
                     if (row.current_chapter_id, row.position) != before:
                         counters["progress_set"] += 1

@@ -118,11 +118,13 @@ class WtrLab(Crawler):
     def download_chapter_body(self, chapter):
         base = self.base_url[0].rstrip("/")
         url = f"{base}/api/reader/get"
-        payload = json.dumps({
-            "language": "en",
-            "raw_id": int(chapter.url),
-            "chapter_no": chapter.id,
-        })
+        payload = json.dumps(
+            {
+                "language": "en",
+                "raw_id": int(chapter.url),
+                "chapter_no": chapter.id,
+            }
+        )
         headers = {"Content-Type": "application/json"}
         # Swap: GET-with-body -> proper POST via crawler helper
         jsonData = self.post_response(url, data=payload, headers=headers).json()

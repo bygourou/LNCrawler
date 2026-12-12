@@ -1,4 +1,5 @@
 """Display helpers shared by the admin list and inline columns."""
+
 from django.urls import reverse
 from django.utils.html import format_html
 
@@ -21,5 +22,7 @@ def parent_link(obj, change_url_name, top_level_text):
     """Link to the parent of ``obj``, or ``top_level_text`` when it has none."""
     if obj.parent:
         url = reverse(change_url_name, args=[obj.parent.id])
-        return format_html('<a href="{}">{}</a>', url, f"Reply to: {obj.parent.author_name}")
+        return format_html(
+            '<a href="{}">{}</a>', url, f"Reply to: {obj.parent.author_name}"
+        )
     return top_level_text

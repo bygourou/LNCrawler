@@ -14,6 +14,7 @@ Chapter titles end with " – <novel title>"; that suffix is removed. Body: the
 REST ``content.rendered`` with the "← Previous Chapter / Next Chapter →" button
 rows and the "Table of Contents" list removed.
 """
+
 import logging
 import re
 from typing import List
@@ -33,7 +34,9 @@ _FIELD_RE = re.compile(
 )
 _LABEL_LINE_RE = re.compile(rf"^(?:{_FIELD_NAMES}|Synopsis)\b", re.I)
 # Button rows between chapters: "← Previous Chapter Next Chapter →"
-_NAV_RE = re.compile(r"^(?:[←→«»\s|]|previous|next|chapter|toc|table of contents)+$", re.I)
+_NAV_RE = re.compile(
+    r"^(?:[←→«»\s|]|previous|next|chapter|toc|table of contents)+$", re.I
+)
 _TOC_HEAD_RE = re.compile(r"table of contents", re.I)
 # Translator credit and support appeals (short paragraphs only)
 _CREDIT_RE = re.compile(
@@ -68,7 +71,9 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
         if self._toc_total > len(self.chapters):
             logger.info(
                 "%s: novel page lists %d chapters + extras, %d read from the blog; the rest is not posted on the blog and is not downloaded",
-                self.novel_title, self._toc_total, len(self.chapters),
+                self.novel_title,
+                self._toc_total,
+                len(self.chapters),
             )
         # Posts are listed by publish date, which is not reading order (chapters 1-9
         # were posted after 67-106): order by the chapter number in the title.
@@ -91,7 +96,9 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
 
     def parse_novel_extras(self, cat: dict) -> None:
         self._parse_tags(cat["id"])
-        data = self.get_json(f"{self.api}pages?slug={quote_plus(cat['slug'])}&_fields=content.rendered")
+        data = self.get_json(
+            f"{self.api}pages?slug={quote_plus(cat['slug'])}&_fields=content.rendered"
+        )
         if not data:
             logger.warning("No novel page for %s", cat["slug"])
             return
@@ -111,14 +118,18 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
         """Novel tags: the bl / danmei / romance tags carried by its posts."""
         ids = set()
         for page in range(1, 4):
-            posts = self.get_json(f"{self.api}posts?categories={cat_id}&per_page=100&page={page}&_fields=tags")
+            posts = self.get_json(
+                f"{self.api}posts?categories={cat_id}&per_page=100&page={page}&_fields=tags"
+            )
             if not isinstance(posts, list) or not posts:
                 break
             ids.update(t for p in posts for t in p.get("tags", []))
             if len(posts) < 100:
                 break
         if ids:
-            tags = self.get_json(f"{self.api}tags?include={','.join(map(str, sorted(ids)))}&per_page=100&_fields=name,slug")
+            tags = self.get_json(
+                f"{self.api}tags?include={','.join(map(str, sorted(ids)))}&per_page=100&_fields=name,slug"
+            )
             self.novel_tags = [t["name"] for t in tags if t.get("slug") in _NOVEL_TAGS]
 
     def _parse_labels(self, lines: List[str]) -> None:
@@ -139,10 +150,14 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
         for key in ("title", "english title", "original title"):
             titles += [t.strip() for t in fields.get(key, "").split(" / ")]
         own = self.novel_title.lower()
-        self.alternative_titles = [t for t in dict.fromkeys(titles) if t and t.lower() != own]
+        self.alternative_titles = [
+            t for t in dict.fromkeys(titles) if t and t.lower() != own
+        ]
 
         # Synopsis: the lines after the "Synopsis" label, up to the table of contents.
-        start = next((i for i, x in enumerate(lines) if re.search(r"\bSynopsis\b", x)), None)
+        start = next(
+            (i for i, x in enumerate(lines) if re.search(r"\bSynopsis\b", x)), None
+        )
         if start is not None:
             synopsis: List[str] = []
             first = re.split(r"Synopsis", lines[start], maxsplit=1)[-1].strip()
@@ -169,13 +184,20 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
         num = _CHAPTER_NO.search(chapter.title)
         for p in list(soup.body.find_all("p"))[:4]:
             text = " ".join(p.get_text(" ", strip=True).split())
-            if num and len(text) < 120 and re.match(
-                rf"Chapter\s+{re.escape(num.group(1))}(?![\d.])", text, re.I
+            if (
+                num
+                and len(text) < 120
+                and re.match(
+                    rf"Chapter\s+{re.escape(num.group(1))}(?![\d.])", text, re.I
+                )
             ):
                 p.extract()
         for p in list(soup.body.find_all("p")):
             text = " ".join(p.get_text(" ", strip=True).split())
-            if text and (text == self.novel_title or (len(text) < 250 and _CREDIT_RE.search(text))):
+            if text and (
+                text == self.novel_title
+                or (len(text) < 250 and _CREDIT_RE.search(text))
+            ):
                 p.extract()
         for el in list(soup.body.find_all(["p", "div", "h1", "h2", "h3", "h4"])):
             if isinstance(el, Tag) and el.parent is not None:

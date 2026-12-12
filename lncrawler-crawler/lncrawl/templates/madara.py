@@ -17,6 +17,7 @@ behaviour:
 ``MadaraTLTemplate`` below is only the flag carrier, kept so a
 translation-group source changes nothing but its import line.
 """
+
 import logging
 import re
 from typing import List, Optional
@@ -44,7 +45,9 @@ _STATUS = {
 }
 _EMPTY = {"", "updating", "n/a", "na", "-", "unknown", "none"}
 _LOCK_RE = re.compile(r"(^|\s)(premium|premium-block|vip|locked)(\s|$)|coin", re.I)
-_PLACEHOLDER_RE = re.compile(r"dflazy|(^|/)lazy[-.\w]*\.(png|jpe?g|gif|svg)|^data:|placeholder|no-?image", re.I)
+_PLACEHOLDER_RE = re.compile(
+    r"dflazy|(^|/)lazy[-.\w]*\.(png|jpe?g|gif|svg)|^data:|placeholder|no-?image", re.I
+)
 _NUM_RE = re.compile(r"(\d+(?:\.\d+)?)")
 
 
@@ -56,7 +59,9 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
     tl_mode = False
 
     #: body text that marks a locked chapter page (tl_mode only)
-    locked_body_re = re.compile(r"This chapter is locked|Buy it\?|unlock this chapter", re.I)
+    locked_body_re = re.compile(
+        r"This chapter is locked|Buy it\?|unlock this chapter", re.I
+    )
 
     def initialize(self) -> None:
         self.cleaner.bad_tags.update(["h3"])
@@ -110,7 +115,9 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
             url = self.image_url(tag) if tag else ""
             if not url or _PLACEHOLDER_RE.search(url):
                 og = soup.select_one('meta[property="og:image"]')
-                url = self.absolute_url(og["content"]) if og and og.get("content") else ""
+                url = (
+                    self.absolute_url(og["content"]) if og and og.get("content") else ""
+                )
             return "" if (not url or _PLACEHOLDER_RE.search(url)) else url
         tag = soup.select_one(".summary_image a img")
         if isinstance(tag, Tag):
@@ -135,7 +142,9 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
             )
             if not tag:
                 return ""
-            for bad in tag.select(".c-content-readmore, .content-readmore, script, style"):
+            for bad in tag.select(
+                ".c-content-readmore, .content-readmore, script, style"
+            ):
                 bad.extract()
             return self.cleaner.extract_contents(tag)
         possible_summary = soup.select_one(".description-summary a")
@@ -145,7 +154,9 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
 
     def _items(self, soup: BeautifulSoup) -> dict:
         items = {}
-        for item in soup.select(".post-content_item, .post-content .post-status .summary-content"):
+        for item in soup.select(
+            ".post-content_item, .post-content .post-status .summary-content"
+        ):
             head = item.select_one(".summary-heading")
             content = item.select_one(".summary-content")
             if not head or not content:
@@ -198,7 +209,9 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         # ``novel_tags`` for the v2 view, and the v3 adapter recovers the split from
         # ``genres``/``tags``), so the site's own genre/tag boundary reaches the record.
         genres = self._field(items, "genre")
-        genres += [a.get_text(" ", strip=True) for a in soup.select(".genres-content a")]
+        genres += [
+            a.get_text(" ", strip=True) for a in soup.select(".genres-content a")
+        ]
         self.genres = [t for t in dict.fromkeys(genres) if t]
         tags = self._field(items, "tag")
         tags += [a.get_text(" ", strip=True) for a in soup.select(".tags-content a")]
@@ -288,9 +301,11 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
     @staticmethod
     def list_is_newest_first(entries) -> bool:
         """Madara lists newest first; some sites list oldest first."""
+
         def num(a):
             m = _NUM_RE.search(a.get_text(" ", strip=True))
             return float(m.group(1)) if m else None
+
         nums = [n for n in (num(a) for _, a in entries) if n is not None]
         if len(nums) >= 2 and nums[0] != nums[-1]:
             return nums[0] > nums[-1]
@@ -303,9 +318,10 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         body = self.select_chapter_body(soup)
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
-        if self.locked_body_re.search(body.get_text(" ", strip=True)[:500]) and len(
-            body.get_text(strip=True)
-        ) < 1500:
+        if (
+            self.locked_body_re.search(body.get_text(" ", strip=True)[:500])
+            and len(body.get_text(strip=True)) < 1500
+        ):
             raise LockedChapter(f"Locked chapter: {chapter.url}")
         return self.cleaner.extract_contents(body)
 

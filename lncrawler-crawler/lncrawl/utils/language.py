@@ -5,6 +5,7 @@ languages. Standard library only. Returns an ISO 639-1 code, or "" when unsure,
 so the caller keeps its own default. Indonesian and Malay overlap heavily and
 may be confused.
 """
+
 import re
 
 _SCRIPTS = (

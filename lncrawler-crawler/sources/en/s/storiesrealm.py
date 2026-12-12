@@ -18,6 +18,7 @@ Cards and search results use ``.manga__content_item`` rather than the usual
 Madara ``.page-item-detail``. Genre chips "Free to Read" and "Web Novel" are
 type labels, not tags, and are dropped.
 """
+
 import logging
 import re
 from typing import Generator, List
@@ -62,7 +63,10 @@ class StoriesRealmCrawler(MadaraTLTemplate):
             return ""
         for bad in tag.select(".c-content-readmore, .content-readmore, script, style"):
             bad.extract()
-        lines = [re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip() for p in tag.find_all("p")]
+        lines = [
+            re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
+            for p in tag.find_all("p")
+        ]
         if not any(lines):
             lines = [line.strip() for line in tag.get_text("\n").split("\n")]
         return "\n".join(line for line in lines if line)

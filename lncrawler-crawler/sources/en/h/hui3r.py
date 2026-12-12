@@ -13,6 +13,7 @@ line whose title matches the novel gives its author and status. A novel's
 WordPress.com page, when it has one, gives the synopsis (the paragraphs after its
 status line). Translator credit lines in chapter bodies are dropped.
 """
+
 import html
 import re
 from collections import Counter
@@ -25,15 +26,18 @@ from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 _SITE = "hui3r.wordpress.com"
 # A chapter-like post title (the blog's posts are "<Novel> – Chapter N", "Prologue", "Epilogue", ...).
 _CHAPTER_TITLE = re.compile(
-    r"\b(chapter|prologue|epilogue|extra|insert|afterword|interlude|part|volume)\b", re.I
+    r"\b(chapter|prologue|epilogue|extra|insert|afterword|interlude|part|volume)\b",
+    re.I,
 )
 # Posts of a novel category that are not chapters: Q&A, pictorials, announcements, interviews.
 _NON_CHAPTER = re.compile(
-    r"questions?\s*(?:&|and)\s*answers?|q\s*&\s*a\b|pictorial|announcement|interview|press conference", re.I
+    r"questions?\s*(?:&|and)\s*answers?|q\s*&\s*a\b|pictorial|announcement|interview|press conference",
+    re.I,
 )
 # /about/ index line: "TITLE BY AUTHOR (On-going)" or "TITLE (Completed)".
 _ABOUT_LINE = re.compile(
-    r"^(?P<title>.+?)(?:\s+BY\s+(?P<author>.+?))?\s*\((?P<status>on-?going|completed)\)$", re.I
+    r"^(?P<title>.+?)(?:\s+BY\s+(?P<author>.+?))?\s*\((?P<status>on-?going|completed)\)$",
+    re.I,
 )
 _STATUS_TAIL = re.compile(r"\s*\((?:on-?going|completed)\)\s*$", re.I)
 # Translator credit in a body: a short paragraph ending in "(translated by …)" / "(TL …)",
@@ -79,11 +83,17 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         books = self._books_id()
         if books is None:
             return []
-        return [c for c in self._categories() if c.get("parent") == books and c.get("name")]
+        return [
+            c for c in self._categories() if c.get("parent") == books and c.get("name")
+        ]
 
     def _url_slug(self) -> Optional[str]:
         """Category slug of the novel URL (category/books/<slug>/), decoded; None for other URLs."""
-        segs = [s for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/") if s]
+        segs = [
+            s
+            for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/")
+            if s
+        ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
     def _book_names(self, post: dict) -> List[str]:
@@ -166,7 +176,9 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         soup = self.get_soup(f"{self.home_url}about/")
         # One line per block: a title in a link splits its text node from the rest of the line.
         for el in soup.find_all(["h1", "h2", "h3", "h4", "li", "p"]):
-            m = _ABOUT_LINE.match(" ".join(el.get_text(" ", strip=True).replace("\xa0", " ").split()))
+            m = _ABOUT_LINE.match(
+                " ".join(el.get_text(" ", strip=True).replace("\xa0", " ").split())
+            )
             if not m or not any(_same_novel(k, _key(m.group("title"))) for k in keys):
                 continue
             author = (m.group("author") or "").strip().title()
@@ -178,9 +190,16 @@ class Hui3rCrawler(WordPressComBlogTemplate):
         """Blurb of the novel's WordPress.com page: the paragraphs after its status line."""
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/posts/?type=page&number=100&fields=ID,title,URL,content"
         for post in self.get_json(url).get("posts") or []:
-            page_slug = unquote(urlparse(post.get("URL") or "").path.rstrip("/").split("/")[-1])
-            title_key = _key(_STATUS_TAIL.sub("", html.unescape(post.get("title") or "")))
-            if not (any(_same_novel(k, title_key) for k in keys) or (slug and page_slug == _key(slug))):
+            page_slug = unquote(
+                urlparse(post.get("URL") or "").path.rstrip("/").split("/")[-1]
+            )
+            title_key = _key(
+                _STATUS_TAIL.sub("", html.unescape(post.get("title") or ""))
+            )
+            if not (
+                any(_same_novel(k, title_key) for k in keys)
+                or (slug and page_slug == _key(slug))
+            ):
                 continue
             root = self.make_soup(post.get("content") or "").body
             return self._blurb(root) if root is not None else ""
@@ -197,7 +216,16 @@ class Hui3rCrawler(WordPressComBlogTemplate):
             if not seen_title and _ABOUT_LINE.match(text):
                 seen_title = True  # the page's own "TITLE (Completed)" line, as a heading or paragraph
                 continue
-            if el.name in ("ul", "ol", "table", "hr", "h1", "h2", "h3", "h4") or _HEADING_PARA.match(text):
+            if el.name in (
+                "ul",
+                "ol",
+                "table",
+                "hr",
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+            ) or _HEADING_PARA.match(text):
                 break
             lines.append(text)
         return "\n".join(lines)

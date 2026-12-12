@@ -11,6 +11,7 @@ Metadata comes from the novel's project page (a WordPress.com page whose title, 
 whose URL slug, matches the category). Its "Novel Information" table holds Author,
 Series Status, Translator and Genre (Fetish/Tags); its "Summary" row is the synopsis.
 """
+
 import html
 import re
 from typing import Dict, List, Optional
@@ -60,7 +61,11 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
 
     def _url_slug(self) -> Optional[str]:
         """Category slug of the novel URL (category/<slug>/), decoded; None for other URLs."""
-        segs = [s for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/") if s]
+        segs = [
+            s
+            for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/")
+            if s
+        ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
     def novel_key(self, post):
@@ -98,11 +103,14 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
 
     def browse_novels(self, offset=0, limit=50):
         rows = [
-            c for c in self._categories()
+            c
+            for c in self._categories()
             if self._is_novel(c) and (c.get("post_count") or 0) >= _MIN_POSTS
         ]
         return [
-            SearchResult(title=c["name"].strip(), url=f"{self.home_url}category/{c['slug']}/")
+            SearchResult(
+                title=c["name"].strip(), url=f"{self.home_url}category/{c['slug']}/"
+            )
             for c in rows[offset : offset + limit]
         ]
 
@@ -126,7 +134,9 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
         """Content of the project page whose title or URL slug is the novel's."""
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/posts/?type=page&number=100&fields=ID,title,URL,content"
         for post in self.get_json(url).get("posts") or []:
-            page_slug = unquote(urlparse(post.get("URL") or "").path.rstrip("/").split("/")[-1])
+            page_slug = unquote(
+                urlparse(post.get("URL") or "").path.rstrip("/").split("/")[-1]
+            )
             if _key(post.get("title")) == title_key or (slug and page_slug == slug):
                 return self.make_soup(post.get("content") or "").body
         return None
@@ -165,7 +175,13 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
                     tags += [_cell_text(t) for t in li.select("li") if _cell_text(t)]
         for label, cell in rows.items():
             if re.match(r"fetish\s*/\s*tags", label, re.I):
-                tags += [s for s in (" ".join(x.split()) for x in cell.get_text("\n").split("\n")) if s]
+                tags += [
+                    s
+                    for s in (
+                        " ".join(x.split()) for x in cell.get_text("\n").split("\n")
+                    )
+                    if s
+                ]
         if tags:
             self.novel_tags = list(dict.fromkeys(tags))
 

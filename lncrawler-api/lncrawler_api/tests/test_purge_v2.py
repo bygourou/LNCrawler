@@ -43,7 +43,9 @@ def fp(salt, index):
     ``sha256`` rather than a counter: two consecutive integers differ in one or two bits, which
     ``near_duplicate`` would call the same text, so a counter-built fixture would test nothing.
     """
-    return int.from_bytes(hashlib.sha256(f"{salt}:{index}".encode()).digest()[:8], "big")
+    return int.from_bytes(
+        hashlib.sha256(f"{salt}:{index}".encode()).digest()[:8], "big"
+    )
 
 
 def registry(enabled=(), disabled=(), mtl=()):
@@ -74,8 +76,14 @@ class PurgeTestCase(TestCase):
         self.addCleanup(override.disable)
 
     def add_source(
-        self, novel, name, fingerprints=None, chapters=None, status="alive",
-        translation_type="unknown", content=True,
+        self,
+        novel,
+        name,
+        fingerprints=None,
+        chapters=None,
+        status="alive",
+        translation_type="unknown",
+        content=True,
     ):
         """A source of ``novel`` on the site ``name``, with one chapter per fingerprint.
 
@@ -124,10 +132,14 @@ class PurgeTestCase(TestCase):
     def history(self, novel, source, position=1, username=None):
         username = username or f"reader-{ReadingHistory.objects.count()}"
         user = get_user_model().objects.create_user(
-            username=username, email=f"{username}@example.com", password="x",
+            username=username,
+            email=f"{username}@example.com",
+            password="x",
         )
         return ReadingHistory.objects.create(
-            user=user, novel=novel, source=source,
+            user=user,
+            novel=novel,
+            source=source,
             current_chapter=source.chapters.get(chapter_id=position),
         )
 
@@ -146,16 +158,24 @@ class DefinitionTests(PurgeTestCase):
         marked_dead = self.add_source(novel, "buried.example", status="dead")
         live = self.add_source(novel, "here.example")
 
-        report = purge_v2.evaluate(registry=registry(
-            enabled=["here.example", "buried.example"], disabled=["blocked.example"],
-        ))
+        report = purge_v2.evaluate(
+            registry=registry(
+                enabled=["here.example", "buried.example"],
+                disabled=["blocked.example"],
+            )
+        )
 
-        cases = {record["source"]["id"]: record["case"] for record in report["decisions"]}
-        self.assertEqual(cases, {
-            unserved.id: "dead",
-            disabled_crawler.id: "dead",
-            marked_dead.id: "dead",
-        })
+        cases = {
+            record["source"]["id"]: record["case"] for record in report["decisions"]
+        }
+        self.assertEqual(
+            cases,
+            {
+                unserved.id: "dead",
+                disabled_crawler.id: "dead",
+                marked_dead.id: "dead",
+            },
+        )
         self.assertNotIn(live.id, cases)
 
     def test_disabled_is_the_row_status_even_when_the_crawler_is_enabled(self):
@@ -168,7 +188,9 @@ class DefinitionTests(PurgeTestCase):
 
         self.assertEqual(record["source"]["id"], source.id)
         self.assertEqual(record["case"], "disabled")
-        self.assertEqual(record["flags"], {"dead": False, "disabled": True, "mtl": False})
+        self.assertEqual(
+            record["flags"], {"dead": False, "disabled": True, "mtl": False}
+        )
 
     def test_a_live_sibling_is_neither_dead_disabled_nor_mtl(self):
         novel = bare_novel("n")
@@ -177,23 +199,27 @@ class DefinitionTests(PurgeTestCase):
         self.add_source(novel, "mtl.example", chapters=1, translation_type="mtl")
         live = self.add_source(novel, "here.example", chapters=1)
 
-        report = purge_v2.evaluate(registry=registry(
-            enabled=["here.example"], disabled=["blocked.example"], mtl=["mtl.example"],
-        ))
+        report = purge_v2.evaluate(
+            registry=registry(
+                enabled=["here.example"],
+                disabled=["blocked.example"],
+                mtl=["mtl.example"],
+            )
+        )
 
         by_source = {record["source"]["id"]: record for record in report["decisions"]}
         self.assertNotIn(live.id, by_source)
-        self.assertEqual([entry["source_id"] for entry in by_source[candidate.id]["siblings"]],
-                         [live.id])
+        self.assertEqual(
+            [entry["source_id"] for entry in by_source[candidate.id]["siblings"]],
+            [live.id],
+        )
 
     def test_fingerprint_fixture_values_are_not_near_duplicates(self):
         # The fixture's own guard: two different indices must be unrelated, or a "not covered"
         # test would pass for the wrong reason.
         values = [fp("x", index) for index in range(MIN_SAMPLE * 4)]
         worst = min(
-            hamming(a, b)
-            for i, a in enumerate(values)
-            for b in values[i + 1:]
+            hamming(a, b) for i, a in enumerate(values) for b in values[i + 1 :]
         )
         self.assertGreater(worst, 8)
 
@@ -212,7 +238,9 @@ class CaseTableTests(PurgeTestCase):
         self.assertEqual(record["reason"], "covered")
         self.assertEqual(record["sibling"]["source_id"], live.id)
         self.assertEqual(record["chosen_by"], "only_sibling")
-        self.assertEqual(record["coverage"], {"compared": 20, "matched": 20, "ratio": 1.0})
+        self.assertEqual(
+            record["coverage"], {"compared": 20, "matched": 20, "ratio": 1.0}
+        )
         self.assertEqual(record["novel"]["slug"], "n")
 
     def test_the_record_carries_every_field_the_spot_check_reads(self):
@@ -224,17 +252,35 @@ class CaseTableTests(PurgeTestCase):
 
         self.assertEqual(
             sorted(record),
-            sorted([
-                "novel", "source", "case", "flags", "mtl_from", "action", "reason", "detail",
-                "sibling", "chosen_by", "coverage", "sample", "siblings", "novel_deleted",
-                "comments_lost", "reading_history",
-            ]),
+            sorted(
+                [
+                    "novel",
+                    "source",
+                    "case",
+                    "flags",
+                    "mtl_from",
+                    "action",
+                    "reason",
+                    "detail",
+                    "sibling",
+                    "chosen_by",
+                    "coverage",
+                    "sample",
+                    "siblings",
+                    "novel_deleted",
+                    "comments_lost",
+                    "reading_history",
+                ]
+            ),
         )
 
     def test_disabled_and_covered_is_deleted(self):
         novel = bare_novel("n")
         disabled = self.add_source(
-            novel, "blocked.example", fingerprints=texts("t", 20), status="disabled",
+            novel,
+            "blocked.example",
+            fingerprints=texts("t", 20),
+            status="disabled",
         )
         self.add_source(novel, "here.example", fingerprints=texts("t", 20))
 
@@ -253,7 +299,9 @@ class CaseTableTests(PurgeTestCase):
 
         self.assertEqual(record["action"], "nothing")
         self.assertEqual(record["reason"], "not_covered")
-        self.assertEqual(record["coverage"], {"compared": 20, "matched": 0, "ratio": 0.0})
+        self.assertEqual(
+            record["coverage"], {"compared": 20, "matched": 0, "ratio": 0.0}
+        )
         self.assertIn("0 of 20", record["detail"])
         self.assertEqual(record["comments_lost"]["count"], 0)
         self.assertEqual(record["reading_history"]["count"], 0)
@@ -278,11 +326,14 @@ class CaseTableTests(PurgeTestCase):
 
         self.assertEqual(record["action"], "nothing")
         self.assertEqual(record["reason"], "not_enough_fingerprints")
-        self.assertEqual(record["sample"], {
-            "chapters_with_content": MIN_SAMPLE - 1,
-            "fingerprinted": MIN_SAMPLE - 1,
-            "enough": False,
-        })
+        self.assertEqual(
+            record["sample"],
+            {
+                "chapters_with_content": MIN_SAMPLE - 1,
+                "fingerprinted": MIN_SAMPLE - 1,
+                "enough": False,
+            },
+        )
         self.assertIsNone(record["coverage"])
 
     def test_the_eighty_percent_share_decides_the_sample(self):
@@ -290,24 +341,33 @@ class CaseTableTests(PurgeTestCase):
         for fingerprinted, expected in ((15, "nothing"), (16, "delete")):
             with self.subTest(fingerprinted=fingerprinted):
                 novel = bare_novel(f"n{fingerprinted}")
-                gone, here = f"gone{fingerprinted}.example", f"here{fingerprinted}.example"
+                gone, here = (
+                    f"gone{fingerprinted}.example",
+                    f"here{fingerprinted}.example",
+                )
                 self.add_source(
-                    novel, gone,
-                    fingerprints=texts("t", 20, missing=range(fingerprinted, 20)), chapters=20,
+                    novel,
+                    gone,
+                    fingerprints=texts("t", 20, missing=range(fingerprinted, 20)),
+                    chapters=20,
                 )
                 self.add_source(novel, here, fingerprints=texts("t", 20), chapters=20)
 
                 report = purge_v2.evaluate(registry=registry(enabled=[here]))
 
                 record = next(
-                    record for record in report["decisions"]
+                    record
+                    for record in report["decisions"]
                     if record["source"]["source_name"] == gone
                 )
                 self.assertEqual(record["action"], expected)
                 self.assertEqual(
                     record["sample"],
-                    {"chapters_with_content": 20, "fingerprinted": fingerprinted,
-                     "enough": fingerprinted >= 16},
+                    {
+                        "chapters_with_content": 20,
+                        "fingerprinted": fingerprinted,
+                        "enough": fingerprinted >= 16,
+                    },
                 )
 
     def test_a_sibling_with_no_fingerprint_at_all_is_nothing(self):
@@ -344,7 +404,9 @@ class TiebreakTests(PurgeTestCase):
         self.add_source(novel, "gone.example", fingerprints=texts("t", 20))
         # 19 of 20: at the threshold, but the other sibling has all 20.
         self.add_source(
-            novel, "near.example", fingerprints=texts("t", 19) + [fp("elsewhere", 0)],
+            novel,
+            "near.example",
+            fingerprints=texts("t", 19) + [fp("elsewhere", 0)],
         )
         full = self.add_source(novel, "full.example", fingerprints=texts("t", 20))
 
@@ -374,12 +436,36 @@ class TiebreakTests(PurgeTestCase):
         # sibling of one novel and only the pk can decide in practice (asserted above); the
         # order itself is pinned here, where two candidates with different denominators exist.
         entries = [
-            {"source_id": 3, "source_name": "c", "title": "", "content": 0,
-             "fingerprinted": 5, "compared": 5, "matched": 5, "coverage": 1.0},
-            {"source_id": 2, "source_name": "b", "title": "", "content": 0,
-             "fingerprinted": 40, "compared": 40, "matched": 40, "coverage": 1.0},
-            {"source_id": 1, "source_name": "a", "title": "", "content": 0,
-             "fingerprinted": 0, "compared": 20, "matched": 0, "coverage": 0.0},
+            {
+                "source_id": 3,
+                "source_name": "c",
+                "title": "",
+                "content": 0,
+                "fingerprinted": 5,
+                "compared": 5,
+                "matched": 5,
+                "coverage": 1.0,
+            },
+            {
+                "source_id": 2,
+                "source_name": "b",
+                "title": "",
+                "content": 0,
+                "fingerprinted": 40,
+                "compared": 40,
+                "matched": 40,
+                "coverage": 1.0,
+            },
+            {
+                "source_id": 1,
+                "source_name": "a",
+                "title": "",
+                "content": 0,
+                "fingerprinted": 0,
+                "compared": 20,
+                "matched": 0,
+                "coverage": 0.0,
+            },
         ]
 
         winner = purge_v2._pick_sibling(entries)
@@ -443,23 +529,28 @@ class UserDataTests(PurgeTestCase):
         novel = bare_novel("n")
         # 18 fingerprinted chapters (90 % of 20, above the 80 % floor) plus two short ones.
         dead = self.add_source(
-            novel, "gone.example",
-            fingerprints=texts("t", 18) + [None, None], chapters=20,
+            novel,
+            "gone.example",
+            fingerprints=texts("t", 18) + [None, None],
+            chapters=20,
         )
         self.add_source(novel, "here.example", fingerprints=texts("t", 18), chapters=20)
-        self.comment(dead, 1)    # fingerprinted and matched: moves
-        self.comment(dead, 19)   # no fingerprint: lost
-        self.comment(dead, 20)   # no fingerprint: lost
-        self.comment(dead, 20)   # same chapter, one more comment: still two chapters
+        self.comment(dead, 1)  # fingerprinted and matched: moves
+        self.comment(dead, 19)  # no fingerprint: lost
+        self.comment(dead, 20)  # no fingerprint: lost
+        self.comment(dead, 20)  # same chapter, one more comment: still two chapters
 
         record = self.decide(registry(enabled=["here.example"]))
 
         self.assertEqual(record["action"], "delete")
         self.assertEqual(record["comments_lost"]["count"], 3)
-        self.assertEqual(record["comments_lost"]["chapter_ids"], [
-            dead.chapters.get(chapter_id=19).pk,
-            dead.chapters.get(chapter_id=20).pk,
-        ])
+        self.assertEqual(
+            record["comments_lost"]["chapter_ids"],
+            [
+                dead.chapters.get(chapter_id=19).pk,
+                dead.chapters.get(chapter_id=20).pk,
+            ],
+        )
         self.assertEqual(record["comments_lost"]["positions"], [19, 20])
 
     def test_reading_history_entries_are_counted_and_sorted(self):
@@ -473,7 +564,8 @@ class UserDataTests(PurgeTestCase):
 
         self.assertEqual(record["reading_history"]["count"], 2)
         self.assertEqual(
-            record["reading_history"]["ids"], sorted([str(first.pk), str(second.pk)]),
+            record["reading_history"]["ids"],
+            sorted([str(first.pk), str(second.pk)]),
         )
 
 
@@ -484,13 +576,20 @@ class CoverageRuleTests(PurgeTestCase):
         # shortcut against the plain rule: same answer, boundary lengths included.
         values = [(index, fp("w", index)) for index in range(12)]
         lengths = [400, 500, 500, 500, 625, 626, 300, 500, 100, 500, 500, 700]
-        y = [(1000 + index, value, lengths[index]) for index, (_, value) in enumerate(values)]
-        x = [(2000 + index, value, lengths[index]) for index, (_, value) in enumerate(values)]
+        y = [
+            (1000 + index, value, lengths[index])
+            for index, (_, value) in enumerate(values)
+        ]
+        x = [
+            (2000 + index, value, lengths[index])
+            for index, (_, value) in enumerate(values)
+        ]
         # A duplicate text in y at another length, so the 1:1 rule has something to refuse.
         y.append((3000, values[1][1], 501))
 
         self.assertEqual(
-            purge_v2._matched_chapters(x, y), _naive_matches(x, y),
+            purge_v2._matched_chapters(x, y),
+            _naive_matches(x, y),
         )
         # Every x chapter but one pairs with its twin: the one that fails is the text that y
         # holds twice (the 1:1 rule refusing it), not a length the window cut off.
@@ -511,14 +610,16 @@ def _naive_matches(x_values, y_values):
     candidates = []
     for _, value, length in x_values:
         found = [
-            j for j, (_, other_value, other_length) in enumerate(y_values)
+            j
+            for j, (_, other_value, other_length) in enumerate(y_values)
             if near_duplicate(value, length, other_value, other_length)
         ]
         candidates.append(found)
         for j in found:
             reverse[j] += 1
     return [
-        x_values[i][0] for i, found in enumerate(candidates)
+        x_values[i][0]
+        for i, found in enumerate(candidates)
         if len(found) == 1 and reverse[found[0]] == 1
     ]
 
@@ -575,9 +676,11 @@ class ReportTests(PurgeTestCase):
         unrelated = bare_novel("other")
         self.add_source(unrelated, "fine.example", fingerprints=texts("t", 30))
 
-        report = purge_v2.evaluate(registry=registry(
-            enabled=["here.example", "fine.example"],
-        ))
+        report = purge_v2.evaluate(
+            registry=registry(
+                enabled=["here.example", "fine.example"],
+            )
+        )
 
         self.assertEqual(report["summary"]["fingerprints_read"], 40)
         self.assertGreater(ChapterFingerprint.objects.count(), 40)
@@ -595,31 +698,41 @@ class ReportTests(PurgeTestCase):
             "fingerprints": ChapterFingerprint.objects.count(),
             "comments": list(Comment.objects.values_list("id", "chapter_id")),
             "history": list(ReadingHistory.objects.values_list("id", "source_id")),
-            "statuses": list(ExternalSource.objects.values_list("id", "status").order_by("id")),
+            "statuses": list(
+                ExternalSource.objects.values_list("id", "status").order_by("id")
+            ),
             "folders": sorted(os.listdir(os.path.join(self.library, novel.novel_path))),
         }
 
-        report = purge_v2.evaluate(registry=registry(
-            enabled=["here.example"], mtl=["mtl.example"],
-        ))
+        report = purge_v2.evaluate(
+            registry=registry(
+                enabled=["here.example"],
+                mtl=["mtl.example"],
+            )
+        )
         purge_v2.write_decisions(report)
 
         self.assertEqual(report["summary"]["decisions"]["delete"], 2)  # dead + mtl
         self.assertEqual(
-            sorted(NovelFromSource.objects.values_list("id", flat=True)), before["sources"],
+            sorted(NovelFromSource.objects.values_list("id", flat=True)),
+            before["sources"],
         )
         self.assertEqual(Chapter.objects.count(), before["chapters"])
         self.assertEqual(ChapterFingerprint.objects.count(), before["fingerprints"])
-        self.assertEqual(list(Comment.objects.values_list("id", "chapter_id")), before["comments"])
         self.assertEqual(
-            list(ReadingHistory.objects.values_list("id", "source_id")), before["history"],
+            list(Comment.objects.values_list("id", "chapter_id")), before["comments"]
+        )
+        self.assertEqual(
+            list(ReadingHistory.objects.values_list("id", "source_id")),
+            before["history"],
         )
         self.assertEqual(
             list(ExternalSource.objects.values_list("id", "status").order_by("id")),
             before["statuses"],
         )
         self.assertEqual(
-            sorted(os.listdir(os.path.join(self.library, novel.novel_path))), before["folders"],
+            sorted(os.listdir(os.path.join(self.library, novel.novel_path))),
+            before["folders"],
         )
         self.assertEqual(
             sorted(os.listdir(os.path.join(self.library, ".prune_trash"))),
@@ -640,7 +753,9 @@ class CommandTests(PurgeTestCase):
 
         stdout = StringIO()
         with patch.object(
-            purge_v2, "load_registry", return_value=registry(enabled=["here.example"]),
+            purge_v2,
+            "load_registry",
+            return_value=registry(enabled=["here.example"]),
         ):
             call_command("purge_library", stdout=stdout)
 

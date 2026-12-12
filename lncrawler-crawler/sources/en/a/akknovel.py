@@ -7,6 +7,7 @@
 - Per-novel locks were measured on 15 novels x 5 chapters: no lock marker in lists or
   bodies, all sampled bodies full. Locked rows (if any) are skipped and counted.
 """
+
 import logging
 import re
 import time
@@ -23,7 +24,11 @@ _SITE = "https://www.akknovel.com"
 _PER_PAGE = 16
 _MAX_PAGES = 80
 _SLUG = re.compile(r"/series/([^/?#]+)$")
-_STATUS = {"ongoing": NovelStatus.ongoing, "completed": NovelStatus.completed, "hiatus": NovelStatus.hiatus}
+_STATUS = {
+    "ongoing": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+}
 
 
 class AkkNovelCrawler(Crawler):
@@ -89,7 +94,9 @@ class AkkNovelCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(intro)
         badge = h1.find_next("div") if h1 else None
         if badge:
-            self.status = _STATUS.get(badge.get_text(strip=True).lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                badge.get_text(strip=True).lower(), NovelStatus.unknown
+            )
 
         locked = 0
         for item in soup.select("#chapters .chapter-item"):

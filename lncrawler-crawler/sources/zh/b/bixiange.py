@@ -69,7 +69,9 @@ class BiXianGeCrawler(Crawler):
         soup = self.get_soup(self.novel_url, encoding="gb18030")
 
         h1 = soup.select_one("h1")
-        self.novel_title = re.sub(r"[（(].*?[)）]\s*$", "", h1.get_text(strip=True)).strip()
+        self.novel_title = re.sub(
+            r"[（(].*?[)）]\s*$", "", h1.get_text(strip=True)
+        ).strip()
         logger.info("Novel title: %s", self.novel_title)
 
         author = re.search(r"作者[:：]\s*([^_|，,]+)", soup.title.get_text(strip=True))

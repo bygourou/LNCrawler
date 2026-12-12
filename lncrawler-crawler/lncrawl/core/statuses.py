@@ -20,20 +20,20 @@ from ..models import NovelStatus
 
 # The keys the shared parser knows. A local map stays for anything outside this table.
 COMMON_STATUSES = {
-    'ongoing': NovelStatus.ongoing,
-    'on going': NovelStatus.ongoing,
-    'releasing': NovelStatus.ongoing,
-    'translating': NovelStatus.ongoing,
-    'in_progress': NovelStatus.ongoing,
-    'completed': NovelStatus.completed,
-    'complete': NovelStatus.completed,
-    'finished': NovelStatus.completed,
-    'hiatus': NovelStatus.hiatus,
-    'on hold': NovelStatus.hiatus,
-    'paused': NovelStatus.hiatus,
-    'inactive': NovelStatus.hiatus,
-    'stub': NovelStatus.unknown,
-    'unknown': NovelStatus.unknown,
+    "ongoing": NovelStatus.ongoing,
+    "on going": NovelStatus.ongoing,
+    "releasing": NovelStatus.ongoing,
+    "translating": NovelStatus.ongoing,
+    "in_progress": NovelStatus.ongoing,
+    "completed": NovelStatus.completed,
+    "complete": NovelStatus.completed,
+    "finished": NovelStatus.completed,
+    "hiatus": NovelStatus.hiatus,
+    "on hold": NovelStatus.hiatus,
+    "paused": NovelStatus.hiatus,
+    "inactive": NovelStatus.hiatus,
+    "stub": NovelStatus.unknown,
+    "unknown": NovelStatus.unknown,
 }
 
 
@@ -43,4 +43,4 @@ def parse_status(text):
     ``None`` rather than ``NovelStatus.unknown`` so the caller can keep its own default
     (``parse_status(value) or NovelStatus.unknown``) and its own membership test.
     """
-    return COMMON_STATUSES.get(str(text or '').lower())
+    return COMMON_STATUSES.get(str(text or "").lower())

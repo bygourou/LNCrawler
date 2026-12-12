@@ -47,8 +47,11 @@ class RenameAndMoveTests(PathTestCase):
     def test_renaming_the_novel_folder_moves_every_computed_path(self):
         novel = bare_novel("lotm", "lotm")
         source = make_source(
-            novel, source_folder="site", cover_file="cover.jpg",
-            cover_min_file="cover.min.webp", overview_picture_file="overview.jpg",
+            novel,
+            source_folder="site",
+            cover_file="cover.jpg",
+            cover_min_file="cover.min.webp",
+            overview_picture_file="overview.jpg",
         )
         stored_before = NovelFromSource.objects.values().get(pk=source.pk)
 
@@ -60,16 +63,23 @@ class RenameAndMoveTests(PathTestCase):
         self.assertEqual(renamed.source_path, folder)
         self.assertEqual(renamed.cover_path, os.path.join(folder, "cover.jpg"))
         self.assertEqual(renamed.cover_min_path, os.path.join(folder, "cover.min.webp"))
-        self.assertEqual(renamed.overview_picture_path, os.path.join(folder, "overview.jpg"))
+        self.assertEqual(
+            renamed.overview_picture_path, os.path.join(folder, "overview.jpg")
+        )
         # Only the novel folder changed: the source row itself is untouched.
-        self.assertEqual(NovelFromSource.objects.values().get(pk=source.pk), stored_before)
+        self.assertEqual(
+            NovelFromSource.objects.values().get(pk=source.pk), stored_before
+        )
 
     def test_moving_a_source_changes_only_its_novel_and_folder(self):
         src_novel = bare_novel("alpha", "alpha")
         dst_novel = bare_novel("beta", "beta")
         source = make_source(
-            src_novel, source_folder="site", cover_file="cover.jpg",
-            cover_min_file="cover.min.webp", overview_picture_file="overview.jpg",
+            src_novel,
+            source_folder="site",
+            cover_file="cover.jpg",
+            cover_min_file="cover.min.webp",
+            overview_picture_file="overview.jpg",
         )
         for name in ("cover.jpg", "cover.min.webp", "overview.jpg"):
             self.write("alpha", "site", name)
@@ -84,14 +94,18 @@ class RenameAndMoveTests(PathTestCase):
         self.assertLessEqual(changed, {"novel_id", "source_slug", "updated_at"})
         self.assertEqual(after["novel_id"], dst_novel.pk)
         self.assertEqual(after["source_folder"], "site")
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "beta", "site", "cover.jpg")))
+        self.assertTrue(
+            os.path.isfile(os.path.join(self.tmp, "beta", "site", "cover.jpg"))
+        )
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "alpha", "site")))
 
         moved = NovelFromSource.objects.select_related("novel").get(pk=source.pk)
         self.assertEqual(moved.cover_path, os.path.join("beta", "site", "cover.jpg"))
         self.assertIn("/beta/site/cover.jpg", build_media_url(moved.cover_path))
 
-    def test_moving_a_source_into_a_folder_name_already_taken_changes_the_folder_too(self):
+    def test_moving_a_source_into_a_folder_name_already_taken_changes_the_folder_too(
+        self,
+    ):
         src_novel = bare_novel("alpha", "alpha")
         dst_novel = bare_novel("beta", "beta")
         make_source(dst_novel, source_folder="site")
@@ -105,8 +119,14 @@ class RenameAndMoveTests(PathTestCase):
 
         after = NovelFromSource.objects.values().get(pk=source.pk)
         changed = {key for key in before if before[key] != after[key]}
-        self.assertLessEqual(changed, {"novel_id", "source_folder", "source_slug", "updated_at"})
+        self.assertLessEqual(
+            changed, {"novel_id", "source_folder", "source_slug", "updated_at"}
+        )
         self.assertNotEqual(after["source_folder"], "site")
         moved = NovelFromSource.objects.select_related("novel").get(pk=source.pk)
-        self.assertEqual(moved.cover_path, os.path.join("beta", after["source_folder"], "cover.jpg"))
-        self.assertTrue(os.path.isfile(moved.absolute_source_path + os.sep + "cover.jpg"))
+        self.assertEqual(
+            moved.cover_path, os.path.join("beta", after["source_folder"], "cover.jpg")
+        )
+        self.assertTrue(
+            os.path.isfile(moved.absolute_source_path + os.sep + "cover.jpg")
+        )

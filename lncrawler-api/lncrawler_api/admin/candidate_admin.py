@@ -4,6 +4,7 @@ The decisions themselves are made by ``services/candidate_service``. The review 
 walk the candidates waiting in ``review`` for one kind, with the same layout for every
 kind: the targets on the left, the LLM panel on the right.
 """
+
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, F, FloatField, IntegerField, Value, When
@@ -37,8 +38,15 @@ NOVEL_UNDO_LOSSES = [
 @admin.register(Candidate)
 class CandidateAdmin(admin.ModelAdmin):
     list_display = (
-        "id", "kind", "names", "status", "decided_by", "confidence", "certainty",
-        "short_reason", "created_at",
+        "id",
+        "kind",
+        "names",
+        "status",
+        "decided_by",
+        "confidence",
+        "certainty",
+        "short_reason",
+        "created_at",
     )
     list_filter = ("kind", "status", "decided_by")
     search_fields = ("target_names", "signature")
@@ -91,7 +99,9 @@ class CandidateAdmin(admin.ModelAdmin):
                 {
                     "url": reverse("admin:lncrawler_api_candidate_review", args=[kind]),
                     "label": label,
-                    "count": Candidate.objects.filter(kind=kind, status=Candidate.STATUS_REVIEW).count(),
+                    "count": Candidate.objects.filter(
+                        kind=kind, status=Candidate.STATUS_REVIEW
+                    ).count(),
                 }
                 for kind, label in Candidate.KIND_CHOICES
             ]
@@ -174,24 +184,30 @@ class CandidateAdmin(admin.ModelAdmin):
                 done += 1
         self.message_user(request, f"{verb} {done} candidate(s).", messages.SUCCESS)
 
-    @admin.action(description="Apply (overrides the safeguards)", permissions=["change"])
+    @admin.action(
+        description="Apply (overrides the safeguards)", permissions=["change"]
+    )
     def apply_candidates(self, request, queryset):
         candidates = self._actionable(request, queryset, [Candidate.STATUS_REVIEW])
-        self._run_each(request, candidates, candidate_service.apply_candidate, "Applied")
+        self._run_each(
+            request, candidates, candidate_service.apply_candidate, "Applied"
+        )
 
     @admin.action(description="Reject", permissions=["change"])
     def reject_candidates(self, request, queryset):
         candidates = self._actionable(request, queryset, [Candidate.STATUS_REVIEW])
-        self._run_each(request, candidates, candidate_service.reject_candidate, "Rejected")
+        self._run_each(
+            request, candidates, candidate_service.reject_candidate, "Rejected"
+        )
 
     @admin.action(description="Undo applied changes", permissions=["change"])
     def undo_candidates(self, request, queryset):
         candidates = self._actionable(request, queryset, [Candidate.STATUS_APPLIED])
         if not candidates:
             return None
-        if any(candidate.kind == Candidate.KIND_NOVEL_MERGE for candidate in candidates) and (
-            request.POST.get("confirmed") != "yes"
-        ):
+        if any(
+            candidate.kind == Candidate.KIND_NOVEL_MERGE for candidate in candidates
+        ) and (request.POST.get("confirmed") != "yes"):
             context = {
                 **self.admin_site.each_context(request),
                 "title": "Undo applied changes",
@@ -200,30 +216,47 @@ class CandidateAdmin(admin.ModelAdmin):
                 "losses": NOVEL_UNDO_LOSSES,
                 "selected": [str(candidate.pk) for candidate in candidates],
             }
-            return render(request, "admin/lncrawler_api/candidate/undo_confirm.html", context)
+            return render(
+                request, "admin/lncrawler_api/candidate/undo_confirm.html", context
+            )
         undo_and_report(
-            self, request, candidates, candidate_service.undo_candidate,
-            label=str, noun="candidate",
+            self,
+            request,
+            candidates,
+            candidate_service.undo_candidate,
+            label=str,
+            noun="candidate",
         )
         return None
 
     @admin.action(description="Re-judge (send back to the LLM)", permissions=["change"])
     def rejudge_candidates(self, request, queryset):
         candidates = self._actionable(
-            request, queryset,
+            request,
+            queryset,
             [
-                Candidate.STATUS_PENDING, Candidate.STATUS_REVIEW, Candidate.STATUS_REJECTED,
-                Candidate.STATUS_ERROR, Candidate.STATUS_UNDONE,
+                Candidate.STATUS_PENDING,
+                Candidate.STATUS_REVIEW,
+                Candidate.STATUS_REJECTED,
+                Candidate.STATUS_ERROR,
+                Candidate.STATUS_UNDONE,
             ],
         )
         self._run_each(request, candidates, candidate_service.rejudge_candidate, "Sent")
 
-    @admin.action(description="Re-decide (LLM decisions in review or rejected)", permissions=["change"])
+    @admin.action(
+        description="Re-decide (LLM decisions in review or rejected)",
+        permissions=["change"],
+    )
     def redecide(self, request, queryset):
         candidates = self._actionable(
-            request, queryset, [Candidate.STATUS_REVIEW, Candidate.STATUS_REJECTED],
+            request,
+            queryset,
+            [Candidate.STATUS_REVIEW, Candidate.STATUS_REJECTED],
         )
-        self._run_each(request, candidates, candidate_service.redecide_candidate, "Re-decided")
+        self._run_each(
+            request, candidates, candidate_service.redecide_candidate, "Re-decided"
+        )
 
     # Review pages
 
@@ -233,20 +266,27 @@ class CandidateAdmin(admin.ModelAdmin):
         LLM "yes" answers come first (most confident first, then certainty), then the
         "unsure" ones, and the "no" answers last.
         """
-        return Candidate.objects.filter(kind=kind, status=Candidate.STATUS_REVIEW).annotate(
-            queue_bucket=Case(
-                When(verdict__answer="yes", then=Value(0)),
-                When(verdict__answer="no", then=Value(2)),
-                default=Value(1),
-                output_field=IntegerField(),
-            ),
-            # Only the "yes" bucket orders by confidence; elsewhere it is a constant.
-            yes_confidence=Case(
-                When(verdict__answer="yes", then=Coalesce(F("confidence"), Value(0.0))),
-                default=Value(0.0),
-                output_field=FloatField(),
-            ),
-        ).order_by("queue_bucket", "-yes_confidence", "-certainty", "pk")
+        return (
+            Candidate.objects.filter(kind=kind, status=Candidate.STATUS_REVIEW)
+            .annotate(
+                queue_bucket=Case(
+                    When(verdict__answer="yes", then=Value(0)),
+                    When(verdict__answer="no", then=Value(2)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                ),
+                # Only the "yes" bucket orders by confidence; elsewhere it is a constant.
+                yes_confidence=Case(
+                    When(
+                        verdict__answer="yes",
+                        then=Coalesce(F("confidence"), Value(0.0)),
+                    ),
+                    default=Value(0.0),
+                    output_field=FloatField(),
+                ),
+            )
+            .order_by("queue_bucket", "-yes_confidence", "-certainty", "pk")
+        )
 
     def review_view(self, request, kind):
         if not self.has_change_permission(request):
@@ -296,13 +336,16 @@ class CandidateAdmin(admin.ModelAdmin):
         """Apply one reviewer button to ``candidate`` and keep the skip list in step."""
         if candidate.claimed_at is not None:
             self.message_user(
-                request, f"{candidate}: the LLM is judging it right now; try again later.",
+                request,
+                f"{candidate}: the LLM is judging it right now; try again later.",
                 messages.WARNING,
             )
             return
         if candidate.status != Candidate.STATUS_REVIEW:
             self.message_user(
-                request, f"{candidate}: no longer waiting in review.", messages.INFO,
+                request,
+                f"{candidate}: no longer waiting in review.",
+                messages.INFO,
             )
             return
 
@@ -315,17 +358,23 @@ class CandidateAdmin(admin.ModelAdmin):
             self.message_user(request, f"Skipped {candidate} for now.", messages.INFO)
         elif action == "apply":
             self._review_run(
-                request, candidate, candidate_service.apply_candidate,
+                request,
+                candidate,
+                candidate_service.apply_candidate,
                 f"Applied {candidate}.",
             )
         elif action == "reject":
             self._review_run(
-                request, candidate, candidate_service.reject_candidate,
+                request,
+                candidate,
+                candidate_service.reject_candidate,
                 f"Rejected {candidate}.",
             )
         elif action == "rejudge":
             self._review_run(
-                request, candidate, candidate_service.rejudge_candidate,
+                request,
+                candidate,
+                candidate_service.rejudge_candidate,
                 f"Sent {candidate} back to the LLM judge.",
             )
         request.session[skip_key] = skipped
@@ -352,12 +401,15 @@ class CandidateAdmin(admin.ModelAdmin):
             "llm_reason": verdict.get("reason", ""),
             "confidence": candidate.confidence,
             "threshold": threshold,
-            "below_threshold": candidate.confidence is not None and candidate.confidence < threshold,
+            "below_threshold": candidate.confidence is not None
+            and candidate.confidence < threshold,
             "model": llm_call.model if llm_call else "",
             "provider": llm_call.provider if llm_call else "",
             "prompt_version": llm_call.prompt_version if llm_call else "",
             "url": (
-                reverse("admin:lncrawler_api_llmcall_change", args=[llm_call.pk]) if llm_call else ""
+                reverse("admin:lncrawler_api_llmcall_change", args=[llm_call.pk])
+                if llm_call
+                else ""
             ),
         }
         builder = {
@@ -366,12 +418,19 @@ class CandidateAdmin(admin.ModelAdmin):
             Candidate.KIND_AUTHOR_MERGE: self._author_targets,
             Candidate.KIND_TAG_MERGE: self._tag_targets,
         }[candidate.kind]
-        return {"llm": llm, "certainty_pct": round(candidate.certainty * 100, 1), **builder(candidate)}
+        return {
+            "llm": llm,
+            "certainty_pct": round(candidate.certainty * 100, 1),
+            **builder(candidate),
+        }
 
     # Targets, one builder per kind (each returns the context the _<kind>.html include reads)
 
     def _novel_targets(self, candidate):
-        found = {str(novel.pk): novel for novel in Novel.objects.filter(pk__in=candidate.target_ids)}
+        found = {
+            str(novel.pk): novel
+            for novel in Novel.objects.filter(pk__in=candidate.target_ids)
+        }
         novels = [found.get(str(pk)) for pk in candidate.target_ids]
         return {"sides": [self._novel_side(novel) for novel in novels]}
 
@@ -417,7 +476,9 @@ class CandidateAdmin(admin.ModelAdmin):
             "novels": [
                 {
                     "title": str(novel),
-                    "admin_url": reverse("admin:lncrawler_api_novel_change", args=[novel.pk]),
+                    "admin_url": reverse(
+                        "admin:lncrawler_api_novel_change", args=[novel.pk]
+                    ),
                     "cover": next(
                         (
                             build_media_url(s.cover_min_path or s.cover_path)
@@ -435,13 +496,19 @@ class CandidateAdmin(admin.ModelAdmin):
         authors = []
         for author in Author.objects.filter(pk__in=candidate.target_ids).order_by("pk"):
             novels = Novel.objects.filter(sources__authors=author).distinct()
-            authors.append({
-                "name": author.name,
-                "admin_url": reverse("admin:lncrawler_api_author_change", args=[author.pk]),
-                "aliases": [alias.name for alias in author.aliases.all()],
-                "novel_count": novels.count(),
-                "titles": list(novels.values_list("canonical_source__title", flat=True)[:5]),
-            })
+            authors.append(
+                {
+                    "name": author.name,
+                    "admin_url": reverse(
+                        "admin:lncrawler_api_author_change", args=[author.pk]
+                    ),
+                    "aliases": [alias.name for alias in author.aliases.all()],
+                    "novel_count": novels.count(),
+                    "titles": list(
+                        novels.values_list("canonical_source__title", flat=True)[:5]
+                    ),
+                }
+            )
         return {"authors": authors}
 
     def _tag_targets(self, candidate):
@@ -449,16 +516,24 @@ class CandidateAdmin(admin.ModelAdmin):
         usage = tag_usage(candidate.target_ids)
         # A set's members are tag pks (the judge's labels are mapped back when it is stored).
         verdict = candidate.verdict if isinstance(candidate.verdict, dict) else {}
-        sets = [proposed for proposed in verdict.get("sets") or [] if isinstance(proposed, dict)]
+        sets = [
+            proposed
+            for proposed in verdict.get("sets") or []
+            if isinstance(proposed, dict)
+        ]
         member_pks = {pk for proposed in sets for pk in proposed.get("members", [])}
-        names = {pk: tag.name for pk, tag in Tag.objects.in_bulk(list(member_pks)).items()}
+        names = {
+            pk: tag.name for pk, tag in Tag.objects.in_bulk(list(member_pks)).items()
+        }
         return {
             "tags": [
                 {
                     "name": tags[pk].name if pk in tags else name,
                     "usage": usage.get(pk, 0),
                     "admin_url": (
-                        reverse("admin:lncrawler_api_tag_change", args=[pk]) if pk in tags else ""
+                        reverse("admin:lncrawler_api_tag_change", args=[pk])
+                        if pk in tags
+                        else ""
                     ),
                 }
                 for pk, name in zip(candidate.target_ids, candidate.target_names)
@@ -467,7 +542,9 @@ class CandidateAdmin(admin.ModelAdmin):
                 {
                     "canonical": proposed.get("canonical", ""),
                     "confidence": proposed.get("confidence"),
-                    "members": [names.get(pk, str(pk)) for pk in proposed.get("members", [])],
+                    "members": [
+                        names.get(pk, str(pk)) for pk in proposed.get("members", [])
+                    ],
                 }
                 for proposed in sets
             ],

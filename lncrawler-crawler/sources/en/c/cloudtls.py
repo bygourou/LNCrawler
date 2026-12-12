@@ -9,6 +9,7 @@ page. A series without an archive falls back to the chapter list of its page.
 
 Some series are only partly on the site; the chapter list is what the archive shows.
 """
+
 import logging
 import re
 
@@ -19,9 +20,22 @@ logger = logging.getLogger(__name__)
 _FIELD_RE = re.compile(r"^([A-Za-z][A-Za-z ./-]{1,30}?)\s*[:–—-]\s*(.*)$")
 _LABEL_ONLY_RE = re.compile(r"^[A-Za-z][A-Za-z ./-]{1,30}$")
 _TAGS_RE = re.compile(r"\bTags?\s*[:–—-]\s*([^\n]+)")
-_KNOWN = {"author", "translator", "chapters", "translation status", "translator status",
-          "tl status", "status", "tags", "tag", "theme", "original publisher", "title",
-          "synopsis", "description"}
+_KNOWN = {
+    "author",
+    "translator",
+    "chapters",
+    "translation status",
+    "translator status",
+    "tl status",
+    "status",
+    "tags",
+    "tag",
+    "theme",
+    "original publisher",
+    "title",
+    "synopsis",
+    "description",
+}
 _STOP_RE = re.compile(
     r"^(Support|Consider|If you|Here|P\.S|NU\b|RAW"
     # the labels stay case-sensitive: prose such as "Tags of the heroine" or "Theme parks" goes on
@@ -42,7 +56,11 @@ def _fields(lines):
     out = {}
     for i, line in enumerate(lines):
         line = line.lstrip("[").strip()
-        if _LABEL_ONLY_RE.match(line) and i + 1 < len(lines) and lines[i + 1].startswith(":"):
+        if (
+            _LABEL_ONLY_RE.match(line)
+            and i + 1 < len(lines)
+            and lines[i + 1].startswith(":")
+        ):
             line = f"{line} {lines[i + 1]}"
         m = _FIELD_RE.match(line)
         if not m:
@@ -68,24 +86,26 @@ class CloudTLSCrawler(WPComHTMLTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self.cleaner.bad_text_regex.update({
-            r"^Share on .+\(Opens in new window\)$",
-            r"^(Like|Loading\.\.\.|Related)$",
-            # paragraphs keep their inline tags (<p><strong>TOC</strong></p>) and the
-            # cleaner joins them with spaces, so allow surrounding whitespace
-            r"^\s*(<[^>]+>\s*)*TOC(\s*</[^>]+>)*\s*$",
-            r"^\s*(<[^>]+>\s*)*Support Me(\s*</[^>]+>)*\s*$",
-            # a bare donation line in any case; anchored, so a sentence with "support me" stays
-            r"^\s*(<[^>]+>\s*)*(?i:Support me)[.!?]*(\s*</[^>]+>)*\s*$",
-            # translator's site chrome (NU and Ko-fi links) and the fts-0 "Next" nav line;
-            # the Ko-fi appeal is anchored at its start only, it runs on to a sentence end
-            r"^\s*(<[^>]+>\s*)*Next( Chapter)?(\s*</[^>]+>)*\s*$",
-            r"^\s*(<[^>]+>\s*)*NU LINK(\s*</[^>]+>)*\s*$",
-            r"^\s*(<[^>]+>\s*)*SUPPORT CLOUD ON KO-FI(\s*</[^>]+>)*\s*$",
-            r"^\s*(<[^>]+>\s*)*If you like the translations and wants? to show some love\b",
-            # the translator's appeal at a chapter's end; anchored at its start, the emoticons follow
-            r"^\s*(<[^>]+>\s*)*Support the translator for more updates\b",
-        })
+        self.cleaner.bad_text_regex.update(
+            {
+                r"^Share on .+\(Opens in new window\)$",
+                r"^(Like|Loading\.\.\.|Related)$",
+                # paragraphs keep their inline tags (<p><strong>TOC</strong></p>) and the
+                # cleaner joins them with spaces, so allow surrounding whitespace
+                r"^\s*(<[^>]+>\s*)*TOC(\s*</[^>]+>)*\s*$",
+                r"^\s*(<[^>]+>\s*)*Support Me(\s*</[^>]+>)*\s*$",
+                # a bare donation line in any case; anchored, so a sentence with "support me" stays
+                r"^\s*(<[^>]+>\s*)*(?i:Support me)[.!?]*(\s*</[^>]+>)*\s*$",
+                # translator's site chrome (NU and Ko-fi links) and the fts-0 "Next" nav line;
+                # the Ko-fi appeal is anchored at its start only, it runs on to a sentence end
+                r"^\s*(<[^>]+>\s*)*Next( Chapter)?(\s*</[^>]+>)*\s*$",
+                r"^\s*(<[^>]+>\s*)*NU LINK(\s*</[^>]+>)*\s*$",
+                r"^\s*(<[^>]+>\s*)*SUPPORT CLOUD ON KO-FI(\s*</[^>]+>)*\s*$",
+                r"^\s*(<[^>]+>\s*)*If you like the translations and wants? to show some love\b",
+                # the translator's appeal at a chapter's end; anchored at its start, the emoticons follow
+                r"^\s*(<[^>]+>\s*)*Support the translator for more updates\b",
+            }
+        )
 
     def get_soup(self, url, **kwargs):
         # The series page is read for chapters and for metadata: fetch it once.
@@ -104,7 +124,12 @@ class CloudTLSCrawler(WPComHTMLTemplate):
                 continue
             url = self._chapter_href(href, page_url)
             title = " ".join(a.get_text(" ", strip=True).split())
-            if not url or not title or title.lower().startswith("comments on") or url in seen:
+            if (
+                not url
+                or not title
+                or title.lower().startswith("comments on")
+                or url in seen
+            ):
                 continue
             seen.add(url)
             out.append((url, title))
@@ -113,7 +138,9 @@ class CloudTLSCrawler(WPComHTMLTemplate):
     def _paged(self, first_url, extract, first_soup=None):
         if extract == self._chapter_links and first_url == self.novel_url:
             slug = first_url.rstrip("/").split("/")[-1]
-            cat = f"{self.home_url}category/{slug[:-2] if slug.endswith('-0') else slug}/"
+            cat = (
+                f"{self.home_url}category/{slug[:-2] if slug.endswith('-0') else slug}/"
+            )
             try:
                 soup = self.get_soup(cat)
             except Exception as e:
@@ -122,14 +149,18 @@ class CloudTLSCrawler(WPComHTMLTemplate):
                 soup = None
             if soup is not None and self._archive_links(soup, cat):
                 return super()._paged(cat, self._archive_links, first_soup=soup)
-            logger.info("No category archive for %s; using the series page list", first_url)
+            logger.info(
+                "No category archive for %s; using the series page list", first_url
+            )
         return super()._paged(first_url, extract, first_soup)
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
         page = self.get_soup(self.novel_url)
         body = page.select_one("div.entry-content") or page
-        lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
         fields = _fields(lines)
 
         syn = []
@@ -146,8 +177,16 @@ class CloudTLSCrawler(WPComHTMLTemplate):
                 nxt = lines[j]
                 f = _FIELD_RE.match(nxt)
                 # a bare label followed by its ': value' line starts a field, not the blurb
-                bare = _LABEL_ONLY_RE.match(nxt) and j + 1 < len(lines) and lines[j + 1].startswith(":")
-                if _STOP_RE.match(nxt) or bare or (f and f.group(1).strip().lower() in _KNOWN):
+                bare = (
+                    _LABEL_ONLY_RE.match(nxt)
+                    and j + 1 < len(lines)
+                    and lines[j + 1].startswith(":")
+                )
+                if (
+                    _STOP_RE.match(nxt)
+                    or bare
+                    or (f and f.group(1).strip().lower() in _KNOWN)
+                ):
                     break
                 syn.append(nxt)
             break
@@ -167,19 +206,29 @@ class CloudTLSCrawler(WPComHTMLTemplate):
         if translator:
             self.translators = [translator]
         if fields.get("original publisher"):
-            self.original_publisher = fields["original publisher"].split(" RAW")[0].strip()
+            self.original_publisher = (
+                fields["original publisher"].split(" RAW")[0].strip()
+            )
         alt = fields.get("title", "")
         if alt and alt != self.novel_title:
             self.alternative_titles = [alt]
         tm = _TAGS_RE.search("\n".join(lines))
         if tm:
-            self.novel_tags = [t.strip().rstrip(".") for t in tm.group(1).split(",") if t.strip()]
+            self.novel_tags = [
+                t.strip().rstrip(".") for t in tm.group(1).split(",") if t.strip()
+            ]
 
         # The status field wins over the chapter-count line.
         # A label whose value is not a status word ("Translation Status :" followed by a
         # posting schedule) is skipped, not taken as the status.
         status_text = ""
-        for k in ("translation status", "translator status", "tl status", "status", "chapters"):
+        for k in (
+            "translation status",
+            "translator status",
+            "tl status",
+            "status",
+            "chapters",
+        ):
             text = fields.get(k, "").lower()
             if re.search(r"complet|hold|ongoing|sporadic|update", text):
                 status_text = text
@@ -198,13 +247,17 @@ class CloudTLSCrawler(WPComHTMLTemplate):
         ordered = sorted(
             self.chapters,
             # titles without digits go last, in archive order (an empty key would sort first)
-            key=lambda c: tuple(int(x) for x in re.findall(r"\d+", c.title)) or (float("inf"),),
+            key=lambda c: (
+                tuple(int(x) for x in re.findall(r"\d+", c.title)) or (float("inf"),)
+            ),
         )
         self.chapters = [
             Chapter(
                 id=i,
                 url=c.url,
-                title=f"Chapter {c.title}" if re.fullmatch(r"\d+(\s*[-–]\s*\d+)?", c.title) else c.title,
+                title=f"Chapter {c.title}"
+                if re.fullmatch(r"\d+(\s*[-–]\s*\d+)?", c.title)
+                else c.title,
                 volume=1,
             )
             for i, c in enumerate(ordered, 1)

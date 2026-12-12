@@ -5,18 +5,37 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction
-from django.db.models import Case, Count, F, IntegerField, Max, OuterRef, Q, Subquery, When
+from django.db.models import (
+    Case,
+    Count,
+    F,
+    IntegerField,
+    Max,
+    OuterRef,
+    Q,
+    Subquery,
+    When,
+)
 
 import math
 import uuid
 
 from ..languages import parse_languages
-from ..models.users_models import LibraryFolder, NovelBookmark, ReaderSettingsSlot, ReadingHistory
+from ..models.users_models import (
+    LibraryFolder,
+    NovelBookmark,
+    ReaderSettingsSlot,
+    ReadingHistory,
+)
 from ..models.novels_models import Novel, NovelRating, NovelSimilarity
 from ..models.sources_models import NovelFromSource
 from ..serializers.novels_serializers import NovelSerializer
 from ..serializers.reading_history_serializers import ReadingHistorySerializer
-from ..serializers.users_serializers import ReaderSettingsWriteSerializer, UserSerializer, reader_settings_slot_data
+from ..serializers.users_serializers import (
+    ReaderSettingsWriteSerializer,
+    UserSerializer,
+    reader_settings_slot_data,
+)
 from ..services.reading_history import set_reading_position
 from ..utils import resolve_novel_slug
 from ..utils.crawler_path import ensure_crawler_on_path
@@ -54,6 +73,7 @@ def _delete_owned(model, removed_message, not_found_message, **lookup):
         return Response({"error": not_found_message}, status=status.HTTP_404_NOT_FOUND)
     return Response({"status": removed_message}, status=status.HTTP_204_NO_CONTENT)
 
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def add_novel_bookmark(request, novel_slug):
@@ -62,7 +82,9 @@ def add_novel_bookmark(request, novel_slug):
     """
     novel = resolve_novel_slug(novel_slug)
     try:
-        bookmark, created = NovelBookmark.objects.get_or_create(user=request.user, novel=novel)
+        bookmark, created = NovelBookmark.objects.get_or_create(
+            user=request.user, novel=novel
+        )
     except IntegrityError:
         bookmark = NovelBookmark.objects.get(user=request.user, novel=novel)
         created = False
@@ -71,13 +93,19 @@ def add_novel_bookmark(request, novel_slug):
         last_position = (
             NovelBookmark.objects.filter(user=request.user)
             .exclude(pk=bookmark.pk)
-            .aggregate(max_position=Max('position'))['max_position']
+            .aggregate(max_position=Max("position"))["max_position"]
         )
         bookmark.position = (last_position + 1) if last_position is not None else 0
-        bookmark.save(update_fields=['position'])
-        return Response({"status": "bookmarked", "bookmark_id": bookmark.id}, status=status.HTTP_201_CREATED)
+        bookmark.save(update_fields=["position"])
+        return Response(
+            {"status": "bookmarked", "bookmark_id": bookmark.id},
+            status=status.HTTP_201_CREATED,
+        )
     else:
-        return Response({"status": "already bookmarked", "bookmark_id": bookmark.id}, status=status.HTTP_200_OK)
+        return Response(
+            {"status": "already bookmarked", "bookmark_id": bookmark.id},
+            status=status.HTTP_200_OK,
+        )
 
 
 @api_view(["DELETE"])
@@ -88,7 +116,11 @@ def remove_novel_bookmark(request, novel_slug):
     """
     novel = resolve_novel_slug(novel_slug)
     return _delete_owned(
-        NovelBookmark, "bookmark removed", "Bookmark not found", user=request.user, novel=novel,
+        NovelBookmark,
+        "bookmark removed",
+        "Bookmark not found",
+        user=request.user,
+        novel=novel,
     )
 
 
@@ -100,8 +132,13 @@ def list_bookmarked_novels(request):
     order, notes and the user's own ratings.
     """
     return _library_response(
-        request.user, request.user, request,
-        show_notes=True, show_ratings=True, with_progress=True, include_recommendations=True,
+        request.user,
+        request.user,
+        request,
+        show_notes=True,
+        show_ratings=True,
+        with_progress=True,
+        include_recommendations=True,
     )
 
 
@@ -116,7 +153,9 @@ def _folder_data(folder):
 def _folder_name_error(user, name, exclude_pk=None):
     """The 400 response for a blank or already taken folder name, or None when usable."""
     if not name:
-        return Response({"error": "Folder name is required."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {"error": "Folder name is required."}, status=status.HTTP_400_BAD_REQUEST
+        )
     taken = LibraryFolder.objects.filter(user=user, name=name)
     if exclude_pk is not None:
         taken = taken.exclude(pk=exclude_pk)
@@ -128,7 +167,15 @@ def _folder_name_error(user, name, exclude_pk=None):
     return None
 
 
-def _library_response(owner, viewer, request, show_notes, show_ratings, with_progress, include_recommendations=False):
+def _library_response(
+    owner,
+    viewer,
+    request,
+    show_notes,
+    show_ratings,
+    with_progress,
+    include_recommendations=False,
+):
     """
     Build the shared library payload for both the owner's library and the
     public profile mirror. `owner` owns the bookmarks; `viewer` is who is
@@ -141,7 +188,7 @@ def _library_response(owner, viewer, request, show_notes, show_ratings, with_pro
     folder_param = request.GET.get("folder", "all")
     sort = request.GET.get("sort", "custom")
     bookmarks = NovelBookmark.objects.filter(user=owner)
-    bookmarks = exclude_adult(bookmarks, viewer, 'novel__')
+    bookmarks = exclude_adult(bookmarks, viewer, "novel__")
     allow_adult = adult_allowed(viewer)
 
     if folder_param == "unfiled":
@@ -149,7 +196,7 @@ def _library_response(owner, viewer, request, show_notes, show_ratings, with_pro
     elif folder_param and folder_param != "all":
         try:
             bookmarks = bookmarks.filter(folder_id=uuid.UUID(str(folder_param)))
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             bookmarks = bookmarks.none()
 
     if search:
@@ -159,7 +206,9 @@ def _library_response(owner, viewer, request, show_notes, show_ratings, with_pro
         ).distinct()
 
     owner_rating = Subquery(
-        NovelRating.objects.filter(novel=OuterRef("novel_id"), user=owner).values("rating")[:1],
+        NovelRating.objects.filter(novel=OuterRef("novel_id"), user=owner).values(
+            "rating"
+        )[:1],
         output_field=IntegerField(),
     )
     bookmarks = bookmarks.select_related("folder").annotate(owner_rating=owner_rating)
@@ -169,7 +218,9 @@ def _library_response(owner, viewer, request, show_notes, show_ratings, with_pro
     elif sort == "date_added":
         bookmarks = bookmarks.order_by("-created_at")
     elif sort == "rating" and show_ratings:
-        bookmarks = bookmarks.order_by(F("owner_rating").desc(nulls_last=True), "novel__slug")
+        bookmarks = bookmarks.order_by(
+            F("owner_rating").desc(nulls_last=True), "novel__slug"
+        )
     else:
         sort = "custom"
         bookmarks = bookmarks.order_by("position", "-created_at")
@@ -193,14 +244,18 @@ def _library_response(owner, viewer, request, show_notes, show_ratings, with_pro
     else:
         paginator, page_obj = paginate(request, bookmarks, 24, 100)
         page_items = list(page_obj)
-        count, total_pages, current_page = paginator.count, paginator.num_pages, page_obj.number
+        count, total_pages, current_page = (
+            paginator.count,
+            paginator.num_pages,
+            page_obj.number,
+        )
 
     novels_by_id = {
         novel.id: novel
         for novel in novel_queryset(
             Novel.objects.filter(id__in=[bookmark.novel_id for bookmark in page_items]),
             viewer if with_progress else None,
-            profile='library',
+            profile="library",
         )
     }
     novels = []
@@ -209,12 +264,20 @@ def _library_response(owner, viewer, request, show_notes, show_ratings, with_pro
         novel.library_bookmark = bookmark
         # The private list is the owner's own bookmarks, so each item is bookmarked; the public
         # mirror shows the viewer's bookmark state.
-        novel.user_bookmarks = [True] if with_progress or novel.id in viewer_bookmarked_ids else []
+        novel.user_bookmarks = (
+            [True] if with_progress or novel.id in viewer_bookmarked_ids else []
+        )
         novels.append(novel)
 
     serializer = NovelSerializer(
-        novels, many=True, profile='library',
-        context={"request": request, "show_notes": show_notes, "show_ratings": show_ratings},
+        novels,
+        many=True,
+        profile="library",
+        context={
+            "request": request,
+            "show_notes": show_notes,
+            "show_ratings": show_ratings,
+        },
     )
 
     payload = {
@@ -230,19 +293,27 @@ def _library_response(owner, viewer, request, show_notes, show_ratings, with_pro
         # bookmark). The full list is passed; get_novel_recommendations caps it.
         bookmark_seeds = (
             NovelBookmark.objects.filter(user=owner)
-            .annotate(read_at=Subquery(
-                ReadingHistory.objects.filter(user=owner, novel=OuterRef("novel"))
-                .values("last_read_at")[:1]
-            ))
+            .annotate(
+                read_at=Subquery(
+                    ReadingHistory.objects.filter(
+                        user=owner, novel=OuterRef("novel")
+                    ).values("last_read_at")[:1]
+                )
+            )
             .order_by(F("read_at").desc(nulls_last=True), "-created_at")
             .values_list("novel_id", flat=True)
         )
         languages = parse_languages(request.GET.getlist("languages"))
         recommendations = get_novel_recommendations(
-            owner, list(bookmark_seeds), viewer, languages=languages,
+            owner,
+            list(bookmark_seeds),
+            viewer,
+            languages=languages,
         )
         payload["recommendations"] = NovelSerializer(
-            recommendations, many=True, context={"request": request, "languages": languages}
+            recommendations,
+            many=True,
+            context={"request": request, "languages": languages},
         ).data
     return Response(payload)
 
@@ -281,9 +352,11 @@ def library_folder_detail(request, folder_id):
         return error
     folder.name = name
     folder.save(update_fields=["name"])
-    folder = LibraryFolder.objects.filter(pk=folder.pk).annotate(
-        count=_folder_count_annotation(adult_allowed(request.user))
-    ).get()
+    folder = (
+        LibraryFolder.objects.filter(pk=folder.pk)
+        .annotate(count=_folder_count_annotation(adult_allowed(request.user)))
+        .get()
+    )
     return Response(_folder_data(folder))
 
 
@@ -301,15 +374,19 @@ def update_library_item(request, bookmark_id):
         if folder_id in (None, "", "null"):
             bookmark.folder = None
         else:
-            bookmark.folder = get_object_or_404(LibraryFolder, id=folder_id, user=request.user)
+            bookmark.folder = get_object_or_404(
+                LibraryFolder, id=folder_id, user=request.user
+            )
     bookmark.save()
 
-    return Response({
-        "id": str(bookmark.id),
-        "note": bookmark.note,
-        "folder": str(bookmark.folder_id) if bookmark.folder_id else None,
-        "position": bookmark.position,
-    })
+    return Response(
+        {
+            "id": str(bookmark.id),
+            "note": bookmark.note,
+            "folder": str(bookmark.folder_id) if bookmark.folder_id else None,
+            "position": bookmark.position,
+        }
+    )
 
 
 @api_view(["POST"])
@@ -323,7 +400,10 @@ def reorder_library(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    by_id = {str(bookmark.id): bookmark for bookmark in NovelBookmark.objects.filter(user=request.user)}
+    by_id = {
+        str(bookmark.id): bookmark
+        for bookmark in NovelBookmark.objects.filter(user=request.user)
+    }
     updated = []
     for entry in items:
         bookmark = by_id.get(str(entry.get("id")))
@@ -331,7 +411,7 @@ def reorder_library(request):
             continue
         try:
             bookmark.position = max(0, int(entry.get("position", 0)))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         updated.append(bookmark)
 
@@ -339,13 +419,18 @@ def reorder_library(request):
         NovelBookmark.objects.bulk_update(updated, ["position"])
     return Response({"status": "reordered", "count": len(updated)})
 
+
 RECOMMENDATION_MAX_SEEDS = 30
 SEED_HALF_LIFE = 10
 
 
 def get_novel_recommendations(
-    user, seed_novel_ids, viewer=None, max_recommendations=12,
-    exclude_ids=None, languages=None,
+    user,
+    seed_novel_ids,
+    viewer=None,
+    max_recommendations=12,
+    exclude_ids=None,
+    languages=None,
 ):
     """
     Generate novel recommendations from a set of seed novels.
@@ -375,7 +460,9 @@ def get_novel_recommendations(
     language_filter = Q()
     if languages:
         language_filter = Q(
-            to_novel__in=NovelFromSource.objects.filter(language__in=languages).values("novel")
+            to_novel__in=NovelFromSource.objects.filter(language__in=languages).values(
+                "novel"
+            )
         )
 
     seed_weight = {
@@ -386,55 +473,67 @@ def get_novel_recommendations(
     # Score each candidate in Python as a weighted sum of similarities, so the
     # similarity magnitude counts and several seeds agreeing still add up.
     # The row count is at most 30 seeds x 12 neighbours, so this stays cheap.
-    similar_qs = (NovelSimilarity.objects
-        .filter(from_novel_id__in=list(seed_weight))
+    similar_qs = (
+        NovelSimilarity.objects.filter(from_novel_id__in=list(seed_weight))
         .exclude(to_novel_id__in=excluded)
         .filter(to_novel__is_dmca=False)
         .filter(similarity__gt=0)  # zero-padded rows linger until the next rebuild
         .filter(language_filter)
     )
-    similar_qs = exclude_adult(similar_qs, viewer, 'to_novel__')
+    similar_qs = exclude_adult(similar_qs, viewer, "to_novel__")
     score = {}
     best = {}
-    for from_id, to_id, similarity in similar_qs.values_list('from_novel_id', 'to_novel_id', 'similarity'):
+    for from_id, to_id, similarity in similar_qs.values_list(
+        "from_novel_id", "to_novel_id", "similarity"
+    ):
         score[to_id] = score.get(to_id, 0.0) + seed_weight[from_id] * similarity
         best[to_id] = max(best.get(to_id, similarity), similarity)
-    recommended_ids = sorted(score, key=lambda to_id: (-score[to_id], -best[to_id]))[:max_recommendations]
+    recommended_ids = sorted(score, key=lambda to_id: (-score[to_id], -best[to_id]))[
+        :max_recommendations
+    ]
 
     # If we need more recommendations, add popular novels
     if len(recommended_ids) < max_recommendations:
         needed = max_recommendations - len(recommended_ids)
         excluded_ids = list(excluded) + recommended_ids
-        
+
         # Popular novels in a single query, from the rank_total_views projection
         popular_novels = Novel.objects.all()
         if languages:
             popular_novels = popular_novels.filter(
-                id__in=NovelFromSource.objects.filter(language__in=languages).values("novel")
+                id__in=NovelFromSource.objects.filter(language__in=languages).values(
+                    "novel"
+                )
             )
-        recommended_ids.extend(most_viewed_novel_ids(
-            viewer, needed, exclude_ids=excluded_ids, novels=popular_novels,
-        ))
-    
+        recommended_ids.extend(
+            most_viewed_novel_ids(
+                viewer,
+                needed,
+                exclude_ids=excluded_ids,
+                novels=popular_novels,
+            )
+        )
+
     # Now fetch all novels in a single query, preserving order efficiently
     preserved_order = Case(
         *[When(pk=pk, then=pos) for pos, pk in enumerate(recommended_ids)],
-        output_field=IntegerField()
+        output_field=IntegerField(),
     )
-    
+
     recommendations = novel_queryset(
         Novel.objects.filter(pk__in=recommended_ids).order_by(preserved_order),
         viewer,
         languages=languages,
     )
-    
+
     return recommendations
+
 
 def _history_rows(user):
     """The viewer's reading entries, newest first."""
     return exclude_adult(
-        ReadingHistory.objects.filter(user=user), user, 'novel__'
-    ).order_by('-last_read_at', 'pk')
+        ReadingHistory.objects.filter(user=user), user, "novel__"
+    ).order_by("-last_read_at", "pk")
 
 
 def _history_items(request, rows):
@@ -451,10 +550,13 @@ def _history_items(request, rows):
     for row in rows:
         novel = novels.get(str(row.novel_id))
         if novel is not None:
-            items.append({
-                **NovelSerializer(novel, context={'request': request}).data,
-                'kind': 'read', 'at': row.last_read_at.isoformat(),
-            })
+            items.append(
+                {
+                    **NovelSerializer(novel, context={"request": request}).data,
+                    "kind": "read",
+                    "at": row.last_read_at.isoformat(),
+                }
+            )
     return items
 
 
@@ -466,12 +568,15 @@ def list_reading_history(request):
     An item is a novel card with ``kind`` and ``at`` (last read).
     """
     paginator, page = paginate(request, _history_rows(request.user), 20, 50)
-    return Response({
-        'count': paginator.count,
-        'total_pages': paginator.num_pages,
-        'current_page': page.number,
-        'results': _history_items(request, list(page.object_list)),
-    })
+    return Response(
+        {
+            "count": paginator.count,
+            "total_pages": paginator.num_pages,
+            "current_page": page.number,
+            "results": _history_items(request, list(page.object_list)),
+        }
+    )
+
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
@@ -480,9 +585,13 @@ def delete_reading_history(request, history_id):
     Delete a reading history entry for the authenticated user.
     """
     return _delete_owned(
-        ReadingHistory, "history entry removed", "Reading history entry not found",
-        id=history_id, user=request.user,
+        ReadingHistory,
+        "history entry removed",
+        "Reading history entry not found",
+        id=history_id,
+        user=request.user,
     )
+
 
 def _finite_number(value):
     """``value`` as a finite float, or None when it is not a number. Booleans are not numbers here."""
@@ -506,17 +615,26 @@ def save_reading_position(request, novel_slug, source_slug, chapter_number):
     data = request.data if isinstance(request.data, dict) else {}
     progress = _finite_number(data.get("progress"))
     if progress is None:
-        return Response({"error": "progress must be a number."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {"error": "progress must be a number."}, status=status.HTTP_400_BAD_REQUEST
+        )
     progress = min(max(progress, 0), 1)
 
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
     chapter = get_chapter_or_404(source, chapter_number)
     if not chapter.has_content:
-        return Response({"error": "This chapter has no content to read."}, status=status.HTTP_409_CONFLICT)
+        return Response(
+            {"error": "This chapter has no content to read."},
+            status=status.HTTP_409_CONFLICT,
+        )
 
-    reading_history = set_reading_position(request.user, novel, source, chapter, progress)
-    serializer = ReadingHistorySerializer(reading_history, profile='detail', context={'request': request})
+    reading_history = set_reading_position(
+        request.user, novel, source, chapter, progress
+    )
+    serializer = ReadingHistorySerializer(
+        reading_history, profile="detail", context={"request": request}
+    )
     return Response(serializer.data)
 
 
@@ -531,14 +649,15 @@ def search_users(request):
         return Response([])
 
     users = (
-        get_user_model().objects
-        .filter(username__icontains=query, discoverable=True)
+        get_user_model()
+        .objects.filter(username__icontains=query, discoverable=True)
         .exclude(id=request.user.id)
         .order_by("username")[:20]
     )
-    serializer = UserSerializer(users, many=True, context={"request": request}, profile='compact')
+    serializer = UserSerializer(
+        users, many=True, context={"request": request}, profile="compact"
+    )
     return Response(serializer.data)
-
 
 
 READER_SETTINGS_SLOTS = {choice for choice, _ in ReaderSettingsSlot.SLOT_CHOICES}
@@ -551,10 +670,16 @@ def list_reader_settings(request):
     The device types the user has saved reader settings for, without the settings themselves.
     """
     slots = ReaderSettingsSlot.objects.filter(user=request.user).order_by("slot")
-    return Response([
-        {"slot": slot.slot, "revision": slot.revision, "updated_at": slot.updated_at}
-        for slot in slots
-    ])
+    return Response(
+        [
+            {
+                "slot": slot.slot,
+                "revision": slot.revision,
+                "updated_at": slot.updated_at,
+            }
+            for slot in slots
+        ]
+    )
 
 
 @api_view(["GET", "PUT"])
@@ -567,7 +692,9 @@ def reader_settings_slot(request, slot):
     so a device can never overwrite settings it has not seen.
     """
     if slot not in READER_SETTINGS_SLOTS:
-        return Response({"detail": "Unknown device type."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {"detail": "Unknown device type."}, status=status.HTTP_404_NOT_FOUND
+        )
 
     if request.method == "GET":
         saved = get_object_or_404(ReaderSettingsSlot, user=request.user, slot=slot)
@@ -580,24 +707,37 @@ def reader_settings_slot(request, slot):
 
     try:
         with transaction.atomic():
-            saved = ReaderSettingsSlot.objects.select_for_update().filter(user=request.user, slot=slot).first()
+            saved = (
+                ReaderSettingsSlot.objects.select_for_update()
+                .filter(user=request.user, slot=slot)
+                .first()
+            )
             if saved is None:
                 if base_revision is not None:
                     return Response({"revision": None}, status=status.HTTP_409_CONFLICT)
                 saved = ReaderSettingsSlot.objects.create(
-                    user=request.user, slot=slot, data=payload["data"],
-                    schema_version=payload["schema_version"], revision=1,
+                    user=request.user,
+                    slot=slot,
+                    data=payload["data"],
+                    schema_version=payload["schema_version"],
+                    revision=1,
                 )
             elif base_revision != saved.revision:
-                return Response(reader_settings_slot_data(saved), status=status.HTTP_409_CONFLICT)
+                return Response(
+                    reader_settings_slot_data(saved), status=status.HTTP_409_CONFLICT
+                )
             else:
                 saved.data = payload["data"]
                 saved.schema_version = payload["schema_version"]
                 saved.revision += 1
-                saved.save(update_fields=["data", "schema_version", "revision", "updated_at"])
+                saved.save(
+                    update_fields=["data", "schema_version", "revision", "updated_at"]
+                )
     except IntegrityError:
         # Another first save for this device type landed at the same time
         current = ReaderSettingsSlot.objects.get(user=request.user, slot=slot)
-        return Response(reader_settings_slot_data(current), status=status.HTTP_409_CONFLICT)
+        return Response(
+            reader_settings_slot_data(current), status=status.HTTP_409_CONFLICT
+        )
 
     return Response(reader_settings_slot_data(saved))

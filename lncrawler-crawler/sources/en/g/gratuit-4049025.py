@@ -26,14 +26,35 @@ FUZZY_PREFIX = 0.8
 INDEXES = ("on-going-novels", "finished-novels")
 NOVEL_RE = re.compile(r"/(?:on-going-novels|finished-novels)/([a-z0-9-]+)")
 CHAPTER_RE = re.compile(r"^(?P<prefix>.+?)-chapter-(?P<num>\d+)")
-META_STOP = r"(?:Alternative|\d+\s+chapters|Original novel|Genre|Translation|Description)"
+META_STOP = (
+    r"(?:Alternative|\d+\s+chapters|Original novel|Genre|Translation|Description)"
+)
 # Site-wide notice printed under the chapter list of the novel page and in chapter bodies.
 BOILERPLATE_RE = re.compile(r"^Even chapters are available", re.I)
 # Genre words on the page run together with spaces, so they are matched from a known list (longest first).
 GENRES = (
-    "Shounen Ai", "Slice of Life", "Martial Arts", "Supernatural", "Psychological", "Shounen", "Xianxia",
-    "Yaoi", "Smut", "Adult", "Mature", "Romance", "Fantasy", "Action", "Comedy", "Drama", "Mystery",
-    "Horror", "Sci-fi", "Historical", "Wuxia", "Xuanhuan",
+    "Shounen Ai",
+    "Slice of Life",
+    "Martial Arts",
+    "Supernatural",
+    "Psychological",
+    "Shounen",
+    "Xianxia",
+    "Yaoi",
+    "Smut",
+    "Adult",
+    "Mature",
+    "Romance",
+    "Fantasy",
+    "Action",
+    "Comedy",
+    "Drama",
+    "Mystery",
+    "Horror",
+    "Sci-fi",
+    "Historical",
+    "Wuxia",
+    "Xuanhuan",
 )
 GENRE_RE = re.compile(r"\b(" + "|".join(re.escape(g) for g in GENRES) + r")\b", re.I)
 
@@ -69,8 +90,7 @@ class DarNanCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50):
         return [
-            SearchResult(title=title, url=url)
-            for _, title, url in self._novel_index()
+            SearchResult(title=title, url=url) for _, title, url in self._novel_index()
         ][offset : offset + limit]
 
     def read_novel_info(self) -> None:
@@ -86,13 +106,20 @@ class DarNanCrawler(Crawler):
         text = " ".join(main.get_text(" ", strip=True).split())
 
         self.status = (
-            NovelStatus.completed if "/finished-novels/" in self.novel_url else NovelStatus.ongoing
+            NovelStatus.completed
+            if "/finished-novels/" in self.novel_url
+            else NovelStatus.ongoing
         )
         m = re.search(rf"Author\s*:\s*(.+?)\s+{META_STOP}", text)
         self.novel_author = re.sub(r"\s*\(.*?\)", "", m.group(1)).strip() if m else ""
-        m = re.search(r"Alternative names?\s*:\s*(.+?)\s+(?:\d+\s+chapters|Original novel|Genre)", text)
+        m = re.search(
+            r"Alternative names?\s*:\s*(.+?)\s+(?:\d+\s+chapters|Original novel|Genre)",
+            text,
+        )
         if m:
-            self.alternative_titles = [t.strip() for t in m.group(1).split(",") if t.strip()]
+            self.alternative_titles = [
+                t.strip() for t in m.group(1).split(",") if t.strip()
+            ]
         self.translators = ["DarNan Translations"]
         m = re.search(rf"Genre\s*:\s*(.+?)\s+Description", text)
         genre = m.group(1).strip() if m else ""
@@ -107,7 +134,8 @@ class DarNanCrawler(Crawler):
         synopsis = m.group(1) if m else ""
         # Drop the chapter index and the translation-links block that follow the blurb.
         synopsis = re.split(
-            r"\s+Chapter 1\s+[-–]\s|\s+Translation into other languages|Even chapters are available", synopsis
+            r"\s+Chapter 1\s+[-–]\s|\s+Translation into other languages|Even chapters are available",
+            synopsis,
         )[0]
         self.novel_synopsis = synopsis.strip()
         img = main.select_one("img[src]")
@@ -136,7 +164,9 @@ class DarNanCrawler(Crawler):
         if stated and int(stated.group(1)) != len(self.chapters):
             logger.info(
                 "%s: page states %s chapters, sitemap lists %d (extras and unpublished chapters are not in the page count)",
-                self.novel_title, stated.group(1), len(self.chapters),
+                self.novel_title,
+                stated.group(1),
+                len(self.chapters),
             )
 
     def _sitemap_chapters(self, wanted) -> dict:
@@ -155,13 +185,18 @@ class DarNanCrawler(Crawler):
             prefix = m.group("prefix")
             if prefix in wanted:
                 kind = 0
-            elif any(difflib.SequenceMatcher(None, prefix, w).ratio() >= FUZZY_PREFIX for w in wanted):
+            elif any(
+                difflib.SequenceMatcher(None, prefix, w).ratio() >= FUZZY_PREFIX
+                for w in wanted
+            ):
                 kind = 1
                 logger.info("Typo'd chapter slug accepted: %s", loc)
             else:
                 continue
             parent = CHAPTER_RE.match(segs[-2]) if len(segs) > 1 else None
-            mislinked = len(segs) > 1 and not (parent and parent.group("prefix") in wanted)
+            mislinked = len(segs) > 1 and not (
+                parent and parent.group("prefix") in wanted
+            )
             cands[int(m.group("num"))].append(((kind, mislinked, order), loc))
         return {n: min(items)[1] for n, items in cands.items()}
 
@@ -171,8 +206,10 @@ class DarNanCrawler(Crawler):
         if main is None:
             raise LNException(f"No #main-content on chapter page: {chapter.url}")
         paras = [
-            p for p in main.find_all("p")
-            if p.get_text(strip=True) and not BOILERPLATE_RE.match(p.get_text(" ", strip=True))
+            p
+            for p in main.find_all("p")
+            if p.get_text(strip=True)
+            and not BOILERPLATE_RE.match(p.get_text(" ", strip=True))
         ]
         if paras and re.match(r"Translator\s*:", paras[-1].get_text(" ", strip=True)):
             paras = paras[:-1]  # translator credit line at the end

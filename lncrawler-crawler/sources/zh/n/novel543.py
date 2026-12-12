@@ -85,8 +85,12 @@ class Novel543Crawler(Crawler):
                     "id": m.group(1),
                     "url": f"{_BASE}/{m.group(1)}/",
                     "title": a.get_text(strip=True),
-                    "author": author.get_text(strip=True) if isinstance(author, Tag) else "",
-                    "synopsis": desc.get_text(strip=True) if isinstance(desc, Tag) else "",
+                    "author": author.get_text(strip=True)
+                    if isinstance(author, Tag)
+                    else "",
+                    "synopsis": desc.get_text(strip=True)
+                    if isinstance(desc, Tag)
+                    else "",
                     "cover": img.get("src", "") if isinstance(img, Tag) else "",
                 }
             )
@@ -134,7 +138,9 @@ class Novel543Crawler(Crawler):
                     c["status"] = status
                     entries[c["id"]] = c
         if len(entries) < 20:
-            raise LNException(f"Listings returned only {len(entries)} novels, catalog not built")
+            raise LNException(
+                f"Listings returned only {len(entries)} novels, catalog not built"
+            )
         return list(entries.values())
 
     # -- contract ------------------------------------------------------ #
@@ -250,7 +256,9 @@ class Novel543Crawler(Crawler):
         self.volumes = [Volume(id=1, title="正文")]
 
         dir_soup = self._page(f"{book_url}dir")
-        links = dir_soup.select("ul.all a[href]") or dir_soup.select(".chaplist a[href]")
+        links = dir_soup.select("ul.all a[href]") or dir_soup.select(
+            ".chaplist a[href]"
+        )
         seen = set()
         found = []
         for a in links:
@@ -279,7 +287,9 @@ class Novel543Crawler(Crawler):
 
         total = self._part_total(soup)
         if total > _MAX_PARTS:
-            raise LNException(f"Chapter has {total} parts, above the cap of {_MAX_PARTS}")
+            raise LNException(
+                f"Chapter has {total} parts, above the cap of {_MAX_PARTS}"
+            )
         for k in range(2, total + 1):
             part_url = re.sub(r"\.html$", f"_{k}.html", chapter.url)
             part_soup = self._page(part_url)
@@ -327,7 +337,11 @@ class Novel543Crawler(Crawler):
     def _migrate_v2(self, body, chapter):
         return re.sub(
             r"<p>(.*?)</p>",
-            lambda m: "" if _VIP_BANNER.search(m.group(1)) and len(m.group(1)) <= 300 else m.group(0),
+            lambda m: (
+                ""
+                if _VIP_BANNER.search(m.group(1)) and len(m.group(1)) <= 300
+                else m.group(0)
+            ),
             body,
             flags=re.S,
         )

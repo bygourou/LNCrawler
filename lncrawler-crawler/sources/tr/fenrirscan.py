@@ -25,7 +25,11 @@ def _promo_tail(paragraphs):
     The promo follows the last "*****" break: a short tail naming a platform.
     Matched on text, since stored bodies no longer keep link hrefs.
     """
-    breaks = [i for i, p in enumerate(paragraphs) if SEPARATOR_RE.match(p.get_text(strip=True))]
+    breaks = [
+        i
+        for i, p in enumerate(paragraphs)
+        if SEPARATOR_RE.match(p.get_text(strip=True))
+    ]
     if not breaks:
         return []
     tail = paragraphs[breaks[-1] :]

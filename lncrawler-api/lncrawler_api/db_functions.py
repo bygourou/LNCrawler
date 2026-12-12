@@ -4,6 +4,7 @@ from django.db.models.functions import Upper
 
 class ImmutableUnaccent(Func):
     """Postgres immutable_unaccent() (created in migration 0099), usable in indexes."""
+
     function = "immutable_unaccent"
     output_field = TextField()
 

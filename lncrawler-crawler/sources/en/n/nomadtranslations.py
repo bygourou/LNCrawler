@@ -11,6 +11,7 @@ links (under the novel's URL, or in a folder whose name differs from it; each
 chapter URL ends in "chapter-N"). Chapters are read in page order; each chapter
 page's body is the article content.
 """
+
 import re
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
@@ -24,7 +25,9 @@ _MAX_LIST_PAGES = 10
 _STATUS = re.compile(r"Nomad translation\s*[–-]\s*(\w+)", re.I)
 _NAV_TEXT = re.compile(r"^(next|prev(ious)?|next page.*|→|←)$", re.I)
 # Footer lines of a chapter page: 'Next: X →', 'X Contents Page', 'Leave a Reply'.
-_FOOTER = re.compile(r"^(←\s*)?(Previous|Prev|Next)\b.*|.*Contents Page$|^Leave a Reply", re.I)
+_FOOTER = re.compile(
+    r"^(←\s*)?(Previous|Prev|Next)\b.*|.*Contents Page$|^Leave a Reply", re.I
+)
 # The comment block under a chapter: 'One response to “…”', '2 responses to “…”'.
 _COMMENTS = re.compile(r"^(One|\d+) responses? to\b", re.I)
 _CHAPTER_URL = re.compile(r"chapter-\d", re.I)
@@ -61,18 +64,29 @@ class NomadTranslationsCrawler(Crawler):
         for page in range(1, _MAX_LIST_PAGES + 1):
             url = _LIST if page == 1 else f"{_LIST}?query-0-page={page}"
             soup = self.get_soup(url)
-            container = soup.select_one("div.entry-content") or soup.select_one("main") or soup
+            container = (
+                soup.select_one("div.entry-content") or soup.select_one("main") or soup
+            )
             before = len(out)
             for a in container.select("a[href]"):
                 p = urlparse(a["href"])
                 if p.netloc and p.netloc != host:
                     continue
                 segs = [s for s in p.path.split("/") if s]
-                if len(segs) != 1 or segs[0] in ("novel-list-2", "category", "tag", "page"):
+                if len(segs) != 1 or segs[0] in (
+                    "novel-list-2",
+                    "category",
+                    "tag",
+                    "page",
+                ):
                     continue
                 full = f"https://{host}/{segs[0]}/"
                 # The title is the link text of the heading; the image link above it has none.
-                title = " ".join(a.get_text(" ", strip=True).split()) if a.find_parent(["h2", "h3"]) else ""
+                title = (
+                    " ".join(a.get_text(" ", strip=True).split())
+                    if a.find_parent(["h2", "h3"])
+                    else ""
+                )
                 if full not in out or (title and not out[full]):
                     out[full] = title
             if len(out) == before:
@@ -87,7 +101,9 @@ class NomadTranslationsCrawler(Crawler):
 
     def search_novel(self, query: str) -> List[SearchResult]:
         terms = [t for t in query.lower().split() if t]
-        return [r for r in self._novels() if all(t in r.title.lower() for t in terms)][:50]
+        return [r for r in self._novels() if all(t in r.title.lower() for t in terms)][
+            :50
+        ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> List[SearchResult]:
         return self._novels()[offset : offset + limit]
@@ -170,7 +186,9 @@ class NomadTranslationsCrawler(Crawler):
         for url, label in titles.items():
             if not label or _NAV_TEXT.match(label):
                 label = url.rstrip("/").split("/")[-1].replace("-", " ").title()
-            self.chapters.append(Chapter(id=len(self.chapters) + 1, url=url, title=label, volume=1))
+            self.chapters.append(
+                Chapter(id=len(self.chapters) + 1, url=url, title=label, volume=1)
+            )
         self.volumes = [Volume(id=1)]
 
     def download_chapter_body(self, chapter: Chapter) -> str:

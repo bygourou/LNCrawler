@@ -73,7 +73,9 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         return super().novel_page_slug(label, entries)
 
     def list_labels(self) -> List[str]:
-        return [label for label in super().list_labels() if self._has_onsite_story(label)]
+        return [
+            label for label in super().list_labels() if self._has_onsite_story(label)
+        ]
 
     def _has_onsite_story(self, label: str) -> bool:
         for entry in self.label_posts(label):
@@ -88,18 +90,26 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         for a in node.find_all("a"):
             href = a.get("href") or ""
             if href.startswith(prefix) or href.startswith("/p/"):
-                return href if href.startswith("http") else self.home_url.rstrip("/") + href
+                return (
+                    href
+                    if href.startswith("http")
+                    else self.home_url.rstrip("/") + href
+                )
         return None
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
         for chapter in self.chapters:
-            chapter.title = _RELEASE_PREFIX_RE.sub("", chapter.title).strip() or chapter.title
+            chapter.title = (
+                _RELEASE_PREFIX_RE.sub("", chapter.title).strip() or chapter.title
+            )
         # Posts can go up out of order (chapter 5 before 4). When every title
         # carries a chapter number, the number is the reading order.
         nums = [_CHAPTER_NUM_RE.search(c.title) for c in self.chapters]
         if self.chapters and all(nums):
-            order = sorted(range(len(self.chapters)), key=lambda i: float(nums[i].group(1)))
+            order = sorted(
+                range(len(self.chapters)), key=lambda i: float(nums[i].group(1))
+            )
             self.chapters = [self.chapters[i] for i in order]
             for n, chapter in enumerate(self.chapters, 1):
                 chapter.id = n
@@ -117,7 +127,7 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         for i, line in enumerate(lines):
             if _SYNOPSIS_HEAD_RE.match(line):
                 out = []
-                for nxt in lines[i + 1:]:
+                for nxt in lines[i + 1 :]:
                     if not nxt or _SYNOPSIS_STOP_RE.match(nxt):
                         break
                     out.append(nxt)

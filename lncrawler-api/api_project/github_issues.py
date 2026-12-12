@@ -70,9 +70,7 @@ def _write_report(title, body, fp):
         with open(path, "x", encoding="utf-8") as fh:
             fh.write(f"# {title}\n\n{body}\n")
     except FileExistsError:
-        logger.info(
-            "Error report flagged as duplicate of %s; not rewritten", path
-        )
+        logger.info("Error report flagged as duplicate of %s; not rewritten", path)
 
 
 def _headers():

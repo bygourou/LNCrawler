@@ -75,7 +75,7 @@ class NovelhaCrawler(Crawler):
         for script in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(script.string or "")
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
             if isinstance(data, dict) and data.get("@type") == "Book":
                 return data
@@ -91,7 +91,9 @@ class NovelhaCrawler(Crawler):
         query = (query or "").strip()
         if not query:
             return []
-        data = self.get_json(f"{self.home_url}api/search?{urlencode({'q': query})}") or {}
+        data = (
+            self.get_json(f"{self.home_url}api/search?{urlencode({'q': query})}") or {}
+        )
         items = data.get("data") if isinstance(data, dict) else []
         return [self._search_result(x) for x in (items or [])][:10]
 
@@ -99,9 +101,10 @@ class NovelhaCrawler(Crawler):
         results: List[SearchResult] = []
         start = offset
         while len(results) < offset + limit:
-            data = self.get_json(
-                f"{self.home_url}api/novels?limit={limit}&offset={start}"
-            ) or {}
+            data = (
+                self.get_json(f"{self.home_url}api/novels?limit={limit}&offset={start}")
+                or {}
+            )
             items = data.get("data") if isinstance(data, dict) else []
             if not items:
                 break
@@ -169,19 +172,25 @@ class NovelhaCrawler(Crawler):
         self.progress_unit = "chapters"
         self.progress = 0
 
-        first = self.get_json(
-            f"{self.home_url}api/novels/{quote(slug)}/chapters"
-            "?page=1&sort=newest&range=&q="
-        ) or {}
+        first = (
+            self.get_json(
+                f"{self.home_url}api/novels/{quote(slug)}/chapters"
+                "?page=1&sort=newest&range=&q="
+            )
+            or {}
+        )
         items = list(first.get("items") or [])
         page_count = int(first.get("pageCount") or 1)
         self.progress_total = int(first.get("total") or len(items))
 
         for page in range(2, page_count + 1):
-            data = self.get_json(
-                f"{self.home_url}api/novels/{quote(slug)}/chapters"
-                f"?page={page}&sort=newest&range=&q="
-            ) or {}
+            data = (
+                self.get_json(
+                    f"{self.home_url}api/novels/{quote(slug)}/chapters"
+                    f"?page={page}&sort=newest&range=&q="
+                )
+                or {}
+            )
             items.extend(data.get("items") or [])
             self.progress = len(items)
 

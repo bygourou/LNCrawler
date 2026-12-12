@@ -24,9 +24,9 @@ class LnoriCrawler(Crawler):
 
     @staticmethod
     def _ld_json(soup):
-        tag = soup.select_one('script#app-data[type="application/ld+json"]') or soup.select_one(
-            'script[type="application/ld+json"]'
-        )
+        tag = soup.select_one(
+            'script#app-data[type="application/ld+json"]'
+        ) or soup.select_one('script[type="application/ld+json"]')
         if not tag or not tag.string:
             return {}
         try:
@@ -40,7 +40,9 @@ class LnoriCrawler(Crawler):
             return (author.get("name") or "").strip()
         if isinstance(author, list):
             return ", ".join(
-                a.get("name", "").strip() for a in author if isinstance(a, dict) and a.get("name")
+                a.get("name", "").strip()
+                for a in author
+                if isinstance(a, dict) and a.get("name")
             )
         return str(author or "").strip()
 
@@ -52,11 +54,13 @@ class LnoriCrawler(Crawler):
             title = (a.get("aria-label") or a.get_text(strip=True) or "").strip()
             if not title or query not in title.lower():
                 continue
-            results.append({
-                "title": title,
-                "url": self.absolute_url(a["href"]),
-                "cover": self.image_url(a.find_parent("article").select_one("img")),
-            })
+            results.append(
+                {
+                    "title": title,
+                    "url": self.absolute_url(a["href"]),
+                    "cover": self.image_url(a.find_parent("article").select_one("img")),
+                }
+            )
         return results[:20]
 
     def browse_novels(self, offset=0, limit=50):
@@ -101,9 +105,7 @@ class LnoriCrawler(Crawler):
 
         genres = data.get("genre")
         if genres:
-            self.novel_tags = [
-                tag.strip() for tag in genres.split(",") if tag.strip()
-            ]
+            self.novel_tags = [tag.strip() for tag in genres.split(",") if tag.strip()]
             logger.info("Novel tags: %s", self.novel_tags)
 
         parts = data.get("hasPart") or []
@@ -113,7 +115,9 @@ class LnoriCrawler(Crawler):
                 book_soup = self.get_soup(book_url)
                 self._book_cache[book_url] = book_soup
                 before = len(self.chapters)
-                self._add_chapters(book_url, self._ld_json(book_soup), book_soup, volume=i)
+                self._add_chapters(
+                    book_url, self._ld_json(book_soup), book_soup, volume=i
+                )
                 if len(self.chapters) > before:
                     self.volumes.append(
                         Volume(
@@ -132,7 +136,9 @@ class LnoriCrawler(Crawler):
         if soup is None:
             soup = self.get_soup(base)
             self._book_cache[base] = soup
-        section = soup.select_one('section.chapter[id="%s"]' % fragment) if fragment else None
+        section = (
+            soup.select_one('section.chapter[id="%s"]' % fragment) if fragment else None
+        )
         if section is None:
             section = soup.select_one("section.body-rw")
         return self.cleaner.extract_contents(section)

@@ -100,8 +100,14 @@ class RanobeMeCrawler(Crawler):
         run = [node for node in children[start:] if isinstance(node, Tag)]
         names = []
         for node in run:
-            links = [node] if cls._is_tag_link(node) else node.select("a[href^='/catalog/tag/']")
-            names += [a.get_text(" ", strip=True) for a in links if a.get_text(strip=True)]
+            links = (
+                [node]
+                if cls._is_tag_link(node)
+                else node.select("a[href^='/catalog/tag/']")
+            )
+            names += [
+                a.get_text(" ", strip=True) for a in links if a.get_text(strip=True)
+            ]
         if not names:
             return []
         for node in children[start:]:

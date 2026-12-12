@@ -25,29 +25,40 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 RECORD_VERSION = 3
 
 # The values of NovelFromSource.STATUS_CHOICES (lncrawler_api/models/sources_models.py).
 # The crawler's own Hiatus maps to 'On Hiatus' in the adapter.
-STATUSES = ('Ongoing', 'Completed', 'Unknown', 'On Hiatus', 'Cancelled')
+STATUSES = ("Ongoing", "Completed", "Unknown", "On Hiatus", "Cancelled")
 
 
 class RecordModel(BaseModel):
     """Base: unknown keys are refused, so a misspelt field is an error, not a silent drop."""
 
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra="forbid")
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def _drop_retired_keys(cls, data):
         """Drop the retired `illustrators`/`extra` keys older v3 records may carry.
 
         Unknown-key refusal stays active for everything else.
         """
-        if isinstance(data, dict) and ('illustrators' in data or 'extra' in data):
-            return {key: value for key, value in data.items() if key not in ('illustrators', 'extra')}
+        if isinstance(data, dict) and ("illustrators" in data or "extra" in data):
+            return {
+                key: value
+                for key, value in data.items()
+                if key not in ("illustrators", "extra")
+            }
         return data
 
 
@@ -56,7 +67,7 @@ class VolumeRecord(RecordModel):
     # Both are None when the source has no volume model.
     id: int | None = None
     number: Decimal | None = None
-    title: str = ''
+    title: str = ""
     cover_url: str | None = None
     synopsis: str | None = None
     release_date: date | None = None
@@ -70,8 +81,10 @@ class ChapterRecord(RecordModel):
     url: str
     title: str
     number: Decimal | None = None
-    number_source: Literal['none', 'parsed', 'site'] = 'none'
-    kind: Literal['main', 'side', 'prologue', 'epilogue', 'illustration', 'notice'] = 'main'
+    number_source: Literal["none", "parsed", "site"] = "none"
+    kind: Literal["main", "side", "prologue", "epilogue", "illustration", "notice"] = (
+        "main"
+    )
     # The volume's id inside the source, as today's `chapter.volume` column holds it.
     volume: int | None = None
     number_in_volume: Decimal | None = None
@@ -84,13 +97,13 @@ class ChapterRecord(RecordModel):
     fingerprint: int | None = Field(default=None, ge=0, lt=2**64)
     norm_length: int | None = Field(default=None, ge=0)
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def _pairs(self):
         """The two halves read as one: a number with its source, a hash with its length."""
-        if (self.number is None) != (self.number_source == 'none'):
-            raise ValueError('number and number_source must be set together')
+        if (self.number is None) != (self.number_source == "none"):
+            raise ValueError("number and number_source must be set together")
         if (self.fingerprint is None) != (self.norm_length is None):
-            raise ValueError('fingerprint and norm_length must be set together')
+            raise ValueError("fingerprint and norm_length must be set together")
         return self
 
 
@@ -110,8 +123,12 @@ class NovelRecord(RecordModel):
     # genre box; both are open tag-name lists (the importer unions them into tags).
     genres: list[str] = []
     tags: list[str] = []
-    work_type: Literal['web_novel', 'light_novel', 'published_novel', 'fanfic', 'unknown'] = 'unknown'
-    translation_type: Literal['original', 'fan_tl', 'official_tl', 'mtl', 'unknown'] = 'unknown'
+    work_type: Literal[
+        "web_novel", "light_novel", "published_novel", "fanfic", "unknown"
+    ] = "unknown"
+    translation_type: Literal["original", "fan_tl", "official_tl", "mtl", "unknown"] = (
+        "unknown"
+    )
     original_language: str | None = None
     original_status: str | None = None
     translation_status: str | None = None
@@ -122,21 +139,21 @@ class NovelRecord(RecordModel):
     year: int | None = None
     source_rating: Decimal | None = None
     source_views: int | None = None
-    age_rating: Literal['all', 'r15', 'r18'] | None = None
+    age_rating: Literal["all", "r15", "r18"] | None = None
     novelupdates_url: str | None = None
     original_publisher: str | None = None
     english_publisher: str | None = None
     # What the source calls this release: "Light Novel", "Web Novel". Empty when it
     # says nothing — unlike `work_type`, which is a classification of the work itself.
-    edition: str = ''
+    edition: str = ""
     # The DB's `NovelFromSource.source_version` (a bumped version rebuilds the TOC).
     source_version: int = 1
 
-    @field_validator('original_status', 'translation_status')
+    @field_validator("original_status", "translation_status")
     @classmethod
     def _known_status(cls, value):
         if value is not None and value not in STATUSES:
-            raise ValueError(f'unknown status {value!r}; expected one of {STATUSES}')
+            raise ValueError(f"unknown status {value!r}; expected one of {STATUSES}")
         return value
 
 

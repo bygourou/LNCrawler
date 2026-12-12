@@ -4,6 +4,7 @@ Blocking is a soft delete. The author is unlinked from its sources (the sources
 stay), its open merge candidates are rejected, and ``Author.resolve`` refuses its
 name, so a re-import leaves it out.
 """
+
 import logging
 
 from django.db import transaction
@@ -51,4 +52,6 @@ def unblock_authors(pks):
 
     Source links are not restored: they come back when a source is re-imported.
     """
-    return Author.all_objects.filter(pk__in=pks, is_blocked=True).update(is_blocked=False)
+    return Author.all_objects.filter(pk__in=pks, is_blocked=True).update(
+        is_blocked=False
+    )

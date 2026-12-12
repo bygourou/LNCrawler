@@ -82,7 +82,12 @@ class PenguinSquadCrawler(Crawler):
             href = (link.get("href") or "").split("?")[0]
             slug = href[len("/novels/") :]
             title_tag = link.select_one("h3")
-            if not slug or "/" in slug or slug in seen or not isinstance(title_tag, Tag):
+            if (
+                not slug
+                or "/" in slug
+                or slug in seen
+                or not isinstance(title_tag, Tag)
+            ):
                 continue
             seen.add(slug)
             genre = link.select_one("p")
@@ -91,7 +96,9 @@ class PenguinSquadCrawler(Crawler):
                 SearchResult(
                     title=title_tag.get_text(" ", strip=True),
                     url=f"{self.home_url}novels/{quote(slug)}",
-                    info=genre.get_text(" ", strip=True) if isinstance(genre, Tag) else None,
+                    info=genre.get_text(" ", strip=True)
+                    if isinstance(genre, Tag)
+                    else None,
                     cover=self.image_url(image) if isinstance(image, Tag) else None,
                 )
             )
@@ -142,7 +149,9 @@ class PenguinSquadCrawler(Crawler):
         title = book.get("name") if isinstance(book.get("name"), str) else ""
         if not title:
             heading = soup.select_one("h1")
-            title = heading.get_text(" ", strip=True) if isinstance(heading, Tag) else ""
+            title = (
+                heading.get_text(" ", strip=True) if isinstance(heading, Tag) else ""
+            )
         self.novel_title = title.strip()
         self.novel_author = ", ".join(_names(book.get("author")))
         self.translators = _names(book.get("translator"))
@@ -159,7 +168,9 @@ class PenguinSquadCrawler(Crawler):
         self.novel_cover = self.absolute_url(image) if image else None
 
         meta = soup.select_one('meta[name="description"]')
-        self.novel_synopsis = (meta.get("content") or "").strip() if isinstance(meta, Tag) else ""
+        self.novel_synopsis = (
+            (meta.get("content") or "").strip() if isinstance(meta, Tag) else ""
+        )
 
         self.status = NovelStatus.unknown
         for node in soup.select("span"):
@@ -169,8 +180,13 @@ class PenguinSquadCrawler(Crawler):
                 self.status = parsed
                 break
 
-        self.genres = _unique(a.get_text(" ", strip=True) for a in soup.select('a[href^="/novels?genre="]'))
-        self.tags = _unique(a.get_text(" ", strip=True) for a in soup.select('a[href^="/novels?tag="]'))
+        self.genres = _unique(
+            a.get_text(" ", strip=True)
+            for a in soup.select('a[href^="/novels?genre="]')
+        )
+        self.tags = _unique(
+            a.get_text(" ", strip=True) for a in soup.select('a[href^="/novels?tag="]')
+        )
         self.novel_tags = self.genres + self.tags
 
         rows: dict = {}

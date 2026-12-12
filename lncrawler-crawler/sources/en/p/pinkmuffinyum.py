@@ -7,6 +7,7 @@ take the novel whose title their post title names (unmatched ones are ignored).
 Image-only chapters are kept. The repost reminder, the Ko-fi shop note, the
 "pls read only" watermark, the swipe marker and the nav line are cut.
 """
+
 import re
 from typing import Optional
 from urllib.parse import quote, unquote, urlparse
@@ -28,7 +29,10 @@ _DROP = re.compile(
 )
 # Title of a post filed under "All" only: "<novel title> Chapter N" (or "Episode N").
 _LABEL = re.compile(r"^(.*?)\s+(?:chapter|episode|ch\.?)\s*\d+.*$", re.I)
-_BODY_END = re.compile(r"reminder:\s*pls do not repost|kofi shop|\bLast\s*\|\s*TOC\s*\|\s*Next\b|\bCreds?:", re.I)
+_BODY_END = re.compile(
+    r"reminder:\s*pls do not repost|kofi shop|\bLast\s*\|\s*TOC\s*\|\s*Next\b|\bCreds?:",
+    re.I,
+)
 
 
 def _cut(html: str) -> str:
@@ -104,7 +108,11 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
 
     def _url_slug(self) -> Optional[str]:
         """Category slug of the novel URL (category/<slug>/), decoded; None for other URLs."""
-        segs = [s for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/") if s]
+        segs = [
+            s
+            for s in urlparse(getattr(self, "novel_url", "") or "").path.split("/")
+            if s
+        ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
     def novel_key(self, post):
@@ -122,7 +130,10 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
 
     @staticmethod
     def _only_all(post) -> bool:
-        names = {(c.get("name") or "").strip().lower() for c in (post.get("categories") or {}).values()}
+        names = {
+            (c.get("name") or "").strip().lower()
+            for c in (post.get("categories") or {}).values()
+        }
         return names == {"all"}
 
     def _novels(self) -> list:
@@ -139,7 +150,9 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
         m = _LABEL.match((post.get("title") or "").strip())
         if not m:
             return None
-        hits = [slug for slug, title in self._novels() if _label_in_title(m.group(1), title)]
+        hits = [
+            slug for slug, title in self._novels() if _label_in_title(m.group(1), title)
+        ]
         return hits[0] if len(hits) == 1 else None
 
     def download_chapter_body(self, chapter):
@@ -155,11 +168,14 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
 
     def browse_novels(self, offset=0, limit=50):
         rows = [
-            c for c in self._categories()
+            c
+            for c in self._categories()
             if self._is_novel(c) and (c.get("post_count") or 0) > 0
         ]
         return [
-            SearchResult(title=c["name"].strip(), url=f"{self.home_url}category/{c['slug']}/")
+            SearchResult(
+                title=c["name"].strip(), url=f"{self.home_url}category/{c['slug']}/"
+            )
             for c in rows[offset : offset + limit]
         ]
 
@@ -170,5 +186,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
             if want and unquote(c["slug"]) == want:
                 self.novel_title = c["name"].strip()
                 if c.get("description"):
-                    self.novel_synopsis = self.make_soup(c["description"]).get_text(" ", strip=True)
+                    self.novel_synopsis = self.make_soup(c["description"]).get_text(
+                        " ", strip=True
+                    )
                 break

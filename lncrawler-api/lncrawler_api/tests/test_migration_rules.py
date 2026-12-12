@@ -30,12 +30,24 @@ ALLOWED = {
     # per group instead of ~49 files. The statement-level rules above still check every
     # statement; only the count-per-file rule is waived, and the Chapter swap (0137) is
     # kept apart as the one risky window step.
-    ("0136_v3_window_fields", "one DDL per migration"): "squashed 0136-0171 before first prod apply",
-    ("0137_v3_window_chapter_pos_swap", "one DDL per migration"): "squashed 0172-0173 (constraint attach + old index drop)",
-    ("0138_v3_window_removals_genres", "one DDL per migration"): "squashed 0174-0184 before first prod apply",
+    (
+        "0136_v3_window_fields",
+        "one DDL per migration",
+    ): "squashed 0136-0171 before first prod apply",
+    (
+        "0137_v3_window_chapter_pos_swap",
+        "one DDL per migration",
+    ): "squashed 0172-0173 (constraint attach + old index drop)",
+    (
+        "0138_v3_window_removals_genres",
+        "one DDL per migration",
+    ): "squashed 0174-0184 before first prod apply",
     # Feature removal: the six audiobook tables are dropped together in 0140,
     # after the risky concurrent job-constraint rebuild in 0139.
-    ("0140_remove_audiobooks", "one DDL per migration"): "feature removal: six table drops, all metadata-fast",
+    (
+        "0140_remove_audiobooks",
+        "one DDL per migration",
+    ): "feature removal: six table drops, all metadata-fast",
 }
 
 # A constant default is a number, a quoted string, or a boolean/NULL literal. Django emits
@@ -48,11 +60,13 @@ _CONSTANT_DEFAULT = re.compile(
     )$""",
     re.VERBOSE | re.IGNORECASE,
 )
-_TABLE = re.compile(r'\b(?:TABLE|ON|FROM|UPDATE|INTO)\s+"?([a-zA-Z_][\w]*)"?', re.IGNORECASE)
+_TABLE = re.compile(
+    r'\b(?:TABLE|ON|FROM|UPDATE|INTO)\s+"?([a-zA-Z_][\w]*)"?', re.IGNORECASE
+)
 # The default's own expression only: it stops at the next column keyword (`DEFAULT 0 CHECK ...`).
 _ADD_COLUMN_DEFAULT = re.compile(
     r'ADD COLUMN\s+"?\w+"?\s+[^;]*?\bDEFAULT\s+(.*?)'
-    r'(?=\s+(?:NOT\s+NULL|NULL|CHECK|REFERENCES|UNIQUE|PRIMARY|CONSTRAINT)\b|$)',
+    r"(?=\s+(?:NOT\s+NULL|NULL|CHECK|REFERENCES|UNIQUE|PRIMARY|CONSTRAINT)\b|$)",
     re.IGNORECASE | re.DOTALL,
 )
 _RUN_PYTHON = "-- Raw Python operation"
@@ -111,7 +125,9 @@ def _not_null_check(statements, table, column):
         added = _ADD_CHECK.search(statement)
         if not added:
             continue
-        added_table, constraint, added_column = (part.lower() for part in added.groups())
+        added_table, constraint, added_column = (
+            part.lower() for part in added.groups()
+        )
         if (added_table, added_column) != (table.lower(), column.lower()):
             continue
         validated = any(
@@ -139,7 +155,10 @@ class MigrationRulesTests(SimpleTestCase):
             problems.append(f"{name}: {rule}: {detail}")
 
         if _RUN_PYTHON in sql:
-            flag("RunPython", "data changes belong in a management command, not a migration")
+            flag(
+                "RunPython",
+                "data changes belong in a management command, not a migration",
+            )
 
         created_tables = {
             match.group(1)
@@ -190,7 +209,8 @@ class MigrationRulesTests(SimpleTestCase):
                 return added.group(2).lower()
             validate = _VALIDATE_CHECK.search(statement)
             if validate and any(
-                added and added.group(1).lower() == validate.group(1).lower()
+                added
+                and added.group(1).lower() == validate.group(1).lower()
                 and added.group(2).lower() == validate.group(2).lower()
                 for added in (_ADD_CHECK.search(other) for other in statements)
             ):
@@ -228,11 +248,18 @@ class MigrationRulesTests(SimpleTestCase):
 
         for label, statement, index in ddl:
             if label in ("UPDATE", "DELETE"):
-                flag(label, f"{label} on a table that exists before the window: {statement}")
+                flag(
+                    label,
+                    f"{label} on a table that exists before the window: {statement}",
+                )
             if label == "ALTER TABLE":
-                if re.search(r"ALTER COLUMN\s+\S+\s+(?:SET DATA )?TYPE", statement, re.IGNORECASE):
+                if re.search(
+                    r"ALTER COLUMN\s+\S+\s+(?:SET DATA )?TYPE", statement, re.IGNORECASE
+                ):
                     flag("ALTER COLUMN TYPE", statement)
-                if re.search(r"ALTER COLUMN\s+\S+\s+SET NOT NULL", statement, re.IGNORECASE):
+                if re.search(
+                    r"ALTER COLUMN\s+\S+\s+SET NOT NULL", statement, re.IGNORECASE
+                ):
                     # Allowed only after this migration added a NOT VALID check on that very
                     # column of that very table and validated it.
                     if not not_null_shape(statement):
@@ -244,18 +271,23 @@ class MigrationRulesTests(SimpleTestCase):
                 # validates the existing rows) and only `ADD CONSTRAINT ... NOT VALID` when
                 # the migration is hand-written through SeparateDatabaseAndState.
                 if re.search(r"ADD COLUMN.*REFERENCES", statement, re.IGNORECASE):
-                    flag("FOREIGN KEY", f"adding a foreign key column validates the table: {statement}")
-                if re.search(r"ADD CONSTRAINT.*REFERENCES", statement, re.IGNORECASE) and not re.search(
-                    r"NOT VALID", statement, re.IGNORECASE
-                ):
+                    flag(
+                        "FOREIGN KEY",
+                        f"adding a foreign key column validates the table: {statement}",
+                    )
+                if re.search(
+                    r"ADD CONSTRAINT.*REFERENCES", statement, re.IGNORECASE
+                ) and not re.search(r"NOT VALID", statement, re.IGNORECASE):
                     flag("FOREIGN KEY", f"foreign key validated in one go: {statement}")
             if label == "CREATE INDEX" and "CONCURRENTLY" not in statement.upper():
                 flag("CREATE INDEX", f"index built in the foreground: {statement}")
 
         shapes = {
-            ("not null", not_null_shape(statement)) if not_null_shape(statement) else
-            ("add column", add_column_shape(statement)) if add_column_shape(statement) else
-            ("ddl", index)
+            ("not null", not_null_shape(statement))
+            if not_null_shape(statement)
+            else ("add column", add_column_shape(statement))
+            if add_column_shape(statement)
+            else ("ddl", index)
             for _label, statement, index in ddl
         }
         if len(shapes) > 1:
@@ -264,7 +296,9 @@ class MigrationRulesTests(SimpleTestCase):
                 "; ".join(statement for _label, statement, _index in ddl),
             )
         if ddl and "SET lock_timeout = '5s'" not in sql:
-            flag("lock_timeout", "a migration that alters an existing table must set it")
+            flag(
+                "lock_timeout", "a migration that alters an existing table must set it"
+            )
         for problem in problems:
             self.fail(problem)
 
@@ -286,31 +320,45 @@ class MigrationRulesTests(SimpleTestCase):
         return ""
 
     def test_a_constant_default_passes_and_a_function_one_does_not(self):
-        self.assertEqual(self._problems(
-            'ALTER TABLE "t" ADD COLUMN "a" integer DEFAULT 0 NOT NULL;'
-        ), "")
-        self.assertEqual(self._problems(
-            'ALTER TABLE "t" ADD COLUMN "b" boolean DEFAULT false NOT NULL;'
-        ), "")
-        self.assertIn("ADD COLUMN default", self._problems(
-            'ALTER TABLE "t" ADD COLUMN "c" timestamp DEFAULT now() NULL;'
-        ))
+        self.assertEqual(
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "a" integer DEFAULT 0 NOT NULL;'
+            ),
+            "",
+        )
+        self.assertEqual(
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "b" boolean DEFAULT false NOT NULL;'
+            ),
+            "",
+        )
+        self.assertIn(
+            "ADD COLUMN default",
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "c" timestamp DEFAULT now() NULL;'
+            ),
+        )
 
     def test_a_column_type_change_is_refused(self):
-        self.assertIn("ALTER COLUMN TYPE", self._problems(
-            'ALTER TABLE "t" ALTER COLUMN "c" TYPE bigint;'
-        ))
+        self.assertIn(
+            "ALTER COLUMN TYPE",
+            self._problems('ALTER TABLE "t" ALTER COLUMN "c" TYPE bigint;'),
+        )
 
     def test_a_not_null_flip_is_refused_without_its_not_valid_check(self):
-        self.assertIn("SET NOT NULL", self._problems(
-            'ALTER TABLE "t" ALTER COLUMN "c" SET NOT NULL;'
-        ))
+        self.assertIn(
+            "SET NOT NULL",
+            self._problems('ALTER TABLE "t" ALTER COLUMN "c" SET NOT NULL;'),
+        )
         # The sanctioned sequence is allowed and counts as one shape.
-        self.assertEqual(self._problems(
-            'ALTER TABLE "t" ADD CONSTRAINT "t_c_nn" CHECK ("c" IS NOT NULL) NOT VALID;\n'
-            'ALTER TABLE "t" VALIDATE CONSTRAINT "t_c_nn";\n'
-            'ALTER TABLE "t" ALTER COLUMN "c" SET NOT NULL;'
-        ), "")
+        self.assertEqual(
+            self._problems(
+                'ALTER TABLE "t" ADD CONSTRAINT "t_c_nn" CHECK ("c" IS NOT NULL) NOT VALID;\n'
+                'ALTER TABLE "t" VALIDATE CONSTRAINT "t_c_nn";\n'
+                'ALTER TABLE "t" ALTER COLUMN "c" SET NOT NULL;'
+            ),
+            "",
+        )
         # ... but only when the validated check is on that very column, of that very table,
         # and was itself added NOT VALID (an ADD CONSTRAINT ... CHECK without it scans the
         # table under an exclusive lock, the hazard the rule exists for).
@@ -345,73 +393,103 @@ class MigrationRulesTests(SimpleTestCase):
                 self.assertIn("SET NOT NULL", self._problems(sql))
 
     def test_a_foreign_key_shape_is_refused(self):
-        self.assertIn("FOREIGN KEY", self._problems(
-            'ALTER TABLE "t" ADD COLUMN "user_id" bigint NULL '
-            'CONSTRAINT "t_user_fk" REFERENCES "u" ("id");'
-        ))
-        self.assertIn("FOREIGN KEY", self._problems(
-            'ALTER TABLE "t" ADD CONSTRAINT "t_user_fk" FOREIGN KEY ("user_id") REFERENCES "u" ("id");'
-        ))
+        self.assertIn(
+            "FOREIGN KEY",
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "user_id" bigint NULL '
+                'CONSTRAINT "t_user_fk" REFERENCES "u" ("id");'
+            ),
+        )
+        self.assertIn(
+            "FOREIGN KEY",
+            self._problems(
+                'ALTER TABLE "t" ADD CONSTRAINT "t_user_fk" FOREIGN KEY ("user_id") REFERENCES "u" ("id");'
+            ),
+        )
         # A hand-written migration can add it NOT VALID (SeparateDatabaseAndState).
-        self.assertNotIn("FOREIGN KEY", self._problems(
-            'ALTER TABLE "t" ADD CONSTRAINT "t_user_fk" FOREIGN KEY ("user_id") '
-            'REFERENCES "u" ("id") NOT VALID;'
-        ))
+        self.assertNotIn(
+            "FOREIGN KEY",
+            self._problems(
+                'ALTER TABLE "t" ADD CONSTRAINT "t_user_fk" FOREIGN KEY ("user_id") '
+                'REFERENCES "u" ("id") NOT VALID;'
+            ),
+        )
 
     def test_an_index_is_built_concurrently(self):
-        self.assertIn("CREATE INDEX", self._problems(
-            'CREATE INDEX "t_a_idx" ON "t" ("a");'
-        ))
-        self.assertEqual(self._problems(
-            'CREATE INDEX CONCURRENTLY "t_a_idx" ON "t" ("a");'
-        ), "")
+        self.assertIn(
+            "CREATE INDEX", self._problems('CREATE INDEX "t_a_idx" ON "t" ("a");')
+        )
+        self.assertEqual(
+            self._problems('CREATE INDEX CONCURRENTLY "t_a_idx" ON "t" ("a");'), ""
+        )
 
     def test_run_python_and_data_changes_are_refused(self):
-        self.assertIn("RunPython", self._problems(
-            "BEGIN;\n-- Raw Python operation\n-- THIS OPERATION CANNOT BE WRITTEN AS SQL\nCOMMIT;"
-        ))
+        self.assertIn(
+            "RunPython",
+            self._problems(
+                "BEGIN;\n-- Raw Python operation\n-- THIS OPERATION CANNOT BE WRITTEN AS SQL\nCOMMIT;"
+            ),
+        )
         self.assertIn("UPDATE", self._problems('UPDATE "t" SET "a" = 1;'))
         self.assertIn("DELETE", self._problems('DELETE FROM "t" WHERE "a" = 1;'))
 
     def test_two_checks_on_one_column_are_two_shapes(self):
-        self.assertIn("one DDL per migration", self._problems(
-            'ALTER TABLE "t" ADD CONSTRAINT "a_nn" CHECK ("c" IS NOT NULL) NOT VALID;\n'
-            'ALTER TABLE "t" VALIDATE CONSTRAINT "a_nn";\n'
-            'ALTER TABLE "t" ADD CONSTRAINT "b_nn" CHECK ("c" IS NOT NULL) NOT VALID;\n'
-            'ALTER TABLE "t" VALIDATE CONSTRAINT "b_nn";'
-        ))
+        self.assertIn(
+            "one DDL per migration",
+            self._problems(
+                'ALTER TABLE "t" ADD CONSTRAINT "a_nn" CHECK ("c" IS NOT NULL) NOT VALID;\n'
+                'ALTER TABLE "t" VALIDATE CONSTRAINT "a_nn";\n'
+                'ALTER TABLE "t" ADD CONSTRAINT "b_nn" CHECK ("c" IS NOT NULL) NOT VALID;\n'
+                'ALTER TABLE "t" VALIDATE CONSTRAINT "b_nn";'
+            ),
+        )
 
     def test_a_not_null_column_with_a_default_is_one_shape(self):
         # Django always drops the temporary default right after the ADD COLUMN (the default only
         # fills the existing rows); the pair is one shape, and the ADD COLUMN is still checked.
-        self.assertEqual(self._problems(
-            'ALTER TABLE "t" ADD COLUMN "a" integer DEFAULT 0 NOT NULL;\n'
-            'ALTER TABLE "t" ALTER COLUMN "a" DROP DEFAULT;'
-        ), "")
+        self.assertEqual(
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "a" integer DEFAULT 0 NOT NULL;\n'
+                'ALTER TABLE "t" ALTER COLUMN "a" DROP DEFAULT;'
+            ),
+            "",
+        )
         # A DROP DEFAULT that no ADD COLUMN in this migration introduced is a shape of its own.
-        self.assertIn("one DDL per migration", self._problems(
-            'ALTER TABLE "t" ADD COLUMN "a" integer DEFAULT 0 NOT NULL;\n'
-            'ALTER TABLE "t" ALTER COLUMN "a" DROP DEFAULT;\n'
-            'ALTER TABLE "t" ALTER COLUMN "b" DROP DEFAULT;'
-        ))
+        self.assertIn(
+            "one DDL per migration",
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "a" integer DEFAULT 0 NOT NULL;\n'
+                'ALTER TABLE "t" ALTER COLUMN "a" DROP DEFAULT;\n'
+                'ALTER TABLE "t" ALTER COLUMN "b" DROP DEFAULT;'
+            ),
+        )
 
     def test_two_ddl_statements_need_two_migrations(self):
-        self.assertIn("one DDL per migration", self._problems(
-            'ALTER TABLE "t" ADD COLUMN "a" integer NULL;\n'
-            'CREATE INDEX CONCURRENTLY "t_a_idx" ON "t" ("a");'
-        ))
+        self.assertIn(
+            "one DDL per migration",
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "a" integer NULL;\n'
+                'CREATE INDEX CONCURRENTLY "t_a_idx" ON "t" ("a");'
+            ),
+        )
 
     def test_a_migration_that_alters_a_table_sets_the_lock_timeout(self):
-        self.assertIn("lock_timeout", self._problems(
-            'ALTER TABLE "t" ADD COLUMN "a" integer NULL;', lock_timeout=False
-        ))
+        self.assertIn(
+            "lock_timeout",
+            self._problems(
+                'ALTER TABLE "t" ADD COLUMN "a" integer NULL;', lock_timeout=False
+            ),
+        )
 
     def test_a_new_table_carries_its_own_index(self):
-        self.assertEqual(self._problems(
-            "SET lock_timeout = '5s';\n"
-            'CREATE TABLE "fresh" ("id" integer NOT NULL PRIMARY KEY);\n'
-            'CREATE INDEX "fresh_id_idx" ON "fresh" ("id");'
-        ), "")
+        self.assertEqual(
+            self._problems(
+                "SET lock_timeout = '5s';\n"
+                'CREATE TABLE "fresh" ("id" integer NOT NULL PRIMARY KEY);\n'
+                'CREATE INDEX "fresh_id_idx" ON "fresh" ("id");'
+            ),
+            "",
+        )
 
     def test_the_migration_state_matches_the_models(self):
         out = StringIO()

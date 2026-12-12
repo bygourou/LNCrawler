@@ -235,6 +235,8 @@ class NovelonomiconCrawler(Crawler):
         root = soup.body or soup
         for el in root.find_all(["p", "div", "span"]):
             text = el.get_text(" ", strip=True)
-            if _NAV_RE.match(text) or (len(text) < 200 and _PATREON_NOTE_RE.match(text)):
+            if _NAV_RE.match(text) or (
+                len(text) < 200 and _PATREON_NOTE_RE.match(text)
+            ):
                 el.decompose()
         return self.cleaner.extract_contents(root)

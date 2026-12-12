@@ -83,7 +83,9 @@ class BailiantalesCrawler(WPWebnovelTemplate):
             finally:
                 browser.close()
         except Exception as e:
-            logger.debug("Novel page unavailable in browser for %s: %s", self.novel_url, e)
+            logger.debug(
+                "Novel page unavailable in browser for %s: %s", self.novel_url, e
+            )
             return "", [], None
 
         soup = self.make_soup(html)
@@ -115,8 +117,12 @@ class BailiantalesCrawler(WPWebnovelTemplate):
         """True when the chapter record is password-protected (no public body)."""
         if not chapter_id:
             return False
-        rec = self.get_json(f"{self.api}chapter/{quote_plus(str(chapter_id))}?_fields=id,content")
-        return isinstance(rec, dict) and bool((rec.get("content") or {}).get("protected"))
+        rec = self.get_json(
+            f"{self.api}chapter/{quote_plus(str(chapter_id))}?_fields=id,content"
+        )
+        return isinstance(rec, dict) and bool(
+            (rec.get("content") or {}).get("protected")
+        )
 
     # -- body ---------------------------------------------------------- #
 
@@ -124,7 +130,9 @@ class BailiantalesCrawler(WPWebnovelTemplate):
         chapter_id = (getattr(chapter, "extra", None) or {}).get("chapter_id")
         if not chapter_id:
             raise LNException(f"No chapter id for {chapter.url}")
-        rec = self.get_json(f"{self.api}chapter/{quote_plus(str(chapter_id))}?_fields=id,slug,content")
+        rec = self.get_json(
+            f"{self.api}chapter/{quote_plus(str(chapter_id))}?_fields=id,slug,content"
+        )
         if not isinstance(rec, dict):
             raise LNException(f"No chapter record at {chapter.url}")
         html = (rec.get("content") or {}).get("rendered", "")

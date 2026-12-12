@@ -89,7 +89,9 @@ class NovelHiCrawler(Crawler):
 
         try:
             # listBookGenre returns the site-wide genre menu, not this novel's genres
-            genres = self.get_json(f"{self.home_url}book/queryBookGenre?bookId={book_id}")
+            genres = self.get_json(
+                f"{self.home_url}book/queryBookGenre?bookId={book_id}"
+            )
             self.novel_tags = ", ".join(
                 item["genreName"] for item in (genres.get("data") or [])
             )

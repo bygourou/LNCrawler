@@ -21,21 +21,33 @@ from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
 
-_CHAPTER_NO = re.compile(r"(Chapter\s*\d+(?:\.\d+)*(?:\s*(?:&|and)\s*\d+(?:\.\d+)*)?)", re.I)
+_CHAPTER_NO = re.compile(
+    r"(Chapter\s*\d+(?:\.\d+)*(?:\s*(?:&|and)\s*\d+(?:\.\d+)*)?)", re.I
+)
 _HEAD = re.compile(r"^Chapter\s*[\d.]+\b", re.I)
-_NAV = re.compile(r"^(?:[<>|\s]|Previous Chapter|Next Chapter|Table of Contents?)+$", re.I)
+_NAV = re.compile(
+    r"^(?:[<>|\s]|Previous Chapter|Next Chapter|Table of Contents?)+$", re.I
+)
 # A chapter page carries the Previous/Next Chapter nav; an announcement or promo page does not.
 _HAS_NAV = re.compile(r"Previous Chapter|Next Chapter", re.I)
 # Project page fields: "Author : <name>" and "Genres : a, b, c" run together in the text.
-_AUTHOR_RE = re.compile(r"\bAuthor\s*:\s*(.+?)(?=\s+(?:Genres|Translator|Table of Contents|Summary|Chapter)\b|$)")
-_GENRES_RE = re.compile(r"\bGenres\s*:\s*(.+?)(?=\s+(?:Translator|Table of Contents|Summary|Chapter)\b|$)")
+_AUTHOR_RE = re.compile(
+    r"\bAuthor\s*:\s*(.+?)(?=\s+(?:Genres|Translator|Table of Contents|Summary|Chapter)\b|$)"
+)
+_GENRES_RE = re.compile(
+    r"\bGenres\s*:\s*(.+?)(?=\s+(?:Translator|Table of Contents|Summary|Chapter)\b|$)"
+)
 
 
 class BCNovelsCrawler(WPCategoryTemplate):
     base_url = ["https://bcnovels.com/"]
     language = "en"
     has_mtl = False
-    excluded_categories = WPCategoryTemplate.excluded_categories | {"bc-novels", "blogging", "manga"}
+    excluded_categories = WPCategoryTemplate.excluded_categories | {
+        "bc-novels",
+        "blogging",
+        "manga",
+    }
 
     def parse_novel_extras(self, cat: dict) -> None:
         # The project page /<slug>/ (same slug as the category) gives author, genres and cover.
@@ -93,7 +105,9 @@ class BCNovelsCrawler(WPCategoryTemplate):
             try:
                 soup = self.get_soup(href)
             except Exception as e:
-                logger.warning("Unreachable linked page %s of %s: %s", href, chapter.url, e)
+                logger.warning(
+                    "Unreachable linked page %s of %s: %s", href, chapter.url, e
+                )
                 continue
             if soup.select_one("form.post-password-form, input[name=post_password]"):
                 raise LockedChapter(f"Password-protected chapter: {href}")
@@ -107,10 +121,18 @@ class BCNovelsCrawler(WPCategoryTemplate):
         keep = [p for p in pages if _HAS_NAV.search(p[1].get_text(" ", strip=True))]
         for href, _, _ in pages:
             if not any(href == k[0] for k in keep):
-                logger.info("Not a chapter page, skipped %s (linked from %s)", href, chapter.url)
+                logger.info(
+                    "Not a chapter page, skipped %s (linked from %s)", href, chapter.url
+                )
         if not keep:
-            logger.warning("Skipped %s: no chapter page among %d linked page(s)", chapter.url, len(links))
-            raise LockedChapter(f"No chapter page for {chapter.url} (announcement only)")
+            logger.warning(
+                "Skipped %s: no chapter page among %d linked page(s)",
+                chapter.url,
+                len(links),
+            )
+            raise LockedChapter(
+                f"No chapter page for {chapter.url} (announcement only)"
+            )
         parts = []
         for _, _, body in keep:
             for el in list(body.find_all(["p", "div", "span", "a"])):
@@ -120,7 +142,13 @@ class BCNovelsCrawler(WPCategoryTemplate):
             parts.append(str(body))
         body = self.make_soup("".join(parts)).body
         # the page repeats the chapter heading; the downloader adds its own
-        first = body.find(lambda t: t.name in ("p", "h1", "h2", "h3") and t.get_text(strip=True))
-        if first is not None and len(first.get_text(strip=True)) < 200 and _HEAD.match(first.get_text(" ", strip=True)):
+        first = body.find(
+            lambda t: t.name in ("p", "h1", "h2", "h3") and t.get_text(strip=True)
+        )
+        if (
+            first is not None
+            and len(first.get_text(strip=True)) < 200
+            and _HEAD.match(first.get_text(" ", strip=True))
+        ):
             first.decompose()
         return self.cleaner.extract_contents(body)

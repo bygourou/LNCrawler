@@ -1,4 +1,5 @@
 """Admin action factories shared by the admin modules."""
+
 from django.contrib import admin
 
 
@@ -7,6 +8,7 @@ def update_action(description, message, **updates):
 
     ``message`` is formatted with the number of rows updated.
     """
+
     def action(modeladmin, request, queryset):
         updated = queryset.update(**updates)
         modeladmin.message_user(request, message.format(updated))

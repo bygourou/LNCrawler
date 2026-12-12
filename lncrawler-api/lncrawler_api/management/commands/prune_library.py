@@ -50,7 +50,9 @@ def _parse_source_ids(text):
     try:
         return [int(part) for part in text.split(",") if part.strip()]
     except ValueError:
-        raise CommandError(f"--source-ids must be comma-separated integers, got {text!r}") from None
+        raise CommandError(
+            f"--source-ids must be comma-separated integers, got {text!r}"
+        ) from None
 
 
 class Command(
@@ -72,36 +74,46 @@ class Command(
             help="Actually delete. Without it the command only reports (dry run).",
         )
         parser.add_argument(
-            "--limit", type=int, default=200,
+            "--limit",
+            type=int,
+            default=200,
             help=(
                 "Max candidates each phase examines per run (0 = unlimited). "
                 "Runs resume from a saved cursor, so the DB is walked in batches."
             ),
         )
         parser.add_argument(
-            "--sleep", type=float, default=0.2,
+            "--sleep",
+            type=float,
+            default=0.2,
             help="Seconds to sleep between deletions.",
         )
         parser.add_argument(
-            "--force", action="store_true",
+            "--force",
+            action="store_true",
             help="Delete even when attached user data exists.",
         )
         parser.add_argument(
-            "--percent", type=float, default=100.0,
+            "--percent",
+            type=float,
+            default=100.0,
             help=(
                 "Only examine this share of novels (0-100) for a quick preview. "
                 "Stable id-hash sample, so repeat runs check the same subset."
             ),
         )
         parser.add_argument(
-            "--source-ids", type=str, default=None,
+            "--source-ids",
+            type=str,
+            default=None,
             help=(
                 "Comma-separated NovelFromSource ids: run only phase 2 on these "
                 "sources, ignoring the age cutoff and the saved cursor."
             ),
         )
         parser.add_argument(
-            "--sweep-unregistered", action="store_true",
+            "--sweep-unregistered",
+            action="store_true",
             help=(
                 "Also move library folders no DB row points at back to the import "
                 "folder. Off by default: a folder can belong to a download that is "
@@ -122,7 +134,9 @@ class Command(
             if not self.source_ids:
                 raise CommandError("--source-ids lists no ids")
             if self.sweep_unregistered:
-                raise CommandError("--source-ids cannot be combined with --sweep-unregistered")
+                raise CommandError(
+                    "--source-ids cannot be combined with --sweep-unregistered"
+                )
             # A --source-ids run is one-off: no limit, so it never reads or writes the cursor.
             self.limit = 0
         if not 0 < self.percent <= 100:
@@ -140,10 +154,12 @@ class Command(
         self.cursor = {} if self.source_ids is not None else self._load_cursor()
 
         mode = "APPLY" if self.apply else "DRY-RUN"
-        self.stdout.write(self.style.WARNING(
-            f"prune_library ({mode}) limit={self.limit or 'unlimited'} "
-            f"percent={self.percent:g}"
-        ))
+        self.stdout.write(
+            self.style.WARNING(
+                f"prune_library ({mode}) limit={self.limit or 'unlimited'} "
+                f"percent={self.percent:g}"
+            )
+        )
 
         if self.source_ids is None:
             if self.sweep_unregistered:
@@ -151,11 +167,13 @@ class Command(
             self._phase_orphan_novels()
         self._phase_empty_sources()
 
-        self.stdout.write(self.style.SUCCESS(
-            f"prune_library: {self.examined} candidate(s) examined, "
-            f"{self.deleted} deletion(s) "
-            f"({'applied' if self.apply else 'would happen'})"
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"prune_library: {self.examined} candidate(s) examined, "
+                f"{self.deleted} deletion(s) "
+                f"({'applied' if self.apply else 'would happen'})"
+            )
+        )
         if self.limit:
             self.stdout.write(
                 "  cursor saved; the next run resumes where this one stopped."

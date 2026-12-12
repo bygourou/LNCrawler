@@ -13,19 +13,52 @@ API = "https://baka-tsuki.org/project/api.php"
 _WRITTEN_BY = re.compile(r"written by\s+(.+?)\s*(?:\s+and\s+|[(.,;]|$)", re.I)
 _VOLUME_NOTE = re.compile(r"\s*\((?=[^()]*(?:full text|epub|pdf))[^()]*\)\s*$", re.I)
 _NOTE_SECTIONS = (
-    "translation", "project staff", "updates", "series overview", "terminolog",
-    "awards", "alternative languages", "story synopsis", "recruitment", "feedback",
+    "translation",
+    "project staff",
+    "updates",
+    "series overview",
+    "terminolog",
+    "awards",
+    "alternative languages",
+    "story synopsis",
+    "recruitment",
+    "feedback",
 )
 
 _NAMESPACES = {
-    "file", "template", "user", "help", "category", "talk", "special",
-    "mediawiki", "module", "forum", "widget", "project",
+    "file",
+    "template",
+    "user",
+    "help",
+    "category",
+    "talk",
+    "special",
+    "mediawiki",
+    "module",
+    "forum",
+    "widget",
+    "project",
 }
 _SKIP_WORDS = (
-    "full text", "novel illustration", "illustration", "registration",
-    "download", "update", "project staff", "translator", "editor",
-    "timeline", "synopsis", "overview", "wiki", "wikipedia", "more information",
-    "guideline", "sandbox", "cc-by", "copyright",
+    "full text",
+    "novel illustration",
+    "illustration",
+    "registration",
+    "download",
+    "update",
+    "project staff",
+    "translator",
+    "editor",
+    "timeline",
+    "synopsis",
+    "overview",
+    "wiki",
+    "wikipedia",
+    "more information",
+    "guideline",
+    "sandbox",
+    "cc-by",
+    "copyright",
 )
 
 
@@ -92,7 +125,9 @@ class BakaTsukiCrawler(Crawler):
         if og_image and og_image.get("content"):
             self.novel_cover = self.absolute_url(og_image["content"])
         else:
-            img = content.select_one("figure.mw-halign-right img, .infobox img, figure img")
+            img = content.select_one(
+                "figure.mw-halign-right img, .infobox img, figure img"
+            )
             if img and img.get("src"):
                 self.novel_cover = self.absolute_url(img["src"])
 

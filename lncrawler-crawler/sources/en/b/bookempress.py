@@ -9,6 +9,7 @@ Bodies: paragraphs of div.vi-container on the chapter page.
 Some URLs answer 200 with a JS-only "Checking your browser" gate page: it is
 passed once in headless Chromium (no clicks), then the cookies are reused.
 """
+
 import logging
 import re
 from html import unescape
@@ -30,15 +31,24 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
         self.init_executor(ratelimit=1)
         # Ad slots, Telegram/Discord boxes and the Patreon/stats footer sit
         # inside div.vi-container next to the paragraphs.
-        self.cleaner.bad_css.update({
-            "[class*='be-slot']", "[class*='be-box']", "[class*='vi-micro']",
-            "[class*='vi-action']", "[class*='vi-mini']", "[class*='vi-stats']",
-            "[class*='vi-bar']", "[class*='vi-next']",
-        })
+        self.cleaner.bad_css.update(
+            {
+                "[class*='be-slot']",
+                "[class*='be-box']",
+                "[class*='vi-micro']",
+                "[class*='vi-action']",
+                "[class*='vi-mini']",
+                "[class*='vi-stats']",
+                "[class*='vi-bar']",
+                "[class*='vi-next']",
+            }
+        )
 
     def get_response(self, url, *args, **kwargs):
         response = super().get_response(url, *args, **kwargs)
-        if "Checking your browser" in response.text[:2000] and self._pass_challenge(url):
+        if "Checking your browser" in response.text[:2000] and self._pass_challenge(
+            url
+        ):
             response = super().get_response(url, *args, **kwargs)
         return response
 
@@ -57,7 +67,9 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
         return out
 
     def _result(self, n: dict) -> SearchResult:
-        return SearchResult(title=unescape(n["title"]["rendered"]).strip(), url=n["link"])
+        return SearchResult(
+            title=unescape(n["title"]["rendered"]).strip(), url=n["link"]
+        )
 
     def search_novel(self, query: str) -> List[SearchResult]:
         return [self._result(n) for n in self._novels(f"&search={query}")][:50]
@@ -88,7 +100,9 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
         summary = soup.select_one("section[aria-label=Summary]")
         if summary:
             self.novel_synopsis = "\n".join(
-                p.get_text(" ", strip=True) for p in summary.select("p") if p.get_text(strip=True)
+                p.get_text(" ", strip=True)
+                for p in summary.select("p")
+                if p.get_text(strip=True)
             )
 
         holder = soup.select_one("[data-novel]")
@@ -98,7 +112,7 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
         offset = 0
         # No [data-novel] list on the page: the novel has no chapters yet.
         # 100 rows per call; the cap allows lists of up to 10,000 chapters.
-        for _ in (range(100) if novel_id else []):
+        for _ in range(100) if novel_id else []:
             res = self.get_json(
                 f"{self.home_url}wp-admin/admin-ajax.php?action=vici_ui_chapters"
                 f"&novel={novel_id}&order=asc&offset={offset}&limit=100",
@@ -121,7 +135,9 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
                 if re.fullmatch(r"\d+(\.\d+)?", name):
                     name = f"Chapter {name}"
                 self.chapters.append(
-                    Chapter(id=len(self.chapters) + 1, volume=1, url=a["href"], title=name)
+                    Chapter(
+                        id=len(self.chapters) + 1, volume=1, url=a["href"], title=name
+                    )
                 )
             nxt = res["data"].get("next")
             if not nxt or not rows:

@@ -12,6 +12,7 @@ Patreon-gated chapters are not returned by the REST API (401 on the post, and
 absent from the term). The novel page lists them as well, so they are counted
 by comparing the two lists and logged as skipped.
 """
+
 import logging
 import re
 from html import unescape
@@ -125,9 +126,14 @@ class ByteTranslationsCrawler(Crawler):
 
         desc = info.select_one(".novel-description")
         if desc:
-            paras = ["\n".join(p.get_text("\n", strip=True).splitlines()) for p in desc.select("p")]
+            paras = [
+                "\n".join(p.get_text("\n", strip=True).splitlines())
+                for p in desc.select("p")
+            ]
             paras = [p for p in paras if p]
-            self.novel_synopsis = "\n\n".join(paras) if paras else desc.get_text("\n", strip=True)
+            self.novel_synopsis = (
+                "\n\n".join(paras) if paras else desc.get_text("\n", strip=True)
+            )
 
         badge = soup.select_one(".cover-status")
         label = badge.get_text(" ", strip=True).lower() if badge else ""
@@ -147,12 +153,20 @@ class ByteTranslationsCrawler(Crawler):
         out = {}
         for a in soup.select("a.bt-ch[href], a.chapter-row[href]"):
             path = [s for s in urlparse(a["href"]).path.split("/") if s]
-            if len(path) == 2 and path[0] == slug and re.fullmatch(r"chapter-[\w-]+", path[1]):
+            if (
+                len(path) == 2
+                and path[0] == slug
+                and re.fullmatch(r"chapter-[\w-]+", path[1])
+            ):
                 name = a.select_one(".bt-ch-title")
                 out[path[1]] = name.get_text(" ", strip=True) if name else ""
         for a in soup.select("a[href]"):
             path = [s for s in urlparse(a["href"]).path.split("/") if s]
-            if len(path) == 2 and path[0] == slug and re.fullmatch(r"chapter-[\w-]+", path[1]):
+            if (
+                len(path) == 2
+                and path[0] == slug
+                and re.fullmatch(r"chapter-[\w-]+", path[1])
+            ):
                 out.setdefault(path[1], "")
         return out
 
@@ -176,9 +190,7 @@ class ByteTranslationsCrawler(Crawler):
             if len(data) < _PER_PAGE:
                 break
 
-        prefix = re.compile(
-            r"^\s*" + re.escape(self.novel_title) + r"\s*[–—-]\s*"
-        )
+        prefix = re.compile(r"^\s*" + re.escape(self.novel_title) + r"\s*[–—-]\s*")
         locked = 0
         seen = set()
         for post in posts:

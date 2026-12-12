@@ -29,6 +29,7 @@ Helpers:
 - ``parse_status(text)``, ``parse_time(text)``, ``clean_list(values)``,
   ``novel_slug()``.
 """
+
 import base64
 import json
 import logging
@@ -44,7 +45,9 @@ from lncrawl.models import Chapter, NovelStatus
 
 logger = logging.getLogger(__name__)
 
-_JWT_RE = re.compile(r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}")
+_JWT_RE = re.compile(
+    r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"
+)
 _PUBLISHABLE_RE = re.compile(r"sb_publishable_[A-Za-z0-9_\-]{20,}")
 _PROJECT_RE = re.compile(r"https://([a-z0-9]{10,30})\.supabase\.co")
 _BUNDLE_RE = re.compile(r"/assets/[^/?#\"']+\.js")
@@ -97,7 +100,9 @@ class SupabaseSPATemplate(Crawler):
                 self.supabase_url, self.anon_key = found
                 logger.debug("Supabase project and anon key read from %s", url)
                 return
-        raise LNException("No Supabase project URL and anon key found in the site bundles")
+        raise LNException(
+            "No Supabase project URL and anon key found in the site bundles"
+        )
 
     @staticmethod
     def _keys_in_bundle(text: str) -> Optional[Tuple[str, str]]:
@@ -136,7 +141,9 @@ class SupabaseSPATemplate(Crawler):
 
     def rest(self, table: str, query: str) -> List[dict]:
         """One GET on ``/rest/v1/<table>?<query>``; ``[]`` for a non-list reply."""
-        data = self.get_json(f"{self._api_root()}{table}?{query}", headers=self._auth_headers())
+        data = self.get_json(
+            f"{self._api_root()}{table}?{query}", headers=self._auth_headers()
+        )
         return data if isinstance(data, list) else []
 
     def rest_all(self, table: str, query: str) -> List[dict]:
@@ -152,13 +159,19 @@ class SupabaseSPATemplate(Crawler):
         return rows
 
     def rpc(self, name: str, body: dict) -> Any:
-        return self.post_json(f"{self._api_root()}rpc/{name}", json=body, headers=self._auth_headers())
+        return self.post_json(
+            f"{self._api_root()}rpc/{name}", json=body, headers=self._auth_headers()
+        )
 
     # -- chapter bodies ----------------------------------------------- #
 
     def html_body(self, html: str) -> str:
         if "<" not in html:  # plain text: one paragraph per line
-            html = "".join(f"<p>{escape(line.strip())}</p>" for line in html.split("\n") if line.strip())
+            html = "".join(
+                f"<p>{escape(line.strip())}</p>"
+                for line in html.split("\n")
+                if line.strip()
+            )
         soup = self.make_soup(html)
         return self.cleaner.extract_contents(soup.body or soup)
 
@@ -166,7 +179,10 @@ class SupabaseSPATemplate(Crawler):
         row_id = (getattr(chapter, "extra", None) or {}).get("chapter_id")
         if not row_id:
             raise LNException(f"No chapter id for {chapter.url}")
-        rows = self.rest(self.chapter_table, f"select={self.body_column}&id=eq.{quote(str(row_id))}&limit=1")
+        rows = self.rest(
+            self.chapter_table,
+            f"select={self.body_column}&id=eq.{quote(str(row_id))}&limit=1",
+        )
         html = (rows[0].get(self.body_column) if rows else None) or ""
         if not html.strip():
             raise LNException(f"Empty chapter body: {chapter.url}")

@@ -11,21 +11,23 @@ from .perf import CappedCountPaginator
 class ChapterCommentInline(admin.TabularInline):
     model = Comment
     extra = 0
-    fields = ("author_name", "message_preview", "contains_spoiler", "created_at", "vote_score")
+    fields = (
+        "author_name",
+        "message_preview",
+        "contains_spoiler",
+        "created_at",
+        "vote_score",
+    )
     readonly_fields = ("created_at", "vote_score", "message_preview")
     can_delete = True
     max_num = 50  # Limit displayed comments
     ordering = ("-created_at",)
 
-    @admin.display(
-        description="Message"
-    )
+    @admin.display(description="Message")
     def message_preview(self, obj):
         return truncate(obj.message, 30)
 
-    @admin.display(
-        description="Vote Score"
-    )
+    @admin.display(description="Vote Score")
     def vote_score(self, obj):
         return obj.vote_score
 
@@ -51,9 +53,7 @@ class ChapterAdmin(admin.ModelAdmin):
     ordering = ("-id",)
     list_select_related = ("novel_from_source",)
 
-    @admin.display(
-        description="Novel From Source"
-    )
+    @admin.display(description="Novel From Source")
     def link_to_novel_source(self, obj):
         url = reverse(
             "admin:lncrawler_api_novelfromsource_change",
@@ -61,10 +61,7 @@ class ChapterAdmin(admin.ModelAdmin):
         )
         return format_html('<a href="{}">{}</a>', url, obj.novel_from_source.title)
 
-
-    @admin.display(
-        description="Comments"
-    )
+    @admin.display(description="Comments")
     def comment_count(self, obj):
         return obj.comments.count()
 
@@ -73,7 +70,11 @@ class ChapterAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         old_source_id = None
         if obj.pk is not None:
-            old_source_id = Chapter.objects.filter(pk=obj.pk).values_list('novel_from_source_id', flat=True).first()
+            old_source_id = (
+                Chapter.objects.filter(pk=obj.pk)
+                .values_list("novel_from_source_id", flat=True)
+                .first()
+            )
         super().save_model(request, obj, form, change)
         refresh_chapter_stats({old_source_id, obj.novel_from_source_id} - {None})
 
@@ -83,6 +84,6 @@ class ChapterAdmin(admin.ModelAdmin):
         refresh_chapter_stats([source_id])
 
     def delete_queryset(self, request, queryset):
-        source_ids = set(queryset.values_list('novel_from_source_id', flat=True))
+        source_ids = set(queryset.values_list("novel_from_source_id", flat=True))
         super().delete_queryset(request, queryset)
         refresh_chapter_stats(source_ids)

@@ -30,7 +30,9 @@ class VritraScansCrawler(WPCategoryTemplate):
     has_mtl = False
 
     def parse_novel_extras(self, cat: dict) -> None:
-        soup = self.get_soup(cat.get("link") or f"{self.home_url}category/{cat['slug']}/")
+        soup = self.get_soup(
+            cat.get("link") or f"{self.home_url}category/{cat['slug']}/"
+        )
         header = soup.select_one(".novel-header")
         if header is None:
             logger.warning("No novel header on %s", cat.get("link"))
@@ -42,13 +44,17 @@ class VritraScansCrawler(WPCategoryTemplate):
 
         badge = header.select_one(".novel-meta .badge")
         if badge is not None:
-            self.status = _STATUS.get(badge.get_text(strip=True).lower(), NovelStatus.unknown)
+            self.status = _STATUS.get(
+                badge.get_text(strip=True).lower(), NovelStatus.unknown
+            )
 
         genres = [g.get_text(" ", strip=True) for g in header.select(".genre-chip")]
         if genres:
             self.novel_tags = genres
 
-        paras = [p.get_text(" ", strip=True) for p in header.select(".novel-synopsis p")]
+        paras = [
+            p.get_text(" ", strip=True) for p in header.select(".novel-synopsis p")
+        ]
         paras = [p for p in paras if p]
         if paras:
             paras[0] = re.sub(r"^Synopsis:\s*", "", paras[0])

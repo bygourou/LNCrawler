@@ -35,7 +35,9 @@ _NAV_BLOCK = re.compile(
 # Novel-page images that are the blog's own uploads (not a stock placeholder).
 _BLOG_IMAGE = re.compile(r"//[^/]*(?:blogspot\.|googleusercontent\.com)", re.I)
 _CREDIT_HEAD = re.compile(r"^translators?\s*:?$", re.I)
-_CREDIT_STOP = re.compile(r"^(?:editors?\s*:?|typesetting|pdf|volume\b|illustrations?)", re.I)
+_CREDIT_STOP = re.compile(
+    r"^(?:editors?\s*:?|typesetting|pdf|volume\b|illustrations?)", re.I
+)
 
 
 def _join_lines(lines: List[str]) -> str:
@@ -57,10 +59,12 @@ class FrozenSamaCrawler(BloggerLabelTemplate):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         # Navigation bar repeated under every chapter body.
-        self.cleaner.bad_text_regex.update({
-            r"\[\s*Previous Chapter\s*\]",
-            r"^\s*(?:Previous|Next) Chapter\s*$",
-        })
+        self.cleaner.bad_text_regex.update(
+            {
+                r"\[\s*Previous Chapter\s*\]",
+                r"^\s*(?:Previous|Next) Chapter\s*$",
+            }
+        )
 
     def parse_novel_extras(self, label: str) -> None:
         self.status = NovelStatus.unknown
@@ -75,7 +79,9 @@ class FrozenSamaCrawler(BloggerLabelTemplate):
             url = self.image_url(img)
             if _BLOG_IMAGE.search(url or ""):
                 self.novel_cover = url
-        lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()]
+        lines = [
+            x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
+        ]
 
         if any(re.search(r"this project is dropped", x, re.I) for x in lines):
             self.status = NovelStatus.cancelled

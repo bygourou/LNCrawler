@@ -62,36 +62,46 @@ def _scan_in_thread():
 
 @admin.register(ScheduledTask)
 class ScheduledTaskAdmin(admin.ModelAdmin):
-    list_display = ['name', 'last_run_at', 'next_run_at', 'updated_at']
-    list_filter = ['status', 'created_at']
+    list_display = ["name", "last_run_at", "next_run_at", "updated_at"]
+    list_filter = ["status", "created_at"]
     readonly_fields = [
-        'created_at',
-        'updated_at',
-        'worker_id',
-        'locked_until',
-        'last_run_at'
+        "created_at",
+        "updated_at",
+        "worker_id",
+        "locked_until",
+        "last_run_at",
     ]
-    search_fields = ['name', 'worker_id']
+    search_fields = ["name", "worker_id"]
 
     fieldsets = (
-        (None, {
-            'fields': ('name', 'interval_seconds', 'status')
-        }),
-        ('Scheduling', {
-            'fields': ('last_run_at', 'next_run_at'),
-        }),
-        ('Lock Info', {
-            'fields': ('locked_until', 'worker_id'),
-            'classes': ['collapse'],
-        }),
-        ('Error Info', {
-            'fields': ('error_message',),
-            'classes': ['collapse'],
-        }),
-        ('Timestamps', {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ['collapse'],
-        }),
+        (None, {"fields": ("name", "interval_seconds", "status")}),
+        (
+            "Scheduling",
+            {
+                "fields": ("last_run_at", "next_run_at"),
+            },
+        ),
+        (
+            "Lock Info",
+            {
+                "fields": ("locked_until", "worker_id"),
+                "classes": ["collapse"],
+            },
+        ),
+        (
+            "Error Info",
+            {
+                "fields": ("error_message",),
+                "classes": ["collapse"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ("created_at", "updated_at"),
+                "classes": ["collapse"],
+            },
+        ),
     )
 
     # -- Operations (on the admin home) ---------------------------------------
@@ -127,21 +137,31 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
         from ..scheduler import scheduler
 
         action = request.POST.get("action")
-        if action in HARVEST_ACTIONS and not request.user.has_perm("lncrawler_api.change_harvestconfig"):
-            messages.error(request, "You need permission to change the harvest settings.")
+        if action in HARVEST_ACTIONS and not request.user.has_perm(
+            "lncrawler_api.change_harvestconfig"
+        ):
+            messages.error(
+                request, "You need permission to change the harvest settings."
+            )
             return
         config = HarvestConfig.get_solo()
 
         if action == "toggle_harvest":
             config.enabled = not config.enabled
             config.save(update_fields=["enabled", "updated_at"])
-            messages.success(request, f"Harvest {'enabled' if config.enabled else 'disabled'}.")
+            messages.success(
+                request, f"Harvest {'enabled' if config.enabled else 'disabled'}."
+            )
         elif action == "set_concurrency":
             try:
-                config.max_concurrent = max(1, int(request.POST.get("max_concurrent", 3)))
+                config.max_concurrent = max(
+                    1, int(request.POST.get("max_concurrent", 3))
+                )
                 config.save(update_fields=["max_concurrent", "updated_at"])
-                messages.success(request, f"Max concurrent set to {config.max_concurrent}.")
-            except (TypeError, ValueError):
+                messages.success(
+                    request, f"Max concurrent set to {config.max_concurrent}."
+                )
+            except TypeError, ValueError:
                 messages.error(request, "Invalid concurrency value.")
         elif action == "run_scan":
             if _run_background(_scan_lock, _scan_in_thread):
@@ -158,7 +178,9 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
                 return
             now = timezone.now()
             # A live lock means the task is running now; only the worker that holds it may change its status.
-            if ScheduledTask.objects.filter(name=name, status="running", locked_until__gt=now).exists():
+            if ScheduledTask.objects.filter(
+                name=name, status="running", locked_until__gt=now
+            ).exists():
                 messages.info(request, f"'{name}' is already running.")
                 return
             updated = ScheduledTask.objects.filter(name=name).update(next_run_at=now)
@@ -181,11 +203,17 @@ def operations_context(request):
     return {
         "action_url": reverse("admin:lncrawler_api_scheduledtask_management"),
         "config": HarvestConfig.get_solo(),
-        "can_change_harvest": request.user.has_perm("lncrawler_api.change_harvestconfig"),
+        "can_change_harvest": request.user.has_perm(
+            "lncrawler_api.change_harvestconfig"
+        ),
         "counts": counts,
         # Only tasks the scheduler still runs; rows of removed tasks are not listed.
-        "tasks": ScheduledTask.objects.filter(name__in=list(scheduler.registered_tasks)).order_by("name"),
+        "tasks": ScheduledTask.objects.filter(
+            name__in=list(scheduler.registered_tasks)
+        ).order_by("name"),
         "scheduler_enabled": scheduler_enabled(),
         "harvest_config_url": reverse("admin:lncrawler_api_harvestconfig_changelist"),
-        "harvest_candidate_url": reverse("admin:lncrawler_api_harvestcandidate_changelist"),
+        "harvest_candidate_url": reverse(
+            "admin:lncrawler_api_harvestcandidate_changelist"
+        ),
     }

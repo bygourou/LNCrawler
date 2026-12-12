@@ -129,9 +129,7 @@ class AuthorTodayCrawler(Crawler):
                     if canonical:
                         url = canonical["href"]
                 if re.search(r"/reader/\d+/\d+", url):
-                    self.chapters.append(
-                        Chapter(id=1, title=self.novel_title, url=url)
-                    )
+                    self.chapters.append(Chapter(id=1, title=self.novel_title, url=url))
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         match = re.search(r"/reader/(\d+)/(\d+)", chapter.url)
@@ -147,8 +145,6 @@ class AuthorTodayCrawler(Crawler):
         text = data.get("text") or ""
         secret = response.headers.get("Reader-Secret") or ""
         key = secret[::-1] + "@_@" + ""
-        text = "".join(
-            chr(ord(c) ^ ord(key[i % len(key)])) for i, c in enumerate(text)
-        )
+        text = "".join(chr(ord(c) ^ ord(key[i % len(key)])) for i, c in enumerate(text))
         soup = self.make_soup(text)
         return self.cleaner.extract_contents(soup.body or soup)

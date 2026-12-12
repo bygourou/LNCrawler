@@ -30,4 +30,6 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options["limit"] < 1:
             raise CommandError("--limit must be at least 1")
-        sync_novel_naming(limit=options["limit"], dry_run=options["dry_run"], stdout=self.stdout)
+        sync_novel_naming(
+            limit=options["limit"], dry_run=options["dry_run"], stdout=self.stdout
+        )
