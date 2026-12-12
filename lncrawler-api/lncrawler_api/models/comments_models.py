@@ -1,13 +1,19 @@
 import uuid
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from django.conf import settings
 from django.db import models
+from django.db.models import QuerySet
+
+if TYPE_CHECKING:
+    from .novels_models import Novel
 
 
-class CommentQuerySet(models.QuerySet):
+class CommentQuerySet(QuerySet["Comment"]):
     """Comment lookups shared by the thread views and the chapter summary."""
 
-    def for_novel(self, novel):
+    def for_novel(self, novel: Novel) -> QuerySet[Comment]:
         """Comments on the novel itself and on any of its chapters, whatever the source."""
         # An OR across the chapter join cannot use an index: Postgres joins every
         # comment to its chapter first (seconds on a large table). A UNION ALL of
@@ -19,18 +25,20 @@ class CommentQuerySet(models.QuerySet):
         ).values("pk")
         return self.filter(pk__in=on_novel.union(on_chapters, all=True))
 
-    def for_chapter_number(self, novel_id, chapter_number):
+    def for_chapter_number(
+        self, novel_id: UUID, chapter_number: int
+    ) -> QuerySet[Comment]:
         """Comments on this chapter number of the novel, across all of its sources."""
         return self.filter(
             chapter__novel_from_source__novel_id=novel_id,
             chapter__chapter_id=chapter_number,
         )
 
-    def roots(self):
+    def roots(self) -> QuerySet[Comment]:
         """Top-level comments only (no parent)."""
         return self.filter(parent=None)
 
-    def ranked(self):
+    def ranked(self) -> QuerySet[Comment]:
         """Rank by vote score, highest first; newest first on ties."""
         return self.annotate(
             score=models.F("upvotes") - models.F("downvotes")
@@ -85,7 +93,7 @@ class Comment(models.Model):
     objects = CommentQuerySet.as_manager()
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ("-created_at",)
 
     def __str__(self) -> str:
         if self.novel:
@@ -98,11 +106,7 @@ class Comment(models.Model):
         author_display = self.user.username if self.user else self.author_name
         return f"Comment by {author_display} on {target}"
 
-    @property
-    def vote_score(self):
-        return self.upvotes - self.downvotes
-
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         # Check that comment is associated with exactly one target
         targets = [self.novel, self.chapter]
         active_targets = [target for target in targets if target is not None]
@@ -125,16 +129,20 @@ class Comment(models.Model):
 
         super().save(*args, **kwargs)
 
+    @property
+    def vote_score(self) -> int:
+        return self.upvotes - self.downvotes
+
 
 class CommentVote(models.Model):
     """
     Tracks upvotes and downvotes for comments.
     """
 
-    VOTE_CHOICES = [
+    VOTE_CHOICES = (
         ("up", "Upvote"),
         ("down", "Downvote"),
-    ]
+    )
 
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, related_name="votes")
     ip_address = models.GenericIPAddressField()
@@ -148,7 +156,7 @@ class CommentVote(models.Model):
     def __str__(self) -> str:
         return f"{self.get_vote_type_display()} for comment {self.comment_id} by {self.ip_address}"
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         old_vote_type = None
         is_new = self._state.adding
 

@@ -25,7 +25,7 @@ class LibraryFolder(models.Model):
 
     class Meta:
         unique_together = ("user", "name")
-        ordering = ["position", "created_at"]
+        ordering = ("position", "created_at")
 
     def __str__(self) -> str:
         return f"{self.name} ({self.user.username})"
@@ -52,13 +52,13 @@ class NovelBookmark(models.Model):
         blank=True,
         related_name="bookmarks",
     )
-    note = models.TextField(blank=True, null=True)
+    note = models.TextField(blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     position = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ("user", "novel")
-        ordering = ["position", "-created_at"]
+        ordering = ("position", "-created_at")
 
     def __str__(self) -> str:
         return f"{self.user.username} bookmarked {self.novel}"
@@ -95,7 +95,7 @@ class ReadingHistory(models.Model):
 
     class Meta:
         unique_together = ("user", "novel")
-        ordering = ["-last_read_at"]
+        ordering = ("-last_read_at",)
         verbose_name_plural = "Reading novel histories"
 
     def __str__(self) -> str:
@@ -109,7 +109,7 @@ class ReadingList(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=255)
-    description = models.TextField(blank=True, null=True)
+    description = models.TextField(blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     is_public = models.BooleanField(default=True)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reading_lists"
@@ -118,7 +118,7 @@ class ReadingList(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-updated_at"]
+        ordering = ("-updated_at",)
 
     def __str__(self) -> str:
         return f"{self.title} by {self.user.username}"
@@ -131,10 +131,10 @@ class ReadingListCollaborator(models.Model):
 
     EDITOR = "editor"
     READER = "reader"
-    ROLE_CHOICES = [
+    ROLE_CHOICES = (
         (EDITOR, "Editor"),
         (READER, "Reader"),
-    ]
+    )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     reading_list = models.ForeignKey(
@@ -150,7 +150,7 @@ class ReadingListCollaborator(models.Model):
 
     class Meta:
         unique_together = ("reading_list", "user")
-        ordering = ["created_at"]
+        ordering = ("created_at",)
 
     def __str__(self) -> str:
         return f"{self.user.username} ({self.role}) on {self.reading_list.title}"
@@ -173,7 +173,7 @@ class ProfilePinnedNovel(models.Model):
 
     class Meta:
         unique_together = ("user", "novel")
-        ordering = ["position", "created_at"]
+        ordering = ("position", "created_at")
 
     def __str__(self) -> str:
         return f"{self.user.username} pinned {self.novel}"
@@ -187,10 +187,10 @@ class Friendship(models.Model):
 
     PENDING = "pending"
     ACCEPTED = "accepted"
-    STATUS_CHOICES = [
+    STATUS_CHOICES = (
         (PENDING, "Pending"),
         (ACCEPTED, "Accepted"),
-    ]
+    )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     requester = models.ForeignKey(
@@ -209,7 +209,7 @@ class Friendship(models.Model):
 
     class Meta:
         unique_together = ("requester", "addressee")
-        constraints = [
+        constraints = (
             models.CheckConstraint(
                 condition=~models.Q(requester=models.F("addressee")),
                 name="friendship_no_self",
@@ -221,7 +221,7 @@ class Friendship(models.Model):
                 Greatest("requester", "addressee"),
                 name="friendship_unique_pair",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return f"{self.requester.username} -> {self.addressee.username} ({self.status})"
@@ -239,13 +239,13 @@ class ReadingListItem(models.Model):
     novel = models.ForeignKey(
         Novel, on_delete=models.CASCADE, related_name="in_reading_lists"
     )
-    note = models.TextField(blank=True, null=True)
+    note = models.TextField(blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     position = models.PositiveIntegerField(default=0)
     added_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ("reading_list", "novel")
-        ordering = ["position", "added_at"]
+        ordering = ("position", "added_at")
 
     def __str__(self) -> str:
         return f"{self.novel} in {self.reading_list.title}"
@@ -257,7 +257,7 @@ class ReaderSettingsSlot(models.Model):
     `revision` goes up on every save, so a device writing from an outdated copy is refused.
     """
 
-    SLOT_CHOICES = [("mobile", "Mobile"), ("desktop", "Desktop")]
+    SLOT_CHOICES = (("mobile", "Mobile"), ("desktop", "Desktop"))
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(

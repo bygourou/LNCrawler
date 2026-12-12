@@ -8,3 +8,6 @@ class LLMProviderCooldown(models.Model):
     until = models.DateTimeField()
     reason = models.TextField(blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.name} cooldown until {self.until}"

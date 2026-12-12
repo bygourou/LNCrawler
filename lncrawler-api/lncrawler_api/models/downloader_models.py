@@ -1,5 +1,6 @@
 import logging
 import uuid
+from typing import Any
 
 from django.conf import settings
 from django.db import models
@@ -26,14 +27,14 @@ class Job(models.Model):
         STATUS_SEARCH_COMPLETED,
     )
 
-    STATUS_CHOICES = [
+    STATUS_CHOICES = (
         (STATUS_CREATED, "Created"),
         (STATUS_SEARCHING, "Searching"),
         (STATUS_SEARCH_COMPLETED, "Search Completed"),
         (STATUS_DOWNLOADING, "Downloading"),
         (STATUS_DOWNLOAD_COMPLETED, "Download Completed"),
         (STATUS_FAILED, "Failed"),
-    ]
+    )
 
     # Job type choices
     JOB_TYPE_SEARCH = "search"
@@ -41,12 +42,12 @@ class Job(models.Model):
     JOB_TYPE_EPUB = "epub"
     JOB_TYPE_VERIFY = "verify"
 
-    JOB_TYPE_CHOICES = [
+    JOB_TYPE_CHOICES = (
         (JOB_TYPE_SEARCH, "Search"),
         (JOB_TYPE_DOWNLOAD, "Download"),
         (JOB_TYPE_EPUB, "EPUB"),
         (JOB_TYPE_VERIFY, "Verify"),
-    ]
+    )
 
     # Primary fields
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -56,8 +57,8 @@ class Job(models.Model):
     job_type = models.CharField(
         max_length=20, choices=JOB_TYPE_CHOICES, default=JOB_TYPE_SEARCH
     )
-    query = models.CharField(max_length=255, blank=True, null=True)
-    target_url = models.CharField(max_length=2048, blank=True, null=True)
+    query = models.CharField(max_length=255, blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
+    target_url = models.CharField(max_length=2048, blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
 
     # Who started the job, when the request was authenticated. Kept so a novel
     # imported by this job can be attributed to its submitter.
@@ -81,15 +82,15 @@ class Job(models.Model):
     # Storing results and state
     search_results = models.JSONField(default=dict, blank=True, null=True)
     selected_novel = models.JSONField(default=dict, blank=True, null=True)
-    output_path = models.CharField(max_length=512, blank=True, null=True)
+    output_path = models.CharField(max_length=512, blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     output_files = models.JSONField(default=list, blank=True, null=True)
-    output_slug = models.CharField(max_length=512, blank=True, null=True)
+    output_slug = models.CharField(max_length=512, blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
 
     # Import information
-    import_message = models.TextField(blank=True, null=True)
+    import_message = models.TextField(blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
 
     # Error information
-    error_message = models.TextField(blank=True, null=True)
+    error_message = models.TextField(blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
 
     # Number of times a crashed/stale job has been requeued for another attempt. A lease-reap
     # does not spend this budget: only a non-zero exit of the job process does.
@@ -107,7 +108,7 @@ class Job(models.Model):
     # target_url). It is set at job creation and backfilled for the queued and running
     # rows; the claim rule keeps one running download job per host. NULL for search
     # and epub jobs, which do not fetch from a site.
-    host = models.CharField(max_length=255, blank=True, null=True)
+    host = models.CharField(max_length=255, blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
 
     # The novel this crawl writes into, set as soon as the crawl knows it. The folder
     # guard reads it: a novel with an active crawl cannot have its folder moved.
@@ -124,12 +125,12 @@ class Job(models.Model):
     # (fence_attempt is set), ATTEMPT holds that claim rather than the row's value, so the
     # instance must be written through save_fenced(): a plain save() would write the old
     # attempt back over the live one and lock that process out.
-    fence_attempt = None
+    fence_attempt: int | None = None
 
     class Meta:
         # The crawler supervisor claims the oldest queued job on every poll;
         # a partial index keeps that scan cheap as the job table grows.
-        indexes = [
+        indexes = (
             models.Index(
                 fields=["status", "created_at"],
                 name="job_claim_idx",
@@ -138,9 +139,9 @@ class Job(models.Model):
             # Built concurrently before the window: the claim looks up the running
             # download jobs of a host, and a folder guard asks which host a job is on.
             models.Index(fields=["host"], name="job_host_idx"),
-        ]
+        )
         # At most one active EPUB build per key (stored in `query`).
-        constraints = [
+        constraints = (
             models.UniqueConstraint(
                 fields=["query"],
                 condition=models.Q(
@@ -148,23 +149,23 @@ class Job(models.Model):
                 ),
                 name="job_unique_active_build",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return f"Job {self.id} - {self.get_status_display()}"
 
-    def get_progress_percentage(self):
+    def get_progress_percentage(self) -> int:
         """Calculate the progress percentage"""
         if self.total_items <= 0:
             return 0
         return min(100, int((self.progress / self.total_items) * 100))
 
-    def update_search_results(self, results) -> None:
+    def update_search_results(self, results: Any) -> None:
         """Update the search results JSON field"""
         self.search_results = results
         self.save_fenced(["search_results", "updated_at"])
 
-    def update_status(self, status, error_message=None) -> None:
+    def update_status(self, status: str, error_message: str | None = None) -> None:
         """Update the job status and optionally set error message"""
         logger.info(f"Updating job {self.id} status to {status}")
         self.status = status
@@ -178,7 +179,9 @@ class Job(models.Model):
             update_fields.append("lease_until")
         self.save_fenced(update_fields)
 
-    def update_progress(self, progress, total_items=None, unit=None) -> None:
+    def update_progress(
+        self, progress: int, total_items: int | None = None, unit: str | None = None
+    ) -> None:
         """Update the job progress"""
         self.progress = progress
         update_fields = ["progress", "updated_at"]
@@ -191,7 +194,7 @@ class Job(models.Model):
 
         self.save_fenced(update_fields)
 
-    def save_fenced(self, update_fields):
+    def save_fenced(self, update_fields: list[str]) -> bool:
         """Save ``update_fields``, dropping the write when this attempt no longer owns the job.
 
         ``Job.fence_attempt`` is set by the job process to the attempt the supervisor claimed it
@@ -227,13 +230,15 @@ class Job(models.Model):
             )
         return bool(written)
 
-    def update_download_results(self, output_path, output_files) -> None:
+    def update_download_results(
+        self, output_path: str | None, output_files: Any
+    ) -> None:
         """Update the download results"""
         self.output_path = output_path
         self.output_files = output_files
         self.save_fenced(["output_path", "output_files", "updated_at"])
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         """Convert job to dictionary with formatted fields"""
         result = {
             "id": str(self.id),

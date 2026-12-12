@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
@@ -24,10 +26,10 @@ class Volume(models.Model):
     # v3 metadata: the volume's own number on the site (`volume_id` stays the
     # crawler's index), and what the site shows about it.
     number = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
-    cover_file = models.CharField(max_length=500, null=True, blank=True)
-    synopsis = models.TextField(blank=True, null=True)
+    cover_file = models.CharField(max_length=500, null=True, blank=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
+    synopsis = models.TextField(blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     release_date = models.DateField(null=True, blank=True)
-    isbn = models.CharField(max_length=32, null=True, blank=True)
+    isbn = models.CharField(max_length=32, null=True, blank=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
 
     class Meta:
         unique_together = ("novel_from_source", "volume_id")
@@ -53,11 +55,11 @@ class Chapter(models.Model):
     # and so does the structural upgrade; it is model-written, so the admin
     # shows it read-only. Null until then, so no default; two rows of a source may not share
     # one (chapter_key_uniq).
-    key = models.CharField(max_length=500, null=True)
+    key = models.CharField(max_length=500, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     url = models.URLField(max_length=500)
     title = models.CharField(max_length=500)
     volume = models.IntegerField(default=0)
-    volume_title = models.CharField(max_length=500, blank=True, null=True)
+    volume_title = models.CharField(max_length=500, blank=True, null=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     images = ArrayField(
         models.CharField(max_length=500), default=list
     )  # store only image filenames
@@ -72,25 +74,25 @@ class Chapter(models.Model):
     # The file (or json.7z member) holding the body, named by the crawler. NULL means
     # the legacy name, json/<position:05>.json. Written by the importer for every row it
     # writes, so a renumbering never has to move a file.
-    body_ref = models.CharField(max_length=500, null=True, blank=True)
+    body_ref = models.CharField(max_length=500, null=True, blank=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
 
     NUMBER_SOURCE_NONE = 0
     NUMBER_SOURCE_PARSED = 1
     NUMBER_SOURCE_SITE = 2
-    NUMBER_SOURCE_CHOICES = [
+    NUMBER_SOURCE_CHOICES = (
         (NUMBER_SOURCE_NONE, "None"),
         (NUMBER_SOURCE_PARSED, "Parsed from the title"),
         (NUMBER_SOURCE_SITE, "Given by the site"),
-    ]
+    )
     KIND_MAIN = 0
-    KIND_CHOICES = [
+    KIND_CHOICES = (
         (KIND_MAIN, "Main"),
         (1, "Side story"),
         (2, "Prologue"),
         (3, "Epilogue"),
         (4, "Illustration"),
         (5, "Notice"),
-    ]
+    )
 
     # The number readers see, when there is one; NULL falls back to the position.
     number = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
@@ -106,14 +108,14 @@ class Chapter(models.Model):
     locked = models.BooleanField(default=False)
 
     class Meta:
-        ordering = ["chapter_id"]
+        ordering = ("chapter_id",)
         # One covering unique index serves both the uniqueness check and the
         # has_content neighbour/count lookups (index-only), replacing a separate
         # partial index that duplicated it. The window migration hands that role
         # to the deferrable ``chapter_pos_uniq`` and drops this constraint, which is why it
         # is no longer declared here: Django cannot express a deferrable constraint, nor a
         # unique index with INCLUDE (django/db/models/constraints.py).
-        constraints = [
+        constraints = (
             # Built concurrently before the window, so the v3 importer can match
             # chapters on it. A NULL key never collides: the rows are not upgraded yet.
             models.UniqueConstraint(
@@ -121,13 +123,13 @@ class Chapter(models.Model):
                 condition=models.Q(key__isnull=False),
                 name="chapter_key_uniq",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return f"{self.title} - {self.novel_from_source.title}"
 
     @property
-    def display_title(self):
+    def display_title(self) -> str:
         """How readers see the chapter: numbered, in the novel's language. Lists should call
         get_labeler(language) once instead, this reads the source."""
         return format_chapter_label(
@@ -137,7 +139,7 @@ class Chapter(models.Model):
         )
 
     @property
-    def body(self):
+    def body(self) -> Any:
         """Read the chapter body from the file (or the ``json.7z`` member) it names."""
         parsed_chapter = chapter_utils.get_chapter(
             self.novel_from_source.absolute_source_path,

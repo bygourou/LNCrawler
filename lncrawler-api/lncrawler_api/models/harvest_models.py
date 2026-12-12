@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from django.db import models
 from django.utils import timezone
 
@@ -15,12 +17,12 @@ class HarvestCandidate(models.Model):
     STATUS_DONE = "done"
     STATUS_FAILED = "failed"
 
-    STATUS_CHOICES = [
+    STATUS_CHOICES = (
         (STATUS_PENDING, "Pending"),
         (STATUS_QUEUED, "Queued"),
         (STATUS_DONE, "Done"),
         (STATUS_FAILED, "Failed"),
-    ]
+    )
 
     source_name = models.CharField(max_length=255, db_index=True)
     novel_url = models.CharField(max_length=2048, unique=True)
@@ -36,15 +38,13 @@ class HarvestCandidate(models.Model):
 
     class Meta:
         db_table = "lncrawler_api_harvestcandidate"
-        ordering = ["created_at"]
-        indexes = [
-            models.Index(fields=["status", "source_name"]),
-        ]
+        ordering = ("created_at",)
+        indexes = (models.Index(fields=["status", "source_name"]),)
 
     def __str__(self) -> str:
         return f"{self.source_name}: {self.title or self.novel_url}"
 
-    def mark_queued(self, job_id) -> None:
+    def mark_queued(self, job_id: UUID) -> None:
         self.status = self.STATUS_QUEUED
         self.job_id = job_id
         self.save(update_fields=["status", "job_id", "updated_at"])
@@ -84,17 +84,17 @@ class HarvestConfig(models.Model):
         return f"HarvestConfig(enabled={self.enabled}, max_concurrent={self.max_concurrent})"
 
     @classmethod
-    def get_solo(cls):
+    def get_solo(cls) -> HarvestConfig:
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
-    def mute(self, source_name) -> None:
+    def mute(self, source_name: str) -> None:
         muted = set(self.muted_sources or [])
         muted.add(source_name)
         self.muted_sources = sorted(muted)
         self.save(update_fields=["muted_sources", "updated_at"])
 
-    def unmute(self, source_name) -> None:
+    def unmute(self, source_name: str) -> None:
         self.muted_sources = sorted(
             name for name in (self.muted_sources or []) if name != source_name
         )

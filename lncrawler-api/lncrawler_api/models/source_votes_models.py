@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.db import models
 
 from .sources_models import NovelFromSource
@@ -8,10 +10,10 @@ class SourceVote(models.Model):
     Tracks upvotes and downvotes for novel sources
     """
 
-    VOTE_CHOICES = [
+    VOTE_CHOICES = (
         ("up", "Upvote"),
         ("down", "Downvote"),
-    ]
+    )
 
     source = models.ForeignKey(
         "NovelFromSource", on_delete=models.CASCADE, related_name="votes"
@@ -27,7 +29,7 @@ class SourceVote(models.Model):
     def __str__(self) -> str:
         return f"{self.get_vote_type_display()} for {self.source.title} by {self.ip_address}"
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         is_new = self._state.adding
         old_vote_type = None
 

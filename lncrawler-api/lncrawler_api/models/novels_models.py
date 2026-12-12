@@ -1,14 +1,20 @@
 import uuid
+from datetime import date
+from typing import TYPE_CHECKING, Any, cast
 
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db import IntegrityError, models
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.db.models.functions import Upper
+from django.utils import timezone as dj_timezone
 
 from ..db_functions import search_norm
 from ..utils.author_names import normalize_author
 from ..utils.tag_utils import normalize_tag
+
+if TYPE_CHECKING:
+    from .sources_models import NovelFromSource
 
 
 class Novel(models.Model):
@@ -59,7 +65,7 @@ class Novel(models.Model):
     )
 
     class Meta:
-        indexes = [
+        indexes = (
             models.Index(fields=["-created_at"], name="novel_created_at_idx"),
             models.Index(fields=["added_by", "-created_at"], name="novel_added_by_idx"),
             models.Index(
@@ -71,14 +77,17 @@ class Novel(models.Model):
             models.Index(
                 fields=["-rank_avg_rating", "slug"], name="novel_rank_rating_idx"
             ),
-        ]
+        )
 
     def __str__(self) -> str:
-        return self.canonical_source.title if self.canonical_source_id else self.slug
+        canonical = self.canonical_source
+        if self.canonical_source_id and canonical is not None:
+            return canonical.title
+        return self.slug
 
     @property
-    def sources_count(self):
-        return self.sources.count()
+    def sources_count(self) -> int:
+        return self.sources.count()  # ty: ignore[missing-attribute] -- reverse-FK manager from Novel.sources related_name
 
     def increment_comment_count(self) -> None:
         """
@@ -108,7 +117,7 @@ class NovelAlias(models.Model):
     class Meta:
         verbose_name = "Novel alias"
         verbose_name_plural = "Novel aliases"
-        ordering = ["slug"]
+        ordering = ("slug",)
 
     def __str__(self) -> str:
         return f"{self.slug} -> {self.novel.slug}"
@@ -126,10 +135,10 @@ class Person(models.Model):
         return self.name
 
 
-class VisibleAuthorManager(models.Manager):
+class VisibleAuthorManager(models.Manager["Author"]):
     """Default manager: blocked authors are hidden from every query and relation."""
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Author]:
         return super().get_queryset().filter(is_blocked=False)
 
 
@@ -147,16 +156,16 @@ class Author(Person):
     novel_count = models.PositiveIntegerField(default=0, editable=False)
 
     objects = VisibleAuthorManager()
-    all_objects = models.Manager()
+    all_objects: models.Manager[Author] = models.Manager()
 
     class Meta:
-        indexes = [
+        indexes = (
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"), name="author_name_trgm_idx"
             ),
-        ]
+        )
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalized = normalize_author(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -164,7 +173,7 @@ class Author(Person):
         super().save(*args, **kwargs)
 
     @classmethod
-    def find(cls, name):
+    def find(cls, name: str) -> Author | None:
         """Return the existing author for ``name`` (or a merged-away alias of it), else None.
 
         Never creates an author, so read paths such as filters can use it safely.
@@ -174,7 +183,7 @@ class Author(Person):
         return None if author is None or author.is_blocked else author
 
     @classmethod
-    def _find_any(cls, name):
+    def _find_any(cls, name: str) -> Author | None:
         """``find`` without the blocked check: a blocked author is returned as well.
 
         A visible author wins over a blocked one sharing the key, so blocking one of
@@ -197,13 +206,14 @@ class Author(Person):
         return alias.author if alias is not None else None
 
     @classmethod
-    def resolve(cls, name):
+    def resolve(cls, name: str | None) -> Author | None:
         """Return the author for ``name``, following a merged-away alias first.
 
         Keeps re-imports from recreating an author that was merged into another.
         None for a blank name, and for a blocked name (the name is blocklisted).
         """
-        name = (name or "").strip()[: cls._meta.get_field("name").max_length]
+        name_field = cast(models.CharField, cls._meta.get_field("name"))
+        name = (name or "").strip()[: name_field.max_length]
         if not normalize_author(name):
             return None
         author = cls._find_any(name)
@@ -245,7 +255,7 @@ class Tag(models.Model):
     is_genre = models.BooleanField(default=False, editable=False)
 
     class Meta:
-        indexes = [
+        indexes = (
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"), name="tag_name_trgm_idx"
             ),
@@ -253,12 +263,12 @@ class Tag(models.Model):
                 OpClass("normalized", name="gin_trgm_ops"),
                 name="tag_normalized_trgm_idx",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return self.name
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalized = normalize_tag(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -266,7 +276,7 @@ class Tag(models.Model):
         super().save(*args, **kwargs)
 
     @classmethod
-    def find(cls, name):
+    def find(cls, name: str) -> Tag | None:
         """Return the existing tag for ``name`` (or a merged-away alias of it), else None.
 
         Never creates a tag, so read paths such as filters can use it safely.
@@ -279,13 +289,14 @@ class Tag(models.Model):
         return alias.tag if alias is not None else None
 
     @classmethod
-    def resolve(cls, name):
+    def resolve(cls, name: str) -> Tag:
         """Return the tag for ``name``, following a merged-away alias first.
 
         Keeps re-imports from recreating a tag that was merged into another, and
         folds case/accent/plural variants onto the existing tag.
         """
-        name = name.strip()[: cls._meta.get_field("name").max_length]
+        name_field = cast(models.CharField, cls._meta.get_field("name"))
+        name = name.strip()[: name_field.max_length]
         tag = cls.find(name)
         if tag is not None:
             return tag
@@ -311,18 +322,18 @@ class TagAlias(models.Model):
     class Meta:
         verbose_name = "tag alias"
         verbose_name_plural = "tag aliases"
-        ordering = ["name"]
-        indexes = [
+        ordering = ("name",)
+        indexes = (
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"),
                 name="tagalias_name_trgm_idx",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return f"{self.name} -> {self.tag.name}"
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalized = normalize_tag(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -341,18 +352,18 @@ class AuthorAlias(models.Model):
     class Meta:
         verbose_name = "author alias"
         verbose_name_plural = "author aliases"
-        ordering = ["name"]
-        indexes = [
+        ordering = ("name",)
+        indexes = (
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"),
                 name="authoralias_name_trgm_idx",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return f"{self.name} -> {self.author.name}"
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalized = normalize_author(self.name)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "name" in update_fields:
@@ -370,8 +381,8 @@ class AlternativeTitle(models.Model):
     )
 
     class Meta:
-        ordering = ["name"]
-        indexes = [
+        ordering = ("name",)
+        indexes = (
             GinIndex(
                 OpClass(Upper("name"), name="gin_trgm_ops"),
                 name="alttitle_name_trgm_idx",
@@ -381,7 +392,7 @@ class AlternativeTitle(models.Model):
                 opclasses=["gin_trgm_ops"],
                 name="alttitle_search_name_trgm_idx",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return self.name
@@ -392,13 +403,13 @@ class NovelRating(models.Model):
     Tracks user ratings for novels (1-5 stars)
     """
 
-    RATING_CHOICES = [
+    RATING_CHOICES = (
         (1, "1 Star"),
         (2, "2 Stars"),
         (3, "3 Stars"),
         (4, "4 Stars"),
         (5, "5 Stars"),
-    ]
+    )
 
     novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="ratings")
     # Logged-in users are keyed by user; anonymous visitors fall back to IP.
@@ -415,7 +426,7 @@ class NovelRating(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [
+        constraints = (
             models.UniqueConstraint(
                 fields=["novel", "user"],
                 condition=models.Q(user__isnull=False),
@@ -426,10 +437,14 @@ class NovelRating(models.Model):
                 condition=models.Q(user__isnull=True),
                 name="unique_rating_per_anon_ip",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
-        who = self.user.username if self.user_id else self.ip_address
+        who = (
+            self.user.username
+            if self.user_id and self.user is not None
+            else self.ip_address
+        )
         return f"Rating {self.rating} for {self.novel} by {who}"
 
 
@@ -456,7 +471,7 @@ class WeeklySourceView(models.Model):
 
     DAY = "day"
     WEEK = "week"
-    GRANULARITY_CHOICES = [(DAY, "day"), (WEEK, "week")]
+    GRANULARITY_CHOICES = ((DAY, "day"), (WEEK, "week"))
 
     source = models.ForeignKey(
         "NovelFromSource", on_delete=models.CASCADE, related_name="weekly_views"
@@ -472,24 +487,26 @@ class WeeklySourceView(models.Model):
 
     class Meta:
         unique_together = ("source", "granularity", "day", "is_bot")
-        indexes = [
+        indexes = (
             models.Index(fields=["granularity", "day"]),
             models.Index(fields=["source", "granularity", "day"]),
-        ]
+        )
 
     def __str__(self) -> str:
         period = self.day if self.granularity == self.DAY else f"week of {self.day}"
         return f"{self.source.title}: {self.views} views ({period})"
 
     @classmethod
-    def window_start(cls):
+    def window_start(cls) -> date:
         """First day included in the trailing window (today inclusive)."""
-        from datetime import date, timedelta
+        from datetime import timedelta
 
-        return date.today() - timedelta(days=cls.WINDOW_DAYS - 1)
+        return dj_timezone.localdate() - timedelta(days=cls.WINDOW_DAYS - 1)
 
     @classmethod
-    def increment_for_source(cls, source, is_bot=False) -> None:
+    def increment_for_source(
+        cls, source: NovelFromSource, is_bot: bool = False
+    ) -> None:
         """
         Increment today's view count for a source and its all-time projection.
 
@@ -497,23 +514,21 @@ class WeeklySourceView(models.Model):
         transaction stays two statements long. Bot and user views land in
         separate buckets; the all-time projection counts both.
         """
-        from datetime import date
-
         from django.db import connection, transaction
 
         from .sources_models import NovelFromSource
 
         table = cls._meta.db_table
-        source_col = cls._meta.get_field("source").column
-        granularity_col = cls._meta.get_field("granularity").column
-        day_col = cls._meta.get_field("day").column
-        views_col = cls._meta.get_field("views").column
-        is_bot_col = cls._meta.get_field("is_bot").column
+        source_col = cast(models.Field, cls._meta.get_field("source")).column
+        granularity_col = cast(models.Field, cls._meta.get_field("granularity")).column
+        day_col = cast(models.Field, cls._meta.get_field("day")).column
+        views_col = cast(models.Field, cls._meta.get_field("views")).column
+        is_bot_col = cast(models.Field, cls._meta.get_field("is_bot")).column
 
-        today = date.today()
+        today = dj_timezone.localdate()
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute(
-                f"INSERT INTO {table} ({source_col}, {granularity_col}, {day_col}, {views_col}, {is_bot_col}) "
+                f"INSERT INTO {table} ({source_col}, {granularity_col}, {day_col}, {views_col}, {is_bot_col}) "  # noqa: S608 -- table/column identifiers come from model _meta; all values are bound parameters
                 f"VALUES (%s, %s, %s, 1, %s) "
                 f"ON CONFLICT ({source_col}, {granularity_col}, {day_col}, {is_bot_col}) "
                 f"DO UPDATE SET {views_col} = {table}.{views_col} + 1",

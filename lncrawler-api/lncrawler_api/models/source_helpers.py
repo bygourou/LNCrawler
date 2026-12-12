@@ -3,13 +3,13 @@ import os
 from django.conf import settings
 
 
-def truncate(value, max_length=500):
+def truncate(value: str, max_length: int = 500) -> str:
     if value and len(value) > max_length:
         return value[:max_length]
     return value
 
 
-def resolve_output_path(*relative):
+def resolve_output_path(*relative: str) -> str | None:
     """
     Resolve DB-relative path parts under ``LNCRAWL_OUTPUT_PATH`` and return the
     absolute path, or ``None`` if the result escapes the output root (e.g. a

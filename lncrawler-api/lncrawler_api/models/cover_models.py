@@ -12,12 +12,12 @@ class PlaceholderCover(models.Model):
     """
 
     cover_phash = models.CharField(max_length=16, unique=True)
-    sample_path = models.CharField(max_length=500, null=True, blank=True)
+    sample_path = models.CharField(max_length=500, null=True, blank=True)  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
     removed_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ("-created_at",)
         verbose_name = "placeholder cover"
 
     def __str__(self) -> str:

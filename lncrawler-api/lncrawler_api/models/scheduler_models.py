@@ -1,5 +1,6 @@
 import logging
 from datetime import timedelta
+from typing import Any
 
 from django.db import models, transaction
 from django.utils import timezone
@@ -13,12 +14,12 @@ class ScheduledTask(models.Model):
     multiple workers from executing the same task simultaneously.
     """
 
-    TASK_STATUS_CHOICES = [
+    TASK_STATUS_CHOICES = (
         ("pending", "Pending"),
         ("running", "Running"),
         ("completed", "Completed"),
         ("failed", "Failed"),
-    ]
+    )
 
     name = models.CharField(
         max_length=100, unique=True, help_text="Unique name for the task"
@@ -34,7 +35,7 @@ class ScheduledTask(models.Model):
     locked_until = models.DateTimeField(
         null=True, blank=True, help_text="Lock expiration time to prevent zombie locks"
     )
-    worker_id = models.CharField(
+    worker_id = models.CharField(  # noqa: DJ001 -- legacy nullable column (existing rows hold NULL); removing null=True needs a data migration
         max_length=50,
         null=True,
         blank=True,
@@ -48,7 +49,7 @@ class ScheduledTask(models.Model):
 
     class Meta:
         db_table = "scheduler_scheduled_task"
-        ordering = ["next_run_at"]
+        ordering = ("next_run_at",)
 
     def __str__(self) -> str:
         return f"{self.name} (next: {self.next_run_at}, status: {self.status})"
@@ -56,7 +57,7 @@ class ScheduledTask(models.Model):
     @classmethod
     def acquire_lock(
         cls, task_name: str, worker_id: str, lock_timeout_minutes: int = 30
-    ):
+    ) -> ScheduledTask | None:
         """
         Try to acquire a lock on a task using database-level atomic operations.
         Returns the task instance if lock was acquired, None otherwise.
@@ -88,7 +89,7 @@ class ScheduledTask(models.Model):
             except cls.DoesNotExist:
                 # Task doesn't exist, is not ready, or is already locked
                 return None
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- a failed lock attempt must report 'no lock', never raise into the scheduler loop
                 logger.warning(f"Failed to acquire lock for task '{task_name}': {e!s}")
                 return None
 
@@ -115,7 +116,7 @@ class ScheduledTask(models.Model):
         """
         worker_id = self.worker_id
         now = timezone.now()
-        fields = {
+        fields: dict[str, Any] = {
             "locked_until": None,
             "worker_id": None,
             "updated_at": now,
@@ -176,7 +177,7 @@ class ScheduledTask(models.Model):
             logger.info(f"Cleaned up {count} stale task locks")
 
     @classmethod
-    def get_or_create_task(cls, name: str, interval_seconds: int):
+    def get_or_create_task(cls, name: str, interval_seconds: int) -> ScheduledTask:
         """
         Get or create a scheduled task with the given name and interval.
         """

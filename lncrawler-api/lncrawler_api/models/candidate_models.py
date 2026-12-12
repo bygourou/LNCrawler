@@ -1,3 +1,6 @@
+from collections.abc import Collection, Iterable
+from uuid import UUID
+
 from django.db import models
 from django.utils import timezone
 
@@ -19,12 +22,12 @@ class Candidate(models.Model):
     KIND_AUTHOR_MERGE = "author_merge"
     KIND_TAG_MERGE = "tag_merge"
     KIND_TAG_R18 = "tag_r18"
-    KIND_CHOICES = [
+    KIND_CHOICES = (
         (KIND_NOVEL_MERGE, "Novel merge"),
         (KIND_AUTHOR_MERGE, "Author merge"),
         (KIND_TAG_MERGE, "Tag merge"),
         (KIND_TAG_R18, "Tag R18"),
-    ]
+    )
 
     STATUS_PENDING = "pending"
     STATUS_REVIEW = "review"
@@ -32,14 +35,14 @@ class Candidate(models.Model):
     STATUS_REJECTED = "rejected"
     STATUS_UNDONE = "undone"
     STATUS_ERROR = "error"
-    STATUS_CHOICES = [
+    STATUS_CHOICES = (
         (STATUS_PENDING, "Pending"),
         (STATUS_REVIEW, "Review"),
         (STATUS_APPLIED, "Applied"),
         (STATUS_REJECTED, "Rejected"),
         (STATUS_UNDONE, "Undone"),
         (STATUS_ERROR, "Error"),
-    ]
+    )
 
     # Open statuses wait for a decision or a retry. A candidate that names a merged-away
     # target is deleted instead (drop_open_naming).
@@ -49,11 +52,11 @@ class Candidate(models.Model):
     DECIDED_HUMAN = "human"
     # Not written any more: rows copied from the old tables may still carry it.
     DECIDED_SYSTEM = "system"
-    DECIDED_BY_CHOICES = [
+    DECIDED_BY_CHOICES = (
         (DECIDED_LLM, "LLM"),
         (DECIDED_HUMAN, "Human"),
         (DECIDED_SYSTEM, "System"),
-    ]
+    )
 
     kind = models.CharField(max_length=30, choices=KIND_CHOICES, db_index=True)
     # Primary keys of the targets: ints, or UUID strings for novels.
@@ -98,21 +101,29 @@ class Candidate(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at"]
-        constraints = [
+        ordering = ("-created_at",)
+        constraints = (
             models.UniqueConstraint(
                 fields=["kind", "signature"],
                 name="candidate_unique_kind_signature",
             ),
-        ]
-        indexes = [
+        )
+        indexes = (
             models.Index(
                 fields=["kind", "status", "not_before"], name="candidate_queue_idx"
             ),
-        ]
+        )
+
+    def __str__(self) -> str:
+        return f"{self.kind}: {' / '.join(self.target_names)} ({self.status})"
 
     @classmethod
-    def drop_open_naming(cls, pks, kinds, exclude_pk=None):
+    def drop_open_naming(
+        cls,
+        pks: Collection[int | UUID | str],
+        kinds: Iterable[str],
+        exclude_pk: int | None = None,
+    ) -> int:
         """Delete the open candidates of ``kinds`` that name one of ``pks``. Returns the count.
 
         Called when a target is merged away: an open candidate naming it can no longer be
@@ -133,9 +144,6 @@ class Candidate(models.Model):
         if exclude_pk is not None:
             rows = rows.exclude(pk=exclude_pk)
         return rows.delete()[0]
-
-    def __str__(self) -> str:
-        return f"{self.kind}: {' / '.join(self.target_names)} ({self.status})"
 
 
 class LLMCall(models.Model):
@@ -158,7 +166,7 @@ class LLMCall(models.Model):
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ("-created_at",)
 
     def __str__(self) -> str:
         return f"{self.kind} via {self.provider or '-'}: {self.tokens} tokens at {self.created_at}"

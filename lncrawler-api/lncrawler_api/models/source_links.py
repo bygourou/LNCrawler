@@ -1,7 +1,13 @@
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
 from django.db import transaction
 
 from ..db_locks import lock_pks
 from .novels_models import Author
+
+if TYPE_CHECKING:
+    from .sources_models import NovelFromSource
 
 TAG_IMPORT_ATTEMPTS = 3
 
@@ -25,7 +31,9 @@ class AuthorImportError(Exception):
     """Authors could not be linked after ``AUTHOR_IMPORT_ATTEMPTS`` attempts."""
 
 
-def _set_source_authors(novel_from_source, names) -> None:
+def _set_source_authors(
+    novel_from_source: NovelFromSource, names: Iterable[str]
+) -> None:
     """Replace ``novel_from_source``'s authors with the authors named ``names``.
 
     Same scheme as ``_set_source_tags``: each attempt resolves the names (following
