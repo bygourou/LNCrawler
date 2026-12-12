@@ -3,14 +3,16 @@
 import json
 import os
 from datetime import datetime
+from typing import Any, cast
 
 from lncrawler_api.models.source_helpers import resolve_output_path
+from lncrawler_api.services.novel_operations import FileJournal
 
-from .common import logger
+from .common import PruneCommandState, logger
 
 
-class TrashMixin:
-    def _move_to_trash(self, rel, files):
+class TrashMixin(PruneCommandState):
+    def _move_to_trash(self, rel: str | None, files: FileJournal) -> str | None:
         """Move a source folder under ``.prune_trash``; returns the new path or None.
 
         ``rel`` comes from the DB, so it is resolved the same way the model
@@ -22,7 +24,7 @@ class TrashMixin:
             return None
         root = os.path.realpath(self.root)
         trash = os.path.realpath(self.trash_root)
-        abs_src = resolve_output_path(rel)
+        abs_src = cast(str | None, resolve_output_path(rel))  # type: ignore[no-untyped-call]  # resolve_output_path is untyped in models.source_helpers (cross-group)
         if (
             abs_src is None
             or abs_src == root
@@ -38,7 +40,7 @@ class TrashMixin:
         clean_rel = os.path.relpath(abs_src, root)
         dest = os.path.join(self.trash_root, clean_rel)
         if os.path.exists(dest):
-            stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+            stamp = datetime.now().strftime("%Y%m%d%H%M%S")  # noqa: DTZ005 -- local-time filename stamp, by design
             dest = os.path.join(self.trash_root, f"{stamp}_{clean_rel}")
         # Folders on the way to the destination are created here, explicitly and undoably.
         os.makedirs(self.trash_root, exist_ok=True)
@@ -51,9 +53,9 @@ class TrashMixin:
         files.move(abs_src, dest)
         return dest
 
-    def _audit(self, entry) -> None:
+    def _audit(self, entry: dict[str, Any]) -> None:
         os.makedirs(self.trash_root, exist_ok=True)
-        entry = {"ts": datetime.now().isoformat(), **entry}
+        entry = {"ts": datetime.now().isoformat(), **entry}  # noqa: DTZ005 -- audit timestamps are local wall-clock, by design
         with open(
             os.path.join(self.trash_root, "audit.jsonl"), "a", encoding="utf-8"
         ) as fh:

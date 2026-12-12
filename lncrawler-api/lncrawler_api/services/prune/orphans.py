@@ -1,6 +1,8 @@
 """Phase 1: novels with no source left."""
 
+from datetime import datetime
 from functools import partial
+from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Exists, OuterRef
@@ -12,20 +14,22 @@ from lncrawler_api.services.novel_deletion import delete_novel
 from lncrawler_api.services.novel_operations import file_journal
 
 from .common import logger
+from .cursor import CursorMixin
+from .deletion import DeletionMixin
 
 
-def _user_data_counts(novel):
+def _user_data_counts(novel: Novel) -> dict[str, int]:
     """How many rows of user data a deletion of ``novel`` takes with it, by kind."""
     return {
-        "bookmarks": novel.bookmarked_by_users.count(),
-        "reviews": novel.reviews.count(),
-        "comments": novel.comments.count(),
-        "reading_list_items": novel.in_reading_lists.count(),
-        "ratings": novel.ratings.count(),
+        "bookmarks": novel.bookmarked_by_users.count(),  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        "reviews": novel.reviews.count(),  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        "comments": novel.comments.count(),  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        "reading_list_items": novel.in_reading_lists.count(),  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        "ratings": novel.ratings.count(),  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
     }
 
 
-def _alias_target(novel, age_cutoff):
+def _alias_target(novel: Novel, age_cutoff: datetime) -> Novel | None:
     """The novel this orphan's slug redirects to, when a merge recorded one.
 
     A merge leaves ``NovelAlias`` rows so a crawl of the discarded name attaches to
@@ -54,7 +58,7 @@ def _alias_target(novel, age_cutoff):
     return target
 
 
-class OrphanNovelsMixin:
+class OrphanNovelsMixin(CursorMixin, DeletionMixin):
     def _phase_orphan_novels(self) -> None:
         """Delete novels that have no source, with their user data (bookmarks, reviews, lists, comments).
 
@@ -71,7 +75,8 @@ class OrphanNovelsMixin:
                 created_at__lt=self.age_cutoff,
             )
         )
-        examined, last_pk = 0, None
+        examined = 0
+        last_pk: UUID | None = None
         for novel in self._window(orphans, "novel").iterator():
             last_pk = novel.pk
             examined += 1
@@ -91,22 +96,21 @@ class OrphanNovelsMixin:
                 )
             else:
                 try:
-                    with file_journal() as files:
-                        # One transaction: a folder that turns out busy leaves the user data in place.
-                        with transaction.atomic():
-                            if target is not None:
-                                move_user_data(novel, target)
-                            trash_path = delete_novel(
-                                novel,
-                                trash=partial(self._move_to_trash, files=files),
-                                files=files,
-                            )
+                    # One transaction: a folder that turns out busy leaves the user data in place.
+                    with file_journal() as files, transaction.atomic():
+                        if target is not None:
+                            move_user_data(novel, target)
+                        trash_path = delete_novel(
+                            novel,
+                            trash=partial(self._move_to_trash, files=files),
+                            files=files,
+                        )
                 except FolderBusy:
                     self.stdout.write(
                         f"  busy, novel {nid} {ntitle!r} kept for a later run"
                     )
                     continue
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 -- failed prune deletion is logged and skipped
                     logger.error(
                         "prune_library: failed deleting novel %s: %s", nid, exc
                     )
