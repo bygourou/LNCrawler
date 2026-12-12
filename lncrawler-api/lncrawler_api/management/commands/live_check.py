@@ -85,16 +85,19 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date
 from pathlib import Path
+from typing import Any, TypedDict
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 from django.db.models import Count, F, Max, Q
 from django.utils import timezone
 
+from ...models import NovelFromSource
 from ...utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
@@ -120,7 +123,7 @@ class SourceOutcome:
     source: str
     status: str
     reason: str = ""
-    gate_failures: list = field(default_factory=list)
+    gate_failures: list[str] = field(default_factory=list)
     muted_by_na: bool = False
     json_path: str = ""
     novel_url: str = ""
@@ -133,7 +136,7 @@ def default_list_path() -> Path:
         from lncrawl.constants import SOURCES_DIR
 
         return Path(SOURCES_DIR) / "live_check.txt"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fall back to the settings-relative path
         return (
             Path(settings.BASE_DIR).parent
             / "lncrawler-crawler"
@@ -147,11 +150,11 @@ def default_reports_dir() -> Path:
     return Path(settings.BASE_DIR) / "reports" / "live-check"
 
 
-def summary_path(reports_dir, day) -> Path:
+def summary_path(reports_dir: Path, day: date) -> Path:
     return Path(reports_dir) / day.isoformat() / SUMMARY_NAME
 
 
-def template_family(cls):
+def template_family(cls: type[Any]) -> str | None:
     """The template family of a crawler: its first marked template ancestor's module.
 
     The building blocks under `lncrawl.templates.soup` / `.browser` and the challenge
@@ -165,11 +168,11 @@ def template_family(cls):
     return None
 
 
-def registry_handles(cls) -> set:
+def registry_handles(cls: type[Any]) -> set[str]:
     """The normalized names a crawler answers to: its key, its name, its base hosts."""
     from ...utils.lncrawler_paths import normalize_source_name
 
-    names = [getattr(cls, "key", ""), getattr(cls, "source_name", "")]
+    names: list[Any] = [getattr(cls, "key", ""), getattr(cls, "source_name", "")]
     base_urls = getattr(cls, "base_url", []) or []
     if isinstance(base_urls, str):
         base_urls = [base_urls]
@@ -178,7 +181,7 @@ def registry_handles(cls) -> set:
     return {normalized for name in names if (normalized := normalize_source_name(name))}
 
 
-def load_enabled_families():
+def load_enabled_families() -> dict[str, str | None] | None:
     """Every handle of an enabled crawler -> its template family (or None).
 
     Disabled crawlers register nothing (the module docstring says why). Returns None
@@ -191,9 +194,9 @@ def load_enabled_families():
         from lncrawl.core.sources import crawler_list, load_sources
 
         load_sources()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail open: the caller falls back to the unfiltered rows
         return None
-    families = {}
+    families: dict[str, str | None] = {}
     for cls in crawler_list:
         if not crawler_enabled(cls):
             continue
@@ -203,7 +206,18 @@ def load_enabled_families():
     return families
 
 
-def build_live_check_list(rows, top=DEFAULT_TOP, per_family=DEFAULT_PER_FAMILY) -> list:
+class SourceRow(TypedDict):
+    identifier: str
+    count: int
+    enabled: bool
+    family: str | None
+
+
+def build_live_check_list(
+    rows: Iterable[SourceRow],
+    top: int = DEFAULT_TOP,
+    per_family: int = DEFAULT_PER_FAMILY,
+) -> list[str]:
     """The list's identifiers, in a fixed order, from per-source rows.
 
     Each row is a mapping with `identifier`, `count`, `enabled` and `family`. Order:
@@ -215,9 +229,10 @@ def build_live_check_list(rows, top=DEFAULT_TOP, per_family=DEFAULT_PER_FAMILY) 
         (row for row in rows if row["enabled"]),
         key=lambda row: (-row["count"], row["identifier"]),
     )
-    selected, seen = [], set()
+    selected: list[str] = []
+    seen: set[str] = set()
 
-    def take(row) -> None:
+    def take(row: SourceRow) -> None:
         if row["identifier"] not in seen:
             seen.add(row["identifier"])
             selected.append(row["identifier"])
@@ -237,14 +252,16 @@ def build_live_check_list(rows, top=DEFAULT_TOP, per_family=DEFAULT_PER_FAMILY) 
     return selected
 
 
-def source_rows(enabled_families=None) -> list:
+def source_rows(
+    enabled_families: dict[str, str | None] | None = None,
+) -> list[SourceRow]:
     """One row per `ExternalSource` with novels: identifier, novel count, family, enabled."""
     from ...models import ExternalSource
     from ...utils.lncrawler_paths import normalize_source_name
 
     if enabled_families is None:
         enabled_families = load_enabled_families()
-    rows = []
+    rows: list[SourceRow] = []
     queryset = (
         ExternalSource.objects.annotate(novel_count=Count("novels"))
         .filter(novel_count__gte=1)
@@ -287,7 +304,7 @@ def source_rows(enabled_families=None) -> list:
     return rows
 
 
-def dedupe_sources(sources) -> list:
+def dedupe_sources(sources: Iterable[str]) -> list[str]:
     """List entries with the same host (after normalization) kept only once.
 
     Two entries naming one host — an exact repeat, or `www.` / case / separator
@@ -296,7 +313,8 @@ def dedupe_sources(sources) -> list:
     """
     from ...utils.lncrawler_paths import normalize_source_name
 
-    seen, kept = set(), []
+    seen: set[str] = set()
+    kept: list[str] = []
     for source in sources:
         host = normalize_source_name(source) or source.strip().lower()
         if host not in seen:
@@ -305,7 +323,7 @@ def dedupe_sources(sources) -> list:
     return kept
 
 
-def best_crawled_novel(source):
+def best_crawled_novel(source: str) -> NovelFromSource | None:
     """The `NovelFromSource` of `source` to verify against, or None (see docstring).
 
     Ordering, exactly: `has_content` chapter count descending, then the latest
@@ -315,8 +333,6 @@ def best_crawled_novel(source):
     the same host pool their novels into this one pick. The chapter count is
     `distinct` because the reader join would otherwise multiply it.
     """
-    from ...models import NovelFromSource
-
     entry = (source or "").strip().lower()
     if not entry:
         return None
@@ -340,7 +356,7 @@ def best_crawled_novel(source):
     )
 
 
-def crawled_novel_url(source):
+def crawled_novel_url(source: str) -> str | None:
     """The `--url` for `source` from our DB (see the module docstring), or None."""
     novel = best_crawled_novel(source)
     if novel is None:
@@ -348,9 +364,9 @@ def crawled_novel_url(source):
     return (novel.source_url or "").strip() or None
 
 
-def read_list(path) -> list:
+def read_list(path: str | Path) -> list[str]:
     """The list file: one source per line, blanks and `#` comments ignored."""
-    lines = []
+    lines: list[str] = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         entry = line.strip()
         if entry and not entry.startswith("#"):
@@ -358,22 +374,22 @@ def read_list(path) -> list:
     return lines
 
 
-def _one_line(text, limit=240) -> str:
+def _one_line(text: Any, limit: int = 240) -> str:
     flattened = " ".join(str(text or "").split())
     return flattened if len(flattened) <= limit else flattened[: limit - 1] + "…"
 
 
-def _stderr_reason(stderr) -> str:
+def _stderr_reason(stderr: str | None) -> str:
     lines = [line.strip() for line in (stderr or "").splitlines() if line.strip()]
     return _one_line(lines[-1]) if lines else "no output from verify"
 
 
-def _is_gate(check) -> bool:
+def _is_gate(check: dict[str, Any]) -> bool:
     """The scorecard's `gate` flag, as `verify` writes it on every check."""
     return bool(check.get("gate"))
 
 
-def _threshold_failed(check) -> bool:
+def _threshold_failed(check: dict[str, Any]) -> bool:
     """Gate or not, did this check's own threshold fail (not just its verdict)?
 
     A non-gate check that misses its threshold reports verdict `info`, so `threshold`
@@ -382,17 +398,17 @@ def _threshold_failed(check) -> bool:
     return check.get("threshold") == "fail"
 
 
-def _gate_failed(check) -> bool:
+def _gate_failed(check: dict[str, Any]) -> bool:
     return _is_gate(check) and (
         _threshold_failed(check) or check.get("verdict") == "fail"
     )
 
 
-def _info_failed(check) -> bool:
+def _info_failed(check: dict[str, Any]) -> bool:
     return not _is_gate(check) and _threshold_failed(check)
 
 
-def classify_run(source, payload) -> SourceOutcome:
+def classify_run(source: str, payload: dict[str, Any]) -> SourceOutcome:
     """One scorecard JSON -> its outcome (see the module docstring).
 
     Classified from the scorecard's own fields: a gate failure is a gate check whose
@@ -427,7 +443,12 @@ def classify_run(source, payload) -> SourceOutcome:
     return SourceOutcome(source, PASSED, "", [], muted)
 
 
-def default_runner(source, json_path, timeout, novel_url=None):
+Runner = Callable[..., subprocess.CompletedProcess[str]]
+
+
+def default_runner(
+    source: str, json_path: str | Path, timeout: float, novel_url: str | None = None
+) -> subprocess.CompletedProcess[str]:
     """One `verify --live` in a child process, so its timeout can kill it.
 
     `novel_url` (our DB's pick, see `crawled_novel_url`) is passed as `--url`; without
@@ -439,17 +460,23 @@ def default_runner(source, json_path, timeout, novel_url=None):
     if novel_url:
         argv += ["--url", novel_url]
     argv += ["--json", str(json_path)]
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603 -- fixed argv; source and novel_url come from the local list / our DB
         argv,
         cwd=str(settings.BASE_DIR),
         capture_output=True,
         text=True,
+        check=False,
         timeout=timeout,
     )
 
 
 def run_source(
-    source, json_path, timeout, runner=default_runner, novel_url=None, fell_back=False
+    source: str,
+    json_path: str | Path,
+    timeout: float,
+    runner: Runner = default_runner,
+    novel_url: str | None = None,
+    fell_back: bool = False,
 ) -> SourceOutcome:
     """Run `verify --live` for one source and classify whatever it leaves behind.
 
@@ -460,7 +487,7 @@ def run_source(
     caller found no crawled novel and let `verify` choose, so the report can say so.
     """
 
-    def finish(outcome):
+    def finish(outcome: SourceOutcome) -> SourceOutcome:
         outcome.novel_url = novel_url or ""
         outcome.fell_back = fell_back
         return outcome
@@ -500,7 +527,7 @@ def run_source(
     return finish(outcome)
 
 
-def exit_code(outcomes) -> int:
+def exit_code(outcomes: Iterable[SourceOutcome]) -> int:
     """0: all passed/info-only. 1: a gate failed somewhere. 2: something could not run."""
     if any(outcome.status == GATE_FAILED for outcome in outcomes):
         return 1
@@ -509,7 +536,7 @@ def exit_code(outcomes) -> int:
     return 0
 
 
-def render_summary(day, outcomes, timeout) -> str:
+def render_summary(day: date, outcomes: list[SourceOutcome], timeout: float) -> str:
     """The one-screen summary: counts first, then every non-pass with its reason.
 
     Columns, in order: the date; one counts line (`ran passed info-only gate-failed
@@ -559,7 +586,7 @@ def render_summary(day, outcomes, timeout) -> str:
     return "\n".join(lines) + "\n"
 
 
-def scorecard_filename(source, taken) -> str:
+def scorecard_filename(source: str, taken: set[str]) -> str:
     """`<source>.json`, made filesystem-safe and unique within the day's folder."""
     stem = _FILE_SAFE.sub("_", source).strip("._") or "source"
     name = f"{stem}.json"
@@ -571,7 +598,7 @@ def scorecard_filename(source, taken) -> str:
     return name
 
 
-def _write_atomic(path, payload) -> None:
+def _write_atomic(path: str | Path, payload: str) -> None:
     from lncrawl.utils.atomic import atomic_write
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -580,9 +607,9 @@ def _write_atomic(path, payload) -> None:
 
 class Command(BaseCommand):
     help = "The daily live check: --write-list regenerates the list monthly; otherwise run it."
-    requires_system_checks = []
+    requires_system_checks = ()
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--write-list",
             action="store_true",
@@ -637,7 +664,7 @@ class Command(BaseCommand):
             help="overwrite a completed report for the date",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         list_path = (
             Path(options["list_path"]) if options["list_path"] else default_list_path()
         )
@@ -645,7 +672,7 @@ class Command(BaseCommand):
             sys.exit(self._write_list(list_path, options))
         sys.exit(self._run(list_path, options))
 
-    def _write_list(self, list_path, options) -> int:
+    def _write_list(self, list_path: Path, options: dict[str, Any]) -> int:
         entries = build_live_check_list(
             source_rows(), top=options["top"], per_family=options["per_family"]
         )
@@ -659,7 +686,9 @@ class Command(BaseCommand):
             )
         return 0
 
-    def _run(self, list_path, options, runner=None) -> int:
+    def _run(
+        self, list_path: Path, options: dict[str, Any], runner: Runner | None = None
+    ) -> int:
         runner = runner or default_runner
         try:
             sources = read_list(list_path)
@@ -674,7 +703,7 @@ class Command(BaseCommand):
             return 2
         try:
             day = (
-                datetime.strptime(options["date"], "%Y-%m-%d").date()
+                date.fromisoformat(options["date"])
                 if options["date"]
                 else timezone.localdate()
             )
@@ -697,8 +726,8 @@ class Command(BaseCommand):
             return 2
 
         report_dir.mkdir(parents=True, exist_ok=True)
-        taken = set()
-        outcomes = []
+        taken: set[str] = set()
+        outcomes: list[SourceOutcome] = []
         for source in sources:
             json_path = report_dir / scorecard_filename(source, taken)
             novel_url = crawled_novel_url(source)
