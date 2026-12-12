@@ -1,6 +1,9 @@
 services:
   db:
-    image: postgres:17
+    # PostgreSQL 18: see docs/postgres-upgrade.md. The 18+ docker image puts
+    # PGDATA at /var/lib/postgresql/18/docker and declares
+    # VOLUME /var/lib/postgresql, so the mount target changed too.
+    image: postgres:18
     restart: unless-stopped
     shm_size: 128mb
     command:
@@ -25,7 +28,9 @@ services:
     mem_limit: 1536m
     memswap_limit: 1536m
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # New volume (not the PG17 `postgres_data`): the old cluster is left
+      # untouched so rollback is "old image + old volume" again.
+      - postgres_data_18:/var/lib/postgresql
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
@@ -171,3 +176,4 @@ services:
 
 volumes:
   postgres_data:
+  postgres_data_18:

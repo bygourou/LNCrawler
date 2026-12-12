@@ -8,7 +8,8 @@ Keep notes: record timings and outputs at every step.
 - Pre-window migration in prod; no invalid indexes:
   `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;`
 - Rehearsal done in <2 h; rollback proven.
-- Postgres 17.
+- Postgres 17. (Upgrading the Postgres major itself — 17 → 18, dump/restore
+  in a maintenance window — is a separate procedure: [postgres-upgrade.md](postgres-upgrade.md).)
 - Build api image, note image id + commit, pick smoke source (no user data, not canonical) and copy its folder before smoke test: `docker compose build api && docker image ls lncrawler-api && git checkout <v3 commit>`
 
 ## Window
