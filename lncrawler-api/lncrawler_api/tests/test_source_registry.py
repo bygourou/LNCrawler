@@ -1,6 +1,6 @@
 """Registry resolution, ``status`` sync and the one-time ``key`` fill.
 
-The registry itself is faked here: 450 real crawlers (plus 254 `disabled.yaml` rows) take seconds to load and none of them is what these rules are about. ``PruneHandledSourcesTests`` in ``test_source_maintenance`` keeps
+The registry itself is faked here: 466 real crawlers (plus 238 `disabled.yaml` rows) take seconds to load and none of them is what these rules are about. ``PruneHandledSourcesTests`` in ``test_source_maintenance`` keeps
 checking the same view against real-shaped classes.
 """
 

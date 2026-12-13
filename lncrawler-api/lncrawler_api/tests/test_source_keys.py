@@ -296,8 +296,8 @@ class RegistryLintTests(SimpleTestCase):
         return targets
 
     def test_every_key_is_derived_from_the_first_host(self) -> None:
-        # 450 crawlers: 449 enabled + wtrlab (disabled in code); the
-        # other 254 disabled sites are disabled.yaml rows, not crawlers.
+        # 466 crawlers: 465 enabled + wtrlab (disabled in code); the
+        # other 238 disabled sites are disabled.yaml rows, not crawlers.
         self.assertGreater(len(self.crawlers), 400)
         for crawler in self.crawlers:
             with self.subTest(source=crawler.__name__):
