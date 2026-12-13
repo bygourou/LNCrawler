@@ -4,6 +4,7 @@ from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
+from lncrawler_api.serializers.fields import PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.users_serializers import UserSerializer
 from lncrawler_api.utils.ip_utils import get_client_ip
@@ -95,30 +96,28 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Review]):
         return None
 
 
+class NovelReviewsQuerySerializer(PaginationQuerySerializer):
+    page_size_default = 4
+    page_size_max = 50
+
+
 class ReviewCreateSerializer(serializers.ModelSerializer[Review]):
     """Serializer for creating and updating reviews"""
+
+    rating = serializers.IntegerField(min_value=1, max_value=5)
 
     class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = Review
         fields = ("title", "content", "rating")
 
-    def validate_rating(self, value: int) -> int:
-        if value < 1 or value > 5:
-            raise serializers.ValidationError("Rating must be between 1 and 5.")
-        return value
-
 
 class ReactionCreateSerializer(serializers.ModelSerializer[ReviewReaction]):
     """Serializer for adding reactions to reviews"""
 
+    reaction = serializers.ChoiceField(
+        choices=[choice[0] for choice in ReviewReaction.REACTION_CHOICES]
+    )
+
     class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReviewReaction
         fields = ("reaction",)
-
-    def validate_reaction(self, value: str) -> str:
-        valid_reactions = [choice[0] for choice in ReviewReaction.REACTION_CHOICES]
-        if value not in valid_reactions:
-            raise serializers.ValidationError(
-                f"Invalid reaction. Must be one of: {valid_reactions}"
-            )
-        return value

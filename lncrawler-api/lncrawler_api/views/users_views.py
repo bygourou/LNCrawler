@@ -1,5 +1,3 @@
-import math
-import uuid
 from collections.abc import Collection, Iterable
 from typing import Any, cast
 from uuid import UUID
@@ -28,7 +26,6 @@ from rest_framework.response import Response
 
 from auth_app.models import CustomUser
 from lncrawler_api.errors import ConflictError
-from lncrawler_api.languages import parse_languages
 from lncrawler_api.models.novels_models import Novel, NovelRating, NovelSimilarity
 from lncrawler_api.models.sources_models import NovelFromSource
 from lncrawler_api.models.users_models import (
@@ -42,7 +39,14 @@ from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
 )
 from lncrawler_api.serializers.users_serializers import (
+    LibraryFolderInputSerializer,
+    LibraryQuerySerializer,
+    ListReadingHistoryQuerySerializer,
     ReaderSettingsWriteSerializer,
+    ReorderLibraryItemInputSerializer,
+    SaveReadingPositionInputSerializer,
+    SearchUsersQuerySerializer,
+    UpdateLibraryItemInputSerializer,
     UserSerializer,
     reader_settings_slot_data,
 )
@@ -173,19 +177,6 @@ def _folder_data(folder: LibraryFolder) -> dict[str, Any]:
     }
 
 
-def _folder_name_error(
-    user: CustomUser, name: str, exclude_pk: UUID | None = None
-) -> None:
-    """Raise a 400 for a blank or already taken folder name; return None when usable."""
-    if not name:
-        raise ValidationError("Folder name is required.")
-    taken = LibraryFolder.objects.filter(user=user, name=name)
-    if exclude_pk is not None:
-        taken = taken.exclude(pk=exclude_pk)
-    if taken.exists():
-        raise ValidationError("A folder with this name already exists.")
-
-
 def _library_response(
     owner: CustomUser,
     viewer: CustomUser | Any,
@@ -203,20 +194,22 @@ def _library_response(
     With sort=custom the whole set is returned unpaginated so drag & drop can
     reorder it; other sort modes paginate.
     """
-    search = request.GET.get("search", "").strip()
-    folder_param = request.GET.get("folder", "all")
-    sort = request.GET.get("sort", "custom")
+    query_serializer = LibraryQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    query = query_serializer.validated_data
+    search: str = query["search"]
+    folder_param: str | UUID = query["folder"]
+    sort: str = query["sort"]
+    if sort == "rating" and not show_ratings:
+        sort = "custom"
     bookmarks = NovelBookmark.objects.filter(user=owner)
     bookmarks = exclude_adult(bookmarks, viewer, "novel__")
     allow_adult = adult_allowed(viewer)
 
     if folder_param == "unfiled":
         bookmarks = bookmarks.filter(folder__isnull=True)
-    elif folder_param and folder_param != "all":
-        try:
-            bookmarks = bookmarks.filter(folder_id=uuid.UUID(str(folder_param)))
-        except ValueError, TypeError:
-            bookmarks = bookmarks.none()
+    elif isinstance(folder_param, UUID):
+        bookmarks = bookmarks.filter(folder_id=folder_param)
 
     if search:
         bookmarks = bookmarks.filter(
@@ -322,7 +315,7 @@ def _library_response(
             .order_by(F("read_at").desc(nulls_last=True), "-created_at")
             .values_list("novel_id", flat=True)
         )
-        languages = parse_languages(request.GET.getlist("languages"))
+        languages = query["languages"]
         recommendations = get_novel_recommendations(
             owner,
             list(bookmark_seeds),
@@ -342,10 +335,13 @@ def _library_response(
 def library_folders(request: Request) -> Response:
     """List or create the authenticated user's library folders."""
     if request.method == "POST":
-        name = cast(str, cast(dict[str, Any], request.data).get("name") or "").strip()
-        _folder_name_error(cast(CustomUser, request.user), name)
+        serializer = LibraryFolderInputSerializer(
+            data=request.data, context={"user": request.user}
+        )
+        serializer.is_valid(raise_exception=True)
         folder = LibraryFolder.objects.create(
-            user=cast(CustomUser, request.user), name=name
+            user=cast(CustomUser, request.user),
+            name=serializer.validated_data["name"],
         )
         return Response(_folder_data(folder), status=status.HTTP_201_CREATED)
 
@@ -367,9 +363,12 @@ def library_folder_detail(request: Request, folder_id: UUID) -> Response:
         folder.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    name = cast(str, cast(dict[str, Any], request.data).get("name") or "").strip()
-    _folder_name_error(cast(CustomUser, request.user), name, exclude_pk=folder.pk)
-    folder.name = name
+    serializer = LibraryFolderInputSerializer(
+        data=request.data,
+        context={"user": request.user, "exclude_pk": folder.pk},
+    )
+    serializer.is_valid(raise_exception=True)
+    folder.name = serializer.validated_data["name"]
     folder.save(update_fields=["name"])
     folder = (
         LibraryFolder.objects.filter(pk=folder.pk)
@@ -387,13 +386,14 @@ def update_library_item(request: Request, bookmark_id: UUID) -> Response:
         NovelBookmark, id=bookmark_id, user=cast(CustomUser, request.user)
     )
 
-    data = cast(dict[str, Any], request.data)
+    serializer = UpdateLibraryItemInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
     if "note" in data:
-        note = data.get("note")
-        bookmark.note = note if note else None
+        bookmark.note = data["note"]
     if "folder" in data:
-        folder_id = data.get("folder")
-        if folder_id in (None, "", "null"):
+        folder_id = data["folder"]
+        if folder_id is None:
             bookmark.folder = None
         else:
             bookmark.folder = get_object_or_404(
@@ -415,25 +415,25 @@ def update_library_item(request: Request, bookmark_id: UUID) -> Response:
 @permission_classes([IsAuthenticated])
 def reorder_library(request: Request) -> Response:
     """Persist a global custom order for the user's library items."""
-    items = request.data
-    if not isinstance(items, list):
-        raise ValidationError("Expected a list of {id, position}.")
+    serializer = ReorderLibraryItemInputSerializer(data=request.data, many=True)
+    serializer.is_valid(raise_exception=True)
+    entries: list[dict[str, Any]] = serializer.validated_data
 
     by_id = {
-        str(bookmark.id): bookmark
+        bookmark.id: bookmark
         for bookmark in NovelBookmark.objects.filter(
             user=cast(CustomUser, request.user)
         )
     }
     updated = []
-    for entry in items:
-        bookmark = by_id.get(str(entry.get("id")))
-        if not bookmark:
-            continue
-        try:
-            bookmark.position = max(0, int(entry.get("position", 0)))
-        except TypeError, ValueError:
-            continue
+    seen: set[UUID] = set()
+    for entry in entries:
+        bookmark_id: UUID = entry["id"]
+        if bookmark_id in seen or bookmark_id not in by_id:
+            raise ValidationError("Unknown or duplicate bookmark id in reorder.")
+        seen.add(bookmark_id)
+        bookmark = by_id[bookmark_id]
+        bookmark.position = entry["position"]
         updated.append(bookmark)
 
     if updated:
@@ -590,6 +590,9 @@ def list_reading_history(request: Request) -> Response:
     The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
     An item is a novel card with ``kind`` and ``at`` (last read).
     """
+    ListReadingHistoryQuerySerializer(data=request.query_params).is_valid(
+        raise_exception=True
+    )
     paginator, page = paginate(
         request, _history_rows(cast(CustomUser, request.user)), 20, 50
     )
@@ -618,17 +621,6 @@ def delete_reading_history(request: Request, history_id: UUID) -> Response:
     )
 
 
-def _finite_number(value: object) -> float | None:
-    """``value`` as a finite float, or None when it is not a number. Booleans are not numbers here."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    try:
-        value = float(value)
-    except OverflowError:
-        return None
-    return value if math.isfinite(value) else None
-
-
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def save_reading_position(
@@ -639,11 +631,9 @@ def save_reading_position(
     This can move back, so a reader may return to an earlier chapter.
     A chapter without content is 409.
     """
-    data: dict[str, Any] = request.data if isinstance(request.data, dict) else {}
-    progress = _finite_number(data.get("progress"))
-    if progress is None:
-        raise ValidationError("progress must be a number.")
-    progress = min(max(progress, 0), 1)
+    input_serializer = SaveReadingPositionInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    progress: float = input_serializer.validated_data["progress"]
 
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
@@ -666,7 +656,9 @@ def search_users(request: Request) -> Response:
     """
     Search users by username (case-insensitive), for adding list collaborators.
     """
-    query = request.query_params.get("q", "").strip()
+    query_serializer = SearchUsersQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    query: str = query_serializer.validated_data["q"]
     if len(query) < 2:
         return Response([])
 

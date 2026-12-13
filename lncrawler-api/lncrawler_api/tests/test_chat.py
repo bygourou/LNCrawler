@@ -87,6 +87,29 @@ class ChatTests(TestCase):
         response = self._post({"message": "x" * 10001, "author_name": "a"})
         self.assertEqual(response.status_code, 400)
 
+    def test_missing_or_blank_message_is_400(self) -> None:
+        self.assertEqual(self._post({"author_name": "a"}).status_code, 400)
+        self.assertEqual(
+            self._post({"message": "   ", "author_name": "a"}).status_code, 400
+        )
+
+    def test_invalid_contains_spoiler_is_400(self) -> None:
+        response = self._post(
+            {"message": "hi", "author_name": "a", "contains_spoiler": "not-a-bool"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_parent_id_format_is_400(self) -> None:
+        response = self._post(
+            {"message": "hi", "author_name": "a", "parent_id": "not-a-uuid"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_list_invalid_query_params_are_400(self) -> None:
+        for params in ({"page": "abc"}, {"page_size": "abc"}, {"page_size": 101}):
+            response = self.client.get(self.list_url, params)
+            self.assertEqual(response.status_code, 400, params)
+
     def test_contains_spoiler_round_trip(self) -> None:
         response = self._post(
             {"message": "spoiled", "author_name": "a", "contains_spoiler": True}
@@ -157,6 +180,13 @@ class ChatEditTests(TestCase):
     def test_message_too_long_is_400(self) -> None:
         self.client.force_login(self.user)
         response = self._put(self.message.id, {"message": "x" * 10001})
+        self.assertEqual(response.status_code, 400)
+        self.message.refresh_from_db()
+        self.assertEqual(self.message.message, "original")
+
+    def test_missing_message_is_400(self) -> None:
+        self.client.force_login(self.user)
+        response = self._put(self.message.id, {})
         self.assertEqual(response.status_code, 400)
         self.message.refresh_from_db()
         self.assertEqual(self.message.message, "original")

@@ -1,5 +1,5 @@
 from collections.abc import Callable, Hashable, Iterable
-from typing import Any, Protocol, cast
+from typing import Any, Protocol
 
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
@@ -22,7 +22,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from lncrawler_api.languages import parse_languages
 from lncrawler_api.models import (
     Author,
     AuthorAlias,
@@ -36,6 +35,14 @@ from lncrawler_api.models import (
 )
 from lncrawler_api.models.reviews_models import Review
 from lncrawler_api.serializers import NovelSerializer, NovelSourceSerializer
+from lncrawler_api.serializers.novels_serializers import (
+    AutocompleteSuggestionQuerySerializer,
+    HomePageQuerySerializer,
+    ListNovelsQuerySerializer,
+    NovelDetailQuerySerializer,
+    RateNovelInputSerializer,
+    SearchNovelsQuerySerializer,
+)
 from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
 from lncrawler_api.utils import get_client_ip, resolve_novel_slug
 from lncrawler_api.utils.pagination import paginated_response
@@ -59,6 +66,8 @@ def list_novels(request: Request) -> Response:
     """
     List all novels with pagination
     """
+    list_serializer = ListNovelsQuerySerializer(data=request.query_params)
+    list_serializer.is_valid(raise_exception=True)
     novels = exclude_adult(Novel.objects.all(), request.user)
     # Count a bare id queryset so the paginator doesn't recompute the card
     # subqueries for every row just to get a total.
@@ -74,6 +83,9 @@ def novel_detail_by_slug(request: Request, novel_slug: str) -> Response:
     """
     Get details for a specific novel using its slug
     """
+    detail_serializer = NovelDetailQuerySerializer(data=request.query_params)
+    detail_serializer.is_valid(raise_exception=True)
+    languages: list[str] = detail_serializer.validated_data["languages"]
     novel = resolve_novel_slug(novel_slug)
     novel = novel_queryset(
         Novel.objects.filter(pk=novel.pk),
@@ -85,7 +97,7 @@ def novel_detail_by_slug(request: Request, novel_slug: str) -> Response:
         novel,
         context={
             "request": request,
-            "languages": parse_languages(request.GET.getlist("languages")),
+            "languages": languages,
         },
         profile="detail",
     )
@@ -97,15 +109,9 @@ def rate_novel(request: Request, novel_slug: str) -> Response:
     """
     Rate a novel from 1-5 stars
     """
-    rating_value = cast(dict[str, Any], request.data).get("rating")
-    try:
-        rating_value = int(str(rating_value))
-        if rating_value < 1 or rating_value > 5:
-            raise ValueError("Rating must be between 1 and 5")
-    except ValueError, TypeError:
-        raise ValidationError(
-            "Invalid rating. Must be an integer between 1 and 5."
-        ) from None
+    rating_serializer = RateNovelInputSerializer(data=request.data)
+    rating_serializer.is_valid(raise_exception=True)
+    rating_value: int = rating_serializer.validated_data["rating"]
 
     novel = resolve_novel_slug(novel_slug)
 
@@ -149,34 +155,29 @@ def search_novels(request: Request) -> Response:
     """
     Search novels with various filters
     """
-    # Get search parameters
-    query = request.GET.get("query", "").strip()
-
-    # Get filter parameters
-    tags = _canonical_tag_names(request.GET.getlist("tag", []))
-    exclude_tags = _canonical_tag_names(request.GET.getlist("exclude_tag", []))
-    authors = request.GET.getlist("author", [])
+    search_serializer = SearchNovelsQuerySerializer(
+        data=request.query_params, context={"request": request}
+    )
+    search_serializer.is_valid(raise_exception=True)
+    params: dict[str, Any] = search_serializer.validated_data
+    query: str = params["query"]
+    tags = _canonical_tag_names(params["tag"])
+    exclude_tags = _canonical_tag_names(params["exclude_tag"])
+    authors: list[str] = params["author"]
     # Any tag name resolves here (aliases via Tag.find); `is_genre` is not re-checked
     # (the autocomplete with type=genre only offers is_genre tags). Several values
     # intersect, and a blank value matches nothing, as a blank `tag` does.
-    genres = request.GET.getlist("genre", [])
-    status = request.GET.get("status", "")
-    # Accept either the multi-value "languages" (repeated or comma-separated) or
-    # the legacy single "language" parameter.
-    languages = parse_languages(
-        request.GET.getlist("languages") + request.GET.getlist("language")
-    )
-    min_rating = request.GET.get("min_rating", None)
-    sort_by = request.GET.get("sort_by", "popularity")
-    # Most viewed first by default; every other sort keeps ascending.
-    sort_order = request.GET.get(
-        "sort_order", "desc" if sort_by == "popularity" else "asc"
-    )
-    # Adult filter: hide (default), show (mixed in), only (adult only). Defaults
-    # to show when the account allows adult content, else hide.
-    adult = request.GET.get("adult", "")
-    if adult not in ("hide", "show", "only"):
-        adult = "show" if adult_allowed(request.user) else "hide"
+    genres: list[str] = params["genre"]
+    status: str = params["status"]
+    # The serializer merges the multi-value "languages" parameter with the
+    # legacy single "language" one.
+    languages: list[str] = params["languages"]
+    min_rating_val: float | None = params.get("min_rating")
+    sort_by: str = params["sort_by"]
+    sort_order: str = params["sort_order"]
+    # Adult filter: hide (default), show (mixed in), only (adult only). The
+    # serializer defaults it from the viewer's account setting.
+    adult: str = params["adult"]
 
     # Start with all novels
     novels_query = Novel.objects.all()
@@ -218,19 +219,12 @@ def search_novels(request: Request) -> Response:
     if languages:
         novels_query = novels_query.filter(sources__language__in=languages).distinct()
 
-    # Filter by minimum rating (decimals allowed: "4.5")
-    if min_rating:
-        try:
-            min_rating_val = float(min_rating)
-        except TypeError, ValueError:
-            min_rating_val = None
-        if min_rating_val is not None:
-            # Average rating >= min_rating, read from the scheduler-refreshed
-            # projection. Unrated novels project to 0 and every real average is
-            # >= 1, so the floor of 1 keeps them excluded as before.
-            novels_query = novels_query.filter(
-                rank_avg_rating__gte=max(min_rating_val, 1)
-            )
+    # Filter by minimum rating (decimals allowed: "4.5").
+    if min_rating_val is not None:
+        # Average rating >= min_rating, read from the scheduler-refreshed
+        # projection. Unrated novels project to 0 and every real average is
+        # >= 1, so the floor of 1 keeps them excluded as before.
+        novels_query = novels_query.filter(rank_avg_rating__gte=max(min_rating_val, 1))
 
     # Apply sorting
     # The popularity, trending, rating and last_updated sorts read scheduler-refreshed projections
@@ -372,12 +366,14 @@ def autocomplete_suggestion(request: Request) -> Response:
     """
     Get autocomplete suggestions for tags, or authors with novel counts
     """
-    search_type = request.GET.get("type", "")
-    query = request.GET.get("query", "").strip()
-    try:
-        limit = max(1, min(int(request.GET.get("limit", "10")), 50))
-    except TypeError, ValueError:
-        limit = 10
+    autocomplete_serializer = AutocompleteSuggestionQuerySerializer(
+        data=request.query_params
+    )
+    autocomplete_serializer.is_valid(raise_exception=True)
+    autocomplete_params: dict[str, Any] = autocomplete_serializer.validated_data
+    search_type: str = autocomplete_params["type"]
+    query: str = autocomplete_params["query"]
+    limit: int = autocomplete_params["limit"]
 
     if len(query) < 1:
         return Response([])
@@ -439,8 +435,10 @@ def home_page(request: Request) -> Response:
     rankings merge the selected languages together. The frontend omits the
     parameter when the user disabled language segregation.
     """
+    home_serializer = HomePageQuerySerializer(data=request.query_params)
+    home_serializer.is_valid(raise_exception=True)
     # Selected content languages (empty list = no segregation)
-    languages = parse_languages(request.GET.getlist("languages"))
+    languages: list[str] = home_serializer.validated_data["languages"]
     serializer_context = {"request": request, "languages": languages}
 
     # Base queryset, optionally restricted to novels with a source in the

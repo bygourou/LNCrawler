@@ -6,6 +6,7 @@ from rest_framework.utils.serializer_helpers import ReturnDict
 from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
+from lncrawler_api.serializers.fields import LanguagesField, PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
@@ -314,6 +315,34 @@ class NovelSourceSerializer(
             # clone the manager and discard the prefetch.
             for v in sorted(obj.volumes.all(), key=lambda v: v.volume_id)  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         ]
+
+
+class SourceDetailQuerySerializer(serializers.Serializer[Any]):
+    languages = LanguagesField()
+
+
+class VoteOnSourceInputSerializer(serializers.Serializer[Any]):
+    vote_type = serializers.ChoiceField(choices=["up", "down"])
+
+
+class NovelChaptersBySourceQuerySerializer(PaginationQuerySerializer):
+    # No page default: an absent page must stay distinguishable from page 1,
+    # because ``around`` only applies when no page was asked for.
+    page_default = None
+    page_size_default = 100
+    page_size_max = 500
+
+    search = serializers.CharField(required=False, default="", allow_blank=True)
+    around = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
+
+
+class SourceImageGalleryQuerySerializer(PaginationQuerySerializer):
+    page_size_default = 20
+    page_size_max = 100
+
+
+class SourceEpubQuerySerializer(serializers.Serializer[Any]):
+    volume = serializers.IntegerField(required=False)
 
 
 class GalleryImageSerializer(serializers.Serializer[Any]):

@@ -1,13 +1,17 @@
-from typing import Any
 from uuid import UUID
 
 from rest_framework.decorators import api_view
-from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
 from lncrawler_api.models import Job
+from lncrawler_api.serializers.downloader_serializers import (
+    ListJobsQuerySerializer,
+    StartDirectDownloadInputSerializer,
+    StartDownloadInputSerializer,
+    StartSearchInputSerializer,
+)
 from lncrawler_api.services import DownloaderService
 from lncrawler_api.services.downloader_service import JobNotFound
 
@@ -18,17 +22,12 @@ def _current_user(request: Request) -> CustomUser | None:
     return user if user.is_authenticated else None  # ty: ignore[invalid-explicit-return] -- ty resolves AUTH_USER_MODEL as AbstractBaseUser; django-stubs (mypy) resolves it to CustomUser
 
 
-def _data(request: Request) -> dict[str, Any]:
-    data = request.data
-    return data if isinstance(data, dict) else {}
-
-
 @api_view(["POST"])
 def start_search(request: Request) -> Response:
     """Start a novel search"""
-    query = _data(request).get("query")
-    if not isinstance(query, str) or len(query.strip()) < 3:
-        raise ValidationError("Query must be at least 3 characters long")
+    serializer = StartSearchInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    query = serializer.validated_data["query"]
 
     job = DownloaderService.start_search(query, user=_current_user(request))
 
@@ -52,13 +51,11 @@ def get_search_results(request: Request, job_id: UUID) -> Response:
 @api_view(["POST"])
 def start_download(request: Request, job_id: UUID) -> Response:
     """Start downloading a novel"""
-    data = _data(request)
-    try:
-        novel_index = int(data.get("novel_index", 0))
-        source_index = int(data.get("source_index", 0))
-    except TypeError, ValueError:
-        raise ValidationError("Invalid novel or source index") from None
-    novel_url = data.get("novel_url") or None
+    serializer = StartDownloadInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    novel_index = serializer.validated_data["novel_index"]
+    source_index = serializer.validated_data["source_index"]
+    novel_url = serializer.validated_data.get("novel_url") or None
 
     # Always use JSON format and download all chapters
     result = DownloaderService.start_download(
@@ -93,11 +90,13 @@ def cancel_job(request: Request, job_id: UUID) -> Response:
 @api_view(["GET"])
 def list_jobs(request: Request) -> Response:
     """List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads."""
+    serializer = ListJobsQuerySerializer(data=request.query_params)
+    serializer.is_valid(raise_exception=True)
     # EPUB builds are polled per book by the frontend, not listed here.
     jobs = Job.objects.exclude(job_type=Job.JOB_TYPE_EPUB)
-    if request.query_params.get("job_type"):
-        jobs = jobs.filter(job_type=request.query_params["job_type"])
-    if request.query_params.get("active"):
+    if serializer.validated_data.get("job_type"):
+        jobs = jobs.filter(job_type=serializer.validated_data["job_type"])
+    if serializer.validated_data["active"]:
         jobs = jobs.filter(
             status__in=[
                 Job.STATUS_CREATED,
@@ -122,10 +121,9 @@ def job_details(request: Request, job_id: UUID) -> Response:
 @api_view(["POST"])
 def start_direct_download(request: Request) -> Response:
     """Start downloading a novel directly from URL"""
-    novel_url = _data(request).get("novel_url")
-
-    if not isinstance(novel_url, str) or not novel_url.startswith("http"):
-        raise ValidationError("Valid URL is required (must start with http)")
+    serializer = StartDirectDownloadInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    novel_url = serializer.validated_data["novel_url"]
 
     # Use the existing direct download method from the service
     result = DownloaderService.start_direct_download(

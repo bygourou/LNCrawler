@@ -92,6 +92,12 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/epub+zip")
 
+    def test_invalid_volume_is_rejected(self) -> None:
+        response = self.client.get(self._url("download_source_epub") + "?volume=abc")
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(self._url("prepare_source_epub") + "?volume=abc")
+        self.assertEqual(response.status_code, 400)
+
     def test_no_chapters_is_404_and_job_failure_is_recorded(self) -> None:
         self.source.chapters.update(has_content=False)
         response = self.client.post(self._url("prepare_source_epub"))

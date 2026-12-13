@@ -59,10 +59,10 @@ class ChapterListTests(TestCase):
         # 9 is the last chapter <= 12: the 3rd of 6, so page 2 of 2-per-page
         self.assertEqual(payload(response)["current_page"], 2)
 
-    def test_around_before_the_first_chapter_is_page_one(self) -> None:
+    def test_around_zero_is_rejected(self) -> None:
         self.add_chapters(range(1, 36))
         response = self.get_chapters(page_size=10, around=0)
-        self.assertEqual(payload(response)["current_page"], 1)
+        self.assertEqual(response.status_code, 400)
 
     def test_around_past_the_last_chapter_is_the_last_page(self) -> None:
         self.add_chapters(range(1, 36))
@@ -80,21 +80,49 @@ class ChapterListTests(TestCase):
         self.assertEqual(payload(response)["current_page"], 1)
         self.assertEqual(payload(response)["count"], 7)
 
-    def test_invalid_around_is_ignored(self) -> None:
+    def test_invalid_around_is_rejected(self) -> None:
         self.add_chapters(range(1, 36))
-        for raw in ["abc", "", "1.5", "9" * 5000]:
+        for raw in ["abc", "1.5", "9" * 5000]:
             with self.subTest(around=raw):
                 response = self.get_chapters(page_size=10, around=raw)
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(payload(response)["current_page"], 1)
+                self.assertEqual(response.status_code, 400)
 
-    def test_around_outside_the_chapter_number_range_is_ignored(self) -> None:
+    def test_around_outside_the_chapter_number_range_is_rejected(self) -> None:
         self.add_chapters(range(1, 36))
         for raw in [0, -5, 2**63]:
             with self.subTest(around=raw):
                 response = self.get_chapters(page_size=10, around=raw)
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(payload(response)["current_page"], 1)
+                self.assertEqual(response.status_code, 400)
+
+    def test_invalid_pagination_params_are_rejected(self) -> None:
+        self.add_chapters(range(1, 36))
+        cases: list[dict[str, Any]] = [
+            {"page": "abc"},
+            {"page": 0},
+            {"page_size": "abc"},
+            {"page_size": 0},
+            {"page_size": 501},
+        ]
+        for params in cases:
+            with self.subTest(params=params):
+                response = self.get_chapters(**params)
+                self.assertEqual(response.status_code, 400)
+
+    def test_vote_rejects_an_unknown_vote_type(self) -> None:
+        url = reverse(
+            "vote_source",
+            kwargs={"novel_slug": "rising", "source_slug": "site"},
+        )
+        response = self.client.post(url, {"vote_type": "sideways"}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_source_detail_rejects_an_unsupported_language(self) -> None:
+        url = reverse(
+            "source_detail",
+            kwargs={"novel_slug": "rising", "source_slug": "site"},
+        )
+        response = self.client.get(url, {"languages": "xx"})
+        self.assertEqual(response.status_code, 400)
 
     def test_has_volumes_false_for_one_untitled_volume(self) -> None:
         self.add_chapters(range(1, 4))

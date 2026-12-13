@@ -8,14 +8,12 @@ Two phases, because matching is interactive:
    (grouped into folders named after the NU lists) and best-effort progress.
 """
 
-import uuid
-from typing import Any, cast
+from typing import cast
 from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Max
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -28,9 +26,12 @@ from lncrawler_api.models.users_models import (
     NovelBookmark,
     ReadingHistory,
 )
+from lncrawler_api.serializers.import_serializers import (
+    ApplyNovelUpdatesImportInputSerializer,
+    ParseNovelUpdatesImportInputSerializer,
+)
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.services.novelupdates_import_service import (
-    MAX_UPLOAD_BYTES,
     folder_name_for,
     match_entries,
     parse_nu_export,
@@ -43,11 +44,9 @@ from lncrawler_api.utils.query_helpers import novel_queryset
 @permission_classes([IsAuthenticated])
 def parse_novelupdates_import(request: Request) -> Response:
     """Parse an uploaded NU export and return entries with match candidates."""
-    upload = request.FILES.get("file")
-    if upload is None:
-        raise ValidationError("No file was uploaded.")
-    if cast(int, upload.size) > MAX_UPLOAD_BYTES:
-        raise ValidationError("The uploaded file is too large (max 5 MB).")
+    input_serializer = ParseNovelUpdatesImportInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    upload = input_serializer.validated_data["file"]
 
     entries = parse_nu_export(upload.read())
 
@@ -83,20 +82,6 @@ def parse_novelupdates_import(request: Request) -> Response:
         )
 
     return Response({"count": len(payload), "entries": payload})
-
-
-def _as_int(value: object) -> int:
-    try:
-        return min(max(0, int(cast(Any, value))), 2**31 - 1)
-    except TypeError, ValueError:
-        return 0
-
-
-def _as_uuid(value: object) -> UUID | None:
-    try:
-        return uuid.UUID(str(value))
-    except TypeError, ValueError:
-        return None
 
 
 def _resolve_chapter(novel: Novel, chapter_id: int, volume_id: int) -> Chapter | None:
@@ -142,16 +127,11 @@ def _resolve_chapter(novel: Novel, chapter_id: int, volume_id: int) -> Chapter |
 @permission_classes([IsAuthenticated])
 def apply_novelupdates_import(request: Request) -> Response:
     """Create bookmarks/folders/progress from the user's resolved entries."""
-    raw_entries = cast(dict[str, Any], request.data).get("entries")
-    if not isinstance(raw_entries, list):
-        raise ValidationError("Expected an 'entries' list.")
+    input_serializer = ApplyNovelUpdatesImportInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    entries = input_serializer.validated_data["entries"]
 
-    wanted_ids: set[UUID] = set()
-    for item in raw_entries:
-        if isinstance(item, dict):
-            uid = _as_uuid(item.get("novel_id"))
-            if uid is not None:
-                wanted_ids.add(uid)
+    wanted_ids: set[UUID] = {item["novel_id"] for item in entries}
     novels = {str(n.id): n for n in Novel.objects.filter(id__in=wanted_ids)}
 
     counters: dict[str, int] = {
@@ -171,18 +151,14 @@ def apply_novelupdates_import(request: Request) -> Response:
         next_position = int(max_position + 1) if max_position is not None else 0
 
         folders: dict[str, LibraryFolder] = {}
-        for item in raw_entries:
-            if not isinstance(item, dict):
-                counters["skipped"] += 1
-                continue
-
-            novel = novels.get(str(_as_uuid(item.get("novel_id"))))
+        for item in entries:
+            novel = novels.get(str(item["novel_id"]))
             if novel is None:
                 counters["skipped"] += 1
                 continue
 
             folder = None
-            folder_name = cast(str, item.get("folder") or "").strip()[:255]
+            folder_name = item["folder"].strip()
             if folder_name:
                 folder = folders.get(folder_name)
                 if folder is None:
@@ -204,8 +180,8 @@ def apply_novelupdates_import(request: Request) -> Response:
             else:
                 counters["already_bookmarked"] += 1
 
-            chapter_id = _as_int(item.get("chapter"))
-            volume_id = _as_int(item.get("volume"))
+            chapter_id = item["chapter"]
+            volume_id = item["volume"]
             if chapter_id or volume_id:
                 chapter = _resolve_chapter(novel, chapter_id, volume_id)
                 if chapter is not None:

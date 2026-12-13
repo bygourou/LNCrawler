@@ -56,9 +56,35 @@ class DownloaderErrorContractTests(TestCase):
             reverse("start_search"), {"query": "ab"}, format="json"
         )
         self.assertEqual(response.status_code, 400)
+        body = payload(response)
+        self.assertEqual(body["detail"], "Query must be at least 3 characters long")
         self.assertEqual(
-            payload(response)["detail"], "Query must be at least 3 characters long"
+            body["errors"], {"query": ["Query must be at least 3 characters long"]}
         )
+
+    def test_invalid_download_index_is_400(self) -> None:
+        response = self.client.post(
+            reverse("start_download", args=[uuid.uuid4()]),
+            {"novel_index": "abc"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("novel_index", payload(response)["errors"])
+
+    def test_invalid_job_type_query_is_400(self) -> None:
+        response = self.client.get(reverse("list_jobs"), {"job_type": "banana"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("job_type", payload(response)["errors"])
+
+    def test_invalid_active_query_is_400(self) -> None:
+        response = self.client.get(reverse("list_jobs"), {"active": "banana"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("active", payload(response)["errors"])
+
+    def test_valid_job_type_query_is_accepted(self) -> None:
+        response = self.client.get(reverse("list_jobs"), {"job_type": "download"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload(response)["jobs"], [])
 
     def test_invalid_json_is_400(self) -> None:
         response = self.client.post(
@@ -76,9 +102,11 @@ class DownloaderErrorContractTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400)
+        body = payload(response)
+        self.assertEqual(body["detail"], "Valid URL is required (must start with http)")
         self.assertEqual(
-            payload(response)["detail"],
-            "Valid URL is required (must start with http)",
+            body["errors"],
+            {"novel_url": ["Valid URL is required (must start with http)"]},
         )
 
     def test_success_shape_is_unchanged(self) -> None:
@@ -166,6 +194,18 @@ class AuthErrorContractTests(TestCase):
             payload(response),
             {"detail": "Invalid Credentials", "code": "authentication_failed"},
         )
+
+    def test_user_exists_reports_taken_username(self) -> None:
+        response = self.client.get(reverse("user_exists"), {"username": "contract"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            payload(response), {"username_exists": True, "email_exists": False}
+        )
+
+    def test_user_exists_invalid_email_is_400(self) -> None:
+        response = self.client.get(reverse("user_exists"), {"email": "not-an-email"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("email", payload(response)["errors"])
 
     def test_revision_conflict_carries_current_slot_in_context(self) -> None:
         client = APIClient()

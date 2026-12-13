@@ -4,7 +4,13 @@ from django.core.cache import cache
 from django.db.models import Prefetch, Q
 from rest_framework import serializers
 
+from lncrawler_api.languages import SHARED_CONSTANTS
 from lncrawler_api.models import Novel, NovelBookmark, NovelFromSource, ReadingHistory
+from lncrawler_api.serializers.fields import (
+    LanguagesField,
+    PaginationQuerySerializer,
+    RepeatedCharField,
+)
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
@@ -19,6 +25,71 @@ from lncrawler_api.utils.query_helpers import (
     rank_sources,
     reading_lists_queryset,
 )
+
+
+class ListNovelsQuerySerializer(PaginationQuerySerializer):
+    page_size_default = 20
+    page_size_max = 50
+
+
+class NovelDetailQuerySerializer(serializers.Serializer[Any]):
+    languages = LanguagesField()
+
+
+class RateNovelInputSerializer(serializers.Serializer[Any]):
+    rating = serializers.IntegerField(min_value=1, max_value=5)
+
+
+class SearchNovelsQuerySerializer(PaginationQuerySerializer):
+    page_size_default = 20
+    page_size_max = 50
+
+    query = serializers.CharField(required=False, default="", allow_blank=True)
+    tag = RepeatedCharField()
+    exclude_tag = RepeatedCharField()
+    author = RepeatedCharField()
+    genre = RepeatedCharField()
+    status = serializers.ChoiceField(
+        choices=[value for value, _label in NovelFromSource.STATUS_CHOICES],
+        required=False,
+        default="",
+        allow_blank=True,
+    )
+    languages = LanguagesField()
+    language = LanguagesField()
+    min_rating = serializers.FloatField(required=False, min_value=0, max_value=5)
+    sort_by = serializers.ChoiceField(
+        choices=SHARED_CONSTANTS["novel_sorts"], required=False, default="popularity"
+    )
+    sort_order = serializers.ChoiceField(choices=["asc", "desc"], required=False)
+    adult = serializers.ChoiceField(choices=["hide", "show", "only"], required=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        languages: list[str] = list(attrs.get("languages") or [])
+        for code in attrs.get("language") or []:
+            if code not in languages:
+                languages.append(code)
+        attrs["languages"] = languages
+        if "sort_order" not in attrs:
+            attrs["sort_order"] = (
+                "desc" if attrs.get("sort_by", "popularity") == "popularity" else "asc"
+            )
+        if "adult" not in attrs:
+            user = getattr(self.context.get("request"), "user", None)
+            attrs["adult"] = "show" if adult_allowed(user) else "hide"
+        return attrs
+
+
+class AutocompleteSuggestionQuerySerializer(serializers.Serializer[Any]):
+    type = serializers.ChoiceField(choices=["tag", "genre", "author"])
+    query = serializers.CharField(required=False, default="", allow_blank=True)
+    limit = serializers.IntegerField(
+        min_value=1, max_value=50, required=False, default=10
+    )
+
+
+class HomePageQuerySerializer(serializers.Serializer[Any]):
+    languages = LanguagesField()
 
 
 class NovelAggregatesMixin(ProfileFieldsMixin):

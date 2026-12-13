@@ -1,6 +1,8 @@
 import json
+import math
 from collections.abc import Iterable
 from typing import Any, ClassVar, cast
+from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.db.models import (
@@ -29,12 +31,14 @@ from lncrawler_api.models.novels_models import Novel, Tag
 from lncrawler_api.models.sources_models import NovelFromSource
 from lncrawler_api.models.users_models import (
     Friendship,
+    LibraryFolder,
     NovelBookmark,
     ProfilePinnedNovel,
     ReaderSettingsSlot,
     ReadingHistory,
 )
 from lncrawler_api.privacy import are_friends, can_view
+from lncrawler_api.serializers.fields import LanguagesField, PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.utils.query_helpers import novel_queryset
 
@@ -431,3 +435,158 @@ class ReaderSettingsWriteSerializer(serializers.Serializer[Any]):
         if len(json.dumps(value).encode("utf-8")) > READER_SETTINGS_MAX_BYTES:
             raise serializers.ValidationError("Settings are too large.")
         return value
+
+
+# --- Library input serializers ---
+
+LIBRARY_SORTS: list[str] = ["custom", "title", "date_added", "rating"]
+
+
+class LibraryQuerySerializer(PaginationQuerySerializer):
+    """Query string of the library lists (own and public mirror). ``folder`` is
+    ``all``, ``unfiled`` or a folder id; it validates to ``str | UUID``."""
+
+    page_size_default = 24
+    page_size_max = 100
+
+    search = serializers.CharField(required=False, default="", allow_blank=True)
+    folder = serializers.CharField(required=False, default="all")
+    sort = serializers.ChoiceField(
+        choices=LIBRARY_SORTS, required=False, default="custom"
+    )
+    languages = LanguagesField()
+
+    def validate_folder(self, value: str) -> str | UUID:
+        if value in ("all", "unfiled"):
+            return value
+        try:
+            return UUID(value)
+        except ValueError:
+            raise serializers.ValidationError(
+                "folder must be 'all', 'unfiled' or a folder id."
+            ) from None
+
+
+class LibraryFolderInputSerializer(serializers.Serializer[Any]):
+    """Create or rename a library folder. The owner (and, for a rename, the
+    folder to exclude) come through the context, so the duplicate-name check
+    lives here next to the other field validation."""
+
+    name = serializers.CharField(
+        max_length=255,
+        error_messages={
+            "required": "Folder name is required.",
+            "blank": "Folder name is required.",
+            "null": "Folder name is required.",
+        },
+    )
+
+    def validate_name(self, value: str) -> str:
+        user = self.context.get("user")
+        if user is not None:
+            taken = LibraryFolder.objects.filter(user=user, name=value)
+            exclude_pk = self.context.get("exclude_pk")
+            if exclude_pk is not None:
+                taken = taken.exclude(pk=exclude_pk)
+            if taken.exists():
+                raise serializers.ValidationError(
+                    "A folder with this name already exists."
+                )
+        return value
+
+
+class UpdateLibraryItemInputSerializer(serializers.Serializer[Any]):
+    """Patch one library item: note and/or folder, each optional. A folder of
+    null, ``""`` or ``"null"`` clears it, as the old hand parsing accepted;
+    ``folder`` validates to ``UUID | None``."""
+
+    note = serializers.CharField(
+        required=False, allow_null=True, allow_blank=True, trim_whitespace=False
+    )
+    folder = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+
+    def validate_note(self, value: str | None) -> str | None:
+        return value or None
+
+    def validate_folder(self, value: str | None) -> UUID | None:
+        if value in (None, "", "null"):
+            return None
+        try:
+            return UUID(value)
+        except ValueError:
+            raise serializers.ValidationError(
+                "folder must be a folder id or null."
+            ) from None
+
+
+class ReorderLibraryItemInputSerializer(serializers.Serializer[Any]):
+    """One entry of the library reorder body: a bookmark id and its position."""
+
+    id = serializers.UUIDField()
+    position = serializers.IntegerField(min_value=0)
+
+
+class _ProgressField(serializers.FloatField):
+    """A JSON number strictly: booleans and numeric strings are not numbers,
+    and the value must be finite. The range itself is the field's min/max."""
+
+    def to_internal_value(self, data: Any) -> float:
+        if isinstance(data, bool) or not isinstance(data, (int, float)):
+            self.fail("invalid")
+        value = super().to_internal_value(data)
+        if not math.isfinite(value):
+            self.fail("invalid")
+        return value
+
+
+class SaveReadingPositionInputSerializer(serializers.Serializer[Any]):
+    """Body of a reading-position save: ``progress`` from 0 (top) to 1 (end)."""
+
+    progress = _ProgressField(min_value=0, max_value=1)
+
+
+class SearchUsersQuerySerializer(serializers.Serializer[Any]):
+    """Query string of the user search. A missing ``q`` keeps the old empty
+    result; a present one must have at least two characters after trimming."""
+
+    q = serializers.CharField(required=False, default="", allow_blank=True)
+
+    def validate_q(self, value: str) -> str:
+        # "" (missing or blank q) keeps the old empty result; a present
+        # non-blank q must have at least two characters after trimming
+        # (values are not trimmed: length is checked as sent).
+        if value and len(value) < 2:
+            raise serializers.ValidationError("q must be at least 2 characters.")
+        return value
+
+
+class ListReadingHistoryQuerySerializer(PaginationQuerySerializer):
+    """Pagination query string of the reading-history list."""
+
+    page_size_default = 20
+    page_size_max = 50
+
+
+# --- Friends input serializers ---
+
+
+class ListFriendsQuerySerializer(PaginationQuerySerializer):
+    """Pagination query string of the accepted-friends list."""
+
+    include_page = False
+    page_size_default = 50
+    page_size_max = 50
+
+
+class ListFriendRequestsQuerySerializer(serializers.Serializer[Any]):
+    """Query string of the friend-request lists: incoming (default) or outgoing."""
+
+    type = serializers.ChoiceField(
+        choices=["incoming", "outgoing"], required=False, default="incoming"
+    )
+
+
+class RespondFriendRequestInputSerializer(serializers.Serializer[Any]):
+    """Body of a friend-request response: accept or decline it."""
+
+    action = serializers.ChoiceField(choices=["accept", "decline"])

@@ -1,6 +1,7 @@
 """Tests for reading lists, pagination and the library."""
 
 import json
+import uuid
 from collections.abc import Iterable
 from typing import Any
 
@@ -33,12 +34,37 @@ from lncrawler_api.utils.query_helpers import annotate_reading_history
 
 
 class PaginationRobustnessTests(TestCase):
-    def test_bad_page_param_returns_first_page(self) -> None:
+    def test_bad_page_param_on_novel_lists_is_400(self) -> None:
         make_novel(title="Only", slug="only", novel_path="o")
-        for name in ("list_novels", "search_novels", "list_all_reading_lists"):
-            response = self.client.get(reverse(name), {"page": "abc"})
-            self.assertEqual(response.status_code, 200, name)
-            self.assertEqual(payload(response)["current_page"], 1, name)
+        for name in ("list_novels", "search_novels"):
+            for params in ({"page": "abc"}, {"page_size": "abc"}, {"page_size": 51}):
+                response = self.client.get(reverse(name), params)
+                self.assertEqual(response.status_code, 400, (name, params))
+
+    def test_bad_page_param_on_reading_lists_is_400(self) -> None:
+        for params in ({"page": "abc"}, {"page_size": "abc"}, {"page_size": 101}):
+            response = self.client.get(reverse("list_all_reading_lists"), params)
+            self.assertEqual(response.status_code, 400, params)
+
+
+class RateNovelValidationTests(TestCase):
+    def setUp(self) -> None:
+        self.novel = make_novel(title="Rated", slug="rated", novel_path="r")
+
+    def _rate(self, data: object) -> Any:
+        return self.client.post(
+            reverse("rate_novel", kwargs={"novel_slug": self.novel.slug}),
+            data=json.dumps(data),
+            content_type="application/json",
+        )
+
+    def test_out_of_range_rating_is_a_400(self) -> None:
+        for rating in (0, 6, "abc", None):
+            response = self._rate({"rating": rating})
+            self.assertEqual(response.status_code, 400, repr(rating))
+
+    def test_missing_rating_is_a_400(self) -> None:
+        self.assertEqual(self._rate({}).status_code, 400)
 
 
 class ReadingListVisibilityTests(TestCase):
@@ -170,6 +196,127 @@ class ReadingListVisibilityTests(TestCase):
         )
         titles = [item["title"] for item in payload(response)["reading_lists"]]
         self.assertIn("Private", titles)
+
+
+class ReadingListInputValidationTests(TestCase):
+    def setUp(self) -> None:
+        self.owner = get_user_model().objects.create_user(
+            username="rlowner", email="rlowner@example.com", password="pw12345!"
+        )
+        self.other = get_user_model().objects.create_user(
+            username="rlother", email="rlother@example.com", password="pw12345!"
+        )
+        self.novel = make_novel(title="One", slug="one", novel_path="one")
+        self.second = make_novel(title="Two", slug="two", novel_path="two")
+        self.reading_list = ReadingList.objects.create(
+            title="List", user=self.owner, is_public=True
+        )
+        self.item = ReadingListItem.objects.create(
+            reading_list=self.reading_list, novel=self.novel, position=0
+        )
+        ReadingListItem.objects.create(
+            reading_list=self.reading_list, novel=self.second, position=1
+        )
+        self.client.force_login(self.owner)
+
+    def _put_json(self, name: str, kwargs: dict[str, Any], body: dict[str, Any]) -> Any:
+        return self.client.put(
+            reverse(name, kwargs=kwargs),
+            data=json.dumps(body),
+            content_type="application/json",
+        )
+
+    def test_user_lists_invalid_query_param_is_400(self) -> None:
+        response = self.client.get(
+            reverse("get_user_reading_lists"), {"page_size": "abc"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_update_invalid_is_public_is_400(self) -> None:
+        response = self._put_json(
+            "update_reading_list",
+            {"list_id": self.reading_list.id},
+            {"is_public": "not-a-bool"},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_add_novel_invalid_novel_id_is_400(self) -> None:
+        url = reverse("add_novel_to_list", kwargs={"list_id": self.reading_list.id})
+        self.assertEqual(
+            self.client.post(url, {"novel_id": "not-a-uuid"}).status_code, 400
+        )
+        self.assertEqual(self.client.post(url, {}).status_code, 400)
+
+    def test_update_item_negative_position_is_400(self) -> None:
+        response = self._put_json(
+            "update_list_item",
+            {"list_id": self.reading_list.id, "item_id": self.item.id},
+            {"position": -1},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_update_item_ignores_novel_id(self) -> None:
+        response = self._put_json(
+            "update_list_item",
+            {"list_id": self.reading_list.id, "item_id": self.item.id},
+            {"novel_id": str(self.second.id), "note": "kept"},
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.novel_id, self.novel.id)
+        self.assertEqual(self.item.note, "kept")
+
+    def test_reorder_invalid_bodies_are_400(self) -> None:
+        url = reverse("reorder_list_items", kwargs={"list_id": self.reading_list.id})
+        items = list(self.reading_list.items.all())
+        bodies: list[Any] = [
+            {"id": str(items[0].id), "position": 0},
+            [
+                {"id": str(items[0].id), "position": 0},
+                {"id": str(items[1].id), "position": 0},
+            ],
+            [
+                {"id": str(items[0].id), "position": -1},
+                {"id": str(items[1].id), "position": 1},
+            ],
+            [{"id": "00000000-0000-0000-0000-000000000000", "position": 0}],
+        ]
+        for body in bodies:
+            response = self.client.post(
+                url, data=json.dumps(body), content_type="application/json"
+            )
+            self.assertEqual(response.status_code, 400, body)
+
+    def test_collaborator_invalid_bodies_are_400(self) -> None:
+        url = reverse("manage_collaborators", kwargs={"list_id": self.reading_list.id})
+        for body in (
+            {},
+            {"username": self.other.username, "role": "bogus"},
+            {"user_id": "abc", "role": "reader"},
+        ):
+            response = self.client.post(
+                url, data=json.dumps(body), content_type="application/json"
+            )
+            self.assertEqual(response.status_code, 400, body)
+
+    def test_collaborator_role_update_invalid_is_400(self) -> None:
+        collaborator = ReadingListCollaborator.objects.create(
+            reading_list=self.reading_list,
+            user=self.other,
+            role=ReadingListCollaborator.EDITOR,
+        )
+        url = reverse(
+            "collaborator_detail",
+            kwargs={
+                "list_id": self.reading_list.id,
+                "collaborator_id": collaborator.id,
+            },
+        )
+        for body in ({"role": "bogus"}, {}):
+            response = self.client.put(
+                url, data=json.dumps(body), content_type="application/json"
+            )
+            self.assertEqual(response.status_code, 400, body)
 
 
 class LibraryReworkTests(TestCase):
@@ -592,3 +739,106 @@ class LibraryProgressVisibilityTests(LibraryFixtures, TestCase):
         self.assertIsNone(item["reading_history"])
         self.assertIsNone(item["reading_source"])
         self.assertFalse(item["is_bookmarked"])
+
+
+class UsersInputValidationTests(TestCase):
+    """Strict input validation of the library and user-search endpoints: an
+    invalid body field or query param is a 400, never a silent default."""
+
+    def setUp(self) -> None:
+        self.owner = get_user_model().objects.create_user(
+            username="inputowner", email="inputowner@example.com", password="pw12345!"
+        )
+        self.other = get_user_model().objects.create_user(
+            username="searchable", email="searchable@example.com", password="pw12345!"
+        )
+        self.novel = make_novel(title="Alpha", slug="alpha-input", novel_path="a-i")
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("add_novel_bookmark", kwargs={"novel_slug": self.novel.slug})
+        )
+        self.bookmark_id = str(payload(response)["bookmark_id"])
+
+    def test_library_invalid_query_params_are_400(self) -> None:
+        for params in (
+            {"sort": "bogus"},
+            {"folder": "not-a-uuid"},
+            {"page": "abc"},
+            {"page_size": "0"},
+            {"page_size": "101"},
+            {"languages": "xx"},
+        ):
+            with self.subTest(params=params):
+                response = self.client.get(reverse("list_bookmarked_novels"), params)
+                self.assertEqual(response.status_code, 400, payload(response))
+
+    def test_folder_blank_and_duplicate_names_are_400(self) -> None:
+        blank = self.client.post(
+            reverse("library_folders"),
+            data=json.dumps({"name": "   "}),
+            content_type="application/json",
+        )
+        self.assertEqual(blank.status_code, 400, payload(blank))
+
+        created = self.client.post(
+            reverse("library_folders"),
+            data=json.dumps({"name": "Favorites"}),
+            content_type="application/json",
+        )
+        self.assertEqual(created.status_code, 201, payload(created))
+        folder_id = payload(created)["id"]
+        duplicate = self.client.post(
+            reverse("library_folders"),
+            data=json.dumps({"name": "Favorites"}),
+            content_type="application/json",
+        )
+        self.assertEqual(duplicate.status_code, 400, payload(duplicate))
+
+        renamed_same = self.client.put(
+            reverse("library_folder_detail", kwargs={"folder_id": folder_id}),
+            data=json.dumps({"name": "Favorites"}),
+            content_type="application/json",
+        )
+        self.assertEqual(renamed_same.status_code, 200, payload(renamed_same))
+
+    def test_update_library_item_invalid_folder_is_400(self) -> None:
+        bad = self.client.patch(
+            reverse("update_library_item", kwargs={"bookmark_id": self.bookmark_id}),
+            data=json.dumps({"folder": "not-a-uuid"}),
+            content_type="application/json",
+        )
+        self.assertEqual(bad.status_code, 400, payload(bad))
+
+        unknown = self.client.patch(
+            reverse("update_library_item", kwargs={"bookmark_id": self.bookmark_id}),
+            data=json.dumps({"folder": str(uuid.uuid4())}),
+            content_type="application/json",
+        )
+        self.assertEqual(unknown.status_code, 404, payload(unknown))
+
+    def test_reorder_invalid_entries_are_400(self) -> None:
+        for body in (
+            {"id": self.bookmark_id, "position": 0},
+            [{"id": self.bookmark_id, "position": -1}],
+            [{"id": self.bookmark_id}],
+            [{"id": str(uuid.uuid4()), "position": 0}],
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(
+                    reverse("reorder_library"),
+                    data=json.dumps(body),
+                    content_type="application/json",
+                )
+                self.assertEqual(response.status_code, 400, payload(response))
+
+    def test_search_users_short_query_is_400_and_missing_is_empty(self) -> None:
+        short = self.client.get(reverse("search_users"), {"q": "a"})
+        self.assertEqual(short.status_code, 400, payload(short))
+
+        missing = self.client.get(reverse("search_users"))
+        self.assertEqual(missing.status_code, 200, payload(missing))
+        self.assertEqual(payload(missing), [])
+
+        found = self.client.get(reverse("search_users"), {"q": "sear"})
+        self.assertEqual(found.status_code, 200, payload(found))
+        self.assertEqual([u["username"] for u in payload(found)], ["searchable"])

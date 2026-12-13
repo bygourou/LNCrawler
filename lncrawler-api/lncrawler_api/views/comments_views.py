@@ -1,14 +1,12 @@
-import uuid
 from collections.abc import Iterable
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import PermissionDenied
-from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -19,15 +17,13 @@ from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment, CommentQuerySet, CommentVote
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.serializers.comments_serializers import (
+    AddCommentInputSerializer,
     CommentSerializer,
+    EditCommentInputSerializer,
+    VoteOnCommentInputSerializer,
     chapter_comment_context,
 )
-from lncrawler_api.utils import (
-    get_client_ip,
-    resolve_author,
-    resolve_novel_slug,
-    validate_message,
-)
+from lncrawler_api.utils import get_client_ip, resolve_novel_slug
 from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
 
 # How many reply levels are loaded under a page's roots. Deeper replies are not shown.
@@ -102,31 +98,6 @@ def _serialize_comment(
     return CommentSerializer(
         comment, context={**context, **extra_context}, profile=profile
     ).data
-
-
-def _flag(value: object) -> bool:
-    """Read a boolean flag from a JSON or form payload.
-
-    JSON booleans are kept as they are. The strings "true" and "1" mean True,
-    "false" and "0" mean False (any case). Anything else is False.
-    """
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1")
-    return False
-
-
-def _validated_comment_input(
-    data: dict[str, Any], default_spoiler: bool = False
-) -> tuple[str, bool]:
-    """Return ``(message, contains_spoiler)`` from a comment payload.
-
-    The message is stripped, then must be non-empty and at most
-    ``MAX_MESSAGE_LENGTH`` characters. Raises ``InvalidAuthoring`` otherwise.
-    """
-    message = validate_message(data.get("message"))
-    return message, _flag(data.get("contains_spoiler", default_spoiler))
 
 
 def _create_comment(
@@ -215,12 +186,17 @@ def add_comment(
     Otherwise, it's a novel comment. A ``parent_id`` makes it a reply, which
     must belong to the same novel.
     """
-    data = cast(dict[str, Any], request.data)
-    parent_id = data.get("parent_id")
-    author_name = data.get("author_name")
+    input_serializer = AddCommentInputSerializer(
+        data=request.data, context={"request": request}
+    )
+    input_serializer.is_valid(raise_exception=True)
+    validated = input_serializer.validated_data
+    parent_id = validated.get("parent_id")
 
-    user_instance, author_name = resolve_author(request, author_name)
-    message, contains_spoiler = _validated_comment_input(data)
+    user_instance = validated.get("user")
+    author_name = validated["author_name"]
+    message = validated["message"]
+    contains_spoiler = validated["contains_spoiler"]
 
     client_ip = get_client_ip(request)
     novel = resolve_novel_slug(novel_slug)
@@ -228,18 +204,14 @@ def add_comment(
     chapter = None
     parent = None
     # If we are replying to a comment, the reply takes the parent's target
-    if parent_id:
-        try:
-            parent_uuid = uuid.UUID(str(parent_id))
-        except ValueError:
-            raise DRFValidationError("Invalid parent_id") from None
+    if parent_id is not None:
         # The parent's chapter (and its source) is loaded with it so a chapter
         # reply can be serialized with the chapter labels, without extra queries.
         parent = get_object_or_404(
             Comment.objects.select_related(
                 "chapter__novel_from_source__external_source"
             ),
-            id=parent_uuid,
+            id=parent_id,
         )
         parent_chapter = parent.chapter
         parent_novel_id = parent.novel_id or (
@@ -303,14 +275,13 @@ def vote_comment(request: Request, comment_id: UUID) -> Response:
     Vote on a comment (upvote or downvote).
     """
     comment = get_object_or_404(Comment, id=comment_id)
-    vote_type = cast(dict[str, Any], request.data).get("vote_type")
+    input_serializer = VoteOnCommentInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    vote_type = input_serializer.validated_data["vote_type"]
     client_ip = get_client_ip(request)
 
-    if vote_type not in ["up", "down"]:
-        raise DRFValidationError('Invalid vote_type. Must be "up" or "down".')
-
     if not client_ip:
-        raise DRFValidationError("Could not identify the voter.")
+        raise ValidationError("Could not identify the voter.")
 
     CommentVote.objects.update_or_create(
         comment=comment, ip_address=client_ip, defaults={"vote_type": vote_type}
@@ -345,8 +316,11 @@ def edit_comment(request: Request, comment_id: UUID) -> Response:
     if comment.user != request.user:
         raise PermissionDenied("You can only edit your own comments")
 
-    message, contains_spoiler = _validated_comment_input(
-        cast(dict[str, Any], request.data), default_spoiler=comment.contains_spoiler
+    input_serializer = EditCommentInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    message = input_serializer.validated_data["message"]
+    contains_spoiler = input_serializer.validated_data.get(
+        "contains_spoiler", comment.contains_spoiler
     )
 
     # Update comment fields

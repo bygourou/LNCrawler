@@ -125,12 +125,12 @@ class ReadingPositionEndpointTests(TestCase):
             ReadingHistory.objects.filter(user=self.user, novel=self.novel).count(), 1
         )
 
-    def test_progress_is_clamped_to_zero_and_one(self) -> None:
-        self._save(self.source_a, 1, {"progress": 1.7})
-        self.assertEqual(self._history().position, 1)
-
-        self._save(self.source_a, 1, {"progress": -0.3})
-        self.assertEqual(self._history().position, 0)
+    def test_progress_out_of_range_is_refused(self) -> None:
+        for progress in (1.7, -0.3):
+            with self.subTest(progress=progress):
+                response = self._save(self.source_a, 1, {"progress": progress})
+                self.assertEqual(response.status_code, 400, payload(response))
+        self.assertFalse(ReadingHistory.objects.filter(user=self.user).exists())
 
     def test_progress_must_be_a_finite_number(self) -> None:
         bodies = [

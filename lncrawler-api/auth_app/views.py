@@ -22,6 +22,7 @@ from auth_app.serializers import (
     LoginSerializer,
     RegisterSerializer,
     ResetPasswordSerializer,
+    UserExistsQuerySerializer,
 )
 from lncrawler_api.serializers.users_serializers import UserSerializer
 
@@ -164,8 +165,10 @@ class UserExistsView(APIView):
     throttle_classes = (UserExistsRateThrottle,)
 
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        username = request.query_params.get("username", "")
-        email = request.query_params.get("email", "")
+        serializer = UserExistsQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        username = serializer.validated_data["username"]
+        email = serializer.validated_data["email"]
 
         username_exists = (
             User.objects.filter(username=username).exists() if username else False

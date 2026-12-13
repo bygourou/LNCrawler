@@ -64,7 +64,11 @@ def _drf_validation_body(exc: DRFValidationError) -> ApiErrorBody:
     errors: dict[str, list[str]] = {}
     _flatten(exc.detail, "", non_field, errors)
     body: ApiErrorBody = {
-        "detail": non_field[0] if non_field else "Invalid input.",
+        # The first message, so clients that only show `detail` still say what was wrong.
+        "detail": next(
+            iter(non_field + [m for ms in errors.values() for m in ms]),
+            "Invalid input.",
+        ),
         "code": exc.default_code or "invalid",
     }
     if errors:

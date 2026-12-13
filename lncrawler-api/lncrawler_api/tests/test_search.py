@@ -450,3 +450,33 @@ class PaginateCountParamTests(TestCase):
     def test_count_and_count_queryset_are_exclusive(self) -> None:
         with self.assertRaises(ValueError):
             self._paginate(count=1, count_queryset=Novel.objects.values("pk"))
+
+
+class SearchQueryValidationTests(TestCase):
+    """Invalid search/autocomplete query values are a 400, never silently defaulted."""
+
+    def test_invalid_search_params_are_400(self) -> None:
+        for params in (
+            {"sort_by": "bogus"},
+            {"sort_order": "sideways"},
+            {"min_rating": "abc"},
+            {"min_rating": "99"},
+            {"status": "Bogus"},
+            {"adult": "maybe"},
+            {"languages": "xx"},
+            {"language": "xx"},
+        ):
+            response = self.client.get(reverse("search_novels"), params)
+            self.assertEqual(response.status_code, 400, params)
+
+    def test_invalid_autocomplete_params_are_400(self) -> None:
+        cases: list[dict[str, str]] = [
+            {"type": "bogus", "query": "x"},
+            {"query": "x"},
+            {"type": "tag", "query": "x", "limit": "abc"},
+            {"type": "tag", "query": "x", "limit": "51"},
+            {"type": "tag", "query": "x", "limit": "0"},
+        ]
+        for params in cases:
+            response = self.client.get(reverse("autocomplete_suggestion"), params)
+            self.assertEqual(response.status_code, 400, params)

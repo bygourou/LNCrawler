@@ -1,4 +1,4 @@
-from typing import Any, cast
+from typing import cast
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
@@ -16,8 +16,12 @@ from auth_app.models import CustomUser
 from lncrawler_api.errors import ConflictError
 from lncrawler_api.models.users_models import Friendship
 from lncrawler_api.serializers.profile_serializers import FriendshipSerializer
-from lncrawler_api.serializers.users_serializers import UserSerializer
-from lncrawler_api.utils.pagination import parse_page_size
+from lncrawler_api.serializers.users_serializers import (
+    ListFriendRequestsQuerySerializer,
+    ListFriendsQuerySerializer,
+    RespondFriendRequestInputSerializer,
+    UserSerializer,
+)
 
 User = get_user_model()
 
@@ -54,9 +58,9 @@ def list_friends(request: Request) -> Response:
     The frontend consumes a bare array (User[]), so we keep the response shape
     and cap the result via page_size instead of returning a paginated envelope.
     """
-    limit = parse_page_size(
-        request, default=MAX_FRIENDS_PER_REQUEST, max_size=MAX_FRIENDS_PER_REQUEST
-    )
+    query_serializer = ListFriendsQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    limit: int = query_serializer.validated_data["page_size"]
     serializer = UserSerializer(
         _friend_users(cast(CustomUser, request.user), limit=limit),
         many=True,
@@ -70,7 +74,9 @@ def list_friends(request: Request) -> Response:
 @permission_classes([IsAuthenticated])
 def list_friend_requests(request: Request) -> Response:
     """List the authenticated user's friend requests: ?type=incoming (default) or outgoing."""
-    direction = request.query_params.get("type", "incoming")
+    query_serializer = ListFriendRequestsQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    direction: str = query_serializer.validated_data["type"]
     if direction == "outgoing":
         friendships = Friendship.objects.filter(
             requester=cast(CustomUser, request.user), status=Friendship.PENDING
@@ -155,9 +161,9 @@ def send_friend_request(request: Request, username: str) -> Response:
 @permission_classes([IsAuthenticated])
 def respond_friend_request(request: Request, friendship_id: UUID) -> Response:
     """Accept or decline an incoming request. Declining deletes the request."""
-    action = cast(dict[str, Any], request.data).get("action")
-    if action not in ("accept", "decline"):
-        raise ValidationError("action must be 'accept' or 'decline'.")
+    serializer = RespondFriendRequestInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    action: str = serializer.validated_data["action"]
 
     with transaction.atomic():
         friendship = get_object_or_404(

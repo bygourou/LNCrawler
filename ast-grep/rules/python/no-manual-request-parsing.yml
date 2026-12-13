@@ -1,0 +1,30 @@
+id: no-manual-request-parsing
+language: Python
+severity: error
+message: 'Validate request input with a serializer: pass request.data / request.query_params as data=, then read validated_data.'
+note: |
+  Hand-parsing request.data / request.GET / request.query_params scatters validation, silently
+  defaults bad input and produces ad-hoc error bodies. An input serializer
+  (<Action>InputSerializer / <View>QuerySerializer in serializers/<domain>_serializers.py) with
+  is_valid(raise_exception=True) validates in one place and the exception handler renders the
+  400 in the error contract. Invalid query params are a 400 too, never a silent default.
+files:
+  - "lncrawler-api/lncrawler_api/views/**"
+  - "lncrawler-api/auth_app/views.py"
+ignores:
+  - "**/tests/**"
+rule:
+  kind: attribute
+  all:
+    - has:
+        field: object
+        regex: '^(self\.)?request$'
+    - has:
+        field: attribute
+        regex: '^(data|GET|POST|query_params)$'
+  not:
+    inside:
+      kind: keyword_argument
+      has:
+        field: name
+        regex: '^data$'

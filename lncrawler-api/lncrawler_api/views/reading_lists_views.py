@@ -27,6 +27,15 @@ from lncrawler_api.serializers import (
     ReadingListSerializer,
     get_reading_list_role,
 )
+from lncrawler_api.serializers.reading_lists_serializers import (
+    AddCollaboratorInputSerializer,
+    AddNovelToListInputSerializer,
+    GetUserReadingListsQuerySerializer,
+    ListAllReadingListsQuerySerializer,
+    ReorderListItemsInputSerializer,
+    UpdateCollaboratorInputSerializer,
+    UpdateListItemInputSerializer,
+)
 from lncrawler_api.utils.pagination import paginated_response as _paginated_response
 from lncrawler_api.utils.query_helpers import novel_queryset, reading_lists_queryset
 from lncrawler_api.utils.responses import forbidden as _forbidden
@@ -57,7 +66,9 @@ def list_all_reading_lists(request: Request) -> Response:
     """
     List all public reading lists, with optional title/description search.
     """
-    search = request.GET.get("search", "")
+    query_serializer = ListAllReadingListsQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    search = query_serializer.validated_data["search"]
 
     query_set = reading_lists_queryset(request.user, full=False).filter(is_public=True)
 
@@ -77,6 +88,8 @@ def get_user_reading_lists(request: Request) -> Response:
     Get all reading lists the current user can edit or read: their own lists
     plus lists shared with them as editor or reader.
     """
+    query_serializer = GetUserReadingListsQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
     query_set = (
         reading_lists_queryset(request.user, full=False)
         .filter(
@@ -135,13 +148,12 @@ def update_reading_list(request: Request, list_id: UUID) -> Response:
         "You do not have permission to edit this reading list.",
     )
 
-    if "is_public" in request.data and role != "owner":
-        _forbidden("Only the owner can change a list's visibility.")
-
     serializer = ReadingListSerializer(
         reading_list, data=request.data, partial=True, context={"request": request}
     )
     serializer.is_valid(raise_exception=True)
+    if "is_public" in serializer.validated_data and role != "owner":
+        _forbidden("Only the owner can change a list's visibility.")
     serializer.save()
     # Re-fetch through the filtered queryset so the response never echoes
     # adult items the viewer is not allowed to see.
@@ -190,13 +202,15 @@ def add_novel_to_list(request: Request, list_id: UUID) -> Response:
             .first()
         )
         next_position = (highest_position.position + 1) if highest_position else 0
-        data = cast(dict[str, Any], request.data).copy()
-        data["position"] = next_position
+        input_serializer = AddNovelToListInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        novel_id = input_serializer.validated_data["novel_id"]
+        data: dict[str, Any] = {"novel_id": novel_id, "position": next_position}
+        if "note" in input_serializer.validated_data:
+            data["note"] = input_serializer.validated_data["note"]
 
         serializer = ReadingListItemSerializer(data=data)
         serializer.is_valid(raise_exception=True)
-        # Get novel to ensure it exists
-        novel_id = serializer.validated_data["novel_id"]
         get_object_or_404(Novel, id=novel_id)
 
         if ReadingListItem.objects.filter(
@@ -236,13 +250,12 @@ def update_list_item(request: Request, list_id: UUID, item_id: UUID) -> Response
         _forbidden("You do not have permission to modify this reading list.")
 
     # An item's novel is immutable; only note and position can be changed.
-    data = request.data
-    if isinstance(data, dict):
-        data = data.copy()
-        data.pop("novel_id", None)
-        data.pop("novel", None)
+    input_serializer = UpdateListItemInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
 
-    serializer = ReadingListItemSerializer(item, data=data, partial=True)
+    serializer = ReadingListItemSerializer(
+        item, data=input_serializer.validated_data, partial=True
+    )
     serializer.is_valid(raise_exception=True)
     serializer.save()
     item.novel = novel_queryset(
@@ -294,9 +307,8 @@ def reorder_list_items(request: Request, list_id: UUID) -> Response:
         "You do not have permission to modify this reading list.",
     )
 
-    # Validate request data format
-    if not isinstance(request.data, list):
-        raise ValidationError("Expected a list of items with id and position.")
+    input_serializer = ReorderListItemsInputSerializer(data=request.data, many=True)
+    input_serializer.is_valid(raise_exception=True)
 
     # Validate every entry and build the reorder plan before touching the DB.
     items_by_id = {
@@ -306,27 +318,15 @@ def reorder_list_items(request: Request, list_id: UUID) -> Response:
     seen_ids: set[str] = set()
     positions: set[int] = set()
     plan: list[tuple[ReadingListItem, int]] = []
-    for item_data in request.data:
-        if not isinstance(item_data, dict):
-            raise ValidationError("Each entry must be an object with id and position.")
+    for item_data in input_serializer.validated_data:
+        item_id = str(item_data["id"])
+        position = item_data["position"]
 
-        item_id = item_data.get("id")
-        position = item_data.get("position")
-
-        if (
-            not isinstance(item_id, str)
-            or item_id not in items_by_id
-            or item_id in seen_ids
-        ):
+        if item_id not in items_by_id or item_id in seen_ids:
             raise ValidationError(
                 "Every entry must reference a distinct item of this list by a valid id."
             )
-        if (
-            isinstance(position, bool)
-            or not isinstance(position, int)
-            or position < 0
-            or position in positions
-        ):
+        if position in positions:
             raise ValidationError("Positions must be unique non-negative integers.")
 
         seen_ids.add(item_id)
@@ -379,18 +379,13 @@ def manage_collaborators(request: Request, list_id: UUID) -> Response:
     if role != "owner":
         _forbidden("Only the owner can manage collaborators.")
 
-    data = cast(dict[str, Any], request.data)
-    target_role = data.get("role", ReadingListCollaborator.EDITOR)
-    if target_role not in dict(ReadingListCollaborator.ROLE_CHOICES):
-        raise ValidationError("Invalid role.")
-
-    user_id = data.get("user_id")
-    username = data.get("username")
+    input_serializer = AddCollaboratorInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    target_role = input_serializer.validated_data["role"]
+    user_id = input_serializer.validated_data.get("user_id")
+    username = input_serializer.validated_data.get("username")
     if user_id:
-        try:
-            user = User.objects.filter(pk=int(user_id)).first()
-        except TypeError, ValueError:
-            raise ValidationError("Invalid user_id.") from None
+        user = User.objects.filter(pk=user_id).first()
     elif username:
         user = User.objects.filter(username=username).first()
     else:
@@ -434,10 +429,9 @@ def collaborator_detail(
     )
 
     if request.method == "PUT":
-        target_role = cast(dict[str, Any], request.data).get("role")
-        if target_role not in dict(ReadingListCollaborator.ROLE_CHOICES):
-            raise ValidationError("Invalid role.")
-        collaborator.role = cast(str, target_role)
+        input_serializer = UpdateCollaboratorInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        collaborator.role = input_serializer.validated_data["role"]
         collaborator.save(update_fields=["role"])
         serializer = ReadingListCollaboratorSerializer(
             collaborator, context={"request": request}

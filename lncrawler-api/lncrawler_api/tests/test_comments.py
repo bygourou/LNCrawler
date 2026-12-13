@@ -356,6 +356,15 @@ class CommentWriteTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Comment.objects.filter(message="Hello").exists())
 
+    def test_add_comment_rejects_an_invalid_spoiler_flag(self) -> None:
+        response = self.client.post(
+            self.add_url,
+            {"message": "Hello", "author_name": "Guest", "contains_spoiler": "banana"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Comment.objects.exists())
+
     def test_spoiler_string_false_is_not_a_spoiler(self) -> None:
         response = self.client.post(
             self.add_url,
@@ -433,6 +442,19 @@ class CommentWriteTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.put(
             self.edit_url(comment), {"message": "   "}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        comment.refresh_from_db()
+        self.assertEqual(comment.message, "Original")
+        self.assertFalse(comment.edited)
+
+    def test_edit_rejects_an_invalid_spoiler_flag(self) -> None:
+        comment = self.owned_comment()
+        self.client.force_login(self.owner)
+        response = self.client.put(
+            self.edit_url(comment),
+            {"message": "Changed", "contains_spoiler": "banana"},
+            format="json",
         )
         self.assertEqual(response.status_code, 400)
         comment.refresh_from_db()

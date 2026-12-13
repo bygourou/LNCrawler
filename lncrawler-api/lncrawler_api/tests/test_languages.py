@@ -267,3 +267,14 @@ class SearchLanguageFilterTests(LanguageAwareSourceTestCase):
         self.assertEqual(response.status_code, 200)
         titles = [n["slug"] for n in payload(response)["results"]]
         self.assertEqual(titles.count("bilingue"), 1)
+
+    def test_unsupported_language_is_a_400_everywhere(self) -> None:
+        for view_name, kwargs in (
+            ("home_page", {}),
+            ("search_novels", {}),
+            ("novel_detail_by_slug", {"novel_slug": self.novel.slug}),
+        ):
+            response = self.client.get(
+                reverse(view_name, kwargs=kwargs), {"languages": "xx"}
+            )
+            self.assertEqual(response.status_code, 400, view_name)

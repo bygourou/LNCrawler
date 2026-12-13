@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from auth_app.models import CustomUser
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
 from lncrawler_api.serializers.reviews_serializers import (
+    NovelReviewsQuerySerializer,
     ReactionCreateSerializer,
     ReviewCreateSerializer,
     ReviewSerializer,
@@ -25,6 +26,8 @@ from lncrawler_api.utils.pagination import paginated_reviews_response
 def novel_reviews(request: Request, novel_slug: str) -> Response:
     """Get all reviews for a novel with pagination"""
     novel = resolve_novel_slug(novel_slug)
+    query_serializer = NovelReviewsQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
     reviews = (
         Review.objects.filter(novel=novel)
         .select_related("user", "novel__canonical_source")

@@ -1,0 +1,25 @@
+id: no-manual-request-parsing
+valid:
+  - |
+    serializer = RatingInputSerializer(data=request.data)
+  - |
+    query = SearchQuerySerializer(data=request.query_params)
+  - |
+    serializer = self.get_serializer(data=self.request.data)
+  - |
+    user = request.user
+invalid:
+  - |
+    rating = request.data.get("rating")
+  - |
+    data = cast(dict[str, Any], request.data)
+  - |
+    search = request.GET.get("search", "")
+  - |
+    q = self.request.query_params.get("q")
+  - |
+    if "is_public" in request.data:
+        pass
+  - |
+    for item in request.data:
+        pass

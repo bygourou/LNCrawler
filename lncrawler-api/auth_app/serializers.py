@@ -53,6 +53,11 @@ class RegisterSerializer(serializers.ModelSerializer[CustomUser]):
         return user
 
 
+class UserExistsQuerySerializer(serializers.Serializer[Any]):
+    username = serializers.CharField(required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+
+
 class LoginSerializer(serializers.Serializer[Any]):
     username = serializers.CharField(required=True)
     password = serializers.CharField(required=True, write_only=True)

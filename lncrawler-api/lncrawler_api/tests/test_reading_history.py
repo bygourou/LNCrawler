@@ -105,6 +105,11 @@ class ReadingHistoryListTests(TestCase):
             ["bar", "baz"],
         )
 
+    def test_invalid_pagination_params_are_400(self) -> None:
+        for query in ("?page=abc", "?page=0", "?page_size=abc", "?page_size=51"):
+            with self.subTest(query=query):
+                self.assertEqual(self.history(query).status_code, 400)
+
     def test_other_users_entries_are_invisible(self) -> None:
         other = get_user_model().objects.create_user(
             username="other", email="other@example.com", password="pw12345!"

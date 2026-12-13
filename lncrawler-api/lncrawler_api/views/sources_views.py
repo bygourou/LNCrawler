@@ -13,7 +13,6 @@ from rest_framework.response import Response
 
 from auth_app.models import CustomUser
 from lncrawler_api.errors import NotFoundError, UnavailableForLegalReasons
-from lncrawler_api.languages import parse_languages
 from lncrawler_api.models import Novel, NovelFromSource, SourceVote, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.serializers import (
@@ -21,7 +20,14 @@ from lncrawler_api.serializers import (
     NovelSerializer,
     NovelSourceSerializer,
 )
-from lncrawler_api.serializers.sources_serializers import GalleryImageSerializer
+from lncrawler_api.serializers.sources_serializers import (
+    GalleryImageSerializer,
+    NovelChaptersBySourceQuerySerializer,
+    SourceDetailQuerySerializer,
+    SourceEpubQuerySerializer,
+    SourceImageGalleryQuerySerializer,
+    VoteOnSourceInputSerializer,
+)
 from lncrawler_api.services.epub_service import (
     cached_epub,
     enqueue_epub_job,
@@ -32,7 +38,6 @@ from lncrawler_api.utils.bot_detection import is_bot_request
 from lncrawler_api.utils.chapter_access import display_number
 from lncrawler_api.utils.chapter_label import get_labeler
 from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
-from lncrawler_api.utils.pagination import parse_page_size
 from lncrawler_api.utils.query_helpers import novel_queryset, sources_queryset
 
 
@@ -48,16 +53,6 @@ class ChapterUnavailable(NotFoundError):
     """A chapter exists but has no content; context is the unavailable-chapter payload."""
 
     code = "chapter_unavailable"
-
-
-def _parse_int(raw: str | int | None) -> int | None:
-    """The int of a query parameter, or None when it is missing or not a number."""
-    if raw is None:
-        return None
-    try:
-        return int(raw)
-    except TypeError, ValueError:
-        return None
 
 
 def _has_volumes(source: NovelFromSource) -> bool:
@@ -87,6 +82,8 @@ def source_detail(request: Request, novel_slug: str, source_slug: str) -> Respon
         source_slug=source_slug,
     )
 
+    query_serializer = SourceDetailQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
     serializer = NovelSourceSerializer(
         source, context={"request": request}, profile="detail"
     )
@@ -113,7 +110,7 @@ def source_detail(request: Request, novel_slug: str, source_slug: str) -> Respon
         novel,
         context={
             "request": request,
-            "languages": parse_languages(request.GET.getlist("languages")),
+            "languages": query_serializer.validated_data["languages"],
         },
         profile="detail",
     ).data
@@ -126,9 +123,9 @@ def vote_source(request: Request, novel_slug: str, source_slug: str) -> Response
     """
     Upvote or downvote a specific novel source
     """
-    vote_type = cast(dict[str, Any], request.data).get("vote_type")
-    if vote_type not in ["up", "down"]:
-        raise ValidationError('Invalid vote type. Use "up" or "down".')
+    input_serializer = VoteOnSourceInputSerializer(data=request.data)
+    input_serializer.is_valid(raise_exception=True)
+    vote_type = input_serializer.validated_data["vote_type"]
 
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
@@ -166,31 +163,29 @@ def novel_chapters_by_source(
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
 
-    chapters = source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+    query_serializer = NovelChaptersBySourceQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    validated = query_serializer.validated_data
+    search = validated["search"]
+    page_size = validated["page_size"]
+    page_number = validated.get("page")
+    around = validated.get("around")
 
-    search = request.GET.get("search", "").strip()
+    chapters = source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
     if search:
         chapters = chapters.filter(
             Q(title__icontains=search) | Q(chapter_id__icontains=search)
         )
 
-    # Pagination parameters
-    page_number: int | str = request.GET.get("page", 1)
-    page_size = parse_page_size(request, 100, 500)  # Higher default for chapters
-
     paginator = Paginator(chapters, page_size)
     if not search:
         # The stored count of all the source's chapters (services/chapter_stats), not a COUNT over the list.
         paginator.count = source.chapters_count
-    around = _parse_int(request.GET.get("around"))
-    # Chapter numbers are positive and fit a bigint: anything else is ignored, like input that is not a number
-    if around is not None and not 1 <= around <= 2**63 - 1:
-        around = None
-    if "page" not in request.GET and around is not None and not search:
+    if page_number is None and around is not None and not search:
         # One indexed count of the chapters up to `around`; the page is the one holding the last of them.
         upto = source.chapters.filter(chapter_id__lte=around).count()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         page_number = max(1, -(-upto // page_size))
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(page_number if page_number is not None else 1)
 
     serializer = ChapterSerializer(page_obj, many=True)
     overview_rel = source.overview_picture_path
@@ -284,13 +279,14 @@ def source_image_gallery(
     if total_images == 0:
         raise NotFound("No images found for this source")
 
-    # Pagination parameters
-    page_size = parse_page_size(request, 20, 100)
+    query_serializer = SourceImageGalleryQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    page_size = query_serializer.validated_data["page_size"]
 
     # Paginate over the image count only; rows are streamed below, so a source
     # with tens of thousands of images never lands in memory all at once.
     paginator = Paginator(range(total_images), page_size)
-    page_obj = paginator.get_page(_parse_int(request.GET.get("page", 1)))
+    page_obj = paginator.get_page(query_serializer.validated_data["page"])
     start = (page_obj.number - 1) * page_size
     end = start + page_size
 
@@ -377,16 +373,11 @@ def _resolve_epub_request(
             "This work is unavailable due to a DMCA takedown request."
         )
 
-    raw_volume = request.GET.get("volume")
-    if raw_volume in (None, ""):
-        volume = None
-    else:
-        try:
-            volume = int(raw_volume)
-        except TypeError, ValueError:
-            raise ValidationError("Invalid volume.") from None
-        if not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
-            raise NotFound("Volume not found for this source.")
+    query_serializer = SourceEpubQuerySerializer(data=request.query_params)
+    query_serializer.is_valid(raise_exception=True)
+    volume = query_serializer.validated_data.get("volume")
+    if volume is not None and not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+        raise NotFound("Volume not found for this source.")
 
     return source, volume
 

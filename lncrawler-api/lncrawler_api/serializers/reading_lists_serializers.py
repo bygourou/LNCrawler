@@ -9,6 +9,7 @@ from lncrawler_api.models.users_models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
+from lncrawler_api.serializers.fields import PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
@@ -151,3 +152,51 @@ class ReadingListSerializer(
         return ReadingListItemSerializer(
             self._visible_items(obj), many=True, context=self.context
         ).data
+
+
+class ListAllReadingListsQuerySerializer(PaginationQuerySerializer):
+    page_size_default = 20
+    page_size_max = 100
+
+    search = serializers.CharField(
+        required=False, default="", allow_blank=True, trim_whitespace=False
+    )
+
+
+class GetUserReadingListsQuerySerializer(PaginationQuerySerializer):
+    page_size_default = 20
+    page_size_max = 100
+
+
+class AddNovelToListInputSerializer(serializers.Serializer[Any]):
+    novel_id = serializers.UUIDField()
+    note = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+
+class UpdateListItemInputSerializer(serializers.Serializer[Any]):
+    note = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    position = serializers.IntegerField(required=False, min_value=0)
+
+
+class ReorderListItemsInputSerializer(serializers.Serializer[Any]):
+    id = serializers.UUIDField()
+    position = serializers.IntegerField(min_value=0)
+
+
+class AddCollaboratorInputSerializer(serializers.Serializer[Any]):
+    user_id = serializers.IntegerField(required=False)
+    username = serializers.CharField(required=False, trim_whitespace=False)
+    role = serializers.ChoiceField(
+        choices=ReadingListCollaborator.ROLE_CHOICES,
+        required=False,
+        default=ReadingListCollaborator.EDITOR,
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if not attrs.get("user_id") and not attrs.get("username"):
+            raise serializers.ValidationError("Provide a user_id or username.")
+        return attrs
+
+
+class UpdateCollaboratorInputSerializer(serializers.Serializer[Any]):
+    role = serializers.ChoiceField(choices=ReadingListCollaborator.ROLE_CHOICES)

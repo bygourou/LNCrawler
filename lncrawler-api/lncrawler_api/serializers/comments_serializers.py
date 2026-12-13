@@ -6,8 +6,10 @@ from rest_framework import serializers
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment, CommentVote
 from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.serializers.fields import AuthorResolutionSerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.users_serializers import UserSerializer
+from lncrawler_api.utils.authoring import MAX_MESSAGE_LENGTH
 from lncrawler_api.utils.ip_utils import get_client_ip
 
 
@@ -21,6 +23,28 @@ def chapter_comment_context(request: HttpRequest, chapter: Chapter) -> dict[str,
         "source_name": source.external_source.source_name,
         "source_slug": source.source_slug,
     }
+
+
+class AddCommentInputSerializer(AuthorResolutionSerializer):
+    message = serializers.CharField(trim_whitespace=True, max_length=MAX_MESSAGE_LENGTH)
+    contains_spoiler = serializers.BooleanField(required=False, default=False)
+    author_name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        trim_whitespace=True,
+    )
+    parent_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class EditCommentInputSerializer(serializers.Serializer[Any]):
+    message = serializers.CharField(trim_whitespace=True, max_length=MAX_MESSAGE_LENGTH)
+    # No default: an absent flag keeps the comment's current value.
+    contains_spoiler = serializers.BooleanField(required=False)
+
+
+class VoteOnCommentInputSerializer(serializers.Serializer[Any]):
+    vote_type = serializers.ChoiceField(choices=["up", "down"])
 
 
 class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]):

@@ -180,13 +180,39 @@ class NovelUpdatesImportTests(TestCase):
         response = self.client.post(reverse("parse_novelupdates_import"))
         self.assertIn(response.status_code, (401, 403))
 
-    def test_apply_ignores_non_dict_entries(self) -> None:
+    def test_apply_rejects_non_dict_entries(self) -> None:
         response = self._apply(
             [1, "x", None, {"novel_id": str(self.novel.id), "chapter": 1}]
         )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(NovelBookmark.objects.exists())
+
+    def test_apply_rejects_invalid_entry_fields(self) -> None:
+        cases: list[list[Any]] = [
+            [{"novel_id": "not-a-uuid"}],
+            [{"chapter": 1}],
+            [{"novel_id": str(self.novel.id), "chapter": -1}],
+            [{"novel_id": str(self.novel.id), "volume": "abc"}],
+            [{"novel_id": str(self.novel.id), "folder": "x" * 256}],
+        ]
+        for entries in cases:
+            with self.subTest(entries=entries):
+                response = self._apply(entries)
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(NovelBookmark.objects.exists())
+
+    def test_apply_skips_an_unknown_novel(self) -> None:
+        import uuid
+
+        response = self._apply([{"novel_id": str(uuid.uuid4()), "chapter": 1}])
         self.assertEqual(response.status_code, 200, payload(response))
-        self.assertEqual(payload(response)["bookmarked"], 1)
-        self.assertEqual(payload(response)["skipped"], 3)
+        self.assertEqual(payload(response)["bookmarked"], 0)
+        self.assertEqual(payload(response)["skipped"], 1)
+
+    def test_parse_rejects_a_missing_file(self) -> None:
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("parse_novelupdates_import"), data={})
+        self.assertEqual(response.status_code, 400)
 
     def test_apply_does_not_regress_progress(self) -> None:
         ReadingHistory.objects.create(

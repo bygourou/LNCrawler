@@ -83,10 +83,16 @@ class SourceGalleryTests(MergeTestCase):
             [image["image_name"] for image in payload(response)["images"]], ["c.jpg"]
         )
 
-    def test_non_numeric_page_is_the_first_page(self) -> None:
+    def test_non_numeric_page_is_rejected(self) -> None:
         response = self.get_gallery(page="abc")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(payload(response)["current_page"], 1)
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_page_size_is_rejected(self) -> None:
+        cases: list[str | int] = ["abc", 0, 101]
+        for raw in cases:
+            with self.subTest(page_size=raw):
+                response = self.get_gallery(page_size=raw)
+                self.assertEqual(response.status_code, 400)
 
     def test_source_without_a_source_path_does_not_500(self) -> None:
         NovelFromSource.objects.filter(pk=self.source.pk).update(source_folder=None)
