@@ -8,7 +8,7 @@ Paywall is per novel: premium chapters are skipped and counted; most novels are 
 import json
 import logging
 import re
-from typing import Any, ClassVar, cast
+from typing import ClassVar, cast
 from urllib.parse import quote_plus, urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -46,7 +46,7 @@ class NHVNovelsCrawler(Crawler):
     def _novel_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out: list[SearchResult] = []
         for a in soup.select('a[href*="/novels/"]'):
-            url = urljoin(self.home_url, a.get("href", ""))
+            url = urljoin(self.home_url, str(a.get("href") or ""))
             if not re.fullmatch(re.escape(self.home_url) + r"novels/[^/?#]+/", url):
                 continue
             img = a.find("img", alt=True)
@@ -69,13 +69,13 @@ class NHVNovelsCrawler(Crawler):
                     if h and h.get_text(strip=True):
                         title = h.get_text(" ", strip=True)
                         break
-            out.append(str(SearchResult(title=title or url, url=url)))
+            out.append(SearchResult(title=title or url, url=url))
         return out
 
     def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache:
             return self._catalog_cache
-        seen: dict[str, Any] = {}
+        seen: dict[str, SearchResult] = {}
         for page in range(1, _MAX_PAGES + 1):
             url = f"{self.home_url}novels/" + (f"page/{page}/" if page > 1 else "")
             new = 0
@@ -100,7 +100,7 @@ class NHVNovelsCrawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}&post_type=novel")
-        seen: dict[str, Any] = {}
+        seen: dict[str, SearchResult] = {}
         for r in self._novel_cards(soup):
             seen.setdefault(r.url, r)
         return list(seen.values())[:50]
@@ -143,7 +143,7 @@ class NHVNovelsCrawler(Crawler):
             try:
                 self.novel_tags = [
                     str(t).strip()
-                    for t in json.loads(btn["data-novel-tags"])
+                    for t in json.loads(str(btn["data-novel-tags"]))
                     if str(t).strip()
                 ]
             except ValueError:
@@ -156,20 +156,18 @@ class NHVNovelsCrawler(Crawler):
             if item.get("data-type") != "free":
                 locked += 1
                 continue
-            url = item.get("data-url") or ""
+            url = str(item.get("data-url") or "")
             link = item.select_one("a.chapter-title-link")
-            url = url or (link["href"] if link else "")
+            url = url or (str(link["href"]) if link else "")
             if not url:
                 continue
             t = item.select_one(".chapter-title")
             self.chapters.append(
-                str(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        title=t.get_text(" ", strip=True) if t else "",
-                        url=url,
-                        volume=1,
-                    )
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=t.get_text(" ", strip=True) if t else "",
+                    url=url,
+                    volume=1,
                 )
             )
         if locked:

@@ -1,10 +1,10 @@
 import json
 import logging
 import re
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urljoin
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -31,7 +31,7 @@ def _toc_data(soup: BeautifulSoup) -> dict[str, Any]:
                 data, _ = json.JSONDecoder().raw_decode(text, start + len(_DATA_MARKER))
             except ValueError:
                 return {}
-            return data
+            return cast(dict[str, Any], data)
     return {}
 
 
@@ -50,9 +50,9 @@ class RanobesComCrawler(Crawler):
             headers={"Referer": self.home_url},
         )
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         for a in soup.select("a[href]"):
-            href = a.get("href", "")
+            href = str(a.get("href") or "")
             if (
                 not re.match(r"^https?://ranobes\.com/ranobe/\d+", str(href or ""))
                 or href in seen
@@ -68,10 +68,7 @@ class RanobesComCrawler(Crawler):
             )
             cover = self.absolute_url(match.group(1).strip("'\"")) if match else None
             results.append(
-                str(
-                    SearchResult(title=a.get_text(strip=True), url=href, cover=cover)
-                    or ""
-                )
+                SearchResult(title=a.get_text(strip=True), url=href, cover=cover)
             )
         return results
 
@@ -90,9 +87,9 @@ class RanobesComCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        desc = str(soup.select_one('meta[property="og:title"]') or "")
-        if desc:
-            self.novel_title = desc.get("content", "").strip()
+        title_tag = soup.select_one('meta[property="og:title"]')
+        if isinstance(title_tag, Tag):
+            self.novel_title = str(title_tag.get("content") or "").strip()
         if not self.novel_title:
             h1 = soup.select_one("h1")
             self.novel_title = h1.get_text(strip=True) if h1 else ""
@@ -114,14 +111,12 @@ class RanobesComCrawler(Crawler):
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
         # Translation status ("Перевод: Активен"), else the original one.
-        status_link = str(
-            soup.select_one('.r-fullstory-spec a[href*="/tags/status-trs/"]')
-            or soup.select_one('.r-fullstory-spec a[href*="/tags/status-end/"]')
-            or ""
-        )
+        status_link = soup.select_one(
+            '.r-fullstory-spec a[href*="/tags/status-trs/"]'
+        ) or soup.select_one('.r-fullstory-spec a[href*="/tags/status-end/"]')
         self.status = NovelStatus.unknown
-        if status_link is not None:
-            key = status_link.get("href", "").rstrip("/").split("/")[-1].lower()
+        if isinstance(status_link, Tag):
+            key = str(status_link.get("href") or "").rstrip("/").split("/")[-1].lower()
             self.status = _TRANSLATION_STATUS.get(key, NovelStatus.unknown)
 
         genres = [
@@ -140,17 +135,17 @@ class RanobesComCrawler(Crawler):
                 if t.strip()
             ]
 
-        toc_url = None
+        toc_url: str | None = None
         for a in soup.select("a[href]"):
-            href = urljoin(self.novel_url, a.get("href", ""))
+            href = urljoin(self.novel_url, str(a.get("href") or ""))
             if re.match(r"^https?://ranobes\.com/chapters/[^/]+/$", href):
                 toc_url = href
                 break
         if not toc_url:
             return
 
-        seen = set()
-        entries: list[Any] = []
+        seen: set[str] = set()
+        entries: list[tuple[str, str]] = []
         page = 1
         pages_count = 1
         while page <= min(pages_count, 300):
