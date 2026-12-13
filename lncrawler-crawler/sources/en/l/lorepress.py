@@ -24,7 +24,7 @@ Volumes are labelled "Volume N" from the ``volumes`` list (names are null on the
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urljoin
 
 from bs4 import BeautifulSoup
@@ -169,7 +169,7 @@ class LorePressCrawler(Crawler):
     def _catalog(self) -> list[SearchResult]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
-            return cached
+            return cast(list[SearchResult], cached)
         soup = self.make_soup(self.get_response(f"{self.home_url}browse").text)
         rows: list[SearchResult] = []
         seen = set()
@@ -197,7 +197,7 @@ class LorePressCrawler(Crawler):
             )
             image = card.select_one("img")
             cover = (
-                urljoin(self.home_url, image["src"])
+                urljoin(self.home_url, str(image["src"]))
                 if image and image.get("src")
                 else None
             )
@@ -270,7 +270,7 @@ class LorePressCrawler(Crawler):
             )
 
         for image in about.select("img"):
-            src = image.get("src") or ""
+            src = str(image.get("src") or "")
             if "/uploads/" in src:
                 self.novel_cover = urljoin(self.home_url, src)
                 break

@@ -14,10 +14,8 @@ Rows carrying a lock marker are skipped and counted in the log.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
-
-from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -107,9 +105,9 @@ class LuminaretranslationsCrawler(Crawler):
         if not soup.select_one(".series-info"):
             raise LNException(f"Series page not found: {self.novel_url}")
 
-        title = soup.select_one(".series-info h1, h1")
-        if title:
-            self.novel_title = title.get_text(" ", strip=True)
+        heading_el = soup.select_one(".series-info h1, h1")
+        if heading_el:
+            self.novel_title = heading_el.get_text(" ", strip=True)
 
         facts: dict[str, Any] = {}
         facts_el = soup.select_one(".series-side .facts")
@@ -165,10 +163,10 @@ class LuminaretranslationsCrawler(Crawler):
                     locked += 1
                     continue
                 title_el = link.select_one(".ttl")
-                title = cast(Tag, (title_el or link).get_text(" ", strip=True))
+                title = (title_el or link).get_text(" ", strip=True)
                 if _ILLUSTRATION_RE.search(title):
                     continue
-                url = self.absolute_url(link["href"])
+                url = self.absolute_url(str(link["href"]))
                 if url in seen:
                     continue
                 seen.add(url)
@@ -183,14 +181,11 @@ class LuminaretranslationsCrawler(Crawler):
                     )
                     volume_used = True
                 self.chapters.append(
-                    str(
-                        Chapter(
-                            id=len(self.chapters) + 1,
-                            url=url,
-                            title=title,
-                            volume=volume_id,
-                        )
-                        or ""
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        url=url,
+                        title=title,
+                        volume=volume_id,
                     )
                 )
 

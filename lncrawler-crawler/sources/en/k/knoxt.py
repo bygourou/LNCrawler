@@ -82,12 +82,12 @@ class KnoxT(MangaStreamTemplate):
     def parse_search_item(self, tag: Tag) -> SearchResult:
         # The title link in search results holds only an image, so take the
         # title from the link attribute or the headline.
-        a = str(tag.select_one("h2 a[href]") or tag.select_one("a.tip[href]"))
+        a = tag.select_one("h2 a[href]") or tag.select_one("a.tip[href]")
         assert a is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        title = (a.get("title") or a.get_text()).strip()
+        title = (str(a.get("title") or "") or a.get_text()).strip()
         return SearchResult(
             title=title,
-            url=self.absolute_url(a["href"]),
+            url=self.absolute_url(str(a["href"])),
             cover=self.image_url(tag.select_one("img")),
         )
 
@@ -126,13 +126,13 @@ class KnoxT(MangaStreamTemplate):
                 break
             fresh = 0
             for item in items:
-                a = str(item.select_one("a.tip[href]"))
+                a = item.select_one("a.tip[href]")
                 if not a:
                     continue
-                title = (a.get("title") or a.get_text()).strip()
+                title = (str(a.get("title") or "") or a.get_text()).strip()
                 if not title:
                     continue
-                url = self.absolute_url(a["href"])
+                url = self.absolute_url(str(a["href"]))
                 if url in seen:
                     continue
                 seen.add(url)
