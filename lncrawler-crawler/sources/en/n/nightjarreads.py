@@ -25,7 +25,7 @@ import html as html_lib
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import parse_qs, quote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -128,7 +128,7 @@ class NightjarReadsCrawler(Crawler):
     def _catalog(self) -> list[dict[str, Any]]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
-            return cached
+            return cast(list[dict[str, Any]], cached)
         html = self.get_response(f"{self.home_url}browse").text
         rows: list[dict[str, Any]] = []
         seen = set()
@@ -280,7 +280,7 @@ class NightjarReadsCrawler(Crawler):
                 break
             free_rows.extend(rows)
 
-        by_number: dict[str, Any] = {}
+        by_number: dict[int, Any] = {}
         for row in free_rows:
             number = row.get("number")
             if isinstance(number, int) and row.get("tier") == "free":

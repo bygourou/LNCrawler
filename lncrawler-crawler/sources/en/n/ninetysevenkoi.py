@@ -63,12 +63,12 @@ def _strip_lines(body: str) -> str:
     )
 
 
-def _blurb(soup: BeautifulSoup) -> list[Any]:
+def _blurb(soup: BeautifulSoup) -> list[str]:
     """The paragraphs after the series page's "<code> » <title> by <author>" line, up to its tag line."""
     body = soup.select_one(".entry-content")
     if body is None:
         return []
-    lines: list[Any] = []
+    lines: list[str] = []
     for p in body.find_all("p")[1:]:
         text = p.get_text(" ", strip=True)
         if _BLURB_STOP_RE.match(text):
@@ -78,7 +78,7 @@ def _blurb(soup: BeautifulSoup) -> list[Any]:
     return lines
 
 
-def _synopsis(paras: list[Any], chapter1: str) -> str:
+def _synopsis(paras: list[str], chapter1: str) -> str:
     """The blurb: the prose after the last chat-excerpt line, without decoration lines (fewer than
     3 letters) or lines that are chapter 1 text. Empty when nothing is left."""
     last = max((i for i, p in enumerate(paras) if _SPEAKER_RE.match(p)), default=-1)
@@ -97,6 +97,11 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     category_fallback = True
     version = 2
     body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    # Filled on first use: the site API's posts and the category -> series title map.
+    _all: list[dict[str, Any]] | None = None
+    _series: dict[str, str] | None = None
+    # series title -> (series page URL, its blurb)
+    _info: dict[str, tuple[str | None, str]]
 
     def initialize(self) -> None:
         super().initialize()
@@ -111,7 +116,7 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         base = self.home_url.rstrip("/")
         for a in self.get_soup(self.home_url).select("a[href]"):
             href = (
-                urljoin(self.home_url, a["href"])
+                urljoin(self.home_url, str(a["href"]))
                 .split("?")[0]
                 .split("#")[0]
                 .rstrip("/")
@@ -124,18 +129,18 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 pages.setdefault(href.rsplit("/", 1)[-1], href + "/")
         return pages
 
-    def _all_posts(self) -> list[Any]:
+    def _all_posts(self) -> list[dict[str, Any]]:
         if self._all is None:
             self._all = self._posts()
         return self._all
 
-    def _series_map(self) -> dict[str, Any]:
+    def _series_map(self) -> dict[str, str]:
         """Category slug -> series title, for each category that is a series."""
         if self._series is None:
             self._series = self._build_series()
         return self._series
 
-    def _build_series(self) -> dict[str, Any]:
+    def _build_series(self) -> dict[str, str]:
         members: dict[str, Any] = {}
         names: dict[str, Any] = {}
         first: dict[
