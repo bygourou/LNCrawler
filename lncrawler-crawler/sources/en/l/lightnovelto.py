@@ -140,7 +140,9 @@ class LightNovelToCrawler(Crawler):
         self.novel_synopsis = (book.get("description") or "").strip()
 
         # "Type | Web Novel" next to the status: the edition label.
-        type_label = soup.find("span", string=lambda t: t and t.strip() == "Type")
+        type_label = soup.find(
+            "span", string=lambda t: t is not None and t.strip() == "Type"
+        )
         type_value = type_label.find_next_sibling() if type_label else None
         if isinstance(type_value, Tag):
             self.novel_edition = type_value.get_text(strip=True)
@@ -149,7 +151,9 @@ class LightNovelToCrawler(Crawler):
         self.novel_tags = list(dict.fromkeys(genres))
 
         # The visible "Status" label tells hiatus apart; JSON-LD says "Incomplete" for it too.
-        status_label = soup.find("span", string=lambda t: t and t.strip() == "Status")
+        status_label = soup.find(
+            "span", string=lambda t: t is not None and t.strip() == "Status"
+        )
         value = status_label.find_next_sibling() if status_label else None
         label_text = (
             value.get_text(strip=True).lower() if isinstance(value, Tag) else ""

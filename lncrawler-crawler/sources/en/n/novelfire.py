@@ -114,7 +114,7 @@ class NovelFireCrawler(Crawler):
                 self.chapters.append(
                     Chapter(
                         id=len(self.chapters) + 1,
-                        title=a.get("title") or a.get_text(strip=True),
+                        title=str(a.get("title") or a.get_text(strip=True)),
                         url=self.absolute_url(a["href"]),
                     )
                 )

@@ -201,12 +201,16 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         self.novel_synopsis = "\n".join(sections.get("summary", []))
 
         link = soup.find(
-            "a", href=lambda h: h and h.rstrip("/") == f"{self.home_url}{cat['slug']}"
+            "a",
+            href=lambda h: (
+                h is not None and h.rstrip("/") == f"{self.home_url}{cat['slug']}"
+            ),
         )
         group = link.find_parent("li") if link is not None else None
         group = (
             group.find_parent(
-                "li", class_=lambda c: c and "menu-item-has-children" in c
+                "li",
+                class_=lambda c: c is not None and "menu-item-has-children" in c,
             )
             if group
             else None

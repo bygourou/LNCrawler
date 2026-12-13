@@ -72,7 +72,9 @@ class DMTranslations(Crawler):
         if content:
             # The "Synopsis:" label is bold on some novels and plain text on others.
             marker = content.find(
-                string=lambda t: t and t.strip().rstrip(":").strip() == "Synopsis"
+                string=lambda t: (
+                    t is not None and t.strip().rstrip(":").strip() == "Synopsis"
+                )
             )
             node = (marker.find_parent("p") or marker.parent) if marker else None
             if node is not None:

@@ -228,7 +228,7 @@ class NovelManiaCrawler(Crawler):
                 continue
             link_p = promo.find_next_sibling("p")
             if link_p is not None and link_p.find(
-                "a", href=lambda h: h and "/novels/" in h
+                "a", href=lambda h: h is not None and "/novels/" in h
             ):
                 link_p.decompose()
             promo.decompose()

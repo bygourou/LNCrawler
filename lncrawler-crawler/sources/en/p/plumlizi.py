@@ -11,7 +11,7 @@ are removed from the body and recorded as the novel's translators and editors.
 
 import re
 from html import unescape
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -126,7 +126,7 @@ class PlumliziCrawler(WPCategoryTemplate):
         target = hrefs.pop()
         if urlparse(target).path.rstrip("/") == urlparse(chapter.url).path.rstrip("/"):
             return ""
-        return cast(str, target)
+        return target
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")

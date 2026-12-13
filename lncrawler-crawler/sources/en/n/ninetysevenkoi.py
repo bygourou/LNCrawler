@@ -181,7 +181,10 @@ class NinetySevenKoiCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             title = (
                 unescape(str(og["content"])).strip() if og and og.get("content") else ""
             )
-            links = {_path(urljoin(url, a["href"])) for a in soup.select("a[href]")}
+            links = {
+                _path(urljoin(url, str(a.get("href") or "")))
+                for a in soup.select("a[href]")
+            }
             pages[url] = (title, links, _blurb(soup))
         out: dict[str, Any] = {}
         for s in series:

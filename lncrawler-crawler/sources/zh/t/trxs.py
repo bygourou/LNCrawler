@@ -92,7 +92,9 @@ class TrxsCrawler(Crawler):
                 logger.warning("trxs search rate-limited (one search per 60 seconds)")
                 break
             results.extend(self._parse_listing(soup))
-            nxt = soup.find("a", string=lambda s: s and s.strip() == "下一页")
+            nxt = soup.find(
+                "a", string=lambda s: s is not None and s.strip() == "下一页"
+            )
             if not nxt or not nxt.get("href") or page + 1 >= _MAX_SEARCH_PAGES:
                 break
             soup = self.get_soup(self.absolute_url(nxt["href"]), encoding="gbk")
