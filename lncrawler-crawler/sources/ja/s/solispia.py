@@ -8,7 +8,7 @@ scraper passes the Cloudflare proxy without a challenge.
 """
 
 import logging
-from typing import Any, ClassVar
+from typing import ClassVar
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -36,17 +36,17 @@ class SolispiaCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _pass_r18_gate(self, soup: BeautifulSoup) -> None:
+    def _pass_r18_gate(self, soup: BeautifulSoup) -> BeautifulSoup | None:
         form = soup.select_one('form[action*="/r18/proceed"]')
         if not isinstance(form, Tag):
             return None
-        token = form.select_one('input[name="_token"]')
-        token = str(token.get("value") if isinstance(token, Tag) else None or "")
+        token_el = form.select_one('input[name="_token"]')
+        token = str(token_el.get("value") if isinstance(token_el, Tag) else None or "")
         if not token:
             return None
-        intended = form.select_one('input[name="intended"]')
+        intended_el = form.select_one('input[name="intended"]')
         intended = str(
-            intended.get("value") if isinstance(intended, Tag) else None or ""
+            intended_el.get("value") if isinstance(intended_el, Tag) else None or ""
         )
         action = self.absolute_url(form.get("action"), page_url=self.novel_url)
         self.submit_form(
@@ -61,7 +61,7 @@ class SolispiaCrawler(Crawler):
         )
         if not isinstance(link, Tag):
             return None
-        info: list[Any] = []
+        info: list[str] = []
         author = card.select_one("a.orange-underline")
         if isinstance(author, Tag):
             info.append(author.get_text(" ", strip=True))
@@ -80,7 +80,7 @@ class SolispiaCrawler(Crawler):
         )
 
     def _collect(self, soup: BeautifulSoup, page_url: str) -> list[SearchResult]:
-        items: list[Any] = []
+        items: list[SearchResult] = []
         for card in soup.select(".novel-content"):
             item = self._parse_card(card, page_url)
             if item is not None:
@@ -97,8 +97,8 @@ class SolispiaCrawler(Crawler):
             f"{self.home_url}search",
             params={"searchType": "novel", "query": query},
         )
-        results: list[Any] = []
-        seen = set()
+        results: list[SearchResult] = []
+        seen: set[str] = set()
         for item in self._collect(soup, self.home_url):
             if item.url in seen:
                 continue
@@ -107,8 +107,8 @@ class SolispiaCrawler(Crawler):
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results: list[Any] = []
-        seen = set()
+        results: list[SearchResult] = []
+        seen: set[str] = set()
         page = 1
         while len(results) < offset + limit and page <= 100:
             soup = self.get_soup(
@@ -159,17 +159,16 @@ class SolispiaCrawler(Crawler):
         if isinstance(synopsis, Tag):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
-        genres: list[Any] = []
-        tags: list[Any] = []
+        genres: list[str] = []
+        tags: list[str] = []
         status = NovelStatus.ongoing
         for span in soup.select(".tag-large span"):
-            classes = span.get("class") or []
             text = span.get_text(" ", strip=True)
             if not text:
                 continue
-            if "genre" in classes:
+            if "genre" in (span.get("class") or []):
                 genres.append(text)
-            elif "tag-status" in classes:
+            elif "tag-status" in (span.get("class") or []):
                 status = _STATUSES.get(text, status)
             else:
                 tags.append(text)

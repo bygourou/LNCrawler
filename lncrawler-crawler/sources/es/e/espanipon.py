@@ -14,10 +14,11 @@ Not to be confused with the disabled novelasligeras.net ("NOVA") source.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -66,26 +67,28 @@ class EspaniponCrawler(Crawler):
 
     @staticmethod
     def _meta(soup: BeautifulSoup, name: str) -> str:
-        tag = str(soup.select_one(f'meta[property="{name}"]'))
-        return (tag.get("content") or "").strip() if tag else ""
+        tag = soup.select_one(f'meta[property="{name}"]')
+        if not isinstance(tag, Tag):
+            return ""
+        return str(tag.get("content") or "").strip()
 
     @staticmethod
-    def _body(soup: BeautifulSoup) -> Any:
+    def _body(soup: BeautifulSoup) -> Tag | None:
         return soup.select_one("div.post-body.entry-content") or soup.select_one(
             "div.post-body"
         )
 
     @staticmethod
-    def _synopsis_label(body: Tag) -> Any:
+    def _synopsis_label(body: Tag) -> NavigableString | None:
         return body.find(string=SYNOPSIS_LABEL_RE)
 
     def _chapter_anchors(
-        self, body: Tag, label: str | None = None
+        self, body: Tag, label: NavigableString | None = None
     ) -> list[tuple[str, str]]:
         anchors: list[tuple[str, str]] = []
-        seen = set()
+        seen: set[str] = set()
         novel_url = self.novel_url.rstrip("/")
-        links = body.select("a[href]")
+        links: list[Tag] = body.select("a[href]")
         if label is not None:
             # Chapter links follow the "Sinopsis:" label; the header has the translator link.
             after = {id(a) for a in label.find_all_next("a", href=True)}
@@ -136,9 +139,11 @@ class EspaniponCrawler(Crawler):
                 chapters.append((entry_title, alt))
         return chapters
 
-    def _synopsis(self, body: Tag, chapter_urls: Any, label: str | None = None) -> str:
-        parts: list[Any] = []
-        nodes = body.find_all(string=True)
+    def _synopsis(
+        self, body: Tag, chapter_urls: set[str], label: NavigableString | None = None
+    ) -> str:
+        parts: list[str] = []
+        nodes: list[NavigableString] = body.find_all(string=True)
         if label is not None:
             # Start after the "Sinopsis:" label, not at the header fields above it.
             after = {id(n) for n in label.find_all_next(string=True)}
