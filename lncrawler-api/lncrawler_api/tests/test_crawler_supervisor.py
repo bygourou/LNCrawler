@@ -14,30 +14,32 @@ import tempfile
 import threading
 import time
 import uuid
-from datetime import timedelta
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Never
+from typing import Any, Never
 from unittest import mock
+from uuid import UUID
 
 import psycopg
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import connection, connections
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 
-from ..models import Job
+from ..models import Job, Novel
 from ..services import worker_pool
 from .helpers import bare_novel
 
 
-def _supervisor():
+def _supervisor() -> Any:
     import crawler_supervisor  # the module is standalone: it imports no Django
 
     return crawler_supervisor
 
 
-def _connect(autocommit=True):
+def _connect(autocommit: bool = True) -> psycopg.Connection[Any]:
     """A psycopg connection to the test database: the supervisor's connect() reads .env."""
     params = connection.get_connection_params()
     keys = ("dbname", "user", "password", "host", "port")
@@ -46,12 +48,12 @@ def _connect(autocommit=True):
     )
 
 
-def _run(sql, params=None) -> None:
+def _run(sql: str, params: Any = None) -> None:
     with connection.cursor() as cur:
         cur.execute(sql, params)
 
 
-def _job(**fields):
+def _job(**fields: Any) -> Job:
     fields.setdefault("job_type", Job.JOB_TYPE_DOWNLOAD)
     return Job.objects.create(**fields)
 
@@ -60,7 +62,7 @@ class ClaimTests(TestCase):
     def setUp(self) -> None:
         self.sup = _supervisor()
 
-    def _claim(self):
+    def _claim(self) -> Any:
         with connection.cursor() as cur:
             cur.execute(self.sup.CLAIM_SQL)
             return cur.fetchone()
@@ -72,7 +74,7 @@ class ClaimTests(TestCase):
         self.assertEqual(claimed[3], 1)
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_DOWNLOADING)
-        self.assertIsNotNone(job.lease_until)
+        assert job.lease_until is not None
         remaining = (job.lease_until - timezone.now()).total_seconds()
         self.assertAlmostEqual(remaining, self.sup.LEASE_SECONDS, delta=10)
 
@@ -86,6 +88,7 @@ class ClaimTests(TestCase):
         claimed = self._claim()
         self.assertEqual(claimed[3], 2)
         job.refresh_from_db()
+        assert job.lease_until is not None
         self.assertGreater(job.lease_until, timezone.now() + timedelta(seconds=60))
 
     def test_the_lease_is_shorter_than_one_allowed_read(self) -> None:
@@ -127,7 +130,13 @@ class RequeueTests(TestCase):
         self.sup = _supervisor()
         self.novel = bare_novel("queued", "queued")
 
-    def _job(self, status, retry_count=0, lease=None, novel=None):
+    def _job(
+        self,
+        status: str,
+        retry_count: int = 0,
+        lease: datetime | None = None,
+        novel: Novel | None = None,
+    ) -> Job:
         return Job.objects.create(
             job_type=Job.JOB_TYPE_DOWNLOAD,
             status=status,
@@ -242,7 +251,9 @@ class ConcurrentClaimTests(TransactionTestCase):
         try:
             with conn_a.cursor() as cur:
                 cur.execute(self.sup.CLAIM_SQL)
-                self.assertEqual(str(cur.fetchone()[0]), str(job.pk))
+                row = cur.fetchone()
+                assert row is not None
+                self.assertEqual(str(row[0]), str(job.pk))
             # conn_a holds the row lock until it commits: the other claim skips it.
             with _connect() as conn_b, conn_b.cursor() as cur:
                 cur.execute(self.sup.CLAIM_SQL)
@@ -264,13 +275,15 @@ class WorkerFailureTests(TransactionTestCase):
     def setUp(self) -> None:
         self.sup = _supervisor()
 
-    def _worker(self, rows, runner, **kwargs):
+    def _worker(
+        self, rows: Iterable[Any], runner: Callable[..., Any], **kwargs: Any
+    ) -> worker_pool.WarmWorker:
         """A warm worker whose claim hands it ``rows`` once each, on a real connection."""
         pending = list(rows)
         conn = _connect()
         self.addCleanup(conn.close)
 
-        def claim(_conn):
+        def claim(_conn: Any) -> Any:
             return pending.pop(0) if pending else None
 
         kwargs.setdefault("max_jobs", 1)  # one job, then the exit rule
@@ -283,13 +296,13 @@ class WorkerFailureTests(TransactionTestCase):
             **kwargs,
         )
 
-    def _claimed(self, **fields):
+    def _claimed(self, **fields: Any) -> Job:
         fields.setdefault("status", Job.STATUS_DOWNLOADING)
         fields.setdefault("attempt", 1)
         fields.setdefault("lease_until", timezone.now() + timedelta(seconds=120))
         return _job(**fields)
 
-    def _raise(self, job_id, job_type, payload, attempt) -> Never:
+    def _raise(self, job_id: UUID, job_type: str, payload: str, attempt: int) -> Never:
         raise RuntimeError("the job blew up")
 
     def test_a_failed_job_is_requeued_and_the_next_job_runs(self) -> None:
@@ -301,7 +314,7 @@ class WorkerFailureTests(TransactionTestCase):
         ]
         ran = []
 
-        def runner(job_id, job_type, payload, attempt) -> None:
+        def runner(job_id: UUID, job_type: str, payload: str, attempt: int) -> None:
             ran.append(job_id)
             if str(job_id) == str(first.pk):
                 raise RuntimeError("the job blew up")
@@ -335,10 +348,11 @@ class WorkerFailureTests(TransactionTestCase):
         job = self._claimed(lease_until=timezone.now() + timedelta(seconds=5))
         started = timezone.now()
 
-        def runner(job_id, job_type, payload, attempt) -> None:
+        def runner(job_id: UUID, job_type: str, payload: str, attempt: int) -> None:
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
                 job.refresh_from_db()
+                assert job.lease_until is not None
                 if job.lease_until > started + timedelta(seconds=60):
                     return
                 time.sleep(0.02)
@@ -359,7 +373,7 @@ class HostClaimTests(TestCase):
     def setUp(self) -> None:
         self.sup = _supervisor()
 
-    def _claim(self):
+    def _claim(self) -> Any:
         with connection.cursor() as cur:
             cur.execute(self.sup.CLAIM_SQL)
             return cur.fetchone()
@@ -474,7 +488,9 @@ class _FakeConn:
         self.closed = True
 
 
-def _warm_worker(run_job, rows=(), **kwargs):
+def _warm_worker(
+    run_job: Callable[..., Any], rows: Iterable[Any] = (), **kwargs: Any
+) -> Any:
     """A warm worker on a fake connection: ``rows`` are what each claim returns, in order.
 
     No DB, no real cgroup and no waiting: what is under test is the loop's decisions.
@@ -483,7 +499,7 @@ def _warm_worker(run_job, rows=(), **kwargs):
     pending = list(rows)
     claimed = []
 
-    def claim(_conn):
+    def claim(_conn: Any) -> Any:
         claimed.append(len(pending))
         return pending.pop(0) if pending else None
 
@@ -496,7 +512,7 @@ def _warm_worker(run_job, rows=(), **kwargs):
     kwargs.setdefault(
         "renewal", worker_pool.LeaseRenewal(renew=mock.Mock(return_value=True))
     )
-    worker = worker_pool.WarmWorker(run_job, claim=claim, **kwargs)
+    worker: Any = worker_pool.WarmWorker(run_job, claim=claim, **kwargs)
     worker.claimed = claimed
     worker.pending = pending
     return worker
@@ -505,7 +521,7 @@ def _warm_worker(run_job, rows=(), **kwargs):
 class ExitRuleTests(SimpleTestCase):
     """The two exit rules of a warm worker."""
 
-    def _cgroup(self, content=None):
+    def _cgroup(self, content: str | None = None) -> str:
         """A fixture stand-in for /sys/fs/cgroup/memory.max (never the real one)."""
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory, True)
@@ -520,7 +536,7 @@ class ExitRuleTests(SimpleTestCase):
         rows = [(uuid.uuid4(), Job.JOB_TYPE_DOWNLOAD, "https://x.example/a", 1)] * 60
         seen = []
 
-        def run_job(job_id, job_type, payload, attempt) -> None:
+        def run_job(job_id: UUID, job_type: str, payload: str, attempt: int) -> None:
             seen.append((os.getpid(), str(job_id)))
 
         worker = _warm_worker(
@@ -597,7 +613,7 @@ class LeaseRenewalTests(SimpleTestCase):
         seen = []
         events = {"first": threading.Event(), "second": threading.Event()}
 
-        def renew(job_id, attempt, seconds) -> bool:
+        def renew(job_id: str, attempt: int, seconds: float) -> bool:
             seen.append((threading.current_thread().name, job_id, attempt))
             events[job_id].set()
             return True
@@ -618,7 +634,7 @@ class LeaseRenewalTests(SimpleTestCase):
     def test_a_reclaimed_job_stops_being_renewed(self) -> None:
         calls = []
 
-        def renew(job_id, attempt, seconds) -> bool:
+        def renew(job_id: str, attempt: int, seconds: float) -> bool:
             calls.append((job_id, attempt))
             return False
 
@@ -640,7 +656,7 @@ class LeaseRenewalTests(SimpleTestCase):
     def test_stop_closes_the_renewal_threads_connections(self) -> None:
         renewed = threading.Event()
 
-        def renew(job_id, attempt, seconds) -> bool:
+        def renew(job_id: str, attempt: int, seconds: float) -> bool:
             renewed.set()
             return True
 
@@ -648,7 +664,7 @@ class LeaseRenewalTests(SimpleTestCase):
         renewal.start()
         renewal.set_job("job", 1)
         self.assertTrue(renewed.wait(20))
-        with mock.patch.object(worker_pool.connections, "close_all") as close_all:
+        with mock.patch.object(connections, "close_all") as close_all:
             renewal.stop()  # joins the thread, whose exit closes its connection
         close_all.assert_called_once_with()
 
@@ -661,12 +677,12 @@ class WarmWorkerClaimTests(TransactionTestCase):
             _job(status=Job.STATUS_CREATED, host=f"{index}.example")
         conn = _connect()
         self.addCleanup(conn.close)
-        state = {"jobs": 0, "peak": None}
+        state: dict[str, Any] = {"jobs": 0, "peak": None}
 
-        def rss():
+        def rss() -> int:
             return state["peak"] if state["peak"] is not None else 10
 
-        def runner(job_id, job_type, payload, attempt) -> None:
+        def runner(job_id: UUID, job_type: str, payload: str, attempt: int) -> None:
             state["jobs"] += 1
             Job.objects.filter(pk=job_id).update(status=Job.STATUS_DOWNLOAD_COMPLETED)
             if state["jobs"] == 2:
@@ -704,7 +720,7 @@ class CrewTests(SimpleTestCase):
     def setUp(self) -> None:
         self.sup = _supervisor()
 
-    def _proc(self, pid, running=True):
+    def _proc(self, pid: int, running: bool = True) -> Any:
         proc = mock.Mock(pid=pid, returncode=0)
         proc.poll.return_value = None if running else 0
         return proc
@@ -787,7 +803,7 @@ class CommandWorkerTests(TestCase):
 
         self.addCleanup(job_lease.unpin)
         ensure_crawler_on_path()
-        self.order = []
+        self.order: list[tuple[Any, ...]] = []
 
     def test_the_browser_is_closed_and_the_health_written_between_jobs(self) -> None:
         rows = [
@@ -797,16 +813,16 @@ class CommandWorkerTests(TestCase):
         pending = list(rows)
         order = self.order
 
-        def claim(_conn):
+        def claim(_conn: Any) -> Any:
             return pending.pop(0) if pending else None
 
-        def runner(job_id, job_type, payload) -> None:
+        def runner(job_id: UUID, job_type: str, payload: str) -> None:
             order.append(("job", str(job_id)))
 
-        def health(job_id, attempt) -> None:
+        def health(job_id: UUID, attempt: int) -> None:
             order.append(("health", str(job_id), attempt))
 
-        patches = [
+        patches: list[Any] = [
             mock.patch("crawler_supervisor.claim", claim),
             mock.patch(
                 "lncrawler_api.services.worker_pool.claim_connection",
@@ -860,11 +876,11 @@ class CommandWorkerTests(TestCase):
         row = (uuid.uuid4(), Job.JOB_TYPE_SEARCH, "some query", 1)
         order = self.order
 
-        def _exit(code) -> Never:
+        def _exit(code: int) -> Never:
             order.append(("exit", code))
             raise SystemExit(code)
 
-        patches = [
+        patches: list[Any] = [
             mock.patch("crawler_supervisor.claim", lambda _conn: row),
             mock.patch(
                 "lncrawler_api.services.worker_pool.claim_connection",
@@ -912,7 +928,7 @@ class InertWorkerTests(SimpleTestCase):
             if thread.name == "job-lease-renewal"
         }
 
-    def _new_renewal_threads(self):
+    def _new_renewal_threads(self) -> list[threading.Thread]:
         return [
             thread
             for thread in threading.enumerate()
@@ -965,6 +981,7 @@ class InertWorkerTests(SimpleTestCase):
         )
         renewal.start()
         thread = renewal._thread
+        assert thread is not None
         self.assertTrue(thread.daemon)  # a stuck beat cannot hold the process open
         renewal.stop()
         self.assertFalse(thread.is_alive())
