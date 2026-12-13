@@ -1,5 +1,6 @@
 """Tests for the calculate_similarities management command."""
 
+from collections.abc import Iterable
 from io import StringIO
 
 from django.core.management import call_command
@@ -7,12 +8,25 @@ from django.db.models import F
 from django.test import TestCase
 
 from ..management.commands.calculate_similarities import MIN_SIMILARITY
-from ..models import Author, ExternalSource, NovelFromSource, NovelSimilarity, Tag
+from ..models import (
+    Author,
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    NovelSimilarity,
+    Tag,
+)
 from .helpers import make_novel
 
 
 class CalculateSimilaritiesCommandTests(TestCase):
-    def _novel(self, slug, title, tags=(), authors=()):
+    def _novel(
+        self,
+        slug: str,
+        title: str,
+        tags: Iterable[Tag] = (),
+        authors: Iterable[Author] = (),
+    ) -> Novel:
         novel = make_novel(title=title, slug=slug, novel_path=slug)
         source = NovelFromSource.objects.create(
             novel=novel,

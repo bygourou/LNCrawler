@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -15,7 +16,7 @@ from ..services import DownloaderService
 from .helpers import bare_novel, make_source
 
 
-def _load():
+def _load() -> tuple[Any, Any]:
     from lncrawler_api.services.downloader_service import _load_app
 
     App = _load_app()
@@ -24,14 +25,16 @@ def _load():
     return App, Crawler
 
 
-def _stub_crawler(Crawler, version, bodies, calls):
+def _stub_crawler(version: int, bodies: dict[int, str], calls: list[int]) -> Any:
+    from lncrawl.core.crawler import Crawler
+
     class StubCrawler(Crawler):
         base_url = "http://stub.invalid/"
         source_name = "stub.invalid"
 
-        def download_chapter_body(self, chapter):
+        def download_chapter_body(self, chapter: Any) -> str:
             calls.append(chapter.id)
-            return bodies.get(chapter.id)
+            return cast(str, bodies.get(chapter.id))
 
     StubCrawler.version = version
     return StubCrawler
@@ -45,16 +48,21 @@ class FetchChapterBodyTests(SimpleTestCase):
         self.downloader = downloader
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-version-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.calls = []
+        self.calls: list[int] = []
 
-    def _app(self, version, bodies=None, chapters=None):
+    def _app(
+        self,
+        version: int,
+        bodies: dict[int, str] | None = None,
+        chapters: list[Any] | None = None,
+    ) -> Any:
         app = self.App()
-        app.crawler = _stub_crawler(self.Crawler, version, bodies or {}, self.calls)()
+        app.crawler = _stub_crawler(version, bodies or {}, self.calls)()
         app.output_path = self.tmp
         app.chapters = chapters or [self._chapter(1)]
         return app
 
-    def _chapter(self, chapter_id, url=None):
+    def _chapter(self, chapter_id: int, url: str | None = None) -> Any:
         from lncrawl.models import Chapter
 
         return Chapter(
@@ -63,7 +71,7 @@ class FetchChapterBodyTests(SimpleTestCase):
             title=f"Chapter {chapter_id}",
         )
 
-    def _write(self, chapter_id, **fields):
+    def _write(self, chapter_id: int, **fields: Any) -> Path:
         data = {
             "id": chapter_id,
             "url": f"http://stub.invalid/{chapter_id}",
@@ -78,9 +86,9 @@ class FetchChapterBodyTests(SimpleTestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
-    def _read(self, chapter_id):
+    def _read(self, chapter_id: int) -> dict[str, Any]:
         path = Path(self.tmp) / "json" / f"{chapter_id:05}.json"
-        return json.loads(path.read_text(encoding="utf-8"))
+        return cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
 
     def test_same_version_restores_without_download(self) -> None:
         self._write(1, source_version=2)
@@ -142,9 +150,7 @@ class FetchChapterBodyTests(SimpleTestCase):
 
         # First pass reads both files, then the reload after the failed fetch breaks.
         broken = json.JSONDecodeError("broken", "", 0)
-        with mock.patch.object(
-            self.downloader.json, "load", side_effect=[first, second, broken]
-        ):
+        with mock.patch.object(json, "load", side_effect=[first, second, broken]):
             self.downloader.fetch_chapter_body(app)
 
         self.assertEqual(self.calls, [1, 2])
@@ -168,9 +174,10 @@ class InjectExistingChaptersTests(TestCase):
             title="One",
         )
 
-    def _app(self, version):
+    def _app(self, version: int) -> Any:
+        from lncrawl.core.crawler import Crawler
+
         app = self.App()
-        Crawler = self.Crawler
 
         class StubCrawler(Crawler):
             base_url = "http://stub.invalid/"
@@ -185,6 +192,7 @@ class InjectExistingChaptersTests(TestCase):
 
         source = DownloaderService._inject_existing_chapters(app, "http://my-novel/1")
 
+        assert source is not None
         self.assertEqual(source.pk, self.source.pk)
         self.assertEqual([c["id"] for c in app.crawler.existing_chapters], [1])
         self.assertEqual(app.crawler.existing_meta["title"], "My Novel")
@@ -194,6 +202,7 @@ class InjectExistingChaptersTests(TestCase):
 
         source = DownloaderService._inject_existing_chapters(app, "http://my-novel/1")
 
+        assert source is not None
         self.assertEqual(source.pk, self.source.pk)
         self.assertEqual(app.crawler.existing_chapters, [])
         self.assertEqual(app.crawler.existing_meta["title"], "My Novel")
@@ -207,7 +216,7 @@ class FromMetaJsonSourceVersionTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
 
-    def _write_meta(self, chapters=None, **novel_extra):
+    def _write_meta(self, chapters: list[Any] | None = None, **novel_extra: Any) -> str:
         directory = os.path.join(self.tmp, "mynovel", "src")
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")
@@ -271,12 +280,18 @@ class FromMetaJsonSourceVersionTests(TestCase):
         source = NovelFromSource.objects.get()
         self.assertEqual(source.chapters_count, 3)
         self.assertEqual(source.available_chapters_count, 2)
-        self.assertEqual(source.first_available_chapter.chapter_id, 1)
-        self.assertEqual(source.latest_available_chapter.chapter_id, 3)
+        first_chapter = source.first_available_chapter
+        assert first_chapter is not None
+        self.assertEqual(first_chapter.chapter_id, 1)
+        latest_chapter = source.latest_available_chapter
+        assert latest_chapter is not None
+        self.assertEqual(latest_chapter.chapter_id, 3)
 
         # The re-crawl drops chapters 2 and 3 (no user data on them): the stats follow the rows.
         NovelFromSource.from_meta_json(self._write_meta(chapters=chapters[:1]))
         source.refresh_from_db()
         self.assertEqual(source.chapters_count, 1)
         self.assertEqual(source.available_chapters_count, 1)
-        self.assertEqual(source.latest_available_chapter.chapter_id, 1)
+        final_chapter = source.latest_available_chapter
+        assert final_chapter is not None
+        self.assertEqual(final_chapter.chapter_id, 1)

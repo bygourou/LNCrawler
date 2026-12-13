@@ -11,6 +11,8 @@ so this test cannot pass by it being deleted everywhere; the one crawler
 still disabled in code since 4.4 keeps the class-side half of the rule honest.
 """
 
+from typing import ClassVar
+
 from django.test import SimpleTestCase
 
 from ..utils.crawler_path import ensure_crawler_on_path
@@ -21,6 +23,8 @@ from lncrawl.core.sources import load_sources
 
 
 class HasMtlTests(SimpleTestCase):
+    crawlers: ClassVar[list[type[Crawler]]]
+
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()

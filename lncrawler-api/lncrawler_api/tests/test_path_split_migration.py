@@ -8,6 +8,7 @@ is not one folder name stops 0120 with an error listing it.
 import os
 import shutil
 import tempfile
+from typing import Any
 from unittest import mock
 
 from django.db import connection
@@ -31,7 +32,7 @@ class PathSplitMigrationTests(TransactionTestCase):
         # Restore the schema to the latest migration for subsequent tests.
         self.addCleanup(self._migrate, None)
 
-    def _migrate(self, targets):
+    def _migrate(self, targets: list[tuple[str, str]] | None) -> Any:
         executor = MigrationExecutor(connection)
         restoring = targets is None
         if restoring:
@@ -42,7 +43,7 @@ class PathSplitMigrationTests(TransactionTestCase):
             drop_leaked_prewindow_index()
         return MigrationExecutor(connection).loader.project_state(targets).apps
 
-    def _models(self, apps):
+    def _models(self, apps: Any) -> dict[str, Any]:
         return {
             name: apps.get_model("lncrawler_api", name)
             for name in (
@@ -53,7 +54,9 @@ class PathSplitMigrationTests(TransactionTestCase):
             )
         }
 
-    def _source(self, m, novel, folder_name, **paths):
+    def _source(
+        self, m: dict[str, Any], novel: Any, folder_name: str, **paths: Any
+    ) -> Any:
         return m["NovelFromSource"].objects.create(
             novel=novel,
             external_source=m["ExternalSource"].objects.create(
@@ -64,7 +67,7 @@ class PathSplitMigrationTests(TransactionTestCase):
             **paths,
         )
 
-    def _create_clean_rows(self, apps) -> None:
+    def _create_clean_rows(self, apps: Any) -> None:
         m = self._models(apps)
         # A normal novel with no novel_path yet: the parent of its source path names the folder.
         lotm = m["Novel"].objects.create(slug="lotm", novel_path=None)

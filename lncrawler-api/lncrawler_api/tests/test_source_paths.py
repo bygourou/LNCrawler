@@ -24,7 +24,7 @@ class PathTestCase(TestCase):
         output.enable()
         self.addCleanup(output.disable)
 
-    def write(self, *parts):
+    def write(self, *parts: str) -> str:
         path = os.path.join(self.tmp, *parts)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as handle:
@@ -84,13 +84,13 @@ class RenameAndMoveTests(PathTestCase):
         )
         for name in ("cover.jpg", "cover.min.webp", "overview.jpg"):
             self.write("alpha", "site", name)
-        before = NovelFromSource.objects.values().get(pk=source.pk)
+        before = dict(NovelFromSource.objects.values().get(pk=source.pk))
 
         source = NovelFromSource.objects.get(pk=source.pk)
         with file_journal() as files:
             move_source_to_novel(source, dst_novel, files=files)
 
-        after = NovelFromSource.objects.values().get(pk=source.pk)
+        after = dict(NovelFromSource.objects.values().get(pk=source.pk))
         changed = {key for key in before if before[key] != after[key]}
         self.assertLessEqual(changed, {"novel_id", "source_slug", "updated_at"})
         self.assertEqual(after["novel_id"], dst_novel.pk)
@@ -102,7 +102,10 @@ class RenameAndMoveTests(PathTestCase):
 
         moved = NovelFromSource.objects.select_related("novel").get(pk=source.pk)
         self.assertEqual(moved.cover_path, os.path.join("beta", "site", "cover.jpg"))
-        self.assertIn("/beta/site/cover.jpg", build_media_url(moved.cover_path))
+        assert moved.cover_path is not None
+        media_url = build_media_url(moved.cover_path)
+        assert media_url is not None
+        self.assertIn("/beta/site/cover.jpg", media_url)
 
     def test_moving_a_source_into_a_folder_name_already_taken_changes_the_folder_too(
         self,
@@ -112,13 +115,13 @@ class RenameAndMoveTests(PathTestCase):
         make_source(dst_novel, source_folder="site")
         source = make_source(src_novel, source_folder="site", cover_file="cover.jpg")
         self.write("alpha", "site", "cover.jpg")
-        before = NovelFromSource.objects.values().get(pk=source.pk)
+        before = dict(NovelFromSource.objects.values().get(pk=source.pk))
 
         source = NovelFromSource.objects.get(pk=source.pk)
         with file_journal() as files:
             move_source_to_novel(source, dst_novel, files=files)
 
-        after = NovelFromSource.objects.values().get(pk=source.pk)
+        after = dict(NovelFromSource.objects.values().get(pk=source.pk))
         changed = {key for key in before if before[key] != after[key]}
         self.assertLessEqual(
             changed, {"novel_id", "source_folder", "source_slug", "updated_at"}
@@ -126,8 +129,10 @@ class RenameAndMoveTests(PathTestCase):
         self.assertNotEqual(after["source_folder"], "site")
         moved = NovelFromSource.objects.select_related("novel").get(pk=source.pk)
         self.assertEqual(
-            moved.cover_path, os.path.join("beta", after["source_folder"], "cover.jpg")
+            moved.cover_path,
+            os.path.join("beta", str(after["source_folder"]), "cover.jpg"),
         )
+        assert moved.absolute_source_path is not None
         self.assertTrue(
             os.path.isfile(moved.absolute_source_path + os.sep + "cover.jpg")
         )

@@ -10,7 +10,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Generator, Iterable
 from pathlib import Path
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -36,10 +38,10 @@ class StreamingTestCase(SimpleTestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.dir = Path(self.tmp)
 
-    def chapter(self, number, body):
+    def chapter(self, number: int, body: str) -> bytes:
         return json.dumps({"title": f"c{number}", "body": body}).encode("utf-8")
 
-    def write_loose(self, bodies):
+    def write_loose(self, bodies: dict[int, str]) -> Path:
         """Write ``{number: body}`` as ``json/<number:05>.json``; returns the folder."""
         json_dir = self.dir / "json"
         json_dir.mkdir(parents=True, exist_ok=True)
@@ -47,7 +49,12 @@ class StreamingTestCase(SimpleTestCase):
             (json_dir / f"{number:05}.json").write_bytes(self.chapter(number, body))
         return json_dir
 
-    def archive(self, bodies, store=False, extra=()):
+    def archive(
+        self,
+        bodies: dict[int, str],
+        store: bool = False,
+        extra: Iterable[tuple[str, bytes]] = (),
+    ) -> Path:
         """Pack ``bodies`` into ``json.7z`` and drop ``json/``.
 
         ``store=True`` keeps the payload verbatim (``-mx=0``) so a test can corrupt a
@@ -64,7 +71,7 @@ class StreamingTestCase(SimpleTestCase):
         shutil.rmtree(json_dir)
         return self.dir / "json.7z"
 
-    def extracted(self):
+    def extracted(self) -> dict[str, bytes]:
         """Extract ``json.7z`` into a scratch folder with 7z itself; returns {name: bytes}."""
         out = Path(tempfile.mkdtemp(prefix="lncrawl-stream-expected-"))
         self.addCleanup(shutil.rmtree, out, True)
@@ -83,7 +90,9 @@ class StreamingTestCase(SimpleTestCase):
         if not HAS_7Z:
             self.skipTest("7z not available")
 
-    def read_numbers(self, numbers, strict=False):
+    def read_numbers(
+        self, numbers: Iterable[int], strict: bool = False
+    ) -> dict[int, dict[str, Any]]:
         """Read position-named bodies by name; return ``{number: chapter}``."""
         names = {f"json/{number:05}.json" for number in numbers}
         return {
@@ -119,6 +128,7 @@ class StreamedReadTests(StreamingTestCase):
         bodies = {2: "two-two", 1: "one-one", 3: "three-three"}
         self.archive(bodies)
         members = chapter_utils._list_archive_members(self.dir / "json.7z")
+        assert members is not None
         sizes = [
             (name, size) for name, size, is_folder in members if not is_folder and size
         ]
@@ -143,6 +153,7 @@ class StreamedReadTests(StreamingTestCase):
         self.skip_without_7z()
         self.archive({1: "one"}, extra=[("00002.json", b"")])
         members = chapter_utils._list_archive_members(self.dir / "json.7z")
+        assert members is not None
 
         # What the fixture really contains: the folder entry and the empty member.
         self.assertTrue(any(is_folder for _name, _size, is_folder in members))
@@ -262,6 +273,7 @@ class CorruptArchiveTests(StreamingTestCase):
         self.skip_without_7z()
         self.archive({1: "body-one", 2: "body-two"})
         listing = chapter_utils._list_archive_members(self.dir / "json.7z")
+        assert listing is not None
         short = [(name, max(size - 1, 0), folder) for name, size, folder in listing]
 
         with patch.object(chapter_utils, "_list_archive_members", return_value=short):
@@ -299,7 +311,7 @@ class CorruptArchiveTests(StreamingTestCase):
             payload.hex(),
         ]
 
-        def fake_popen(cmd, **kwargs):
+        def fake_popen(cmd: list[str], **kwargs: Any) -> Any:
             return real_popen(
                 child,
                 stdin=subprocess.DEVNULL,
@@ -380,7 +392,10 @@ class SourceLockTests(StreamingTestCase):
     def test_stopping_the_generator_early_releases_the_lock(self) -> None:
         self.skip_without_7z()
         self.archive({1: "one", 2: "two"})
-        stream = iter_source_chapters(str(self.dir))
+        stream = cast(
+            "Generator[tuple[str, dict[str, Any]]]",
+            iter_source_chapters(str(self.dir)),
+        )
         next(stream)
         stream.close()
 

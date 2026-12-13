@@ -6,6 +6,7 @@ import shutil
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -24,15 +25,15 @@ VOL1_FILE = hashlib.md5(VOL1_URL.encode()).hexdigest() + ".jpg"
 VOL2_FILE = hashlib.md5(VOL2_URL.encode()).hexdigest() + ".jpg"
 
 
-def h1(title) -> str:
+def h1(title: str) -> str:
     return f"<h1>{title}</h1>"
 
 
-def cover_tag(name) -> str:
+def cover_tag(name: str) -> str:
     return f'<img class="volume-cover" src="images/{name}" alt="{name}"/>'
 
 
-def make_soup(text):
+def make_soup(text: str) -> BeautifulSoup:
     return BeautifulSoup(f"<body>{text}</body>", "html.parser")
 
 
@@ -41,7 +42,14 @@ class VolumeCoverTests(SimpleTestCase):
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-volume-cover-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
-    def write_chapter(self, chapter, body, images=None, success=True, **extra) -> None:
+    def write_chapter(
+        self,
+        chapter: Chapter,
+        body: str,
+        images: dict[str, str] | None = None,
+        success: bool = True,
+        **extra: Any,
+    ) -> None:
         data = {
             "id": chapter.id,
             "title": chapter.title,
@@ -55,15 +63,15 @@ class VolumeCoverTests(SimpleTestCase):
         file_name.parent.mkdir(parents=True, exist_ok=True)
         file_name.write_text(json.dumps(data), encoding="utf-8")
 
-    def read_chapter(self, chapter_id):
+    def read_chapter(self, chapter_id: int) -> dict[str, Any]:
         file_name = Path(self.tmp) / "json" / f"{chapter_id:05}.json"
-        return json.loads(file_name.read_text(encoding="utf-8"))
+        return cast("dict[str, Any]", json.loads(file_name.read_text(encoding="utf-8")))
 
-    def restore(self, chapter_id):
+    def restore(self, chapter_id: int) -> Chapter:
         """A chapter as a later crawl sees it: rebuilt from its saved file."""
         return Chapter(**self.read_chapter(chapter_id))
 
-    def make_chapters(self, count=4):
+    def make_chapters(self, count: int = 4) -> list[Chapter]:
         """Chapters 1..count, each saved with a plain body and no cover."""
         chapters = []
         for number in range(1, count + 1):
@@ -77,14 +85,18 @@ class VolumeCoverTests(SimpleTestCase):
             chapters.append(chapter)
         return chapters
 
-    def make_app(self, chapters, volumes):
+    def make_app(self, chapters: list[Chapter], volumes: list[Volume]) -> Any:
         return SimpleNamespace(
             output_path=self.tmp,
             chapters=chapters,
             crawler=SimpleNamespace(volumes=volumes, make_soup=make_soup),
         )
 
-    def two_volumes(self, url1=VOL1_URL, url2=VOL2_URL):
+    def two_volumes(
+        self,
+        url1: Any = VOL1_URL,
+        url2: Any = VOL2_URL,
+    ) -> list[Volume]:
         return [
             Volume(
                 id=1, start_chapter=1, final_chapter=2, chapter_count=2, cover_url=url1
@@ -94,7 +106,7 @@ class VolumeCoverTests(SimpleTestCase):
             ),
         ]
 
-    def moved_volumes(self):
+    def moved_volumes(self) -> list[Volume]:
         """Volume 1 now starts at chapter 2, so chapter 1 is no longer a volume start."""
         return [
             Volume(

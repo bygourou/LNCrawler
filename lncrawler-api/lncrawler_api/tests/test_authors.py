@@ -1,12 +1,16 @@
 """Tests for author normalization, script runs, merging and the author finder."""
 
 import json
+from collections.abc import Iterable
+from typing import Any
 from unittest import mock
 
 from django.core.management import call_command
+from django.db.models import QuerySet
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
+from ..db_locks import lock_pks
 from ..models import (
     Author,
     AuthorAlias,
@@ -34,15 +38,17 @@ from ..utils.author_names import (
     romanization_fits,
 )
 from ..utils.query_helpers import _author_ids
-from .helpers import make_novel
+from .helpers import make_novel, payload
 
 
-def author_rows():
+def author_rows() -> QuerySet[Candidate]:
     """Every author_merge candidate row, as the finder writes them."""
     return Candidate.objects.filter(kind=Candidate.KIND_AUTHOR_MERGE)
 
 
-def pair_candidate(first, second, rule="cross_source", **extra):
+def pair_candidate(
+    first: Author, second: Author, rule: str = "cross_source", **extra: Any
+) -> Candidate:
     """A pending author_merge candidate for two authors, in the finder's order and signature."""
     first, second = sorted([first, second], key=lambda author: author.pk)
     return Candidate.objects.create(
@@ -55,7 +61,12 @@ def pair_candidate(first, second, rule="cross_source", **extra):
     )
 
 
-def judge_author(candidate, relation, names=None, confidence=0.99):
+def judge_author(
+    candidate: Candidate,
+    relation: str,
+    names: str | None = None,
+    confidence: float = 0.99,
+) -> Candidate:
     """Settle ``candidate`` with one judge reply about it, as the runner does for one pair."""
     task = REGISTRY["author_merge"]
     names = names or " / ".join(candidate.target_names)
@@ -78,7 +89,7 @@ def judge_author(candidate, relation, names=None, confidence=0.99):
     return candidate
 
 
-def manual_merge(source, target):
+def manual_merge(source: Author, target: Author) -> tuple[dict[str, Any], Candidate]:
     """Merge by hand, as the admin does. Returns the undo entry and the pair's applied candidate."""
     pks = [
         source.pk,
@@ -125,15 +136,20 @@ class AuthorResolveTests(TestCase):
         AuthorAlias.objects.create(name="Kiryu Tsukasa", author=self.author)
 
     def test_resolve_matches_normalized_name(self) -> None:
-        self.assertEqual(Author.resolve("tsukasa  kiryu").pk, self.author.pk)
+        resolved = Author.resolve("tsukasa  kiryu")
+        assert resolved is not None
+        self.assertEqual(resolved.pk, self.author.pk)
         self.assertEqual(Author.objects.count(), 1)
 
     def test_resolve_follows_alias(self) -> None:
-        self.assertEqual(Author.resolve("kiryu tsukasa").pk, self.author.pk)
+        resolved = Author.resolve("kiryu tsukasa")
+        assert resolved is not None
+        self.assertEqual(resolved.pk, self.author.pk)
         self.assertEqual(Author.objects.count(), 1)
 
     def test_resolve_creates_unknown_and_ignores_empty(self) -> None:
         created = Author.resolve("Someone New")
+        assert created is not None
         self.assertEqual(created.name, "Someone New")
         self.assertIsNone(Author.resolve("   "))
 
@@ -148,7 +164,7 @@ class AuthorMergeTests(TestCase):
         self.s2 = self._source("http://s/2", self.target, self.source)
         self.s3 = self._source("http://s/3", self.source)
 
-    def _source(self, url, *authors):
+    def _source(self, url: str, *authors: Author) -> NovelFromSource:
         source = NovelFromSource.objects.create(
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
@@ -171,7 +187,9 @@ class AuthorMergeTests(TestCase):
     def test_import_after_merge_reuses_the_target(self) -> None:
         merge_authors(self.source, self.target)
 
-        self.assertEqual(Author.resolve("other name").pk, self.target.pk)
+        resolved = Author.resolve("other name")
+        assert resolved is not None
+        self.assertEqual(resolved.pk, self.target.pk)
         self.assertEqual(Author.objects.filter(name="Other Name").count(), 0)
 
     def test_undo_restores_the_source_author(self) -> None:
@@ -253,7 +271,7 @@ class AuthorMergeChainTests(TestCase):
         self.sb = self._source("http://s/b", self.b)
         self.sc = self._source("http://s/c", self.c)
 
-    def _source(self, url, author):
+    def _source(self, url: str, author: Author) -> NovelFromSource:
         source = NovelFromSource.objects.create(
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
@@ -293,7 +311,7 @@ class AuthorFinderTests(TestCase):
         self.external = ExternalSource.objects.create(source_name="s")
         self.novel = make_novel(title="N", slug="n", novel_path="n")
 
-    def _source(self, url, names):
+    def _source(self, url: str, names: Iterable[str]) -> NovelFromSource:
         source = NovelFromSource.objects.create(
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
@@ -469,10 +487,10 @@ class AuthorMergeTaskTests(TestCase):
         self.real = Author.objects.create(name="Real Name")
         self.candidate = pair_candidate(self.pen, self.real)
 
-    def _pair(self, first, second):
+    def _pair(self, first: str, second: str) -> Candidate:
         """A pending candidate for two new authors."""
         authors = [Author.objects.create(name=name) for name in (first, second)]
-        return pair_candidate(*authors)
+        return pair_candidate(authors[0], authors[1])
 
     def test_translation_with_matching_names_merges(self) -> None:
         judge_author(self.candidate, "translation")
@@ -660,10 +678,10 @@ class ImportAuthorLockingTests(TestCase):
 
     def test_merged_away_author_is_retried_with_one_lock_per_attempt(self) -> None:
         # The first lock reports Okina as gone (merged away between resolve and lock).
-        real_lock = source_links.lock_pks
+        real_lock = lock_pks
         seen = []
 
-        def racing_lock(model, pks):
+        def racing_lock(model: Any, pks: Iterable[Any]) -> set[Any]:
             seen.append(sorted(pks))
             result = real_lock(model, pks)
             if len(seen) == 1:
@@ -715,12 +733,12 @@ class AuthorAutocompleteCountTests(TestCase):
             source.authors.add(*authors)
         refresh_name_counts()
 
-    def _suggest(self, query):
+    def _suggest(self, query: str) -> Any:
         response = self.client.get(
             reverse("autocomplete_suggestion"), {"type": "author", "query": query}
         )
         self.assertEqual(response.status_code, 200)
-        return response.data
+        return payload(response)
 
     def test_orders_by_stored_count_and_hides_the_blocked_author(self) -> None:
         self.assertEqual(
@@ -747,7 +765,7 @@ class BlockedAuthorTests(TestCase):
         self.s1 = self._source("http://s/1", self.blocked, self.other)
         self.s2 = self._source("http://s/2", self.blocked)
 
-    def _source(self, url, *authors):
+    def _source(self, url: str, *authors: Author) -> NovelFromSource:
         source = NovelFromSource.objects.create(
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )
@@ -838,11 +856,11 @@ class BlockedAuthorTests(TestCase):
                 reverse("autocomplete_suggestion"), {"type": "author", "query": query}
             )
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(response.data, [])
+            self.assertEqual(payload(response), [])
         response = self.client.get(
             reverse("autocomplete_suggestion"), {"type": "author", "query": "other"}
         )
-        self.assertEqual([entry["name"] for entry in response.data], ["Other"])
+        self.assertEqual([entry["name"] for entry in payload(response)], ["Other"])
 
     def test_unblock_restores_visibility_and_a_reimport_links_it_again(self) -> None:
         self._block()

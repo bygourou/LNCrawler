@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+from typing import Any
 
 from django.contrib import admin
 from django.db import connection
@@ -20,7 +21,14 @@ from ..utils.query_helpers import rank_sources
 from .helpers import MergeTestCase, make_source
 
 
-def source(pk, language="en", upvotes=0, downvotes=0, chapters=0, title="T"):
+def source(
+    pk: int,
+    language: str = "en",
+    upvotes: int = 0,
+    downvotes: int = 0,
+    chapters: int = 0,
+    title: str = "T",
+) -> NovelFromSource:
     """An unsaved source: the ranking only reads its fields."""
     return NovelFromSource(
         pk=pk,
@@ -105,7 +113,7 @@ class RefreshNamingTests(TestCase):
         self.novel = Novel.objects.create(slug="lotm", novel_path="lotm")
         self.count = 0
 
-    def add_source(self, language="en", **fields):
+    def add_source(self, language: str = "en", **fields: Any) -> NovelFromSource:
         self.count += 1
         external = ExternalSource.objects.create(
             source_name=f"naming-site-{self.count}"
@@ -155,7 +163,7 @@ class FromMetaJsonNamingTests(TestCase):
         self.override.enable()
         self.addCleanup(self.override.disable)
 
-    def _write_meta(self, language):
+    def _write_meta(self, language: str) -> str:
         directory = os.path.join(self.tmp, "lotm", "site")
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")

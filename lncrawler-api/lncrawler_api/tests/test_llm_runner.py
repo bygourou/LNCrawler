@@ -2,14 +2,15 @@
 
 import hashlib
 import json
+from collections.abc import Iterable
 from datetime import timedelta
-from typing import Never
+from typing import Any, Never, cast
 from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
-from ..models import Author, Candidate, ExternalSource, Novel, Tag
+from ..models import Author, Candidate, ExternalSource, LLMCall, Novel, Tag
 from ..services import candidate_service, llm_service, llm_tasks
 from ..services.author_merge_service import merge_authors
 from ..services.candidate_service import CandidateError
@@ -19,7 +20,9 @@ from .helpers import MergeTestCase, make_novel
 from .llm_helpers import llm_chain
 
 
-def make_candidate(kind, target_ids, names=(), **extra):
+def make_candidate(
+    kind: str, target_ids: Iterable[Any], names: Iterable[str] = (), **extra: Any
+) -> Candidate:
     # Same shape as the finder signature: a hash, so UUID novel ids fit the 64 characters.
     signature = hashlib.sha1(
         ",".join(sorted(str(pk) for pk in target_ids)).encode()
@@ -33,7 +36,7 @@ def make_candidate(kind, target_ids, names=(), **extra):
     )
 
 
-def reply(payload):
+def reply(payload: Any) -> tuple[str, int, str, None]:
     return json.dumps(payload), 10, "provider", None
 
 
@@ -83,16 +86,16 @@ class RunnerTests(MergeTestCase):
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(llm_service, "can_afford", return_value=True).start()
 
-    def run_all(self, **kwargs):
+    def run_all(self, **kwargs: Any) -> dict[str, Any]:
         return llm_tasks.run_queue(**kwargs)
 
     def release_backoff(self) -> None:
         Candidate.objects.update(not_before=None)
 
-    def make_tags(self, *names):
+    def make_tags(self, *names: str) -> list[Tag]:
         return [Tag.objects.create(name=name) for name in names]
 
-    def r18_candidate(self, tag):
+    def r18_candidate(self, tag: Tag) -> Candidate:
         return make_candidate("tag_r18", [tag.pk], [tag.name])
 
     def test_explicit_tag_is_flagged_and_omitted_tag_is_rejected(self) -> None:
@@ -165,6 +168,7 @@ class RunnerTests(MergeTestCase):
         self.assertTrue(counts["rate_limited"])
         self.assertEqual(candidate.attempts, 0)
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
+        assert candidate.not_before is not None
         self.assertGreater(candidate.not_before, timezone.now())
 
     def test_missing_answer_is_retried_alone(self) -> None:
@@ -243,12 +247,13 @@ class RunnerTests(MergeTestCase):
             "rating": "explicit",
         }
 
+        call = LLMCall.objects.create(kind="tag_r18")
         llm_tasks._settle_one(
             llm_tasks.REGISTRY["tag_r18"],
             candidate.pk,
             timezone.now(),
             judgement,
-            None,
+            call,
             counts,
             None,
         )
@@ -422,7 +427,7 @@ class DropTargetGoneTests(MergeTestCase):
         )
         original = llm_tasks.NovelMergeTask.apply_change
 
-        def slow_merge(task, cand, judgement):
+        def slow_merge(task: Any, cand: Candidate, judgement: Any) -> Any:
             # A stuck reset takes the claim while the merge runs.
             Candidate.objects.filter(pk=cand.pk).update(claimed_at=None)
             return original(task, cand, judgement)
@@ -444,7 +449,7 @@ class DropTargetGoneTests(MergeTestCase):
         )
         calls = []
 
-        def crashing_merge(task, cand, judgement) -> Never:
+        def crashing_merge(task: Any, cand: Candidate, judgement: Any) -> Never:
             # A stuck reset takes the claim, then the merge crashes: the failure cannot be recorded.
             calls.append(cand.pk)
             Candidate.objects.filter(pk=cand.pk).update(claimed_at=None)
@@ -581,7 +586,7 @@ class DropTargetGoneTests(MergeTestCase):
 class ReviewFixTests(MergeTestCase):
     """Cases the review of the change found untested."""
 
-    def _candidate(self, kind, target_ids, **extra):
+    def _candidate(self, kind: str, target_ids: list[Any], **extra: Any) -> Candidate:
         return Candidate.objects.create(
             kind=kind,
             target_ids=target_ids,
@@ -594,8 +599,10 @@ class ReviewFixTests(MergeTestCase):
 
     def test_copied_request_log_rows_do_not_count_against_the_budget(self) -> None:
         # Migration 0097 copies the old request log with no provider; the usage rows carry the budget.
-        LLMCall = Candidate._meta.get_field("llm_call").related_model
-        LLMCall.objects.create(
+        llm_call_model = cast(
+            "type[LLMCall]", Candidate._meta.get_field("llm_call").related_model
+        )
+        llm_call_model.objects.create(
             kind="tag_merge", provider=llm_service.REQUEST_LOG_PROVIDER, tokens=0
         )
         LLMCall.objects.create(kind="tag_merge", provider="p", tokens=10)

@@ -21,7 +21,9 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 from django.conf import settings
@@ -109,11 +111,11 @@ GERMAN = [
 FOOTER = "<p>Read more of this story at example.test tonight</p>"
 
 
-def body_of(index):
+def body_of(index: int) -> str:
     return BODIES[index % len(BODIES)]
 
 
-def chapter(index, **overrides):
+def chapter(index: int, **overrides: Any) -> dict[str, Any]:
     fields = {
         "key": f"/novel/the-storm/{index}",
         "url": f"https://example.test/novel/the-storm/{index}",
@@ -125,7 +127,9 @@ def chapter(index, **overrides):
     return fields
 
 
-def record(chapters=None, **overrides):
+def record(
+    chapters: list[dict[str, Any]] | None = None, **overrides: Any
+) -> dict[str, Any]:
     """A healthy v3 record: one volume with a cover, genres, groups, numbered site chapters."""
     payload = {
         "record_version": RECORD_VERSION,
@@ -154,12 +158,12 @@ def record(chapters=None, **overrides):
     return payload
 
 
-def v2_meta(chapters=3, **overrides):
+def v2_meta(chapters: int = 3, **overrides: Any) -> dict[str, Any]:
     """The v2 shape a crawl wrote before records carried a version: no record_version, bodies by position.
 
     Offline runs refuse it instead of mapping it.
     """
-    payload = {
+    payload: dict[str, Any] = {
         "novel": {
             "title": "The Storm",
             "url": "https://example.test/novel/the-storm",
@@ -196,7 +200,9 @@ class VerifyFixtureTests(SimpleTestCase):
         self.folder = self.library / "the storm" / "example.test"
         (self.folder / "json").mkdir(parents=True)
 
-    def write(self, payload, bodies=None):
+    def write(
+        self, payload: dict[str, Any], bodies: Mapping[int, str | None] | None = None
+    ) -> Scorecard:
         """Write the record and one body file per chapter, then verify the record."""
         path = self.folder / "meta.json"
         path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -218,7 +224,7 @@ class VerifyFixtureTests(SimpleTestCase):
             )
         return verify_offline(str(path))
 
-    def check(self, scorecard, name):
+    def check(self, scorecard: Scorecard, name: str) -> Check:
         for item in scorecard.checks:
             if item.name == name:
                 return item
@@ -226,7 +232,7 @@ class VerifyFixtureTests(SimpleTestCase):
             f"{name} is not in the scorecard: {[c.name for c in scorecard.checks]}"
         )
 
-    def verdicts(self, scorecard):
+    def verdicts(self, scorecard: Scorecard) -> dict[str, str]:
         return {item.name: item.verdict for item in scorecard.checks}
 
 
@@ -659,7 +665,10 @@ class BodyHonestyTests(VerifyFixtureTests):
         path = self.folder / "meta.json"
         path.write_text(json.dumps(record(chapters=chapters)), encoding="utf-8")
 
-        def corrupt_stream(_path, wanted_names=None):
+        def corrupt_stream(
+            _path: Any, wanted_names: Sequence[str] | None = None
+        ) -> Iterator[tuple[str, dict[str, str]]]:
+            assert wanted_names is not None
             yield wanted_names[0], {"body": BODIES[0]}
             raise chapter_utils.ChapterReadError("archive is corrupt")
 
@@ -758,7 +767,7 @@ class ThresholdBoundaryTests(VerifyFixtureTests):
         self.assertIn("2 of 4 integers missing", self.check(scorecard, "gaps").detail)
 
     def test_duplicate_share_exactly_2_percent_fails(self) -> None:
-        def bodies(count):
+        def bodies(count: int) -> Bodies:
             # Multiplicatively spread hashes: hamming distance ~32 between distinct
             # entries, so only the planted exact duplicate counts.
             entries = [
@@ -944,11 +953,11 @@ class GateConstantTests(VerifyFixtureTests):
 
 
 class CommandTests(VerifyFixtureTests):
-    def run_command(self, *arguments):
+    def run_command(self, *arguments: str) -> tuple[int, str]:
         out, err = io.StringIO(), io.StringIO()
         with self.assertRaises(SystemExit) as raised:
             call_command("verify", *arguments, stdout=out, stderr=err)
-        return raised.exception.code, out.getvalue() + err.getvalue()
+        return cast(int, raised.exception.code), out.getvalue() + err.getvalue()
 
     def test_a_passing_source_exits_zero_and_prints_the_scorecard(self) -> None:
         self.write(record())
@@ -1045,7 +1054,10 @@ class CommandTests(VerifyFixtureTests):
         # Exit 2 is reserved for "could not be made" (no record, live crash, no report).
         self.write(record())
 
-        def corrupt_stream(_path, wanted_names=None):
+        def corrupt_stream(
+            _path: Any, wanted_names: Sequence[str] | None = None
+        ) -> Iterator[tuple[str, dict[str, str]]]:
+            assert wanted_names is not None
             yield wanted_names[0], {"body": BODIES[0]}
             raise chapter_utils.ChapterReadError("archive is corrupt")
 

@@ -17,6 +17,7 @@ import stat
 import subprocess
 import tempfile
 from pathlib import Path
+from subprocess import CompletedProcess
 
 from django.conf import settings
 from django.test import SimpleTestCase
@@ -77,7 +78,7 @@ class StartScriptTests(SimpleTestCase):
             "POSTGRES_DB": os.environ.get("POSTGRES_DB", "lncrawler"),
         }
 
-    def _run(self, script, **env):
+    def _run(self, script: str, **env: str) -> CompletedProcess[str]:
         return subprocess.run(
             ["bash", str(BASE_DIR / script)],
             cwd=BASE_DIR,
@@ -88,7 +89,7 @@ class StartScriptTests(SimpleTestCase):
             check=False,
         )
 
-    def _calls(self):
+    def _calls(self) -> list[str]:
         return self.log.read_text().splitlines() if self.log.exists() else []
 
     def test_a_failed_migration_stops_the_api_before_it_serves(self) -> None:

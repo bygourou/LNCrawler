@@ -11,7 +11,6 @@ Exceptions are declared in ``ALLOWED`` with the reason, never silently.
 
 import re
 from io import StringIO
-from typing import ClassVar
 
 from django.core.management import call_command
 from django.db import connection
@@ -75,9 +74,12 @@ _ADD_COLUMN_DEFAULT = re.compile(
 _RUN_PYTHON = "-- Raw Python operation"
 
 
-def _migration_names():
+def _migration_names() -> list[str]:
     """Every migration of the app newer than the last v2 one, in name order."""
-    number_of = lambda name: int(name.split("_", 1)[0])
+
+    def number_of(name: str) -> int:
+        return int(name.split("_", 1)[0])
+
     cutoff = number_of(LAST_V2_MIGRATION)
     names = [
         name
@@ -87,7 +89,7 @@ def _migration_names():
     return sorted(names)
 
 
-def _sqlmigrate(name):
+def _sqlmigrate(name: str) -> str:
     out = StringIO()
     call_command("sqlmigrate", APP, name, stdout=out, stderr=StringIO())
     return out.getvalue()
@@ -111,7 +113,7 @@ _DROP_DEFAULT = re.compile(
 )
 
 
-def _statements(sql):
+def _statements(sql: str) -> list[str]:
     """The SQL statements of a migration, without the comment blocks sqlmigrate prints."""
     body = "\n".join(
         line for line in sql.splitlines() if not line.strip().startswith("--")
@@ -119,7 +121,7 @@ def _statements(sql):
     return [statement.strip() for statement in body.split(";") if statement.strip()]
 
 
-def _not_null_check(statements, table, column):
+def _not_null_check(statements: list[str], table: str, column: str) -> str | None:
     """The constraint making ``column`` of ``table`` not null: added NOT VALID here, then validated.
 
     Both statements must name the same table: a check on one table says nothing about another.
@@ -146,13 +148,13 @@ def _not_null_check(statements, table, column):
 
 class MigrationRulesTests(SimpleTestCase):
     # sqlmigrate needs the connection; nothing here writes.
-    databases: ClassVar[set[str]] = {"default"}
+    databases = {"default"}  # noqa: RUF012 -- Django reads databases as a class attribute
 
-    def _check(self, name, sql) -> None:
+    def _check(self, name: str, sql: str) -> None:
         problems = []
         statements = _statements(sql)
 
-        def flag(rule, detail) -> None:
+        def flag(rule: str, detail: str) -> None:
             if (name, rule) in ALLOWED:
                 return
             problems.append(f"{name}: {rule}: {detail}")
@@ -170,7 +172,7 @@ class MigrationRulesTests(SimpleTestCase):
             for match in _TABLE.finditer(statement)
         }
 
-        def on_existing(statement, *keywords):
+        def on_existing(statement: str, *keywords: str) -> bool:
             """The statement touches a table that exists before this migration."""
             words = " ".join(keywords)
             if not re.match(rf"\s*{words}", statement, re.IGNORECASE):
@@ -178,7 +180,7 @@ class MigrationRulesTests(SimpleTestCase):
             match = _TABLE.search(statement)
             return match is not None and match.group(1) not in created_tables
 
-        def add_column_shape(statement):
+        def add_column_shape(statement: str) -> tuple[str, str] | None:
             """The column whose 'add a not-null column with a default' shape the statement belongs to.
 
             Django always follows ``ADD COLUMN ... DEFAULT x NOT NULL`` with ``ALTER COLUMN ...
@@ -200,7 +202,7 @@ class MigrationRulesTests(SimpleTestCase):
                 return (dropped.group(1).lower(), dropped.group(2).lower())
             return None
 
-        def not_null_shape(statement):
+        def not_null_shape(statement: str) -> str | None:
             """The constraint whose 'make a column not null' shape the statement belongs to.
 
             The sanctioned way is three statements (`ADD CONSTRAINT ... NOT VALID`,
@@ -311,7 +313,7 @@ class MigrationRulesTests(SimpleTestCase):
             with self.subTest(migration=name):
                 self._check(name, _sqlmigrate(name))
 
-    def _problems(self, sql, lock_timeout=True):
+    def _problems(self, sql: str, lock_timeout: bool = True) -> str:
         """The rule violations of a synthetic migration (``SET lock_timeout`` is added)."""
         if lock_timeout:
             sql = "SET lock_timeout = '5s';\n" + sql
@@ -509,7 +511,7 @@ class NewMigrationsAreReversibleTests(TransactionTestCase):
         before = (APP, LAST_V2_MIGRATION)
         after = (APP, names[-1])
 
-        def migrate(target):
+        def migrate(target: tuple[str, str]) -> MigrationExecutor:
             executor = MigrationExecutor(connection)  # reloads the graph after a run
             executor.migrate([target])
             executor.loader.build_graph()

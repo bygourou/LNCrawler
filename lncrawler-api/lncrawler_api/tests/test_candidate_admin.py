@@ -1,5 +1,7 @@
 """Tests for the candidate admin: the list, the per-kind review pages and the actions."""
 
+from typing import Any
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -15,7 +17,9 @@ class CandidateAdminTests(TestCase):
         self.client.force_login(user)
         self.tag = Tag.objects.create(name="Isekai")
 
-    def make_candidate(self, status=Candidate.STATUS_REVIEW, **extra):
+    def make_candidate(
+        self, status: str = Candidate.STATUS_REVIEW, **extra: Any
+    ) -> Candidate:
         return Candidate.objects.create(
             kind=Candidate.KIND_TAG_R18,
             target_ids=[self.tag.pk],
@@ -97,7 +101,9 @@ class CandidateAdminGuardTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    def candidate(self, kind, target_ids, **extra):
+    def candidate(
+        self, kind: str, target_ids: list[int | str], **extra: Any
+    ) -> Candidate:
         return Candidate.objects.create(
             kind=kind,
             target_ids=target_ids,
@@ -140,9 +146,13 @@ class CandidateAdminGuardTests(TestCase):
         strong_yes = self.candidate(
             "tag_r18", [4], status=review, verdict={"answer": "yes"}, confidence=0.9
         )
+        from typing import cast
+
         from django.contrib import admin as django_admin
 
-        model_admin = django_admin.site._registry[Candidate]
+        from ..admin.candidate_admin import CandidateAdmin
+
+        model_admin = cast(CandidateAdmin, django_admin.site._registry[Candidate])
 
         queue = list(model_admin._review_queue("tag_r18"))
 
@@ -234,7 +244,7 @@ class CandidateAdminActionTests(TestCase):
         self.client.force_login(self.admin_user)
         self.changelist = reverse("admin:lncrawler_api_candidate_changelist")
 
-    def candidate(self, status, **extra):
+    def candidate(self, status: str, **extra: Any) -> Candidate:
         tag = Tag.objects.create(name=f"Tag {Candidate.objects.count()}")
         return Candidate.objects.create(
             kind=Candidate.KIND_TAG_R18,
@@ -247,7 +257,7 @@ class CandidateAdminActionTests(TestCase):
             **extra,
         )
 
-    def run_action(self, action, candidate, **extra):
+    def run_action(self, action: str, candidate: Candidate, **extra: Any) -> Any:
         return self.client.post(
             self.changelist,
             {"action": action, "_selected_action": [candidate.pk], **extra},

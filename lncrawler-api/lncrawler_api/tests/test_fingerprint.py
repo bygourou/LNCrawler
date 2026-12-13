@@ -8,6 +8,7 @@ the importer and the purge compare), so determinism is checked in a subprocess t
 import random
 import subprocess
 import sys
+from collections.abc import Sequence
 from math import comb
 
 from django.test import SimpleTestCase
@@ -23,7 +24,7 @@ PLAIN = "word " * 240
 class FingerprintTests(SimpleTestCase):
     def test_a_body_hashes_and_reports_its_shingle_count(self) -> None:
         hashed = fp.fingerprint(PLAIN)
-        self.assertIsNotNone(hashed)
+        assert hashed is not None
         value, length = hashed
         # 240 words make 240 - 3 + 1 = 238 word 3-gram shingles.
         self.assertEqual(length, 238)
@@ -35,7 +36,9 @@ class FingerprintTests(SimpleTestCase):
         self.assertIsNone(fp.fingerprint("word " * 199))
         self.assertIsNone(fp.fingerprint("word " * 201))
         self.assertIsNotNone(fp.fingerprint("word " * 202))
-        self.assertEqual(fp.fingerprint("word " * 202)[1], 200)
+        hashed = fp.fingerprint("word " * 202)
+        assert hashed is not None
+        self.assertEqual(hashed[1], 200)
 
     def test_the_same_body_hashes_the_same_in_another_process(self) -> None:
         script = (
@@ -110,9 +113,13 @@ class FingerprintTests(SimpleTestCase):
         self.assertEqual(tokens[0], spaceless[:7])
 
     def test_norm_length_counts_shingles_in_every_script(self) -> None:
-        self.assertEqual(fp.fingerprint("alpha beta gamma delta " * 100)[1], 400 - 2)
+        hashed = fp.fingerprint("alpha beta gamma delta " * 100)
+        assert hashed is not None
+        self.assertEqual(hashed[1], 400 - 2)
         han = "天地玄黄宇宙洪荒日月山川" * 30
-        self.assertEqual(fp.fingerprint(han)[1], len(han) - 2)
+        han_hashed = fp.fingerprint(han)
+        assert han_hashed is not None
+        self.assertEqual(han_hashed[1], len(han) - 2)
 
     def test_arabic_tashkeel_does_not_change_the_fingerprint(self) -> None:
         plain = "كتاب المدرسة كبير جدا وجميل" * 30
@@ -123,7 +130,9 @@ class FingerprintTests(SimpleTestCase):
 
 class NearDuplicateTests(SimpleTestCase):
     def test_the_same_text_spots_itself(self) -> None:
-        value, length = fp.fingerprint(PLAIN)
+        hashed = fp.fingerprint(PLAIN)
+        assert hashed is not None
+        value, length = hashed
         self.assertTrue(fp.near_duplicate(value, length, value, length))
         self.assertFalse(fp.near_duplicate(None, length, value, length))
         self.assertFalse(fp.near_duplicate(value, 0, value, 0))
@@ -131,13 +140,17 @@ class NearDuplicateTests(SimpleTestCase):
     def test_the_hamming_rule(self) -> None:
         self.assertEqual(fp.hamming(0b1011, 0b1001), 1)
         self.assertEqual(fp.NEAR_DUPLICATE_BITS, 8)
-        value, length = fp.fingerprint(PLAIN)
+        hashed = fp.fingerprint(PLAIN)
+        assert hashed is not None
+        value, length = hashed
         # Eight bits apart is still the same text, nine is not.
         self.assertTrue(fp.near_duplicate(value, length, value ^ 0xFF, length))
         self.assertFalse(fp.near_duplicate(value, length, value ^ 0x1FF, length))
 
     def test_the_length_rule(self) -> None:
-        value, _length = fp.fingerprint(PLAIN)
+        hashed = fp.fingerprint(PLAIN)
+        assert hashed is not None
+        value, _length = hashed
         # The guard is +-20 % of the longer count: 190/1000 passes, 210/1000 fails.
         self.assertTrue(fp.near_duplicate(value, 810, value, 1000))
         self.assertFalse(fp.near_duplicate(value, 790, value, 1000))
@@ -162,17 +175,27 @@ class NearDuplicateTests(SimpleTestCase):
     def test_two_different_chapters_are_not_the_same_text(self) -> None:
         first = fp.fingerprint("sun moon star river " * 60)
         second = fp.fingerprint("blade dragon kingdom shadow " * 60)
+        assert first is not None
+        assert second is not None
         self.assertFalse(fp.near_duplicate(*first, *second))
 
     def test_an_edited_chapter_is_still_the_same_text(self) -> None:
         base = "the quick brown fox jumps over the lazy dog " * 40
         edited = base + "a short new paragraph closes the chapter " * 3
-        self.assertTrue(
-            fp.near_duplicate(*fp.fingerprint(base), *fp.fingerprint(edited))
-        )
+        base_hashed = fp.fingerprint(base)
+        edited_hashed = fp.fingerprint(edited)
+        assert base_hashed is not None
+        assert edited_hashed is not None
+        self.assertTrue(fp.near_duplicate(*base_hashed, *edited_hashed))
 
 
-def _templated_chapter(seed, names, places, verbs, objects_):
+def _templated_chapter(
+    seed: int,
+    names: Sequence[str],
+    places: Sequence[str],
+    verbs: Sequence[str],
+    objects_: Sequence[str],
+) -> list[str]:
     """A long, prose-like chapter: 50 paragraphs of templated sentences (seeded)."""
     rng = random.Random(seed)  # noqa: S311 -- fixture data, not a security token
 
@@ -238,12 +261,13 @@ class PerturbedPositivesTests(SimpleTestCase):
             1, self.NAMES, self.PLACES, self.VERBS, self.OBJECTS
         )
         self.base = "\n".join(f"<p>{paragraph}</p>" for paragraph in self.paragraphs)
-        self.base_fp = fp.fingerprint(self.base)
-        self.assertIsNotNone(self.base_fp)
+        base_fp = fp.fingerprint(self.base)
+        assert base_fp is not None
+        self.base_fp: tuple[int, int] = base_fp
 
-    def assert_same_text(self, body) -> None:
+    def assert_same_text(self, body: str) -> None:
         hashed = fp.fingerprint(body)
-        self.assertIsNotNone(hashed)
+        assert hashed is not None
         self.assertLessEqual(
             fp.hamming(self.base_fp[0], hashed[0]), fp.NEAR_DUPLICATE_BITS
         )
@@ -324,7 +348,7 @@ class PerturbedPositivesTests(SimpleTestCase):
             ],
         )
         hashed = fp.fingerprint("\n".join(other))
-        self.assertIsNotNone(hashed)
+        assert hashed is not None
         self.assertGreater(
             fp.hamming(self.base_fp[0], hashed[0]), fp.NEAR_DUPLICATE_BITS
         )

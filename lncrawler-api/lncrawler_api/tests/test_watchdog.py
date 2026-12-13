@@ -9,9 +9,10 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import AbstractContextManager
 from datetime import timedelta
 from pathlib import Path
-from typing import Never
+from typing import Any, Never
 from unittest import mock
 
 import watchdog
@@ -29,23 +30,23 @@ from ..scheduler import (
 
 
 class FakeClock:
-    def __init__(self, now=1000.0) -> None:
+    def __init__(self, now: float = 1000.0) -> None:
         self.now = now
 
-    def __call__(self):
+    def __call__(self) -> float:
         return self.now
 
 
 class WatchdogTests(SimpleTestCase):
     def setUp(self) -> None:
         self.clock = FakeClock()
-        self.fired = []
-        self.exited = []
+        self.fired: list[Any] = []
+        self.exited: list[str] = []
         self.dog = watchdog.Watchdog(
             "test", on_fire=self.fired.append, clock=self.clock, hook_timeout=1
         )
 
-    def _die(self):
+    def _die(self) -> AbstractContextManager[Any]:
         return mock.patch.object(watchdog, "die", side_effect=self.exited.append)
 
     def test_a_freshly_watched_key_is_not_expired(self) -> None:
@@ -122,14 +123,16 @@ class WatchdogTests(SimpleTestCase):
         self.dog.stop()
         self.dog.start(every=0.01)
         self.assertIsNot(self.dog._thread, first)
-        self.assertTrue(self.dog._thread.is_alive())
+        thread = self.dog._thread
+        assert thread is not None
+        self.assertTrue(thread.is_alive())
         self.dog.stop()
 
     def test_the_thread_fires_once_the_clock_passes_the_deadline(self) -> None:
         self.dog.clock = time.monotonic
         self.dog.watch("loop", 0.05, "the loop")
 
-        def die(_message) -> None:
+        def die(_message: str) -> None:
             self.exited.append(_message)
             self.dog.stopped.set()  # the watchdog thread cannot join itself
 
@@ -205,8 +208,8 @@ class TaskBudgetTests(TestCase):
             status="pending",
         )
         claimed = ScheduledTask.acquire_lock("prune_library", scheduler.worker_id)
-        self.assertIsNotNone(claimed)
-        seen = {}
+        assert claimed is not None
+        seen: dict[str, Any] = {}
 
         def running_task() -> None:
             seen["deadlines"] = dict(dog._deadlines)
@@ -247,13 +250,13 @@ class TaskBudgetTests(TestCase):
             status="pending",
         )
         claimed = ScheduledTask.acquire_lock("prune_library", scheduler.worker_id)
-        self.assertIsNotNone(claimed)
+        assert claimed is not None
         clock = FakeClock()
         dog = scheduler.watchdog
         original = (dog.clock, dog.on_fire)
         dog.clock = clock
         real_task = scheduler.registered_tasks["prune_library"]
-        fired = []
+        fired: list[str] = []
 
         def hung_task() -> Never:
             # Past 2 h + 10 min: the watchdog fires (in its own thread; the lock release
@@ -284,6 +287,7 @@ class TaskBudgetTests(TestCase):
             status="pending",
         )
         claimed = ScheduledTask.acquire_lock("prune_library", scheduler.worker_id)
+        assert claimed is not None
         dog = scheduler.watchdog
         real_task = scheduler.registered_tasks["prune_library"]
 
@@ -311,7 +315,7 @@ class TaskBudgetTests(TestCase):
         original = scheduler.running
         scheduler.running = True
 
-        def fake_sleep(_seconds) -> None:
+        def fake_sleep(_seconds: float) -> None:
             scheduler.running = False
 
         try:
@@ -339,7 +343,7 @@ class TaskBudgetTests(TestCase):
             status="pending",
         )
         claimed = ScheduledTask.acquire_lock("prune_library", scheduler.worker_id)
-        self.assertIsNotNone(claimed)
+        assert claimed is not None
         original, scheduler.current_task = scheduler.current_task, claimed
         try:
             with mock.patch("lncrawler_api.scheduler.close_old_connections"):

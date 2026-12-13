@@ -10,7 +10,7 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from typing import ClassVar, Never
+from typing import Any, ClassVar, Never
 
 from lncrawl.constants import SOURCES_DIR
 from lncrawl.core import downloader
@@ -28,10 +28,10 @@ class _ChainCrawler(Crawler):
     version = 3
     body_migrations: ClassVar[dict[int, str]] = {2: "_to_v2", 3: "_to_v3"}
 
-    def _to_v2(self, body, chapter):
+    def _to_v2(self, body: str, chapter: dict[str, Any]) -> str:
         return body + "-2"
 
-    def _to_v3(self, body, chapter):
+    def _to_v3(self, body: str, chapter: dict[str, Any]) -> str:
         return body + "-3"
 
 
@@ -41,7 +41,7 @@ class _BreakingCrawler(Crawler):
     # Version 2 is missing: a breaking change, nothing upgrades from 1.
     body_migrations: ClassVar[dict[int, str]] = {3: "_to_v3"}
 
-    def _to_v3(self, body, chapter):
+    def _to_v3(self, body: str, chapter: dict[str, Any]) -> str:
         return body + "-3"
 
 
@@ -50,7 +50,7 @@ class _GiveUpCrawler(Crawler):
     version = 2
     body_migrations: ClassVar[dict[int, str]] = {2: "_to_v2"}
 
-    def _to_v2(self, body, chapter) -> None:
+    def _to_v2(self, body: str, chapter: dict[str, Any]) -> None:
         return None
 
 
@@ -59,7 +59,7 @@ class _WatermarkCrawler(Crawler):
     version = 2
     body_migrations: ClassVar[dict[int, str]] = {2: "_drop_watermark"}
 
-    def _drop_watermark(self, body, chapter):
+    def _drop_watermark(self, body: str, chapter: dict[str, Any]) -> str:
         return drop_matching(body, "WATERMARK")
 
 
@@ -68,7 +68,7 @@ class _RaisingCrawler(Crawler):
     version = 2
     body_migrations: ClassVar[dict[int, str]] = {2: "_boom"}
 
-    def _boom(self, body, chapter) -> Never:
+    def _boom(self, body: str, chapter: dict[str, Any]) -> Never:
         raise ValueError("cannot migrate")
 
 
@@ -77,7 +77,7 @@ class _SpacerOnlyCrawler(Crawler):
     version = 2
     body_migrations: ClassVar[dict[int, str]] = {2: "_spacer"}
 
-    def _spacer(self, body, chapter) -> str:
+    def _spacer(self, body: str, chapter: dict[str, Any]) -> str:
         return "<p> </p>"
 
 
@@ -86,7 +86,7 @@ class _EmptyStringCrawler(Crawler):
     version = 2
     body_migrations: ClassVar[dict[int, str]] = {2: "_empty"}
 
-    def _empty(self, body, chapter) -> str:
+    def _empty(self, body: str, chapter: dict[str, Any]) -> str:
         return ""
 
 
@@ -95,7 +95,7 @@ class _ImageMutatingCrawler(Crawler):
     version = 2
     body_migrations: ClassVar[dict[int, str]] = {2: "_mutate_images"}
 
-    def _mutate_images(self, body, chapter):
+    def _mutate_images(self, body: str, chapter: dict[str, Any]) -> str:
         chapter["images"]["images/x.jpg"] = "changed.jpg"
         chapter["images"]["images/new.jpg"] = "/abs/new.jpg"
         chapter["images"].clear()
@@ -223,7 +223,9 @@ class MigrateChapterTests(SimpleTestCase):
         self.json_dir.mkdir()
         self.file_name = self.json_dir / "00001.json"
 
-    def _write_old(self, body, images=None):
+    def _write_old(
+        self, body: str, images: dict[str, str] | None = None
+    ) -> dict[str, Any]:
         old = {
             "id": 1,
             "url": URL,
@@ -239,7 +241,7 @@ class MigrateChapterTests(SimpleTestCase):
             json.dump(old, fp, ensure_ascii=False)
         return old
 
-    def _chapter(self):
+    def _chapter(self) -> Chapter:
         return Chapter(id=1, url=URL, title="T", volume=1)
 
     def test_migration_rewrites_the_stored_chapter(self) -> None:
@@ -300,7 +302,7 @@ class MigrateChapterTests(SimpleTestCase):
         self.assertEqual(data["images"], images)
         self.assertEqual(data["source_version"], 2)
 
-    def _assert_refused(self, crawler) -> None:
+    def _assert_refused(self, crawler: Crawler) -> None:
         body = "<h1>T</h1><p>T</p><p>keep</p>"
         old = self._write_old(body)
         before = self.file_name.read_bytes()
@@ -334,6 +336,7 @@ class SourceMigrationMapTests(SimpleTestCase):
                 except Exception as e:  # noqa: BLE001 -- the test asserts that any failure type is contained
                     self.fail(f"{path} failed to import: {type(e).__name__}: {e}")
                 self.assertIsNotNone(module, f"{path} has no import spec")
+                assert module is not None
                 for cls in _apply_module(path, module):
                     for from_version, name in cls.body_migrations.items():
                         with self.subTest(cls=cls.__name__, version=from_version):
