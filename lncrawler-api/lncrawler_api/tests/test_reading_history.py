@@ -152,7 +152,7 @@ class ReadingHistoryListTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()["error"], "Reading history entry not found")
+        self.assertEqual(response.json()["detail"], "Reading history entry not found")
 
     def test_delete_needs_a_login(self) -> None:
         entry = self.read("bar", days_ago=1)

@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { 
-  Box, 
-  Button, 
-  Container, 
-  TextField, 
-  Typography, 
-  Paper, 
-  Alert, 
-  InputAdornment, 
+import {
+  Box,
+  Button,
+  Container,
+  TextField,
+  Typography,
+  Paper,
+  Alert,
+  InputAdornment,
   IconButton,
   Divider,
   CircularProgress,
@@ -22,8 +22,7 @@ import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/auth.service';
-import type { ApiError } from '../../services/api';
-import { apiErrorMessage } from '@utils/apiError';
+import { apiErrorMessage, apiFieldErrors, getApiErrorMessage } from '@utils/apiError';
 
 const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -52,8 +51,7 @@ const LoginPage: React.FC = () => {
       await login(username, password);
       void navigate('/'); // Redirect to home page after successful login
     } catch (error) {
-      const err = error as ApiError;
-      setError(apiErrorMessage(err) || err.response?.data?.detail || t('auth.loginFailed'));
+      setError(getApiErrorMessage(error, t, 'auth.loginFailed'));
       console.error('Login error:', error);
     } finally {
       setLoading(false);
@@ -68,12 +66,7 @@ const LoginPage: React.FC = () => {
       await authService.forgotPassword(forgotEmail);
       setForgotSuccess(true);
     } catch (err) {
-      const apiErr = err as ApiError;
-      if (apiErr.response?.data?.email) {
-        setForgotError(apiErr.response.data.email[0]);
-      } else {
-        setForgotError(t('auth.resetEmailFailed'));
-      }
+      setForgotError(apiFieldErrors(err).email || apiErrorMessage(err) || t('auth.resetEmailFailed'));
     } finally {
       setForgotLoading(false);
     }
@@ -88,12 +81,12 @@ const LoginPage: React.FC = () => {
 
   return (
     <Container maxWidth="sm">
-      <Paper 
-        elevation={3} 
-        sx={{ 
-          mt: 4, 
-          p: 4, 
-          display: 'flex', 
+      <Paper
+        elevation={3}
+        sx={{
+          mt: 4,
+          p: 4,
+          display: 'flex',
           flexDirection: 'column',
           borderRadius: 2
         }}
@@ -101,9 +94,9 @@ const LoginPage: React.FC = () => {
         <Typography variant="h4" component="h1" gutterBottom align="center">
           {t('auth.signIn')}
         </Typography>
-        
+
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        
+
         <Box component="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
           <TextField
             margin="normal"
@@ -146,7 +139,7 @@ const LoginPage: React.FC = () => {
               }
             }}
           />
-          
+
           <Button
             type="submit"
             fullWidth
@@ -156,9 +149,9 @@ const LoginPage: React.FC = () => {
           >
             {loading ? <CircularProgress size={24} /> : t('auth.signIn')}
           </Button>
-          
+
           <Divider sx={{ my: 2 }} />
-          
+
           <Box sx={{ textAlign: 'center' }}>
             <Typography variant="body2" gutterBottom sx={{
               color: "text.secondary"
@@ -174,7 +167,7 @@ const LoginPage: React.FC = () => {
             >
               {t('auth.createAccount')}
             </Button>
-            
+
             <Typography
               variant="body2"
               sx={{
@@ -238,7 +231,7 @@ const LoginPage: React.FC = () => {
               {forgotSuccess ? t('common.close') : t('common.cancel')}
             </Button>
             {!forgotSuccess && (
-              <Button 
+              <Button
                 onClick={() => void handleForgotPassword()}
                 variant="contained"
                 disabled={forgotLoading || !forgotEmail}

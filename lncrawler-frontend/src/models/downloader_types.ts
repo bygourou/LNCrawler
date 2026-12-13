@@ -41,7 +41,6 @@ export interface DownloadParams {
 
 export interface DownloadStartResponse {
   status: string;
-  message?: string;
   job_id?: string;
 }
 
@@ -54,7 +53,6 @@ export interface SelectedNovel {
 
 export interface DownloadStatus {
   status: string;
-  message?: string;
   job_status: string;
   status_display: string;
   download_completed: boolean;

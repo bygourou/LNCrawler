@@ -219,44 +219,44 @@ urlpatterns = [
         name="prepare_source_epub",
     ),
     # downloader endpoints
-    path("downloader/search/start/", views.start_search, name="start_search"),
-    path(
-        "downloader/search/status/<str:job_id>/",
+    path("downloader/search/start/", views.start_search, name="start_search"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+        "downloader/search/status/<uuid:job_id>/",
         views.get_search_status,
         name="get_search_status",
     ),
-    path(
-        "downloader/search/results/<str:job_id>/",
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+        "downloader/search/results/<uuid:job_id>/",
         views.get_search_results,
         name="get_search_results",
     ),
-    path(
-        "downloader/download/start/<str:job_id>/",
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+        "downloader/download/start/<uuid:job_id>/",
         views.start_download,
         name="start_download",
     ),
-    path(
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "downloader/download/start-direct/",
         views.start_direct_download,
         name="start_direct_download",
     ),
-    path(
-        "downloader/download/status/<str:job_id>/",
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+        "downloader/download/status/<uuid:job_id>/",
         views.get_download_status,
         name="get_download_status",
     ),
-    path(
-        "downloader/download/results/<str:job_id>/",
+    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+        "downloader/download/results/<uuid:job_id>/",
         views.get_download_results,
         name="get_download_results",
     ),
-    path("downloader/jobs/cancel/<str:job_id>/", views.cancel_job, name="cancel_job"),
-    path("downloader/jobs/", views.list_jobs, name="list_jobs"),
-    path("downloader/jobs/<str:job_id>/", views.job_details, name="job_details"),
+    path("downloader/jobs/cancel/<uuid:job_id>/", views.cancel_job, name="cancel_job"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path("downloader/jobs/", views.list_jobs, name="list_jobs"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path("downloader/jobs/<uuid:job_id>/", views.job_details, name="job_details"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     # CSRF token endpoint
     path("csrf-token/", get_csrf_token, name="csrf_token"),
     # Frontend error reporting (browser -> backend -> GitHub issue)
-    path("report-error/", report_error, name="report_error"),
+    path("report-error/", report_error, name="report_error"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     # sitemap - 100h cache
     path(
         "sitemap.xml",

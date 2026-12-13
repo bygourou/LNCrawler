@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { downloadService } from '@services/api';
+import { getApiErrorMessage } from '@utils/apiError';
 import { DownloadParams } from '@models/downloader_types';
 import DownloadStepper from './DownloadStepper';
 
@@ -30,35 +31,33 @@ const DownloadForm = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const selected = (location.state ?? {}) as DownloadFormLocationState;
-  
+
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!jobId) return;
-    
+
     setLoading(true);
     setError(null);
-    
+
     try {
       const downloadParams: DownloadParams = {
         novel_index: parseInt(novelIndex, 10),
         source_index: parseInt(sourceIndex, 10),
         ...(selected.novelUrl && { novel_url: selected.novelUrl })
       };
-      
+
       const response = await downloadService.startDownload(jobId, downloadParams);
-      
+
       if (response.status === 'success') {
         void navigate(`/download/status/${response.job_id ?? jobId}`);
-      } else {
-        setError(response.message || t('downloader.downloadStartFailed'));
       }
     } catch (err) {
       console.error('Download error:', err);
-      setError(t('downloader.downloadError'));
+      setError(getApiErrorMessage(err, t, 'downloader.downloadError'));
     } finally {
       setLoading(false);
     }
@@ -71,9 +70,9 @@ const DownloadForm = () => {
         <Typography variant="h5" gutterBottom>
           {t('downloader.downloadOptions')}
         </Typography>
-        
+
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        
+
         <Box component="form" onSubmit={(e) => void handleSubmit(e)}>
           {selected.novelUrl && (
             <Box sx={{ mb: 2 }}>
@@ -90,7 +89,7 @@ const DownloadForm = () => {
           <Typography variant="body1" sx={{ mb: 3 }}>
             {t(selected.added ? 'downloader.downloadBodyUpdate' : 'downloader.downloadBody')}
           </Typography>
-          
+
           <Box sx={{ display: 'flex', gap: 2 }}>
             <Button
               variant="outlined"
@@ -99,7 +98,7 @@ const DownloadForm = () => {
             >
               {t('downloader.back')}
             </Button>
-            
+
             <Button
               type="submit"
               variant="contained"

@@ -15,6 +15,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from auth_app.models import CustomUser
+from lncrawler_api.errors import ConflictError, DomainError, NotFoundError
 from lncrawler_api.models import Job, NovelFromSource
 from lncrawler_api.services import job_lease
 from lncrawler_api.services.downloader_helpers import (
@@ -33,6 +34,25 @@ from lncrawler_api.utils.lncrawler_paths import job_host
 
 # Configure logger
 logger = logging.getLogger(__name__)
+
+
+class JobNotFound(NotFoundError):
+    """No job exists with the given id."""
+
+    code = "job_not_found"
+
+
+class InvalidJobState(ConflictError):
+    """The job exists but is not in a state that allows this operation."""
+
+    code = "invalid_job_state"
+
+
+class InvalidJobInput(DomainError):
+    """The caller-supplied job input is unusable (bad index, no URL, ...)."""
+
+    code = "invalid_job_input"
+
 
 # Set once the crawler package has been added to sys.path.
 _crawler_package_loaded = False
@@ -911,10 +931,7 @@ class DownloaderService:
                 "error": job.error_message,
             }
         except Job.DoesNotExist:
-            return {
-                "status": "error",
-                "message": f"Job with ID {job_id} not found",
-            }
+            raise JobNotFound(f"Job with ID {job_id} not found") from None
 
     @classmethod
     def get_search_results(cls, job_id: UUID | str) -> dict[str, Any] | None:
@@ -925,10 +942,7 @@ class DownloaderService:
             job = Job.objects.get(id=job_id)
 
             if job.status == Job.STATUS_FAILED:
-                return {
-                    "status": "error",
-                    "message": job.error_message or "Search failed",
-                }
+                raise InvalidJobState(job.error_message or "Search failed")
 
             if job.status in (Job.STATUS_CREATED, Job.STATUS_SEARCHING):
                 # Flag on a copy: the stored snapshot must stay as the crawler wrote it.
@@ -941,11 +955,10 @@ class DownloaderService:
                 }
 
             if job.status != Job.STATUS_SEARCH_COMPLETED:
-                return {
-                    "status": "error",
-                    "message": "Search not completed",
-                    "current_status": job.get_status_display(),
-                }
+                raise InvalidJobState(
+                    "Search not completed",
+                    context={"current_status": job.get_status_display()},
+                )
 
             # Return the search results
             data = copy.deepcopy(job.search_results)
@@ -954,20 +967,14 @@ class DownloaderService:
             return cast(dict[str, Any], data)
 
         except Job.DoesNotExist:
-            return {
-                "status": "error",
-                "message": f"Job with ID {job_id} not found",
-            }
+            raise JobNotFound(f"Job with ID {job_id} not found") from None
 
     @classmethod
     def start_direct_download(
         cls, novel_url: str, job: Job | None = None, user: CustomUser | None = None
     ) -> dict[str, Any]:
         if not novel_url:
-            return {
-                "status": "error",
-                "message": "Could not determine novel URL",
-            }
+            raise InvalidJobInput("Could not determine novel URL")
 
         from lncrawler_api.models import Job
 
@@ -1045,10 +1052,7 @@ class DownloaderService:
                 source.get("url") == novel_url
                 for source in _iter_search_sources(job.search_results)
             ):
-                return {
-                    "status": "error",
-                    "message": "Selected novel is not in the search results",
-                }
+                raise InvalidJobInput("Selected novel is not in the search results")
 
             # The search subprocess is still writing to this job: download
             # into a new job and leave the search job alone.
@@ -1067,11 +1071,10 @@ class DownloaderService:
                 return cls.start_direct_download(novel_url, download_job, user=user)
 
             if job.status != Job.STATUS_SEARCH_COMPLETED:
-                return {
-                    "status": "error",
-                    "message": "Cannot start download: search not completed",
-                    "current_status": job.get_status_display(),
-                }
+                raise InvalidJobState(
+                    "Cannot start download: search not completed",
+                    context={"current_status": job.get_status_display()},
+                )
 
             # if no direct url passed, get the selected novel URL
             if not novel_url:
@@ -1080,24 +1083,15 @@ class DownloaderService:
                         novel_index
                     ]["sources"][source_index]["url"]
                 except KeyError, IndexError:
-                    return {
-                        "status": "error",
-                        "message": "Invalid novel or source index",
-                    }
+                    raise InvalidJobInput("Invalid novel or source index") from None
 
             if not novel_url:
-                return {
-                    "status": "error",
-                    "message": "Could not determine novel URL",
-                }
+                raise InvalidJobInput("Could not determine novel URL")
 
             return cls.start_direct_download(novel_url, job, user=user)
 
         except Job.DoesNotExist:
-            return {
-                "status": "error",
-                "message": f"Job with ID {job_id} not found",
-            }
+            raise JobNotFound(f"Job with ID {job_id} not found") from None
 
     @classmethod
     def get_download_status(cls, job_id: UUID | str) -> dict[str, Any]:
@@ -1108,10 +1102,7 @@ class DownloaderService:
             job = Job.objects.get(id=job_id)
 
             if job.status == Job.STATUS_FAILED:
-                return {
-                    "status": "error",
-                    "message": job.error_message or "Download failed",
-                }
+                raise InvalidJobState(job.error_message or "Download failed")
 
             return {
                 "status": "success",
@@ -1127,10 +1118,7 @@ class DownloaderService:
             }
 
         except Job.DoesNotExist:
-            return {
-                "status": "error",
-                "message": f"Job with ID {job_id} not found",
-            }
+            raise JobNotFound(f"Job with ID {job_id} not found") from None
 
     @classmethod
     def get_download_results(cls, job_id: UUID | str) -> dict[str, Any]:
@@ -1141,17 +1129,13 @@ class DownloaderService:
             job = Job.objects.get(id=job_id)
 
             if job.status == Job.STATUS_FAILED:
-                return {
-                    "status": "error",
-                    "message": job.error_message or "Download failed",
-                }
+                raise InvalidJobState(job.error_message or "Download failed")
 
             if job.status != Job.STATUS_DOWNLOAD_COMPLETED:
-                return {
-                    "status": "error",
-                    "message": "Download not completed",
-                    "current_status": job.get_status_display(),
-                }
+                raise InvalidJobState(
+                    "Download not completed",
+                    context={"current_status": job.get_status_display()},
+                )
 
             result = {
                 "status": "success",
@@ -1168,10 +1152,7 @@ class DownloaderService:
             return result
 
         except Job.DoesNotExist:
-            return {
-                "status": "error",
-                "message": f"Job with ID {job_id} not found",
-            }
+            raise JobNotFound(f"Job with ID {job_id} not found") from None
 
     @classmethod
     def cancel_job(cls, job_id: UUID | str) -> dict[str, Any]:
@@ -1182,10 +1163,7 @@ class DownloaderService:
             job = Job.objects.get(id=job_id)
 
             if job.status == Job.STATUS_DOWNLOAD_COMPLETED:
-                return {
-                    "status": "error",
-                    "message": "Job already completed",
-                }
+                raise InvalidJobState("Job already completed")
 
             # Mark it failed; a running worker checks this flag before
             # publishing results, and a queued job will never be claimed.
@@ -1197,7 +1175,4 @@ class DownloaderService:
             }
 
         except Job.DoesNotExist:
-            return {
-                "status": "error",
-                "message": f"Job with ID {job_id} not found",
-            }
+            raise JobNotFound(f"Job with ID {job_id} not found") from None

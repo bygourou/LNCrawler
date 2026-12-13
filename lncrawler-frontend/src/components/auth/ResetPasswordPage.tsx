@@ -1,19 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { 
-  Box, 
-  Button, 
-  Container, 
-  TextField, 
-  Typography, 
-  Paper, 
+import {
+  Box,
+  Button,
+  Container,
+  TextField,
+  Typography,
+  Paper,
   Alert,
-  CircularProgress 
+  CircularProgress
 } from '@mui/material';
 import { authService } from '../../services/auth.service';
-import type { ApiError } from '../../services/api';
-import { apiErrorMessage } from '@utils/apiError';
+import { apiErrorMessage, apiFieldErrors } from '@utils/apiError';
 
 const ResetPasswordPage: React.FC = () => {
   const { t } = useTranslation();
@@ -36,7 +35,7 @@ const ResetPasswordPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!token) {
       setError(t('auth.invalidResetLink'));
       return;
@@ -61,15 +60,7 @@ const ResetPasswordPage: React.FC = () => {
         void navigate('/login');
       }, 3000);
     } catch (err) {
-      const apiErr = err as ApiError;
-      const serverError = apiErrorMessage(apiErr);
-      if (serverError) {
-        setError(serverError);
-      } else if (apiErr.response?.data?.new_password) {
-        setError(apiErr.response.data.new_password[0]);
-      } else {
-        setError(t('auth.resetFailed'));
-      }
+      setError(apiErrorMessage(err) || apiFieldErrors(err).new_password || t('auth.resetFailed'));
     } finally {
       setLoading(false);
     }
@@ -109,9 +100,9 @@ const ResetPasswordPage: React.FC = () => {
         <Typography variant="h4" component="h1" gutterBottom align="center">
           {t('auth.resetPassword')}
         </Typography>
-        
+
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        
+
         <Box component="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
           <TextField
             margin="normal"
@@ -137,7 +128,7 @@ const ResetPasswordPage: React.FC = () => {
             onChange={(e) => setConfirmPassword(e.target.value)}
             disabled={loading || !token}
           />
-          
+
           <Button
             type="submit"
             fullWidth
@@ -147,7 +138,7 @@ const ResetPasswordPage: React.FC = () => {
           >
             {loading ? <CircularProgress size={24} /> : t('auth.resetPassword')}
           </Button>
-          
+
           <Box sx={{ textAlign: 'center' }}>
             <Button
               variant="text"

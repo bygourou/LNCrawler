@@ -1,0 +1,74 @@
+id: no-error-status-dict
+snapshots:
+  "def get_job(job_id):\n    return {\"message\": \"not found\", \"status\": \"error\", \"current_status\": \"failed\"}\n":
+    labels:
+    - source: "{\"message\": \"not found\", \"status\": \"error\", \"current_status\": \"failed\"}"
+      style: primary
+      start: 32
+      end: 103
+    - source: "\"status\""
+      style: secondary
+      start: 57
+      end: 65
+    - source: "\"error\""
+      style: secondary
+      start: 67
+      end: 74
+    - source: "\"status\": \"error\""
+      style: secondary
+      start: 57
+      end: 74
+  "def get_job(job_id):\n    return {\"message\": \"not found\", \"status\": \"error\"}\n":
+    labels:
+    - source: "{\"message\": \"not found\", \"status\": \"error\"}"
+      style: primary
+      start: 32
+      end: 75
+    - source: "\"status\""
+      style: secondary
+      start: 57
+      end: 65
+    - source: "\"error\""
+      style: secondary
+      start: 67
+      end: 74
+    - source: "\"status\": \"error\""
+      style: secondary
+      start: 57
+      end: 74
+  "def get_job(job_id):\n    return {\"status\": \"error\", \"message\": \"not found\"}\n":
+    labels:
+    - source: "{\"status\": \"error\", \"message\": \"not found\"}"
+      style: primary
+      start: 32
+      end: 75
+    - source: "\"status\""
+      style: secondary
+      start: 33
+      end: 41
+    - source: "\"error\""
+      style: secondary
+      start: 43
+      end: 50
+    - source: "\"status\": \"error\""
+      style: secondary
+      start: 33
+      end: 50
+  "return {\"status\": \"error\"}\n":
+    labels:
+    - source: "{\"status\": \"error\"}"
+      style: primary
+      start: 7
+      end: 26
+    - source: "\"status\""
+      style: secondary
+      start: 8
+      end: 16
+    - source: "\"error\""
+      style: secondary
+      start: 18
+      end: 25
+    - source: "\"status\": \"error\""
+      style: secondary
+      start: 8
+      end: 25

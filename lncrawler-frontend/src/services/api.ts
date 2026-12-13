@@ -20,8 +20,18 @@ export interface ApiResponse {
   headers: Headers;
 }
 
+// Error responses are untyped until a caller narrows them (see utils/apiError):
+// the backend contract is {detail, code, errors?, context?}, but a proxy or
+// network failure can produce any body, so data stays unknown here.
+export interface ApiErrorResponse {
+  data: unknown;
+  status: number;
+  statusText: string;
+  headers: Headers;
+}
+
 export interface ApiError extends Error {
-  response?: ApiResponse;
+  response?: ApiErrorResponse;
 }
 
 // Kept as a mutable object so callers can set/clear the auth header.

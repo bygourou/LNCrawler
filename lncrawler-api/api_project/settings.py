@@ -347,6 +347,7 @@ TAG_CLUSTER_MAX = 12
 IMPORT_FOLDER_PATH = os.path.join(BASE_DIR.parent, "imports")
 
 REST_FRAMEWORK = {
+    "EXCEPTION_HANDLER": "api_project.exception_handler.api_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.TokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",

@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { jobService } from '@services/api';
+import { getApiErrorMessage } from '@utils/apiError';
 import { Job } from '@models/downloader_types';
 import { formatDateTime } from '@utils/Misc';
 import { formatProgress } from '@utils/progressUnit';
@@ -32,12 +33,10 @@ const RunningJobsPage = () => {
       if (response.status === 'success') {
         setJobs(response.jobs);
         setError(null);
-      } else {
-        setError(response.message || t('downloader.jobsLoadFailed'));
       }
     } catch (err) {
       console.error('Error fetching running jobs:', err);
-      setError(t('downloader.jobsLoadFailed'));
+      setError(getApiErrorMessage(err, t, 'downloader.jobsLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -55,7 +54,7 @@ const RunningJobsPage = () => {
       await fetchJobs();
     } catch (err) {
       console.error('Error cancelling job:', err);
-      setError(t('downloader.jobCancelFailed'));
+      setError(getApiErrorMessage(err, t, 'downloader.jobCancelFailed'));
     }
   };
 

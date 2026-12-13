@@ -73,8 +73,9 @@ class ReaderSettingsTests(TestCase):
 
         response = self.put({"fontSize": 30}, 1)
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(payload(response)["revision"], 2)
-        self.assertEqual(payload(response)["data"], {"fontSize": 22})
+        self.assertEqual(payload(response)["code"], "revision_conflict")
+        self.assertEqual(payload(response)["context"]["revision"], 2)
+        self.assertEqual(payload(response)["context"]["data"], {"fontSize": 22})
         self.assertEqual(
             ReaderSettingsSlot.objects.get(user=self.user).data, {"fontSize": 22}
         )
@@ -84,12 +85,14 @@ class ReaderSettingsTests(TestCase):
         self.put({"fontSize": 20}, None)
         response = self.put({"fontSize": 16}, None)
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(payload(response)["data"], {"fontSize": 20})
+        self.assertEqual(payload(response)["code"], "revision_conflict")
+        self.assertEqual(payload(response)["context"]["data"], {"fontSize": 20})
 
     def test_revision_without_copy_is_refused(self) -> None:
         response = self.put({"fontSize": 20}, 3)
         self.assertEqual(response.status_code, 409)
-        self.assertIsNone(payload(response)["revision"])
+        self.assertEqual(payload(response)["code"], "revision_conflict")
+        self.assertEqual(payload(response)["context"], {"revision": None})
         self.assertFalse(ReaderSettingsSlot.objects.exists())
 
     def test_device_types_are_separate(self) -> None:

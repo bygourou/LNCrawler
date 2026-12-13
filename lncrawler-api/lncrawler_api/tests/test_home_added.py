@@ -123,16 +123,16 @@ class DownloadViewAuthTests(TestCase):
         job = Job.objects.get(id=response.json()["job_id"])
         self.assertIsNone(job.user)
 
-    def test_invalid_token_stays_unattributed(self) -> None:
+    def test_invalid_token_is_rejected(self) -> None:
         response = self.client.post(
             reverse("start_search"),
             data=json.dumps({"query": "some query"}),
             content_type="application/json",
             headers={"authorization": "Token not-a-real-token"},
         )
-        self.assertEqual(response.status_code, 200, response.content)
-        job = Job.objects.get(id=response.json()["job_id"])
-        self.assertIsNone(job.user)
+        self.assertEqual(response.status_code, 401, response.content)
+        self.assertEqual(response.json()["code"], "authentication_failed")
+        self.assertFalse(Job.objects.exists())
 
 
 class FromMetaJsonAttributionTests(TestCase):

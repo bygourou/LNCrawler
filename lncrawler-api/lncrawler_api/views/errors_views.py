@@ -10,9 +10,15 @@ import logging
 import re
 
 from django.core.cache import cache
-from django.http import HttpRequest, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
+)
+from rest_framework.exceptions import Throttled
+from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
+from rest_framework.response import Response
 
 from api_project.github_issues import fingerprint
 from api_project.redaction import redact
@@ -81,9 +87,10 @@ def _is_extension_error(stack: str) -> bool:
     return bool(_EXTENSION_ORIGIN.search(top)) or _is_injected_script(stack)
 
 
-@csrf_exempt
-@require_POST
-def report_error(request: HttpRequest) -> JsonResponse:
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def report_error(request: Request) -> Response:
     try:
         payload = json.loads(request.body or b"{}")
     except ValueError, TypeError:
@@ -98,7 +105,7 @@ def report_error(request: HttpRequest) -> JsonResponse:
         or _is_extension_error(stack)
         or is_bot_request(request)
     ):
-        return JsonResponse({"detail": "ignored"})
+        return Response({"detail": "ignored"})
 
     ip = get_client_ip(request)
     key = f"report-error:{ip}"
@@ -113,7 +120,7 @@ def report_error(request: HttpRequest) -> JsonResponse:
             cache.add(key, 1, _RATE_WINDOW)
             count = 1
         if count > _RATE_LIMIT:
-            return JsonResponse({"detail": "rate limited"}, status=429)
+            raise Throttled(detail="rate limited")
 
     # Drop the query string: it can carry tokens/emails/IDs into the tracker.
     url = str(payload.get("url", "")).split("?")[0][:500]
@@ -132,4 +139,4 @@ def report_error(request: HttpRequest) -> JsonResponse:
             "github_details": redact(f"url={url}\ncontext={context}\n\n{stack}"),
         },
     )
-    return JsonResponse({"detail": "ok"})
+    return Response({"detail": "ok"})

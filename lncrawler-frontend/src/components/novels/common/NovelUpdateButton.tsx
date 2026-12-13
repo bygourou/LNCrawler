@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Button, Box, LinearProgress, Typography, Alert, Tooltip } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloadService, type ApiError } from '../../../services/api';
+import { downloadService } from '../../../services/api';
+import { getApiErrorMessage } from '@utils/apiError';
 import { DownloadStatus } from '@models/downloader_types';
 import UpdateIcon from '@mui/icons-material/Update';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
@@ -42,12 +43,11 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
         setUpdateJobId(response.job_id);
         setIsPolling(true);
       } else {
-        setError(response.message || t('updateButton.startFailed'));
+        setError(t('updateButton.startFailed'));
       }
     } catch (err) {
-      const apiErr = err as ApiError;
       console.error('Error starting direct download:', err);
-      setError(apiErr.response?.data?.message || apiErr.message || t('updateButton.unknownError'));
+      setError(getApiErrorMessage(err, t, 'updateButton.unknownError'));
     } finally {
       setIsLoading(false);
     }
@@ -64,15 +64,11 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
         setIsPolling(false);
         setUpdateComplete(true);
         // Optionally, could reset after a delay or keep "Updated" state
-      } else if (statusData.status === 'error' || statusData.job_status === 'failed') {
-        setIsPolling(false);
-        setError(statusData.message || statusData.status_display || t('updateButton.updateFailed'));
       }
     } catch (err) {
-      const apiErr = err as ApiError;
       console.error('Error fetching download status:', err);
       setIsPolling(false);
-      setError(apiErr.response?.data?.message || apiErr.message || t('updateButton.fetchFailed'));
+      setError(getApiErrorMessage(err, t, 'updateButton.fetchFailed'));
     }
   }, [updateJobId, t]);
 
@@ -155,7 +151,7 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
           {t('updateButton.complete', { title: novelTitle })}
         </Alert>
       )}
-      
+
       {error && (
          <Alert severity="error" icon={<ErrorOutlineIcon fontSize="inherit" />}>
           {error}

@@ -10,6 +10,10 @@ from django.test import TestCase, TransactionTestCase
 from lncrawler_api.models import ExternalSource, Job, NovelFromSource
 from lncrawler_api.services import DownloaderService
 from lncrawler_api.services.downloader_helpers import _format_search_results
+from lncrawler_api.services.downloader_service import (
+    InvalidJobInput,
+    InvalidJobState,
+)
 from lncrawler_api.tests.helpers import make_novel
 
 PARTIAL_RESULTS: dict[str, Any] = {
@@ -236,19 +240,24 @@ class StartDownloadFromSearchTests(TestCase):
         self.assertEqual(self.search_job.search_results, PARTIAL_RESULTS)
 
     def test_url_not_in_results_is_rejected(self) -> None:
-        data = DownloaderService.start_download(
-            self.search_job.id, novel_url="http://c.invalid/solo"
-        )
+        with self.assertRaises(InvalidJobInput) as ctx:
+            DownloaderService.start_download(
+                self.search_job.id, novel_url="http://c.invalid/solo"
+            )
 
-        self.assertEqual(data["status"], "error")
-        self.assertEqual(data["message"], "Selected novel is not in the search results")
+        self.assertEqual(
+            ctx.exception.detail, "Selected novel is not in the search results"
+        )
         self.assertEqual(Job.objects.count(), 1)
 
     def test_indices_while_searching_are_rejected(self) -> None:
-        data = DownloaderService.start_download(self.search_job.id)
+        with self.assertRaises(InvalidJobState) as ctx:
+            DownloaderService.start_download(self.search_job.id)
 
-        self.assertEqual(data["status"], "error")
-        self.assertEqual(data["message"], "Cannot start download: search not completed")
+        self.assertEqual(
+            ctx.exception.detail, "Cannot start download: search not completed"
+        )
+        self.assertEqual(ctx.exception.context, {"current_status": "Searching"})
 
     def test_completed_search_with_url_reuses_the_job(self) -> None:
         self.search_job.status = Job.STATUS_SEARCH_COMPLETED

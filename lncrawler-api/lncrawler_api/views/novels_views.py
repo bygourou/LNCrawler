@@ -17,8 +17,8 @@ from django.db.models import (
 )
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Coalesce
-from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -103,10 +103,9 @@ def rate_novel(request: Request, novel_slug: str) -> Response:
         if rating_value < 1 or rating_value > 5:
             raise ValueError("Rating must be between 1 and 5")
     except ValueError, TypeError:
-        return Response(
-            {"error": "Invalid rating. Must be an integer between 1 and 5."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise ValidationError(
+            "Invalid rating. Must be an integer between 1 and 5."
+        ) from None
 
     novel = resolve_novel_slug(novel_slug)
 
@@ -117,10 +116,7 @@ def rate_novel(request: Request, novel_slug: str) -> Response:
     else:
         client_ip = get_client_ip(request)
         if not client_ip:
-            return Response(
-                {"error": "Could not determine your IP address."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            raise ValidationError("Could not determine your IP address.")
         lookup = {"novel": novel, "user": None, "ip_address": client_ip}
 
     # A concurrent first-time rating for the same (novel, user/ip) can win the
@@ -418,9 +414,7 @@ def autocomplete_suggestion(request: Request) -> Response:
         )
 
     else:
-        return Response(
-            {"error": "Invalid search type"}, status=status.HTTP_400_BAD_REQUEST
-        )
+        raise ValidationError("Invalid search type")
 
     return Response(suggestions)
 

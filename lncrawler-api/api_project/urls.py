@@ -23,12 +23,16 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from api_project.error_views import handler404, handler500  # noqa: F401 -- Django looks both up on this module
+
 urlpatterns: list[Any] = [
     path("admin/", admin.site.urls),
     path("", include("lncrawler_api.urls")),
     path("auth/", include("auth_app.urls")),
 ]
 
+# handler404/handler500 above are looked up on this module by Django
+# (they only take effect with DEBUG=False).
 urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 urlpatterns += static(settings.LNCRAWL_URL, document_root=settings.LNCRAWL_OUTPUT_PATH)

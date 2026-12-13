@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotification } from '@context/NotificationContext';
 import { jobService, novelService } from '@services/api';
-import { apiErrorMessage } from '@utils/apiError';
+import { apiErrorMessage, isClientError } from '@utils/apiError';
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -117,10 +117,10 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
             job = (await jobService.getJobDetails(jobId))?.job;
           } catch (err) {
             if (runRef.current !== run) return;
-            if ((err as { response?: { status?: number } })?.response?.status === 404) {
-              // The job is gone; it will never report a final state.
+            if (isClientError(err)) {
+              // A 4xx is definitive (e.g. the job is gone): it will never report a final state.
               finish();
-              notify({ message: t('sourceDetail.epubFailed'), severity: 'error' });
+              notify({ message: apiErrorMessage(err) ?? t('sourceDetail.epubFailed'), severity: 'error' });
               return;
             }
             // Transient network error: keep polling until the job reports a final state.

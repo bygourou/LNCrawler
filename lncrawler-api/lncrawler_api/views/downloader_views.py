@@ -1,164 +1,103 @@
-# Create your views here.
-
-import json
-from collections.abc import Callable
-from functools import wraps
-from typing import cast
+from typing import Any
 from uuid import UUID
 
-from django.http import HttpRequest, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.request import Request as DRFRequest
+from rest_framework.decorators import api_view
+from rest_framework.exceptions import ValidationError
+from rest_framework.request import Request
+from rest_framework.response import Response
 
 from auth_app.models import CustomUser
 from lncrawler_api.models import Job
 from lncrawler_api.services import DownloaderService
+from lncrawler_api.services.downloader_service import JobNotFound
 
 
-def _current_user(request: HttpRequest) -> CustomUser | None:
-    """Resolve the authenticated user for this plain (non-DRF) view module.
-
-    Every other view is DRF, so ``request.user`` is populated by DRF's
-    authentication. These downloader endpoints predate that and stay plain
-    Django views, where AuthenticationMiddleware only sees sessions - and login
-    is token-only, so ``request.user`` is always anonymous here. Run the same
-    TokenAuthentication DRF would, so an authenticated download is attributed
-    to its submitter. Returns None for anonymous or invalid-token requests.
-    """
-    if request.user.is_authenticated:
-        return request.user  # ty: ignore[invalid-explicit-return] -- ty resolves AUTH_USER_MODEL as AbstractBaseUser; django-stubs (mypy) resolves it to CustomUser
-    try:
-        authenticated = TokenAuthentication().authenticate(cast(DRFRequest, request))
-    except AuthenticationFailed:
-        return None
-    if authenticated is None:
-        return None
-    user, _ = authenticated
-    return cast(CustomUser, user) if user.is_authenticated else None
+def _current_user(request: Request) -> CustomUser | None:
+    """The authenticated user, or None for an anonymous request."""
+    user = request.user
+    return user if user.is_authenticated else None  # ty: ignore[invalid-explicit-return] -- ty resolves AUTH_USER_MODEL as AbstractBaseUser; django-stubs (mypy) resolves it to CustomUser
 
 
-def _json_errors[**P](view: Callable[P, JsonResponse]) -> Callable[P, JsonResponse]:
-    """Answer any unexpected exception with the JSON 500 these endpoints return."""
-
-    @wraps(view)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> JsonResponse:
-        try:
-            return view(*args, **kwargs)
-        except Exception as e:  # noqa: BLE001 -- endpoint contract: any failure becomes the JSON 500 below
-            return JsonResponse({"status": "error", "message": str(e)}, status=500)
-
-    return wrapper
+def _data(request: Request) -> dict[str, Any]:
+    data = request.data
+    return data if isinstance(data, dict) else {}
 
 
-@csrf_exempt
-@require_http_methods(["POST"])
-@_json_errors
-def start_search(request: HttpRequest) -> JsonResponse:
+@api_view(["POST"])
+def start_search(request: Request) -> Response:
     """Start a novel search"""
-    try:
-        data = json.loads(request.body)
-        query = data.get("query")
+    query = _data(request).get("query")
+    if not isinstance(query, str) or len(query.strip()) < 3:
+        raise ValidationError("Query must be at least 3 characters long")
 
-        if not query or len(query.strip()) < 3:
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Query must be at least 3 characters long",
-                },
-                status=400,
-            )
+    job = DownloaderService.start_search(query, user=_current_user(request))
 
-        job = DownloaderService.start_search(query, user=_current_user(request))
-
-        return JsonResponse(
-            {"status": "success", "message": "Search started", "job_id": str(job.id)}
-        )
-    except json.JSONDecodeError:
-        return JsonResponse(
-            {"status": "error", "message": "Invalid JSON in request body"}, status=400
-        )
+    return Response(
+        {"status": "success", "message": "Search started", "job_id": str(job.id)}
+    )
 
 
-@require_http_methods(["GET"])
-@_json_errors
-def get_search_status(request: HttpRequest, job_id: UUID) -> JsonResponse:
+@api_view(["GET"])
+def get_search_status(request: Request, job_id: UUID) -> Response:
     """Get the status of a search job"""
-    status = DownloaderService.get_search_status(job_id)
-    return JsonResponse(status)
+    return Response(DownloaderService.get_search_status(job_id))
 
 
-@require_http_methods(["GET"])
-@_json_errors
-def get_search_results(request: HttpRequest, job_id: UUID) -> JsonResponse:
+@api_view(["GET"])
+def get_search_results(request: Request, job_id: UUID) -> Response:
     """Get the results of a search job"""
-    results = DownloaderService.get_search_results(job_id)
-    return JsonResponse(results)
+    return Response(DownloaderService.get_search_results(job_id))
 
 
-@csrf_exempt
-@require_http_methods(["POST"])
-@_json_errors
-def start_download(request: HttpRequest, job_id: UUID) -> JsonResponse:
+@api_view(["POST"])
+def start_download(request: Request, job_id: UUID) -> Response:
     """Start downloading a novel"""
+    data = _data(request)
     try:
-        data = json.loads(request.body)
         novel_index = int(data.get("novel_index", 0))
         source_index = int(data.get("source_index", 0))
-        novel_url = data.get("novel_url") or None
+    except TypeError, ValueError:
+        raise ValidationError("Invalid novel or source index") from None
+    novel_url = data.get("novel_url") or None
 
-        # Always use JSON format and download all chapters
-        result = DownloaderService.start_download(
-            job_id,
-            novel_index=novel_index,
-            source_index=source_index,
-            user=_current_user(request),
-            novel_url=novel_url,
-        )
+    # Always use JSON format and download all chapters
+    result = DownloaderService.start_download(
+        job_id,
+        novel_index=novel_index,
+        source_index=source_index,
+        user=_current_user(request),
+        novel_url=novel_url,
+    )
 
-        return JsonResponse(result)
-    except json.JSONDecodeError:
-        return JsonResponse(
-            {"status": "error", "message": "Invalid JSON in request body"}, status=400
-        )
+    return Response(result)
 
 
-@require_http_methods(["GET"])
-@_json_errors
-def get_download_status(request: HttpRequest, job_id: UUID) -> JsonResponse:
+@api_view(["GET"])
+def get_download_status(request: Request, job_id: UUID) -> Response:
     """Get the status of a download job"""
-    status = DownloaderService.get_download_status(job_id)
-    return JsonResponse(status)
+    return Response(DownloaderService.get_download_status(job_id))
 
 
-@require_http_methods(["GET"])
-@_json_errors
-def get_download_results(request: HttpRequest, job_id: UUID) -> JsonResponse:
+@api_view(["GET"])
+def get_download_results(request: Request, job_id: UUID) -> Response:
     """Get the results of a download job"""
-    results = DownloaderService.get_download_results(job_id)
-    return JsonResponse(results)
+    return Response(DownloaderService.get_download_results(job_id))
 
 
-@csrf_exempt
-@require_http_methods(["POST"])
-@_json_errors
-def cancel_job(request: HttpRequest, job_id: UUID) -> JsonResponse:
+@api_view(["POST"])
+def cancel_job(request: Request, job_id: UUID) -> Response:
     """Cancel a running job"""
-    result = DownloaderService.cancel_job(job_id)
-    return JsonResponse(result)
+    return Response(DownloaderService.cancel_job(job_id))
 
 
-@require_http_methods(["GET"])
-@_json_errors
-def list_jobs(request: HttpRequest) -> JsonResponse:
+@api_view(["GET"])
+def list_jobs(request: Request) -> Response:
     """List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads."""
     # EPUB builds are polled per book by the frontend, not listed here.
     jobs = Job.objects.exclude(job_type=Job.JOB_TYPE_EPUB)
-    if request.GET.get("job_type"):
-        jobs = jobs.filter(job_type=request.GET["job_type"])
-    if request.GET.get("active"):
+    if request.query_params.get("job_type"):
+        jobs = jobs.filter(job_type=request.query_params["job_type"])
+    if request.query_params.get("active"):
         jobs = jobs.filter(
             status__in=[
                 Job.STATUS_CREATED,
@@ -167,48 +106,29 @@ def list_jobs(request: HttpRequest) -> JsonResponse:
             ]
         )
     jobs = jobs.order_by("-created_at")
-    return JsonResponse({"status": "success", "jobs": [job.to_dict() for job in jobs]})
+    return Response({"status": "success", "jobs": [job.to_dict() for job in jobs]})
 
 
-@require_http_methods(["GET"])
-@_json_errors
-def job_details(request: HttpRequest, job_id: UUID) -> JsonResponse:
+@api_view(["GET"])
+def job_details(request: Request, job_id: UUID) -> Response:
     """Get details of a specific job"""
     try:
         job = Job.objects.get(id=job_id)
-        return JsonResponse({"status": "success", "job": job.to_dict()})
     except Job.DoesNotExist:
-        return JsonResponse(
-            {"status": "error", "message": f"Job with ID {job_id} not found"},
-            status=404,
-        )
+        raise JobNotFound(f"Job with ID {job_id} not found") from None
+    return Response({"status": "success", "job": job.to_dict()})
 
 
-@csrf_exempt
-@require_http_methods(["POST"])
-@_json_errors
-def start_direct_download(request: HttpRequest) -> JsonResponse:
+@api_view(["POST"])
+def start_direct_download(request: Request) -> Response:
     """Start downloading a novel directly from URL"""
-    try:
-        data = json.loads(request.body)
-        novel_url = data.get("novel_url")
+    novel_url = _data(request).get("novel_url")
 
-        if not novel_url or not novel_url.startswith("http"):
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Valid URL is required (must start with http)",
-                },
-                status=400,
-            )
+    if not isinstance(novel_url, str) or not novel_url.startswith("http"):
+        raise ValidationError("Valid URL is required (must start with http)")
 
-        # Use the existing direct download method from the service
-        result = DownloaderService.start_direct_download(
-            novel_url, user=_current_user(request)
-        )
-        return JsonResponse(result)
-
-    except json.JSONDecodeError:
-        return JsonResponse(
-            {"status": "error", "message": "Invalid JSON in request body"}, status=400
-        )
+    # Use the existing direct download method from the service
+    result = DownloaderService.start_direct_download(
+        novel_url, user=_current_user(request)
+    )
+    return Response(result)

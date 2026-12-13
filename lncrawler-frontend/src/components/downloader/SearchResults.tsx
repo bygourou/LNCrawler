@@ -20,6 +20,7 @@ import {
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useTranslation } from 'react-i18next';
 import { searchService, jobService } from '@services/api';
+import { getApiErrorMessage, isClientError } from '@utils/apiError';
 import { SearchStatus, SearchResult, SearchResults as SearchResultsType } from '@models/downloader_types';
 import defaultCover from '@assets/default-cover.jpg';
 import DownloadStepper from './DownloadStepper';
@@ -62,22 +63,13 @@ const SearchResults = () => {
         if (!active) return;
         failures = 0;
 
-        if (statusResponse.status === 'error') {
-          setError(statusResponse.message || t('downloader.fetchSearchFailed'));
-          setLoading(false);
-          return;
-        }
-
         if ((statusResponse.result_count ?? 0) !== shownCount) {
           const resultsResponse = await searchService.getSearchResults(jobId);
           if (!active) return;
-          if (resultsResponse.status !== 'success') {
-            setError(resultsResponse.message || t('downloader.fetchSearchFailed'));
-            setLoading(false);
-            return;
+          if (resultsResponse.status === 'success') {
+            shownCount = countSources(resultsResponse.results);
+            setResults(resultsResponse);
           }
-          shownCount = countSources(resultsResponse.results);
-          setResults(resultsResponse);
         }
 
         setStatus(statusResponse);
@@ -91,8 +83,9 @@ const SearchResults = () => {
         if (!active) return;
         console.error('Error fetching search status:', err);
         failures += 1;
-        if (failures >= MAX_CONSECUTIVE_FAILURES) {
-          setError(t('downloader.fetchSearchFailed'));
+        // A 4xx is definitive (e.g. job_not_found): stop now instead of retrying.
+        if (isClientError(err) || failures >= MAX_CONSECUTIVE_FAILURES) {
+          setError(getApiErrorMessage(err, t, 'downloader.fetchSearchFailed'));
           setLoading(false);
           return;
         }

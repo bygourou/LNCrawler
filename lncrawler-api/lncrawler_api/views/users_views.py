@@ -21,11 +21,13 @@ from django.db.models import (
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
+from lncrawler_api.errors import ConflictError
 from lncrawler_api.languages import parse_languages
 from lncrawler_api.models.novels_models import Novel, NovelRating, NovelSimilarity
 from lncrawler_api.models.sources_models import NovelFromSource
@@ -59,6 +61,12 @@ from lncrawler_api.utils.query_helpers import (
 ensure_crawler_on_path()
 
 
+class RevisionConflict(ConflictError):
+    """A reader-settings save whose base revision is stale; context is the current slot."""
+
+    code = "revision_conflict"
+
+
 def _folder_count_annotation(allow_adult: bool) -> Count:
     """Count a folder's bookmarks, hiding adult novels unless allowed.
 
@@ -79,11 +87,11 @@ def _delete_owned(
     not_found_message: str,
     **lookup: Any,
 ) -> Response:
-    """Delete the ``model`` row matching ``lookup``, or answer 404 with ``not_found_message``."""
+    """Delete the ``model`` row matching ``lookup``, or raise 404 with ``not_found_message``."""
     try:
         model.objects.get(**lookup).delete()
     except model.DoesNotExist:
-        return Response({"error": not_found_message}, status=status.HTTP_404_NOT_FOUND)
+        raise NotFound(not_found_message) from None
     return Response({"status": removed_message}, status=status.HTTP_204_NO_CONTENT)
 
 
@@ -167,21 +175,15 @@ def _folder_data(folder: LibraryFolder) -> dict[str, Any]:
 
 def _folder_name_error(
     user: CustomUser, name: str, exclude_pk: UUID | None = None
-) -> Response | None:
-    """The 400 response for a blank or already taken folder name, or None when usable."""
+) -> None:
+    """Raise a 400 for a blank or already taken folder name; return None when usable."""
     if not name:
-        return Response(
-            {"error": "Folder name is required."}, status=status.HTTP_400_BAD_REQUEST
-        )
+        raise ValidationError("Folder name is required.")
     taken = LibraryFolder.objects.filter(user=user, name=name)
     if exclude_pk is not None:
         taken = taken.exclude(pk=exclude_pk)
     if taken.exists():
-        return Response(
-            {"error": "A folder with this name already exists."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    return None
+        raise ValidationError("A folder with this name already exists.")
 
 
 def _library_response(
@@ -341,9 +343,7 @@ def library_folders(request: Request) -> Response:
     """List or create the authenticated user's library folders."""
     if request.method == "POST":
         name = cast(str, cast(dict[str, Any], request.data).get("name") or "").strip()
-        error = _folder_name_error(cast(CustomUser, request.user), name)
-        if error is not None:
-            return error
+        _folder_name_error(cast(CustomUser, request.user), name)
         folder = LibraryFolder.objects.create(
             user=cast(CustomUser, request.user), name=name
         )
@@ -368,11 +368,7 @@ def library_folder_detail(request: Request, folder_id: UUID) -> Response:
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     name = cast(str, cast(dict[str, Any], request.data).get("name") or "").strip()
-    error = _folder_name_error(
-        cast(CustomUser, request.user), name, exclude_pk=folder.pk
-    )
-    if error is not None:
-        return error
+    _folder_name_error(cast(CustomUser, request.user), name, exclude_pk=folder.pk)
     folder.name = name
     folder.save(update_fields=["name"])
     folder = (
@@ -421,10 +417,7 @@ def reorder_library(request: Request) -> Response:
     """Persist a global custom order for the user's library items."""
     items = request.data
     if not isinstance(items, list):
-        return Response(
-            {"error": "Expected a list of {id, position}."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise ValidationError("Expected a list of {id, position}.")
 
     by_id = {
         str(bookmark.id): bookmark
@@ -649,19 +642,14 @@ def save_reading_position(
     data: dict[str, Any] = request.data if isinstance(request.data, dict) else {}
     progress = _finite_number(data.get("progress"))
     if progress is None:
-        return Response(
-            {"error": "progress must be a number."}, status=status.HTTP_400_BAD_REQUEST
-        )
+        raise ValidationError("progress must be a number.")
     progress = min(max(progress, 0), 1)
 
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
     chapter = get_chapter_or_404(source, chapter_number)
     if not chapter.has_content:
-        return Response(
-            {"error": "This chapter has no content to read."},
-            status=status.HTTP_409_CONFLICT,
-        )
+        raise ConflictError("This chapter has no content to read.")
 
     reading_history = set_reading_position(
         cast(CustomUser, request.user), novel, source, chapter, progress
@@ -728,9 +716,7 @@ def reader_settings_slot(request: Request, slot: str) -> Response:
     so a device can never overwrite settings it has not seen.
     """
     if slot not in READER_SETTINGS_SLOTS:
-        return Response(
-            {"detail": "Unknown device type."}, status=status.HTTP_404_NOT_FOUND
-        )
+        raise NotFound("Unknown device type.")
 
     if request.method == "GET":
         saved = get_object_or_404(
@@ -752,7 +738,10 @@ def reader_settings_slot(request: Request, slot: str) -> Response:
             )
             if saved_slot is None:
                 if base_revision is not None:
-                    return Response({"revision": None}, status=status.HTTP_409_CONFLICT)
+                    raise RevisionConflict(
+                        "Settings changed on the server.",
+                        context={"revision": None},
+                    )
                 saved_slot = ReaderSettingsSlot.objects.create(
                     user=cast(CustomUser, request.user),
                     slot=slot,
@@ -761,9 +750,9 @@ def reader_settings_slot(request: Request, slot: str) -> Response:
                     revision=1,
                 )
             elif base_revision != saved_slot.revision:
-                return Response(
-                    reader_settings_slot_data(saved_slot),
-                    status=status.HTTP_409_CONFLICT,
+                raise RevisionConflict(
+                    "Settings changed on the server.",
+                    context=reader_settings_slot_data(saved_slot),
                 )
             else:
                 saved_slot.data = payload["data"]
@@ -777,8 +766,9 @@ def reader_settings_slot(request: Request, slot: str) -> Response:
         current = ReaderSettingsSlot.objects.get(
             user=cast(CustomUser, request.user), slot=slot
         )
-        return Response(
-            reader_settings_slot_data(current), status=status.HTTP_409_CONFLICT
+        raise RevisionConflict(
+            "Settings changed on the server.",
+            context=reader_settings_slot_data(current),
         )
 
     return Response(reader_settings_slot_data(saved_slot))

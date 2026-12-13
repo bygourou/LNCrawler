@@ -3,11 +3,12 @@ from collections.abc import Iterable
 from typing import Any, cast
 from uuid import UUID
 
-from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -122,7 +123,7 @@ def _validated_comment_input(
     """Return ``(message, contains_spoiler)`` from a comment payload.
 
     The message is stripped, then must be non-empty and at most
-    ``MAX_MESSAGE_LENGTH`` characters. Raises ``ValidationError`` otherwise.
+    ``MAX_MESSAGE_LENGTH`` characters. Raises ``InvalidAuthoring`` otherwise.
     """
     message = validate_message(data.get("message"))
     return message, _flag(data.get("contains_spoiler", default_spoiler))
@@ -218,11 +219,8 @@ def add_comment(
     parent_id = data.get("parent_id")
     author_name = data.get("author_name")
 
-    try:
-        user_instance, author_name = resolve_author(request, author_name)
-        message, contains_spoiler = _validated_comment_input(data)
-    except ValidationError as exc:
-        return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+    user_instance, author_name = resolve_author(request, author_name)
+    message, contains_spoiler = _validated_comment_input(data)
 
     client_ip = get_client_ip(request)
     novel = resolve_novel_slug(novel_slug)
@@ -234,9 +232,7 @@ def add_comment(
         try:
             parent_uuid = uuid.UUID(str(parent_id))
         except ValueError:
-            return Response(
-                {"error": "Invalid parent_id"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            raise DRFValidationError("Invalid parent_id") from None
         # The parent's chapter (and its source) is loaded with it so a chapter
         # reply can be serialized with the chapter labels, without extra queries.
         parent = get_object_or_404(
@@ -311,16 +307,10 @@ def vote_comment(request: Request, comment_id: UUID) -> Response:
     client_ip = get_client_ip(request)
 
     if vote_type not in ["up", "down"]:
-        return Response(
-            {"error": 'Invalid vote_type. Must be "up" or "down".'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise DRFValidationError('Invalid vote_type. Must be "up" or "down".')
 
     if not client_ip:
-        return Response(
-            {"error": "Could not identify the voter."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise DRFValidationError("Could not identify the voter.")
 
     CommentVote.objects.update_or_create(
         comment=comment, ip_address=client_ip, defaults={"vote_type": vote_type}
@@ -353,17 +343,11 @@ def edit_comment(request: Request, comment_id: UUID) -> Response:
 
     # Only the comment owner can edit it (authentication is enforced by the permission class).
     if comment.user != request.user:
-        return Response(
-            {"error": "You can only edit your own comments"},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+        raise PermissionDenied("You can only edit your own comments")
 
-    try:
-        message, contains_spoiler = _validated_comment_input(
-            cast(dict[str, Any], request.data), default_spoiler=comment.contains_spoiler
-        )
-    except ValidationError as exc:
-        return Response({"error": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+    message, contains_spoiler = _validated_comment_input(
+        cast(dict[str, Any], request.data), default_spoiler=comment.contains_spoiler
+    )
 
     # Update comment fields
     comment.message = message

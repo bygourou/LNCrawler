@@ -7,11 +7,13 @@ from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import NotFound, Throttled, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
+from lncrawler_api.errors import ConflictError
 from lncrawler_api.models.users_models import Friendship
 from lncrawler_api.serializers.profile_serializers import FriendshipSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
@@ -93,9 +95,7 @@ def send_friend_request(request: Request, username: str) -> Response:
     accepted automatically (both sides clearly want it)."""
     target = get_object_or_404(User, username=username)
     if target.pk == request.user.pk:
-        return Response(
-            {"detail": "You cannot add yourself."}, status=status.HTTP_400_BAD_REQUEST
-        )
+        raise ValidationError("You cannot add yourself.")
 
     try:
         with transaction.atomic():
@@ -109,10 +109,7 @@ def send_friend_request(request: Request, username: str) -> Response:
             )
             if existing:
                 if existing.status == Friendship.ACCEPTED:
-                    return Response(
-                        {"detail": "Already friends."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+                    raise ValidationError("Already friends.")
                 if existing.addressee_id == request.user.pk:
                     existing.status = Friendship.ACCEPTED
                     existing.save(update_fields=["status", "updated_at"])
@@ -127,10 +124,7 @@ def send_friend_request(request: Request, username: str) -> Response:
                 requester=cast(CustomUser, request.user), status=Friendship.PENDING
             ).count()
             if pending_count >= MAX_PENDING_FRIEND_REQUESTS:
-                return Response(
-                    {"detail": "You have too many pending friend requests."},
-                    status=status.HTTP_429_TOO_MANY_REQUESTS,
-                )
+                raise Throttled(detail="You have too many pending friend requests.")
 
             friendship = Friendship.objects.create(
                 requester=cast(CustomUser, request.user), addressee=target
@@ -144,9 +138,7 @@ def send_friend_request(request: Request, username: str) -> Response:
         if existing is None:
             return Response({"status": "request_sent", "friendship_id": None})
         if existing.status == Friendship.ACCEPTED:
-            return Response(
-                {"detail": "Already friends."}, status=status.HTTP_400_BAD_REQUEST
-            )
+            raise ValidationError("Already friends.")
         if existing.addressee_id == request.user.pk:
             existing.status = Friendship.ACCEPTED
             existing.save(update_fields=["status", "updated_at"])
@@ -165,10 +157,7 @@ def respond_friend_request(request: Request, friendship_id: UUID) -> Response:
     """Accept or decline an incoming request. Declining deletes the request."""
     action = cast(dict[str, Any], request.data).get("action")
     if action not in ("accept", "decline"):
-        return Response(
-            {"detail": "action must be 'accept' or 'decline'."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise ValidationError("action must be 'accept' or 'decline'.")
 
     with transaction.atomic():
         friendship = get_object_or_404(
@@ -177,10 +166,7 @@ def respond_friend_request(request: Request, friendship_id: UUID) -> Response:
             addressee=cast(CustomUser, request.user),
         )
         if friendship.status != Friendship.PENDING:
-            return Response(
-                {"detail": "This friend request is no longer pending."},
-                status=status.HTTP_409_CONFLICT,
-            )
+            raise ConflictError("This friend request is no longer pending.")
         if action == "accept":
             friendship.status = Friendship.ACCEPTED
             friendship.save(update_fields=["status", "updated_at"])
@@ -200,7 +186,5 @@ def remove_friend(request: Request, username: str) -> Response:
     )
     deleted, _ = friendships.delete()
     if not deleted:
-        return Response(
-            {"detail": "No friendship found."}, status=status.HTTP_404_NOT_FOUND
-        )
+        raise NotFound("No friendship found.")
     return Response(status=status.HTTP_204_NO_CONTENT)

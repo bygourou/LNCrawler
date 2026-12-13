@@ -1,5 +1,6 @@
 import api, { type ApiError } from './api';
 import type { DeviceSlot } from '@components/reader/sync/deviceSlot';
+import { apiErrorContext } from '@utils/apiError';
 
 // The server's copy of one device type's settings
 export interface RemoteReaderSettings {
@@ -18,6 +19,19 @@ export class ReaderSettingsConflict extends Error {
 }
 
 const statusOf = (error: unknown): number | undefined => (error as ApiError).response?.status;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// The server slot as the sync reads it: a numeric revision with its settings;
+// the {revision: null} no-copy context (and any wrong shape) is rejected
+const isRemoteReaderSettings = (value: unknown): value is RemoteReaderSettings =>
+  isRecord(value) &&
+  (value.slot === 'mobile' || value.slot === 'desktop') &&
+  isRecord(value.data) &&
+  typeof value.schema_version === 'number' &&
+  typeof value.revision === 'number' &&
+  typeof value.updated_at === 'string';
 
 const readerSettingsService = {
   // null when the server has no copy for this device type
@@ -47,8 +61,9 @@ const readerSettingsService = {
       return response.data;
     } catch (error) {
       if (statusOf(error) === 409) {
-        const current = (error as ApiError).response?.data;
-        throw new ReaderSettingsConflict(current?.revision == null ? null : current);
+        // The current server slot rides in the error context ({revision: null} when there is none).
+        const current = apiErrorContext(error, isRemoteReaderSettings) ?? null;
+        throw new ReaderSettingsConflict(current);
       }
       throw error;
     }

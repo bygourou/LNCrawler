@@ -7,6 +7,7 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -86,7 +87,7 @@ def user_library(request: Request, username: str) -> Response:
     owner = _target(username)
     viewer = request.user
     if not can_view(viewer, owner, "library"):
-        return _forbidden("This user's library is private.")
+        _forbidden("This user's library is private.")
     from lncrawler_api.views.users_views import _library_response
 
     # The public mirror never carries reading progress, not even for its owner.
@@ -104,7 +105,7 @@ def user_library(request: Request, username: str) -> Response:
 def user_reviews(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "reviews"):
-        return _forbidden("This user's reviews are private.")
+        _forbidden("This user's reviews are private.")
     reviews = (
         Review.objects.filter(user=owner)
         .select_related("novel__canonical_source", "user")
@@ -118,7 +119,7 @@ def user_reviews(request: Request, username: str) -> Response:
 def user_comments(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "comments"):
-        return _forbidden("This user's comments are private.")
+        _forbidden("This user's comments are private.")
     comments = (
         Comment.objects.filter(user=owner)
         .select_related(*COMMENT_SELECT_RELATED)
@@ -173,7 +174,7 @@ def user_reading_lists(request: Request, username: str) -> Response:
     viewer = request.user
     is_owner = viewer.is_authenticated and viewer.pk == owner.pk
     if not is_owner and not can_view(viewer, owner, "reading_lists"):
-        return _forbidden("This user's reading lists are private.")
+        _forbidden("This user's reading lists are private.")
     from lncrawler_api.utils.query_helpers import reading_lists_queryset
 
     query_set = reading_lists_queryset(viewer, full=False).filter(user=owner)
@@ -188,7 +189,7 @@ def user_reading_lists(request: Request, username: str) -> Response:
 def user_friends(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "friends"):
-        return _forbidden("This user's friends are private.")
+        _forbidden("This user's friends are private.")
     from lncrawler_api.views.friends_views import friend_user_queryset
 
     friends = friend_user_queryset(owner).order_by("username")
@@ -214,10 +215,7 @@ def pinned_novel(request: Request, novel_id: UUID) -> Response:
             > MAX_PINNED_NOVELS
         ):
             pin.delete()
-            return Response(
-                {"detail": f"You can pin at most {MAX_PINNED_NOVELS} novels."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            raise ValidationError(f"You can pin at most {MAX_PINNED_NOVELS} novels.")
         return Response(
             {"status": "pinned", "pin_id": pin.id},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,

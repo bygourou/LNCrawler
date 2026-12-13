@@ -7,10 +7,12 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
+from lncrawler_api.errors import NotFoundError, UnavailableForLegalReasons
 from lncrawler_api.languages import parse_languages
 from lncrawler_api.models import Novel, NovelFromSource, SourceVote, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
@@ -40,6 +42,12 @@ class ArrayLength(Func):
     function = "CARDINALITY"
     arity = 1
     output_field = IntegerField()  # ty: ignore[incompatible-mutable-override] -- Django Func subclasses declare output_field as a class attribute (same pattern as db_functions)
+
+
+class ChapterUnavailable(NotFoundError):
+    """A chapter exists but has no content; context is the unavailable-chapter payload."""
+
+    code = "chapter_unavailable"
 
 
 def _parse_int(raw: str | int | None) -> int | None:
@@ -120,20 +128,14 @@ def vote_source(request: Request, novel_slug: str, source_slug: str) -> Response
     """
     vote_type = cast(dict[str, Any], request.data).get("vote_type")
     if vote_type not in ["up", "down"]:
-        return Response(
-            {"error": 'Invalid vote type. Use "up" or "down".'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise ValidationError('Invalid vote type. Use "up" or "down".')
 
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
     client_ip = get_client_ip(request)
 
     if not client_ip:
-        return Response(
-            {"error": "Could not determine your IP address."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise ValidationError("Could not determine your IP address.")
 
     # Create or update the vote
     SourceVote.objects.update_or_create(
@@ -232,16 +234,15 @@ def chapter_content_by_number(
     chapter.novel_from_source = source
 
     if novel.is_dmca:
-        return Response(
-            {"error": "This work is unavailable due to a DMCA takedown request."},
-            status=status.HTTP_451_UNAVAILABLE_FOR_LEGAL_REASONS,
+        raise UnavailableForLegalReasons(
+            "This work is unavailable due to a DMCA takedown request."
         )
 
     if not chapter.has_content:
         # Return the neighbouring *available* chapters so the reader can show a
         # "chapter unavailable" interstitial with working next/prev navigation.
         serializer = ChapterSerializer(chapter, profile="unavailable")
-        return Response(serializer.data, status=status.HTTP_404_NOT_FOUND)
+        raise ChapterUnavailable("Chapter unavailable.", context=dict(serializer.data))
 
     # Increment views for the source (also updates its all-time projection)
     WeeklySourceView.increment_for_source(source, is_bot=is_bot_request(request))
@@ -281,10 +282,7 @@ def source_image_gallery(
     if has_overview:
         total_images += 1
     if total_images == 0:
-        return Response(
-            {"detail": "No images found for this source"},
-            status=status.HTTP_404_NOT_FOUND,
-        )
+        raise NotFound("No images found for this source")
 
     # Pagination parameters
     page_size = parse_page_size(request, 20, 100)
@@ -369,19 +367,14 @@ def source_image_gallery(
 
 def _resolve_epub_request(
     request: Request, novel_slug: str, source_slug: str
-) -> tuple[NovelFromSource | None, int | None, Response | None]:
-    """Validate an EPUB request. Returns (source, volume, error_response)."""
+) -> tuple[NovelFromSource, int | None]:
+    """Validate an EPUB request. Returns (source, volume); raises on any problem."""
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
 
     if novel.is_dmca:
-        return (
-            None,
-            None,
-            Response(
-                {"error": "This work is unavailable due to a DMCA takedown request."},
-                status=status.HTTP_451_UNAVAILABLE_FOR_LEGAL_REASONS,
-            ),
+        raise UnavailableForLegalReasons(
+            "This work is unavailable due to a DMCA takedown request."
         )
 
     raw_volume = request.GET.get("volume")
@@ -391,24 +384,11 @@ def _resolve_epub_request(
         try:
             volume = int(raw_volume)
         except TypeError, ValueError:
-            return (
-                None,
-                None,
-                Response(
-                    {"error": "Invalid volume."}, status=status.HTTP_400_BAD_REQUEST
-                ),
-            )
+            raise ValidationError("Invalid volume.") from None
         if not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
-            return (
-                None,
-                None,
-                Response(
-                    {"error": "Volume not found for this source."},
-                    status=status.HTTP_404_NOT_FOUND,
-                ),
-            )
+            raise NotFound("Volume not found for this source.")
 
-    return source, volume, None
+    return source, volume
 
 
 def _epub_pending_response(
@@ -416,10 +396,7 @@ def _epub_pending_response(
 ) -> Response:
     """Queue (or reuse) the epub build job and return the 202 payload."""
     if not has_downloadable_chapters(source, volume):
-        return Response(
-            {"error": "No downloadable chapters found for this selection."},
-            status=status.HTTP_404_NOT_FOUND,
-        )
+        raise NotFound("No downloadable chapters found for this selection.")
     user = (
         cast("CustomUser | None", request.user)
         if request.user.is_authenticated
@@ -442,12 +419,7 @@ def download_source_epub(
     directly; otherwise a background build is queued and 202 is returned.
     Clients should call prepare_source_epub and poll the job first.
     """
-    source, volume, error = _resolve_epub_request(request, novel_slug, source_slug)
-    if error is not None:
-        return error
-    assert (  # noqa: S101 -- invariant established by the caller/loader above
-        source is not None
-    )  # _resolve_epub_request sets source whenever error is None
+    source, volume = _resolve_epub_request(request, novel_slug, source_slug)
 
     cached = cached_epub(source, volume)
     if cached is None:
@@ -472,12 +444,7 @@ def prepare_source_epub(
     200 {"status": "ready"} when the cache is fresh, otherwise
     202 {"status": "pending", "job": {...}} with a queued build job to poll.
     """
-    source, volume, error = _resolve_epub_request(request, novel_slug, source_slug)
-    if error is not None:
-        return error
-    assert (  # noqa: S101 -- invariant established by the caller/loader above
-        source is not None
-    )  # _resolve_epub_request sets source whenever error is None
+    source, volume = _resolve_epub_request(request, novel_slug, source_slug)
 
     if cached_epub(source, volume) is not None:
         return Response({"status": "ready"}, status=status.HTTP_200_OK)

@@ -2,6 +2,7 @@ from lncrawler_api.utils.authoring import (
     MAX_AUTHOR_NAME_LENGTH as MAX_AUTHOR_NAME_LENGTH,
 )
 from lncrawler_api.utils.authoring import MAX_MESSAGE_LENGTH as MAX_MESSAGE_LENGTH
+from lncrawler_api.utils.authoring import InvalidAuthoring as InvalidAuthoring
 from lncrawler_api.utils.authoring import resolve_author as resolve_author
 from lncrawler_api.utils.authoring import validate_message as validate_message
 from lncrawler_api.utils.ip_utils import get_client_ip as get_client_ip

@@ -4,6 +4,7 @@ from uuid import UUID
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -42,20 +43,15 @@ def add_review(request: Request, novel_slug: str) -> Response:
 
     # Check if user already reviewed this novel
     if Review.objects.filter(novel=novel, user=cast(CustomUser, request.user)).exists():
-        return Response(
-            {
-                "error": "You have already reviewed this novel. Edit your existing review instead."
-            },
-            status=status.HTTP_400_BAD_REQUEST,
+        raise ValidationError(
+            "You have already reviewed this novel. Edit your existing review instead."
         )
 
     serializer = ReviewCreateSerializer(data=request.data)
-    if serializer.is_valid():
-        review = serializer.save(novel=novel, user=cast(CustomUser, request.user))
-        response_serializer = ReviewSerializer(review, context={"request": request})
-        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
-
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    serializer.is_valid(raise_exception=True)
+    review = serializer.save(novel=novel, user=cast(CustomUser, request.user))
+    response_serializer = ReviewSerializer(review, context={"request": request})
+    return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
 
 @api_view(["PUT", "DELETE"])
@@ -66,25 +62,17 @@ def review_detail(request: Request, review_id: UUID) -> Response:
 
     # Only the review author can modify or delete
     if review.user != request.user:
-        return Response(
-            {"error": "You can only modify your own reviews."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+        raise PermissionDenied("You can only modify your own reviews.")
 
     if request.method == "PUT":
         serializer = ReviewCreateSerializer(review, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            response_serializer = ReviewSerializer(review, context={"request": request})
-            return Response(response_serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        response_serializer = ReviewSerializer(review, context={"request": request})
+        return Response(response_serializer.data)
 
-    elif request.method == "DELETE":
-        review.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-    return Response(
-        status=status.HTTP_405_METHOD_NOT_ALLOWED
-    )  # unreachable: api_view restricts methods
+    review.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["POST"])
@@ -94,14 +82,10 @@ def add_reaction(request: Request, review_id: UUID) -> Response:
     ip_address = get_client_ip(request)
 
     if not ip_address:
-        return Response(
-            {"error": "Could not determine client IP address"},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise ValidationError("Could not determine client IP address")
 
     serializer = ReactionCreateSerializer(data=request.data)
-    if not serializer.is_valid():
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    serializer.is_valid(raise_exception=True)
 
     reaction_type = serializer.validated_data["reaction"]
 

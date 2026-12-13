@@ -8,6 +8,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from rest_framework import generics, permissions, status
 from rest_framework.authtoken.models import Token
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -120,25 +121,21 @@ class LoginView(APIView):
 
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = LoginSerializer(data=request.data)
-        if serializer.is_valid():
-            username = serializer.validated_data["username"]
-            password = serializer.validated_data["password"]
-            user = authenticate(username=username, password=password)
+        serializer.is_valid(raise_exception=True)
+        username = serializer.validated_data["username"]
+        password = serializer.validated_data["password"]
+        user = authenticate(username=username, password=password)
 
-            if user:
-                # Token-only API: no Django session is established, which avoids
-                # login CSRF / session fixation.
-                token, _created = Token.objects.get_or_create(user=user)
-                return Response(
-                    {"token": token.key, "user": UserSerializer(user).data},
-                    status=status.HTTP_200_OK,
-                )
-
+        if user:
+            # Token-only API: no Django session is established, which avoids
+            # login CSRF / session fixation.
+            token, _created = Token.objects.get_or_create(user=user)
             return Response(
-                {"error": "Invalid Credentials"}, status=status.HTTP_401_UNAUTHORIZED
+                {"token": token.key, "user": UserSerializer(user).data},
+                status=status.HTTP_200_OK,
             )
 
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        raise AuthenticationFailed("Invalid Credentials")
 
 
 class LogoutView(APIView):
@@ -187,28 +184,26 @@ class ChangePasswordView(APIView):
         serializer = ChangePasswordSerializer(
             data=request.data, context={"request": request}
         )
-        if serializer.is_valid():
-            # Set new password
-            cast(CustomUser, request.user).set_password(
-                serializer.validated_data["new_password"]
-            )
-            cast(CustomUser, request.user).save()
+        serializer.is_valid(raise_exception=True)
+        # Set new password
+        cast(CustomUser, request.user).set_password(
+            serializer.validated_data["new_password"]
+        )
+        cast(CustomUser, request.user).save()
 
-            # Invalidate all existing tokens for security
-            Token.objects.filter(user=cast(CustomUser, request.user)).delete()
+        # Invalidate all existing tokens for security
+        Token.objects.filter(user=cast(CustomUser, request.user)).delete()
 
-            # Create new token
-            new_token = Token.objects.create(user=cast(CustomUser, request.user))
+        # Create new token
+        new_token = Token.objects.create(user=cast(CustomUser, request.user))
 
-            return Response(
-                {
-                    "message": "Password changed successfully.",
-                    "token": new_token.key,  # Return new token
-                },
-                status=status.HTTP_200_OK,
-            )
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {
+                "message": "Password changed successfully.",
+                "token": new_token.key,  # Return new token
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ForgotPasswordView(APIView):
@@ -217,35 +212,31 @@ class ForgotPasswordView(APIView):
 
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ForgotPasswordSerializer(data=request.data)
-        if serializer.is_valid():
-            email = serializer.validated_data["email"]
-            user = User.objects.filter(email=email).first()
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        user = User.objects.filter(email=email).first()
 
-            if user:
-                # Only one outstanding reset token per account: retire the
-                # previous ones so an older (possibly leaked) link cannot be used.
-                PasswordResetToken.objects.filter(user=user, used=False).update(
-                    used=True
-                )
-                raw_token = secrets.token_urlsafe(32)
-                PasswordResetToken.objects.create(
-                    user=user, token=PasswordResetToken.hash_token(raw_token)
-                )
-                try:
-                    send_password_reset_email(user, raw_token)  # ty: ignore[invalid-argument-type] -- user is a CustomUser under django-stubs (mypy); ty sees AbstractBaseUser
-                except Exception as e:  # noqa: BLE001 -- best-effort email; the endpoint must always answer generically
-                    logger.error(f"Error sending password reset email: {e}")
-
-            # Always return the same response so the endpoint cannot be used to
-            # discover which emails are registered.
-            return Response(
-                {
-                    "message": "If that email is registered, a password reset link has been sent."
-                },
-                status=status.HTTP_200_OK,
+        if user:
+            # Only one outstanding reset token per account: retire the
+            # previous ones so an older (possibly leaked) link cannot be used.
+            PasswordResetToken.objects.filter(user=user, used=False).update(used=True)
+            raw_token = secrets.token_urlsafe(32)
+            PasswordResetToken.objects.create(
+                user=user, token=PasswordResetToken.hash_token(raw_token)
             )
+            try:
+                send_password_reset_email(user, raw_token)  # ty: ignore[invalid-argument-type] -- user is a CustomUser under django-stubs (mypy); ty sees AbstractBaseUser
+            except Exception as e:  # noqa: BLE001 -- best-effort email; the endpoint must always answer generically
+                logger.error(f"Error sending password reset email: {e}")
 
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        # Always return the same response so the endpoint cannot be used to
+        # discover which emails are registered.
+        return Response(
+            {
+                "message": "If that email is registered, a password reset link has been sent."
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ResetPasswordView(APIView):
@@ -254,36 +245,31 @@ class ResetPasswordView(APIView):
 
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ResetPasswordSerializer(data=request.data)
-        if serializer.is_valid():
-            token = serializer.validated_data["token"]
-            new_password = serializer.validated_data["new_password"]
+        serializer.is_valid(raise_exception=True)
+        token = serializer.validated_data["token"]
+        new_password = serializer.validated_data["new_password"]
 
-            with transaction.atomic():
-                reset_token = (
-                    PasswordResetToken.objects.select_for_update()
-                    .filter(token=PasswordResetToken.hash_token(token))
-                    .first()
-                )
+        with transaction.atomic():
+            reset_token = (
+                PasswordResetToken.objects.select_for_update()
+                .filter(token=PasswordResetToken.hash_token(token))
+                .first()
+            )
 
-                if reset_token is None or not reset_token.is_valid():
-                    return Response(
-                        {"error": "Invalid or expired reset token."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+            if reset_token is None or not reset_token.is_valid():
+                raise ValidationError("Invalid or expired reset token.")
 
-                user = reset_token.user
-                user.set_password(new_password)
-                user.save()
+            user = reset_token.user
+            user.set_password(new_password)
+            user.save()
 
-                # Burn every outstanding reset token for this account.
-                PasswordResetToken.objects.filter(user=user).update(used=True)
+            # Burn every outstanding reset token for this account.
+            PasswordResetToken.objects.filter(user=user).update(used=True)
 
-                # Invalidate all existing auth tokens for security
-                Token.objects.filter(user=user).delete()
+            # Invalidate all existing auth tokens for security
+            Token.objects.filter(user=user).delete()
 
-                return Response(
-                    {"message": "Password reset successfully."},
-                    status=status.HTTP_200_OK,
-                )
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"message": "Password reset successfully."},
+                status=status.HTTP_200_OK,
+            )

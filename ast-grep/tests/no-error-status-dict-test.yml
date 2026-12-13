@@ -1,0 +1,23 @@
+id: no-error-status-dict
+valid:
+  - |
+    def get_job(job_id):
+        return {"status": "success", "job_id": str(job_id)}
+  - |
+    def get_status(job):
+        return {"status": job.status, "progress": job.progress}
+  - |
+    def get_error(job):
+        return {"error": job.error_message}
+invalid:
+  - |
+    def get_job(job_id):
+        return {"status": "error", "message": "not found"}
+  - |
+    def get_job(job_id):
+        return {"message": "not found", "status": "error"}
+  - |
+    def get_job(job_id):
+        return {"message": "not found", "status": "error", "current_status": "failed"}
+  - |
+    return {"status": "error"}

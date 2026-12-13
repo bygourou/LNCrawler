@@ -1,0 +1,22 @@
+id: no-error-status-dict
+language: Python
+severity: error
+message: 'Raise an exception instead of returning a {"status": "error"} dict.'
+note: |
+  This bans only the literal {"status": "error", ...} envelope returned as data: it hides failures
+  behind HTTP 200 (job dicts legitimately carrying separate "status"/"error" fields are not this).
+  Raising lets the exception handler render the error contract in one place.
+files:
+  - "lncrawler-api/**"
+ignores:
+  - "**/tests/**"
+  - "**/migrations/**"
+rule:
+  kind: dictionary
+  has:
+    kind: pair
+    all:
+      - has:
+          pattern: '"status"'
+      - has:
+          pattern: '"error"'

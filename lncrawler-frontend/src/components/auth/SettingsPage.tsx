@@ -7,7 +7,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
 import LockIcon from '@mui/icons-material/Lock';
 import { authService } from '../../services/auth.service';
-import type { ApiError } from '../../services/api';
+import { apiErrorBody, apiErrorMessage, apiFieldErrors } from '@utils/apiError';
 import LanguagePreferences from '../profile/LanguagePreferences';
 import PrivacySettings from '../profile/PrivacySettings';
 import AdultContentSettings from '../profile/AdultContentSettings';
@@ -30,16 +30,16 @@ interface ProfileData {
 
 const SOCIAL_KEYS = ['mal', 'anilist', 'novelupdates', 'discord', 'x', 'website'] as const;
 
-// Flatten a DRF error payload ({field: [msg], non_field_errors: [msg]}) into a
-// readable string so the user sees the real validation message.
-const formatApiError = (data: unknown): string | null => {
-  if (!data) return null;
-  if (typeof data === 'string') return data;
-  if (typeof data !== 'object') return null;
+// Flatten an API error body (detail plus per-field validation messages) into
+// a readable string so the user sees the real validation message.
+const formatApiError = (err: unknown): string | null => {
+  const body = apiErrorBody(err);
+  if (!body) return null;
   const parts: string[] = [];
-  for (const [field, messages] of Object.entries(data as Record<string, unknown>)) {
-    const text = Array.isArray(messages) ? messages.join(' ') : String(messages);
-    parts.push(field === 'non_field_errors' || field === 'detail' ? text : `${field}: ${text}`);
+  if (body.detail) parts.push(body.detail);
+  for (const [field, messages] of Object.entries(body.errors ?? {})) {
+    const text = messages.join(' ');
+    parts.push(field === 'non_field_errors' ? text : `${field}: ${text}`);
   }
   return parts.length ? parts.join('\n') : null;
 };
@@ -146,14 +146,13 @@ const SettingsPage: React.FC = () => {
       });
       setSuccess(t('profile.updatedSuccess'));
       setIsEditing(false);
-      
+
       // Fetch updated profile data
       const updatedProfile = await authService.getProfile();
       setProfileData(updatedProfile);
       void refreshUser();
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(formatApiError(apiErr.response?.data) || t('profile.updateFailed'));
+      setError(formatApiError(err) || t('profile.updateFailed'));
       console.error('Error updating profile:', err);
     } finally {
       setIsLoading(false);
@@ -186,14 +185,10 @@ const SettingsPage: React.FC = () => {
       setShowPasswordDialog(false);
       setPasswordData({ old_password: '', new_password: '', new_password2: '' });
     } catch (err) {
-      const apiErr = err as ApiError;
-      if (apiErr.response?.data?.old_password) {
-        setPasswordError(apiErr.response.data.old_password[0]);
-      } else if (apiErr.response?.data?.new_password) {
-        setPasswordError(apiErr.response.data.new_password[0]);
-      } else {
-        setPasswordError(t('profile.passwordChangeFailed'));
-      }
+      const fieldErrors = apiFieldErrors(err);
+      setPasswordError(
+        fieldErrors.old_password || fieldErrors.new_password || apiErrorMessage(err) || t('profile.passwordChangeFailed'),
+      );
     } finally {
       setPasswordLoading(false);
     }
@@ -232,7 +227,7 @@ const SettingsPage: React.FC = () => {
                 alt={username}
                 sx={{ width: 150, height: 150, mb: 2 }}
               />
-              
+
               {isEditing && (
                 <Box sx={{ mt: 1 }}>
                   <input
@@ -242,8 +237,8 @@ const SettingsPage: React.FC = () => {
                     accept="image/*"
                     onChange={handleProfilePicChange}
                   />
-                  <Button 
-                    variant="outlined" 
+                  <Button
+                    variant="outlined"
                     onClick={() => fileInputRef.current?.click()}
                     fullWidth
                   >
@@ -330,9 +325,9 @@ const SettingsPage: React.FC = () => {
 
               <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 3 }}>
                 {!isEditing ? (
-                  <Button 
-                    variant="contained" 
-                    color="primary" 
+                  <Button
+                    variant="contained"
+                    color="primary"
                     startIcon={<EditIcon />}
                     onClick={() => setIsEditing(true)}
                   >
@@ -340,17 +335,17 @@ const SettingsPage: React.FC = () => {
                   </Button>
                 ) : (
                   <>
-                    <Button 
-                      variant="outlined" 
-                      color="secondary" 
+                    <Button
+                      variant="outlined"
+                      color="secondary"
                       startIcon={<CancelIcon />}
                       onClick={cancelEdit}
                     >
                       {t('common.cancel')}
                     </Button>
-                    <Button 
-                      type="submit" 
-                      variant="contained" 
+                    <Button
+                      type="submit"
+                      variant="contained"
                       color="primary"
                       startIcon={<SaveIcon />}
                       disabled={isLoading}
@@ -425,7 +420,7 @@ const SettingsPage: React.FC = () => {
           <DialogTitle>{t('profile.changePassword')}</DialogTitle>
           <DialogContent>
             {passwordError && <Alert severity="error" sx={{ mb: 2 }}>{passwordError}</Alert>}
-            
+
             <TextField
               label={t('profile.currentPassword')}
               type="password"
@@ -455,7 +450,7 @@ const SettingsPage: React.FC = () => {
             />
           </DialogContent>
           <DialogActions>
-            <Button 
+            <Button
               onClick={() => {
                 setShowPasswordDialog(false);
                 setPasswordData({ old_password: '', new_password: '', new_password2: '' });
@@ -464,7 +459,7 @@ const SettingsPage: React.FC = () => {
             >
               {t('common.cancel')}
             </Button>
-            <Button 
+            <Button
               onClick={() => void handlePasswordChange()}
               variant="contained"
               disabled={passwordLoading || !passwordData.old_password || !passwordData.new_password || !passwordData.new_password2}

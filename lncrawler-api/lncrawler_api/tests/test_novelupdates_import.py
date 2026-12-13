@@ -91,9 +91,12 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(entries[4]["list_name"], "Completed")
 
     def test_parse_rejects_foreign_xml(self) -> None:
-        from lncrawler_api.services.novelupdates_import_service import parse_nu_export
+        from lncrawler_api.services.novelupdates_import_service import (
+            InvalidImport,
+            parse_nu_export,
+        )
 
-        with self.assertRaises(ValueError):
+        with self.assertRaises(InvalidImport):
             parse_nu_export(b"<foo><bar/></foo>")
 
     def test_parse_endpoint_matches_by_title(self) -> None:

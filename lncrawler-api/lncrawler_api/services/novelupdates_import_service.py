@@ -22,7 +22,15 @@ from typing import Any
 from django.db.models import Q
 from lxml import etree
 
+from lncrawler_api.errors import DomainError
 from lncrawler_api.models.novels_models import Novel
+
+
+class InvalidImport(DomainError):
+    """The uploaded export cannot be used (empty, malformed, or not an NU export)."""
+
+    code = "invalid_import"
+
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
@@ -68,20 +76,22 @@ def folder_name_for(list_name: str | None) -> str:
 def parse_nu_export(data: bytes) -> list[dict[str, Any]]:
     """Parse export bytes into ``[{list_name, title, volume, chapter}, ...]``.
 
-    Raises ``ValueError`` with a user-facing message when the payload is too
+    Raises ``InvalidImport`` with a user-facing message when the payload is too
     large, malformed, or not an NU reading-list export.
     """
     if not data:
-        raise ValueError("The uploaded file is empty.")
+        raise InvalidImport("The uploaded file is empty.")
     if len(data) > MAX_UPLOAD_BYTES:
-        raise ValueError("The uploaded file is too large (max 5 MB).")
+        raise InvalidImport("The uploaded file is too large (max 5 MB).")
     try:
         root = etree.fromstring(data, parser=_parser())
     except (etree.XMLSyntaxError, etree.ParserError) as exc:
-        raise ValueError("This is not a valid XML file.") from exc
+        raise InvalidImport("This is not a valid XML file.") from exc
 
     if root is None or root.tag != "nu_readinglist":
-        raise ValueError("This does not look like a NovelUpdates reading-list export.")
+        raise InvalidImport(
+            "This does not look like a NovelUpdates reading-list export."
+        )
 
     entries: list[dict[str, Any]] = []
     for list_el in root.findall("list"):
@@ -101,7 +111,7 @@ def parse_nu_export(data: bytes) -> list[dict[str, Any]]:
             )
 
     if not entries:
-        raise ValueError("No series were found in this export.")
+        raise InvalidImport("No series were found in this export.")
     return entries
 
 

@@ -322,7 +322,7 @@ class CommentWriteTests(TestCase):
     def test_guest_comment_needs_an_author_name(self) -> None:
         response = self.client.post(self.add_url, {"message": "Hello"}, format="json")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("Author name", payload(response)["error"])
+        self.assertIn("Author name", payload(response)["detail"])
 
     def test_reply_with_a_malformed_parent_id_is_bad_request(self) -> None:
         response = self.client.post(

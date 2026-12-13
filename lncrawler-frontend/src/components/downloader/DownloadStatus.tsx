@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { downloadService } from '@services/api';
+import { getApiErrorMessage, isClientError } from '@utils/apiError';
 import { DownloadStatus as DownloadStatusType, DownloadResults } from '@models/downloader_types';
 import { formatProgress } from '@utils/progressUnit';
 import DownloadStepper from './DownloadStepper';
@@ -22,7 +23,7 @@ const MAX_CONSECUTIVE_FAILURES = 3;
 const DownloadStatus = () => {
   const { t } = useTranslation();
   const { jobId } = useParams<{ jobId: string }>();
-  
+
   const [status, setStatus] = useState<DownloadStatusType | null>(null);
   const [results, setResults] = useState<DownloadResults | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -42,19 +43,12 @@ const DownloadStatus = () => {
         if (!active) return;
         failures = 0;
 
-        if (statusResponse.status !== 'success') {
-          setError(statusResponse.message || t('downloader.fetchStatusFailed'));
-          return;
-        }
-
         if (statusResponse.download_completed) {
           const resultsResponse = await downloadService.getDownloadResults(jobId);
           if (!active) return;
-          if (resultsResponse.status !== 'success') {
-            setError(resultsResponse.message || t('downloader.fetchStatusFailed'));
-            return;
+          if (resultsResponse.status === 'success') {
+            setResults(resultsResponse);
           }
-          setResults(resultsResponse);
         }
 
         setStatus(statusResponse);
@@ -67,8 +61,9 @@ const DownloadStatus = () => {
         if (!active) return;
         console.error('Error fetching download status:', err);
         failures += 1;
-        if (failures >= MAX_CONSECUTIVE_FAILURES) {
-          setError(t('downloader.statusError'));
+        // A 4xx is definitive (e.g. job_not_found): stop now instead of retrying.
+        if (isClientError(err) || failures >= MAX_CONSECUTIVE_FAILURES) {
+          setError(getApiErrorMessage(err, t, 'downloader.statusError'));
           return;
         }
         timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
@@ -140,7 +135,7 @@ const DownloadStatus = () => {
           <Typography variant="h5" gutterBottom color="primary">
             {t('downloader.downloadComplete')}
           </Typography>
-          
+
           <Box sx={{ mb: 3 }}>
             <Typography variant="subtitle1" sx={{
               fontWeight: "bold"
@@ -153,11 +148,11 @@ const DownloadStatus = () => {
               {t('units.chapters', { count: results.selected_novel.chapters })}
             </Typography>
           </Box>
-          
-          <Divider sx={{ mb: 2 }} /> 
+
+          <Divider sx={{ mb: 2 }} />
           <Box sx={{ mt: 3 }}>
-            <Button 
-              variant="contained" 
+            <Button
+              variant="contained"
               component={Link}
               to="/download/"
             >
@@ -165,8 +160,8 @@ const DownloadStatus = () => {
             </Button>
           </Box>
           <Box sx={{ mt: 3 }}>
-            <Button 
-              variant="contained" 
+            <Button
+              variant="contained"
               component={Link}
               to={`/novels/${results.output_slug}`}
             >
@@ -186,7 +181,7 @@ const DownloadStatus = () => {
         <Typography variant="h5" gutterBottom>
           {t('downloader.downloadInProgress')}
         </Typography>
-        
+
         {status?.selected_novel && (
           <Box sx={{ mb: 3 }}>
             <Typography variant="subtitle1" sx={{
@@ -215,9 +210,9 @@ const DownloadStatus = () => {
                   : t('downloader.phaseToc')}
             </Typography>
           )}
-          <LinearProgress 
-            variant="determinate" 
-            value={status?.progress_percentage || 0} 
+          <LinearProgress
+            variant="determinate"
+            value={status?.progress_percentage || 0}
             sx={{ height: 10, borderRadius: 1 }}
           />
           <Typography
@@ -229,7 +224,7 @@ const DownloadStatus = () => {
             {formatProgress(t, status?.progress || 0, status?.total_items ?? status?.total_chapters ?? 0, status?.progress_unit)}
           </Typography>
         </Box>
-        
+
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>

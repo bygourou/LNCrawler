@@ -14,8 +14,8 @@ from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Max
-from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -45,19 +45,11 @@ def parse_novelupdates_import(request: Request) -> Response:
     """Parse an uploaded NU export and return entries with match candidates."""
     upload = request.FILES.get("file")
     if upload is None:
-        return Response(
-            {"error": "No file was uploaded."}, status=status.HTTP_400_BAD_REQUEST
-        )
+        raise ValidationError("No file was uploaded.")
     if cast(int, upload.size) > MAX_UPLOAD_BYTES:
-        return Response(
-            {"error": "The uploaded file is too large (max 5 MB)."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        raise ValidationError("The uploaded file is too large (max 5 MB).")
 
-    try:
-        entries = parse_nu_export(upload.read())
-    except ValueError as exc:
-        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    entries = parse_nu_export(upload.read())
 
     match_entries(entries)
 
@@ -152,9 +144,7 @@ def apply_novelupdates_import(request: Request) -> Response:
     """Create bookmarks/folders/progress from the user's resolved entries."""
     raw_entries = cast(dict[str, Any], request.data).get("entries")
     if not isinstance(raw_entries, list):
-        return Response(
-            {"error": "Expected an 'entries' list."}, status=status.HTTP_400_BAD_REQUEST
-        )
+        raise ValidationError("Expected an 'entries' list.")
 
     wanted_ids: set[UUID] = set()
     for item in raw_entries:
