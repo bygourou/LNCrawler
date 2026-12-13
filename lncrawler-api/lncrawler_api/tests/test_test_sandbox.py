@@ -9,12 +9,15 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 from uuid import uuid4
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from django.test.runner import DiscoverRunner
 
 from api_project import test_runner
 
@@ -23,7 +26,7 @@ _SANDBOXED = ("ISSUE_REPORTS_DIR", "LOGS_DIR")
 _DERIVED = ("SERVICE_LOG_FILE", "HARVEST_LOG_FILE")
 
 
-def _file_handlers(logger):
+def _file_handlers(logger: logging.Logger) -> Iterator[Path]:
     for handler in logger.handlers:
         filename = getattr(handler, "baseFilename", None)
         if filename:
@@ -55,7 +58,7 @@ class SandboxTests(SimpleTestCase):
         runner's re-arm is for, and it is what rotates the dev's api.log when it is missing."""
         logs_dir = Path(settings.LOGS_DIR).resolve()
         found = 0
-        for name in settings.LOGGING["loggers"]:
+        for name in cast(dict[str, Any], settings.LOGGING)["loggers"]:
             for filename in _file_handlers(logging.getLogger(name)):
                 found += 1
                 self.assertTrue(
@@ -112,15 +115,15 @@ class SandboxTests(SimpleTestCase):
         }
         before_handlers = {
             name: sorted(str(p) for p in _file_handlers(logging.getLogger(name)))
-            for name in settings.LOGGING["loggers"]
+            for name in cast(dict[str, Any], settings.LOGGING)["loggers"]
         }
         runner = test_runner.LncrawlerTestRunner()
         # This nested runner re-configures logging for real, which closes handlers this worker
         # already had (a test module's basicConfig, say). Accepted: its teardown re-arms them
         # and nothing here asserts on a handler created by an import.
         with (
-            mock.patch.object(test_runner.DiscoverRunner, "setup_test_environment"),
-            mock.patch.object(test_runner.DiscoverRunner, "teardown_test_environment"),
+            mock.patch.object(DiscoverRunner, "setup_test_environment"),
+            mock.patch.object(DiscoverRunner, "teardown_test_environment"),
         ):
             runner.setup_test_environment()
             folder = Path(runner._sandbox.name)
@@ -133,7 +136,7 @@ class SandboxTests(SimpleTestCase):
                     self.assertEqual(os.environ[name], getattr(settings, name), name)
                 self.assertTrue(folder.is_dir())
                 logs_dir = Path(settings.LOGS_DIR).resolve()
-                for name in settings.LOGGING["loggers"]:
+                for name in cast(dict[str, Any], settings.LOGGING)["loggers"]:
                     for filename in _file_handlers(logging.getLogger(name)):
                         self.assertTrue(
                             filename.is_relative_to(logs_dir), f"{name}: {filename}"

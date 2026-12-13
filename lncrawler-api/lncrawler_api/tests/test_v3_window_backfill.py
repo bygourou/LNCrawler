@@ -6,6 +6,7 @@ assert first. The registry is replaced by a hand-built view: its resolution rule
 """
 
 import io
+from typing import Any
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -15,7 +16,7 @@ from ..models import ExternalSource, Job
 from ..services.source_registry import RegistryEntry
 
 
-def _call(command, stdout):
+def _call(command: str, stdout: io.StringIO) -> str:
     call_command(command, stdout=stdout)
     return stdout.getvalue()
 
@@ -103,10 +104,10 @@ class CommandsIdempotentTests(TestCase):
 class JobHostBackfillTests(TestCase):
     """Only queued and running download jobs with a URL gain a host."""
 
-    def _job(self, **fields):
+    def _job(self, **fields: Any) -> Job:
         return Job.objects.create(**fields)
 
-    def _call(self):
+    def _call(self) -> str:
         with patch(
             "lncrawler_api.management.commands.v3_window_backfill.load_registry",
             return_value={},
