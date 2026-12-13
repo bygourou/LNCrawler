@@ -24,11 +24,15 @@ repos:
         types: [python]
         exclude: migrations
       - id: oxlint
-        name: oxlint (staged ts/tsx, non-type-aware)
-        # Local binary when present (project .oxlintrc.json applies);
-        # otherwise fall back to npx with a minimal config (the project's
-        # type-aware rules need the local oxlint-tsgolint binary).
-        entry: "bash -c 'BIN=lncrawler-frontend/node_modules/.bin/oxlint; if [ -x \"$BIN\" ]; then exec \"$BIN\" \"$@\"; else CFG=$(mktemp); printf \"{}\" > \"$CFG\"; npx --yes oxlint --config \"$CFG\" \"$@\"; rc=$?; rm -f \"$CFG\"; exit $rc; fi' bash"
+        name: oxlint (staged ts/tsx)
+        # Run from inside lncrawler-frontend/ (stripping that prefix from
+        # each filename) so .oxlintrc.json is the root config, not a nested
+        # one (oxlint rejects `options.typeAware` in nested configs). There
+        # is no CLI flag to disable type-aware mode, so the project config
+        # applies as-is. Local binary when present; otherwise fall back to
+        # npx with a minimal config (the project's type-aware rules need
+        # the local oxlint-tsgolint binary).
+        entry: "bash -c 'cd lncrawler-frontend || exit 1; args=(); for f in \"$@\"; do args+=(\"${f#lncrawler-frontend/}\"); done; BIN=node_modules/.bin/oxlint; if [ -x \"$BIN\" ]; then exec \"$BIN\" \"${args[@]}\"; else CFG=$(mktemp); printf \"{}\" > \"$CFG\"; npx --yes oxlint --config \"$CFG\" \"${args[@]}\"; rc=$?; rm -f \"$CFG\"; exit $rc; fi' bash"
         language: system
         files: ^lncrawler-frontend/.*\.(ts|tsx)$
       - id: no-env-files
