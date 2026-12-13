@@ -60,7 +60,7 @@ def get_config() -> HarvestConfig:
     from ..models import HarvestConfig
 
     # get_solo is an untyped manager method (model, cross-group)
-    return cast(HarvestConfig, HarvestConfig.get_solo())  # type: ignore[no-untyped-call]  # get_solo is untyped in models (cross-group)
+    return cast(HarvestConfig, HarvestConfig.get_solo())
 
 
 def _active_source_names() -> set[str]:

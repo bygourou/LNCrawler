@@ -781,7 +781,7 @@ class TagR18Task(LLMTask):
         tag_id = candidate.target_ids[0]
         if not Tag.objects.filter(pk=tag_id, is_adult=False).update(is_adult=True):
             return []
-        refresh_adult_for_tags([tag_id])  # type: ignore[no-untyped-call]  # refresh_adult_for_tags is untyped in models (cross-group)
+        refresh_adult_for_tags([tag_id])
         return [{"type": "tag_r18", "tag_id": tag_id}]
 
 
@@ -929,19 +929,19 @@ def _author_payload(candidate: Candidate, authors: list[Author]) -> dict[str, An
 
 def _names_match(candidate: Candidate, item: dict[str, Any]) -> bool:
     """True when the reply names the candidate's own two authors. A reply about another row does not."""
-    names = {normalize_author(name) for name in candidate.target_names}  # type: ignore[no-untyped-call]  # normalize_author is untyped in utils.author_names (cross-group)
+    names = {normalize_author(name) for name in candidate.target_names}
     parts = str(item.get("names") or "").split(" / ", 1)
-    return len(parts) == 2 and {normalize_author(part) for part in parts} == names  # type: ignore[no-untyped-call]  # normalize_author is untyped in utils.author_names (cross-group)
+    return len(parts) == 2 and {normalize_author(part) for part in parts} == names
 
 
 def _author_merge_refusal(candidate: Candidate, item: dict[str, Any]) -> str | None:
     """Why a judged "yes" must not merge (the name checks), or None when it may."""
     first, second = candidate.target_names[:2]
-    if item["relation"] == "bracketed_original" and not is_bracketed_original(  # type: ignore[no-untyped-call]  # is_bracketed_original is untyped in utils.author_names (cross-group)
+    if item["relation"] == "bracketed_original" and not is_bracketed_original(
         first, second
     ):
         return "not a bracketed original"
-    if item["relation"] in ("romanization", "same_name") and not romanization_fits(  # type: ignore[no-untyped-call]  # romanization_fits is untyped in utils.author_names (cross-group)
+    if item["relation"] in ("romanization", "same_name") and not romanization_fits(
         first, second
     ):
         return "romanization does not match the character count"

@@ -432,7 +432,7 @@ def duplicate_bodies(bodies: Bodies) -> Check:
     seen: list[tuple[int, int]] = []
     for _, value, length in entries:
         if any(
-            fp.near_duplicate(value, length, other, other_length)  # type: ignore[no-untyped-call]  # near_duplicate is untyped in lncrawl.core.fingerprint (cross-group)
+            fp.near_duplicate(value, length, other, other_length)
             for other, other_length in seen
         ):
             duplicates += 1
@@ -709,11 +709,11 @@ def mtl_flags(record: Record, bodies: Bodies) -> tuple[Check, dict[str, Any]]:
     `verify` already has in hand (no extra IO, no full pass).
     """
     if bodies.error:
-        report = flags_report([], record.novel.language)  # type: ignore[no-untyped-call]  # flags_report is untyped in lncrawl.core.mtl_flags (cross-group)
-        report["flagged"] = flagged(report)  # type: ignore[no-untyped-call]  # flagged is untyped in lncrawl.core.mtl_flags (cross-group)
+        report = flags_report([], record.novel.language)
+        report["flagged"] = flagged(report)
         return _n_a("mtl_flags", f"bodies discarded: {bodies.error}"), report
-    report = flags_report([text for _, text in bodies.samples], record.novel.language)  # type: ignore[no-untyped-call]  # flags_report is untyped in lncrawl.core.mtl_flags (cross-group)
-    report["flagged"] = flagged(report)  # type: ignore[no-untyped-call]  # flagged is untyped in lncrawl.core.mtl_flags (cross-group)
+    report = flags_report([text for _, text in bodies.samples], record.novel.language)
+    report["flagged"] = flagged(report)
     detail = (
         f"chapters={report['chapters']} disclosure={report['disclosure']} "
         f"cjk_residue={report['cjk_residue']} llm_leftover={report['llm_leftover']} "

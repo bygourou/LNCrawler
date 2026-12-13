@@ -420,7 +420,7 @@ def merge_novels(
                         ),
                     )
                 source_novel.delete()
-                Candidate.drop_open_naming(  # type: ignore[no-untyped-call]  # drop_open_naming is untyped in models (cross-group)
+                Candidate.drop_open_naming(
                     [source_pk],
                     kinds=[Candidate.KIND_NOVEL_MERGE],
                     exclude_pk=candidate.pk if candidate is not None else None,
@@ -466,7 +466,7 @@ def fold_tag(
 
     # Lock both rows before reading links: a concurrent import must not attach
     # new sources to the source tag between the read and the delete.
-    if len(lock_pks(Tag, [source_tag.pk, target_tag.pk])) != 2:  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
+    if len(lock_pks(Tag, [source_tag.pk, target_tag.pk])) != 2:
         raise MergeError("A tag was merged away concurrently; reload and try again.")
 
     source_ids = list(source_tag.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
@@ -485,9 +485,9 @@ def fold_tag(
         target_tag.is_adult = True
         target_tag.save(update_fields=["is_adult"])
     if target_tag.is_adult:
-        refresh_adult_for_tags([target_tag.pk])  # type: ignore[no-untyped-call]  # refresh_adult_for_tags is untyped in models (cross-group)
+        refresh_adult_for_tags([target_tag.pk])
     source_tag.delete()
-    Candidate.drop_open_naming(  # type: ignore[no-untyped-call]  # drop_open_naming is untyped in models (cross-group)
+    Candidate.drop_open_naming(
         [source_id],
         kinds=[Candidate.KIND_TAG_MERGE, Candidate.KIND_TAG_R18],
         exclude_pk=candidate.pk if candidate is not None else None,
@@ -554,7 +554,7 @@ def apply_rename(tag: Tag, new_name: str) -> dict[str, Any] | None:
     if new_name == old_name:
         return None
 
-    key = normalize_tag(new_name)  # type: ignore[no-untyped-call]  # normalize_tag is untyped in utils.tag_utils (cross-group)
+    key = normalize_tag(new_name)
     if Tag.objects.filter(normalized=key).exclude(pk=tag.pk).exists():
         raise MergeError(
             f"Another tag already matches '{new_name}'; merge into it instead."
@@ -571,7 +571,7 @@ def apply_rename(tag: Tag, new_name: str) -> dict[str, Any] | None:
         )
 
     with transaction.atomic():
-        if lock_pks(Tag, [tag.pk]) != {tag.pk}:  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
+        if lock_pks(Tag, [tag.pk]) != {tag.pk}:
             raise MergeError(f"'{old_name}' was merged away; reload and try again.")
         try:
             # Nested savepoint: an IntegrityError rolls back only this write, and the
@@ -612,7 +612,7 @@ def _undo_merge(
     all_genre_source_ids: Iterable[int] = (),
     added_genre_source_ids: Iterable[int] = (),
 ) -> Tag:
-    key = normalize_tag(source_name)  # type: ignore[no-untyped-call]  # normalize_tag is untyped in utils.tag_utils (cross-group)
+    key = normalize_tag(source_name)
     if key == target.normalized:
         # Same key as the target: a separate row cannot coexist with it, and the
         # alias already resolves the old name to the target.
@@ -657,18 +657,18 @@ def _undo_merge(
         if was_adult is not None and tag.is_adult != was_adult:
             tag.is_adult = was_adult
             tag.save(update_fields=["is_adult"])
-    refresh_adult_for_tags([source.pk, target.pk])  # type: ignore[no-untyped-call]  # refresh_adult_for_tags is untyped in models (cross-group)
+    refresh_adult_for_tags([source.pk, target.pk])
     return source
 
 
 def _undo_rename(tag: Tag, old_name: str, target_name: str) -> None:
-    key = normalize_tag(old_name)  # type: ignore[no-untyped-call]  # normalize_tag is untyped in utils.tag_utils (cross-group)
+    key = normalize_tag(old_name)
     if Tag.objects.filter(normalized=key).exclude(pk=tag.pk).exists():
         raise MergeError(
             f"Cannot restore '{old_name}': another tag already uses that name."
         )
 
-    if key != normalize_tag(target_name):  # type: ignore[no-untyped-call]  # normalize_tag is untyped in utils.tag_utils (cross-group)
+    if key != normalize_tag(target_name):
         TagAlias.objects.filter(name=old_name, tag=tag).delete()
     tag.name = old_name
     tag.embedding = None
@@ -687,10 +687,10 @@ def undo_tag_entry(entry: dict[str, Any]) -> dict[str, Any]:
         # The target and (for a merge) the tag holding the source's key, locked in one
         # statement ordered by pk. The target is also looked up by its name's key: undoing
         # a later merge of it (A->B then B->C, undone newest first) recreates it under a new pk.
-        target_key = normalize_tag(entry["target_name"])  # type: ignore[no-untyped-call]  # normalize_tag is untyped in utils.tag_utils (cross-group)
+        target_key = normalize_tag(entry["target_name"])
         filters = Q(pk=entry["target_id"]) | Q(normalized=target_key)
         if entry["type"] == "tag_merge":
-            filters |= Q(normalized=normalize_tag(entry["source_name"]))  # type: ignore[no-untyped-call]  # normalize_tag is untyped in utils.tag_utils (cross-group)
+            filters |= Q(normalized=normalize_tag(entry["source_name"]))
         locked = list(Tag.objects.select_for_update().filter(filters).order_by("pk"))
         target = next((tag for tag in locked if tag.pk == entry["target_id"]), None)
         if target is None:

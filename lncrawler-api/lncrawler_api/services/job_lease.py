@@ -123,7 +123,7 @@ def _fence(job: Job | None) -> Job | None:
     nothing is fenced, instead of comparing the row against the value just read.
     """
     if job is not None:
-        job.fence_attempt = _claim_attempt  # type: ignore[assignment]  # fence_attempt is an unannotated model class attribute (cross-group)
+        job.fence_attempt = _claim_attempt
         if _claim_attempt is not None:
             job.attempt = _claim_attempt
     return job

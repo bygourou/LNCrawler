@@ -26,7 +26,7 @@ class TrashMixin:
             return None
         root = os.path.realpath(self.root)
         trash = os.path.realpath(self.trash_root)
-        abs_src = cast(str | None, resolve_output_path(rel))  # type: ignore[no-untyped-call]  # resolve_output_path is untyped in models.source_helpers (cross-group)
+        abs_src = cast(str | None, resolve_output_path(rel))
         if (
             abs_src is None
             or abs_src == root

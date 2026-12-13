@@ -67,7 +67,7 @@ def refresh_novel_rankings() -> int:
               IS DISTINCT FROM (x.tv, x.wv, x.ar, x.lu)
     """  # noqa: S608 -- table names from _meta.db_table; values parameterized
     with connection.cursor() as cursor:
-        cursor.execute(sql, [WeeklySourceView.DAY, WeeklySourceView.window_start()])  # type: ignore[no-untyped-call]  # window_start is untyped in models (cross-group)
+        cursor.execute(sql, [WeeklySourceView.DAY, WeeklySourceView.window_start()])
         return int(cursor.rowcount)
 
 

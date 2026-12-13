@@ -456,13 +456,13 @@ class DownloaderService:
 
             # One import (a v3 record; a v2 file is refused (UnsupportedRecordVersion) and
             # the job fails); the job row is locked and its attempt checked.
-            novel = NovelFromSource.from_meta_json(  # type: ignore[no-untyped-call]  # from_meta_json is untyped in models (cross-group)
+            novel = NovelFromSource.from_meta_json(
                 meta_json_path, added_by=job.user, job=job
             )
 
             if novel:
                 job.output_slug = novel.novel.slug + "/" + novel.source_slug
-                job.save_fenced(["output_slug", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
+                job.save_fenced(["output_slug", "updated_at"])
 
                 logger.info(
                     f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}"
@@ -557,7 +557,7 @@ class DownloaderService:
                     "chapters": len(app.crawler.chapters),
                     "url": app.crawler.novel_url,
                 }
-                job.save_fenced(["selected_novel", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
+                job.save_fenced(["selected_novel", "updated_at"])
 
                 # Set custom output path. An existing source keeps writing to
                 # the folder it already lives in (important after a merge, so
@@ -602,7 +602,7 @@ class DownloaderService:
                     **(job.selected_novel or {}),
                     "folder": crawl_folder,
                 }
-                job.save_fenced(["selected_novel", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
+                job.save_fenced(["selected_novel", "updated_at"])
 
                 # If the path exists and is compressed, decompress it
                 if os.path.exists(custom_output_path):
@@ -651,7 +651,7 @@ class DownloaderService:
                 # An unusable meta.json (e.g. missing title) means nothing reached
                 # the library, so the job failed rather than merely warning.
                 job.import_message = message
-                job.save_fenced(["import_message"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
+                job.save_fenced(["import_message"])
                 job.update_status(
                     Job.STATUS_FAILED,
                     f"Download completed but import failed: {message}",
@@ -667,7 +667,7 @@ class DownloaderService:
                 updated_at=timezone.now(),
             )
             job.import_message = message
-            job.save_fenced(["import_message"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
+            job.save_fenced(["import_message"])
 
             logger.debug(f"Download process completed successfully for job {job_id}")
 
@@ -899,7 +899,7 @@ class DownloaderService:
                 "search_completed": job.status == Job.STATUS_SEARCH_COMPLETED,
                 "progress": job.progress,
                 "total_items": job.total_items,
-                "progress_percentage": job.get_progress_percentage(),  # type: ignore[no-untyped-call]  # get_progress_percentage is untyped in models (cross-group)
+                "progress_percentage": job.get_progress_percentage(),
                 "has_results": job.search_results is not None
                 and len(job.search_results) > 0,
                 "result_count": sum(
@@ -1119,7 +1119,7 @@ class DownloaderService:
                 "total_chapters": job.total_items,
                 "total_items": job.total_items,
                 "progress_unit": job.progress_unit,
-                "progress_percentage": job.get_progress_percentage(),  # type: ignore[no-untyped-call]  # get_progress_percentage is untyped in models (cross-group)
+                "progress_percentage": job.get_progress_percentage(),
                 "selected_novel": job.selected_novel,
             }
 

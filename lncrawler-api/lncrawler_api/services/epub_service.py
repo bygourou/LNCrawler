@@ -247,7 +247,7 @@ def _html_open(source: NovelFromSource, extra: str = "") -> str:
 
 
 def _chapter_title(chapter: Chapter, language: Any = "en") -> str:
-    labelled = format_chapter_label(chapter.title, display_number(chapter), language)  # type: ignore[no-untyped-call]  # format_chapter_label/display_number are untyped in utils (cross-group)
+    labelled = format_chapter_label(chapter.title, display_number(chapter), language)
     return cast(str, labelled)
 
 
@@ -542,7 +542,7 @@ def _build(
             # removed below). Only the bodies this epub contains are parsed and kept, and
             # they are asked for by name: a v3 body is not named after its position.
             bodies: dict[str, Any] = dict(
-                iter_source_chapters(  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
+                iter_source_chapters(
                     source.absolute_source_path,
                     wanted_names={body_path(chapter) for chapter in chapters},
                 )

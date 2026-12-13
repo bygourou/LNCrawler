@@ -122,7 +122,7 @@ def delete_novel(
             return None
         if trash is not None:
             return trash(folder)
-        quarantine = lncrawler_paths.new_quarantine_path()  # type: ignore[no-untyped-call]  # new_quarantine_path is untyped in utils.lncrawler_paths (cross-group)
+        quarantine = lncrawler_paths.new_quarantine_path()
         journal.move(removable, quarantine)
         transaction.on_commit(
             partial(lncrawler_paths.remove_quarantined, quarantine), robust=True

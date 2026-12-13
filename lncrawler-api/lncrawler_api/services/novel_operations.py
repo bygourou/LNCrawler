@@ -76,7 +76,7 @@ class FileJournal:
             from ..models import NovelFromSource
 
             rel = os.path.relpath(dst, settings.LNCRAWL_OUTPUT_PATH)
-            if NovelFromSource._folder_owner(rel) is not None:  # type: ignore[no-untyped-call]  # _folder_owner is untyped in models.sources_models (cross-group)
+            if NovelFromSource._folder_owner(rel) is not None:
                 raise FileOperationError(
                     f"'{rel}' already belongs to another source; the move was cancelled."
                 )
@@ -166,9 +166,9 @@ def _destination_folder(
 
     taken: set[str] = NovelFromSource._taken_folder_names(
         target_novel, exclude_pk=source.pk
-    )  # type: ignore[no-untyped-call]  # _taken_folder_names is untyped in models (cross-group)
+    )
     owned = (
-        NovelFromSource._folder_owner(  # type: ignore[no-untyped-call]  # untyped in models (cross-group)
+        NovelFromSource._folder_owner(
             os.path.join(target_dir, name), exclude_pk=source.pk
         )
         is not None
@@ -178,7 +178,7 @@ def _destination_folder(
     return lncrawler_paths.free_source_folder(
         os.path.join(settings.LNCRAWL_OUTPUT_PATH, target_dir),
         lncrawler_paths.site_name_from_folder(name),
-        source.edition or edition_label_from_title(source.title),  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
+        source.edition or edition_label_from_title(source.title),
         taken,
     )
 
@@ -229,11 +229,11 @@ def move_source_to_novel(
         changed.append("source_folder")
         base_slug = slugify(folder)
 
-    source.source_slug = NovelFromSource.unique_source_slug(  # type: ignore[no-untyped-call]  # unique_source_slug is untyped in models (cross-group)
+    source.source_slug = NovelFromSource.unique_source_slug(
         target_novel, base_slug, exclude_pk=source.pk
     )
     source.save(update_fields=changed)
-    refresh_novel_adult([old_novel_id, target_novel.pk])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
+    refresh_novel_adult([old_novel_id, target_novel.pk])
     refresh_naming_by_id(old_novel_id)
     refresh_naming(target_novel)
 
@@ -271,7 +271,7 @@ def find_duplicate(
         for candidate in target_novel.sources.filter(  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
             external_source=source.external_source
         ).order_by("pk"):
-            if same_work(  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
+            if same_work(
                 candidate.title, candidate.edition, source.title, source.edition
             ):
                 return candidate
@@ -414,7 +414,7 @@ def dedupe_source(
         ]
     )
     loser.delete()
-    refresh_novel_adult([loser_novel_id])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
+    refresh_novel_adult([loser_novel_id])
     # Not after_source_deleted: a merge or split is still moving sources, so the loser's novel may be
     # left empty here (a merge target whose only copy was folded) and must not be deleted mid-operation.
     refresh_naming_by_id(loser_novel_id)

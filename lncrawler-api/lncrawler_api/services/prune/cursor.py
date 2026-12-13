@@ -18,7 +18,7 @@ class CursorMixin:
     def _load_cursor(self: PruneCommand) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            load_json(os.path.join(self.trash_root, "prune_cursor.json"), {}),  # type: ignore[no-untyped-call]  # load_json is untyped in utils.atomic_json (cross-group)
+            load_json(os.path.join(self.trash_root, "prune_cursor.json"), {}),
         )
 
     def _save_cursor(self: PruneCommand) -> None:

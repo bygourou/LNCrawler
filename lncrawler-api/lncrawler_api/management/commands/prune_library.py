@@ -131,7 +131,7 @@ class Command(
         self.force: bool = options["force"]
         self.percent: float = options["percent"]
         self.sweep_unregistered: bool = options["sweep_unregistered"]
-        self.source_ids = _parse_source_ids(options["source_ids"])  # type: ignore[assignment]  # CursorMixin (services group) declares it None; annotated there it is list[int] | None
+        self.source_ids = _parse_source_ids(options["source_ids"])
         if self.source_ids is not None:
             if not self.source_ids:
                 raise CommandError("--source-ids lists no ids")

@@ -169,7 +169,7 @@ def _fingerprinted(chapters: list[_Chapter]) -> list[tuple[int, int, int]]:
         return []
     values = {
         chapter_pk: (
-            cast(int, from_signed(value)),  # type: ignore[no-untyped-call]  # from_signed is untyped in lncrawl.core.fingerprint (cross-group)
+            cast(int, from_signed(value)),
             length,
         )
         for chapter_pk, value, length in ChapterFingerprint.objects.filter(

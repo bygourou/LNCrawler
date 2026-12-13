@@ -568,9 +568,7 @@ def plan_sets(
         members = [live[pk] for pk in proposed["members"] if pk in live]
         if len(members) < 2:
             continue
-        resolved.append(
-            (proposed, members, Tag.find(proposed["canonical"]))  # type: ignore[no-untyped-call]  # Tag.find is untyped in models (cross-group)
-        )
+        resolved.append((proposed, members, Tag.find(proposed["canonical"])))
 
     usage = tag_usage(
         {tag.pk for _, members, _ in resolved for tag in members}
@@ -693,7 +691,7 @@ def apply_sets(
 
     involved = {pk for plan in plans for pk in plan["ids"]}
     signature = _plan_signature(plans)
-    if lock_pks(Tag, involved) != involved:  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
+    if lock_pks(Tag, involved) != involved:
         raise PlanChanged("a tag of the plan was merged away or deleted")
     fresh, fresh_usage = plan_sets(sets)
     if _plan_signature(fresh) != signature:

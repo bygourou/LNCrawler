@@ -240,7 +240,7 @@ def _fingerprints(
             values[source_id].append(
                 (
                     chapter_pk,
-                    cast(int, from_signed(value)),  # type: ignore[no-untyped-call]  # from_signed is untyped in lncrawl.core.fingerprint (cross-group)
+                    cast(int, from_signed(value)),
                     length,
                 )
             )
@@ -300,7 +300,7 @@ def match_pairs(
         for slot in range(low, high):
             j = order[slot]
             _, other_value, other_length = y_values[j]
-            if near_duplicate(value, length, other_value, other_length):  # type: ignore[no-untyped-call]  # near_duplicate is untyped in lncrawl.core.fingerprint (cross-group)
+            if near_duplicate(value, length, other_value, other_length):
                 found.append(j)
         candidates.append(found)
         for j in found:

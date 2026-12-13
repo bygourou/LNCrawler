@@ -106,7 +106,7 @@ class DeletionMixin:
                     source.source_folder = None
                     source.save(update_fields=["source_folder"])
                     source.delete(files=files)
-                    refresh_novel_adult([novel_id])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models.sources_models (cross-group)
+                    refresh_novel_adult([novel_id])
                     trash_path = self._move_to_trash(rel, files) if rel else None
                     # Last source of its novel: the novel goes too, its folder to the trash.
                     novel_deletion = after_source_deleted(

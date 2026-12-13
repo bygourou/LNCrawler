@@ -65,7 +65,7 @@ def choose_canonical(
     ``NAMING_VOTE_MARGIN`` more net votes, so close votes do not rename the folder back and forth.
     """
     languages = [settings.NAMING_LANGUAGE]
-    best = cast(_NamingSource | None, rank_sources(sources, languages))  # type: ignore[no-untyped-call]  # rank_sources is untyped in utils.query_helpers (cross-group)
+    best = cast(_NamingSource | None, rank_sources(sources, languages))
     if best is None or current is None or not any(s.pk == current.pk for s in sources):
         return best
     if best.pk == current.pk:

@@ -242,9 +242,9 @@ def import_source(
 
     # An image costs a render, so only a changed count or cover rebuilds it.
     if novel_from_source.chapters_count != chapters_before:
-        novel_from_source.generate_overview_image()  # type: ignore[no-untyped-call]  # generate_overview_image is untyped in models (cross-group)
+        novel_from_source.generate_overview_image()
     if cover_changed or not novel_from_source.cover_min_file:
-        novel_from_source.generate_cover_min()  # type: ignore[no-untyped-call]  # generate_cover_min is untyped in models (cross-group)
+        novel_from_source.generate_cover_min()
     return novel_from_source
 
 
@@ -418,7 +418,7 @@ def _read_bodies(source_dir: str, incoming: list[_Incoming]) -> dict[str, Any] |
     if not wanted:
         return {}
     try:
-        return dict(chapter_utils.iter_source_chapters(source_dir, wanted_names=wanted))  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
+        return dict(chapter_utils.iter_source_chapters(source_dir, wanted_names=wanted))
     except chapter_utils.SourceLockTimeout as error:
         # A crawl is compressing the source: transient, so not an issue report.
         logger.warning(
@@ -550,7 +550,7 @@ def _resolve_target(
     novel_path = os.path.relpath(os.path.dirname(source_dir), output_path)
     novel_slug = slugify(os.path.basename(novel_path), max_length=255)
 
-    novel = NovelFromSource.resolve_existing_novel(novel_path)  # type: ignore[no-untyped-call]  # resolve_existing_novel is untyped in models (cross-group)
+    novel = NovelFromSource.resolve_existing_novel(novel_path)
     if novel is None:
         novel, _created = Novel.objects.get_or_create(
             slug=novel_slug,
@@ -584,9 +584,9 @@ def _resolve_target(
             # The title's own edition comes before the stored one: an LN title must not adopt
             # the WN row's label (``title_signals.same_work``).
             incoming_edition = (
-                crawled_edition or edition_label_from_title(title) or candidate.edition  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
+                crawled_edition or edition_label_from_title(title) or candidate.edition
             )
-            if same_work(candidate.title, candidate.edition, title, incoming_edition):  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
+            if same_work(candidate.title, candidate.edition, title, incoming_edition):
                 existing = candidate
                 break
 
@@ -670,7 +670,7 @@ def _write_source(
         raise ValueError("The meta.json file does not contain a novel title")
 
     crawled_edition = _edition(record)
-    edition = crawled_edition or edition_label_from_title(title)  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
+    edition = crawled_edition or edition_label_from_title(title)
     novel_from_source = target.existing
     if novel_from_source is None:
         novel_from_source = NovelFromSource(novel=target.novel)
@@ -684,7 +684,7 @@ def _write_source(
     # Store the files under the canonical novel folder (and keep an update in the folder it
     # already lives in). Runs before any row is deleted: a folder owned by another source
     # refuses the import outright.
-    source_dir, source_folder = NovelFromSource._consolidate_source_directory(  # type: ignore[no-untyped-call]  # _consolidate_source_directory is untyped in models (cross-group)
+    source_dir, source_folder = NovelFromSource._consolidate_source_directory(
         source_dir=target.source_dir,
         output_path=target.output_path,
         novel=target.novel,
@@ -708,7 +708,7 @@ def _write_source(
     novel_from_source.external_source = target.external_source
     novel_from_source.title = _truncate(title)
     novel_from_source.edition = edition
-    novel_from_source.source_slug = NovelFromSource.unique_source_slug(  # type: ignore[no-untyped-call]  # unique_source_slug is untyped in models (cross-group)
+    novel_from_source.source_slug = NovelFromSource.unique_source_slug(
         target.novel, _truncate(source_slug, 100), exclude_pk=novel_from_source.pk
     )
     novel_from_source.source_folder = _truncate(source_folder)
@@ -785,7 +785,7 @@ def _write_source(
             ]
         )
     # The flag just saved decides the novel's: refresh it now, not only once the tags are linked.
-    sources_models.refresh_novel_adult([target.novel.pk])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
+    sources_models.refresh_novel_adult([target.novel.pk])
     refresh_naming(target.novel)
 
     _write_people(novel_from_source, record)
@@ -826,7 +826,7 @@ def _write_people(novel_from_source: NovelFromSource, record: Record) -> None:
             novel_from_source.pk,
         )
     # The source's flag is final now; its duplicates, if any, were deleted from this novel.
-    sources_models.refresh_novel_adult([novel_from_source.novel_id])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
+    sources_models.refresh_novel_adult([novel_from_source.novel_id])
 
 
 def _set_names(manager: Any, model: Any, names: Iterable[str]) -> None:
@@ -1130,7 +1130,7 @@ def _fingerprint_candidates(
     """The fingerprint match: distance ≤ 3 and the length rule, 1:1 both ways."""
     stored: dict[int, tuple[int, int]] = {
         fingerprint.chapter_id: (
-            cast(int, from_signed(fingerprint.fingerprint)),  # type: ignore[no-untyped-call]  # from_signed is untyped in lncrawl.core.fingerprint (cross-group)
+            cast(int, from_signed(fingerprint.fingerprint)),
             fingerprint.norm_length,
         )
         for fingerprint in ChapterFingerprint.objects.filter(
@@ -1147,7 +1147,7 @@ def _fingerprint_candidates(
             row.pk
             for row in rows
             if row.pk in stored
-            and near_duplicate(  # type: ignore[no-untyped-call]  # near_duplicate is untyped in lncrawl.core.fingerprint (cross-group)
+            and near_duplicate(
                 item.fingerprint, item.norm_length, stored[row.pk][0], stored[row.pk][1]
             )
         }
@@ -1383,7 +1383,7 @@ def _write_fingerprints(
             if current is not None:
                 delete.append(current.pk)
             continue
-        signed = to_signed(item.fingerprint)  # type: ignore[no-untyped-call]  # to_signed is untyped in lncrawl.core.fingerprint (cross-group)
+        signed = to_signed(item.fingerprint)
         if current is None:
             create.append(
                 ChapterFingerprint(

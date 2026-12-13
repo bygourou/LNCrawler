@@ -275,7 +275,7 @@ def _undo_entry(entry: dict[str, Any]) -> dict[str, Any] | None:
         if tag is None:
             raise CandidateError("The tag no longer exists.")
         Tag.objects.filter(pk=tag.pk).update(is_adult=False)
-        refresh_adult_for_tags([tag.pk])  # type: ignore[no-untyped-call]  # refresh_adult_for_tags is untyped in models (cross-group)
+        refresh_adult_for_tags([tag.pk])
     else:
         raise CandidateError(f"Unknown undo entry type {kind!r}.")
     return None

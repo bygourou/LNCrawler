@@ -186,7 +186,7 @@ def _write_results(
         create = [
             ChapterFingerprint(
                 chapter_id=chapter_pk,
-                fingerprint=to_signed(value),  # type: ignore[no-untyped-call]  # to_signed is untyped in lncrawl.core.fingerprint (cross-group)
+                fingerprint=to_signed(value),
                 norm_length=norm_length,
             )
             for chapter_pk, (value, norm_length) in fingerprints.items()
@@ -243,7 +243,7 @@ def _fingerprint_source(source: NovelFromSource) -> str:
             if _has_active_job(source):
                 return SKIPPED_ACTIVE
             seen = set()
-            for name, data in iter_source_chapters(  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
+            for name, data in iter_source_chapters(
                 path, wanted_names=set(by_name), strict=True
             ):
                 seen.add(name)
@@ -252,11 +252,11 @@ def _fingerprint_source(source: NovelFromSource) -> str:
                     continue  # a placeholder body has nothing to derive
                 body = data.get("body")
                 if chapter.pk not in have_fingerprint:
-                    result = fingerprint(body)  # type: ignore[no-untyped-call]  # fingerprint is untyped in lncrawl.core.fingerprint (cross-group)
+                    result = fingerprint(body)
                     if result is not None:
                         fingerprints[chapter.pk] = result
                 if chapter.word_count is None:
-                    word_counts[chapter.pk] = count_words(body)  # type: ignore[no-untyped-call]  # count_words is untyped in lncrawl.utils.words (cross-group)
+                    word_counts[chapter.pk] = count_words(body)
         missing = set(by_name) - seen
         if missing:
             raise ChapterReadError(

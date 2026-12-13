@@ -55,7 +55,7 @@ class EmptySourcesMixin:
         data = dict(
             cast(
                 Iterable[tuple[str, dict[str, Any]]],
-                chapter_utils.iter_source_chapters(  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
+                chapter_utils.iter_source_chapters(
                     base, wanted_names=set(names.values()), strict=True
                 ),
             )

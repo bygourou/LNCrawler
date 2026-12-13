@@ -49,7 +49,7 @@ def merge_authors(
     with transaction.atomic():
         # Lock both rows before reading links: a concurrent import must not credit
         # new sources to the source author between the read and the delete.
-        locked = lock_pks(Author, [source.pk, target.pk])  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
+        locked = lock_pks(Author, [source.pk, target.pk])
         if len(locked) != 2:
             raise MergeError(
                 "An author was merged away concurrently; reload and try again."
@@ -75,14 +75,14 @@ def merge_authors(
         )
         source.delete()
         # Open pairs that name the source point at a missing author: they are deleted.
-        Candidate.drop_open_naming(  # type: ignore[no-untyped-call]  # drop_open_naming is untyped in models (cross-group)
+        Candidate.drop_open_naming(
             [source_pk],
             kinds=[Candidate.KIND_AUTHOR_MERGE],
             exclude_pk=pair.pk if pair is not None else None,
         )
         # Same key as the target: the target already resolves that name, no alias needed.
         alias_created = False
-        if normalize_author(source_name) != target.normalized:  # type: ignore[no-untyped-call]  # normalize_author is untyped in utils.author_names (cross-group)
+        if normalize_author(source_name) != target.normalized:
             _, alias_created = AuthorAlias.objects.update_or_create(
                 name=source_name, defaults={"author": target}
             )
@@ -123,7 +123,7 @@ def undo_author_entry(entry: dict[str, Any]) -> dict[str, Any]:
         raise MergeError("The target author is blocked; unblock it first.")
 
     with transaction.atomic():
-        locked = lock_pks(Author, [target.pk])  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
+        locked = lock_pks(Author, [target.pk])
         if target.pk not in locked:
             raise MergeError("The target author was merged away; reload and try again.")
 

@@ -29,7 +29,7 @@ def _folder_is_other_work(novel_rel: str | None, title: str) -> bool:
     )
     if novel is None or novel.canonical_source is None:
         return False
-    return not same_work(  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
+    return not same_work(
         novel.canonical_source.title, _ANY_EDITION, title, _ANY_EDITION
     )
 
@@ -77,9 +77,9 @@ def choose_crawl_output_path(
             os.path.basename(default),
         )
 
-    owner = NovelFromSource._folder_owner(rel)  # type: ignore[no-untyped-call]  # _folder_owner is untyped in models (cross-group)
+    owner = NovelFromSource._folder_owner(rel)
     if owner is None or (
-        not url_known and same_work(owner.title, owner.edition, title, edition)  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
+        not url_known and same_work(owner.title, owner.edition, title, edition)
     ):
         return default
 
@@ -98,7 +98,7 @@ def choose_crawl_output_path(
     folder = lncrawler_paths.free_source_folder(
         novel_abs,
         os.path.basename(default),
-        edition or edition_label_from_title(title),  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
+        edition or edition_label_from_title(title),
         taken,
     )
     return os.path.join(novel_abs, folder)

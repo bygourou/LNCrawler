@@ -109,8 +109,8 @@ class Bodies:
         # `fingerprint` / `norm_length` are claims about the body, and catching a record
         # that lies about its bodies is the point of the body checks. A record value is
         # never substituted for the measurement.
-        self.word_counts[index] = count_words(text)  # type: ignore[no-untyped-call]  # count_words is untyped in lncrawl.utils.words (cross-group)
-        hashed = simhash(text)  # type: ignore[no-untyped-call]  # fingerprint is untyped in lncrawl.core.fingerprint (cross-group)
+        self.word_counts[index] = count_words(text)
+        hashed = simhash(text)
         if hashed is not None:
             self.fingerprints.append((index, hashed[0], hashed[1]))
         for line in text_lines(text):
@@ -145,7 +145,7 @@ def collect_offline(record: Record, source_dir: str | Path | None) -> Bodies:
     # `short_chapters` count a missing body as 0 words.
     bodies.attempted.update(index for group in indexes.values() for index in group)
     try:
-        for name, entry in chapter_utils.iter_source_chapters(  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
+        for name, entry in chapter_utils.iter_source_chapters(
             str(source_dir), wanted_names=list(indexes)
         ):
             for index in indexes.get(name) or []:
