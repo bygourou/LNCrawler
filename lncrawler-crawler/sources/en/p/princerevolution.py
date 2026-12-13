@@ -25,7 +25,7 @@ import logging
 import re
 import time
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -64,7 +64,7 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         """Every WordPress page as {id, slug, title}, cached per host."""
         cached = _PAGES_CACHE.get(self.home_url)
         if cached and time.time() - cached["ts"] < _PAGE_CACHE_TTL:
-            return cached["pages"]
+            return cast(list[dict[str, Any]], cached["pages"])
         out: list[dict[str, Any]] = []
         for page_no in range(1, 21):
             data = self._json_or_none(
@@ -85,7 +85,7 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         _PAGES_CACHE[self.home_url] = {"pages": out, "ts": time.time()}
         return out
 
-    def _json_or_none(self, url: str) -> None:
+    def _json_or_none(self, url: str) -> Any:
         """get_json, retried once; None on an HTML error page instead of raising."""
         for _ in range(2):
             try:
@@ -95,14 +95,14 @@ class PrinceRevolutionCrawler(WPCategoryTemplate):
         logger.warning("No JSON from %s", url)
         return None
 
-    def _owned_by_smaller(self, cat: dict[str, Any]) -> set[Any]:
+    def _owned_by_smaller(self, cat: dict[str, Any]) -> set[str]:
         """Links of the category's posts that also sit in a smaller novel category."""
         smaller = {
             c["id"]
             for c in self._categories("", 1)
             if c["id"] != cat["id"] and c.get("count", 0) < cat.get("count", 0)
         }
-        links = set()
+        links: set[str] = set()
         if not smaller:
             return links
         for page in range(1, 51):

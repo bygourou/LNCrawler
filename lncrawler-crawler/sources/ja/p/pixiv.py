@@ -66,7 +66,7 @@ def _body_to_html(content: str) -> str:
         text = new_text
     text = _SINGLE_RE.sub(lambda m: m.group(1), text)
 
-    paragraphs: list[Any] = []
+    paragraphs: list[str] = []
     for line in text.split("\n"):
         line = line.strip()
         if not line:
@@ -110,7 +110,7 @@ class PixivCrawler(Crawler):
 
     # -- API helpers ----------------------------------------------------- #
 
-    def _api(self, path: str, params: dict[str, Any] | None = None) -> None:
+    def _api(self, path: str, params: dict[str, Any] | None = None) -> Any:
         time.sleep(REQUEST_DELAY)
         try:
             payload = self.get_json(f"{API}/{path}", headers=HEADERS, params=params)
@@ -154,7 +154,7 @@ class PixivCrawler(Crawler):
         # search with a generic wildcard word (an empty or space-only word
         # returns no results).
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         page = 1
         while len(results) < offset + limit and page <= MAX_PAGES:
             batch = self._search_page("*", "popular_d", page)
@@ -256,7 +256,7 @@ class PixivCrawler(Crawler):
 
     def _series_episodes(self, series_id: str) -> list[tuple[int, str, str]]:
         episodes: list[tuple[int, str, str]] = []
-        seen = set()
+        seen: set[str] = set()
         last_order = 0
         for _ in range(MAX_PAGES):
             body = self._api(
