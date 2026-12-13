@@ -1,7 +1,7 @@
 """Reusable serializer fields and input-serializer bases."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
@@ -58,40 +58,6 @@ class LanguagesField(RepeatedCharField):
                 if code not in result:
                     result.append(code)
         return result
-
-
-class PaginationQuerySerializer(serializers.Serializer[Any]):
-    """Base for query-string serializers carrying ``page``/``page_size``.
-
-    Subclasses tune the bounds with class attributes: ``page_size_default``
-    and ``page_size_max`` size the ``page_size`` field, ``page_default``
-    sizes ``page`` (``None`` removes its default, for endpoints that must
-    tell an absent page from page 1) and ``include_page`` drops the
-    ``page`` field entirely (for page-size-only endpoints).
-    """
-
-    page_default: ClassVar[int | None] = 1
-    page_size_default: ClassVar[int] = 20
-    page_size_max: ClassVar[int] = 100
-    include_page: ClassVar[bool] = True
-
-    page = serializers.IntegerField(required=False, default=1, min_value=1)
-    page_size = serializers.IntegerField(
-        required=False, default=20, min_value=1, max_value=100
-    )
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        if not self.include_page:
-            self.fields.pop("page", None)
-        elif self.page_default is None:
-            self.fields["page"] = serializers.IntegerField(required=False, min_value=1)
-        self.fields["page_size"] = serializers.IntegerField(
-            required=False,
-            default=self.page_size_default,
-            min_value=1,
-            max_value=self.page_size_max,
-        )
 
 
 class AuthorResolutionSerializer(serializers.Serializer[Any]):

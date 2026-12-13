@@ -1,5 +1,5 @@
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import type { Comment } from '@models/comments_types';
@@ -78,7 +78,7 @@ const CommentThreads = ({
   ref,
 }: CommentThreadsProps) => {
   const { t } = useTranslation();
-  const { roots, loading, error, retry, update } = comments;
+  const { roots, loading, error, retry, hasMore, loadingMore, loadMore, update } = comments;
   // Comments collapsed to a row, and comments with all their replies shown
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -169,9 +169,22 @@ const CommentThreads = ({
         {roots.map((root) => (
           <ThreadComment key={root.id} comment={root} depth={0} {...sharedThreadProps} />
         ))}
-        <CenteredNote>
-          {target.kind === 'chapter' ? t('readerComments.end') : t('comments.end')}
-        </CenteredNote>
+        {hasMore ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
+            <Button
+              size="small"
+              onClick={() => loadMore()}
+              disabled={loadingMore}
+              sx={{ minHeight: TOUCH_MIN_HEIGHT }}
+            >
+              {loadingMore ? <CircularProgress size={20} /> : t('comments.loadMore')}
+            </Button>
+          </Box>
+        ) : (
+          <CenteredNote>
+            {target.kind === 'chapter' ? t('readerComments.end') : t('comments.end')}
+          </CenteredNote>
+        )}
       </>
     );
   }

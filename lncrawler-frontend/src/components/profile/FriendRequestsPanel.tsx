@@ -18,25 +18,36 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { friendService } from '@services/friend.service';
 import type { FriendRequest } from '@models/user_types';
+import type { Paginated } from '@models/pagination';
 import { useAsync } from '@utils/useAsync';
+import PageNav from '@components/common/PageNav';
 import UserLink from './UserLink';
 
 const FriendRequestsPanel: React.FC = () => {
     const { t } = useTranslation();
     const [direction, setDirection] = useState<'incoming' | 'outgoing'>('incoming');
-    const { data, loading, reload } = useAsync<FriendRequest[]>(
-        () => friendService.listRequests(direction),
-        [direction],
+    const [page, setPage] = useState(1);
+    const { data, loading, reload } = useAsync<Paginated<FriendRequest>>(
+        () => friendService.listRequests(direction, page),
+        [direction, page],
     );
-    const requests = data ?? [];
+    const requests = data?.results ?? [];
 
     const handleRespond = async (id: string, action: 'accept' | 'decline') => {
         try {
             await friendService.respond(id, action);
-            reload();
+            // Refilling from the previous page when this one emptied avoids
+            // landing past the last page (a 404 now).
+            if (requests.length === 1 && page > 1) setPage(page - 1);
+            else reload();
         } catch (error) {
             console.error('Error responding to friend request:', error);
         }
+    };
+
+    const handleDirection = (value: 'incoming' | 'outgoing') => {
+        setDirection(value);
+        setPage(1);
     };
 
     return (
@@ -44,7 +55,7 @@ const FriendRequestsPanel: React.FC = () => {
             <Typography variant="h6" gutterBottom>
                 {t('friends.requests')}
             </Typography>
-            <Tabs value={direction} onChange={(_, value) => setDirection(value)} sx={{ mb: 2 }}>
+            <Tabs value={direction} onChange={(_, value) => handleDirection(value)} sx={{ mb: 2 }}>
                 <Tab value="incoming" label={t('friends.incoming')} />
                 <Tab value="outgoing" label={t('friends.outgoing')} />
             </Tabs>
@@ -55,6 +66,7 @@ const FriendRequestsPanel: React.FC = () => {
             ) : requests.length === 0 ? (
                 <Typography color="text.secondary">{t('friends.noRequests')}</Typography>
             ) : (
+                <>
                 <List>
                     {requests.map((request) => {
                         const other = direction === 'incoming' ? request.requester : request.addressee;
@@ -89,6 +101,8 @@ const FriendRequestsPanel: React.FC = () => {
                         );
                     })}
                 </List>
+                <PageNav page={page} totalPages={data?.total_pages ?? 1} onChange={setPage} sx={{ mt: 2 }} />
+                </>
             )}
         </Box>
     );

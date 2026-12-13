@@ -37,7 +37,7 @@ from lncrawler_api.models.users_models import (
     ReadingHistory,
 )
 from lncrawler_api.privacy import are_friends, can_view
-from lncrawler_api.serializers.fields import LanguagesField, PaginationQuerySerializer
+from lncrawler_api.serializers.fields import LanguagesField
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.utils.media_utils import absolute_media_url
@@ -77,6 +77,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
     chapters_not_read_yet_count = serializers.SerializerMethodField()
     pinned_novels = serializers.SerializerMethodField()
     friendship_status = serializers.SerializerMethodField()
+    friendship_id = serializers.SerializerMethodField()
     friend_count = serializers.SerializerMethodField()
     visibility = serializers.SerializerMethodField()
     stats = serializers.SerializerMethodField()
@@ -116,6 +117,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             "date_joined",
             "social_links",
             "friendship_status",
+            "friendship_id",
             "friend_count",
             "visibility",
             "pinned_novels",
@@ -270,6 +272,21 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             return "request_received"
         return "none"
 
+    def get_friendship_id(self, obj: CustomUser) -> str | None:
+        """The pending incoming friendship's id, so the addressee can accept
+        or decline it directly without hunting through the requests list."""
+        viewer = self._viewer()
+        if (
+            viewer is None
+            or not getattr(viewer, "is_authenticated", False)
+            or viewer.id == obj.id
+        ):
+            return None
+        friendship = Friendship.objects.filter(
+            requester=obj, addressee=viewer, status=Friendship.PENDING
+        ).first()
+        return str(friendship.pk) if friendship is not None else None
+
     def get_friend_count(self, obj: CustomUser) -> int | None:
         if not can_view(self._viewer(), obj, "friends"):
             return None
@@ -420,34 +437,15 @@ class LibraryFolderSerializer(serializers.ModelSerializer[LibraryFolder]):
         return int(getattr(obj, "count", 0) or 0)
 
 
-class LibraryListSerializer(serializers.Serializer[Any]):
-    """The library payload envelope: one page of novel cards plus the folders,
-    the effective sort, and (only on the owner's own list) recommendations.
-    ``results``/``folders``/``recommendations`` carry data already serialized
-    by their own serializers in the view."""
+class LibraryExtrasSerializer(serializers.Serializer[Any]):
+    """The library payload's extra keys, next to the paginated ``results``:
+    the folders, the effective sort, and (only on the owner's own list)
+    recommendations. The view passes the folders queryset and the
+    recommendation novels themselves; they serialize here."""
 
-    count = serializers.IntegerField(read_only=True)
-    total_pages = serializers.IntegerField(read_only=True)
-    current_page = serializers.IntegerField(read_only=True)
-    results = serializers.SerializerMethodField()
-    folders = serializers.SerializerMethodField()
+    folders = LibraryFolderSerializer(many=True, read_only=True)
     sort = serializers.CharField(read_only=True)
-    recommendations = serializers.SerializerMethodField()
-
-    def get_results(self, obj: dict[str, Any]) -> Any:
-        return obj["results"]
-
-    def get_folders(self, obj: dict[str, Any]) -> Any:
-        return obj["folders"]
-
-    def get_recommendations(self, obj: dict[str, Any]) -> Any:
-        return obj.get("recommendations")
-
-    def to_representation(self, instance: dict[str, Any]) -> dict[str, Any]:
-        data = super().to_representation(instance)
-        if "recommendations" not in instance:
-            data.pop("recommendations", None)
-        return data
+    recommendations = NovelSerializer(many=True, required=False, read_only=True)
 
 
 class ReadingHistoryListItemSerializer(serializers.Serializer[Any]):
@@ -528,12 +526,10 @@ class ReaderSettingsWriteSerializer(serializers.Serializer[Any]):
 LIBRARY_SORTS: list[str] = ["custom", "title", "date_added", "rating"]
 
 
-class LibraryQuerySerializer(PaginationQuerySerializer):
-    """Query string of the library lists (own and public mirror). ``folder`` is
-    ``all``, ``unfiled`` or a folder id; it validates to ``str | UUID``."""
-
-    page_size_default = 24
-    page_size_max = 100
+class LibraryQuerySerializer(serializers.Serializer[Any]):
+    """Query string of the library lists (own and public mirror), ``page`` and
+    ``page_size`` aside (the paginator validates them). ``folder`` is ``all``,
+    ``unfiled`` or a folder id; it validates to ``str | UUID``."""
 
     search = serializers.CharField(required=False, default="", allow_blank=True)
     folder = serializers.CharField(required=False, default="all")
@@ -646,22 +642,7 @@ class SearchUsersQuerySerializer(serializers.Serializer[Any]):
         return value
 
 
-class ListReadingHistoryQuerySerializer(PaginationQuerySerializer):
-    """Pagination query string of the reading-history list."""
-
-    page_size_default = 20
-    page_size_max = 50
-
-
 # --- Friends input serializers ---
-
-
-class ListFriendsQuerySerializer(PaginationQuerySerializer):
-    """Pagination query string of the accepted-friends list."""
-
-    include_page = False
-    page_size_default = 50
-    page_size_max = 50
 
 
 class ListFriendRequestsQuerySerializer(serializers.Serializer[Any]):

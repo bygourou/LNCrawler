@@ -12,10 +12,12 @@ import type { FriendshipStatus } from '@models/user_types';
 interface FriendButtonProps {
     username: string;
     initialStatus: FriendshipStatus;
+    // The pending incoming friendship's id, as the public profile gives it
+    friendshipId?: string | null;
     onStatusChange?: (status: FriendshipStatus) => void;
 }
 
-const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, onStatusChange }) => {
+const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, friendshipId, onStatusChange }) => {
     const { t } = useTranslation();
     const { isAuthenticated } = useAuth();
     const [status, setStatus] = useState<FriendshipStatus>(initialStatus);
@@ -36,11 +38,12 @@ const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, on
                 await friendService.removeFriend(username);
                 update('none');
             } else if (status === 'request_received') {
-                // Accepting requires the request id; fetch the pending request.
-                const requests = await friendService.listRequests('incoming');
-                const request = requests.find((r) => r.requester.username === username);
-                if (request) {
-                    await friendService.respond(request.id, 'accept');
+                // Accepting requires the friendship id, which the public
+                // profile carries directly; fetch the profile only when the
+                // caller did not hand it over.
+                const id = friendshipId ?? (await profileService.getPublicProfile(username)).friendship_id;
+                if (id) {
+                    await friendService.respond(id, 'accept');
                     update('friends');
                 }
             }

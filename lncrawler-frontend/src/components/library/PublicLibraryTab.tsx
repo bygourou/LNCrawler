@@ -53,7 +53,7 @@ const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes
         setItems(data.results);
         setFolders(data.folders || []);
         setTotalPages(data.total_pages);
-        setPage(data.current_page);
+        setPage(pageNum);
         if (folder === 'all' && !debouncedSearch) {
           setAllCount(data.count);
         }

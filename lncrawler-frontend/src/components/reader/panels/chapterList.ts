@@ -3,7 +3,7 @@ import { novelService } from '@services/novel.service';
 import { createChapterListCache } from './chapterListCache';
 
 // Every request uses this size: a row's index gives its page and its place in it.
-// The backend caps page_size at 500 (parse_page_size(request, 100, 500) in sources_views.py).
+// The backend caps page_size at 500 for the chapters endpoint.
 export const CHAPTER_PAGE_SIZE = 100;
 
 // Shared by every reader visit: a chapter list reopened within its TTL makes no request
@@ -13,8 +13,8 @@ export const chapterListCache = createChapterListCache((request) =>
 
 // Index of a chapter in the unfiltered list, from the page that holds it; null when it is not in that page
 export function chapterIndex(page: NovelChaptersResponse, chapterId: number): number | null {
-  const offset = page.chapters.findIndex((chapter) => chapter.chapter_id === chapterId);
-  return offset === -1 ? null : (page.current_page - 1) * CHAPTER_PAGE_SIZE + offset;
+  const offset = page.results.findIndex((chapter) => chapter.chapter_id === chapterId);
+  return offset === -1 ? null : (page.page - 1) * CHAPTER_PAGE_SIZE + offset;
 }
 
 // The pages (1-based, inclusive) covering rows [start, end) clamped to [0, count); [1, 0] when there is nothing to load

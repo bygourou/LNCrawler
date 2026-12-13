@@ -1,4 +1,5 @@
 import { Novel } from './novels_types';
+import type { Paginated } from './pagination';
 import { User } from './user_types';
 
 export interface ReadingListItem {
@@ -35,9 +36,4 @@ export interface ReadingList {
   items_ids?: string[];
 }
 
-export interface ReadingListResponse {
-  count: number;
-  total_pages: number;
-  current_page: number;
-  results: ReadingList[];
-}
+export type ReadingListResponse = Paginated<ReadingList>;

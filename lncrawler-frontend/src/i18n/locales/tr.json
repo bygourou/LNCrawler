@@ -571,6 +571,7 @@
     "cancelReply": "Yanıtı İptal Et",
     "reply": "Yanıtla",
     "loadFailed": "Yorumlar yüklenemedi. Lütfen sayfayı yenilemeyi deneyin.",
+    "loadMore": "Daha fazla yorum yükle",
     "noComments": "Henüz yorum yok. İlk yorum yapan siz olun!",
     "end": "Bu romandaki tüm yorumlar bunlar."
   },

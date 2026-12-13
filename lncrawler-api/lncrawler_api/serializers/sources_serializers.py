@@ -7,7 +7,7 @@ from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
 from lncrawler_api.serializers.downloader_serializers import JobSerializer
-from lncrawler_api.serializers.fields import LanguagesField, PaginationQuerySerializer
+from lncrawler_api.serializers.fields import LanguagesField
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
@@ -358,20 +358,11 @@ class VoteOnSourceInputSerializer(serializers.Serializer[Any]):
     vote_type = serializers.ChoiceField(choices=["up", "down"])
 
 
-class NovelChaptersBySourceQuerySerializer(PaginationQuerySerializer):
-    # No page default: an absent page must stay distinguishable from page 1,
-    # because ``around`` only applies when no page was asked for.
-    page_default = None
-    page_size_default = 100
-    page_size_max = 500
-
+class NovelChaptersBySourceQuerySerializer(serializers.Serializer[Any]):
+    # No ``page`` field: whether the client sent one decides if ``around``
+    # applies, and the paginator validates ``page``/``page_size`` itself.
     search = serializers.CharField(required=False, default="", allow_blank=True)
     around = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
-
-
-class SourceImageGalleryQuerySerializer(PaginationQuerySerializer):
-    page_size_default = 20
-    page_size_max = 100
 
 
 class SourceEpubQuerySerializer(serializers.Serializer[Any]):
@@ -404,9 +395,14 @@ class VoteSummarySerializer(serializers.Serializer[Any]):
     user_vote = serializers.CharField(read_only=True, required=False)
 
 
-class SourceChaptersSerializer(serializers.Serializer[Any]):
-    """One page of a source's chapter list, with the source it belongs to."""
+class SourceChaptersExtrasSerializer(serializers.Serializer[Any]):
+    """The source a chapter page belongs to, next to the paginated chapters.
 
+    ``page`` is the page this response serves (the ``around`` page when the
+    client sent none), so clients never parse next/previous links for it.
+    """
+
+    page = serializers.IntegerField()
     novel_id = serializers.CharField()
     novel_title = serializers.CharField()
     novel_slug = serializers.CharField()
@@ -414,16 +410,12 @@ class SourceChaptersSerializer(serializers.Serializer[Any]):
     source_name = serializers.CharField()
     source_slug = serializers.CharField()
     is_dmca = serializers.BooleanField()
-    count = serializers.IntegerField()
-    total_pages = serializers.IntegerField()
-    current_page = serializers.IntegerField()
     has_volumes = serializers.BooleanField()
-    chapters = ChapterSerializer(many=True)
     source_overview_image_url = serializers.CharField(allow_null=True)
 
 
-class SourceGallerySerializer(serializers.Serializer[Any]):
-    """One page of a source's image gallery, with the source it belongs to."""
+class SourceGalleryExtrasSerializer(serializers.Serializer[Any]):
+    """The source a gallery page belongs to, next to the paginated images."""
 
     novel_id = serializers.CharField()
     novel_title = serializers.CharField()
@@ -431,10 +423,6 @@ class SourceGallerySerializer(serializers.Serializer[Any]):
     source_id = serializers.CharField()
     source_name = serializers.CharField()
     source_slug = serializers.CharField()
-    count = serializers.IntegerField()
-    total_pages = serializers.IntegerField()
-    current_page = serializers.IntegerField()
-    images = GalleryImageSerializer(many=True)
 
 
 class EpubPrepareSerializer(serializers.Serializer[Any]):

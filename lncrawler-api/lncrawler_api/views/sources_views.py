@@ -1,7 +1,7 @@
 import os
-from typing import Any, cast
+from collections.abc import Callable, Sequence
+from typing import Any, cast, overload
 
-from django.core.paginator import Paginator
 from django.db.models import Count, Func, IntegerField, Max, Min, Q, Sum
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -15,16 +15,17 @@ from auth_app.models import CustomUser
 from lncrawler_api.errors import NotFoundError, UnavailableForLegalReasons
 from lncrawler_api.models import Novel, NovelFromSource, SourceVote, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
+from lncrawler_api.pagination import page_of, page_size_of, paginate
 from lncrawler_api.serializers import ChapterSerializer
 from lncrawler_api.serializers.sources_serializers import (
     EpubPrepareSerializer,
+    GalleryImageSerializer,
     NovelChaptersBySourceQuerySerializer,
-    SourceChaptersSerializer,
+    SourceChaptersExtrasSerializer,
     SourceDetailQuerySerializer,
     SourceDetailSerializer,
     SourceEpubQuerySerializer,
-    SourceGallerySerializer,
-    SourceImageGalleryQuerySerializer,
+    SourceGalleryExtrasSerializer,
     VoteOnSourceInputSerializer,
     VoteSummarySerializer,
 )
@@ -53,6 +54,49 @@ class ChapterUnavailable(NotFoundError):
     """A chapter exists but has no content; context is the unavailable-chapter payload."""
 
     code = "chapter_unavailable"
+
+
+class _VirtualList(Sequence[dict[str, Any]]):
+    """A flattened list generated slice by slice, for the gallery.
+
+    ``produce(start, stop)`` builds the items of one slice (scanning only as
+    far as ``stop``), so a page never materializes the whole list. The
+    paginator only ever slices; single-index access is provided for the
+    ``Sequence`` contract.
+    """
+
+    def __init__(
+        self, total: int, produce: Callable[[int, int], list[dict[str, Any]]]
+    ) -> None:
+        self._total = total
+        self._produce = produce
+
+    def __len__(self) -> int:
+        return self._total
+
+    @overload
+    def __getitem__(self, index: int) -> dict[str, Any]: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> list[dict[str, Any]]: ...
+
+    def __getitem__(self, index: int | slice) -> dict[str, Any] | list[dict[str, Any]]:
+        if isinstance(index, slice):
+            start, stop, step = index.indices(self._total)
+            if step == 1:
+                return self._produce(start, stop)
+            items: list[dict[str, Any]] = []
+            for position in range(start, stop, step):
+                items.extend(self._produce(position, position + 1))
+            return items
+        if index < 0:
+            index += self._total
+        if not 0 <= index < self._total:
+            raise IndexError(index)
+        produced = self._produce(index, index + 1)
+        if not produced:
+            raise IndexError(index)
+        return produced[0]
 
 
 def _has_volumes(source: NovelFromSource) -> bool:
@@ -157,8 +201,6 @@ def novel_chapters_by_source(
     query_serializer.is_valid(raise_exception=True)
     validated = query_serializer.validated_data
     search = validated["search"]
-    page_size = validated["page_size"]
-    page_number = validated.get("page")
     around = validated.get("around")
 
     chapters = source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
@@ -167,21 +209,33 @@ def novel_chapters_by_source(
             Q(title__icontains=search) | Q(chapter_id__icontains=search)
         )
 
-    paginator = Paginator(chapters, page_size)
-    if not search:
-        # The stored count of all the source's chapters (services/chapter_stats), not a COUNT over the list.
-        paginator.count = source.chapters_count
-    if page_number is None and around is not None and not search:
-        # One indexed count of the chapters up to `around`; the page is the one holding the last of them.
+    # The stored count of all the source's chapters (services/chapter_stats),
+    # not a COUNT over the list; a search counts its filtered queryset instead.
+    total_count = None if search else source.chapters_count
+    requested_page = page_of(request)
+    page_number = None
+    if requested_page is None and around is not None and not search:
+        # One indexed count of the chapters up to `around`; the page is the one
+        # holding the last of them. `page_size_of` validates `page_size`
+        # like the paginator (400 on an unparsable or out-of-range value).
+        page_size = page_size_of(request, 100, 500)
         upto = source.chapters.filter(chapter_id__lte=around).count()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         page_number = max(1, -(-upto // page_size))
-    page_obj = paginator.get_page(page_number if page_number is not None else 1)
+    served_page = page_number if page_number is not None else (requested_page or 1)
 
     overview_rel = source.overview_picture_path
 
-    return Response(
-        SourceChaptersSerializer(
+    return paginate(
+        request,
+        chapters,
+        ChapterSerializer,
+        page_size=100,
+        max_page_size=500,
+        count=total_count,
+        page=page_number,
+        extra=SourceChaptersExtrasSerializer(
             {
+                "page": served_page,
                 "novel_id": str(novel.id),
                 "novel_title": source.title,
                 "novel_slug": novel.slug,
@@ -189,11 +243,7 @@ def novel_chapters_by_source(
                 "source_name": source.external_source.source_name,
                 "source_slug": source.source_slug,
                 "is_dmca": novel.is_dmca,
-                "count": paginator.count,
-                "total_pages": paginator.num_pages,
-                "current_page": page_obj.number,
                 "has_volumes": _has_volumes(source),
-                "chapters": page_obj,
                 "source_overview_image_url": (
                     build_media_url(overview_rel)
                     if overview_rel is not None
@@ -201,7 +251,7 @@ def novel_chapters_by_source(
                     else None
                 ),
             }
-        ).data
+        ),
     )
 
 
@@ -270,72 +320,73 @@ def source_image_gallery(
     if total_images == 0:
         raise NotFound("No images found for this source")
 
-    query_serializer = SourceImageGalleryQuerySerializer(data=request.query_params)
-    query_serializer.is_valid(raise_exception=True)
-    page_size = query_serializer.validated_data["page_size"]
-
-    # Paginate over the image count only; rows are streamed below, so a source
-    # with tens of thousands of images never lands in memory all at once.
-    paginator = Paginator(range(total_images), page_size)
-    page_obj = paginator.get_page(query_serializer.validated_data["page"])
-    start = (page_obj.number - 1) * page_size
-    end = start + page_size
-
-    # Prepare image data for the requested page
-    image_data: list[dict[str, Any]] = []
-    index = 0
-
-    # Add the overview image if it exists
-    if has_overview:
-        if start <= index < end:
-            image_data.append(
-                {
-                    "chapter_id": 0,  # Special ID for overview
-                    "chapter_display_title": "Novel Overview",
-                    "image_url": build_media_url(source.overview_picture_path),
-                    "image_name": "overview.png",
-                }
-            )
-        index += 1
-
-    # Add chapter images, expanding only the slice for this page.
-    # A source without a source_path has no folder on disk, so none of its images can be shown.
+    # The flattened list (overview pseudo-item, then chapter images) is
+    # generated per slice: rows are streamed, so a source with tens of
+    # thousands of images never lands in memory all at once.
+    # A source without a source_path has no folder on disk, so none of its
+    # images can be shown.
     image_dir = (
         resolve_output_path(source.source_path, "images")
         if source.source_path
         else None
     )
     labeler = get_labeler(source.language)
-    for chapter in chapters_with_images.iterator(chunk_size=500):
-        for image_name in chapter.images:
-            if index >= end:
-                break
-            # Skip files removed from disk so the gallery never links to a 404.
-            # ponytail: total_images stays DB-derived, so a page can show gaps;
-            # scan the directory if an exact count ever matters.
-            if (
-                index >= start
-                and image_dir
-                and os.path.exists(os.path.join(image_dir, image_name))
-            ):
+
+    def produce(start: int, end: int) -> list[dict[str, Any]]:
+        image_data: list[dict[str, Any]] = []
+        index = 0
+
+        # Add the overview image if it exists
+        if has_overview:
+            if start <= index < end:
                 image_data.append(
                     {
-                        "chapter_id": chapter.chapter_id,
-                        "chapter_display_title": labeler.label(
-                            chapter.title, display_number(chapter)
-                        ),
-                        "image_url": build_media_url(
-                            f"{source.source_path}/images/{image_name}"
-                        ),
-                        "image_name": image_name,
+                        "chapter_id": 0,  # Special ID for overview
+                        "chapter_display_title": "Novel Overview",
+                        "image_url": build_media_url(source.overview_picture_path),
+                        "image_name": "overview.png",
                     }
                 )
             index += 1
-        if index >= end:
-            break
 
-    return Response(
-        SourceGallerySerializer(
+        # Add chapter images, expanding only the slice for this page.
+        for chapter in chapters_with_images.iterator(chunk_size=500):
+            for image_name in chapter.images:
+                if index >= end:
+                    break
+                # Skip files removed from disk so the gallery never links to a 404.
+                # ponytail: total_images stays DB-derived, so a page can show gaps;
+                # scan the directory if an exact count ever matters.
+                if (
+                    index >= start
+                    and image_dir
+                    and os.path.exists(os.path.join(image_dir, image_name))
+                ):
+                    image_data.append(
+                        {
+                            "chapter_id": chapter.chapter_id,
+                            "chapter_display_title": labeler.label(
+                                chapter.title, display_number(chapter)
+                            ),
+                            "image_url": build_media_url(
+                                f"{source.source_path}/images/{image_name}"
+                            ),
+                            "image_name": image_name,
+                        }
+                    )
+                index += 1
+            if index >= end:
+                break
+        return image_data
+
+    return paginate(
+        request,
+        _VirtualList(total_images, produce),
+        GalleryImageSerializer,
+        page_size=20,
+        max_page_size=100,
+        count=total_images,
+        extra=SourceGalleryExtrasSerializer(
             {
                 "novel_id": str(novel.id),
                 "novel_title": source.title,
@@ -343,12 +394,8 @@ def source_image_gallery(
                 "source_id": str(source.id),
                 "source_name": source.external_source.source_name,
                 "source_slug": source.source_slug,
-                "count": paginator.count,
-                "total_pages": paginator.num_pages,
-                "current_page": page_obj.number,
-                "images": image_data,
             }
-        ).data
+        ),
     )
 
 

@@ -10,7 +10,8 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { userService } from '@services/user.service';
-import { Novel } from '@models/novels_types';
+import { ReadingHistoryEntry } from '@models/novels_types';
+import type { Paginated } from '@models/pagination';
 import { useAuth } from '@context/AuthContext';
 import BreadcrumbNav from '../common/BreadcrumbNav';
 import PageNav from '@components/common/PageNav';
@@ -20,28 +21,17 @@ import LoginRequiredPanel from '@components/common/LoginRequiredPanel';
 import ConfirmDialog from '@components/common/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
 
-// A read entry is a novel card with the kind and the time of the last read.
-interface ReadHistoryEntry extends Novel {
-  kind: 'read';
-  at: string;
-}
-
-interface ReadingHistoryResponse {
-  count: number;
-  total_pages: number;
-  current_page: number;
-  results: ReadHistoryEntry[];
-}
+type ReadingHistoryResponse = Paginated<ReadingHistoryEntry>;
 
 const ReadingHistoryPage: React.FC = () => {
   const { t } = useTranslation();
-  const [historyItems, setHistoryItems] = useState<ReadHistoryEntry[]>([]);
+  const [historyItems, setHistoryItems] = useState<ReadingHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [itemToDelete, setItemToDelete] = useState<ReadHistoryEntry | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<ReadingHistoryEntry | null>(null);
   const theme = useTheme();
   const { isAuthenticated } = useAuth();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -53,7 +43,7 @@ const ReadingHistoryPage: React.FC = () => {
       const response: ReadingHistoryResponse = await userService.listReadingHistory(pageNum, 24);
       setHistoryItems(response.results);
       setTotalPages(response.total_pages);
-      setPage(response.current_page);
+      setPage(pageNum);
     } catch (err) {
       console.error('Error fetching reading history:', err);
       setError(t('history.loadFailed'));
@@ -74,7 +64,7 @@ const ReadingHistoryPage: React.FC = () => {
     window.scrollTo(0, 0);
   };
 
-  const openDeleteDialog = (item: ReadHistoryEntry) => {
+  const openDeleteDialog = (item: ReadingHistoryEntry) => {
     setItemToDelete(item);
     setDeleteDialogOpen(true);
   };

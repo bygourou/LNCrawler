@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Comment } from '@models/comments_types';
+import type { Paginated } from '@models/pagination';
 import { createCommentsCache, type CommentTarget } from './commentsCache';
 
 const comment = (id: string, extra: Partial<Comment> = {}): Comment => ({
@@ -22,8 +23,18 @@ const comments = (): Comment[] => [comment('a'), comment('b')];
 const chapter = (sourceSlug = 'site'): CommentTarget => ({ kind: 'chapter', novelSlug: 'rising', sourceSlug, chapterNumber: 12 });
 const novel = (): CommentTarget => ({ kind: 'novel', novelSlug: 'rising' });
 
+const page = (results: Comment[], next: string | null = null): Paginated<Comment> => ({
+  count: results.length,
+  next,
+  previous: null,
+  total_pages: 1,
+  results,
+});
+
 const setup = () => {
-  const fetchComments = vi.fn<(target: CommentTarget) => Promise<Comment[]>>(() => Promise.resolve(comments()));
+  const fetchComments = vi.fn<(target: CommentTarget, page: number) => Promise<Paginated<Comment>>>(
+    () => Promise.resolve(page(comments())),
+  );
   return { cache: createCommentsCache(fetchComments), fetchComments };
 };
 
@@ -39,6 +50,25 @@ describe('commentsCache', () => {
     expect(a).toBe(b);
     expect(fetchComments).toHaveBeenCalledTimes(1);
     expect(ids(a.roots)).toEqual(['a', 'b']);
+  });
+
+  it('loadMore appends the next page and stops when there is none', async () => {
+    const fetchComments = vi.fn<(target: CommentTarget, page: number) => Promise<Paginated<Comment>>>()
+      .mockResolvedValueOnce(page([comment('a')], 'http://x/?page=2'))
+      .mockResolvedValueOnce(page([comment('a'), comment('b')]));
+    const cache = createCommentsCache(fetchComments);
+    const first = await cache.load(chapter());
+    expect(first.hasMore).toBe(true);
+    expect(fetchComments.mock.calls[0][1]).toBe(1);
+
+    const second = await cache.loadMore(chapter());
+    expect(fetchComments.mock.calls[1][1]).toBe(2);
+    // The 'a' root shifted onto page 2 after a new post: shown once.
+    expect(ids(second?.roots ?? [])).toEqual(['a', 'b']);
+    expect(second?.hasMore).toBe(false);
+
+    await cache.loadMore(chapter());
+    expect(fetchComments).toHaveBeenCalledTimes(2);
   });
 
   it('answers a loaded chapter without a request', async () => {

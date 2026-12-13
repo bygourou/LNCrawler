@@ -1,5 +1,6 @@
 import { ReadingList } from './readinglist_types';
 import type { CommentPreview } from './comments_types';
+import type { Paginated } from './pagination';
 
 export interface Novel {
   id: string;
@@ -27,16 +28,6 @@ export interface LibraryFolder {
   count: number;
 }
 
-export interface NovelListResponse {
-  count: number;
-  total_pages: number;
-  current_page: number;
-  results: Novel[];
-  recommendations?: Novel[];
-  folders?: LibraryFolder[];
-  sort?: string;
-}
-
 // The library payload (the API's 'library' profiles): only what a library card reads.
 // Novel is assignable to these types, so the card helpers accept both.
 export type LibrarySource = Pick<
@@ -61,8 +52,16 @@ export type LibraryNovel = Pick<Novel, 'id' | 'slug' | 'is_adult' | 'is_dmca' | 
   user_rating?: number | null;
 };
 
-export interface LibraryListResponse extends Omit<NovelListResponse, 'results'> {
-  results: LibraryNovel[];
+// One reading-history list entry: a novel card with the kind and the time of the last read.
+export interface ReadingHistoryEntry extends Novel {
+  kind: 'read';
+  at: string;
+}
+
+export interface LibraryListResponse extends Paginated<LibraryNovel> {
+  recommendations?: Novel[];
+  folders?: LibraryFolder[];
+  sort?: string;
 }
 
 // What the source page can render: the full source, or the library card's preview of it (see isFullSource).
@@ -212,12 +211,10 @@ export interface Chapter {
   has_content: boolean;
 }
 
-// One page of a source's chapter list, as the chapters endpoint returns it
-export interface NovelChaptersResponse {
-  chapters: Chapter[];
-  count: number;
-  total_pages: number;
-  current_page: number;
+// One page of a source's chapter list, as the chapters endpoint returns it.
+// `page` is the page served (the `around` page when none was asked for).
+export interface NovelChaptersResponse extends Paginated<Chapter> {
+  page: number;
   novel_title: string;
   source_name: string;
   is_dmca: boolean;
@@ -225,6 +222,12 @@ export interface NovelChaptersResponse {
   // Whether the source has several volumes or titled ones: the list shows volume headings
   has_volumes: boolean;
 }
+
+// One page of novel search results, with the adult matches the hide filter dropped
+export type NovelSearchResponse = Paginated<Novel> & {
+  hidden_adult: number;
+  filters: { statuses: string[] };
+};
 
 // Where the reader resumes: the chapter, and how far through it (0..1)
 export interface ReadingResume {

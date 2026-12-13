@@ -18,6 +18,7 @@ import { getApiErrorMessage } from '@utils/apiError';
 import { Job } from '@models/downloader_types';
 import { formatDateTime } from '@utils/Misc';
 import { formatProgress } from '@utils/progressUnit';
+import PageNav from '@components/common/PageNav';
 
 const POLLING_INTERVAL = 3000; // 3 seconds
 
@@ -26,11 +27,14 @@ const RunningJobsPage = () => {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const fetchJobs = useCallback(async () => {
     try {
-      const jobs = await jobService.listJobs(true, 'download');
-      setJobs(jobs);
+      const result = await jobService.listJobs(true, 'download', page);
+      setJobs(result.results);
+      setTotalPages(result.total_pages);
       setError(null);
     } catch (err) {
       console.error('Error fetching running jobs:', err);
@@ -38,7 +42,7 @@ const RunningJobsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, page]);
 
   useEffect(() => {
     void fetchJobs();
@@ -90,6 +94,7 @@ const RunningJobsPage = () => {
           </Button>
         </Paper>
       ) : (
+        <>
         <Stack spacing={2}>
           {jobs.map((job) => (
             <Paper key={job.id} sx={{ p: 2 }}>
@@ -142,6 +147,8 @@ const RunningJobsPage = () => {
             </Paper>
           ))}
         </Stack>
+        <PageNav page={page} totalPages={totalPages} onChange={setPage} sx={{ mt: 3 }} />
+        </>
       )}
     </Container>
   );

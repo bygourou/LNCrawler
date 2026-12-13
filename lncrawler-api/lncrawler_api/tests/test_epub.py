@@ -117,7 +117,7 @@ class EpubJobTests(MergeTestCase):
     def test_epub_jobs_hidden_from_job_list(self) -> None:
         enqueue_epub_job(self.source)
         response = self.client.get(reverse("list_jobs"))
-        self.assertEqual(response.json(), [])
+        self.assertEqual(response.json()["results"], [])
 
     def test_epub_includes_cover_and_chapter_images(self) -> None:
         import json

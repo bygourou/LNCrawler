@@ -1,5 +1,6 @@
 import api from './api';
 import type { Comment, CommentFormData } from '@models/comments_types';
+import type { Paginated } from '@models/pagination';
 
 export interface CommentVoteSummary {
   id: string;
@@ -22,9 +23,9 @@ export const commentService = {
     return response.data;
   },
 
-  // Get every root comment of a novel, with their replies, highest score first
-  getNovelComments: async (novelSlug: string): Promise<Comment[]> => {
-    const response = await api.get(`/novels/${novelSlug}/comments/`);
+  // Get one page of root comments of a novel, with their replies, highest score first
+  getNovelComments: async (novelSlug: string, page = 1, pageSize = 20): Promise<Paginated<Comment>> => {
+    const response = await api.get(`/novels/${novelSlug}/comments/`, { params: { page, page_size: pageSize } });
     return response.data;
   },
 
@@ -34,13 +35,15 @@ export const commentService = {
     return response.data;
   },
 
-  // Get every root comment of a chapter, highest score first, shared by every source with this chapter number
+  // Get one page of root comments of a chapter, highest score first, shared by every source with this chapter number
   getChapterComments: async (
     novelSlug: string,
     sourceSlug: string,
     chapterNumber: number,
-  ): Promise<Comment[]> => {
-    const response = await api.get(`/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}/comments/`);
+    page = 1,
+    pageSize = 20,
+  ): Promise<Paginated<Comment>> => {
+    const response = await api.get(`/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}/comments/`, { params: { page, page_size: pageSize } });
     return response.data;
   },
 

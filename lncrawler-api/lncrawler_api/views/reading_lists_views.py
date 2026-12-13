@@ -21,6 +21,7 @@ from lncrawler_api.models.users_models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers import (
     ReadingListCollaboratorSerializer,
     ReadingListItemSerializer,
@@ -30,13 +31,11 @@ from lncrawler_api.serializers import (
 from lncrawler_api.serializers.reading_lists_serializers import (
     AddCollaboratorInputSerializer,
     AddNovelToListInputSerializer,
-    GetUserReadingListsQuerySerializer,
     ListAllReadingListsQuerySerializer,
     ReorderListItemsInputSerializer,
     UpdateCollaboratorInputSerializer,
     UpdateListItemInputSerializer,
 )
-from lncrawler_api.utils.pagination import paginated_response as _paginated_response
 from lncrawler_api.utils.query_helpers import novel_queryset, reading_lists_queryset
 from lncrawler_api.utils.responses import forbidden as _forbidden
 
@@ -78,7 +77,9 @@ def list_all_reading_lists(request: Request) -> Response:
         )
 
     query_set = query_set.order_by("-updated_at")
-    return _paginated_response(request, query_set, ReadingListSerializer)
+    return paginate(
+        request, query_set, ReadingListSerializer, page_size=20, max_page_size=100
+    )
 
 
 @api_view(["GET"])
@@ -88,8 +89,6 @@ def get_user_reading_lists(request: Request) -> Response:
     Get all reading lists the current user can edit or read: their own lists
     plus lists shared with them as editor or reader.
     """
-    query_serializer = GetUserReadingListsQuerySerializer(data=request.query_params)
-    query_serializer.is_valid(raise_exception=True)
     query_set = (
         reading_lists_queryset(request.user, full=False)
         .filter(
@@ -100,7 +99,9 @@ def get_user_reading_lists(request: Request) -> Response:
         .order_by("-updated_at")
     )
 
-    return _paginated_response(request, query_set, ReadingListSerializer)
+    return paginate(
+        request, query_set, ReadingListSerializer, page_size=20, max_page_size=100
+    )
 
 
 @api_view(["GET"])

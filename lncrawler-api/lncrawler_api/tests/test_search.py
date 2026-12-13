@@ -1,8 +1,7 @@
 from typing import Any
 
 from django.core.cache import cache
-from django.core.paginator import Page, Paginator
-from django.test import RequestFactory, TestCase
+from django.test import TestCase
 from django.urls import reverse
 
 from lncrawler_api.models import (
@@ -16,7 +15,6 @@ from lncrawler_api.models import (
 from lncrawler_api.models.sources_models import refresh_novel_adult
 from lncrawler_api.services.novel_naming import refresh_naming
 from lncrawler_api.tests.helpers import bare_novel, make_novel, make_source, payload
-from lncrawler_api.utils.pagination import paginate
 
 
 class FuzzyTitleSearchTests(TestCase):
@@ -424,41 +422,6 @@ class GenreFilterTests(TestCase):
             )
 
 
-class PaginateCountParamTests(TestCase):
-    def setUp(self) -> None:
-        for index in range(5):
-            make_novel(
-                title=f"Pag {index}", slug=f"pag-{index}", novel_path=f"pag-{index}"
-            )
-
-    def _paginate(self, **kwargs: Any) -> tuple[Paginator[Any], Page[Any]]:
-        request = RequestFactory().get("/", {"page": "2", "page_size": "2"})
-        return paginate(
-            request, Novel.objects.order_by("canonical_source__title"), 20, 50, **kwargs
-        )
-
-    def test_count_sets_the_total_without_counting(self) -> None:
-        # Only the page SELECT runs: no COUNT.
-        with self.assertNumQueries(1):
-            paginator, page = self._paginate(count=42)
-            list(page)
-        self.assertEqual(paginator.count, 42)
-        self.assertEqual(paginator.num_pages, 21)
-        self.assertEqual(page.number, 2)
-
-    def test_zero_count_is_kept(self) -> None:
-        paginator, _ = self._paginate(count=0)
-        self.assertEqual(paginator.count, 0)
-
-    def test_count_queryset_is_still_counted(self) -> None:
-        paginator, _ = self._paginate(count_queryset=Novel.objects.values("pk"))
-        self.assertEqual(paginator.count, 5)
-
-    def test_count_and_count_queryset_are_exclusive(self) -> None:
-        with self.assertRaises(ValueError):
-            self._paginate(count=1, count_queryset=Novel.objects.values("pk"))
-
-
 class SearchQueryValidationTests(TestCase):
     """Invalid search/autocomplete query values are a 400, never silently defaulted."""
 
@@ -487,3 +450,63 @@ class SearchQueryValidationTests(TestCase):
         for params in cases:
             response = self.client.get(reverse("autocomplete_suggestion"), params)
             self.assertEqual(response.status_code, 400, params)
+
+
+class NovelsPaginationEnvelopeTests(TestCase):
+    """The shared envelope on the novels list and the search, with their extras."""
+
+    def setUp(self) -> None:
+        cache.clear()
+        for index in range(3):
+            make_novel(
+                title=f"Env Story {index}",
+                slug=f"env-{index}",
+                novel_path=f"env-{index}",
+            )
+
+    def test_list_envelope_keys(self) -> None:
+        response = self.client.get(reverse("list_novels"))
+        self.assertEqual(response.status_code, 200)
+        data = payload(response)
+        self.assertEqual(
+            set(data), {"count", "next", "previous", "total_pages", "results"}
+        )
+        self.assertEqual((data["count"], data["total_pages"]), (3, 1))
+        self.assertEqual(len(data["results"]), 3)
+
+    def test_search_envelope_keys_and_extras(self) -> None:
+        response = self.client.get(reverse("search_novels"), {"query": "Env"})
+        self.assertEqual(response.status_code, 200)
+        data = payload(response)
+        self.assertEqual(
+            set(data),
+            {
+                "count",
+                "next",
+                "previous",
+                "total_pages",
+                "results",
+                "hidden_adult",
+                "filters",
+            },
+        )
+        self.assertEqual(data["hidden_adult"], 0)
+        self.assertEqual(
+            data["filters"]["statuses"],
+            ["Ongoing", "Completed", "Unknown", "On Hiatus", "Cancelled"],
+        )
+
+    def test_bad_page_size_is_400_with_a_field_error(self) -> None:
+        for name in ("list_novels", "search_novels"):
+            with self.subTest(endpoint=name):
+                response = self.client.get(reverse(name), {"page_size": "51"})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("page_size", payload(response)["errors"])
+
+    def test_page_past_the_last_is_404(self) -> None:
+        for name in ("list_novels", "search_novels"):
+            with self.subTest(endpoint=name):
+                response = self.client.get(
+                    reverse(name), {"page": "2", "page_size": "20"}
+                )
+                self.assertEqual(response.status_code, 404)

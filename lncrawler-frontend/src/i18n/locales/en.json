@@ -571,6 +571,7 @@
     "cancelReply": "Cancel Reply",
     "reply": "Reply",
     "loadFailed": "Failed to load comments. Please try refreshing the page.",
+    "loadMore": "Load more comments",
     "noComments": "No comments yet. Be the first to comment!",
     "end": "That’s every comment on this novel."
   },

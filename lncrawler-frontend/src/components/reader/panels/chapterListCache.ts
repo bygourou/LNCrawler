@@ -44,9 +44,10 @@ function findAroundPage(listing: Listing, around: number): number | undefined {
   const known = listing.aroundPages.get(around);
   if (known !== undefined) return known;
   for (const data of listing.pages.values()) {
+    const page = data.page;
     // A search result is stored under its own query, so only the unfiltered pages count
-    const unfiltered = listing.pages.get(pageKey('', data.current_page)) === data;
-    if (unfiltered && data.chapters.some((chapter) => chapter.chapter_id === around)) return data.current_page;
+    const unfiltered = listing.pages.get(pageKey('', page)) === data;
+    if (unfiltered && data.results.some((chapter) => chapter.chapter_id === around)) return page;
   }
   return undefined;
 }
@@ -90,13 +91,17 @@ export function createChapterListCache(
     return listing.inflight.run(
       key,
       () => fetchPage({ novelSlug: request.novelSlug, sourceSlug: request.sourceSlug, page, search }),
-      // The server answers a page past the end with its last page: the list has shrunk, so it is not kept
       (data) => {
-        if (data.current_page === page) listing.pages.set(key, data);
-        else dropListing(request.novelSlug, request.sourceSlug, listing);
+        listing.pages.set(key, data);
         return data;
       },
-    );
+    ).catch((error: unknown) => {
+      // A page past the end is a 404 now: the list has shrunk, so its stored
+      // pages are dropped and the next load refetches the listing.
+      const status = (error as { response?: { status?: number } } | null)?.response?.status;
+      if (status === 404) dropListing(request.novelSlug, request.sourceSlug, listing);
+      throw error;
+    });
   };
 
   const loadAround = (listing: Listing, request: ChapterPageRequest, around: number) => {
@@ -106,8 +111,9 @@ export function createChapterListCache(
       `around:${around}`,
       () => fetchPage({ novelSlug: request.novelSlug, sourceSlug: request.sourceSlug, around }),
       (data) => {
-        listing.pages.set(pageKey('', data.current_page), data);
-        listing.aroundPages.set(around, data.current_page);
+        const page = data.page;
+        listing.pages.set(pageKey('', page), data);
+        listing.aroundPages.set(around, page);
         return data;
       },
     );

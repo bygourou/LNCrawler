@@ -321,12 +321,22 @@ class FakeApp:
 class DownloaderViewShapeTests(TestCase):
     """The downloader endpoints return serializers, not envelopes."""
 
-    def test_list_jobs_returns_a_bare_list_of_jobs(self) -> None:
+    def test_list_jobs_returns_the_paginated_envelope(self) -> None:
         job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
         response = self.client.get(reverse("list_jobs"))
         self.assertEqual(response.status_code, 200)
         body = payload(response)
-        self.assertEqual([item["id"] for item in body], [str(job.id)])
+        self.assertEqual(
+            set(body), {"count", "next", "previous", "total_pages", "results"}
+        )
+        self.assertEqual(body["count"], 1)
+        self.assertEqual([item["id"] for item in body["results"]], [str(job.id)])
+
+    def test_list_jobs_bad_page_size_is_400_and_past_last_page_404(self) -> None:
+        Job.objects.create(status=Job.STATUS_CREATED, query="some query")
+        url = reverse("list_jobs")
+        self.assertEqual(self.client.get(url, {"page_size": 101}).status_code, 400)
+        self.assertEqual(self.client.get(url, {"page": 2}).status_code, 404)
 
     def test_job_details_returns_the_job(self) -> None:
         job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")

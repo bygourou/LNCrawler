@@ -1,4 +1,5 @@
 import api from './api';
+import type { Paginated } from '@models/pagination';
 
 export interface Review {
   id: string;
@@ -31,16 +32,7 @@ export interface CreateReviewData {
   rating: number;
 }
 
-export interface ReviewsResponse {
-  reviews: Review[];
-  pagination: {
-    current_page: number;
-    total_pages: number;
-    total_reviews: number;
-    has_next: boolean;
-    has_previous: boolean;
-  };
-}
+export type ReviewsResponse = Paginated<Review>;
 
 export const reviewService = {
   // Get reviews for a novel

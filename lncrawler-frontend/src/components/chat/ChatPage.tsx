@@ -387,7 +387,8 @@ const ChatPage = () => {
   const loaderData = use(chatDataPromise);
   const initial = loaderData.ok ? loaderData.data : null;
   const [messages, setMessages] = useState<ChatMessage[]>(initial?.results ?? []);
-  const [page, setPage] = useState(initial?.current_page ?? 0);
+  // The loader asked for page 1; older pages are fetched by scrolling up.
+  const [page, setPage] = useState(initial ? 1 : 0);
   const [totalPages, setTotalPages] = useState(Math.max(1, initial?.total_pages ?? 1));
   const [loadingMore, setLoadingMore] = useState(false);
   const error = loaderData.ok ? null : t('chat.loadFailed');
@@ -423,7 +424,7 @@ const ChatPage = () => {
     try {
       const data = await chatService.listChat(page + 1, CHAT_PAGE_SIZE);
       setMessages((prev) => dedupById([...prev, ...data.results]));
-      setPage(data.current_page);
+      setPage(page + 1);
       setTotalPages(Math.max(1, data.total_pages));
     } catch (err) {
       console.error('Failed to fetch more chat:', err);

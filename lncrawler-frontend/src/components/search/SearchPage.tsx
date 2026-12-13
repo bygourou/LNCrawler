@@ -1,6 +1,6 @@
 import React, { useEffect, useState, use } from 'react';
-import { 
-  Box, Container, Typography, TextField, Paper, 
+import {
+  Box, Container, Typography, TextField, Paper,
   FormControl, InputLabel, Select, MenuItem, Checkbox,
   Chip, Button, FormGroup,
   FormControlLabel, Rating, IconButton, InputAdornment,
@@ -89,16 +89,16 @@ const SearchPage: React.FC = () => {
   const totalCount = loaderData.ok ? loaderData.data.count : 0;
   const hiddenAdult = loaderData.ok ? loaderData.data.hidden_adult ?? 0 : 0;
   const totalPages = loaderData.ok ? loaderData.data.total_pages : 1;
-  const currentPage = loaderData.ok ? loaderData.data.current_page : 1;
+  const currentPage = Number(searchParams.get('page')) || 1;
 
   // Filter options
   const filterOptions: FilterOptions = {
     tags: loaderData.ok ? loaderData.data.tags || [] : [],
     authors: loaderData.ok ? loaderData.data.authors || [] : [],
-    statuses: loaderData.ok ? loaderData.data.statuses || [] : [],
+    statuses: loaderData.ok ? loaderData.data.filters.statuses || [] : [],
     languages: loaderData.ok ? loaderData.data.languages || availableLanguages : availableLanguages,
   };
-  
+
   // State for current filters
   const [searchQuery, setSearchQuery] = useState(searchParams.get('query') || '');
   const [selectedTags, setSelectedTags] = useState<string[]>(searchParams.getAll('tag'));
@@ -224,7 +224,7 @@ const SearchPage: React.FC = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedFilterKey]);
-  
+
   const { setThemeById, availableThemes } = useTheme();
 
   // Handle search form submission
@@ -238,14 +238,14 @@ const SearchPage: React.FC = () => {
     }
     updateSearchParams({ query: searchQuery });
   };
-  
+
   // Handle page change
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(searchParams);
     params.set('page', page.toString());
     setSearchParams(params);
   };
-  
+
   // Handle clear filters
   const handleClearFilters = () => {
     setSearchQuery('');
@@ -270,7 +270,7 @@ const SearchPage: React.FC = () => {
   const queryTitle = searchQuery ? t('search.metaQueryTitle', { query: searchQuery }) : baseTitle;
 
   const metaTitle = queryTitle;
-  
+
   let description = t('search.metaDescription');
   if (searchQuery) {
     description = t('search.metaQueryDescription', { query: searchQuery, count: totalCount });
@@ -305,8 +305,8 @@ const SearchPage: React.FC = () => {
       </Typography>
 
       {/* Search Box */}
-      <Paper 
-        component="form" 
+      <Paper
+        component="form"
         sx={{ p: 2, mb: 3, display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center', gap: { xs: 1, sm: 0 } }}
         onSubmit={handleSearchSubmit}
       >
@@ -325,7 +325,7 @@ const SearchPage: React.FC = () => {
               ),
               endAdornment: searchQuery && (
                 <InputAdornment position="end">
-                  <IconButton 
+                  <IconButton
                     size="small"
                     onClick={() => {
                       setSearchQuery('');
@@ -339,9 +339,9 @@ const SearchPage: React.FC = () => {
             }
           }}
         />
-        <Button 
-          variant="contained" 
-          color="primary" 
+        <Button
+          variant="contained"
+          color="primary"
           type="submit"
           sx={{ ml: { xs: 0, sm: 2 }, width: { xs: '100%', sm: 'auto' } }}
         >
@@ -363,18 +363,18 @@ const SearchPage: React.FC = () => {
         <Paper sx={{ p: 3, mb: 3 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
             <Typography variant="h6">{t('search.filtersAndSort')}</Typography>
-            <Button 
-              variant="text" 
-              color="secondary" 
+            <Button
+              variant="text"
+              color="secondary"
               onClick={handleClearFilters}
             >
               {t('search.clearAll')}
             </Button>
           </Box>
-          
+
           <Grid container spacing={3}>
             {/* Tags - Autocomplete */}
-            <Grid size={{ xs: 12, md: 6 }}> 
+            <Grid size={{ xs: 12, md: 6 }}>
               <Autocomplete<string | Suggestion, true>
                 multiple
                 options={tagSuggestions}
@@ -430,8 +430,8 @@ const SearchPage: React.FC = () => {
                 )}
                 renderOption={(props, option) => (
                   <li {...props}>
-                    {typeof option === 'string' ? 
-                      option : 
+                    {typeof option === 'string' ?
+                      option :
                       suggestionLabel(option)
                     }
                   </li>
@@ -442,9 +442,9 @@ const SearchPage: React.FC = () => {
                 loadingText={t('search.loading')}
               />
             </Grid>
-            
+
             {/* Excluded Tags - Autocomplete */}
-            <Grid size={{ xs: 12, md: 6 }}> 
+            <Grid size={{ xs: 12, md: 6 }}>
               <Autocomplete<string | Suggestion, true>
                 multiple
                 options={tagSuggestions}
@@ -502,8 +502,8 @@ const SearchPage: React.FC = () => {
                 )}
                 renderOption={(props, option) => (
                   <li {...props}>
-                    {typeof option === 'string' ? 
-                      option : 
+                    {typeof option === 'string' ?
+                      option :
                       suggestionLabel(option)
                     }
                   </li>
@@ -514,7 +514,7 @@ const SearchPage: React.FC = () => {
                 loadingText={t('search.loading')}
               />
             </Grid>
-            
+
             {/* Authors - Autocomplete */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Autocomplete<string | Suggestion, true>
@@ -572,8 +572,8 @@ const SearchPage: React.FC = () => {
                 )}
                 renderOption={(props, option) => (
                   <li {...props}>
-                    {typeof option === 'string' ? 
-                      option : 
+                    {typeof option === 'string' ?
+                      option :
                       suggestionLabel(option)
                     }
                   </li>
@@ -584,7 +584,7 @@ const SearchPage: React.FC = () => {
                 loadingText={t('search.loading')}
               />
             </Grid>
-            
+
             {/* Language Filter */}
             <Grid size={{ xs: 12, md: 6 }}>
               <FormControl fullWidth>
@@ -623,10 +623,10 @@ const SearchPage: React.FC = () => {
                     <MenuItem key={langCode} value={langCode}>
                       <Checkbox checked={selectedLanguages.indexOf(langCode) > -1} />
                       <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                        <img 
-                          src={languageFlagUrl(langCode)} 
+                        <img
+                          src={languageFlagUrl(langCode)}
                           alt={languageCodeToName(t, langCode)}
-                          style={{ 
+                          style={{
                             width: '20px',
                             height: '15px',
                             objectFit: 'cover',
@@ -641,7 +641,7 @@ const SearchPage: React.FC = () => {
                 </Select>
               </FormControl>
             </Grid>
-            
+
             {/* Minimum Rating */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography component="legend">{t('search.minimumRating')}</Typography>
@@ -652,8 +652,8 @@ const SearchPage: React.FC = () => {
                   precision={0.5}
                 />
                 {minRating !== null && (
-                  <Button 
-                    size="small" 
+                  <Button
+                    size="small"
                     onClick={() => setMinRating(null)}
                     startIcon={<CloseIcon />}
                     sx={{ ml: 1 }}
@@ -663,7 +663,7 @@ const SearchPage: React.FC = () => {
                 )}
               </Box>
             </Grid>
-            
+
             {/* Sort Options */}
             <Grid size={{ xs: 12, md: 6 }}>
               <FormControl fullWidth>
@@ -687,13 +687,13 @@ const SearchPage: React.FC = () => {
                 </Select>
               </FormControl>
             </Grid>
-            
+
             {/* Sort Order */}
             <Grid size={{ xs: 12, md: 6 }}>
               <FormGroup row>
                 <FormControlLabel
                   control={
-                    <Checkbox 
+                    <Checkbox
                       checked={sortOrder === 'desc'}
                       onChange={(e) => setSortOrder(e.target.checked ? 'desc' : 'asc')}
                     />
@@ -702,7 +702,7 @@ const SearchPage: React.FC = () => {
                 />
               </FormGroup>
             </Grid>
-            
+
             {/* Adult (R18) content */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography variant="body2" sx={{ mb: 0.5, color: 'text.secondary' }}>
@@ -725,23 +725,23 @@ const SearchPage: React.FC = () => {
 
       {/* Active Filters Display */}
       {(selectedTags.length > 0 || selectedGenres.length > 0 || excludedTags.length > 0 ||
-       selectedAuthors.length > 0 || selectedStatus || selectedLanguages.length > 0 || 
+       selectedAuthors.length > 0 || selectedStatus || selectedLanguages.length > 0 ||
        minRating || sortBy !== 'popularity' || sortOrder !== 'desc' || adult !== defaultAdult) && (
         <Box sx={{ mb: 3, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
           {selectedTags.map(tag => (
-            <Chip 
-              key={`tag-${tag}`} 
+            <Chip
+              key={`tag-${tag}`}
               label={t('search.tagFilter', { tag })}
               color="primary"
               onDelete={() => {
                 setSelectedTags(selectedTags.filter(t => t !== tag));
-                updateSearchParams({ 
+                updateSearchParams({
                   tag: selectedTags.filter(t => t !== tag)
                 });
               }}
             />
           ))}
-          
+
           {selectedGenres.map(genre => (
             <Chip
               key={`genre-${genre}`}
@@ -755,37 +755,37 @@ const SearchPage: React.FC = () => {
               }}
             />
           ))}
-          
+
           {excludedTags.map(tag => (
-            <Chip 
-              key={`exclude-tag-${tag}`} 
+            <Chip
+              key={`exclude-tag-${tag}`}
               label={t('search.excludeFilter', { tag })}
               color="error"
               variant="outlined"
               onDelete={() => {
                 setExcludedTags(excludedTags.filter(t => t !== tag));
-                updateSearchParams({ 
+                updateSearchParams({
                   exclude_tag: excludedTags.filter(t => t !== tag)
                 });
               }}
             />
           ))}
-          
+
           {selectedAuthors.map(author => (
-            <Chip 
-              key={`author-${author}`} 
+            <Chip
+              key={`author-${author}`}
               label={t('search.authorFilter', { author })}
               onDelete={() => {
                 setSelectedAuthors(selectedAuthors.filter(a => a !== author));
-                updateSearchParams({ 
+                updateSearchParams({
                   author: selectedAuthors.filter(a => a !== author)
                 });
               }}
             />
           ))}
-          
+
           {selectedStatus && (
-            <Chip 
+            <Chip
               label={t('search.statusFilter', { status: selectedStatus })}
               onDelete={() => {
                 setSelectedStatus('');
@@ -793,19 +793,19 @@ const SearchPage: React.FC = () => {
               }}
             />
           )}
-          
+
           {selectedLanguages.map((langCode) => (
-            <Chip 
+            <Chip
               key={langCode}
               label={
                 <Box sx={{ display: 'flex', alignItems: 'center' }}>
                   {t('search.languageFilter')}&nbsp;
-                  <img 
-                    src={languageFlagUrl(langCode)} 
+                  <img
+                    src={languageFlagUrl(langCode)}
                     alt={languageCodeToName(t, langCode)}
-                    style={{ 
-                      width: '20px', 
-                      height: '15px', 
+                    style={{
+                      width: '20px',
+                      height: '15px',
                       objectFit: 'cover',
                       borderRadius: '2px',
                       marginRight: '4px',
@@ -822,9 +822,9 @@ const SearchPage: React.FC = () => {
               }}
             />
           ))}
-          
+
           {minRating !== null && (
-            <Chip 
+            <Chip
               label={t('search.ratingFilter', { rating: minRating })}
               onDelete={() => {
                 setMinRating(null);
@@ -832,7 +832,7 @@ const SearchPage: React.FC = () => {
               }}
             />
           )}
-          
+
           {(sortBy !== 'popularity' || sortOrder !== 'desc') && (
             <Chip
               label={t('search.sortFilter', { sortBy, sortOrder })}

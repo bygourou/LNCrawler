@@ -58,6 +58,8 @@ export interface PublicProfile {
     date_joined: string;
     social_links: Record<string, string>;
     friendship_status: FriendshipStatus;
+    // The pending incoming friendship, when the viewer must respond to it
+    friendship_id: string | null;
     friend_count: number;
     visibility: Record<PrivacySection, PrivacyValue>;
     pinned_novels: Novel[];

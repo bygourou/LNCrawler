@@ -17,6 +17,10 @@ export interface CommentsView {
   error: unknown;
   // Sends the comments again after a failure
   retry: () => void;
+  // Whether a further page of roots exists, and loading it appends it
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMore: () => void;
   post: (data: CommentFormData) => Promise<Comment>;
   update: (comment: Comment) => void;
 }
@@ -46,6 +50,7 @@ export function useComments(target: CommentTarget | null): CommentsView {
   const activeId = useRef<string | null>(null);
   // The target whose load failed
   const [failed, setFailed] = useState<{ id: string; error: unknown } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     activeId.current = shown?.id ?? null;
@@ -80,6 +85,20 @@ export function useComments(target: CommentTarget | null): CommentsView {
   // A failure only blocks the list while nothing is loaded for the target: a state that exists is shown
   const error = state === null && shown && failed?.id === shown.id ? failed.error : null;
 
+  // Loads the next page of roots and appends it; a failure leaves the button to try again
+  const loadMore = useCallback(() => {
+    if (!shown || loadingMore) return;
+    if (!commentsCache.peek(shown.target)?.hasMore) return;
+    setLoadingMore(true);
+    commentsCache.loadMore(shown.target).then(
+      () => {
+        setLoadingMore(false);
+        if (activeId.current === shown.id) refresh();
+      },
+      () => setLoadingMore(false),
+    );
+  }, [shown, loadingMore]);
+
   // Posts a root comment or a reply to the target; the cache takes the created comment without a reload
   const post = useCallback(async (data: CommentFormData): Promise<Comment> => {
     if (!shown) throw new Error('No comments target to post to');
@@ -105,6 +124,9 @@ export function useComments(target: CommentTarget | null): CommentsView {
     loading: shown !== null && state === null && error === null,
     error,
     retry,
+    hasMore: state?.hasMore ?? false,
+    loadingMore,
+    loadMore,
     post,
     update,
   };

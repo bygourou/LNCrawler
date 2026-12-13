@@ -571,6 +571,7 @@
     "cancelReply": "Cancelar respuesta",
     "reply": "Responder",
     "loadFailed": "Error al cargar los comentarios. Intenta actualizar la página.",
+    "loadMore": "Cargar más comentarios",
     "noComments": "Aún no hay comentarios. ¡Sé el primero en comentar!",
     "end": "Esos son todos los comentarios de esta novela."
   },

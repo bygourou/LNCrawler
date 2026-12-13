@@ -15,10 +15,10 @@ from rest_framework.response import Response
 from auth_app.models import CustomUser
 from lncrawler_api.errors import ConflictError
 from lncrawler_api.models.users_models import Friendship
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers.profile_serializers import FriendshipSerializer
 from lncrawler_api.serializers.users_serializers import (
     ListFriendRequestsQuerySerializer,
-    ListFriendsQuerySerializer,
     RespondFriendRequestInputSerializer,
     UserSerializer,
 )
@@ -51,31 +51,19 @@ def _friendship_response(
     return Response(serializer.data, status=http_status)
 
 
-def _friend_users(user: CustomUser, limit: int | None = None) -> list[CustomUser]:
-    friends = friend_user_queryset(user)
-    if limit is not None:
-        friends = friends[:limit]
-    return list(friends)
-
-
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_friends(request: Request) -> Response:
-    """List the authenticated user's accepted friends.
-
-    The frontend consumes a bare array (User[]), so we keep the response shape
-    and cap the result via page_size instead of returning a paginated envelope.
-    """
-    query_serializer = ListFriendsQuerySerializer(data=request.query_params)
-    query_serializer.is_valid(raise_exception=True)
-    limit: int = query_serializer.validated_data["page_size"]
-    serializer = UserSerializer(
-        _friend_users(cast(CustomUser, request.user), limit=limit),
-        many=True,
-        context={"request": request},
+    """List the authenticated user's accepted friends, paginated."""
+    friends = friend_user_queryset(cast(CustomUser, request.user)).order_by("username")
+    return paginate(
+        request,
+        friends,
+        UserSerializer,
         profile="compact",
+        page_size=50,
+        max_page_size=50,
     )
-    return Response(serializer.data)
 
 
 @api_view(["GET"])
@@ -96,10 +84,9 @@ def list_friend_requests(request: Request) -> Response:
     friendships = friendships.select_related("requester", "addressee").order_by(
         "-created_at"
     )
-    serializer = FriendshipSerializer(
-        friendships, many=True, context={"request": request}
+    return paginate(
+        request, friendships, FriendshipSerializer, page_size=20, max_page_size=100
     )
-    return Response(serializer.data)
 
 
 @api_view(["POST"])

@@ -58,13 +58,13 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
   const loadReviews = async (page = 1) => {
     setLoading(true);
     setError(null);
-    
+
     try {
       const response: ReviewsResponse = await reviewService.getNovelReviews(novelSlug, page);
-      setReviews(response.reviews);
-      setCurrentPage(response.pagination.current_page);
-      setTotalPages(response.pagination.total_pages);
-      setTotalReviews(response.pagination.total_reviews);
+      setReviews(response.results);
+      setCurrentPage(page);
+      setTotalPages(response.total_pages);
+      setTotalReviews(response.count);
     } catch (err) {
       console.error('Error loading reviews:', err);
       setError(t('reviews.loadFailed'));
@@ -109,7 +109,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
 
   const handleDeleteReview = async () => {
     if (!selectedReview) return;
-    
+
     try {
       await reviewService.deleteReview(selectedReview.id);
       setReviews(reviews.filter(r => r.id !== selectedReview.id));
@@ -204,11 +204,11 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
       ) : (
         <Box>
           {reviews.map((review, index) => (
-            <Paper 
-              key={review.id} 
-              elevation={1} 
-              sx={{ 
-                p: 3, 
+            <Paper
+              key={review.id}
+              elevation={1}
+              sx={{
+                p: 3,
                 mb: 2,
                 borderRadius: 2,
                 border: '1px solid',
@@ -217,10 +217,10 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Avatar 
+                  <Avatar
                     component={Link}
                     to={`/u/${encodeURIComponent(review.user.username)}`}
-                    src={review.user.profile_pic} 
+                    src={review.user.profile_pic}
                     alt={review.user.username}
                     sx={{ width: 40, height: 40 }}
                   >
@@ -239,7 +239,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
                     </Typography>
                   </Box>
                 </Box>
-                
+
                 {user && user.id === review.user.id && (
                   <IconButton
                     size="small"

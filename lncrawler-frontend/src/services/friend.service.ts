@@ -1,10 +1,11 @@
 import api from './api';
 import { FriendRequest } from '@models/user_types';
+import type { Paginated } from '@models/pagination';
 
 const friendService = {
   // Friend requests: incoming (default) or outgoing
-  listRequests: async (direction: 'incoming' | 'outgoing' = 'incoming'): Promise<FriendRequest[]> => {
-    const response = await api.get('/friends/requests/', { params: { type: direction } });
+  listRequests: async (direction: 'incoming' | 'outgoing' = 'incoming', page = 1, pageSize = 20): Promise<Paginated<FriendRequest>> => {
+    const response = await api.get('/friends/requests/', { params: { type: direction, page, page_size: pageSize } });
     return response.data;
   },
 

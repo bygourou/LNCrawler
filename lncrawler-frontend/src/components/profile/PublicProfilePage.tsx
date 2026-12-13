@@ -17,7 +17,8 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { profileService } from '@services/profile.service';
 import type { PublicProfile } from '@models/user_types';
-import type { ReadingListResponse } from '@models/readinglist_types';
+import type { ReadingList } from '@models/readinglist_types';
+import type { Paginated } from '@models/pagination';
 import type { Novel } from '@models/novels_types';
 import type { Comment } from '@models/comments_types';
 import type { Review } from '@services/review.service';
@@ -147,7 +148,8 @@ const PublicProfilePage: React.FC = () => {
                             <FriendButton
                                 username={profile.username}
                                 initialStatus={profile.friendship_status}
-                                onStatusChange={(status) => setProfile({ ...profile, friendship_status: status })}
+                                friendshipId={profile.friendship_id}
+                                onStatusChange={(status) => setProfile({ ...profile, friendship_status: status, friendship_id: status === 'request_received' ? profile.friendship_id : null })}
                             />
                         )}
                     </Box>
@@ -281,7 +283,7 @@ const ReadingListsTab: React.FC<{ username: string }> = ({ username }) => {
     const { t } = useTranslation();
     const [page, setPage] = useState(1);
     // A failed page keeps the last loaded results, as before.
-    const { data, loading } = useAsync<ReadingListResponse>(
+    const { data, loading } = useAsync<Paginated<ReadingList>>(
         () => profileService.getUserReadingLists(username, page),
         [username, page],
     );
@@ -313,8 +315,8 @@ const ReviewsTab: React.FC<{ username: string }> = ({ username }) => {
         () => profileService.getUserReviews(username, page),
         [username, page],
     );
-    const reviews: Review[] = data?.reviews ?? [];
-    const totalPages = data?.pagination.total_pages ?? 1;
+    const reviews: Review[] = data?.results ?? [];
+    const totalPages = data?.total_pages ?? 1;
 
     if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
     if (reviews.length === 0) return <Alert severity="info">{t('profile.emptySection')}</Alert>;

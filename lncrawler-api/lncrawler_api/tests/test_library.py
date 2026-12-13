@@ -46,6 +46,19 @@ class PaginationRobustnessTests(TestCase):
             response = self.client.get(reverse("list_all_reading_lists"), params)
             self.assertEqual(response.status_code, 400, params)
 
+    def test_reading_lists_envelope_and_past_last_page_404(self) -> None:
+        response = self.client.get(reverse("list_all_reading_lists"))
+        self.assertEqual(response.status_code, 200)
+        body = payload(response)
+        self.assertEqual(
+            set(body), {"count", "next", "previous", "total_pages", "results"}
+        )
+        self.assertEqual(body["count"], 0)
+        self.assertEqual(body["results"], [])
+        self.assertEqual(body["total_pages"], 1)
+        past = self.client.get(reverse("list_all_reading_lists"), {"page": 2})
+        self.assertEqual(past.status_code, 404)
+
 
 class RateNovelValidationTests(TestCase):
     def setUp(self) -> None:
@@ -903,3 +916,76 @@ class UsersInputValidationTests(TestCase):
         found = self.client.get(reverse("search_users"), {"q": "sear"})
         self.assertEqual(found.status_code, 200, payload(found))
         self.assertEqual([u["username"] for u in payload(found)], ["searchable"])
+
+
+ENVELOPE_KEYS = {"count", "next", "previous", "total_pages", "results"}
+
+
+class MigratedEnvelopeTests(TestCase):
+    """The shared pagination envelope on the library and profile lists."""
+
+    def setUp(self) -> None:
+        self.owner = get_user_model().objects.create_user(  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
+            username="envowner", email="envowner@example.com", password="pw12345!"
+        )
+        self.owner.privacy_settings = {
+            "library": "public",
+            "library_notes": "public",
+            "library_ratings": "public",
+            "reviews": "public",
+            "reading_lists": "public",
+        }
+        self.owner.save()
+        self.novel = make_novel(title="Env", slug="env-novel", novel_path="env")
+        NovelBookmark.objects.create(user=self.owner, novel=self.novel)
+        ReadingList.objects.create(user=self.owner, title="Env list", is_public=True)
+        self.client.force_login(self.owner)
+
+    def _assert_envelope(
+        self, url: str, *, extra_keys: frozenset[str] = frozenset()
+    ) -> None:
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(set(payload(response)), ENVELOPE_KEYS | extra_keys)
+        self.assertEqual(payload(response)["total_pages"], 1)
+
+    def test_library_envelope_own_and_public(self) -> None:
+        self._assert_envelope(
+            reverse("list_bookmarked_novels"),
+            extra_keys=frozenset({"folders", "sort", "recommendations"}),
+        )
+        self._assert_envelope(
+            reverse("user_library", kwargs={"username": "envowner"}),
+            extra_keys=frozenset({"folders", "sort"}),
+        )
+        # A paginated sort keeps the same keys, and bad paging is strict.
+        url = reverse("list_bookmarked_novels")
+        self.assertEqual(self.client.get(url, {"sort": "title"}).status_code, 200)
+        self.assertEqual(
+            self.client.get(url, {"sort": "title", "page_size": "101"}).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.get(url, {"sort": "title", "page": "2"}).status_code, 404
+        )
+        # The unpaginated custom sort validates paging too.
+        self.assertEqual(self.client.get(url, {"page": "abc"}).status_code, 400)
+        self.assertEqual(self.client.get(url, {"page": 2}).status_code, 404)
+
+    def test_profile_reviews_and_reading_lists_envelope(self) -> None:
+        from lncrawler_api.models.reviews_models import Review
+
+        Review.objects.create(
+            novel=self.novel, user=self.owner, title="T", content="C", rating=4
+        )
+        self._assert_envelope(
+            reverse("profile_user_reviews", kwargs={"username": "envowner"})
+        )
+        self._assert_envelope(
+            reverse("profile_user_reading_lists", kwargs={"username": "envowner"})
+        )
+        reviews_url = reverse("profile_user_reviews", kwargs={"username": "envowner"})
+        self.assertEqual(
+            self.client.get(reviews_url, {"page_size": 51}).status_code, 400
+        )
+        self.assertEqual(self.client.get(reviews_url, {"page": 2}).status_code, 404)

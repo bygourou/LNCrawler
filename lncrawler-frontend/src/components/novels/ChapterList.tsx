@@ -46,6 +46,7 @@ const ChapterList = () => {
   const chapterData = loaderData.ok ? loaderData.data : null;
   const error = loaderData.ok ? null : t('chapterList.loadFailed');
   const pageSize = Number(searchParams.get('page_size')) || 100;
+  const page = Number(searchParams.get('page')) || 1;
 
   // The debounced search is mirrored into the URL so the loader owns the request.
   const [searchTerm, setSearchTerm] = useUrlSearch('q');
@@ -55,7 +56,7 @@ const ChapterList = () => {
     const chaptersByVolume: { [key: number]: Chapter[] } = {};
     const volumeList: Set<number> = new Set();
 
-    (chapterData?.chapters ?? []).forEach((chapter: Chapter) => {
+    (chapterData?.results ?? []).forEach((chapter: Chapter) => {
       const volume = chapter.volume || 0;
       volumeList.add(volume);
       if (!chaptersByVolume[volume]) {
@@ -77,14 +78,14 @@ const ChapterList = () => {
 
   const pageUrl = window.location.href;
 
-  const metaTitle = chapterData 
-    ? t('chapterList.metaTitle', { novel: chapterData.novel_title, source: chapterData.source_name }) 
+  const metaTitle = chapterData
+    ? t('chapterList.metaTitle', { novel: chapterData.novel_title, source: chapterData.source_name })
     : t('chapterList.metaLoadingTitle');
-  const metaDescription = chapterData 
+  const metaDescription = chapterData
     ? t('chapterList.metaDescription', { count: chapterData.count, novel: chapterData.novel_title, source: chapterData.source_name })
     : t('chapterList.metaLoadingDescription');
   // i18n-missing: no catalog key for the chapter-list fallback keywords
-  const metaKeywords = chapterData 
+  const metaKeywords = chapterData
     ? t('chapterList.keywords', { novel: chapterData.novel_title, source: chapterData.source_name })
     : "chapter list, light novel, web novel";
   const ogImage = chapterData?.source_overview_image_url || DEFAULT_OG_IMAGE;
@@ -143,13 +144,13 @@ const ChapterList = () => {
         <Typography variant="h4" gutterBottom>
           {chapterData.novel_title}
         </Typography>
-        
+
         <Typography variant="subtitle1" gutterBottom sx={{
           color: "text.secondary"
         }}>
           {t('chapterList.sourcePrefix')} {chapterData.source_name}
         </Typography>
-        
+
         <Box sx={{ mt: 3, mb: 2 }}>
           <TextField
             fullWidth
@@ -187,7 +188,7 @@ const ChapterList = () => {
                   justifyContent: "flex-end"
                 }}>
                 <Typography variant="body2">
-                  {t('chapterList.pageOf', { current: chapterData.current_page, total: chapterData.total_pages })}
+                  {t('chapterList.pageOf', { current: page, total: chapterData.total_pages })}
                 </Typography>
                 <FormControl variant="outlined" size="small" sx={{ minWidth: 120 }}>
                   <InputLabel id="page-size-label">{t('chapterList.perPage')}</InputLabel>
@@ -209,20 +210,20 @@ const ChapterList = () => {
         </Box>
 
         <PageNav
-          page={chapterData.current_page}
+          page={page}
           totalPages={chapterData.total_pages}
           onChange={handlePageChange}
           showEdgeButtons
           sx={{ mb: 3 }}
         />
-        
+
         {volumes.length > 0 ? (
           volumes.map(volume => {
             if (!volumeChapters[volume] || volumeChapters[volume].length === 0) return null;
-            
+
             const volumeTitle = getVolumeHeading(t, volume, volumeChapters[volume][0].volume_title);
             const showHeader = volumeTitle !== '';
-            
+
             return (
               <Box key={volume} sx={{ mb: 4 }}>
                 {showHeader && (
@@ -233,11 +234,11 @@ const ChapterList = () => {
                     <Divider sx={{ mb: 2 }} />
                   </>
                 )}
-                
+
                 <List disablePadding>
                   {volumeChapters[volume].map((chapter) => (
                     <ListItem disablePadding key={chapter.id} divider>
-                      <ListItemButton 
+                      <ListItemButton
                         component={Link}
                         to={`/novels/${novelSlug}/${sourceSlug}/chapter/${chapter.chapter_id}`}
                         disabled={!chapter.has_content}
@@ -248,7 +249,7 @@ const ChapterList = () => {
                           }
                         }}
                       >
-                        <ListItemText 
+                        <ListItemText
                           primary={chapter.display_title}
                           secondary={!chapter.has_content ? t('chapterList.contentUnavailable') : null}
                         />
@@ -264,9 +265,9 @@ const ChapterList = () => {
             {t('chapterList.noChapters')}
           </Typography>
         )}
-        
+
         <PageNav
-          page={chapterData.current_page}
+          page={page}
           totalPages={chapterData.total_pages}
           onChange={handlePageChange}
           showEdgeButtons

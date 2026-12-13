@@ -1,9 +1,9 @@
-from functools import partial
-from typing import Any, cast
+from collections.abc import Sequence
+from typing import Any, cast, overload
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -17,17 +17,15 @@ from lncrawler_api.models.comments_models import Comment
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.models.reviews_models import Review
 from lncrawler_api.models.users_models import ProfilePinnedNovel
+from lncrawler_api.pagination import paginate
 from lncrawler_api.privacy import can_view
-from lncrawler_api.serializers.comments_serializers import CommentSerializer
 from lncrawler_api.serializers.profile_serializers import (
-    ProfileCommentsPageSerializer,
+    ProfileCommentSerializer,
     ProfilePinnedNovelSerializer,
 )
 from lncrawler_api.serializers.reading_lists_serializers import ReadingListSerializer
 from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
-from lncrawler_api.utils.pagination import paginate, paginated_reviews_response
-from lncrawler_api.utils.pagination import paginated_response as _paginated_response
 from lncrawler_api.utils.query_helpers import adult_allowed, exclude_adult
 from lncrawler_api.utils.responses import forbidden as _forbidden
 from lncrawler_api.views.comments_views import _load_replies, viewer_votes
@@ -116,7 +114,61 @@ def user_reviews(request: Request, username: str) -> Response:
         .prefetch_related("reactions__user")
     )
     reviews = exclude_adult(reviews, request.user, "novel__")
-    return paginated_reviews_response(request, reviews, ReviewSerializer)
+    return paginate(request, reviews, ReviewSerializer, page_size=20, max_page_size=50)
+
+
+class _ProfileCommentRoots(Sequence[Comment]):
+    """A profile's comments whose reply trees resolve one page at a time.
+
+    The paginator slices this sequence; each slice loads its roots' replies
+    and the viewer's votes in bulk and attaches them to the comment objects
+    for ``ProfileCommentSerializer`` to read."""
+
+    def __init__(
+        self,
+        comments: QuerySet[Comment, Comment],
+        request: Request,
+        viewer: Any,
+    ) -> None:
+        self._comments = comments
+        self._request = request
+        self._viewer = viewer
+
+    def __len__(self) -> int:
+        return self._comments.count()
+
+    @overload
+    def __getitem__(self, index: int) -> Comment: ...
+    @overload
+    def __getitem__(self, index: slice) -> list[Comment]: ...
+    def __getitem__(self, index: int | slice) -> Comment | list[Comment]:
+        if isinstance(index, slice):
+            return self._roots_for(list(self._comments[index]))
+        page = self._roots_for(list(self._comments[index : index + 1]))
+        if not page:
+            raise IndexError(index)
+        return page[0]
+
+    def _roots_for(self, roots: list[Comment]) -> list[Comment]:
+        children, reply_ids = _load_replies(
+            [comment.id for comment in roots],
+            select_related=COMMENT_SELECT_RELATED,
+            prefetches=_comment_title_prefetches(self._viewer),
+        )
+        user_votes = viewer_votes(
+            self._request, [comment.id for comment in roots] + reply_ids
+        )
+
+        def attach(comment: Comment) -> None:
+            replies = children.get(comment.id, [])
+            cast(Any, comment)._profile_replies = replies
+            cast(Any, comment)._profile_user_vote = user_votes.get(comment.id)
+            for reply in replies:
+                attach(reply)
+
+        for root in roots:
+            attach(root)
+        return roots
 
 
 @api_view(["GET"])
@@ -136,41 +188,17 @@ def user_comments(request: Request, username: str) -> Response:
             Q(novel__is_adult=True)
             | Q(chapter__novel_from_source__novel__is_adult=True)
         )
-    # Paginate first, then resolve the page's reply trees and the viewer's
-    # votes in bulk — the same ``comment_children``/``comment_user_votes``
-    # context the thread views pass — instead of one query per comment for
-    # each. Replies carry the comment's target (and the viewer's reading
+    # The sequence resolves each page's reply trees and the viewer's votes
+    # in bulk when the paginator slices it, instead of one query per comment
+    # for each. Replies carry the comment's target (and the viewer's reading
     # history) because the profile serializer reads both off every reply.
     # Like the thread views, replies truncate at ``MAX_REPLY_DEPTH`` (50).
-    paginator, page_obj = paginate(
-        request, comments, COMMENTS_PAGE_SIZE, COMMENTS_MAX_PAGE_SIZE
-    )
-    roots = list(page_obj)
-    children, reply_ids = _load_replies(
-        [comment.id for comment in roots],
-        select_related=COMMENT_SELECT_RELATED,
-        prefetches=_comment_title_prefetches(request.user),
-    )
-    user_votes = viewer_votes(request, [comment.id for comment in roots] + reply_ids)
-    results = CommentSerializer(
-        roots,
-        many=True,
-        profile="profile",
-        context={
-            "request": request,
-            "comment_children": children,
-            "comment_user_votes": user_votes,
-        },
-    ).data
-    return Response(
-        ProfileCommentsPageSerializer(
-            {
-                "count": paginator.count,
-                "total_pages": paginator.num_pages,
-                "current_page": page_obj.number,
-                "results": results,
-            }
-        ).data
+    return paginate(
+        request,
+        _ProfileCommentRoots(comments, request, request.user),
+        ProfileCommentSerializer,
+        page_size=COMMENTS_PAGE_SIZE,
+        max_page_size=COMMENTS_MAX_PAGE_SIZE,
     )
 
 
@@ -186,8 +214,12 @@ def user_reading_lists(request: Request, username: str) -> Response:
     query_set = reading_lists_queryset(viewer, full=False).filter(user=owner)
     if not is_owner:
         query_set = query_set.filter(is_public=True)
-    return _paginated_response(
-        request, query_set.order_by("-updated_at"), ReadingListSerializer
+    return paginate(
+        request,
+        query_set.order_by("-updated_at"),
+        ReadingListSerializer,
+        page_size=20,
+        max_page_size=100,
     )
 
 
@@ -199,8 +231,13 @@ def user_friends(request: Request, username: str) -> Response:
     from lncrawler_api.views.friends_views import friend_user_queryset
 
     friends = friend_user_queryset(owner).order_by("username")
-    return _paginated_response(
-        request, friends, partial(UserSerializer, profile="compact")
+    return paginate(
+        request,
+        friends,
+        UserSerializer,
+        profile="compact",
+        page_size=20,
+        max_page_size=100,
     )
 
 

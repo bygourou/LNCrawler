@@ -2,10 +2,10 @@ import { commentService } from '@services/comment.service';
 import { createCommentsCache, type CommentTarget } from './commentsCache';
 
 // Shared by every visit: comments reopened in the same session make no request
-export const commentsCache = createCommentsCache((target) =>
+export const commentsCache = createCommentsCache((target, page) =>
   target.kind === 'chapter'
-    ? commentService.getChapterComments(target.novelSlug, target.sourceSlug, target.chapterNumber)
-    : commentService.getNovelComments(target.novelSlug),
+    ? commentService.getChapterComments(target.novelSlug, target.sourceSlug, target.chapterNumber, page)
+    : commentService.getNovelComments(target.novelSlug, page),
 );
 
 // Unsent comment text per target and parent, kept while the reader moves between chapters

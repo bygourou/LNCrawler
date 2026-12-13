@@ -18,17 +18,23 @@ type Hook = ReturnType<typeof useChapterPages>;
 const getChapters = vi.mocked(novelService.getNovelChapters);
 let roots: Root[] = [];
 
-// A page of 35 chapters, or a search that finds 7; a chapter number asked with `around` is on page 3
-const response = (page: number, search: string): NovelChaptersResponse => ({
-  chapters: [{ id: `${search}-${page}`, chapter_id: page, number: page, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true }],
-  count: search ? 7 : 35,
-  total_pages: search ? 1 : 4,
-  current_page: page,
-  novel_title: 'Rising',
-  source_name: 'site',
-  is_dmca: false,
-  has_volumes: false,
-});
+// A page of 35 chapters, or a search that finds 7; a chapter number asked with `around` is on page 3,
+// which the response declares in its `page` field.
+const response = (page: number, search: string): NovelChaptersResponse => {
+  const totalPages = search ? 1 : 4;
+  return {
+    results: [{ id: `${search}-${page}`, chapter_id: page, number: page, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true }],
+    count: search ? 7 : 35,
+    total_pages: totalPages,
+    page,
+    next: page >= totalPages ? null : `https://api.test/chapters/?page=${page + 1}`,
+    previous: page === 1 ? null : page === 2 ? 'https://api.test/chapters/' : `https://api.test/chapters/?page=${page - 1}`,
+    novel_title: 'Rising',
+    source_name: 'site',
+    is_dmca: false,
+    has_volumes: false,
+  };
+};
 
 // Renders the hook into a probe component and returns a getter for its latest value, and a render with new options
 const mount = (options: Options) => {
@@ -97,5 +103,26 @@ describe('useChapterPages', () => {
     answerDragon(response(1, 'dragon'));
     await settle();
     expect(hook().view?.query).toBe('elf');
+  });
+
+  it('reloads the first page only when a later page is past the end (404)', async () => {
+    const { hook } = mount({ novelSlug: 'pagesfail', sourceSlug: 'site', currentChapterId: 25, query: '' });
+    await settle();
+    expect(getChapters).toHaveBeenCalledTimes(1);
+
+    // A non-404 failure reports instead of reloading the first page.
+    getChapters.mockRejectedValueOnce(Object.assign(new Error('boom'), { response: { status: 500 } }));
+    hook().loadPages(4, 4);
+    await settle();
+    expect(hook().failed).toBe(true);
+    expect(getChapters).toHaveBeenCalledTimes(2);
+
+    // A 404 (the list shrank) reloads from the first page.
+    getChapters.mockRejectedValueOnce(Object.assign(new Error('past the end'), { response: { status: 404 } }));
+    hook().loadPages(4, 4);
+    await settle();
+    expect(getChapters).toHaveBeenCalledTimes(4);
+    expect(hook().failed).toBe(false);
+    expect(hook().view?.pages.get(3)).toBeDefined();
   });
 });

@@ -9,24 +9,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from lncrawler_api.models.chat_models import ChatMessage
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers.chat_serializers import (
     AddChatMessageInputSerializer,
     ChatMessageSerializer,
     EditChatMessageInputSerializer,
-    ListChatQuerySerializer,
 )
 from lncrawler_api.utils import InvalidAuthoring, get_client_ip
-from lncrawler_api.utils.pagination import paginated_response
 
 
 @api_view(["GET"])
 def list_chat(request: Request) -> Response:
-    """List chat messages, newest first. Envelope: {count, total_pages, current_page, results}."""
-    query_serializer = ListChatQuerySerializer(data=request.query_params)
-    query_serializer.is_valid(raise_exception=True)
+    """List chat messages, newest first, in the shared paginated envelope."""
     messages = ChatMessage.objects.select_related("parent", "user")
-    return paginated_response(
-        request, messages, ChatMessageSerializer, default_size=100, max_size=100
+    return paginate(
+        request, messages, ChatMessageSerializer, page_size=100, max_page_size=100
     )
 
 

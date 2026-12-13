@@ -571,6 +571,7 @@
     "cancelReply": "Cancelar resposta",
     "reply": "Responder",
     "loadFailed": "Falha ao carregar os comentários. Tente atualizar a página.",
+    "loadMore": "Carregar mais comentários",
     "noComments": "Ainda não há comentários. Seja o primeiro a comentar!",
     "end": "Esses são todos os comentários deste romance."
   },

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { NovelChaptersResponse } from '@models/novels_types';
 import { chapterIndex, pageRange } from './chapterList';
 
-// A page of the unfiltered list with the given chapter numbers
-const page = (current_page: number, chapterIds: number[]): NovelChaptersResponse => ({
-  chapters: chapterIds.map((chapter_id) => ({ id: `${chapter_id}`, chapter_id, number: chapter_id, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true })),
+// A page of the unfiltered list with the given chapter numbers; `page` is its number
+const page = (pageNumber: number, chapterIds: number[]): NovelChaptersResponse => ({
+  results: chapterIds.map((chapter_id) => ({ id: `${chapter_id}`, chapter_id, number: chapter_id, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true })),
   count: 350,
   total_pages: 4,
-  current_page,
+  page: pageNumber,
+  next: pageNumber >= 4 ? null : `https://api.test/chapters/?page=${pageNumber + 1}`,
+  previous: pageNumber === 1 ? null : pageNumber === 2 ? 'https://api.test/chapters/' : `https://api.test/chapters/?page=${pageNumber - 1}`,
   novel_title: 'Rising',
   source_name: 'site',
   is_dmca: false,
@@ -36,6 +38,11 @@ describe('pageRange', () => {
 describe('chapterIndex', () => {
   it('gives the index in the whole list of a chapter on page 3', () => {
     expect(chapterIndex(page(3, [201, 202, 203]), 202)).toBe(201);
+  });
+
+  it('reads the page number of page 2 and of the last page from the declared page', () => {
+    expect(chapterIndex(page(2, [101]), 101)).toBe(100);
+    expect(chapterIndex(page(4, [301]), 301)).toBe(300);
   });
 
   it('gives null when the chapter is not on the page', () => {

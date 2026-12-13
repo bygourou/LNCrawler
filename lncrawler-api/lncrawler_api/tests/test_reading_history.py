@@ -99,11 +99,16 @@ class ReadingHistoryListTests(TestCase):
         first = self.history().json()
         second = self.history("?page=2").json()
 
+        self.assertEqual(
+            set(first), {"count", "next", "previous", "total_pages", "results"}
+        )
         self.assertEqual(first["count"], 21)
         self.assertEqual(first["total_pages"], 2)
-        self.assertEqual(first["current_page"], 1)
+        self.assertIsNotNone(first["next"])
+        self.assertIsNone(first["previous"])
         self.assertEqual(len(first["results"]), 20)
         self.assertEqual(len(second["results"]), 1)
+        self.assertEqual(self.history("?page=3").status_code, 404)
 
     def test_entries_sharing_a_timestamp_are_paged_without_repeats(self) -> None:
         self.read("bar", days_ago=1)

@@ -571,6 +571,7 @@
     "cancelReply": "Avbryt svar",
     "reply": "Svara",
     "loadFailed": "Det gick inte att ladda kommentarer. Prova att uppdatera sidan.",
+    "loadMore": "Ladda fler kommentarer",
     "noComments": "Inga kommentarer än. Bli den första att kommentera!",
     "end": "Det var alla kommentarer till den här romanen."
   },

@@ -3,10 +3,7 @@ from typing import Any
 from rest_framework import serializers
 
 from lncrawler_api.models.chat_models import ChatMessage
-from lncrawler_api.serializers.fields import (
-    AuthorResolutionSerializer,
-    PaginationQuerySerializer,
-)
+from lncrawler_api.serializers.fields import AuthorResolutionSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
 from lncrawler_api.utils.authoring import MAX_MESSAGE_LENGTH
 
@@ -42,11 +39,6 @@ class ChatMessageSerializer(serializers.ModelSerializer[ChatMessage]):
             "author_name": parent.author_name,
             "message": parent.message[:PARENT_PREVIEW_LENGTH],
         }
-
-
-class ListChatQuerySerializer(PaginationQuerySerializer):
-    page_size_default = 100
-    page_size_max = 100
 
 
 class AddChatMessageInputSerializer(AuthorResolutionSerializer):

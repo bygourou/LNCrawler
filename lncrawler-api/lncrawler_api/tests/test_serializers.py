@@ -392,6 +392,7 @@ class SerializerProfileTests(TestCase):
                     "date_joined",
                     "social_links",
                     "friendship_status",
+                    "friendship_id",
                     "friend_count",
                     "visibility",
                     "pinned_novels",

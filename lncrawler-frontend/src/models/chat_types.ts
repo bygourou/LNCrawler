@@ -1,3 +1,4 @@
+import type { Paginated } from './pagination';
 import { User } from './user_types';
 
 interface ChatParent {
@@ -17,12 +18,7 @@ export interface ChatMessage {
   parent: ChatParent | null;
 }
 
-export interface ChatPageResponse {
-  count: number;
-  total_pages: number;
-  current_page: number;
-  results: ChatMessage[];
-}
+export type ChatPageResponse = Paginated<ChatMessage>;
 
 export interface ChatMessagePayload {
   author_name: string;

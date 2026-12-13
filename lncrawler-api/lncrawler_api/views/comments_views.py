@@ -1,7 +1,8 @@
-from collections.abc import Iterable
-from typing import Any
+from collections.abc import Iterable, Sequence
+from typing import Any, overload
 from uuid import UUID
 
+from django.db.models import QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -16,6 +17,7 @@ from auth_app.models import CustomUser
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment, CommentQuerySet, CommentVote
 from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers.comments_serializers import (
     AddCommentInputSerializer,
     CommentSerializer,
@@ -131,41 +133,87 @@ def _create_comment(
     return comment
 
 
+class _ThreadRoots(Sequence[Comment]):
+    """Ranked roots as a sequence, loading each sliced page's reply trees.
+
+    ``paginate`` slices this sequence through its paginator and only then
+    serializes the page, so slicing is the moment the page's roots are known:
+    their replies are loaded level by level into the ``parent_id -> [children]``
+    map (and the viewer's votes into their map) that the serializer context
+    already references, and the recursive serializer never queries.
+    """
+
+    def __init__(
+        self,
+        roots: QuerySet[Comment],
+        request: Request,
+        children: dict[UUID | None, list[Comment]],
+        user_votes: dict[UUID, str],
+    ) -> None:
+        self._roots = roots
+        self._request = request
+        self._children = children
+        self._user_votes = user_votes
+        self._count: int | None = None
+
+    def __len__(self) -> int:
+        if self._count is None:
+            self._count = self._roots.count()
+        return self._count
+
+    @overload
+    def __getitem__(self, index: int) -> Comment: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> list[Comment]: ...
+
+    def __getitem__(self, index: int | slice) -> Comment | list[Comment]:
+        if isinstance(index, slice):
+            roots: list[Comment] = list(self._roots[index])
+            self._load_page(roots)
+            return roots
+        page: list[Comment] = list(self._roots[index : index + 1])
+        if not page:
+            raise IndexError(index)
+        self._load_page(page)
+        return page[0]
+
+    def _load_page(self, roots: list[Comment]) -> None:
+        if not roots:
+            return
+        children, reply_ids = _load_replies([comment.id for comment in roots])
+        self._children.update(children)
+        self._user_votes.update(
+            viewer_votes(self._request, [comment.id for comment in roots] + reply_ids)
+        )
+
+
 def _threaded_comments_response(
     request: Request, comments: CommentQuerySet
 ) -> Response:
-    """Serialize every top-level comment with its full reply tree, as a plain list.
+    """Paginate the top-level comments, each with its full reply tree.
 
     ``comments`` is the base queryset of the target (novel or chapter, replies
-    included). Threads are small, so all the roots are loaded and ranked in the
-    database without pagination. Their replies are loaded level by level and
-    stitched into a ``parent_id -> [children]`` map so the recursive serializer
-    never queries. The viewer's votes are fetched in one query for the roots and
-    every reply loaded with them.
-
-    Roots are ranked by vote score, highest first (then newest first). Replies
-    are always newest first.
+    included). Roots are ranked by vote score, highest first (then newest
+    first); replies are always newest first. Only the page's roots are loaded,
+    with their replies level by level (see ``_ThreadRoots``).
     """
-    roots = list(
+    roots = (
         comments.roots()
         .ranked()
         .select_related("user", "chapter__novel_from_source__external_source")
     )
-    children, reply_ids = _load_replies([comment.id for comment in roots])
-
-    user_votes = viewer_votes(request, [comment.id for comment in roots] + reply_ids)
-
-    serializer = CommentSerializer(
-        roots,
-        many=True,
+    children: dict[UUID | None, list[Comment]] = {}
+    user_votes: dict[UUID, str] = {}
+    return paginate(
+        request,
+        _ThreadRoots(roots, request, children, user_votes),
+        CommentSerializer,
         profile="thread",
-        context={
-            "request": request,
-            "comment_children": children,
-            "comment_user_votes": user_votes,
-        },
+        page_size=20,
+        max_page_size=100,
+        context={"comment_children": children, "comment_user_votes": user_votes},
     )
-    return Response(serializer.data)
 
 
 @api_view(["GET"])

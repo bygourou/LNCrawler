@@ -11,8 +11,8 @@ from rest_framework.response import Response
 
 from auth_app.models import CustomUser
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers.reviews_serializers import (
-    NovelReviewsQuerySerializer,
     ReactionCreateSerializer,
     ReactionSerializer,
     ReviewCreateSerializer,
@@ -20,23 +20,18 @@ from lncrawler_api.serializers.reviews_serializers import (
 )
 from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.ip_utils import get_client_ip
-from lncrawler_api.utils.pagination import paginated_reviews_response
 
 
 @api_view(["GET"])
 def novel_reviews(request: Request, novel_slug: str) -> Response:
-    """Get all reviews for a novel with pagination"""
+    """Get all reviews for a novel, in the shared paginated envelope."""
     novel = resolve_novel_slug(novel_slug)
-    query_serializer = NovelReviewsQuerySerializer(data=request.query_params)
-    query_serializer.is_valid(raise_exception=True)
     reviews = (
         Review.objects.filter(novel=novel)
         .select_related("user", "novel__canonical_source")
         .prefetch_related("reactions__user")
     )
-    return paginated_reviews_response(
-        request, reviews, ReviewSerializer, default_size=4
-    )
+    return paginate(request, reviews, ReviewSerializer, page_size=4, max_page_size=50)
 
 
 @api_view(["POST"])

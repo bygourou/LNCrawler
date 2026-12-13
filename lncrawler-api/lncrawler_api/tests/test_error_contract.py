@@ -84,7 +84,7 @@ class DownloaderErrorContractTests(TestCase):
     def test_valid_job_type_query_is_accepted(self) -> None:
         response = self.client.get(reverse("list_jobs"), {"job_type": "download"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(payload(response), [])
+        self.assertEqual(payload(response)["results"], [])
 
     def test_invalid_json_is_400(self) -> None:
         response = self.client.post(

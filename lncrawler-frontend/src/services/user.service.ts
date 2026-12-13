@@ -1,6 +1,7 @@
 import api, { getCsrfToken } from './api';
 import { API_BASE_URL } from './config';
-import { LibraryFolder, LibraryListResponse, ReadingHistory } from '@models/novels_types';
+import { LibraryFolder, LibraryListResponse, ReadingHistory, ReadingHistoryEntry } from '@models/novels_types';
+import type { Paginated } from '@models/pagination';
 
 export type LibrarySort = 'custom' | 'title' | 'date_added' | 'rating';
 
@@ -120,7 +121,7 @@ const userService = {
   },
 
   // List reading history entries
-  listReadingHistory: async (page = 1, pageSize = 24) => {
+  listReadingHistory: async (page = 1, pageSize = 24): Promise<Paginated<ReadingHistoryEntry>> => {
     const response = await api.get(`/users/reading-history/?page=${page}&page_size=${pageSize}`);
     return response.data;
   },

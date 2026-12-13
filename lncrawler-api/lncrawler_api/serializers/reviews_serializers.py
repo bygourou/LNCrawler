@@ -4,7 +4,6 @@ from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
-from lncrawler_api.serializers.fields import PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.users_serializers import UserSerializer
 from lncrawler_api.utils.ip_utils import get_client_ip
@@ -94,11 +93,6 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Review]):
                 return ReactionSerializer(reaction).data
 
         return None
-
-
-class NovelReviewsQuerySerializer(PaginationQuerySerializer):
-    page_size_default = 4
-    page_size_max = 50
 
 
 class ReviewCreateSerializer(serializers.ModelSerializer[Review]):

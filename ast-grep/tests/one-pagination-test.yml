@@ -1,0 +1,13 @@
+id: one-pagination
+valid:
+  - |
+    from lncrawler_api.pagination import paginate
+  - |
+    return paginate(request, novels, NovelSerializer, page_size=24)
+invalid:
+  - |
+    from django.core.paginator import Paginator
+  - |
+    paginator = Paginator(chapters, page_size)
+  - |
+    body = {"count": n, "total_pages": pages, "results": rows}

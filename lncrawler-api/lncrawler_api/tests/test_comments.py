@@ -98,25 +98,44 @@ class CommentThreadTests(TestCase):
         )
         return self.client.get(url)
 
-    def test_chapter_comments_returns_a_plain_list(self) -> None:
+    def test_chapter_comments_returns_the_paginated_envelope(self) -> None:
         comment = self.chapter_comment("Hello")
         response = self.get_chapter_comments()
         self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(payload(response), list)
-        self.assertEqual([item["id"] for item in payload(response)], [str(comment.id)])
-
-    def test_all_roots_are_returned_in_one_response(self) -> None:
-        roots = [self.chapter_comment(f"Root {index}") for index in range(25)]
-        response = self.get_chapter_comments()
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(payload(response)), 25)
+        body = payload(response)
         self.assertEqual(
-            {item["id"] for item in payload(response)}, {str(root.id) for root in roots}
+            set(body), {"count", "next", "previous", "total_pages", "results"}
+        )
+        self.assertEqual(body["count"], 1)
+        self.assertEqual(body["total_pages"], 1)
+        self.assertIsNone(body["next"])
+        self.assertEqual([item["id"] for item in body["results"]], [str(comment.id)])
+
+    def test_roots_are_paginated_twenty_to_a_page(self) -> None:
+        roots = [self.chapter_comment(f"Root {index}") for index in range(25)]
+        first = payload(self.get_chapter_comments())
+        self.assertEqual(first["count"], 25)
+        self.assertEqual(first["total_pages"], 2)
+        self.assertEqual(len(first["results"]), 20)
+        self.assertIsNotNone(first["next"])
+        second = payload(self.get_chapter_comments(page=2))
+        self.assertEqual(len(second["results"]), 5)
+        self.assertIsNone(second["next"])
+        self.assertEqual(
+            {item["id"] for item in first["results"] + second["results"]},
+            {str(root.id) for root in roots},
         )
 
-    def test_oldest_root_keeps_its_reply_chain_among_many_roots(self) -> None:
-        # The oldest of 25 roots sits behind 24 newer ones and still returns its
-        # three-level reply chain in the same response.
+    def test_bad_pagination_params_are_400_and_past_last_page_404(self) -> None:
+        self.chapter_comment("Hello")
+        for params in ({"page": "abc"}, {"page_size": "abc"}, {"page_size": 101}):
+            with self.subTest(params=params):
+                self.assertEqual(self.get_chapter_comments(**params).status_code, 400)
+        self.assertEqual(self.get_chapter_comments(page=2).status_code, 404)
+
+    def test_oldest_root_keeps_its_reply_chain_on_its_page(self) -> None:
+        # The oldest of 25 roots sits behind 24 newer ones (so on page 2) and
+        # still returns its three-level reply chain there.
         old_root = self.chapter_comment("Old root")
         level_1 = self.chapter_comment("Level 1", parent=old_root)
         level_2 = self.chapter_comment("Level 2", parent=level_1)
@@ -124,11 +143,10 @@ class CommentThreadTests(TestCase):
         for index in range(24):
             self.chapter_comment(f"Root {index}")
 
-        response = self.get_chapter_comments()
-        self.assertEqual(len(payload(response)), 25)
-        oldest = next(
-            item for item in payload(response) if item["id"] == str(old_root.id)
-        )
+        response = self.get_chapter_comments(page=2)
+        results = payload(response)["results"]
+        self.assertEqual(len(results), 5)
+        oldest = next(item for item in results if item["id"] == str(old_root.id))
         reply = oldest["replies"][0]
         self.assertEqual(reply["id"], str(level_1.id))
         self.assertEqual(reply["replies"][0]["id"], str(level_2.id))
@@ -138,9 +156,9 @@ class CommentThreadTests(TestCase):
     def test_replies_are_not_listed_as_roots(self) -> None:
         root = self.chapter_comment("Root")
         self.chapter_comment("Reply", parent=root)
-        response = self.get_chapter_comments()
-        self.assertEqual(len(payload(response)), 1)
-        self.assertEqual(payload(response)[0]["id"], str(root.id))
+        results = payload(self.get_chapter_comments())["results"]
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["id"], str(root.id))
 
     def test_roots_are_ranked_by_score_then_newest(self) -> None:
         # Created oldest first: score 5, then 9, then 5 again (newest).
@@ -148,7 +166,7 @@ class CommentThreadTests(TestCase):
         second = self.chapter_comment("second", upvotes=9, downvotes=0)
         third = self.chapter_comment("third", upvotes=7, downvotes=2)
 
-        results = payload(self.get_chapter_comments())
+        results = payload(self.get_chapter_comments())["results"]
         self.assertEqual(
             [c["id"] for c in results], [str(second.id), str(third.id), str(first.id)]
         )
@@ -158,7 +176,7 @@ class CommentThreadTests(TestCase):
         reply = self.chapter_comment("Reply", parent=root)
         nested = self.chapter_comment("Nested", parent=reply)
 
-        results = payload(self.get_chapter_comments())
+        results = payload(self.get_chapter_comments())["results"]
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["id"], str(root.id))
         self.assertEqual(len(results[0]["replies"]), 1)
@@ -260,7 +278,7 @@ class CommentThreadTests(TestCase):
         self.assertEqual(data["comment_count"], 0)
         self.assertIsNone(data["top_comment"])
 
-    def test_novel_comments_returns_a_plain_list(self) -> None:
+    def test_novel_comments_returns_the_paginated_envelope(self) -> None:
         novel_comment = Comment.objects.create(
             novel=self.novel, author_name="reader", message="On the novel"
         )
@@ -268,13 +286,13 @@ class CommentThreadTests(TestCase):
         url = reverse("novel_comments", kwargs={"novel_slug": "comments"})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(payload(response), list)
-        self.assertEqual(len(payload(response)), 2)
-        self.assertIn(str(novel_comment.id), [item["id"] for item in payload(response)])
-        by_id = {item["id"]: item for item in payload(response)}
+        results = payload(response)["results"]
+        self.assertEqual(len(results), 2)
+        self.assertIn(str(novel_comment.id), [item["id"] for item in results])
+        by_id = {item["id"]: item for item in results}
         self.assertEqual(by_id[str(novel_comment.id)]["type"], "novel")
         chapter_item = next(
-            item for item in payload(response) if item["id"] != str(novel_comment.id)
+            item for item in results if item["id"] != str(novel_comment.id)
         )
         self.assertEqual(chapter_item["type"], "chapter")
         self.assertEqual(chapter_item["source_slug"], "site")
@@ -660,14 +678,18 @@ class ProfileCommentsTests(TestCase):
         # No params: the default page size is 20.
         first = self.client.get(url)
         self.assertEqual(first.status_code, 200, payload(first))
+        self.assertEqual(
+            set(payload(first)),
+            {"count", "next", "previous", "total_pages", "results"},
+        )
         self.assertEqual(payload(first)["count"], 25)
         self.assertEqual(payload(first)["total_pages"], 2)
-        self.assertEqual(payload(first)["current_page"], 1)
+        self.assertIsNotNone(payload(first)["next"])
         self.assertEqual(len(payload(first)["results"]), 20)
 
         second = self.client.get(url, {"page": 2})
-        self.assertEqual(payload(second)["current_page"], 2)
         self.assertEqual(payload(second)["total_pages"], 2)
+        self.assertIsNone(payload(second)["next"])
         self.assertEqual(len(payload(second)["results"]), 5)
         self.assertEqual(
             {item["id"] for item in payload(first)["results"]}
@@ -675,13 +697,9 @@ class ProfileCommentsTests(TestCase):
             {str(comment.id) for comment in comments},
         )
 
-        # An out-of-range page clamps to the last page.
-        last = self.client.get(url, {"page": 999})
-        self.assertEqual(payload(last)["current_page"], 2)
-        self.assertEqual(
-            [item["id"] for item in payload(last)["results"]],
-            [item["id"] for item in payload(second)["results"]],
-        )
+        # An out-of-range page is a 404, and a bad page_size a 400.
+        self.assertEqual(self.client.get(url, {"page": 999}).status_code, 404)
+        self.assertEqual(self.client.get(url, {"page_size": 101}).status_code, 400)
 
         # An explicit page_size is honoured.
         sized = self.client.get(url, {"page_size": 10})

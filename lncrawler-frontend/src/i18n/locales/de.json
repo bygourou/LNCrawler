@@ -571,6 +571,7 @@
     "cancelReply": "Antwort abbrechen",
     "reply": "Antworten",
     "loadFailed": "Kommentare konnten nicht geladen werden. Bitte versuche, die Seite neu zu laden.",
+    "loadMore": "Mehr Kommentare laden",
     "noComments": "Noch keine Kommentare. Sei der Erste, der kommentiert!",
     "end": "Das sind alle Kommentare zu diesem Roman."
   },

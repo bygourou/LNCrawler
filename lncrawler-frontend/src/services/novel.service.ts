@@ -1,6 +1,6 @@
 import api from './api';
 import { API_BASE_URL } from './config';
-import { NovelChaptersResponse, SourceDetailResponse } from '@models/novels_types';
+import { NovelChaptersResponse, NovelSearchResponse, SourceDetailResponse } from '@models/novels_types';
 import type { NovelSort } from '../generated/sharedConstants';
 
 // View count reads best most-viewed first; every other sort starts ascending.
@@ -76,7 +76,7 @@ export const novelService = {
     sort_by?: NovelSort;
     sort_order?: 'asc' | 'desc';
     adult?: 'hide' | 'show' | 'only';
-  }) => {
+  }): Promise<NovelSearchResponse> => {
     // Empty strings and 0 are left out, as before; empty arrays add nothing.
     const response = await api.get('/novels/search/', {
       params: {

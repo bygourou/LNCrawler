@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from auth_app.models import CustomUser
 from lncrawler_api.models import Job
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers.downloader_serializers import (
     DownloadResultsSerializer,
     DownloadStatusSerializer,
@@ -124,7 +125,7 @@ def list_jobs(request: Request) -> Response:
             ]
         )
     jobs = jobs.order_by("-created_at")
-    return Response(JobSerializer(jobs, many=True).data)
+    return paginate(request, jobs, JobSerializer, page_size=20, max_page_size=100)
 
 
 @api_view(["GET"])

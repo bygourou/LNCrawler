@@ -46,16 +46,35 @@ class SourceGalleryTests(MergeTestCase):
         )
         return self.client.get(url, params)
 
+    def test_envelope_and_extras_keys(self) -> None:
+        data = payload(self.get_gallery())
+        self.assertEqual(
+            set(data),
+            {
+                "count",
+                "next",
+                "previous",
+                "total_pages",
+                "results",
+                "novel_id",
+                "novel_title",
+                "novel_slug",
+                "source_id",
+                "source_name",
+                "source_slug",
+            },
+        )
+
     def test_lists_chapter_images_in_chapter_order(self) -> None:
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(payload(response)["count"], 3)
         self.assertEqual(
-            [image["image_name"] for image in payload(response)["images"]],
+            [image["image_name"] for image in payload(response)["results"]],
             ["a.jpg", "b.jpg", "c.jpg"],
         )
         self.assertEqual(
-            payload(response)["images"][0]["chapter_display_title"], "Chapter 1"
+            payload(response)["results"][0]["chapter_display_title"], "Chapter 1"
         )
 
     def test_overview_picture_is_listed_first(self) -> None:
@@ -65,7 +84,7 @@ class SourceGalleryTests(MergeTestCase):
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(payload(response)["count"], 4)
-        self.assertEqual(payload(response)["images"][0]["image_name"], "overview.png")
+        self.assertEqual(payload(response)["results"][0]["image_name"], "overview.png")
 
     def test_overview_path_without_a_file_is_not_counted(self) -> None:
         self.source.overview_picture_file = "missing.png"
@@ -78,10 +97,16 @@ class SourceGalleryTests(MergeTestCase):
         response = self.get_gallery(page=2, page_size=2)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(payload(response)["total_pages"], 2)
-        self.assertEqual(payload(response)["current_page"], 2)
+        self.assertIsNone(payload(response)["next"])
+        # DRF drops the page parameter on the link back to page 1
+        self.assertNotIn("page=2", payload(response)["previous"])
         self.assertEqual(
-            [image["image_name"] for image in payload(response)["images"]], ["c.jpg"]
+            [image["image_name"] for image in payload(response)["results"]], ["c.jpg"]
         )
+
+    def test_page_past_the_last_is_404(self) -> None:
+        response = self.get_gallery(page=3, page_size=2)
+        self.assertEqual(response.status_code, 404)
 
     def test_non_numeric_page_is_rejected(self) -> None:
         response = self.get_gallery(page="abc")
@@ -93,9 +118,10 @@ class SourceGalleryTests(MergeTestCase):
             with self.subTest(page_size=raw):
                 response = self.get_gallery(page_size=raw)
                 self.assertEqual(response.status_code, 400)
+                self.assertIn("page_size", payload(response)["errors"])
 
     def test_source_without_a_source_path_does_not_500(self) -> None:
         NovelFromSource.objects.filter(pk=self.source.pk).update(source_folder=None)
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(payload(response)["images"], [])
+        self.assertEqual(payload(response)["results"], [])

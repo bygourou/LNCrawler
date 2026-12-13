@@ -9,7 +9,6 @@ from lncrawler_api.models.users_models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
-from lncrawler_api.serializers.fields import PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
@@ -154,18 +153,10 @@ class ReadingListSerializer(
         ).data
 
 
-class ListAllReadingListsQuerySerializer(PaginationQuerySerializer):
-    page_size_default = 20
-    page_size_max = 100
-
+class ListAllReadingListsQuerySerializer(serializers.Serializer[Any]):
     search = serializers.CharField(
         required=False, default="", allow_blank=True, trim_whitespace=False
     )
-
-
-class GetUserReadingListsQuerySerializer(PaginationQuerySerializer):
-    page_size_default = 20
-    page_size_max = 100
 
 
 class AddNovelToListInputSerializer(serializers.Serializer[Any]):

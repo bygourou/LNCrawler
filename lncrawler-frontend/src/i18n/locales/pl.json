@@ -571,6 +571,7 @@
     "cancelReply": "Anuluj odpowiedź",
     "reply": "Odpowiedz",
     "loadFailed": "Nie udało się wczytać komentarzy. Spróbuj odświeżyć stronę.",
+    "loadMore": "Załaduj więcej komentarzy",
     "noComments": "Brak komentarzy. Bądź pierwszy, który skomentuje!",
     "end": "To wszystkie komentarze do tej powieści."
   },

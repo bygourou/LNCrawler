@@ -1,8 +1,10 @@
-from typing import Any
+from typing import Any, cast
 
 from rest_framework import serializers
 
+from lncrawler_api.models.comments_models import Comment
 from lncrawler_api.models.users_models import Friendship, ProfilePinnedNovel
+from lncrawler_api.serializers.comments_serializers import CommentSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
 
 
@@ -25,15 +27,27 @@ class ProfilePinnedNovelSerializer(serializers.ModelSerializer[ProfilePinnedNove
         read_only_fields = fields
 
 
-class ProfileCommentsPageSerializer(serializers.Serializer[Any]):
-    """The paginated envelope of ``user_comments``. ``results`` carries the
-    comment page the view already serialized in bulk (with its replies and
-    the viewer's votes resolved), so the envelope stays a plain wrapper."""
+class ProfileCommentSerializer(CommentSerializer):
+    """A profile-tab comment, for use through ``paginate``.
 
-    count = serializers.IntegerField(read_only=True)
-    total_pages = serializers.IntegerField(read_only=True)
-    current_page = serializers.IntegerField(read_only=True)
-    results = serializers.SerializerMethodField()
+    The view resolves each page's reply trees and the viewer's votes in bulk
+    and attaches them to the comment objects (``_profile_replies`` /
+    ``_profile_user_vote``) before the paginator hands them over, so the
+    nested serialization stays query-free without a serializer context.
+    """
 
-    def get_results(self, obj: dict[str, Any]) -> Any:
-        return obj["results"]
+    default_profile = "profile"
+
+    def get_replies(self, obj: Comment) -> list[Any]:
+        replies = getattr(obj, "_profile_replies", None)
+        if replies is None:
+            return super().get_replies(obj)
+        return [
+            ProfileCommentSerializer(reply, context=self.context).data
+            for reply in replies
+        ]
+
+    def get_user_vote(self, obj: Comment) -> str | None:
+        if hasattr(obj, "_profile_user_vote"):
+            return cast("str | None", obj._profile_user_vote)
+        return super().get_user_vote(obj)

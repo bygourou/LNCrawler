@@ -3,6 +3,7 @@ import { Box, Typography, Avatar, Grid, CircularProgress, Paper } from '@mui/mat
 import { useTranslation } from 'react-i18next';
 import { profileService } from '@services/profile.service';
 import { User } from '@models/user_types';
+import type { Paginated } from '@models/pagination';
 import { useAsync } from '@utils/useAsync';
 import UserLink from './UserLink';
 
@@ -12,8 +13,8 @@ interface FriendsSectionProps {
 
 const FriendsSection: React.FC<FriendsSectionProps> = ({ username }) => {
     const { t } = useTranslation();
-    const { data, loading } = useAsync<User[]>(() => profileService.getUserFriends(username), [username]);
-    const friends = data ?? [];
+    const { data, loading } = useAsync<Paginated<User>>(() => profileService.getUserFriends(username), [username]);
+    const friends = data?.results ?? [];
 
     if (loading) {
         return (

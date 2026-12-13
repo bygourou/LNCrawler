@@ -5,7 +5,8 @@ import { readingListService } from '@services/readinglist.service';
 import { getInitialContentLanguages, getInitialLanguageFilterEnabled } from '@context/languageInitial';
 import { getNovelSourcePath } from '@utils/Misc';
 import { parseSearchFilters } from '@utils/searchFilters';
-import type { Novel, NovelFromSource, NovelChaptersResponse } from '@models/novels_types';
+import type { Novel, NovelFromSource, NovelChaptersResponse, NovelSearchResponse } from '@models/novels_types';
+import type { Paginated } from '@models/pagination';
 import type { Review } from '@services/review.service';
 import type { ChatPageResponse } from '@models/chat_types';
 import type { ReadingList, ReadingListResponse } from '@models/readinglist_types';
@@ -160,17 +161,13 @@ export interface GalleryImage {
   image_name: string;
 }
 
-export interface GalleryData {
+export interface GalleryData extends Paginated<GalleryImage> {
   novel_id: string;
   novel_title: string;
   novel_slug: string;
   source_id: string;
   source_name: string;
   source_slug: string;
-  count: number;
-  total_pages: number;
-  current_page: number;
-  images: GalleryImage[];
 }
 
 export type GalleryLoaderData = { ok: true; data: GalleryData } | { ok: false };
@@ -187,13 +184,7 @@ export const galleryLoader = ({ params, request }: LoaderFunctionArgs): AsyncDat
   };
 };
 
-export interface SearchData {
-  results: Novel[];
-  count: number;
-  total_pages: number;
-  current_page: number;
-  // Adult matches left out by the "hide" filter (0 for other modes).
-  hidden_adult?: number;
+export interface SearchData extends NovelSearchResponse {
   tags?: string[];
   authors?: string[];
   statuses?: string[];

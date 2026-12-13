@@ -43,6 +43,20 @@ class ReviewEndpointTests(TestCase):
         url = reverse("novel_reviews", kwargs={"novel_slug": "reviewed"})
         response = self.client.get(url, {"page": 1, "page_size": 4})
         self.assertEqual(response.status_code, 200, payload(response))
+        body = payload(response)
+        self.assertEqual(
+            set(body), {"count", "next", "previous", "total_pages", "results"}
+        )
+        self.assertEqual(body["count"], 1)
+        self.assertEqual(body["total_pages"], 1)
+        self.assertEqual(
+            [item["id"] for item in body["results"]], [str(self.review.id)]
+        )
+
+    def test_list_past_last_page_is_404(self) -> None:
+        url = reverse("novel_reviews", kwargs={"novel_slug": "reviewed"})
+        response = self.client.get(url, {"page": 2})
+        self.assertEqual(response.status_code, 404)
 
     def test_add_rejects_an_out_of_range_rating(self) -> None:
         self.client.force_login(

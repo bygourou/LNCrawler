@@ -1,5 +1,5 @@
-from collections.abc import Collection, Iterable
-from typing import Any, cast
+from collections.abc import Collection, Iterable, Sequence
+from typing import Any, cast, overload
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
@@ -35,16 +35,16 @@ from lncrawler_api.models.users_models import (
     ReaderSettingsSlot,
     ReadingHistory,
 )
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
 )
 from lncrawler_api.serializers.users_serializers import (
+    LibraryExtrasSerializer,
     LibraryFolderInputSerializer,
     LibraryFolderSerializer,
-    LibraryListSerializer,
     LibraryQuerySerializer,
-    ListReadingHistoryQuerySerializer,
     NovelBookmarkSerializer,
     ReaderSettingsSlotSerializer,
     ReaderSettingsSlotSummarySerializer,
@@ -61,7 +61,6 @@ from lncrawler_api.services.reading_history import set_reading_position
 from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
-from lncrawler_api.utils.pagination import paginate, paginated_response
 from lncrawler_api.utils.query_helpers import (
     adult_allowed,
     exclude_adult,
@@ -170,6 +169,66 @@ def list_bookmarked_novels(request: Request) -> Response:
     )
 
 
+class _LibraryNovels(Sequence[Novel]):
+    """A user's bookmarks as library-ready novels, in bookmark order.
+
+    The paginator slices this sequence, so each page (or the whole list,
+    unpaginated) is resolved to prefetched novels in one query instead of
+    fetching every novel up front; ``count`` stays a plain COUNT."""
+
+    def __init__(
+        self,
+        bookmarks: QuerySet[NovelBookmark, NovelBookmark],
+        viewer: Any,
+        with_progress: bool,
+        viewer_bookmarked_ids: set[UUID],
+    ) -> None:
+        self._bookmarks = bookmarks
+        self._viewer = viewer
+        self._with_progress = with_progress
+        self._viewer_bookmarked_ids = viewer_bookmarked_ids
+
+    def __len__(self) -> int:
+        return self._bookmarks.count()
+
+    @overload
+    def __getitem__(self, index: int) -> Novel: ...
+    @overload
+    def __getitem__(self, index: slice) -> list[Novel]: ...
+    def __getitem__(self, index: int | slice) -> Novel | list[Novel]:
+        if isinstance(index, slice):
+            return self._novels_for(list(self._bookmarks[index]))
+        page = self._novels_for(list(self._bookmarks[index : index + 1]))
+        if not page:
+            raise IndexError(index)
+        return page[0]
+
+    def _novels_for(self, page_bookmarks: list[NovelBookmark]) -> list[Novel]:
+        novels_by_id = {
+            novel.id: novel
+            for novel in novel_queryset(
+                Novel.objects.filter(
+                    id__in=[bookmark.novel_id for bookmark in page_bookmarks]
+                ),
+                self._viewer if self._with_progress else None,
+                profile="library",
+            )
+        }
+        novels = []
+        for bookmark in page_bookmarks:
+            novel = novels_by_id[bookmark.novel_id]
+            cast(Any, novel).library_bookmark = bookmark
+            # The private list is the owner's own bookmarks, so each item is bookmarked; the public
+            # mirror shows the viewer's bookmark state.
+            cast(Any, novel).user_bookmarks = (
+                [True]
+                if self._with_progress or novel.id in self._viewer_bookmarked_ids
+                else []
+            )
+            novels.append(novel)
+        return novels
+
+
 def _library_response(
     owner: CustomUser,
     viewer: CustomUser | Any,
@@ -232,7 +291,7 @@ def _library_response(
 
     folder_qs = LibraryFolder.objects.filter(user=owner)
     folder_qs = folder_qs.annotate(count=_folder_count_annotation(allow_adult))
-    folders = LibraryFolderSerializer(folder_qs, many=True).data
+    folders = folder_qs
 
     # Resolve the viewer's own bookmark status up front so the serializer's
     # `is_bookmarked` never runs a query per row. The private list skips it: every item is bookmarked.
@@ -242,57 +301,8 @@ def _library_response(
             NovelBookmark.objects.filter(user=viewer).values_list("novel_id", flat=True)
         )
 
-    if sort == "custom":
-        page_items = list(bookmarks)
-        count = len(page_items)
-        total_pages, current_page = 1, 1
-    else:
-        paginator, page_obj = paginate(request, bookmarks, 24, 100)
-        page_items = list(page_obj)
-        count, total_pages, current_page = (
-            paginator.count,
-            paginator.num_pages,
-            page_obj.number,
-        )
-
-    novels_by_id = {
-        novel.id: novel
-        for novel in novel_queryset(
-            Novel.objects.filter(id__in=[bookmark.novel_id for bookmark in page_items]),
-            viewer if with_progress else None,
-            profile="library",
-        )
-    }
-    novels = []
-    for bookmark in page_items:
-        novel = novels_by_id[bookmark.novel_id]
-        cast(Any, novel).library_bookmark = bookmark
-        # The private list is the owner's own bookmarks, so each item is bookmarked; the public
-        # mirror shows the viewer's bookmark state.
-        cast(Any, novel).user_bookmarks = (
-            [True] if with_progress or novel.id in viewer_bookmarked_ids else []
-        )
-        novels.append(novel)
-
-    serializer = NovelSerializer(
-        novels,
-        many=True,
-        profile="library",
-        context={
-            "request": request,
-            "show_notes": show_notes,
-            "show_ratings": show_ratings,
-        },
-    )
-
-    payload = {
-        "count": count,
-        "total_pages": total_pages,
-        "current_page": current_page,
-        "results": serializer.data,
-        "folders": folders,
-        "sort": sort,
-    }
+    extras: dict[str, Any] = {"folders": folders, "sort": sort}
+    languages = query["languages"]
     if include_recommendations:
         # Seeds are the owner's bookmarks, most recently read first (then newest
         # bookmark). The full list is passed; get_novel_recommendations caps it.
@@ -308,19 +318,26 @@ def _library_response(
             .order_by(F("read_at").desc(nulls_last=True), "-created_at")
             .values_list("novel_id", flat=True)
         )
-        languages = query["languages"]
         recommendations = get_novel_recommendations(
             owner,
             list(bookmark_seeds),
             viewer,
             languages=languages,
         )
-        payload["recommendations"] = NovelSerializer(
-            recommendations,
-            many=True,
-            context={"request": request, "languages": languages},
-        ).data
-    return Response(LibraryListSerializer(payload).data)
+        extras["recommendations"] = recommendations
+    return paginate(
+        request,
+        _LibraryNovels(bookmarks, viewer, with_progress, viewer_bookmarked_ids),
+        NovelSerializer,
+        profile="library",
+        context={"show_notes": show_notes, "show_ratings": show_ratings},
+        page_size=24,
+        max_page_size=100,
+        extra=LibraryExtrasSerializer(
+            extras, context={"request": request, "languages": languages}
+        ),
+        unpaginated=sort == "custom",
+    )
 
 
 @api_view(["GET", "POST"])
@@ -552,9 +569,6 @@ def list_reading_history(request: Request) -> Response:
     The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
     An item is a novel card with ``kind`` and ``at`` (last read).
     """
-    ListReadingHistoryQuerySerializer(data=request.query_params).is_valid(
-        raise_exception=True
-    )
     user = cast(CustomUser, request.user)
     rows = _history_rows(user).prefetch_related(
         Prefetch(
@@ -563,8 +577,12 @@ def list_reading_history(request: Request) -> Response:
             to_attr="history_card_novel",
         )
     )
-    return paginated_response(
-        request, rows, ReadingHistoryListItemSerializer, default_size=20, max_size=50
+    return paginate(
+        request,
+        rows,
+        ReadingHistoryListItemSerializer,
+        page_size=20,
+        max_page_size=50,
     )
 
 

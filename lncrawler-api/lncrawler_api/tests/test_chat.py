@@ -62,9 +62,19 @@ class ChatTests(TestCase):
         response = self.client.get(self.list_url, {"page_size": 2})
         self.assertEqual(response.status_code, 200)
         body = response.json()
+        self.assertEqual(
+            set(body), {"count", "next", "previous", "total_pages", "results"}
+        )
         self.assertEqual(body["count"], 3)
         self.assertEqual(body["total_pages"], 2)
+        self.assertIsNotNone(body["next"])
+        self.assertIsNone(body["previous"])
         self.assertEqual([m["message"] for m in body["results"]], ["m2", "m1"])
+
+    def test_list_past_last_page_is_404(self) -> None:
+        ChatMessage.objects.create(author_name="a", message="m")
+        response = self.client.get(self.list_url, {"page": 2})
+        self.assertEqual(response.status_code, 404)
 
     def test_reply_carries_parent_preview(self) -> None:
         parent = self._post({"message": "parent", "author_name": "a"}).json()

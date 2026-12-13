@@ -1,10 +1,11 @@
 import api from './api';
 import { LibraryFolder, LibraryNovel } from '@models/novels_types';
 import { User, PublicProfile } from '@models/user_types';
-import { ReadingListResponse } from '@models/readinglist_types';
+import { ReadingList } from '@models/readinglist_types';
 import { Review } from './review.service';
 import { buildLibraryParams } from './user.service';
 import type { Comment } from '@models/comments_types';
+import type { Paginated } from '@models/pagination';
 
 // One novel pinned on the current user's profile, as the pin endpoint returns it.
 export interface PinnedNovel {
@@ -30,52 +31,42 @@ const profileService = {
   },
 
   // A user's public library (bookmarks), read-only mirror
-  getUserLibrary: async (username: string, query: PublicLibraryQuery = {}) => {
+  getUserLibrary: async (
+    username: string,
+    query: PublicLibraryQuery = {}
+  ): Promise<Paginated<LibraryNovel> & { folders?: LibraryFolder[]; sort?: string }> => {
     const response = await api.get(`/users/profile/${encodeURIComponent(username)}/library/`, {
       params: buildLibraryParams(query),
     });
-    return response.data as {
-      count: number;
-      total_pages: number;
-      current_page: number;
-      results: LibraryNovel[];
-      folders?: LibraryFolder[];
-      sort?: string;
-    };
+    return response.data;
   },
 
   // A user's reviews
-  getUserReviews: async (username: string, page = 1, pageSize = 20) => {
+  getUserReviews: async (
+    username: string,
+    page = 1,
+    pageSize = 20
+  ): Promise<Paginated<Review>> => {
     const response = await api.get(`/users/profile/${encodeURIComponent(username)}/reviews/`, {
       params: { page, page_size: pageSize },
     });
-    return response.data as {
-      reviews: Review[];
-      pagination: {
-        current_page: number;
-        total_pages: number;
-        total_reviews: number;
-        has_next: boolean;
-        has_previous: boolean;
-      };
-    };
+    return response.data;
   },
 
   // A user's comments
-  getUserComments: async (username: string, page = 1, pageSize = 20) => {
+  getUserComments: async (
+    username: string,
+    page = 1,
+    pageSize = 20
+  ): Promise<Paginated<Comment>> => {
     const response = await api.get(`/users/profile/${encodeURIComponent(username)}/comments/`, {
       params: { page, page_size: pageSize },
     });
-    return response.data as {
-      count: number;
-      total_pages: number;
-      current_page: number;
-      results: Comment[];
-    };
+    return response.data;
   },
 
   // A user's public reading lists
-  getUserReadingLists: async (username: string, page = 1, pageSize = 20): Promise<ReadingListResponse> => {
+  getUserReadingLists: async (username: string, page = 1, pageSize = 20): Promise<Paginated<ReadingList>> => {
     const response = await api.get(`/users/profile/${encodeURIComponent(username)}/reading-lists/`, {
       params: { page, page_size: pageSize },
     });
@@ -83,11 +74,11 @@ const profileService = {
   },
 
   // A user's friends
-  getUserFriends: async (username: string): Promise<User[]> => {
+  getUserFriends: async (username: string): Promise<Paginated<User>> => {
     const response = await api.get(`/users/profile/${encodeURIComponent(username)}/friends/`, {
       params: { page_size: 100 },
     });
-    return response.data.results;
+    return response.data;
   },
 
   // Pin / unpin a novel on the current user's own profile

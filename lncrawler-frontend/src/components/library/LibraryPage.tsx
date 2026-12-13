@@ -162,7 +162,7 @@ const LibraryPage: React.FC = () => {
         setFolders(response.folders || []);
         setRecommendations(response.recommendations || []);
         setTotalPages(response.total_pages);
-        setPage(response.current_page);
+        setPage(pageNum);
         if (folder === 'all' && !debouncedSearch) {
           setAllCount(response.count);
         }

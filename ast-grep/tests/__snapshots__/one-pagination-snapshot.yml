@@ -1,0 +1,24 @@
+id: one-pagination
+snapshots:
+  "body = {\"count\": n, \"total_pages\": pages, \"results\": rows}\n":
+    labels:
+    - source: "\"total_pages\": pages"
+      style: primary
+      start: 20
+      end: 40
+    - source: "\"total_pages\""
+      style: secondary
+      start: 20
+      end: 33
+  "from django.core.paginator import Paginator\n":
+    labels:
+    - source: from django.core.paginator import Paginator
+      style: primary
+      start: 0
+      end: 43
+  "paginator = Paginator(chapters, page_size)\n":
+    labels:
+    - source: Paginator(chapters, page_size)
+      style: primary
+      start: 12
+      end: 42

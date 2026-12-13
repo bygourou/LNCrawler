@@ -571,6 +571,7 @@
     "cancelReply": "Annuller svar",
     "reply": "Svar",
     "loadFailed": "Kunne ikke indlæse kommentarer. Prøv at genindlæse siden.",
+    "loadMore": "Indlæs flere kommentarer",
     "noComments": "Ingen kommentarer endnu. Vær den første til at kommentere!",
     "end": "Det er alle kommentarerne til denne roman."
   },

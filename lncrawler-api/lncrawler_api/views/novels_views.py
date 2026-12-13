@@ -34,20 +34,20 @@ from lncrawler_api.models import (
     WeeklySourceView,
 )
 from lncrawler_api.models.reviews_models import Review
+from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers import NovelSerializer
 from lncrawler_api.serializers.novels_serializers import (
     AutocompleteSuggestionQuerySerializer,
     AutocompleteSuggestionSerializer,
     HomePageQuerySerializer,
     HomePageSerializer,
-    ListNovelsQuerySerializer,
     NovelDetailQuerySerializer,
     RateNovelInputSerializer,
     RatingSummarySerializer,
+    SearchNovelsExtrasSerializer,
     SearchNovelsQuerySerializer,
 )
 from lncrawler_api.utils import get_client_ip, resolve_novel_slug
-from lncrawler_api.utils.pagination import paginated_response
 from lncrawler_api.utils.query_helpers import (
     _canonical_tag_names,
     adult_allowed,
@@ -68,15 +68,18 @@ def list_novels(request: Request) -> Response:
     """
     List all novels with pagination
     """
-    list_serializer = ListNovelsQuerySerializer(data=request.query_params)
-    list_serializer.is_valid(raise_exception=True)
     novels = exclude_adult(Novel.objects.all(), request.user)
     # Count a bare id queryset so the paginator doesn't recompute the card
     # subqueries for every row just to get a total.
-    count_queryset = novels.order_by().values("pk")
+    total_count = novels.order_by().values("pk").count()
     novels = novel_queryset(novels, request.user).order_by("slug")
-    return paginated_response(
-        request, novels, NovelSerializer, max_size=50, count_queryset=count_queryset
+    return paginate(
+        request,
+        novels,
+        NovelSerializer,
+        page_size=20,
+        max_page_size=50,
+        count=total_count,
     )
 
 
@@ -279,7 +282,7 @@ def search_novels(request: Request) -> Response:
     # The _rank annotation is display-only, so the count skips it; the full
     # SELECT would evaluate it for every match just to page 20 rows.
     count_values = novels_query.order_by().values("pk")
-    count_queryset: QuerySet[Novel, Any] | None = count_values
+    count_queryset = count_values
 
     # Hidden adult matches: the ones the filters found that "hide" drops. Both
     # figures come from one aggregate over the same filtered set (before the hide
@@ -295,31 +298,36 @@ def search_novels(request: Request) -> Response:
         count = totals["visible"]
         hidden_adult = totals["hidden"]
         novels_query = novels_query.filter(is_adult=False)
-        count_queryset = None
 
     # Resolve everything the serializer needs up front, then paginate.
     novels_query = novel_queryset(novels_query, request.user, languages=languages)
 
-    return paginated_response(
+    # ``count`` is precomputed only by the hide branch above; otherwise the
+    # bare-id count set carries the total.
+    total_count = count if count is not None else count_queryset.count()
+
+    return paginate(
         request,
         novels_query,
         NovelSerializer,
-        max_size=50,
+        page_size=20,
+        max_page_size=50,
         context={"languages": languages},
-        count_queryset=count_queryset,
-        count=count,
-        extra={
-            "hidden_adult": hidden_adult,
-            "filters": {
-                "statuses": [
-                    "Ongoing",
-                    "Completed",
-                    "Unknown",
-                    "On Hiatus",
-                    "Cancelled",
-                ],
-            },
-        },
+        count=total_count,
+        extra=SearchNovelsExtrasSerializer(
+            {
+                "hidden_adult": hidden_adult,
+                "filters": {
+                    "statuses": [
+                        "Ongoing",
+                        "Completed",
+                        "Unknown",
+                        "On Hiatus",
+                        "Cancelled",
+                    ],
+                },
+            }
+        ),
     )
 
 

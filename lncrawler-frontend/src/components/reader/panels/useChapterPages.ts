@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Chapter, NovelChaptersResponse } from '@models/novels_types';
 import type { ChapterPageRequest } from './chapterListCache';
 import { CHAPTER_PAGE_SIZE, chapterIndex, chapterListCache } from './chapterList';
+import type { ApiError } from '@services/api';
 
 // The list as loaded so far; `query` is the search it answers ('' for the whole list)
 interface ChapterPages {
@@ -29,14 +30,14 @@ const viewOf = (query: string, data: NovelChaptersResponse): ChapterPages => ({
   query,
   count: data.count,
   hasVolumes: data.has_volumes,
-  pages: new Map([[data.current_page, data]]),
+  pages: new Map([[data.page, data]]),
 });
 
 // The view with one more page; the same object when that page is in it already
-const withPage = (view: ChapterPages, data: NovelChaptersResponse): ChapterPages =>
-  view.pages.get(data.current_page) === data
+const withPage = (view: ChapterPages, data: NovelChaptersResponse, page: number): ChapterPages =>
+  view.pages.get(page) === data
     ? view
-    : { ...view, pages: new Map(view.pages).set(data.current_page, data) };
+    : { ...view, pages: new Map(view.pages).set(page, data) };
 
 // The chapter list page by page: the first page on open or on a search, then the pages the rows in view need
 export function useChapterPages({ novelSlug, sourceSlug, currentChapterId, query }: ChapterPagesOptions) {
@@ -99,23 +100,24 @@ export function useChapterPages({ novelSlug, sourceSlug, currentChapterId, query
     for (let page = first; page <= last; page++) {
       chapterListCache.load({ novelSlug, sourceSlug, page, search })
         .then((data) => {
-          // The list shrank on the server: the view is reloaded from its first page, unless the query has moved on
-          if (data.current_page !== page) {
-            if (latestQuery.current === search) void loadFirst(search);
-            return;
-          }
           // A page for a query the view no longer shows is dropped
-          setView((previous) => (previous?.query === search ? withPage(previous, data) : previous));
+          setView((previous) => (previous?.query === search ? withPage(previous, data, page) : previous));
         })
-        .catch(() => {
-          if (latestQuery.current === search) setFailed(true);
+        .catch((error: unknown) => {
+          if (latestQuery.current !== search) return;
+          // A page past the end is a 404 now: the list shrank on the server,
+          // so the view is reloaded from its first page (which reports the
+          // failure itself when the request simply did not get through).
+          // Any other failure keeps the loaded pages and is reported.
+          if ((error as ApiError | undefined)?.response?.status === 404) void loadFirst(search);
+          else setFailed(true);
         });
     }
   }, [novelSlug, sourceSlug, viewQuery, loadFirst]);
 
   // The chapter at a row of the unfiltered or search list, when its page is loaded
   const chapterAt = (index: number): Chapter | undefined =>
-    view?.pages.get(Math.floor(index / CHAPTER_PAGE_SIZE) + 1)?.chapters[index % CHAPTER_PAGE_SIZE];
+    view?.pages.get(Math.floor(index / CHAPTER_PAGE_SIZE) + 1)?.results[index % CHAPTER_PAGE_SIZE];
 
   // Where the chapter being read sits in the whole list, once its page is loaded
   const currentIndex = useMemo(() => {

@@ -6,11 +6,7 @@ from rest_framework import serializers
 
 from lncrawler_api.languages import SHARED_CONSTANTS
 from lncrawler_api.models import Novel, NovelBookmark, NovelFromSource, ReadingHistory
-from lncrawler_api.serializers.fields import (
-    LanguagesField,
-    PaginationQuerySerializer,
-    RepeatedCharField,
-)
+from lncrawler_api.serializers.fields import LanguagesField, RepeatedCharField
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
@@ -27,11 +23,6 @@ from lncrawler_api.utils.query_helpers import (
 )
 
 
-class ListNovelsQuerySerializer(PaginationQuerySerializer):
-    page_size_default = 20
-    page_size_max = 50
-
-
 class NovelDetailQuerySerializer(serializers.Serializer[Any]):
     languages = LanguagesField()
 
@@ -40,10 +31,7 @@ class RateNovelInputSerializer(serializers.Serializer[Any]):
     rating = serializers.IntegerField(min_value=1, max_value=5)
 
 
-class SearchNovelsQuerySerializer(PaginationQuerySerializer):
-    page_size_default = 20
-    page_size_max = 50
-
+class SearchNovelsQuerySerializer(serializers.Serializer[Any]):
     query = serializers.CharField(required=False, default="", allow_blank=True)
     tag = RepeatedCharField()
     exclude_tag = RepeatedCharField()
@@ -78,6 +66,19 @@ class SearchNovelsQuerySerializer(PaginationQuerySerializer):
             user = getattr(self.context.get("request"), "user", None)
             attrs["adult"] = "show" if adult_allowed(user) else "hide"
         return attrs
+
+
+class SearchNovelsFiltersSerializer(serializers.Serializer[Any]):
+    """The filter facets the search page offers, next to the search results."""
+
+    statuses = serializers.ListField(child=serializers.CharField())
+
+
+class SearchNovelsExtrasSerializer(serializers.Serializer[Any]):
+    """Side data of a search page: the adult matches the hide filter dropped."""
+
+    hidden_adult = serializers.IntegerField()
+    filters = SearchNovelsFiltersSerializer()
 
 
 class AutocompleteSuggestionQuerySerializer(serializers.Serializer[Any]):

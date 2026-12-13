@@ -2,17 +2,23 @@ import { describe, it, expect, vi } from 'vitest';
 import type { NovelChaptersResponse } from '@models/novels_types';
 import { CHAPTER_LIST_TTL_MS, createChapterListCache, type ChapterPageRequest } from './chapterListCache';
 
-// A source of 35 chapters, 10 per page; `around` answers the page holding the chapter number
-const response = (page: number, search = ''): NovelChaptersResponse => ({
-  chapters: [{ id: `${search}${page}`, chapter_id: page, number: page, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true }],
-  count: search ? 7 : 35,
-  total_pages: search ? 1 : 4,
-  current_page: page,
-  novel_title: 'Rising',
-  source_name: 'site',
-  is_dmca: false,
-  has_volumes: false,
-});
+// A source of 35 chapters, 10 per page; `around` answers the page holding the chapter number,
+// which the response declares in its `page` field.
+const response = (page: number, search = ''): NovelChaptersResponse => {
+  const totalPages = search ? 1 : 4;
+  return {
+    results: [{ id: `${search}${page}`, chapter_id: page, number: page, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true }],
+    count: search ? 7 : 35,
+    total_pages: totalPages,
+    page,
+    next: page >= totalPages ? null : `https://api.test/chapters/?page=${page + 1}`,
+    previous: page === 1 ? null : page === 2 ? 'https://api.test/chapters/' : `https://api.test/chapters/?page=${page - 1}`,
+    novel_title: 'Rising',
+    source_name: 'site',
+    is_dmca: false,
+    has_volumes: false,
+  };
+};
 
 const setup = () => {
   let clock = 0;
@@ -38,7 +44,7 @@ describe('chapterListCache', () => {
     const { cache, fetchPage, request } = setup();
     await cache.load({ ...request, around: 25 }); // page 3
     const again = await cache.load({ ...request, page: 3 });
-    expect(again.current_page).toBe(3);
+    expect(again.page).toBe(3);
     expect(fetchPage).toHaveBeenCalledTimes(1);
   });
 
@@ -79,7 +85,7 @@ describe('chapterListCache', () => {
   it('ignores around while searching and loads page 1 of the results', async () => {
     const { cache, fetchPage, request } = setup();
     const result = await cache.load({ ...request, search: 'Chapter 3', around: 25 });
-    expect(result.current_page).toBe(1);
+    expect(result.page).toBe(1);
     expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ page: 1, search: 'Chapter 3' }));
   });
 
@@ -94,7 +100,7 @@ describe('chapterListCache', () => {
     const { cache, fetchPage, request } = setup();
     expect(cache.peek({ ...request, page: 2 })).toBeUndefined();
     await cache.load({ ...request, page: 2 });
-    expect(cache.peek({ ...request, page: 2 })?.current_page).toBe(2);
+    expect(cache.peek({ ...request, page: 2 })!.page).toBe(2);
     expect(fetchPage).toHaveBeenCalledTimes(1);
   });
 
@@ -102,7 +108,7 @@ describe('chapterListCache', () => {
     // Ten chapters a page: chapter n is on page ceil(n / 10)
     const pageOfTen = (page: number): NovelChaptersResponse => ({
       ...response(page),
-      chapters: Array.from({ length: 10 }, (_, offset) => ({
+      results: Array.from({ length: 10 }, (_, offset) => ({
         id: `${page}-${offset}`,
         chapter_id: (page - 1) * 10 + offset + 1,
         number: (page - 1) * 10 + offset + 1,
@@ -120,17 +126,16 @@ describe('chapterListCache', () => {
     const request = { novelSlug: 'rising', sourceSlug: 'site' };
     await cache.load({ ...request, around: 25 }); // page 3
     const next = await cache.load({ ...request, around: 28 });
-    expect(next.current_page).toBe(3);
-    expect(cache.peek({ ...request, around: 21 })?.current_page).toBe(3);
+    expect(next.page).toBe(3);
+    expect(cache.peek({ ...request, around: 21 })!.page).toBe(3);
     expect(fetchPage).toHaveBeenCalledTimes(1);
   });
 
-  it('a page the server answers with another number is not stored, and the listing is dropped', async () => {
+  it('a page past the end (404) drops the listing, so the next load refetches it', async () => {
     const { cache, fetchPage, request } = setup();
     await cache.load({ ...request, page: 4 });
-    fetchPage.mockImplementationOnce(() => Promise.resolve(response(4))); // page 5 is past the end
-    const clamped = await cache.load({ ...request, page: 5 });
-    expect(clamped.current_page).toBe(4);
+    fetchPage.mockRejectedValueOnce(Object.assign(new Error('past the end'), { response: { status: 404 } }));
+    await expect(cache.load({ ...request, page: 5 })).rejects.toThrow('past the end');
     expect(cache.peek({ ...request, page: 4 })).toBeUndefined();
     await cache.load({ ...request, page: 4 });
     expect(fetchPage).toHaveBeenCalledTimes(3);

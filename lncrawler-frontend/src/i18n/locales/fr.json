@@ -571,6 +571,7 @@
     "cancelReply": "Annuler la réponse",
     "reply": "Répondre",
     "loadFailed": "Échec du chargement des commentaires. Veuillez essayer d'actualiser la page.",
+    "loadMore": "Charger plus de commentaires",
     "noComments": "Aucun commentaire pour le moment. Soyez le premier à commenter !",
     "end": "Ce sont tous les commentaires de ce roman."
   },

@@ -83,27 +83,27 @@ const ImageGallery = () => {
 
   const navigateLightbox = (direction: 'prev' | 'next') => {
     if (!gallery || !selectedImage) return;
-    
-    const currentIndexInGallery = gallery.images.findIndex(
+
+    const currentIndexInGallery = gallery.results.findIndex(
       img => img.image_url === selectedImage.image_url
     );
-    
+
     let nextIndexInGallery = -1;
     if (direction === 'prev' && currentIndexInGallery > 0) {
       nextIndexInGallery = currentIndexInGallery - 1;
-    } else if (direction === 'next' && currentIndexInGallery < gallery.images.length - 1) {
+    } else if (direction === 'next' && currentIndexInGallery < gallery.results.length - 1) {
       nextIndexInGallery = currentIndexInGallery + 1;
     }
 
     if (nextIndexInGallery !== -1) {
-      setSelectedImage(gallery.images[nextIndexInGallery]);
+      setSelectedImage(gallery.results[nextIndexInGallery]);
     }
   };
 
   const filteredImages = useMemo(() => {
     if (!gallery) return [];
-    if (showSmallImages) return gallery.images;
-    return gallery.images.filter(image => {
+    if (showSmallImages) return gallery.results;
+    return gallery.results.filter(image => {
       const d = dimensions[image.image_url];
       return !d || (d.width >= 50 && d.height >= 50);
     });
@@ -111,7 +111,7 @@ const ImageGallery = () => {
 
   const hiddenSmallCount = useMemo(() => {
     if (!gallery) return 0;
-    return gallery.images.filter(image => {
+    return gallery.results.filter(image => {
       const d = dimensions[image.image_url];
       return !!d && (d.width < 50 || d.height < 50);
     }).length;
@@ -119,7 +119,7 @@ const ImageGallery = () => {
 
   const pageUrl = window.location.href;
 
-  const metaTitle = gallery 
+  const metaTitle = gallery
     ? t('gallery.metaTitle', { novel: gallery.novel_title, source: gallery.source_name })
     : t('gallery.metaLoadingTitle');
   const metaDescription = gallery
@@ -129,7 +129,7 @@ const ImageGallery = () => {
   const metaKeywords = gallery
     ? t('gallery.keywords', { novel: gallery.novel_title, source: gallery.source_name })
     : "image gallery, light novel, illustrations, art";
-  const ogImage = (gallery && gallery.images.length > 1) ? gallery.images[1].image_url : gallery?.images[0]?.image_url || DEFAULT_OG_IMAGE;
+  const ogImage = (gallery && gallery.results.length > 1) ? gallery.results[1].image_url : gallery?.results[0]?.image_url || DEFAULT_OG_IMAGE;
 
 
   if (error || !gallery) {
@@ -138,12 +138,12 @@ const ImageGallery = () => {
         <Button startIcon={<ArrowBackIcon />} component={Link} to={`/novels/${novelSlug}/${sourceSlug}`} sx={{ mt: 2 }}>
           {t('gallery.backToSource')}
         </Button>
-        <Paper 
-          elevation={3} 
-          sx={{ 
-            p: 4, 
-            textAlign: 'center', 
-            mt: 3, 
+        <Paper
+          elevation={3}
+          sx={{
+            p: 4,
+            textAlign: 'center',
+            mt: 3,
             borderRadius: 3,
             background: `linear-gradient(135deg, ${alpha(theme.palette.error.dark, 0.05)} 0%, ${alpha(theme.palette.error.light, 0.1)} 100%)`,
           }}
@@ -151,10 +151,10 @@ const ImageGallery = () => {
           <Typography color="error" variant="h5" gutterBottom>
             {error || t('gallery.notFound')}
           </Typography>
-          <Button 
-            variant="contained" 
-            color="primary" 
-            component={Link} 
+          <Button
+            variant="contained"
+            color="primary"
+            component={Link}
             to={`/novels/${novelSlug}/${sourceSlug}`} // navigation using Link
             sx={{ mt: 2 }}
           >
@@ -197,12 +197,12 @@ const ImageGallery = () => {
       )}
 
       <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, mb: 4 }}>
-        <Button 
-          startIcon={<ArrowBackIcon />} 
-          component={Link} 
+        <Button
+          startIcon={<ArrowBackIcon />}
+          component={Link}
           to={`/novels/${novelSlug}/${sourceSlug}`} // navigation using Link
           variant="outlined"
-          sx={{ 
+          sx={{
             borderRadius: '20px',
             px: 2,
           }}
@@ -241,13 +241,13 @@ const ImageGallery = () => {
           label={t('gallery.showSmall', { count: hiddenSmallCount })}
           sx={{ mt: 1, mb: 2, display: 'block' }}
         />
-        
+
         <Box sx={{ mb: 3, mt: 1 }}>
           {filteredImages.length > 0 ? (
             <ImageList variant="masonry" cols={isMobile ? 2 : 3} gap={8} sx={{ overflow: 'hidden' }}>
               {filteredImages.map((image) => (
-                <ImageListItem 
-                  key={image.image_url} 
+                <ImageListItem
+                  key={image.image_url}
                   onClick={() => openLightbox(image)}
                   sx={{
                     cursor: 'pointer',
@@ -269,7 +269,7 @@ const ImageGallery = () => {
                     onError={() => handleImageError(image.image_url)}
                     style={{ borderRadius: 8 }}
                   />
-                  <Box 
+                  <Box
                     sx={{
                       position: 'absolute',
                       bottom: 0,
@@ -289,19 +289,19 @@ const ImageGallery = () => {
               ))}
             </ImageList>
           ) : (
-            gallery && gallery.images.length > 0 && (
+            gallery && gallery.results.length > 0 && (
               <Typography sx={{ textAlign: 'center', p: 4, color: 'text.secondary' }}>
                 {t('gallery.noImagesFiltered')}
               </Typography>
             )
           )}
-          {gallery && gallery.images.length === 0 && (
+          {gallery && gallery.results.length === 0 && (
              <Typography sx={{ textAlign: 'center', p: 4, color: 'text.secondary' }}>
               {t('gallery.noImagesPage')}
             </Typography>
           )}
         </Box>
-        
+
         {gallery && (
           <PageNav
             page={page}
@@ -335,11 +335,11 @@ const ImageGallery = () => {
           }
         }}
       >
-        <Box sx={{ 
-          position: 'absolute', 
-          top: 0, 
-          right: 0, 
-          m: 1 
+        <Box sx={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          m: 1
         }}>
           <IconButton onClick={closeLightbox} sx={{ color: 'white' }}>
             <CloseIcon />
@@ -352,8 +352,8 @@ const ImageGallery = () => {
               {selectedImage.chapter_display_title}
             </Typography>
 
-            <Box sx={{ 
-              position: 'relative', 
+            <Box sx={{
+              position: 'relative',
               flexGrow: 1,
               display: 'flex',
               alignItems: 'center',
@@ -363,13 +363,13 @@ const ImageGallery = () => {
               <img
                 src={selectedImage.image_url}
                 alt={selectedImage.image_name}
-                style={{ 
-                  maxWidth: '100%', 
-                  maxHeight: '100%', 
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '100%',
                   objectFit: 'contain',
                 }}
               />
-              
+
               {/* Navigation arrows */}
               <IconButton
                 sx={{
@@ -383,7 +383,7 @@ const ImageGallery = () => {
               >
                 <NavigateBeforeIcon />
               </IconButton>
-              
+
               <IconButton
                 sx={{
                   position: 'absolute',
