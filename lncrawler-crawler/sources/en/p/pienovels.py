@@ -144,7 +144,8 @@ class PieNovelsCrawler(Crawler):
         ]
 
         self.volumes = [Volume(id=1)]
-        free, locked = [], 0
+        free: list[tuple[str, str]] = []
+        locked = 0
         for dd in soup.select("details.dropdown"):
             summary = dd.select_one("summary")
             is_free = summary is not None and "free" in summary.get_text(" ").lower()
@@ -153,14 +154,14 @@ class PieNovelsCrawler(Crawler):
                     locked += 1
                     continue
                 p = a.select_one("p")
-                free.append((a["href"], p.get_text(" ", strip=True) if p else ""))
-        seen = set()
-        for url, title in sorted(free, key=str(lambda x: _chapter_no(x[0]))):
+                free.append((str(a["href"]), p.get_text(" ", strip=True) if p else ""))
+        seen: set[str] = set()
+        for url, chap_title in sorted(free, key=lambda x: _chapter_no(x[0])):
             if url in seen:
                 continue
             seen.add(url)
             self.chapters.append(
-                str(Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1))
+                Chapter(id=len(self.chapters) + 1, title=chap_title, url=url, volume=1)
             )
         if locked:
             logger.info("Skipped %d paid chapter(s) of %s", locked, self.novel_url)

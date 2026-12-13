@@ -88,8 +88,8 @@ class NovelsOceanCrawler(Crawler):
     language = "en"
 
     # Per-instance caches, filled on first use.
-    _novels = None
-    _action = None
+    _novels: list[dict[str, Any]] | None = None
+    _action: str | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -155,9 +155,11 @@ class NovelsOceanCrawler(Crawler):
         rows: list[dict[str, Any]] = []
         page, pages = 1, 1
         while page <= pages:
+            payload = json.dumps([slug, page, _CHAPTERS_PER_PAGE])
+            # requests takes a raw str body; the base signature only allows a mapping.
             text = self.post_response(
                 f"{_SITE}/novel/{slug}",
-                data=json.dumps([slug, page, _CHAPTERS_PER_PAGE]),
+                data=payload,  # type: ignore[arg-type]  # raw JSON str body; base signature narrower than requests  # ty: ignore[invalid-argument-type]  # same base-signature gap
                 headers={
                     "Next-Action": action,
                     "Accept": "text/x-component",
@@ -195,7 +197,7 @@ class NovelsOceanCrawler(Crawler):
         self.is_adult = "18+" in self.novel_tags
         self.volumes = [Volume(id=1)]
 
-        rows: dict[str, Any] = {}
+        rows: dict[float, dict[str, Any]] = {}
         for r in self._chapter_rows(slug, self._action_id(slug)):
             rows.setdefault(float(r["number"]), r)
 

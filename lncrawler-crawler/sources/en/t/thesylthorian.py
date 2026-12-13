@@ -12,10 +12,9 @@ this can only be seen when the chapter is downloaded.
 
 import logging
 import re
-from typing import Any
 from urllib.parse import unquote, urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -64,7 +63,7 @@ def _tags(soup: BeautifulSoup) -> list[str]:
     return []
 
 
-def _cover_img(soup: BeautifulSoup) -> Any:
+def _cover_img(soup: BeautifulSoup) -> Tag | None:
     """The book cover: the first large image above the first volume heading."""
     for el in soup.find_all(["img", "h3"]):
         if el.name == "h3":
@@ -89,7 +88,7 @@ class ThesylthorianCrawler(Crawler):
     def _series_links(self) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}web-novels-1")
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         for a in soup.select('a[href*="/web-novels-1/"]'):
             href = str(a.get("href") or "")
             slug = href.rstrip("/").split("/web-novels-1/")[-1]
@@ -134,8 +133,8 @@ class ThesylthorianCrawler(Crawler):
 
         # Walk headings and chapter links in document order.
         volume_id = 1
-        volumes: dict[str, Any] = {}
-        chapter_links: list[Any] = []
+        volumes: dict[int, Volume] = {}
+        chapter_links: list[tuple[str, str, int]] = []
         for el in soup.select("h1, h2, h3, h4, a[href]"):
             if el.name != "a":
                 heading = el.get_text(" ", strip=True)
@@ -168,7 +167,7 @@ class ThesylthorianCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
-        blocks: list[Any] = []
+        blocks: list[Tag] = []
         for block in soup.select(".sqs-html-content"):
             text = block.get_text(" ", strip=True)
             if not text or COPYRIGHT_RE.search(text):
