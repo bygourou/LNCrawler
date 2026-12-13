@@ -16,7 +16,7 @@ import re
 import time
 from collections.abc import Iterator
 from datetime import timedelta
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
@@ -28,7 +28,7 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
-from opencc import OpenCC
+from opencc import OpenCC  # type: ignore[import-untyped]  # opencc ships no stubs or py.typed marker
 
 _to_simplified = OpenCC("t2s").convert
 
@@ -37,7 +37,7 @@ _CHALLENGE_MARKERS = ("Just a moment", "cf-browser-verification", "captcha-deliv
 
 def _normalize(text: str) -> str:
     text = (text or "").strip().lower()
-    return _to_simplified(text)
+    return cast(str, _to_simplified(text))
 
 
 CATEGORY_PATHS = [
@@ -74,7 +74,7 @@ class Kanunu8Crawler(Crawler):
         self.init_executor(ratelimit=1)
 
     @staticmethod
-    def _parse_listing_link(text: str) -> tuple[Any, ...]:
+    def _parse_listing_link(text: str) -> tuple[str, str]:
         # Listing text is "作者: 书名"
         m = re.match(r"^(.*?)[:：]\s*(.+)$", text)
         if m:
@@ -89,7 +89,7 @@ class Kanunu8Crawler(Crawler):
 
     def _download_all_novels(self) -> list[dict[str, Any]]:
         novels: list[dict[str, Any]] = []
-        seen = set()
+        seen: set[str] = set()
         first = True
         for cat_path in CATEGORY_PATHS:
             # Keep the trailing slash: pager links are relative ("29-2.html").
@@ -99,14 +99,12 @@ class Kanunu8Crawler(Crawler):
             first = False
             soup = self._listing_soup(cat_url)
             pager = sorted(
-                str(
-                    {
-                        a["href"]
-                        for a in soup.find_all("a", href=True)
-                        if PAGER_HREF_RE.match(a["href"])
-                    }
-                ),
-                key=str(lambda h: int(re.findall(r"\d+", h)[-1])),
+                {
+                    str(a["href"])
+                    for a in soup.find_all("a", href=True)
+                    if PAGER_HREF_RE.match(str(a["href"]))
+                },
+                key=lambda h: int(re.findall(r"\d+", h)[-1]),
             )
             page_urls = [cat_url] + [
                 urljoin(cat_url, h) for h in pager[: MAX_CATEGORY_PAGES - 1]
@@ -117,8 +115,8 @@ class Kanunu8Crawler(Crawler):
                     soup = self._listing_soup(page_url)
                 new_items = 0
                 for a in soup.find_all("a", href=True):
-                    href = a["href"]
-                    if not BOOK_HREF_RE.match(str(href)):
+                    href = str(a["href"])
+                    if not BOOK_HREF_RE.match(href):
                         continue
                     url = urljoin(cat_url, href)
                     text = a.get_text(strip=True)
@@ -179,7 +177,7 @@ class Kanunu8Crawler(Crawler):
         return self._browse_cache[offset:needed]
 
     def _iter_browse(self) -> Iterator[SearchResult]:
-        seen = set()
+        seen: set[str] = set()
         for cat_path in CATEGORY_PATHS:
             cat_url = self.absolute_url(cat_path)
             # absolute_url drops the trailing slash; pager hrefs are relative to the folder
@@ -187,8 +185,8 @@ class Kanunu8Crawler(Crawler):
                 cat_url += "/"
             for soup in self._category_pages(cat_url):
                 for a in soup.find_all("a", href=True):
-                    href = a["href"]
-                    if not BOOK_HREF_RE.match(str(href)):
+                    href = str(a["href"])
+                    if not BOOK_HREF_RE.match(href):
                         continue
                     url = urljoin(cat_url, href)
                     if url in seen:
@@ -205,7 +203,7 @@ class Kanunu8Crawler(Crawler):
                         author, title = "", text
                     yield SearchResult(
                         title=title,
-                        url=str(url),
+                        url=url,
                         info=f"作者: {author}" if author else None,
                     )
 
@@ -213,14 +211,12 @@ class Kanunu8Crawler(Crawler):
         first = self.get_soup(cat_url, encoding="gbk")
         yield first
         page_hrefs = sorted(
-            str(
-                {
-                    a["href"]
-                    for a in first.find_all("a", href=True)
-                    if PAGER_HREF_RE.match(a["href"])
-                }
-            ),
-            key=str(lambda h: int(re.findall(r"\d+", h)[-1])),
+            {
+                str(a["href"])
+                for a in first.find_all("a", href=True)
+                if PAGER_HREF_RE.match(str(a["href"]))
+            },
+            key=lambda h: int(re.findall(r"\d+", h)[-1]),
         )
         for href in page_hrefs[: MAX_CATEGORY_PAGES - 1]:
             yield self.get_soup(urljoin(cat_url, href), encoding="gbk")
@@ -251,14 +247,14 @@ class Kanunu8Crawler(Crawler):
         # order); a book without headings is one "正文" volume.
         volumes: list[Volume] = []
         chapters: list[Chapter] = []
-        seen = set()
+        seen: set[str] = set()
         heading = "正文"
         for el in soup.select(".mulu-title h2, a[href]"):
             if el.name == "h2":
                 heading = el.get_text(strip=True) or "正文"
                 continue
-            href = el["href"]
-            if not CHAPTER_HREF_RE.match(str(href)):
+            href = str(el["href"])
+            if not CHAPTER_HREF_RE.match(href):
                 continue
             url = urljoin(self.novel_url, href)
             title = el.get_text(strip=True)
@@ -268,13 +264,11 @@ class Kanunu8Crawler(Crawler):
             if not volumes or volumes[-1].title != heading:
                 volumes.append(Volume(id=len(volumes) + 1, title=heading))
             chapters.append(
-                str(
-                    Chapter(
-                        id=len(chapters) + 1,
-                        url=url,
-                        title=title,
-                        volume=volumes[-1].id,
-                    )
+                Chapter(
+                    id=len(chapters) + 1,
+                    url=url,
+                    title=title,
+                    volume=volumes[-1].id,
                 )
             )
         self.volumes = volumes
