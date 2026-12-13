@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 from django.conf import settings
 
@@ -9,7 +10,7 @@ from ..utils.title_signals import edition_label_from_title, same_work
 _ANY_EDITION = "any"
 
 
-def _folder_is_other_work(novel_rel, title) -> bool:
+def _folder_is_other_work(novel_rel: str | None, title: str) -> bool:
     """Whether the novel folder ``novel_rel`` names a different work than ``title``.
 
     The novel is named by its canonical source. Only the work is compared, not the edition, so a
@@ -28,12 +29,14 @@ def _folder_is_other_work(novel_rel, title) -> bool:
     )
     if novel is None or novel.canonical_source is None:
         return False
-    return not same_work(
+    return not same_work(  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
         novel.canonical_source.title, _ANY_EDITION, title, _ANY_EDITION
     )
 
 
-def choose_crawl_output_path(source_host, title, edition="", source_url=""):
+def choose_crawl_output_path(
+    source_host: str, title: str, edition: str = "", source_url: str = ""
+) -> str:
     """Absolute folder a new crawl of ``title`` from ``source_host`` writes into.
 
     A row already holding ``source_url`` keeps its recorded folder, even when
@@ -74,31 +77,34 @@ def choose_crawl_output_path(source_host, title, edition="", source_url=""):
             os.path.basename(default),
         )
 
-    owner = NovelFromSource._folder_owner(rel)
+    owner = NovelFromSource._folder_owner(rel)  # type: ignore[no-untyped-call]  # _folder_owner is untyped in models (cross-group)
     if owner is None or (
-        not url_known and same_work(owner.title, owner.edition, title, edition)
+        not url_known and same_work(owner.title, owner.edition, title, edition)  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
     ):
         return default
 
     novel_abs = os.path.dirname(default)
     # The sources of the novel folder: their folder names are what is taken.
-    taken = set(
-        NovelFromSource.objects.filter(
+    taken: set[str] = {
+        folder
+        for folder in NovelFromSource.objects.filter(
             novel__novel_path=novel_rel, source_folder__isnull=False
         )
         .exclude(source_folder="")
         .values_list("source_folder", flat=True)
-    )
+        .iterator()
+        if folder is not None
+    }
     folder = lncrawler_paths.free_source_folder(
         novel_abs,
         os.path.basename(default),
-        edition or edition_label_from_title(title),
+        edition or edition_label_from_title(title),  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
         taken,
     )
     return os.path.join(novel_abs, folder)
 
 
-def _is_expected_crawler_error(exc) -> bool:
+def _is_expected_crawler_error(exc: BaseException) -> bool:
     """True for failures that are not bugs in our code: source-level
     ``LNException``s (novel unavailable: removed from the site, no downloads,
     bad URL) and transport errors (HTTP 5xx / network / IO) that exhausted their
@@ -106,7 +112,7 @@ def _is_expected_crawler_error(exc) -> bool:
     exception reaching the download loop is either one of these or a real bug."""
     try:
         from lncrawl.core.exeptions import LNException, RetryErrorGroup
-    except Exception:
+    except Exception:  # noqa: BLE001 -- crawler import is optional here; fall back to False
         return False
     # An unsupported/disabled host is a user error, not a bug in our code.
     if isinstance(exc, ValueError) and "No crawler available for host" in str(exc):
@@ -114,11 +120,11 @@ def _is_expected_crawler_error(exc) -> bool:
     return isinstance(exc, (LNException, *RetryErrorGroup))
 
 
-def _format_search_results(app):
+def _format_search_results(app: Any) -> list[dict[str, Any]]:
     """Convert App.search_results into the shape stored on Job.search_results."""
-    results = []
+    results: list[dict[str, Any]] = []
     for novel_index, novel in enumerate(app.search_results):
-        sources = []
+        sources: list[dict[str, Any]] = []
         for source_index, source in enumerate(novel.get("novels", [])):
             entry = {"index": source_index, "url": source.get("url", "")}
             if source.get("info"):

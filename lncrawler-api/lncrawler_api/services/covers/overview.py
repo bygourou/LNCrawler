@@ -2,10 +2,12 @@ import html
 import logging
 import textwrap
 from pathlib import Path
+from typing import ClassVar
 
 from django.conf import settings
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
+from ...models import NovelFromSource
 from .html_text import HTMLTextExtractor
 
 logger = logging.getLogger("lncrawler_api")
@@ -17,7 +19,7 @@ class OverviewGenerator:
     FONT_DIR_NAME = "fonts"
     OG_BANNER_FILE = "og-image.webp"
     DEFAULT_FONT_FILE = "NotoSans-Regular.ttf"
-    CJK_FONT_FILES_MAP = {
+    CJK_FONT_FILES_MAP: ClassVar[dict[str, str]] = {
         "sc": "NotoSansSC-Regular.ttf",
         "jp": "NotoSansJP-Regular.ttf",
         "kr": "NotoSansKR-Regular.ttf",
@@ -33,11 +35,13 @@ class OverviewGenerator:
 
     def __init__(self) -> None:
         self._initialize_font_paths()
-        self.loaded_font_objects = {}
+        self.loaded_font_objects: dict[
+            tuple[str, int], ImageFont.FreeTypeFont | ImageFont.ImageFont
+        ] = {}
 
     def _initialize_font_paths(self) -> None:
         font_base_dir = Path(str(settings.STATIC_ROOT)) / self.FONT_DIR_NAME
-        self.font_file_paths = {
+        self.font_file_paths: dict[str, Path] = {
             "default": font_base_dir / self.DEFAULT_FONT_FILE,
         }
         for lang_code, font_file in self.CJK_FONT_FILES_MAP.items():
@@ -55,19 +59,18 @@ class OverviewGenerator:
 
     def _get_font_instance(
         self, text_content: str, size: int
-    ) -> ImageFont.FreeTypeFont:
+    ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
         default_font_path = self.font_file_paths.get("default")
 
-        paths_to_try = []
+        paths_to_try: list[Path] = []
         if self.text_has_cjk(text_content):
             for lang_code in ["sc", "jp", "kr"]:
                 p = self.font_file_paths.get(lang_code)
                 if p and p.exists():
                     paths_to_try.append(p)
 
-        if default_font_path and default_font_path.exists() or default_font_path:
-            if default_font_path not in paths_to_try:
-                paths_to_try.append(default_font_path)
+        if default_font_path and default_font_path not in paths_to_try:
+            paths_to_try.append(default_font_path)
 
         for font_path in paths_to_try:
             cache_key = (str(font_path), size)
@@ -111,7 +114,7 @@ class OverviewGenerator:
             )
             return pillow_font
 
-    def generate_overview(self, source) -> bool | None:
+    def generate_overview(self, source: NovelFromSource) -> bool:
         try:
             # The source folder must exist: a stale path fails the save below, it does not recreate the folder.
             output_dir = Path(settings.LNCRAWL_OUTPUT_PATH) / source.source_path
@@ -125,11 +128,11 @@ class OverviewGenerator:
 
             logger.info("Generated overview for: %s and updated path", source.title)
             return True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- overview rendering is best-effort
             logger.error("Failed to generate overview for %s: %s", source.title, e)
             return False
 
-    def create_overview_image(self, source) -> Image.Image:
+    def create_overview_image(self, source: NovelFromSource) -> Image.Image:
         width, height = 1200, 630
 
         img = Image.new("RGB", (width, height), (20, 25, 35))
@@ -164,9 +167,12 @@ class OverviewGenerator:
             logger.warning("OG banner not found at %s", banner_path)
             return None
         try:
-            banner = Image.open(banner_path)
-            if banner.mode != "RGB":
-                banner = banner.convert("RGB")
+            opened_banner = Image.open(banner_path)
+            banner: Image.Image = (
+                opened_banner
+                if opened_banner.mode == "RGB"
+                else opened_banner.convert("RGB")
+            )
             scale = max(width / banner.width, height / banner.height)
             banner = banner.resize(
                 (int(banner.width * scale), int(banner.height * scale)),
@@ -175,22 +181,25 @@ class OverviewGenerator:
             left = (banner.width - width) // 2
             top = (banner.height - height) // 2
             return banner.crop((left, top, left + width, top + height))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- banner is decorative; fall back to plain background
             logger.error("Failed to load OG banner: %s", e)
             return None
 
-    def get_cover_image(self, source) -> Image.Image | None:
+    def get_cover_image(self, source: NovelFromSource) -> Image.Image | None:
         if not source.cover_path:
             return None
         file_path = Path(settings.LNCRAWL_OUTPUT_PATH) / source.cover_path
         if not file_path.exists():
             return None
         try:
-            cover_img = Image.open(file_path)
-            if cover_img.mode != "RGB":
-                cover_img = cover_img.convert("RGB")
+            opened_cover = Image.open(file_path)
+            cover_img: Image.Image = (
+                opened_cover
+                if opened_cover.mode == "RGB"
+                else opened_cover.convert("RGB")
+            )
             return cover_img
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- cover is decorative; overview still renders without it
             logger.error("Failed to load cover image for %s: %s", source.title, e)
             return None
 
@@ -218,11 +227,11 @@ class OverviewGenerator:
         enhancer = ImageEnhance.Color(bg)
         bg = enhancer.enhance(1.2)
 
-        enhancer = ImageEnhance.Contrast(bg)
-        bg = enhancer.enhance(1.1)
+        contrast_enhancer = ImageEnhance.Contrast(bg)
+        bg = contrast_enhancer.enhance(1.1)
 
-        enhancer = ImageEnhance.Brightness(bg)
-        bg = enhancer.enhance(0.5)
+        brightness_enhancer = ImageEnhance.Brightness(bg)
+        bg = brightness_enhancer.enhance(0.5)
 
         return bg
 
@@ -237,7 +246,12 @@ class OverviewGenerator:
         return overlay
 
     def add_text_content(
-        self, draw: ImageDraw.Draw, source, width: int, height: int, has_cover: bool
+        self,
+        draw: ImageDraw.ImageDraw,
+        source: NovelFromSource,
+        width: int,
+        height: int,
+        has_cover: bool,
     ) -> None:
         if has_cover:
             left_margin = 50
@@ -284,7 +298,7 @@ class OverviewGenerator:
         current_y += 40
 
         if hasattr(source, "tags") and source.tags.exists():
-            current_x = left_margin
+            current_x: float = left_margin
 
             for tag in source.tags.all()[:8]:
                 tag_text = tag.name
@@ -387,7 +401,13 @@ class OverviewGenerator:
         img.paste(border, (x - 3, y - 3), border)
         img.paste(cover_resized, (x, y))
 
-    def draw_rounded_rectangle(self, draw, xy, radius, color) -> None:
+    def draw_rounded_rectangle(
+        self,
+        draw: ImageDraw.ImageDraw,
+        xy: tuple[float, float, float, float],
+        radius: float,
+        color: tuple[int, ...],
+    ) -> None:
         upper_left_point = xy[0], xy[1]
         bottom_right_point = xy[2], xy[3]
 
@@ -448,7 +468,7 @@ class OverviewGenerator:
             fill=color,
         )
 
-    def text_has_cjk(self, text) -> bool:
+    def text_has_cjk(self, text: str | None) -> bool:
         if not text:
             return False
         for char in text:
@@ -457,10 +477,10 @@ class OverviewGenerator:
         return False
 
 
-def generate_overview(source) -> bool:
+def generate_overview(source: NovelFromSource) -> bool:
     """Generate the overview image for ``source``; update its DB path field."""
     try:
         return OverviewGenerator().generate_overview(source)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- overview rendering is best-effort
         logger.error("Error generating overview image for %s: %s", source.title, e)
         return False

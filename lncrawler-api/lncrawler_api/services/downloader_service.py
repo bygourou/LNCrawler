@@ -5,12 +5,18 @@ import logging
 import os
 import re
 import threading
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any, cast
+from uuid import UUID
 
 import django
 from django.conf import settings
 from django.utils import timezone
 
+from auth_app.models import CustomUser
+
+from ..models import Job, NovelFromSource
 from ..utils import chapter_utils
 from ..utils.crawler_path import CRAWLER_DIR, META_FILE_NAME, ensure_crawler_on_path
 from ..utils.lncrawler_paths import job_host
@@ -29,7 +35,7 @@ logger = logging.getLogger("lncrawler_api")
 _crawler_package_loaded = False
 
 
-def _load_app():
+def _load_app() -> Any:
     """Add the lncrawler-crawler package to sys.path and return its App class."""
     global _crawler_package_loaded
     crawler_dir = CRAWLER_DIR
@@ -45,7 +51,9 @@ def _load_app():
     return App
 
 
-def _poll_download_progress(job, app, phase, total_chapters) -> None:
+def _poll_download_progress(
+    job: Job, app: Any, phase: dict[str, bool], total_chapters: int
+) -> None:
     """Push one progress reading from the crawler/app onto the job.
 
     Before the chapter list exists the crawler reports its own TOC progress in
@@ -73,13 +81,15 @@ def _poll_download_progress(job, app, phase, total_chapters) -> None:
         )
 
 
-def _iter_search_sources(search_results):
+def _iter_search_sources(
+    search_results: dict[str, Any] | None,
+) -> Iterator[dict[str, Any]]:
     """Yield every source entry stored across the grouped search results."""
     for novel in (search_results or {}).get("results") or []:
         yield from novel.get("sources", [])
 
 
-def _flag_existing_sources(results) -> None:
+def _flag_existing_sources(results: list[dict[str, Any]]) -> None:
     """Set ``added`` on every source whose url is already a stored NovelFromSource.
 
     ``results`` is the grouped list from the search payload and is changed in
@@ -89,11 +99,11 @@ def _flag_existing_sources(results) -> None:
     from ..models import NovelFromSource
 
     sources = [source for novel in results for source in novel.get("sources", [])]
-    urls = {source.get("url") for source in sources if source.get("url")}
-    existing = set()
+    urls: set[Any] = {source.get("url") for source in sources if source.get("url")}
+    existing: set[Any] = set()
     if urls:
-        bare = {url.rstrip("/") for url in urls}
-        candidates = urls | bare | {url + "/" for url in bare}
+        bare_urls: set[Any] = {url.rstrip("/") for url in urls}
+        candidates = urls | bare_urls | {url + "/" for url in bare_urls}
         existing = set(
             NovelFromSource.objects.filter(source_url__in=candidates).values_list(
                 "source_url", flat=True
@@ -107,7 +117,9 @@ def _flag_existing_sources(results) -> None:
         )
 
 
-def _start_progress_monitor(poll, interval=2):
+def _start_progress_monitor(
+    poll: Callable[[], None], interval: float = 2
+) -> tuple[threading.Event, threading.Thread]:
     """Call ``poll()`` every ``interval`` seconds on a daemon thread until stopped.
 
     Returns ``(stop_monitoring, monitor_thread)``: set the event and join the
@@ -144,11 +156,11 @@ REGISTER_ATTEMPTS = 5
 _FILE_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
-def _validate_sweep_date(value) -> None:
+def _validate_sweep_date(value: str) -> None:
     """A payload sweep_date is one `YYYY-MM-DD` day — also the report folder name."""
-    from datetime import datetime
+    from datetime import UTC, datetime
 
-    datetime.strptime(value, "%Y-%m-%d")
+    datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
 
 
 class DownloaderService:
@@ -186,7 +198,9 @@ class DownloaderService:
             raise
 
     @classmethod
-    def _inject_existing_chapters(cls, app, novel_url):
+    def _inject_existing_chapters(
+        cls, app: Any, novel_url: str
+    ) -> NovelFromSource | None:
         """Hand the crawler the chapters/metadata already stored for this source.
 
         Sources with an expensive table of contents (EPUB volumes) use this to
@@ -198,7 +212,7 @@ class DownloaderService:
         """
         from ..models import NovelFromSource
 
-        def _most_complete(url):
+        def _most_complete(url: str) -> NovelFromSource | None:
             # The same url can exist on several novels. Prefer the row with the
             # most chapters, then the lowest pk, so the choice is stable.
             return (
@@ -217,7 +231,7 @@ class DownloaderService:
             if novel_source.source_version == getattr(app.crawler, "version", 1):
                 app.crawler.existing_chapters = [
                     {"id": ch.chapter_id, "url": ch.url, "title": ch.title}
-                    for ch in novel_source.chapters.order_by("chapter_id")
+                    for ch in novel_source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
                 ]
             app.crawler.existing_meta = {
                 "title": novel_source.title,
@@ -233,17 +247,17 @@ class DownloaderService:
                 novel_url,
             )
             return novel_source
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- loading previous chapters is best-effort; a failure means a fresh crawl
             logger.debug("Could not load previous chapters for %s: %s", novel_url, e)
             return None
 
     @staticmethod
-    def _run_search_process(job_id, query) -> None:
+    def _run_search_process(job_id: UUID | str, query: str) -> None:
         """
         Run novel search in the crawler job subprocess
         """
-        job = None
-        app = None
+        job: Job | None = None
+        app: Any = None
         try:
             App = _load_app()
             DownloaderService._setup_django()
@@ -291,6 +305,7 @@ class DownloaderService:
 
             def poll_search() -> None:
                 nonlocal written_count
+                assert job is not None  # noqa: S101 -- assigned by _load above before the monitor starts
                 job.update_progress(app.progress, total)
                 if Job.objects.filter(pk=job.id, status=Job.STATUS_FAILED).exists():
                     app.cancel()
@@ -342,7 +357,7 @@ class DownloaderService:
             )
 
         except Exception as e:
-            logger.exception(f"Error in search process: {e!s}")
+            logger.exception("Error in search process")
             try:
                 DownloaderService._setup_django()
                 job = job_lease.load(job_id)
@@ -353,11 +368,11 @@ class DownloaderService:
             if app is not None:
                 try:
                     app.destroy()
-                except Exception:
-                    pass
+                except Exception as exc:  # noqa: BLE001 -- destroying the app is cleanup
+                    logger.debug("Destroying the search app failed: %s", exc)
 
     @staticmethod
-    def _register_existing_source(job, source_pk) -> None:
+    def _register_existing_source(job: Job, source_pk: int) -> None:
         """Register the crawl on the novel that holds the source ``source_pk``.
 
         The source is read again after each registration: a merge may have moved it to
@@ -388,7 +403,7 @@ class DownloaderService:
         raise FolderBusy()
 
     @staticmethod
-    def _choose_registered_path(job, **choice):
+    def _choose_registered_path(job: Job, **choice: Any) -> str:
         """Choose the folder of a new source, registering the crawl on the novel that owns it.
 
         The folder is chosen again after the registration: a move that landed between the
@@ -418,7 +433,7 @@ class DownloaderService:
         raise FolderBusy()
 
     @staticmethod
-    def _import_novel_to_database(output_path, job):
+    def _import_novel_to_database(output_path: str, job: Job) -> tuple[bool, str]:
         """
         Import the downloaded novel into the database using the meta.json file
 
@@ -441,13 +456,13 @@ class DownloaderService:
 
             # One import (a v3 record; a v2 file is refused (UnsupportedRecordVersion) and
             # the job fails); the job row is locked and its attempt checked.
-            novel = NovelFromSource.from_meta_json(
+            novel = NovelFromSource.from_meta_json(  # type: ignore[no-untyped-call]  # from_meta_json is untyped in models (cross-group)
                 meta_json_path, added_by=job.user, job=job
             )
 
             if novel:
                 job.output_slug = novel.novel.slug + "/" + novel.source_slug
-                job.save_fenced(["output_slug", "updated_at"])
+                job.save_fenced(["output_slug", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
 
                 logger.info(
                     f"Successfully imported novel: {novel.title} from {novel.external_source.source_name}"
@@ -469,16 +484,16 @@ class DownloaderService:
             logger.warning("Import skipped for job %s: %s", job.pk, e)
             return False, str(e)
         except Exception as e:
-            logger.exception(f"Error importing novel to database: {e!s}")
+            logger.exception("Error importing novel to database")
             return False, f"Error importing novel to database: {e!s}"
 
     @staticmethod
-    def _run_download_process(job_id, novel_url) -> None:
+    def _run_download_process(job_id: UUID | str, novel_url: str) -> None:
         """
         Run novel download in a background thread
         """
         logger.debug(f"Running download process for job ID: {job_id}")
-        app = None
+        app: Any = None
         try:
             App = _load_app()
             DownloaderService._setup_django()
@@ -524,6 +539,7 @@ class DownloaderService:
             total_chapters = 0
 
             def poll_download() -> None:
+                assert job is not None  # noqa: S101 -- assigned by _load above before the monitor starts
                 _poll_download_progress(job, app, phase, total_chapters)
                 if Job.objects.filter(pk=job.id, status=Job.STATUS_FAILED).exists():
                     app.cancel()
@@ -541,7 +557,7 @@ class DownloaderService:
                     "chapters": len(app.crawler.chapters),
                     "url": app.crawler.novel_url,
                 }
-                job.save_fenced(["selected_novel", "updated_at"])
+                job.save_fenced(["selected_novel", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
 
                 # Set custom output path. An existing source keeps writing to
                 # the folder it already lives in (important after a merge, so
@@ -565,14 +581,14 @@ class DownloaderService:
                 else:
                     source_host = (
                         getattr(app.crawler, "source_name", "")
-                        or job.selected_novel["url"].split("/")[2]
+                        or job.selected_novel["url"].split("/")[2]  # ty: ignore[not-subscriptable]  # selected_novel was assigned a dict just above
                     )
                     # The crawled title is known now (get_novel_info ran), and it
                     # decides whether an owned folder can be shared.
                     custom_output_path = DownloaderService._choose_registered_path(
                         job,
                         source_host=source_host,
-                        title=job.selected_novel["title"],
+                        title=job.selected_novel["title"],  # ty: ignore[not-subscriptable]  # selected_novel was assigned a dict just above
                         edition=getattr(app.crawler, "novel_edition", "") or "",
                         source_url=app.crawler.novel_url,
                     )
@@ -586,7 +602,7 @@ class DownloaderService:
                     **(job.selected_novel or {}),
                     "folder": crawl_folder,
                 }
-                job.save_fenced(["selected_novel", "updated_at"])
+                job.save_fenced(["selected_novel", "updated_at"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
 
                 # If the path exists and is compressed, decompress it
                 if os.path.exists(custom_output_path):
@@ -635,7 +651,7 @@ class DownloaderService:
                 # An unusable meta.json (e.g. missing title) means nothing reached
                 # the library, so the job failed rather than merely warning.
                 job.import_message = message
-                job.save_fenced(["import_message"])
+                job.save_fenced(["import_message"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
                 job.update_status(
                     Job.STATUS_FAILED,
                     f"Download completed but import failed: {message}",
@@ -651,7 +667,7 @@ class DownloaderService:
                 updated_at=timezone.now(),
             )
             job.import_message = message
-            job.save_fenced(["import_message"])
+            job.save_fenced(["import_message"])  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
 
             logger.debug(f"Download process completed successfully for job {job_id}")
 
@@ -669,10 +685,10 @@ class DownloaderService:
                 # the failure came before a crawler was found.
                 try:
                     source_name = app.crawler.source_name
-                except Exception:
+                except Exception:  # noqa: BLE001 -- the source name is unknown when the failure came first
                     source_name = ""
                 logger.exception(
-                    f"Error in download process: {e!s}",
+                    "Error in download process",
                     extra={"github_details": f"url={novel_url}\nsource={source_name}"},
                 )
                 message = f"Download process error: {e!s}"
@@ -686,11 +702,11 @@ class DownloaderService:
             if app is not None:
                 try:
                     app.destroy()
-                except Exception:
-                    pass
+                except Exception as exc:  # noqa: BLE001 -- destroying the app is cleanup
+                    logger.debug("Destroying the download app failed: %s", exc)
 
     @classmethod
-    def start_search(cls, query, user=None):
+    def start_search(cls, query: str, user: CustomUser | None = None) -> Job:
         """
         Queue a search for novels with the given query.
         The dedicated crawler worker picks it up and runs it.
@@ -707,7 +723,7 @@ class DownloaderService:
         return job
 
     @staticmethod
-    def _parse_verify_payload(payload):
+    def _parse_verify_payload(payload: Any) -> dict[str, Any]:
         """The sweep payload carried by a verify job: a dict, or its JSON string.
 
         The supervisor's claim returns ``query`` as the payload of every job
@@ -725,7 +741,7 @@ class DownloaderService:
         return {}
 
     @staticmethod
-    def _run_verify_process(job_id, payload) -> None:
+    def _run_verify_process(job_id: UUID | str, payload: Any) -> None:
         """Run one sweep verify: `verify --live` in report mode.
 
         Writes the scorecard to ``reports/verify/<sweep_date>/<source>.json``
@@ -834,7 +850,7 @@ class DownloaderService:
                 updated_at=timezone.now(),
             )
         except Exception as e:
-            logger.exception(f"Error in verify process: {e!s}")
+            logger.exception("Error in verify process")
             try:
                 DownloaderService._setup_django()
                 job = job_lease.load(job_id)
@@ -843,7 +859,7 @@ class DownloaderService:
                 logger.exception("Could not mark verify job %s as failed", job_id)
 
     @classmethod
-    def run_job(cls, job_id, job_type, payload) -> None:
+    def run_job(cls, job_id: UUID | str, job_type: str, payload: Any) -> None:
         """Execute a claimed job synchronously."""
         from ..models import Job
 
@@ -870,7 +886,7 @@ class DownloaderService:
                 logger.exception("Could not mark job %s as failed", job_id)
 
     @classmethod
-    def get_search_status(cls, job_id):
+    def get_search_status(cls, job_id: UUID | str) -> dict[str, Any]:
         """Get the current status of the search"""
         from ..models import Job
 
@@ -883,7 +899,7 @@ class DownloaderService:
                 "search_completed": job.status == Job.STATUS_SEARCH_COMPLETED,
                 "progress": job.progress,
                 "total_items": job.total_items,
-                "progress_percentage": job.get_progress_percentage(),
+                "progress_percentage": job.get_progress_percentage(),  # type: ignore[no-untyped-call]  # get_progress_percentage is untyped in models (cross-group)
                 "has_results": job.search_results is not None
                 and len(job.search_results) > 0,
                 "result_count": sum(
@@ -898,7 +914,7 @@ class DownloaderService:
             }
 
     @classmethod
-    def get_search_results(cls, job_id):
+    def get_search_results(cls, job_id: UUID | str) -> dict[str, Any] | None:
         """Get the results of the search"""
         from ..models import Job
 
@@ -932,7 +948,7 @@ class DownloaderService:
             data = copy.deepcopy(job.search_results)
             if data:
                 _flag_existing_sources(data.get("results") or [])
-            return data
+            return cast(dict[str, Any], data)
 
         except Job.DoesNotExist:
             return {
@@ -941,7 +957,9 @@ class DownloaderService:
             }
 
     @classmethod
-    def start_direct_download(cls, novel_url, job=None, user=None):
+    def start_direct_download(
+        cls, novel_url: str, job: Job | None = None, user: CustomUser | None = None
+    ) -> dict[str, Any]:
         if not novel_url:
             return {
                 "status": "error",
@@ -995,8 +1013,13 @@ class DownloaderService:
 
     @classmethod
     def start_download(
-        cls, job_id, novel_index=0, source_index=0, user=None, novel_url=None
-    ):
+        cls,
+        job_id: UUID | str,
+        novel_index: int = 0,
+        source_index: int = 0,
+        user: CustomUser | None = None,
+        novel_url: str | None = None,
+    ) -> dict[str, Any]:
         """
         Start downloading a novel
 
@@ -1050,9 +1073,9 @@ class DownloaderService:
             # if no direct url passed, get the selected novel URL
             if not novel_url:
                 try:
-                    novel_url = job.search_results["results"][novel_index]["sources"][
-                        source_index
-                    ]["url"]
+                    novel_url = cast(dict[str, Any], job.search_results)["results"][
+                        novel_index
+                    ]["sources"][source_index]["url"]
                 except KeyError, IndexError:
                     return {
                         "status": "error",
@@ -1074,7 +1097,7 @@ class DownloaderService:
             }
 
     @classmethod
-    def get_download_status(cls, job_id):
+    def get_download_status(cls, job_id: UUID | str) -> dict[str, Any]:
         """Get the current status of the download"""
         from ..models import Job
 
@@ -1096,7 +1119,7 @@ class DownloaderService:
                 "total_chapters": job.total_items,
                 "total_items": job.total_items,
                 "progress_unit": job.progress_unit,
-                "progress_percentage": job.get_progress_percentage(),
+                "progress_percentage": job.get_progress_percentage(),  # type: ignore[no-untyped-call]  # get_progress_percentage is untyped in models (cross-group)
                 "selected_novel": job.selected_novel,
             }
 
@@ -1107,7 +1130,7 @@ class DownloaderService:
             }
 
     @classmethod
-    def get_download_results(cls, job_id):
+    def get_download_results(cls, job_id: UUID | str) -> dict[str, Any]:
         """Get the results of the download"""
         from ..models import Job
 
@@ -1148,7 +1171,7 @@ class DownloaderService:
             }
 
     @classmethod
-    def cancel_job(cls, job_id):
+    def cancel_job(cls, job_id: UUID | str) -> dict[str, Any]:
         """Cancel a job (queued or running)."""
         from ..models import Job
 

@@ -10,7 +10,7 @@ from .common import logger
 
 
 class HandledSourcesMixin:
-    def _load_handled_sources(self):
+    def _load_handled_sources(self) -> set[str]:
         """Names, keys and hosts served by an enabled crawler.
 
         The registry view is ``services.source_registry``'s, the one ``sync_source_registry``

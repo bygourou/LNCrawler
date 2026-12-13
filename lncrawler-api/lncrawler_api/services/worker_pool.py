@@ -41,6 +41,9 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
+from typing import Any, Final, Protocol, Self, cast
+from uuid import UUID
 
 import crawler_supervisor
 import job_lease
@@ -49,6 +52,16 @@ import psycopg
 from django.db import close_old_connections, connections
 
 logger = logging.getLogger("lncrawler_api")
+
+
+class _Backoff(Protocol):
+    """loop_backoff.Backoff duck type (the package ships no stubs)."""
+
+    errors: int
+
+    def succeed(self) -> float: ...
+    def fail(self) -> float: ...
+
 
 # Exit rule 1: a warm worker is replaced after this many jobs.
 MAX_JOBS = 50
@@ -64,7 +77,7 @@ EXIT_JOBS = "jobs"
 EXIT_MEMORY = "memory"
 
 
-def read_rss_mb():
+def read_rss_mb() -> int | None:
     """Resident set size of this process in MB, or None when /proc is unavailable."""
     try:
         with open("/proc/self/status", encoding="ascii", errors="replace") as handle:
@@ -76,10 +89,10 @@ def read_rss_mb():
     return None
 
 
-_UNREAD = object()
+_UNREAD: Final = object()
 
 
-def read_memory_limit_mb(path=CGROUP_MEMORY_MAX):
+def read_memory_limit_mb(path: str = CGROUP_MEMORY_MAX) -> int | None:
     """The container's memory limit in MB, or None when it has none we can read.
 
     None means "no budget to divide", not an error: the cgroup file is absent outside a
@@ -102,7 +115,11 @@ def read_memory_limit_mb(path=CGROUP_MEMORY_MAX):
     return limit // (1024 * 1024)
 
 
-def rss_threshold_mb(memory_limit_mb, concurrency, reserve_mb=MEMORY_RESERVE_MB):
+def rss_threshold_mb(
+    memory_limit_mb: int | None,
+    concurrency: int | None,
+    reserve_mb: int = MEMORY_RESERVE_MB,
+) -> float | None:
     """The RSS above which one worker exits: its share of the container's budget."""
     if memory_limit_mb is None:
         return None
@@ -110,21 +127,21 @@ def rss_threshold_mb(memory_limit_mb, concurrency, reserve_mb=MEMORY_RESERVE_MB)
     return max(0.0, (memory_limit_mb - reserve_mb) / slots)
 
 
-def _env_int(name, default):
+def _env_int(name: str, default: int) -> int:
     try:
         return int(os.environ.get(name, default))
     except TypeError, ValueError:
         return default
 
 
-def _env_float(name, default):
+def _env_float(name: str, default: float) -> float:
     try:
         return float(os.environ.get(name, default))
     except TypeError, ValueError:
         return default
 
 
-def claim_connection():
+def claim_connection() -> psycopg.Connection[Any]:
     """An autocommit connection for claiming.
 
     Django's own connection would do, but the claim runs one autocommit transaction per turn
@@ -146,7 +163,7 @@ def close_job_connections() -> None:
     connections.close_all()
 
 
-def _renew_lease(job_id, attempt, seconds):
+def _renew_lease(job_id: UUID | str, attempt: int, seconds: int) -> bool:
     """Renew on a connection of the renewal thread's own (a thread gets no request cleanup)."""
     from . import job_lease as lease_service
 
@@ -165,19 +182,19 @@ class LeaseRenewal:
 
     def __init__(
         self,
-        renew=None,
-        every=job_lease.RENEW_EVERY_SECONDS,
-        seconds=job_lease.LEASE_SECONDS,
+        renew: Callable[[Any, int, int], bool] | None = None,
+        every: float = job_lease.RENEW_EVERY_SECONDS,
+        seconds: int = job_lease.LEASE_SECONDS,
     ) -> None:
-        self.renew = renew or _renew_lease
+        self.renew: Callable[[Any, int, int], bool] = renew or _renew_lease
         self.every = every
         self.seconds = seconds
-        self._target = None
+        self._target: tuple[Any, int] | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
-        self._thread = None
+        self._thread: threading.Thread | None = None
 
-    def set_job(self, job_id, attempt) -> None:
+    def set_job(self, job_id: Any, attempt: int) -> None:
         with self._lock:
             self._target = (job_id, attempt)
 
@@ -185,11 +202,11 @@ class LeaseRenewal:
         with self._lock:
             self._target = None
 
-    def current(self):
+    def current(self) -> tuple[Any, int] | None:
         with self._lock:
             return self._target
 
-    def start(self):
+    def start(self) -> Self:
         if self._thread is None:
             self._thread = threading.Thread(
                 target=self._loop, name="job-lease-renewal", daemon=True
@@ -197,7 +214,7 @@ class LeaseRenewal:
             self._thread.start()
         return self
 
-    def stop(self, timeout=5) -> None:
+    def stop(self, timeout: float | None = 5) -> None:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout)
@@ -234,20 +251,20 @@ class WarmWorker:
 
     def __init__(
         self,
-        run_job,
+        run_job: Callable[[Any, str, str, int], None],
         *,
-        claim=None,
-        release_failed=None,
-        connect=None,
-        concurrency=None,
-        max_jobs=None,
-        rss_mb=None,
-        cgroup_path=None,
-        memory_limit_mb=_UNREAD,
-        poll=None,
-        sleep=None,
-        between_jobs=None,
-        renewal=None,
+        claim: Callable[[Any], Any] | None = None,
+        release_failed: Callable[[Any, Any, int], str | None] | None = None,
+        connect: Callable[[], Any] | None = None,
+        concurrency: int | None = None,
+        max_jobs: int | None = None,
+        rss_mb: Callable[[], int | None] | None = None,
+        cgroup_path: str | None = None,
+        memory_limit_mb: int | None | object = _UNREAD,
+        poll: float | None = None,
+        sleep: Callable[[float], None] | None = None,
+        between_jobs: Callable[[], None] | None = None,
+        renewal: LeaseRenewal | None = None,
     ) -> None:
         self.run_job = run_job
         self.claim = claim or crawler_supervisor.claim
@@ -262,37 +279,37 @@ class WarmWorker:
         self.max_jobs = MAX_JOBS if max_jobs is None else int(max_jobs)
         self.rss_reader = read_rss_mb if rss_mb is None else rss_mb
         self.cgroup_path = CGROUP_MEMORY_MAX if cgroup_path is None else cgroup_path
-        self._memory_limit = memory_limit_mb
+        self._memory_limit: int | None | object = memory_limit_mb
         self.poll = _env_float("CRAWLER_POLL", 2.0) if poll is None else float(poll)
         self.sleep = time.sleep if sleep is None else sleep
         self.between_jobs = (
             close_job_connections if between_jobs is None else between_jobs
         )
         self.renewal = LeaseRenewal() if renewal is None else renewal
-        self.backoff = loop_backoff.Backoff(self.poll)
-        self.conn = None
+        self.backoff: _Backoff = cast(_Backoff, loop_backoff.Backoff(self.poll))
+        self.conn: Any = None
         self.jobs = 0
 
     # -- the two exit rules -------------------------------------------------------------
 
-    def memory_limit_mb(self):
+    def memory_limit_mb(self) -> int | None:
         """The container's limit, read once from the cgroup file (None: no limit)."""
         if self._memory_limit is _UNREAD:
             self._memory_limit = read_memory_limit_mb(self.cgroup_path)
-        return self._memory_limit
+        return cast(int | None, self._memory_limit)
 
-    def threshold_mb(self):
+    def threshold_mb(self) -> float | None:
         """The RSS above which this worker exits, or None when there is no budget."""
         return rss_threshold_mb(self.memory_limit_mb(), self.concurrency)
 
-    def rss_mb(self):
+    def rss_mb(self) -> int | None:
         try:
             return self.rss_reader()
         except Exception:
             logger.exception("Could not read this process's RSS; no RSS exit this turn")
             return None
 
-    def exit_reason(self, jobs_done):
+    def exit_reason(self, jobs_done: int) -> str | None:
         """EXIT_JOBS, EXIT_MEMORY, or None -- asked *before* every claim (never after)."""
         if jobs_done >= self.max_jobs:
             return EXIT_JOBS
@@ -306,7 +323,7 @@ class WarmWorker:
 
     # -- the loop -----------------------------------------------------------------------
 
-    def run(self):
+    def run(self) -> tuple[str, int]:
         """Run jobs until an exit rule fires; returns ``(reason, jobs_run)``."""
         threshold = self.threshold_mb()
         if threshold is None:
@@ -347,7 +364,7 @@ class WarmWorker:
                         self.jobs,
                         reason,
                         self.rss_mb(),
-                        None if threshold is None else "{:.0f}".format(threshold),
+                        None if threshold is None else f"{threshold:.0f}",
                     )
                     return reason, self.jobs
                 conn = self._ensure_conn()
@@ -373,7 +390,9 @@ class WarmWorker:
             self.renewal.stop()
             self._drop_conn()
 
-    def _run_one(self, conn, job_id, job_type, payload, attempt) -> None:
+    def _run_one(
+        self, conn: Any, job_id: Any, job_type: str, payload: str, attempt: int
+    ) -> None:
         logger.info(
             "Worker %s running %s job %s (attempt %s)",
             os.getpid(),
@@ -412,7 +431,7 @@ class WarmWorker:
 
     # -- connection and waiting ----------------------------------------------------------
 
-    def _ensure_conn(self):
+    def _ensure_conn(self) -> Any:
         if self.conn is not None and not self.conn.closed:
             return self.conn
         self._drop_conn()
@@ -427,11 +446,11 @@ class WarmWorker:
         if self.conn is not None:
             try:
                 self.conn.close()
-            except Exception:
-                pass
+            except Exception as exc:  # noqa: BLE001 -- dropping a broken claim connection must not raise
+                logger.debug("Closing the claim connection failed: %s", exc)
             self.conn = None
 
-    def _sleep(self, failed=False) -> None:
+    def _sleep(self, failed: bool = False) -> None:
         """Wait the poll after a good turn, or the doubled backoff after a failed one."""
         if failed:
             delay = self.backoff.fail()

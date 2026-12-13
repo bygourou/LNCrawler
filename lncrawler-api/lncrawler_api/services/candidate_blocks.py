@@ -8,7 +8,9 @@ Pks are compared as strings (novel ids are UUIDs, the others ints): ``pair_key``
 gives the one spelling every caller uses.
 """
 
+from collections.abc import Mapping
 from itertools import combinations
+from typing import Any
 
 from ..models import Candidate
 from .merge_common import ordered_pair
@@ -17,14 +19,14 @@ from .merge_common import ordered_pair
 MAX_CHAIN = 100
 
 
-def pair_key(a, b):
+def pair_key(a: object, b: object) -> tuple[str, str]:
     """The unordered pair ``(a, b)`` as a tuple of string pks, sorted."""
     return ordered_pair(str(a), str(b))
 
 
-def _forward_merges(kind):
+def _forward_merges(kind: str) -> dict[str, str]:
     """``{source pk: target pk}`` of the live merges of ``kind``, as strings."""
-    forward = {}
+    forward: dict[str, str] = {}
     rows = Candidate.objects.filter(
         kind=kind, status=Candidate.STATUS_APPLIED
     ).values_list("undo", flat=True)
@@ -38,7 +40,7 @@ def _forward_merges(kind):
     return forward
 
 
-def _follow(pk, forward):
+def _follow(pk: object, forward: Mapping[str, str]) -> str:
     """The pk the given pk stands for now, after the merges made since."""
     current = str(pk)
     for _ in range(MAX_CHAIN):
@@ -48,10 +50,10 @@ def _follow(pk, forward):
     return current
 
 
-def blocked_pairs(kind):
+def blocked_pairs(kind: str) -> set[tuple[str, str]]:
     """The set of ``pair_key`` pairs of ``kind`` that must not be proposed."""
     forward = _forward_merges(kind)
-    blocked = set()
+    blocked: set[tuple[str, str]] = set()
     rows = Candidate.objects.filter(
         kind=kind,
         status__in=(Candidate.STATUS_REJECTED, Candidate.STATUS_UNDONE),
@@ -65,7 +67,13 @@ def blocked_pairs(kind):
     return blocked
 
 
-def _blocked_groups(kind, status, target_ids, verdict, undo):
+def _blocked_groups(
+    kind: str,
+    status: str,
+    target_ids: Any,
+    verdict: Any,
+    undo: Any,
+) -> list[list[Any]]:
     """The groups of ids a rejected or undone candidate rules out.
 
     A pair kind rules out its pair. A tag cluster only rules out what was put together:
@@ -77,7 +85,7 @@ def _blocked_groups(kind, status, target_ids, verdict, undo):
     if kind != Candidate.KIND_TAG_MERGE:
         return [target_ids or []]
     if status == Candidate.STATUS_UNDONE:
-        merged = {}
+        merged: dict[Any, set[Any]] = {}
         for entry in undo or []:
             if entry.get("type") != "tag_merge":
                 continue

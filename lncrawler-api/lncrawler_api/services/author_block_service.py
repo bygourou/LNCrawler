@@ -6,6 +6,7 @@ name, so a re-import leaves it out.
 """
 
 import logging
+from collections.abc import Iterable
 
 from django.db import transaction
 from django.utils import timezone
@@ -15,7 +16,7 @@ from ..models import Author, Candidate
 logger = logging.getLogger("lncrawler_api.merge")
 
 
-def block_authors(pks):
+def block_authors(pks: Iterable[int]) -> int:
     """Block the authors in ``pks`` and return how many were blocked."""
     with transaction.atomic():
         authors = list(
@@ -24,8 +25,8 @@ def block_authors(pks):
             .order_by("pk")
         )
         for author in authors:
-            author.novels.clear()
-            author.is_blocked = True
+            author.novels.clear()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+            author.is_blocked = True  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
             author.save(update_fields=["is_blocked"])
         blocked_pks = [author.pk for author in authors]
         for pk in blocked_pks:
@@ -47,7 +48,7 @@ def block_authors(pks):
     return len(blocked_pks)
 
 
-def unblock_authors(pks):
+def unblock_authors(pks: Iterable[int]) -> int:
     """Make the blocked authors in ``pks`` visible again and return how many.
 
     Source links are not restored: they come back when a source is re-imported.

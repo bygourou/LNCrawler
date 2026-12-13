@@ -10,9 +10,11 @@ from lncrawler_api.services.folder_guard import ACTIVE_CRAWL_STATUSES
 from lncrawler_api.utils.lncrawler_paths import move_and_merge_directory
 from lncrawler_api.utils.slug import slugify
 
+from .common import PruneCommand
+
 
 class UnregisteredFoldersMixin:
-    def _phase_unregistered_folders(self) -> None:
+    def _phase_unregistered_folders(self: PruneCommand) -> None:
         """Move library folders the DB does not know about back to the import folder.
 
         ``run_import`` only ever moves into the library; nothing removes a folder
@@ -71,9 +73,9 @@ class UnregisteredFoldersMixin:
             )
 
     @staticmethod
-    def _crawling_folders() -> set:
+    def _crawling_folders() -> set[str]:
         """Top-level folder names an active crawl writes into (recorded in its selected_novel)."""
-        folders = set()
+        folders: set[str] = set()
         for selected in Job.objects.filter(
             status__in=ACTIVE_CRAWL_STATUSES
         ).values_list("selected_novel", flat=True):
@@ -83,12 +85,12 @@ class UnregisteredFoldersMixin:
         return folders
 
     @staticmethod
-    def _known_top_level_folders() -> set:
+    def _known_top_level_folders() -> set[str]:
         """Top-level folder names any DB row points at (novel_path/alias).
 
         A source folder lives inside its novel folder, so its top-level name is the novel's.
         """
-        known = set()
+        known: set[str] = set()
         paths = list(Novel.objects.values_list("novel_path", flat=True))
         for path in paths:
             if path:

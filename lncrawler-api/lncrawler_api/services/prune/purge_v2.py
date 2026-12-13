@@ -44,7 +44,10 @@ import bisect
 import json
 import os
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from typing import Any, cast
+from uuid import UUID
 
 from django.conf import settings
 from django.db.models import Count
@@ -57,7 +60,11 @@ from lncrawler_api.models import (
     NovelFromSource,
     ReadingHistory,
 )
-from lncrawler_api.services.source_registry import entry_for, load_registry
+from lncrawler_api.services.source_registry import (
+    RegistryEntry,
+    entry_for,
+    load_registry,
+)
 
 TRASH_DIRNAME = ".prune_trash"
 DECISION_FILENAME = "purge_decisions.json"
@@ -71,8 +78,8 @@ MIN_FINGERPRINTED_SHARE = 0.80
 
 # Integer comparisons, so a threshold is never decided by a float's last bit.
 _SCALE = 10_000
-_COVERAGE_LIMIT = int(round(MIN_COVERAGE * _SCALE))
-_SHARE_LIMIT = int(round(MIN_FINGERPRINTED_SHARE * _SCALE))
+_COVERAGE_LIMIT = round(MIN_COVERAGE * _SCALE)
+_SHARE_LIMIT = round(MIN_FINGERPRINTED_SHARE * _SCALE)
 
 # Ids per query: prod holds tens of thousands of sources and a single IN list of that size is
 # a worse plan than a handful of bounded ones.
@@ -84,15 +91,15 @@ class _Source:
     """One ``NovelFromSource`` row as the purge definitions read it."""
 
     id: int
-    novel_id: object
+    novel_id: UUID
     title: str
     source_url: str
     external_id: int
     source_name: str
     status: str  # ExternalSource.status
     translation_type: str
-    key: object  # ExternalSource.key (the identity once filled), or None
-    entry: object  # the registry's RegistryEntry for this row, or None
+    key: str | None  # ExternalSource.key (the identity once filled), or None
+    entry: RegistryEntry | None  # the registry's entry for this row, or None
 
     @property
     def mtl_from(self) -> str | None:
@@ -104,11 +111,11 @@ class _Source:
         return None
 
     @property
-    def dead(self):
+    def dead(self) -> bool:
         return self.status == "dead" or self.entry is None or not self.entry.enabled
 
     @property
-    def disabled(self):
+    def disabled(self) -> bool:
         return self.status == "disabled"
 
     @property
@@ -126,14 +133,14 @@ class _Source:
 # -- what the evaluator reads -------------------------------------------------
 
 
-def _chunks(ids, size=_QUERY_CHUNK):
+def _chunks[T](ids: Iterable[T], size: int = _QUERY_CHUNK) -> Iterator[list[T]]:
     """Bounded slices of an id set, in a deterministic order."""
     ordered = sorted(ids, key=str)
     for start in range(0, len(ordered), size):
         yield ordered[start : start + size]
 
 
-def _sources(registry):
+def _sources(registry: dict[str, RegistryEntry]) -> list[_Source]:
     """Every ``NovelFromSource`` row, classified, in pk order."""
     rows = NovelFromSource.objects.values(
         "pk",
@@ -146,7 +153,7 @@ def _sources(registry):
         "external_source__status",
         "external_source__key",
     ).order_by("pk")
-    sources = []
+    sources: list[_Source] = []
     for row in rows.iterator():
         source_name = row["external_source__source_name"]
         sources.append(
@@ -166,9 +173,9 @@ def _sources(registry):
     return sources
 
 
-def _novels(novel_ids):
+def _novels(novel_ids: Iterable[UUID]) -> dict[UUID, dict[str, str]]:
     """{novel id: the identity the report shows}, for the candidate novels only."""
-    novels = {}
+    novels: dict[UUID, dict[str, str]] = {}
     for chunk in _chunks(novel_ids):
         rows = (
             Novel.objects.filter(pk__in=chunk)
@@ -184,9 +191,9 @@ def _novels(novel_ids):
     return novels
 
 
-def _content_counts(novel_ids):
+def _content_counts(novel_ids: Iterable[UUID]) -> dict[int, int]:
     """{source id: chapters with content} over the candidate novels only."""
-    counts = {}
+    counts: dict[int, int] = {}
     for chunk in _chunks(novel_ids):
         rows = (
             Chapter.objects.filter(
@@ -200,7 +207,9 @@ def _content_counts(novel_ids):
     return counts
 
 
-def _fingerprints(novel_ids):
+def _fingerprints(
+    novel_ids: Iterable[UUID],
+) -> dict[int, list[tuple[int, int, int]]]:
     """{source id: [(chapter pk, unsigned fingerprint, norm_length)]}, for candidate novels.
 
     Filtered by **novel**, not by a list of sources: coverage only ever runs inside a novel,
@@ -211,7 +220,7 @@ def _fingerprints(novel_ids):
     """
     from lncrawl.core.fingerprint import from_signed
 
-    values = defaultdict(list)
+    values: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
     for chunk in _chunks(novel_ids):
         rows = (
             ChapterFingerprint.objects.filter(
@@ -228,31 +237,41 @@ def _fingerprints(novel_ids):
             .iterator()
         )
         for source_id, chapter_pk, value, length in rows:
-            values[source_id].append((chapter_pk, from_signed(value), length))
+            values[source_id].append(
+                (
+                    chapter_pk,
+                    cast(int, from_signed(value)),  # type: ignore[no-untyped-call]  # from_signed is untyped in lncrawl.core.fingerprint (cross-group)
+                    length,
+                )
+            )
     return values
 
 
 # -- coverage ----------------------------------------------------------
 
 
-def _meets_coverage(matched, compared):
+def _meets_coverage(matched: int, compared: int) -> bool:
     """Whether coverage(x⊆y) reaches 0.95, decided on integers."""
     return compared > 0 and matched * _SCALE >= _COVERAGE_LIMIT * compared
 
 
-def _enough_sample(fingerprinted, with_content):
+def _enough_sample(fingerprinted: int, with_content: int) -> bool:
     """The minimum sample: ≥ 10 compared chapters, ≥ 80 % of x fingerprinted."""
     if fingerprinted < MIN_SAMPLE or not with_content:
         return False
     return fingerprinted * _SCALE >= _SHARE_LIMIT * with_content
 
 
-def _matched_chapters(x_values, y_values):
+def _matched_chapters(
+    x_values: list[tuple[int, int, int]], y_values: list[tuple[int, int, int]]
+) -> list[int]:
     """x's chapter pks with a 1:1 fingerprint match in y."""
     return [x_pk for x_pk, _ in match_pairs(x_values, y_values)]
 
 
-def match_pairs(x_values, y_values):
+def match_pairs(
+    x_values: list[tuple[int, int, int]], y_values: list[tuple[int, int, int]]
+) -> list[tuple[int, int]]:
     """The 1:1 fingerprint matches as ``(x chapter pk, y chapter pk)``, in x order.
 
     Both sides are ``(chapter pk, fingerprint, norm_length)``. A pair matches when
@@ -273,7 +292,7 @@ def match_pairs(x_values, y_values):
     order = sorted(range(len(y_values)), key=lambda j: y_values[j][2])
     lengths = [y_values[j][2] for j in order]
     reverse = [0] * len(y_values)
-    candidates = []
+    candidates: list[list[int]] = []
     for _, value, length in x_values:
         low = bisect.bisect_left(lengths, length * 0.8 - 1)
         high = bisect.bisect_right(lengths, length * 1.25 + 1)
@@ -281,7 +300,7 @@ def match_pairs(x_values, y_values):
         for slot in range(low, high):
             j = order[slot]
             _, other_value, other_length = y_values[j]
-            if near_duplicate(value, length, other_value, other_length):
+            if near_duplicate(value, length, other_value, other_length):  # type: ignore[no-untyped-call]  # near_duplicate is untyped in lncrawl.core.fingerprint (cross-group)
                 found.append(j)
         candidates.append(found)
         for j in found:
@@ -296,21 +315,21 @@ def match_pairs(x_values, y_values):
 # -- the selection (tiebreaks) -------------------------------------------
 
 
-def _pick_sibling(candidates):
+def _pick_sibling(candidates: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The winning sibling: highest coverage, then the most chapters compared, then lowest pk.
 
     ``candidates`` are the dicts of the record's ``siblings`` list; a sibling with no
     fingerprint at all has ``coverage = None`` and cannot win (it could hold the whole text —
     we simply cannot measure it, and deleting on a guess is forbidden).
     """
-    ranked = sorted(
+    return min(
         (c for c in candidates if c["coverage"] is not None),
         key=lambda c: (-c["coverage"], -c["compared"], c["source_id"]),
+        default=None,
     )
-    return ranked[0] if ranked else None
 
 
-def _chosen_by(winner, candidates) -> str:
+def _chosen_by(winner: dict[str, Any], candidates: list[dict[str, Any]]) -> str:
     """Why the winner won: a strictly higher coverage, else the second key, else the pk."""
     others = [c for c in candidates if c is not winner and c["coverage"] is not None]
     if not others:
@@ -323,15 +342,17 @@ def _chosen_by(winner, candidates) -> str:
     return "pk"
 
 
-def _pick_mtl_sibling(candidates):
+def _pick_mtl_sibling(candidates: list[dict[str, Any]]) -> dict[str, Any]:
     """The MTL target: the live sibling with the most chapters with content, then lowest pk."""
-    return sorted(candidates, key=lambda c: (-c["content"], c["source_id"]))[0]
+    return min(candidates, key=lambda c: (-c["content"], c["source_id"]))
 
 
 # -- user data ----------------------------------------------------------------
 
 
-def _user_data(source_id, matched_chapter_pks):
+def _user_data(
+    source_id: int, matched_chapter_pks: list[Any] | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """The comments the apply step would lose and the reading-history rows it would move.
 
     A comment survives only through step 1 of the mapping (the fingerprint match): steps 2
@@ -364,7 +385,7 @@ def _user_data(source_id, matched_chapter_pks):
 # -- one record per candidate -------------------------------------------------
 
 
-def _mtl_entry(source, content):
+def _mtl_entry(source: _Source, content: int) -> dict[str, Any]:
     """One row of an MTL record's ``siblings`` list: no coverage is measurable there."""
     return {
         "source_id": source.id,
@@ -378,7 +399,15 @@ def _mtl_entry(source, content):
     }
 
 
-def _record(source, novel, action, reason, detail, siblings, **extra):
+def _record(
+    source: _Source,
+    novel: dict[str, Any],
+    action: str,
+    reason: str,
+    detail: str,
+    siblings: list[dict[str, Any]],
+    **extra: Any,
+) -> dict[str, Any]:
     """The record of one decision, with its fields in a fixed order."""
     record = {
         "novel": novel,
@@ -413,7 +442,7 @@ def _record(source, novel, action, reason, detail, siblings, **extra):
     return record
 
 
-def _sample_block(fingerprinted, with_content):
+def _sample_block(fingerprinted: int, with_content: int) -> dict[str, Any]:
     return {
         "chapters_with_content": with_content,
         "fingerprinted": fingerprinted,
@@ -421,7 +450,13 @@ def _sample_block(fingerprinted, with_content):
     }
 
 
-def _coverage_decision(source, siblings, novel, content, fingerprints):
+def _coverage_decision(
+    source: _Source,
+    siblings: list[_Source],
+    novel: dict[str, Any],
+    content: dict[int, int],
+    fingerprints: dict[int, list[tuple[int, int, int]]],
+) -> dict[str, Any]:
     """The dead/disabled decision: delete only on ≥ 0.95 coverage by a live sibling."""
     x_values = fingerprints.get(source.id, [])
     compared = len(x_values)
@@ -441,8 +476,8 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
 
     # The siblings are listed even when coverage is not computed: the spot-check reads why a
     # source was left alone next to what the alternatives were.
-    entries = []
-    matched_by_sibling = {}
+    entries: list[dict[str, Any]] = []
+    matched_by_sibling: dict[int, list[int]] = {}
     for sibling in siblings:
         y_values = fingerprints.get(sibling.id, [])
         matched = None
@@ -497,6 +532,7 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
         )
 
     best = _pick_sibling(candidates)
+    assert best is not None  # noqa: S101 -- candidates are non-empty and coverage was computed above
     coverage = {
         "compared": best["compared"],
         "matched": best["matched"],
@@ -551,7 +587,12 @@ def _coverage_decision(source, siblings, novel, content, fingerprints):
     return record
 
 
-def _mtl_decision(source, siblings, novel, content):
+def _mtl_decision(
+    source: _Source,
+    siblings: list[_Source],
+    novel: dict[str, Any],
+    content: dict[int, int],
+) -> dict[str, Any]:
     """The MTL decision: always deleted; the novel with it when no source is left."""
     entries = [_mtl_entry(sibling, content.get(sibling.id, 0)) for sibling in siblings]
     label = (
@@ -598,7 +639,7 @@ def _mtl_decision(source, siblings, novel, content):
     return record
 
 
-def _mtl_chosen_by(winner, entries) -> str:
+def _mtl_chosen_by(winner: dict[str, Any], entries: list[dict[str, Any]]) -> str:
     """Why the MTL target won: strictly more content than every other, else the lowest pk."""
     others = [entry for entry in entries if entry["source_id"] != winner["source_id"]]
     if not others:
@@ -613,7 +654,9 @@ def _mtl_chosen_by(winner, entries) -> str:
 # -- the entry points ---------------------------------------------------------
 
 
-def evaluate(registry=None):
+def evaluate(
+    registry: dict[str, RegistryEntry] | None = None,
+) -> dict[str, Any]:
     """The decision table as a dict, nothing written and nothing changed.
 
     ``registry`` is ``services.source_registry``'s view; it is loaded here when omitted (the
@@ -628,7 +671,7 @@ def evaluate(registry=None):
         )
 
     sources = _sources(registry)
-    by_novel = defaultdict(list)
+    by_novel: dict[UUID, list[_Source]] = defaultdict(list)
     for source in sources:
         by_novel[source.novel_id].append(source)
 
@@ -639,7 +682,7 @@ def evaluate(registry=None):
     fingerprints = _fingerprints(candidate_novels)
     fingerprints_read = sum(len(values) for values in fingerprints.values())
 
-    decisions = []
+    decisions: list[dict[str, Any]] = []
     for source in sorted(candidates, key=lambda s: (str(s.novel_id), s.id)):
         siblings = [
             other
@@ -666,7 +709,7 @@ def evaluate(registry=None):
     }
 
 
-def _skipped(reason):
+def _skipped(reason: str) -> dict[str, Any]:
     return {
         "status": "skipped",
         "reason": reason,
@@ -675,12 +718,18 @@ def _skipped(reason):
     }
 
 
-def _summary(sources, candidates, candidate_novels, fingerprints_read, decisions):
+def _summary(
+    sources: list[_Source],
+    candidates: list[_Source],
+    candidate_novels: set[UUID],
+    fingerprints_read: int,
+    decisions: list[dict[str, Any]],
+) -> dict[str, Any]:
     """The counts the report opens with; every one of them is derived from the decisions."""
     by_case = {
         case: {"delete": 0, "nothing": 0} for case in ("dead", "disabled", "mtl")
     }
-    by_reason = {}
+    by_reason: dict[str, int] = {}
     comments = history = novels_deleted = 0
     for decision in decisions:
         by_case[decision["case"]][decision["action"]] += 1
@@ -710,12 +759,12 @@ def _summary(sources, candidates, candidate_novels, fingerprints_read, decisions
     }
 
 
-def decision_path():
+def decision_path() -> str:
     """Where the report lives: the trash root of the prune."""
     return os.path.join(settings.LNCRAWL_OUTPUT_PATH, TRASH_DIRNAME, DECISION_FILENAME)
 
 
-def write_decisions(report, path=None):
+def write_decisions(report: dict[str, Any], path: str | None = None) -> str:
     """Write the table over the previous one, atomically; returns the path.
 
     ``sort_keys`` and the sorted lists inside are what make two runs over unchanged data

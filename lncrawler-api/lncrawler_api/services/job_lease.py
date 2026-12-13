@@ -12,6 +12,8 @@ are then fenced out (``Job.save_fenced`` and the ``attempt=`` guards of the down
 import logging
 import threading
 from datetime import timedelta
+from typing import cast
+from uuid import UUID
 
 from django.db import close_old_connections, connection
 from django.utils import timezone
@@ -32,10 +34,10 @@ RUNNING_STATUSES = tuple(
 
 # The attempt this process was claimed with, read once at startup and never re-read: a
 # zombie that re-read the row would fence on the live attempt's number and write as it.
-_claim_attempt = None
+_claim_attempt: int | None = None
 
 
-def pin(attempt) -> None:
+def pin(attempt: int | None) -> None:
     """Remember the attempt this process was claimed with (None unpins)."""
     global _claim_attempt
     _claim_attempt = attempt
@@ -45,12 +47,12 @@ def unpin() -> None:
     pin(None)
 
 
-def current_attempt(job_id):
+def current_attempt(job_id: UUID | str) -> int | None:
     """The attempt this process was claimed with, or None when the job row is gone."""
     return Job.objects.filter(pk=job_id).values_list("attempt", flat=True).first()
 
 
-def renew(job_id, attempt, seconds):
+def renew(job_id: UUID | str, attempt: int, seconds: int) -> bool:
     """Extend the lease of ``job_id`` if ``attempt`` still owns it; return whether it did.
 
     Only while the job still runs: a finished attempt clears its lease, and renewing it
@@ -62,7 +64,13 @@ def renew(job_id, attempt, seconds):
     return bool(extended)
 
 
-def _renew_loop(job_id, attempt, stop, every, seconds) -> None:
+def _renew_loop(
+    job_id: UUID | str,
+    attempt: int,
+    stop: threading.Event,
+    every: float,
+    seconds: int,
+) -> None:
     while not stop.wait(every):
         try:
             # A background thread gets no request-cycle cleanup: CONN_MAX_AGE and a DB
@@ -79,11 +87,16 @@ def _renew_loop(job_id, attempt, stop, every, seconds) -> None:
             logger.exception("Lease renewal failed; retrying at the next beat")
     try:
         connection.close()
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 -- cleanup on thread exit must not raise
+        logger.debug("Closing the lease thread connection failed: %s", exc)
 
 
-def start_renewal(job_id, attempt, every=RENEW_EVERY_SECONDS, seconds=None):
+def start_renewal(
+    job_id: UUID | str,
+    attempt: int,
+    every: float = RENEW_EVERY_SECONDS,
+    seconds: int | None = None,
+) -> threading.Event:
     """Start renewing the lease of this job in a daemon thread; returns its stop event."""
     pin(attempt)
     stop = threading.Event()
@@ -102,7 +115,7 @@ def start_renewal(job_id, attempt, every=RENEW_EVERY_SECONDS, seconds=None):
     return stop
 
 
-def _fence(job):
+def _fence(job: Job | None) -> Job | None:
     """Mark ``job`` with the attempt this process was claimed with.
 
     Both ``fence_attempt`` (used by ``save_fenced``) and ``attempt`` carry the pinned
@@ -110,17 +123,17 @@ def _fence(job):
     nothing is fenced, instead of comparing the row against the value just read.
     """
     if job is not None:
-        job.fence_attempt = _claim_attempt
+        job.fence_attempt = _claim_attempt  # type: ignore[assignment]  # fence_attempt is an unannotated model class attribute (cross-group)
         if _claim_attempt is not None:
             job.attempt = _claim_attempt
     return job
 
 
-def load(job_id):
+def load(job_id: UUID | str) -> Job:
     """The job row, fenced on the attempt this process was claimed with."""
-    return _fence(Job.objects.get(id=job_id))
+    return cast(Job, _fence(Job.objects.get(id=job_id)))
 
 
-def load_or_none(job_id):
+def load_or_none(job_id: UUID | str) -> Job | None:
     """As ``load``, for callers that handle a missing row."""
     return _fence(Job.objects.filter(id=job_id).first())

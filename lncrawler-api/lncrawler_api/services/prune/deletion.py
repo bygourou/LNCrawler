@@ -1,15 +1,17 @@
 """Deleting a source row and moving its folder to the trash."""
 
 import time
+from collections.abc import Callable
 from functools import partial
 
+from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.models.sources_models import refresh_novel_adult
 from lncrawler_api.services.folder_guard import FolderBusy, locked_move
 from lncrawler_api.services.novel_deletion import after_source_deleted
-from lncrawler_api.services.novel_operations import file_journal
+from lncrawler_api.services.novel_operations import FileJournal, file_journal
 
-from .common import logger
+from .common import PruneCommand, logger
 
 
 class StaleNovel(Exception):
@@ -35,14 +37,21 @@ class StaleNovel(Exception):
     the novel takes the source row with it.)
     """
 
-    def __init__(self, message, *, gone=False, side=None) -> None:
+    def __init__(
+        self, message: str, *, gone: bool = False, side: str | None = None
+    ) -> None:
         super().__init__(message)
         self.gone = gone
         self.side = side
 
 
 class DeletionMixin:
-    def _delete_source_named(self, source, reason, prepare=None) -> bool:
+    def _delete_source_named(
+        self: PruneCommand,
+        source: NovelFromSource,
+        reason: str,
+        prepare: Callable[[FileJournal], None] | None = None,
+    ) -> bool:
         """Delete one source.
 
         Returns True when the source is (or in a dry run would be) deleted. The
@@ -69,43 +78,42 @@ class DeletionMixin:
             trash_path = None
             novel_deletion = None
             try:
-                with file_journal() as files:
-                    with locked_move(source.novel):
-                        if prepare is not None:
-                            # Prepare first: its in-lock re-read maps a source (or,
-                            # by cascade, its novel) deleted since the pre-lock
-                            # re-read to StaleNovel before anything touches
-                            # ``novel_path`` — a refresh here would instead raise
-                            # Novel.DoesNotExist into the generic handler below
-                            # and record a benign both-gone as a failure.
-                            prepare(files)
-                            novel = Novel.objects.filter(pk=novel_id).first()
-                            if novel is None:
-                                raise StaleNovel(
-                                    f"novel {novel_id} no longer exists: source "
-                                    f"{source_id} and its novel are gone",
-                                    gone=True,
-                                    side="novel",
-                                )
-                            # Under the lock: the folder name may have changed
-                            # since the scan, and ``source_path`` reads it through
-                            # the novel.
-                            source.novel = novel
-                        else:
-                            source.novel.refresh_from_db(fields=["novel_path"])
-                        rel = source.source_path
-                        # Unlink the folder first: delete() would rmtree it otherwise.
-                        source.source_folder = None
-                        source.save(update_fields=["source_folder"])
-                        source.delete(files=files)
-                        refresh_novel_adult([novel_id])
-                        trash_path = self._move_to_trash(rel, files) if rel else None
-                        # Last source of its novel: the novel goes too, its folder to the trash.
-                        novel_deletion = after_source_deleted(
-                            novel_id,
-                            trash=partial(self._move_to_trash, files=files),
-                            files=files,
-                        )
+                with file_journal() as files, locked_move(source.novel):
+                    if prepare is not None:
+                        # Prepare first: its in-lock re-read maps a source (or,
+                        # by cascade, its novel) deleted since the pre-lock
+                        # re-read to StaleNovel before anything touches
+                        # ``novel_path`` — a refresh here would instead raise
+                        # Novel.DoesNotExist into the generic handler below
+                        # and record a benign both-gone as a failure.
+                        prepare(files)
+                        novel = Novel.objects.filter(pk=novel_id).first()
+                        if novel is None:
+                            raise StaleNovel(
+                                f"novel {novel_id} no longer exists: source "
+                                f"{source_id} and its novel are gone",
+                                gone=True,
+                                side="novel",
+                            )
+                        # Under the lock: the folder name may have changed
+                        # since the scan, and ``source_path`` reads it through
+                        # the novel.
+                        source.novel = novel
+                    else:
+                        source.novel.refresh_from_db(fields=["novel_path"])
+                    rel = source.source_path
+                    # Unlink the folder first: delete() would rmtree it otherwise.
+                    source.source_folder = None
+                    source.save(update_fields=["source_folder"])
+                    source.delete(files=files)
+                    refresh_novel_adult([novel_id])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models.sources_models (cross-group)
+                    trash_path = self._move_to_trash(rel, files) if rel else None
+                    # Last source of its novel: the novel goes too, its folder to the trash.
+                    novel_deletion = after_source_deleted(
+                        novel_id,
+                        trash=partial(self._move_to_trash, files=files),
+                        files=files,
+                    )
             except StaleNovel:
                 # Not a failure of the deletion itself: the caller records it as one (stale
                 # novel, retried next run) and the rollback above has already undone the moves.
@@ -129,7 +137,7 @@ class DeletionMixin:
                     f"  busy, source {source_id} {title!r} kept for a later run"
                 )
                 return False
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- a failed deletion is logged and the source kept, never propagated
                 logger.error(
                     "prune_library: failed deleting source %s: %s", source_id, exc
                 )
@@ -163,6 +171,6 @@ class DeletionMixin:
         self._maybe_sleep()
         return True
 
-    def _maybe_sleep(self) -> None:
+    def _maybe_sleep(self: PruneCommand) -> None:
         if self.apply and self.sleep > 0:
             time.sleep(self.sleep)

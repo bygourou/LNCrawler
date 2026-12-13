@@ -9,6 +9,9 @@ Errors reuse the ``llm_service`` exception types so callers handle rate limits
 the same way for both services.
 """
 
+from collections.abc import Iterable
+from typing import Any
+
 import numpy as np
 import requests
 from django.conf import settings
@@ -23,18 +26,18 @@ PROVIDER_URLS = {
 }
 
 
-def provider_url():
+def provider_url() -> str | None:
     override = settings.EMBED_BASE_URL
     if override:
         return override
     return PROVIDER_URLS.get(settings.EMBED_PROVIDER)
 
 
-def is_configured():
+def is_configured() -> bool:
     return bool(provider_url()) and bool(settings.EMBED_API_KEY)
 
 
-def embed(texts, session=None):
+def embed(texts: Iterable[str], session: Any = None) -> np.ndarray[Any, Any]:
     """Return a ``(len(texts), dim)`` float32 array, one row per input text."""
     texts = list(texts)
     if not texts:

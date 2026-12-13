@@ -46,7 +46,11 @@ per-source rows — comments, reading history, votes — that move.
 
 import json
 import os
-from collections import Counter, defaultdict, namedtuple
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from decimal import Decimal
+from typing import Any, NamedTuple, cast
+from uuid import UUID
 
 from django.conf import settings
 from django.utils import timezone
@@ -65,20 +69,26 @@ from lncrawler_api.models import (
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 from lncrawler_api.services.folder_guard import ACTIVE_CRAWL_STATUSES
 from lncrawler_api.services.novel_operations import (
+    FileJournal,
     recount_comment_count,
     recount_source_votes,
 )
 
 from . import purge_v2
-from .common import logger
+from .common import PruneCommand, logger
 from .deletion import StaleNovel
 
 APPLIED_FILENAME = "purge_applied.json"
 
+
 # One chapter of a source, as the mapping's three steps read it. ``position`` is the chapter's
 # ``chapter_id`` (the position is that column), ``volume_number`` the ``Volume.number`` of
 # the volume it belongs to, or None when the source has no volume row for it.
-_Chapter = namedtuple("_Chapter", "pk position number volume_number")
+class _Chapter(NamedTuple):
+    pk: int
+    position: Any
+    number: Any
+    volume_number: Decimal | None
 
 
 class Mapping:
@@ -92,14 +102,21 @@ class Mapping:
 
     __slots__ = ("agreeing", "by_chapter", "matched", "offset", "step_one")
 
-    def __init__(self, step_one, by_chapter, offset, agreeing, matched) -> None:
+    def __init__(
+        self,
+        step_one: dict[int, int],
+        by_chapter: dict[int, int | None],
+        offset: int,
+        agreeing: int,
+        matched: int,
+    ) -> None:
         self.step_one = step_one
         self.by_chapter = by_chapter
         self.offset = offset
         self.agreeing = agreeing
         self.matched = matched
 
-    def as_report(self):
+    def as_report(self) -> dict[str, Any]:
         return {
             "fingerprint_matches": self.matched,
             "offset": self.offset,
@@ -116,7 +133,7 @@ class Mapping:
 # -- the chapter mapping -----------------------------------------------------
 
 
-def _chapters(source):
+def _chapters(source: NovelFromSource) -> list[_Chapter]:
     """The source's chapters in position order, with their volume's number."""
     volume_numbers = dict(
         Volume.objects.filter(novel_from_source_id=source.pk).values_list(
@@ -139,7 +156,7 @@ def _chapters(source):
     ]
 
 
-def _fingerprinted(chapters):
+def _fingerprinted(chapters: list[_Chapter]) -> list[tuple[int, int, int]]:
     """``[(chapter pk, unsigned fingerprint, norm_length)]`` for the chapters that have one.
 
     Same rule as the evaluator: only chapters with content count, and a chapter without
@@ -151,7 +168,10 @@ def _fingerprinted(chapters):
     if not pks:
         return []
     values = {
-        chapter_pk: (from_signed(value), length)
+        chapter_pk: (
+            cast(int, from_signed(value)),  # type: ignore[no-untyped-call]  # from_signed is untyped in lncrawl.core.fingerprint (cross-group)
+            length,
+        )
         for chapter_pk, value, length in ChapterFingerprint.objects.filter(
             chapter_id__in=pks,
             chapter__has_content=True,
@@ -160,16 +180,16 @@ def _fingerprinted(chapters):
     return [(pk, *values[pk]) for pk in pks if pk in values]
 
 
-def _by_number(chapters):
+def _by_number(chapters: list[_Chapter]) -> dict[tuple[Any, Any], list[int]]:
     """``{(Volume.number, number): [chapter pks]}``, for step 2's index."""
-    index = defaultdict(list)
+    index: dict[tuple[Any, Any], list[int]] = defaultdict(list)
     for chapter in chapters:
         if chapter.number is not None and chapter.volume_number is not None:
             index[(chapter.volume_number, chapter.number)].append(chapter.pk)
     return index
 
 
-def _step_two(chapter, index):
+def _step_two(chapter: _Chapter, index: dict[tuple[Any, Any], list[int]]) -> int | None:
     """The one chapter of y with the same ``(Volume.number, number)``, or None (step 2).
 
     Both chapters must have both numbers: many sources have no volume rows at all, which is
@@ -182,7 +202,9 @@ def _step_two(chapter, index):
     return found[0] if len(found) == 1 else None
 
 
-def _offset(step_one, x_chapters, y_chapters):
+def _offset(
+    step_one: dict[int, int], x_chapters: list[_Chapter], y_chapters: list[_Chapter]
+) -> tuple[int, int]:
     """Step 3's offset: the most common ``y position - x position`` over the matches.
 
     Adopted only when it covers **more than half** of the fingerprint matches: a dead
@@ -197,13 +219,15 @@ def _offset(step_one, x_chapters, y_chapters):
     deltas = Counter(
         y_position[y_pk] - x_position[x_pk] for x_pk, y_pk in step_one.items()
     )
-    offset, count = sorted(deltas.items(), key=lambda item: (-item[1], item[0]))[0]
+    offset, count = min(deltas.items(), key=lambda item: (-item[1], item[0]))
     if count * 2 > len(step_one):
         return offset, count
     return 0, deltas.get(0, 0)
 
 
-def chapter_mapping(source, target, fingerprints=True):
+def chapter_mapping(
+    source: NovelFromSource, target: NovelFromSource, fingerprints: bool = True
+) -> Mapping:
     """Map the chapters of ``source`` onto ``target`` by the three steps.
 
     ``fingerprints=False`` is the MTL case: the two texts are different translations, so a
@@ -212,7 +236,7 @@ def chapter_mapping(source, target, fingerprints=True):
     """
     x_chapters = _chapters(source)
     y_chapters = _chapters(target)
-    step_one = {}
+    step_one: dict[int, int] = {}
     if fingerprints:
         step_one = dict(
             purge_v2.match_pairs(_fingerprinted(x_chapters), _fingerprinted(y_chapters))
@@ -220,7 +244,7 @@ def chapter_mapping(source, target, fingerprints=True):
     offset, agreeing = _offset(step_one, x_chapters, y_chapters)
     by_number = _by_number(y_chapters)
     by_position = {chapter.position: chapter.pk for chapter in y_chapters}
-    by_chapter = {}
+    by_chapter: dict[int, int | None] = {}
     for chapter in x_chapters:
         match = step_one.get(chapter.pk)
         if match is None:
@@ -240,7 +264,9 @@ def chapter_mapping(source, target, fingerprints=True):
 # -- user-data moves -----------------------------------------------------
 
 
-def _move_comments(source, mapping, novel):
+def _move_comments(
+    source: NovelFromSource, mapping: Mapping, novel: Novel
+) -> tuple[int, int]:
     """Move the comments of x's step-1 chapters onto y's, drop the rest; return (moved, lost).
 
     The unmapped ones are deleted here rather than left to the chapters' CASCADE, so the
@@ -259,16 +285,18 @@ def _move_comments(source, mapping, novel):
     return moved, lost
 
 
-def _move_history(source, target, mapping):
+def _move_history(
+    source: NovelFromSource, target: NovelFromSource, mapping: Mapping
+) -> tuple[int, int]:
     """Move x's reading-history rows onto y (steps 1-3); return (moved, without a chapter)."""
-    by_target = defaultdict(list)
+    by_target: dict[Any, list[Any]] = defaultdict(list)
     without_chapter = 0
     for pk, chapter_pk in ReadingHistory.objects.filter(
         source_id=source.pk
     ).values_list("pk", "current_chapter_id"):
         if chapter_pk is None or chapter_pk not in mapping.by_chapter:
             # Nothing to map, or a chapter of another source (which a move keeps as it is).
-            target_chapter = chapter_pk
+            target_chapter: int | None = chapter_pk
         else:
             target_chapter = mapping.by_chapter[chapter_pk]
             if target_chapter is None:
@@ -284,7 +312,7 @@ def _move_history(source, target, mapping):
     return moved, without_chapter
 
 
-def _move_votes(source, target):
+def _move_votes(source: NovelFromSource, target: NovelFromSource) -> tuple[int, int]:
     """Move the votes of IPs that have not voted on y, drop the rest; return (moved, dropped).
 
     A vote whose IP already voted on y would collide on ``(source, ip_address)``, so it is
@@ -292,7 +320,7 @@ def _move_votes(source, target):
     ``update()`` replaces ``SourceVote.save``, which is what keeps y's counters, hence the
     recount.
     """
-    taken = set(
+    taken: set[str] = set(
         SourceVote.objects.filter(source_id=target.pk).values_list(
             "ip_address", flat=True
         )
@@ -307,7 +335,9 @@ def _move_votes(source, target):
     return moved, dropped
 
 
-def move_user_data(source, target, mapping):
+def move_user_data(
+    source: NovelFromSource, target: NovelFromSource, mapping: Mapping
+) -> dict[str, int]:
     """Move the user data of ``source`` onto ``target``; return the counts the report shows."""
     comments_moved, comments_lost = _move_comments(source, mapping, source.novel)
     history_moved, history_without_chapter = _move_history(source, target, mapping)
@@ -338,7 +368,10 @@ def move_user_data(source, target, mapping):
 
 
 def _check_sources_on_locked_novel(
-    source, target, locked_novel_id, pending_delete_ids=()
+    source: NovelFromSource,
+    target: NovelFromSource | None,
+    locked_novel_id: UUID,
+    pending_delete_ids: Iterable[int] = (),
 ) -> None:
     """Re-read, under the lock, the novels ``source`` (and ``target``) live on; raise if stale.
 
@@ -409,7 +442,9 @@ def _check_sources_on_locked_novel(
             )
 
 
-def _lowest_pk_sibling(source, exclude_ids=()):
+def _lowest_pk_sibling(
+    source: NovelFromSource, exclude_ids: Iterable[int] = ()
+) -> NovelFromSource | None:
     """The lowest-pk other source of the novel, or None when there is none.
 
     ``exclude_ids`` are the siblings with a ``delete`` decision later in this same run:
@@ -425,7 +460,7 @@ def _lowest_pk_sibling(source, exclude_ids=()):
     )
 
 
-def _has_active_crawl(novel_id):
+def _has_active_crawl(novel_id: UUID) -> bool:
     """Whether a crawl of this novel is running now: skip it, retry next run."""
     return Job.objects.filter(
         novel_id=novel_id,
@@ -433,7 +468,7 @@ def _has_active_crawl(novel_id):
     ).exists()
 
 
-def _outcome(outcome, name, note):
+def _outcome(outcome: dict[str, Any], name: str, note: str | None) -> dict[str, Any]:
     """Finish one record: what happened, and why (``note`` is None for a clean deletion)."""
     outcome.update({"outcome": name, "note": note})
     return outcome
@@ -448,27 +483,27 @@ class PurgeApplyMixin:
     ``self._audit``.
     """
 
-    def apply_decisions(self, report):
+    def apply_decisions(self: PruneCommand, report: dict[str, Any]) -> dict[str, Any]:
         """Apply every ``delete`` decision of ``report``; return the applied report (a dict)."""
         # In a dry run prepare never runs, so no moves happen — yet the outcomes
         # below would claim losses that never occurred. Refuse outright instead
         # of writing a lying applied report.
-        assert self.apply, (
+        assert self.apply, (  # noqa: S101 -- invariant guard: refuse to write a lying applied report
             "apply_decisions requires --apply: in a dry run prepare never runs, "
             "so its outcomes would claim losses that never happened"
         )
         # Every source this run will delete, known up front: the fallback receiver of a
         # stale last-source decision must never be one of them (see _lowest_pk_sibling).
-        pending_delete_ids = {
+        pending_delete_ids: set[int] = {
             decision["source"]["id"]
             for decision in (report.get("decisions") or ())
             if decision["action"] == "delete"
         }
-        outcomes = []
+        outcomes: list[dict[str, Any]] = []
         for decision in report.get("decisions") or ():
             if decision["action"] == "delete":
                 outcomes.append(self._apply_decision(decision, pending_delete_ids))
-        applied = {
+        applied: dict[str, Any] = {
             "status": "applied",
             # Not part of the decisions file: that one must stay byte-identical between runs.
             "applied_at": timezone.localtime().isoformat(timespec="seconds"),
@@ -485,7 +520,12 @@ class PurgeApplyMixin:
         )
         return applied
 
-    def _apply_target(self, decision, source, pending_delete_ids=()):
+    def _apply_target(
+        self: PruneCommand,
+        decision: dict[str, Any],
+        source: NovelFromSource,
+        pending_delete_ids: Iterable[int] = (),
+    ) -> NovelFromSource | None:
         """The sibling y the decision names, re-read; None when it is gone (refuse the deletion).
 
         A named receiver that is itself pending deletion in this run is refused too:
@@ -504,9 +544,13 @@ class PurgeApplyMixin:
             return None
         return target
 
-    def _apply_decision(self, decision, pending_delete_ids=()):
+    def _apply_decision(
+        self: PruneCommand,
+        decision: dict[str, Any],
+        pending_delete_ids: Iterable[int] = (),
+    ) -> dict[str, Any]:
         """One decision: re-read, move the user data, delete, and say what happened."""
-        outcome = {
+        outcome: dict[str, Any] = {
             "novel": decision["novel"],
             "source": decision["source"],
             "case": decision["case"],
@@ -589,13 +633,13 @@ class PurgeApplyMixin:
                 "a crawl of this novel is active: retried on the next run",
             )
 
-        moved = {}
-        mapping = None
-        votes_lost = None
+        moved: dict[str, int] = {}
+        mapping: Mapping | None = None
+        votes_lost: int | None = None
 
         locked_novel_id = source.novel_id
 
-        def prepare(files) -> None:
+        def prepare(files: FileJournal) -> None:
             nonlocal mapping, votes_lost
             # Under locked_move, ALWAYS (also on the target-None last-source path): the
             # pairing was verified before the lock, and an import merge may have
@@ -639,7 +683,7 @@ class PurgeApplyMixin:
                 # Gone on any side (source row, or novel+source by cascade) is a
                 # benign event, not a failure to retry.
                 if exc.side == "novel":
-                    note = (
+                    note: str | None = (
                         "the novel no longer exists under the lock: nothing to delete"
                     )
                 else:
@@ -717,7 +761,9 @@ class PurgeApplyMixin:
         return _outcome(outcome, "deleted", note)
 
 
-def _audit_reason(decision, sibling=None):
+def _audit_reason(
+    decision: dict[str, Any], sibling: dict[str, Any] | None = None
+) -> str:
     """The short reason ``audit.jsonl`` records: the case, and the sibling that received it.
 
     ``sibling`` is the outcome's receiver when the caller has re-read one (the fallback
@@ -732,9 +778,9 @@ def _audit_reason(decision, sibling=None):
     return reason
 
 
-def _summary(outcomes):
+def _summary(outcomes: list[dict[str, Any]]) -> dict[str, Any]:
     """The counts the applied report opens with, all derived from the outcomes."""
-    totals = {
+    totals: dict[str, int] = {
         "deleted": 0,
         "skipped": 0,
         "refused": 0,
@@ -765,14 +811,14 @@ def _summary(outcomes):
     return totals
 
 
-def applied_path():
+def applied_path() -> str:
     """Where the applied report lives: next to the decisions, in the trash root."""
     return os.path.join(
         settings.LNCRAWL_OUTPUT_PATH, purge_v2.TRASH_DIRNAME, APPLIED_FILENAME
     )
 
 
-def write_applied(applied, path=None):
+def write_applied(applied: dict[str, Any], path: str | None = None) -> str:
     """Write the applied report atomically; returns the path.
 
     A separate file, overwritten on every apply run: the decisions file must keep producing the

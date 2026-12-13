@@ -2,10 +2,20 @@
 
 from django.db import transaction
 
+from auth_app.models import CustomUser
+
+from ..models import Chapter, Novel, NovelFromSource
 from ..models.users_models import ReadingHistory
 
 
-def set_reading_position(user, novel, source, chapter, position, forward_only=False):
+def set_reading_position(
+    user: CustomUser,
+    novel: Novel,
+    source: NovelFromSource,
+    chapter: Chapter,
+    position: float,
+    forward_only: bool = False,
+) -> ReadingHistory:
     """Point the user's reading history of ``novel`` at ``chapter``, ``position`` (0 to 1) into it.
 
     With ``forward_only``, a row already further on stays as it is: a chapter before its current one, or the

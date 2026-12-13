@@ -18,15 +18,22 @@ import os
 import re
 import tempfile
 import zipfile
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
 from html.parser import HTMLParser
+from typing import Any, cast
+from uuid import UUID
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
+from auth_app.models import CustomUser
+
 from ..languages import RTL_LANGUAGES
+from ..models import Chapter, Job, NovelFromSource
 from ..utils.chapter_access import body_path, display_number
 from ..utils.chapter_label import format_chapter_label
 from ..utils.chapter_utils import SourceLockTimeout, iter_source_chapters
@@ -61,11 +68,11 @@ STYLESHEET = (
 _IMG_SRC_RE = re.compile(r'(<img[^>]+src=["\'])([^"\']+)(["\'])', re.IGNORECASE)
 
 
-def _cache_dir(source):
+def _cache_dir(source: NovelFromSource) -> str:
     return os.path.join(source.absolute_source_path, CACHE_DIRNAME)
 
 
-def _book_filename(source, volume) -> str:
+def _book_filename(source: NovelFromSource, volume: int | None) -> str:
     parts = [source.novel.slug, source.source_slug or source.source_url]
     if volume is not None:
         parts.append(f"v{volume}")
@@ -73,16 +80,18 @@ def _book_filename(source, volume) -> str:
     return f"{safe}.epub"
 
 
-def _cached_book_path(source, volume):
+def _cached_book_path(source: NovelFromSource, volume: int | None) -> str:
     return os.path.join(_cache_dir(source), _book_filename(source, volume))
 
 
-def _is_cache_fresh(path, source):
+def _is_cache_fresh(path: str, source: NovelFromSource) -> bool:
     if not os.path.exists(path):
         return False
     if (
         timezone.now()
-        - timezone.make_aware(timezone.datetime.fromtimestamp(os.path.getmtime(path)))
+        - datetime.fromtimestamp(
+            os.path.getmtime(path), tz=timezone.get_current_timezone()
+        )
         > MAX_CACHE_AGE
     ):
         return False
@@ -91,9 +100,9 @@ def _is_cache_fresh(path, source):
     return True
 
 
-def _chapter_queryset(source, volume):
+def _chapter_queryset(source: NovelFromSource, volume: int | None) -> QuerySet[Chapter]:
     qs = (
-        source.chapters.filter(has_content=True)
+        source.chapters.filter(has_content=True)  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
         # Every column the build reads: the label needs `number` and the body read
         # needs `body_ref`, so a deferred one would be a query per chapter.
         .only(
@@ -112,15 +121,19 @@ def _chapter_queryset(source, volume):
     return qs
 
 
-def _select_chapters(source, volume):
+def _select_chapters(source: NovelFromSource, volume: int | None) -> list[Chapter]:
     return list(_chapter_queryset(source, volume))
 
 
-def has_downloadable_chapters(source, volume=None):
+def has_downloadable_chapters(
+    source: NovelFromSource, volume: int | None = None
+) -> bool:
     return _chapter_queryset(source, volume).exists()
 
 
-def cached_epub(source, volume=None):
+def cached_epub(
+    source: NovelFromSource, volume: int | None = None
+) -> tuple[str, str] | None:
     """Return (path, filename) when a fresh cached epub exists, else None."""
     dest = _cached_book_path(source, volume)
     if _is_cache_fresh(dest, source):
@@ -128,7 +141,7 @@ def cached_epub(source, volume=None):
     return None
 
 
-def _absolute_cover(source):
+def _absolute_cover(source: NovelFromSource) -> str | None:
     for rel in (source.cover_path, source.overview_picture_path, source.cover_min_path):
         if rel:
             candidate = os.path.join(settings.LNCRAWL_OUTPUT_PATH, rel)
@@ -137,7 +150,7 @@ def _absolute_cover(source):
     return None
 
 
-def _escape(text):
+def _escape(text: str | None) -> str:
     return html.escape(text or "")
 
 
@@ -169,25 +182,25 @@ class _XHTMLFragment(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.parts = []
-        self.stack = []
+        self.parts: list[str] = []
+        self.stack: list[str] = []
 
     @staticmethod
-    def _tag(tag, attrs, self_closing) -> str:
+    def _tag(tag: str, attrs: list[tuple[str, str | None]], self_closing: bool) -> str:
         rendered = "".join(
             f' {name}="{html.escape(value or "", quote=True)}"' for name, value in attrs
         )
         return f"<{tag}{rendered}{' /' if self_closing else ''}>"
 
-    def handle_starttag(self, tag, attrs) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.parts.append(self._tag(tag, attrs, tag in _VOID_TAGS))
         if tag not in _VOID_TAGS:
             self.stack.append(tag)
 
-    def handle_startendtag(self, tag, attrs) -> None:
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.parts.append(self._tag(tag, attrs, True))
 
-    def handle_endtag(self, tag) -> None:
+    def handle_endtag(self, tag: str) -> None:
         if tag in _VOID_TAGS or tag not in self.stack:
             return
         while self.stack:
@@ -196,10 +209,10 @@ class _XHTMLFragment(HTMLParser):
             if open_tag == tag:
                 break
 
-    def handle_data(self, data) -> None:
+    def handle_data(self, data: str) -> None:
         self.parts.append(html.escape(data, quote=False))
 
-    def handle_comment(self, data) -> None:
+    def handle_comment(self, data: str) -> None:
         safe = data.replace("--", "- -")
         self.parts.append(f"<!--{safe}-->")
 
@@ -209,7 +222,7 @@ class _XHTMLFragment(HTMLParser):
             self.parts.append(f"</{self.stack.pop()}>")
 
 
-def _to_xhtml(fragment):
+def _to_xhtml(fragment: str | None) -> str:
     """Escape stray ampersands and repair an HTML fragment into well-formed XML."""
     fragment = _AMP_RE.sub("&amp;", fragment or "")
     parser = _XHTMLFragment()
@@ -218,11 +231,11 @@ def _to_xhtml(fragment):
     return "".join(parser.parts)
 
 
-def _is_rtl(source):
+def _is_rtl(source: NovelFromSource) -> bool:
     return (source.language or "en").split("-")[0].lower() in RTL_LANGUAGES
 
 
-def _html_open(source, extra="") -> str:
+def _html_open(source: NovelFromSource, extra: str = "") -> str:
     lang = _escape(source.language or "en")
     direction = ' dir="rtl"' if _is_rtl(source) else ""
     return (
@@ -233,23 +246,24 @@ def _html_open(source, extra="") -> str:
     )
 
 
-def _chapter_title(chapter, language="en"):
-    return format_chapter_label(chapter.title, display_number(chapter), language)
+def _chapter_title(chapter: Chapter, language: Any = "en") -> str:
+    labelled = format_chapter_label(chapter.title, display_number(chapter), language)  # type: ignore[no-untyped-call]  # format_chapter_label/display_number are untyped in utils (cross-group)
+    return cast(str, labelled)
 
 
-def _image_media_type(name):
+def _image_media_type(name: str) -> str:
     return mimetypes.guess_type(name)[0] or "image/jpeg"
 
 
-def _rewrite_images(body, image_dir):
+def _rewrite_images(body: str | None, image_dir: str) -> tuple[str, list[str]]:
     """Point local image srcs at the epub's images folder.
 
     A src is local when its basename exists in the source's image folder; remote
     URLs and unknown files are left untouched. Returns (body, copied names).
     """
-    copied = []
+    copied: list[str] = []
 
-    def repl(match):
+    def repl(match: re.Match[str]) -> str:
         src = match.group(2)
         if re.match(r"^(?:[a-z][a-z0-9+.-]*:|//)", src, re.IGNORECASE):
             return match.group(0)
@@ -262,7 +276,14 @@ def _rewrite_images(body, image_dir):
     return _IMG_SRC_RE.sub(repl, body or ""), copied
 
 
-def _write_chapter(zf, chapter, source, image_dir, seen_images, data) -> None:
+def _write_chapter(
+    zf: zipfile.ZipFile,
+    chapter: Chapter,
+    source: NovelFromSource,
+    image_dir: str,
+    seen_images: set[str],
+    data: dict[str, Any] | None,
+) -> None:
     data = data or {}
     body = data.get("body") or ""
     body, copied = _rewrite_images(body, image_dir)
@@ -286,7 +307,9 @@ def _write_chapter(zf, chapter, source, image_dir, seen_images, data) -> None:
     zf.writestr(f"OEBPS/text/chapter_{chapter.chapter_id:05}.xhtml", doc)
 
 
-def _write_cover_page(zf, source, cover_name) -> None:
+def _write_cover_page(
+    zf: zipfile.ZipFile, source: NovelFromSource, cover_name: str
+) -> None:
     title = _escape(source.title)
     doc = (
         _html_open(source) + f'<head><title>{title}</title><meta charset="utf-8"/>'
@@ -296,11 +319,11 @@ def _write_cover_page(zf, source, cover_name) -> None:
     zf.writestr("OEBPS/cover.xhtml", doc)
 
 
-def _authors(source):
+def _authors(source: NovelFromSource) -> list[str]:
     return [a.name for a in source.authors.all()]
 
 
-def _write_title_page(zf, source, title) -> None:
+def _write_title_page(zf: zipfile.ZipFile, source: NovelFromSource, title: str) -> None:
     authors = ", ".join(_authors(source))
     synopsis = "".join(
         f"<p>{_escape(line.strip())}</p>"
@@ -321,7 +344,12 @@ def _write_title_page(zf, source, title) -> None:
 
 
 def _write_container_opf(
-    zf, source, chapters, cover_name, image_names, series=None
+    zf: zipfile.ZipFile,
+    source: NovelFromSource,
+    chapters: list[Chapter],
+    cover_name: str | None,
+    image_names: list[str],
+    series: tuple[str, int] | None = None,
 ) -> None:
     series_title, series_index = series or (None, None)
     title = _escape(source.title)
@@ -331,14 +359,14 @@ def _write_container_opf(
     language = source.language or "en"
     uid = f"lncrawler-{source.id}"
 
-    manifest = [
+    manifest: list[str] = [
         '<item id="style" href="style.css" media-type="text/css"/>',
         '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
     ]
     manifest.append(
         '<item id="titlepage" href="titlepage.xhtml" media-type="application/xhtml+xml"/>'
     )
-    spine = []
+    spine: list[str] = []
     cover_meta = ""
     if cover_name:
         manifest.append(
@@ -411,10 +439,10 @@ def _write_container_opf(
     zf.writestr("OEBPS/content.opf", opf)
 
 
-def _toc_items(chapters, language):
+def _toc_items(chapters: list[Chapter], language: str | None) -> str:
     """Chapter list items, grouped under volume headings when volumes differ."""
 
-    def link(c) -> str:
+    def link(c: Chapter) -> str:
         return (
             f'<li><a href="text/chapter_{c.chapter_id:05}.xhtml">'
             f"{_escape(_chapter_title(c, language))}</a></li>"
@@ -424,7 +452,9 @@ def _toc_items(chapters, language):
     if len(volumes) <= 1:
         return "".join(link(c) for c in chapters)
 
-    out, current, group = [], object(), []
+    out: list[str] = []
+    current: Any = object()
+    group: list[Chapter] = []
 
     def flush() -> None:
         if group:
@@ -444,8 +474,13 @@ def _toc_items(chapters, language):
     return "".join(out)
 
 
-def _write_nav(zf, source, chapters, has_cover) -> None:
-    landmarks = []
+def _write_nav(
+    zf: zipfile.ZipFile,
+    source: NovelFromSource,
+    chapters: list[Chapter],
+    has_cover: bool,
+) -> None:
+    landmarks: list[str] = []
     if has_cover:
         landmarks.append('<li><a epub:type="cover" href="cover.xhtml">Cover</a></li>')
     landmarks.append(
@@ -467,11 +502,18 @@ def _write_nav(zf, source, chapters, has_cover) -> None:
     zf.writestr("OEBPS/nav.xhtml", nav)
 
 
-def _build(source, chapters, volume, dest, progress=None, series=None) -> None:
+def _build(
+    source: NovelFromSource,
+    chapters: list[Chapter],
+    volume: int | None,
+    dest: str,
+    progress: Callable[[int, int], None] | None = None,
+    series: tuple[str, int] | None = None,
+) -> None:
     image_dir = os.path.join(source.absolute_source_path, "images")
     cover_path = _absolute_cover(source)
-    cover_name = None
-    seen_images = set()
+    cover_name: str | None = None
+    seen_images: set[str] = set()
 
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), suffix=".tmp")
     os.close(fd)
@@ -499,8 +541,8 @@ def _build(source, chapters, volume, dest, progress=None, series=None) -> None:
             # a failed read raises here, so no partial epub is written (the temp file is
             # removed below). Only the bodies this epub contains are parsed and kept, and
             # they are asked for by name: a v3 body is not named after its position.
-            bodies = dict(
-                iter_source_chapters(
+            bodies: dict[str, Any] = dict(
+                iter_source_chapters(  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
                     source.absolute_source_path,
                     wanted_names={body_path(chapter) for chapter in chapters},
                 )
@@ -523,7 +565,7 @@ def _build(source, chapters, volume, dest, progress=None, series=None) -> None:
                 source,
                 chapters,
                 cover_name,
-                sorted(seen_images - {cover_name}),
+                sorted(seen_images - ({cover_name} if cover_name else set())),
                 series=series,
             )
             _write_title_page(zf, source, source.title)
@@ -535,7 +577,7 @@ def _build(source, chapters, volume, dest, progress=None, series=None) -> None:
 
 
 @contextmanager
-def _build_lock(dest):
+def _build_lock(dest: str) -> Generator[None]:
     """Exclusive per-file lock so concurrent requests build one epub once.
 
     Mirrors ``source_lock``: if the lock file cannot be opened we log and
@@ -563,7 +605,11 @@ def _build_lock(dest):
             os.close(fd)
 
 
-def get_or_build_epub(source, volume=None, progress=None):
+def get_or_build_epub(
+    source: NovelFromSource,
+    volume: int | None = None,
+    progress: Callable[[int, int], None] | None = None,
+) -> tuple[str, str]:
     """Return (path, filename) of a cached or freshly built epub for the source.
 
     `volume` of None means the full novel; otherwise only that volume.
@@ -598,12 +644,12 @@ def get_or_build_epub(source, volume=None, progress=None):
     return dest, os.path.basename(dest)
 
 
-def epub_job_key(source_id, volume=None) -> str:
+def epub_job_key(source_id: int, volume: int | None = None) -> str:
     """Job.query value identifying one epub build: epub:<source_id>:<volume|full>."""
     return f"epub:{source_id}:{'full' if volume is None else volume}"
 
 
-def parse_epub_job_key(key):
+def parse_epub_job_key(key: str) -> tuple[int, int | None]:
     """Inverse of epub_job_key. Returns (source_id, volume or None)."""
     parts = str(key or "").split(":")
     if len(parts) != 3 or parts[0] != "epub":
@@ -613,7 +659,7 @@ def parse_epub_job_key(key):
     return source_id, volume
 
 
-def active_job(job_type, key):
+def active_job(job_type: str, key: str) -> Job | None:
     """The queued or running job of this type and key, or None."""
     from ..models import Job
 
@@ -624,7 +670,7 @@ def active_job(job_type, key):
     ).first()
 
 
-def enqueue_job(job_type, key, user=None):
+def enqueue_job(job_type: str, key: str, user: CustomUser | None = None) -> Job:
     """Return the active job of this type and key, creating one if none is running."""
     from ..models import Job
 
@@ -658,14 +704,16 @@ def enqueue_job(job_type, key, user=None):
         return existing
 
 
-def enqueue_epub_job(source, volume=None, user=None):
+def enqueue_epub_job(
+    source: NovelFromSource, volume: int | None = None, user: CustomUser | None = None
+) -> Job:
     """Return the active job for this epub, creating one if none is running."""
     from ..models import Job
 
     return enqueue_job(Job.JOB_TYPE_EPUB, epub_job_key(source.id, volume), user=user)
 
 
-def run_epub_job(job_id, payload) -> None:
+def run_epub_job(job_id: UUID | str, payload: str) -> None:
     """Supervisor entry point: build the epub described by payload's job key."""
     from ..models import Job, NovelFromSource
 

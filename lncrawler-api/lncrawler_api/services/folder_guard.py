@@ -9,8 +9,10 @@ and refuses while a crawl of that novel is active. Only row locks are used: no l
 files, no advisory locks, no marker column.
 """
 
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from django.db import OperationalError, transaction
 from django.db.models.functions import Now
@@ -32,11 +34,11 @@ ACTIVE_CRAWL_STATUSES = (
 class FolderBusy(Exception):
     """The novel folder cannot be moved now: a crawl writes into it, or another move holds it."""
 
-    def __init__(self, message=BUSY_MESSAGE) -> None:
+    def __init__(self, message: str = BUSY_MESSAGE) -> None:
         super().__init__(message)
 
 
-def register_crawl(job, novel) -> bool:
+def register_crawl(job: Job, novel: Novel) -> bool:
     """Record ``novel`` as the target of ``job`` so that movers see the crawl.
 
     Waits for a move that holds the novel row, then sets ``Job.novel``. Returns
@@ -45,17 +47,17 @@ def register_crawl(job, novel) -> bool:
     owns the job (its lease was reclaimed): a zombie must not register a crawl.
     """
     with transaction.atomic():
-        if not lock_pks(Novel, [novel.pk]):
+        if not lock_pks(Novel, [novel.pk]):  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
             return False
         job.novel = novel
-        if not job.save_fenced(["novel", "updated_at"]):
+        if not job.save_fenced(["novel", "updated_at"]):  # type: ignore[no-untyped-call]  # save_fenced is untyped in models (cross-group)
             # This process no longer owns the job: its lease was reclaimed and another
             # attempt is running. Better a failed crawl than a folder split in two.
             raise FolderBusy()
     return True
 
 
-def _novel_url_key(url):
+def _novel_url_key(url: str) -> tuple[str, str, str]:
     """``(host, path, query)`` of a source URL: the same page across http/www/trailing slash.
 
     The query is kept: sources of one host that differ only by it (`?id=1`, `?id=2`) are
@@ -67,7 +69,7 @@ def _novel_url_key(url):
     return host, parts.path.rstrip("/"), parts.query
 
 
-def _leased_crawl_targets(novel_pks) -> bool:
+def _leased_crawl_targets(novel_pks: Iterable[UUID]) -> bool:
     """Whether a crawl holding a live lease writes into one of ``novel_pks``.
 
     The registration in ``Job.novel`` is not enough on its own: a job that was requeued has
@@ -76,7 +78,7 @@ def _leased_crawl_targets(novel_pks) -> bool:
     The lease says which jobs are running right now; the target URL says where they write.
     Read at most one row per running job, so normalizing the URLs here is cheap.
     """
-    wanted = set()
+    wanted: set[tuple[str, str, str]] = set()
     for url in NovelFromSource.objects.filter(novel_id__in=novel_pks).values_list(
         "source_url", flat=True
     ):
@@ -92,14 +94,14 @@ def _leased_crawl_targets(novel_pks) -> bool:
     return False
 
 
-def _novel_pks(novels):
+def _novel_pks(novels: Iterable[Novel | None]) -> list[UUID]:
     return sorted(
         {novel.pk for novel in novels if novel is not None and novel.pk is not None}
     )
 
 
 @contextmanager
-def locked(*novels):
+def locked(*novels: Novel | None) -> Generator[None]:
     """Hold the rows of ``novels`` (blocking wait) without checking for crawls.
 
     For work that only adds files inside a novel folder and never moves the folder
@@ -111,7 +113,7 @@ def locked(*novels):
     """
     pks = _novel_pks(novels)
     with transaction.atomic():
-        present = lock_pks(Novel, pks)
+        present = lock_pks(Novel, pks)  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
         if len(present) != len(pks):
             raise Novel.DoesNotExist(
                 f"Novel(s) {sorted(set(pks) - present)} no longer exist"
@@ -120,7 +122,7 @@ def locked(*novels):
 
 
 @contextmanager
-def locked_move(*novels):
+def locked_move(*novels: Novel | None) -> Generator[None]:
     """Hold the rows of ``novels`` for a folder move, and refuse while a crawl is active on them.
 
     Raises ``FolderBusy`` at once when a row is locked by another transaction, when a crawl
@@ -140,7 +142,7 @@ def locked_move(*novels):
     pks = _novel_pks(novels)
     with transaction.atomic():
         try:
-            present = lock_pks(Novel, pks, nowait=True)
+            present = lock_pks(Novel, pks, nowait=True)  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
         except OperationalError as exc:
             # Postgres: 55P03 lock_not_available, a row held by another transaction.
             raise FolderBusy() from exc

@@ -16,7 +16,7 @@ class UnsupportedRecordVersion(ValueError):
     """A ``meta.json`` this module cannot turn into a v3 record."""
 
 
-def read_record(meta):
+def read_record(meta: object) -> Record:
     """The v3 ``Record`` of a parsed ``meta.json``.
 
     A v3 file is validated here, so a broken record fails the import instead of half-filling

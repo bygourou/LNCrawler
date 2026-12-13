@@ -14,6 +14,7 @@ of a moved source finds the new novel instead of re-joining the old one.
 import logging
 import os
 from dataclasses import dataclass, field
+from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
@@ -23,6 +24,7 @@ from ..utils.slug import slugify
 from .folder_guard import locked_move
 from .novel_naming import refresh_naming
 from .novel_operations import (
+    FileJournal,
     FileOperationError,
     dedupe_source,
     file_journal,
@@ -42,24 +44,28 @@ class SplitError(Exception):
 @dataclass
 class SplitPlan:
     novel: Novel
-    sources: list
-    remaining_sources: list
+    sources: list[NovelFromSource]
+    remaining_sources: list[NovelFromSource]
     target_novel: Novel | None = None
     new_slug: str = ""
-    moves: list = field(default_factory=list)
-    dedupes: list = field(default_factory=list)
-    removed_aliases: list = field(default_factory=list)
+    moves: list[NovelFromSource] = field(default_factory=list)
+    dedupes: list[tuple[NovelFromSource, NovelFromSource, NovelFromSource]] = field(
+        default_factory=list
+    )
+    removed_aliases: list[str] = field(default_factory=list)
     reading_history: int = 0
-    warnings: list = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
     @property
-    def creates_novel(self):
+    def creates_novel(self) -> bool:
         return self.target_novel is None
 
 
-def _validate_selection(novel, sources):
+def _validate_selection(
+    novel: Novel, sources: list[NovelFromSource]
+) -> list[NovelFromSource]:
     """Ensure the selection is coherent and leaves the original usable."""
-    all_sources = list(novel.sources.all())
+    all_sources = list(novel.sources.all())  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     all_ids = {s.pk for s in all_sources}
     selected_ids = {s.pk for s in sources}
 
@@ -74,7 +80,7 @@ def _validate_selection(novel, sources):
     return remaining
 
 
-def _resolve_new_slug(novel, new_slug):
+def _resolve_new_slug(novel: Novel, new_slug: str | None) -> str:
     # The slug becomes the folder name, and imports re-derive it with
     # ``slugify``: normalizing here keeps the two from ever diverging.
     new_slug = slugify((new_slug or "").strip())
@@ -90,12 +96,12 @@ def _resolve_new_slug(novel, new_slug):
 
 
 def build_split_plan(
-    novel,
-    sources,
-    new_slug="",
-    target_novel=None,
-    novel_id=None,
-):
+    novel: Novel,
+    sources: list[NovelFromSource],
+    new_slug: str = "",
+    target_novel: Novel | None = None,
+    novel_id: UUID | None = None,
+) -> SplitPlan:
     """Inspect a split/move without changing anything, for the admin preview.
 
     ``novel_id``, when given, is the primary key the new novel will take: refused when a
@@ -152,7 +158,7 @@ def build_split_plan(
     return plan
 
 
-def _is_newer(a, b):
+def _is_newer(a: ReadingHistory, b: ReadingHistory) -> bool:
     if a.last_read_at is None:
         return False
     if b.last_read_at is None:
@@ -160,7 +166,7 @@ def _is_newer(a, b):
     return a.last_read_at > b.last_read_at
 
 
-def _repoint_reading_history(original_novel, target_novel) -> None:
+def _repoint_reading_history(original_novel: Novel, target_novel: Novel) -> None:
     """Follow sources that changed novel so reading history stays truthful.
 
     A history row is unique per (user, novel); when a user already has a row on
@@ -188,30 +194,32 @@ def _repoint_reading_history(original_novel, target_novel) -> None:
             row.delete()
 
 
-def _run_target_moves(plan, files) -> None:
+def _run_target_moves(plan: SplitPlan, files: FileJournal) -> None:
     """Move/dedupe plan.sources into plan.target_novel."""
+    target_novel = plan.target_novel
+    assert target_novel is not None  # noqa: S101 -- only called for target-novel plans
     for source in plan.sources:
-        duplicate = find_duplicate(plan.target_novel, source)
+        duplicate = find_duplicate(target_novel, source)
         if duplicate is None:
-            move_source_to_novel(source, plan.target_novel, files=files)
+            move_source_to_novel(source, target_novel, files=files)
         elif source_completeness(source) > source_completeness(duplicate):
             dedupe_source(
                 duplicate,
                 source,
                 files=files,
-                dest_novel=plan.target_novel,
+                dest_novel=target_novel,
             )
-            move_source_to_novel(source, plan.target_novel, files=files)
+            move_source_to_novel(source, target_novel, files=files)
         else:
             dedupe_source(
                 source,
                 duplicate,
                 files=files,
-                dest_novel=plan.target_novel,
+                dest_novel=target_novel,
             )
 
 
-def _reload_sources(sources):
+def _reload_sources(sources: list[NovelFromSource]) -> list[NovelFromSource]:
     """Reload the selected sources in place. Called under the folder lock.
 
     The objects are the caller's: the move updates them, and callers read their new folder
@@ -226,7 +234,12 @@ def _reload_sources(sources):
     return sources
 
 
-def split_novel(novel, sources, new_slug="", novel_id=None):
+def split_novel(
+    novel: Novel,
+    sources: list[NovelFromSource],
+    new_slug: str = "",
+    novel_id: UUID | None = None,
+) -> Novel:
     """Extract ``sources`` into a brand new novel and return it.
 
     ``novel_id`` gives the new novel that primary key: a merge undo restores the
@@ -243,29 +256,26 @@ def split_novel(novel, sources, new_slug="", novel_id=None):
                 new_slug=new_slug,
                 novel_id=novel_id,
             )
-            with file_journal() as files:
-                with transaction.atomic():
-                    # A real novel may not share a name with a merge redirect: imports check
-                    # aliases before the novel table, so a stale alias would re-join them.
-                    NovelAlias.objects.filter(slug=plan.new_slug).delete()
-                    target = Novel.objects.create(
-                        **({"pk": novel_id} if novel_id else {}),
-                        slug=plan.new_slug,
-                        novel_path=plan.new_slug,
-                    )
-                    # The new novel folder is created here, explicitly and undoably: moves never create parents.
-                    files.mkdir(
-                        os.path.join(settings.LNCRAWL_OUTPUT_PATH, plan.new_slug)
-                    )
-                    for source in plan.sources:
-                        move_source_to_novel(source, target, files=files)
+            with file_journal() as files, transaction.atomic():
+                # A real novel may not share a name with a merge redirect: imports check
+                # aliases before the novel table, so a stale alias would re-join them.
+                NovelAlias.objects.filter(slug=plan.new_slug).delete()
+                target = Novel.objects.create(
+                    **({"pk": novel_id} if novel_id else {}),
+                    slug=plan.new_slug,
+                    novel_path=plan.new_slug,
+                )
+                # The new novel folder is created here, explicitly and undoably: moves never create parents.
+                files.mkdir(os.path.join(settings.LNCRAWL_OUTPUT_PATH, plan.new_slug))
+                for source in plan.sources:
+                    move_source_to_novel(source, target, files=files)
 
-                    _repoint_reading_history(novel, target)
-                    refresh_naming(novel)
-                    refresh_naming(target)
-                    recount_comment_count(novel)
-                    recount_comment_count(target)
-                    files.schedule()
+                _repoint_reading_history(novel, target)
+                refresh_naming(novel)
+                refresh_naming(target)
+                recount_comment_count(novel)
+                recount_comment_count(target)
+                files.schedule()
     except FileOperationError as exc:
         raise SplitError(str(exc)) from exc
 
@@ -280,7 +290,9 @@ def split_novel(novel, sources, new_slug="", novel_id=None):
     return target
 
 
-def move_sources(novel, sources, target_novel):
+def move_sources(
+    novel: Novel, sources: list[NovelFromSource], target_novel: Novel
+) -> Novel:
     """Move ``sources`` from ``novel`` into an existing novel."""
     try:
         # Folder lock first: both novels, since their folders change.

@@ -20,12 +20,14 @@ import json
 import logging
 import math
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any, cast
 
 import requests
 from django.conf import settings
-from django.db.models import Count, Sum
+from django.db.models import Count, QuerySet, Sum
 from django.utils import timezone
 
 from ..models import LLMCall, LLMProviderCooldown
@@ -99,7 +101,8 @@ class LLMTruncated(LLMParseError):
 
 
 class RateLimited(LLMError):
-    def __init__(self, retry_after=None) -> None:
+    def __init__(self, retry_after: Any = None) -> None:
+        self.reason: str = ""
         super().__init__("rate limited")
         self.retry_after = retry_after
 
@@ -123,26 +126,26 @@ class Provider:
     tokens_per_minute: int | None
     cooldown: int
     # Provider-specific fields merged into every request body (e.g. turning thinking off).
-    extra_body: dict = field(default_factory=dict)
+    extra_body: dict[str, Any] = field(default_factory=dict)
     # False for a provider that rejects response_format.
     json_schema: bool = True
 
     @property
-    def configured(self):
+    def configured(self) -> bool:
         return bool(self.url and self.model) and (
             self.name in KEYLESS_PROVIDERS or bool(self.api_key)
         )
 
 
-def providers():
+def providers() -> list[Provider]:
     """The fallback chain, in the order it is tried. Empty when no LLM_PROVIDERS are set."""
-    chain = []
+    chain: list[Provider] = []
     for name in settings.LLM_PROVIDERS:
         entry = settings.LLM_PROVIDER_SETTINGS[name]
         chain.append(
             Provider(
                 name=name,
-                url=entry["base_url"] or PROVIDER_URLS.get(name),
+                url=entry["base_url"] or PROVIDER_URLS.get(name) or "",
                 api_key=entry["api_key"],
                 model=entry["model"],
                 reasoning_effort=entry["reasoning_effort"],
@@ -158,11 +161,11 @@ def providers():
     return chain
 
 
-def is_configured():
+def is_configured() -> bool:
     return any(provider.configured for provider in providers())
 
 
-def _render_profile(profile):
+def _render_profile(profile: dict[str, Any]) -> str:
     title = profile.get("title", "")
     lines = [f"Title: {title}"]
     others = [t for t in profile.get("titles", []) if t and t != title]
@@ -176,7 +179,9 @@ def _render_profile(profile):
     return "\n".join(lines)
 
 
-def build_messages(profile_a, profile_b):
+def build_messages(
+    profile_a: dict[str, Any], profile_b: dict[str, Any]
+) -> list[dict[str, str]]:
     user = (
         "Entry A:\n"
         + _render_profile(profile_a)
@@ -190,13 +195,15 @@ def build_messages(profile_a, profile_b):
     ]
 
 
-def _as_bool(value):
+def _as_bool(value: Any) -> bool:
     if isinstance(value, str):
         return value.strip().lower() in ("true", "yes", "1")
     return bool(value)
 
 
-def parse_confidence(value, default=0.0, strict=False):
+def parse_confidence(
+    value: Any, default: float | None = 0.0, strict: bool = False
+) -> float | None:
     """Clamp a model's confidence to 0..1, or return ``default`` when it is unusable.
 
     Lenient (the default) takes whatever ``float()`` accepts, strings and bools
@@ -215,7 +222,7 @@ def parse_confidence(value, default=0.0, strict=False):
     return max(0.0, min(1.0, number))
 
 
-def _normalize(data):
+def _normalize(data: dict[str, Any]) -> dict[str, Any]:
     return {
         "same": _as_bool(data.get("same")),
         "confidence": parse_confidence(data.get("confidence")),
@@ -231,7 +238,7 @@ _CONF_RE = re.compile(r'"confidence"\s*:\s*([0-9]*\.?[0-9]+)')
 _REASON_RE = re.compile(r'"reason"\s*:\s*"((?:[^"\\]|\\.)*)"', re.DOTALL)
 
 
-def parse_json_object(text, what="reply"):
+def parse_json_object(text: str, what: str = "reply") -> dict[str, Any]:
     """The JSON object in an LLM reply: the text from its first "{" to its last "}".
 
     Raises ``LLMParseError`` when there is no such object or it does not parse.
@@ -240,12 +247,12 @@ def parse_json_object(text, what="reply"):
     if start == -1 or end <= start:
         raise LLMParseError(f"no JSON object in {what}")
     try:
-        return json.loads(text[start : end + 1])
+        return cast(dict[str, Any], json.loads(text[start : end + 1]))
     except ValueError as exc:
         raise LLMParseError(f"invalid JSON in {what}: {exc}") from exc
 
 
-def _parse_content(content):
+def _parse_content(content: str | None) -> dict[str, Any]:
     text = (content or "").strip()
     try:
         data = parse_json_object(text)
@@ -257,7 +264,7 @@ def _parse_content(content):
     same = _BOOL_RE.search(text)
     conf = _CONF_RE.search(text)
     if same is None and conf is None:
-        raise LLMError(f"unparseable LLM content: {content[:300]!r}")
+        raise LLMError(f"unparseable LLM content: {text[:300]!r}")
     reason = _REASON_RE.search(text)
     return _normalize(
         {
@@ -268,7 +275,7 @@ def _parse_content(content):
     )
 
 
-def _total_tokens(payload):
+def _total_tokens(payload: Any) -> int:
     usage = payload.get("usage") if isinstance(payload, dict) else None
     if not isinstance(usage, dict):
         return 0
@@ -279,15 +286,15 @@ def _total_tokens(payload):
 
 
 def _log_call(
-    purpose,
-    provider,
-    model,
-    prompt_version,
-    candidate_ids,
-    tokens,
-    raw_response,
-    error="",
-):
+    purpose: str,
+    provider: Provider,
+    model: str,
+    prompt_version: str,
+    candidate_ids: Iterable[Any] | None,
+    tokens: int,
+    raw_response: str,
+    error: str = "",
+) -> LLMCall:
     """Write the LLMCall of one provider reply: the call history and the budget read it."""
     return LLMCall.objects.create(
         kind=purpose,
@@ -302,15 +309,15 @@ def _log_call(
 
 
 def _post_chat(
-    messages,
-    max_tokens,
-    purpose,
-    provider,
-    session=None,
-    response_schema=None,
-    candidate_ids=None,
-    prompt_version="",
-):
+    messages: list[dict[str, str]],
+    max_tokens: int,
+    purpose: str,
+    provider: Provider,
+    session: Any = None,
+    response_schema: dict[str, Any] | None = None,
+    candidate_ids: Iterable[Any] | None = None,
+    prompt_version: str = "",
+) -> tuple[str, int, LLMCall]:
     """POST one chat-completions request to ``provider``. Returns ``(content, total_tokens, call)``.
 
     ``response_schema`` is sent as structured output when the provider takes it. Every
@@ -419,7 +426,7 @@ def _post_chat(
     return content, total_tokens, call
 
 
-def _usage(provider=None):
+def _usage(provider: Provider | None = None) -> QuerySet[LLMCall]:
     """LLMCall rows charged to ``provider``, or every row when None (the admin's global view).
 
     Rows of the old request log copied by migration 0097 (``REQUEST_LOG_PROVIDER``)
@@ -430,20 +437,21 @@ def _usage(provider=None):
     return LLMCall.objects.filter(provider=provider.name)
 
 
-def tokens_used_today(provider=None):
+def tokens_used_today(provider: Provider | None = None) -> int:
     """Tokens charged today across every workflow, or by ``provider`` alone."""
     today = timezone.localdate()
     used = (
         _usage(provider).filter(created_at__date=today).aggregate(total=Sum("tokens"))
     )
-    return used["total"] or 0
+    return int(used["total"] or 0)
 
 
-def token_budget_left(provider):
+def token_budget_left(provider: Provider) -> int:
     """Tokens left in today's budget of ``provider``. Negative once it is overspent.
 
     Its daily_tokens cap, which must not be None.
     """
+    assert provider.daily_tokens is not None  # noqa: S101 -- documented precondition: a daily token cap is set
     return provider.daily_tokens - tokens_used_today(provider)
 
 
@@ -452,12 +460,12 @@ def token_budget_left(provider):
 CALL_TOKENS = 2500
 
 
-def requests_used_today(provider=None):
+def requests_used_today(provider: Provider | None = None) -> int:
     """Provider replies received today across every workflow (one LLMCall row each)."""
     return _usage(provider).filter(created_at__date=timezone.localdate()).count()
 
 
-def minute_usage(provider=None):
+def minute_usage(provider: Provider | None = None) -> tuple[int, int]:
     """``(requests, tokens)`` charged in the last 60 seconds, for the per-minute caps."""
     since = timezone.now() - timedelta(seconds=60)
     used = (
@@ -468,10 +476,10 @@ def minute_usage(provider=None):
             tokens=Sum("tokens"),
         )
     )
-    return used["requests"], used["tokens"] or 0
+    return int(used["requests"] or 0), int(used["tokens"] or 0)
 
 
-def _affordable(provider) -> bool:
+def _affordable(provider: Provider) -> bool:
     """Whether the limits of ``provider`` still cover one more call. A None cap is no cap.
 
     Providers cap requests and tokens per day and per minute. A call only starts when
@@ -496,7 +504,7 @@ def _affordable(provider) -> bool:
     )
 
 
-def cooldown_until(provider):
+def cooldown_until(provider: Provider) -> datetime | None:
     """When ``provider`` stops cooling down, or None when it is ready."""
     cooling = LLMProviderCooldown.objects.filter(
         name=provider.name, until__gt=timezone.now()
@@ -504,7 +512,7 @@ def cooldown_until(provider):
     return cooling.until if cooling else None
 
 
-def start_cooldown(provider, seconds, reason) -> None:
+def start_cooldown(provider: Provider, seconds: float, reason: str) -> None:
     """Skip ``provider`` in the chain for ``seconds``."""
     LLMProviderCooldown.objects.update_or_create(
         name=provider.name,
@@ -518,7 +526,12 @@ def start_cooldown(provider, seconds, reason) -> None:
     )
 
 
-def retry_after_seconds(retry_after, default, minimum=1, number=int):
+def retry_after_seconds(
+    retry_after: Any,
+    default: float,
+    minimum: float | None = 1,
+    number: Callable[[Any], float] = int,
+) -> float:
     """Seconds a 429 asks to wait: its Retry-After, or ``default`` when it has none or is not a number.
 
     ``number`` parses it (int or float) and ``minimum`` floors it; None means no floor.
@@ -527,10 +540,10 @@ def retry_after_seconds(retry_after, default, minimum=1, number=int):
         seconds = number(retry_after)
     except TypeError, ValueError:
         return default
-    return seconds if minimum is None else max(seconds, minimum)
+    return float(seconds) if minimum is None else float(max(seconds, minimum))
 
 
-def can_afford(provider=None):
+def can_afford(provider: Provider | None = None) -> bool:
     """Whether one more call fits the limits of ``provider``.
 
     Without a provider: whether any configured provider is not cooling down and is
@@ -545,14 +558,14 @@ def can_afford(provider=None):
 
 
 def chat(
-    messages,
-    max_tokens,
-    purpose,
-    session=None,
-    response_schema=None,
-    candidate_ids=None,
-    prompt_version="",
-):
+    messages: list[dict[str, str]],
+    max_tokens: int,
+    purpose: str,
+    session: Any = None,
+    response_schema: dict[str, Any] | None = None,
+    candidate_ids: Iterable[Any] | None = None,
+    prompt_version: str = "",
+) -> tuple[str, int, Provider, LLMCall]:
     """Send one call to the first provider of the chain that takes it.
 
     Returns ``(content, total_tokens, provider, call)``, ``call`` being the LLMCall of
@@ -566,8 +579,8 @@ def chat(
     provider answers, raises ``RateLimited`` with the wait until the earliest cooldown
     ends and the reasons in its message.
     """
-    error = None
-    reasons = []
+    error: LLMError | None = None
+    reasons: list[str] = []
     for provider in providers():
         if (
             not provider.configured
@@ -618,6 +631,6 @@ def chat(
     retry_after = None
     if ends:
         retry_after = max(math.ceil((min(ends) - timezone.now()).total_seconds()), 1)
-    exc = RateLimited(retry_after=retry_after)
-    exc.reason = "; ".join(reasons)
-    raise exc
+    limited = RateLimited(retry_after=retry_after)
+    limited.reason = "; ".join(reasons)
+    raise limited

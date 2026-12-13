@@ -19,7 +19,9 @@ import logging
 import re
 import time
 from collections import defaultdict
+from collections.abc import Callable, Iterable
 from itertools import combinations
+from typing import Any
 
 import numpy as np
 from django.conf import settings
@@ -83,7 +85,7 @@ Reply with one compact JSON object giving, for each set id, the labels of the me
 
 
 # --------------------------------------------------------------- stage 1: signals
-def load_embeddings():
+def load_embeddings() -> tuple[list[int], np.ndarray[Any, Any]]:
     """Return ``(tag_ids, matrix)`` for every tag embedded by the current model."""
     rows = list(
         Tag.objects.filter(
@@ -94,14 +96,21 @@ def load_embeddings():
     )
     if not rows:
         return [], np.zeros((0, 0), dtype=np.float32)
-    width = len(bytes(rows[0][1])) // 4
-    kept = [(pk, bytes(blob)) for pk, blob in rows if len(blob) == width * 4]
+    first_blob = rows[0][1]
+    width = len(bytes(first_blob)) // 4 if first_blob is not None else 0
+    kept = [
+        (pk, bytes(blob))
+        for pk, blob in rows
+        if blob is not None and len(blob) == width * 4
+    ]
     ids = [pk for pk, _ in kept]
     matrix = np.vstack([np.frombuffer(blob, dtype=np.float32) for _, blob in kept])
     return ids, matrix
 
 
-def embed_missing(batch_size=None, sleep=time.sleep):
+def embed_missing(
+    batch_size: int | None = None, sleep: Callable[[float], None] = time.sleep
+) -> int:
     """Embed every tag whose vector is missing or came from another model.
 
     Returns the number of tags embedded. A rate-limit is retried a few times
@@ -123,7 +132,7 @@ def embed_missing(batch_size=None, sleep=time.sleep):
     done = 0
     for start in range(0, len(pending), batch_size):
         batch = pending[start : start + batch_size]
-        vectors = None
+        vectors: np.ndarray[Any, Any] | None = None
         for attempt in range(EMBED_MAX_RETRIES + 1):
             try:
                 vectors = embedding_service.embed([tag.name for tag in batch])
@@ -144,6 +153,7 @@ def embed_missing(batch_size=None, sleep=time.sleep):
                 logger.warning("Tag embedding failed: %s", exc)
                 return done
 
+        assert vectors is not None  # noqa: S101 -- every retry path above returns or sets vectors
         for tag, vector in zip(batch, vectors):
             tag.embedding = np.asarray(vector, dtype=np.float32).tobytes()
             tag.embedding_model = model
@@ -152,7 +162,9 @@ def embed_missing(batch_size=None, sleep=time.sleep):
     return done
 
 
-def embedding_edges(ids, matrix, top_k, min_cos):
+def embedding_edges(
+    ids: Iterable[int], matrix: np.ndarray[Any, Any], top_k: int, min_cos: float
+) -> dict[tuple[int, int], float]:
     """Nearest neighbours by cosine similarity. Returns ``{(a, b): cos}`` with a < b."""
     ids = list(ids)
     n = len(ids)
@@ -164,7 +176,7 @@ def embedding_edges(ids, matrix, top_k, min_cos):
     X = X / np.where(norms == 0, 1.0, norms)
 
     k = min(top_k, n - 1)
-    edges = {}
+    edges: dict[tuple[int, int], float] = {}
     for start in range(0, n, EMBED_CHUNK):
         stop = min(start + EMBED_CHUNK, n)
         sims = X[start:stop] @ X.T
@@ -182,7 +194,13 @@ def embedding_edges(ids, matrix, top_k, min_cos):
     return edges
 
 
-def cooccurrence_edges(rows, min_novels, min_ratio, top_k, block=COOC_BLOCK):
+def cooccurrence_edges(
+    rows: Iterable[tuple[Any, Any, Any]],
+    min_novels: int,
+    min_ratio: float,
+    top_k: int,
+    block: int = COOC_BLOCK,
+) -> dict[tuple[int, int], float]:
     """Tags that appear on the same novel through different sources.
 
     ``rows`` are ``(novelfromsource_id, tag_id, novel_id)`` triples. A pair is
@@ -192,8 +210,13 @@ def cooccurrence_edges(rows, min_novels, min_ratio, top_k, block=COOC_BLOCK):
     related tags are). Each tag keeps at most ``top_k`` edges. Returns
     ``{(a, b): ratio}`` with a < b.
     """
-    source_index, novel_index, tag_index, tag_ids = {}, {}, {}, []
-    src, tag, nov = [], [], []
+    source_index: dict[Any, int] = {}
+    novel_index: dict[Any, int] = {}
+    tag_index: dict[Any, int] = {}
+    tag_ids: list[Any] = []
+    src: list[int] = []
+    tag: list[int] = []
+    nov: list[int] = []
     for source_id, tag_id, novel_id in rows:
         src.append(source_index.setdefault(source_id, len(source_index)))
         if tag_id not in tag_index:
@@ -213,17 +236,17 @@ def cooccurrence_edges(rows, min_novels, min_ratio, top_k, block=COOC_BLOCK):
     )
     P.data[:] = 1
     # T: novel x tag, binary. A novel carries a tag if any of its sources does.
-    T = (P @ M).tocsr()
+    T: Any = (P @ M).tocsr()
     T.data[:] = 1
     T = T.tocsc()
     TT = T.T.tocsr()
     df = np.asarray(T.sum(axis=0)).ravel()
 
-    edges = {}
+    edges: dict[tuple[Any, Any], float] = {}
     for start in range(0, len(tag_ids), block):
         stop = min(start + block, len(tag_ids))
-        C = (TT @ T[:, start:stop]).tocsc()
-        S = (M.T @ M[:, start:stop]).tocsr()
+        C: Any = (TT @ T[:, start:stop]).tocsc()
+        S: Any = (M.T @ M[:, start:stop]).tocsr()
         # Drop pairs that share a source entry (synonyms are never tagged together
         # on one entry). Both matrices are tags x block, so the shapes line up.
         C = C - C.multiply(S > 0)
@@ -239,7 +262,8 @@ def cooccurrence_edges(rows, min_novels, min_ratio, top_k, block=COOC_BLOCK):
             a_id, b_id = tag_ids[i], tag_ids[b]
             edges[(a_id, b_id) if a_id < b_id else (b_id, a_id)] = ratio
 
-    kept, taken = {}, defaultdict(int)
+    kept: dict[tuple[Any, Any], float] = {}
+    taken: dict[Any, int] = defaultdict(int)
     for pair, ratio in sorted(edges.items(), key=lambda item: (-item[1], item[0])):
         a, b = pair
         if taken[a] >= top_k or taken[b] >= top_k:
@@ -250,11 +274,11 @@ def cooccurrence_edges(rows, min_novels, min_ratio, top_k, block=COOC_BLOCK):
     return kept
 
 
-def trigram_edges(threshold):
+def trigram_edges(threshold: float) -> dict[tuple[int, int], float]:
     """Tag pairs whose normalized keys are similar per pg_trgm. Returns ``{(a, b): sim}``."""
     table = connection.ops.quote_name(Tag._meta.db_table)
     sql = (
-        "SELECT a.id, b.id, similarity(a.normalized, b.normalized) "
+        "SELECT a.id, b.id, similarity(a.normalized, b.normalized) "  # noqa: S608 -- table name is quote_name() output; threshold is bound as a parameter
         f"FROM {table} a JOIN {table} b "
         "ON a.normalized % b.normalized AND a.id < b.id"
     )
@@ -269,9 +293,11 @@ def trigram_edges(threshold):
     return {(a, b): float(sim) for a, b, sim in rows if sim >= threshold}
 
 
-def merge_signal_edges(**signals):
+def merge_signal_edges(
+    **signals: dict[tuple[int, int], float],
+) -> dict[tuple[int, int], dict[str, float]]:
     """Combine per-signal ``{pair: score}`` maps into ``{pair: {signal: score}}``."""
-    edges = {}
+    edges: dict[tuple[int, int], dict[str, float]] = {}
     for name, pairs in signals.items():
         for pair, score in pairs.items():
             edges.setdefault(pair, {})[name] = float(score)
@@ -279,25 +305,30 @@ def merge_signal_edges(**signals):
 
 
 # ------------------------------------------------------------- stage 1: clustering
-def build_clusters(edges, max_size, blocked=()):
+def build_clusters(
+    edges: dict[tuple[int, int], dict[str, float]],
+    max_size: int,
+    blocked: Iterable[tuple[str, str]] = (),
+) -> list[tuple[list[int], dict[str, dict[str, float]]]]:
     """Group tags into clusters, strongest pairs first, capped at ``max_size``.
 
     ``edges`` maps ``(a, b)`` to ``{signal: score}``; a pair's rank is its best
     signal. Pairs in ``blocked`` (``candidate_blocks.pair_key`` pairs) are dropped
     first. Returns ``[(sorted_member_ids, {"a-b": signals})]`` for groups of two or more.
     """
-    blocked = set(blocked)
-    usable = {}
+    blocked_set = set(blocked)
+    usable: dict[tuple[int, int], dict[str, float]] = {}
     for pair, signals in edges.items():
         a, b = sorted(pair)
-        if pair_key(a, b) in blocked or not signals:
+        if pair_key(a, b) in blocked_set or not signals:
             continue
         usable[(a, b)] = signals
     ranked = sorted(usable.items(), key=lambda item: (-max(item[1].values()), item[0]))
 
-    parent, size = {}, {}
+    parent: dict[int, int] = {}
+    size: dict[int, int] = {}
 
-    def find(x):
+    def find(x: int) -> int:
         parent.setdefault(x, x)
         size.setdefault(x, 1)
         while parent[x] != x:
@@ -314,26 +345,28 @@ def build_clusters(edges, max_size, blocked=()):
         parent[rb] = ra
         size[ra] += size[rb]
 
-    groups = defaultdict(list)
+    groups: dict[int, list[int]] = defaultdict(list)
     for node in list(parent):
         groups[find(node)].append(node)
 
-    clusters = []
+    clusters: list[tuple[list[int], dict[str, dict[str, float]]]] = []
     for members in groups.values():
         if len(members) < 2:
             continue
         member_set = set(members)
-        signals = {
+        group_signals = {
             f"{a}-{b}": dict(sig)
             for (a, b), sig in usable.items()
             if a in member_set and b in member_set
         }
-        clusters.append((sorted(members), signals))
+        clusters.append((sorted(members), group_signals))
     clusters.sort(key=lambda item: item[0])
     return clusters
 
 
-def store_clusters(clusters):
+def store_clusters(
+    clusters: list[tuple[list[int], dict[str, dict[str, float]]]],
+) -> int:
     """Create a pending ``tag_merge`` candidate per new group. Returns how many were created.
 
     A group that already has a candidate, whatever its status, is left alone.
@@ -357,7 +390,7 @@ def store_clusters(clusters):
 
 
 # ---------------------------------------------------------------- stage 2: judging
-def tag_usage(tag_ids):
+def tag_usage(tag_ids: Iterable[int]) -> dict[int, int]:
     """Map each tag id to the number of sources carrying it (its usage count)."""
     return dict(
         Tag.objects.filter(pk__in=list(tag_ids))
@@ -366,7 +399,9 @@ def tag_usage(tag_ids):
     )
 
 
-def build_judge_messages(groups):
+def build_judge_messages(
+    groups: list[list[tuple[str, str, int]]],
+) -> list[dict[str, str]]:
     """Chat messages asking the model to judge ``groups``.
 
     ``groups`` is a list of groups; each group is a list of ``(label, name,
@@ -385,7 +420,9 @@ def build_judge_messages(groups):
     ]
 
 
-def parse_judge_response(data, label_maps):
+def parse_judge_response(
+    data: Any, label_maps: list[dict[str, int]]
+) -> list[list[dict[str, Any]]]:
     """Validate the model's answer against the labels that were sent.
 
     ``label_maps[g]`` maps the labels of group ``g`` to tag ids. Returns one list
@@ -398,12 +435,13 @@ def parse_judge_response(data, label_maps):
     if not isinstance(raw_groups, list):
         raise llm_service.LLMParseError("LLM answer has no 'groups' list")
 
-    results = [[] for _ in label_maps]
+    results: list[list[dict[str, Any]]] = [[] for _ in label_maps]
     for item in raw_groups:
         if not isinstance(item, dict):
             continue
+        group_value: Any = item.get("group")
         try:
-            index = int(item.get("group")) - 1
+            index = int(group_value) - 1
         except TypeError, ValueError:
             continue
         if not 0 <= index < len(label_maps):
@@ -413,14 +451,14 @@ def parse_judge_response(data, label_maps):
         raw_sets = item.get("sets")
         if not isinstance(raw_sets, list):
             continue
-        used = set()
+        used: set[str] = set()
         for raw_set in raw_sets:
             if not isinstance(raw_set, dict):
                 continue
             raw_members = raw_set.get("members")
             if not isinstance(raw_members, list):
                 continue
-            members = []
+            members: list[str] = []
             for label in raw_members:
                 if (
                     isinstance(label, str)
@@ -450,9 +488,9 @@ def parse_judge_response(data, label_maps):
     return results
 
 
-def parse_glosses(text):
+def parse_glosses(text: str | None) -> dict[str, str]:
     """Map each label to its English gloss, from ``"t2=space travel; t5=ninja"``."""
-    glosses = {}
+    glosses: dict[str, str] = {}
     for part in re.split(r"[;|]", text or ""):
         label, sep, gloss = part.partition("=")
         label, gloss = label.strip(), " ".join(gloss.split())
@@ -461,7 +499,9 @@ def parse_glosses(text):
     return glosses
 
 
-def build_verify_messages(sets):
+def build_verify_messages(
+    sets: list[tuple[str, str, list[tuple[str, str, str]]]],
+) -> list[dict[str, str]]:
     """Chat messages asking the model to check ``sets``.
 
     ``sets`` is a list of ``(set_id, canonical, members)``; each member is a
@@ -481,7 +521,7 @@ def build_verify_messages(sets):
     ]
 
 
-def parse_verify_response(content, set_ids):
+def parse_verify_response(content: str, set_ids: Iterable[str]) -> dict[str, list[str]]:
     """Labels kept by each set of the verification reply: ``{set id: [labels]}``.
 
     Raises ``LLMParseError`` when the reply is not a JSON object with a ``sets`` list,
@@ -494,7 +534,7 @@ def parse_verify_response(content, set_ids):
         raise llm_service.LLMParseError("verification reply has no 'sets' list")
 
     wanted = set(set_ids)
-    answers = {}
+    answers: dict[str, list[str]] = {}
     for item in raw_sets:
         set_id = item.get("set") if isinstance(item, dict) else None
         if not isinstance(set_id, str) or set_id not in wanted:
@@ -510,7 +550,9 @@ def parse_verify_response(content, set_ids):
     return answers
 
 
-def plan_sets(sets):
+def plan_sets(
+    sets: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[int, int]]:
     """Resolve, for each proposed set, the members and the tag it will merge into.
 
     The survivor is the tag ``Tag.find`` already knows by the canonical name
@@ -521,19 +563,21 @@ def plan_sets(sets):
     all_ids = {pk for proposed in sets for pk in proposed["members"]}
     live = Tag.objects.in_bulk(list(all_ids))
 
-    resolved = []
+    resolved: list[tuple[dict[str, Any], list[Tag], Tag | None]] = []
     for proposed in sets:
         members = [live[pk] for pk in proposed["members"] if pk in live]
         if len(members) < 2:
             continue
-        resolved.append((proposed, members, Tag.find(proposed["canonical"])))
+        resolved.append(
+            (proposed, members, Tag.find(proposed["canonical"]))  # type: ignore[no-untyped-call]  # Tag.find is untyped in models (cross-group)
+        )
 
     usage = tag_usage(
         {tag.pk for _, members, _ in resolved for tag in members}
         | {existing.pk for _, _, existing in resolved if existing is not None}
     )
 
-    plans = []
+    plans: list[dict[str, Any]] = []
     for proposed, members, existing in resolved:
         member_ids = {tag.pk for tag in members}
         if existing is not None:
@@ -554,7 +598,7 @@ def plan_sets(sets):
     return plans, usage
 
 
-def review_reasons(plans, usage):
+def review_reasons(plans: list[dict[str, Any]], usage: dict[int, int]) -> list[str]:
     """Why proposed sets must wait for a human. Empty list means safe to apply.
 
     The confidence is not checked here: the candidate's ``decide`` owns that.
@@ -562,7 +606,7 @@ def review_reasons(plans, usage):
     big_usage = settings.TAG_BIG_TAG_USAGE
     blocked = blocked_pairs(Candidate.KIND_TAG_MERGE)
 
-    reasons = []
+    reasons: list[str] = []
     for plan in plans:
         proposed = plan["proposed"]
         name = proposed["canonical"]
@@ -586,12 +630,14 @@ class PlanChanged(Exception):
 class NeedsReview(Exception):
     """Under the lock the plan is unchanged but a safeguard now trips."""
 
-    def __init__(self, reasons) -> None:
+    def __init__(self, reasons: list[str]) -> None:
         super().__init__("; ".join(reasons))
         self.reasons = reasons
 
 
-def _plan_signature(plans):
+def _plan_signature(
+    plans: list[dict[str, Any]],
+) -> list[tuple[str, int, bool, tuple[int, ...]]]:
     return sorted(
         (
             plan["proposed"]["canonical"],
@@ -603,14 +649,14 @@ def _plan_signature(plans):
     )
 
 
-def candidate_sets(candidate):
+def candidate_sets(candidate: Candidate) -> list[dict[str, Any]]:
     """The sets the LLM proposed for one tag_merge candidate (its verdict)."""
     return (candidate.verdict or {}).get("sets") or []
 
 
-def _apply_set(plan, candidate):
+def _apply_set(plan: dict[str, Any], candidate: Candidate) -> list[dict[str, Any]]:
     """Run one planned set. Returns the undo entries of what it changed."""
-    entries = []
+    entries: list[dict[str, Any]] = []
     survivor = plan["survivor"]
     if not Tag.objects.filter(pk=survivor.pk).exists():
         raise MergeError(
@@ -629,7 +675,9 @@ def _apply_set(plan, candidate):
     return entries
 
 
-def apply_sets(candidate, check_safeguards=True):
+def apply_sets(
+    candidate: Candidate, check_safeguards: bool = True
+) -> list[dict[str, Any]]:
     """Apply the sets of a tag_merge candidate and return the undo entries of the change.
 
     The caller holds the transaction. The candidate's tags are locked first, then
@@ -639,13 +687,13 @@ def apply_sets(candidate, check_safeguards=True):
     A ``MergeError`` rolls the caller's transaction back.
     """
     sets = candidate_sets(candidate)
-    plans, usage = plan_sets(sets)
+    plans, _ = plan_sets(sets)
     if not plans:
         raise PlanChanged("no set has two live tags left")
 
     involved = {pk for plan in plans for pk in plan["ids"]}
     signature = _plan_signature(plans)
-    if lock_pks(Tag, involved) != involved:
+    if lock_pks(Tag, involved) != involved:  # type: ignore[no-untyped-call]  # lock_pks is untyped in db_locks (cross-group)
         raise PlanChanged("a tag of the plan was merged away or deleted")
     fresh, fresh_usage = plan_sets(sets)
     if _plan_signature(fresh) != signature:
@@ -655,7 +703,7 @@ def apply_sets(candidate, check_safeguards=True):
     if reasons:
         raise NeedsReview(reasons)
 
-    entries = []
+    entries: list[dict[str, Any]] = []
     for plan in fresh:
         entries.extend(_apply_set(plan, candidate))
     return entries

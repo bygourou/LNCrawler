@@ -46,6 +46,8 @@ backfill indefinitely); it skips sources with an active job.
 import logging
 import os
 import time
+from collections.abc import Callable
+from typing import Any
 
 from django.conf import settings
 from django.db import transaction
@@ -92,7 +94,7 @@ SKIPPED_ACTIVE = "skipped_active"
 SKIPPED_LOCK = "skipped_lock"
 
 
-def _crawler_concurrency(explicit):
+def _crawler_concurrency(explicit: int | None) -> int:
     """The total crawl slots the free-slot check is measured against."""
     if explicit is not None:
         return max(1, int(explicit))
@@ -106,7 +108,7 @@ def _crawler_concurrency(explicit):
         return DEFAULT_CRAWLER_CONCURRENCY
 
 
-def _free_slots(concurrency):
+def _free_slots(concurrency: int) -> int:
     """Free crawl slots: capacity minus the jobs a supervisor would count running.
 
     The running count is the rows in `searching`/`downloading`, whatever their lease state.
@@ -117,14 +119,14 @@ def _free_slots(concurrency):
     return concurrency - running
 
 
-def _has_active_job(source):
+def _has_active_job(source: NovelFromSource) -> bool:
     """Whether this source's novel has an active crawl job (folder_guard's rule)."""
     return Job.objects.filter(
         novel_id=source.novel_id, status__in=ACTIVE_CRAWL_STATUSES
     ).exists()
 
 
-def _pending_source_pks():
+def _pending_source_pks() -> list[int]:
     """Multi-source novels first (the purge needs them), then by pk."""
     pending = (
         NovelFromSource.objects.filter(fingerprinted_at__isnull=True)
@@ -141,7 +143,7 @@ def _pending_source_pks():
     return list(pending.values_list("pk", flat=True))
 
 
-def _record_read_failure(source, exc) -> None:
+def _record_read_failure(source: NovelFromSource, exc: BaseException) -> None:
     """Count a failed read against the source; give up on it after a few."""
     with transaction.atomic():
         locked = NovelFromSource.objects.select_for_update().get(pk=source.pk)
@@ -160,7 +162,11 @@ def _record_read_failure(source, exc) -> None:
         locked.save(update_fields=fields)
 
 
-def _write_results(source, fingerprints, word_counts) -> None:
+def _write_results(
+    source: NovelFromSource,
+    fingerprints: dict[int, tuple[int, int]],
+    word_counts: dict[int, int],
+) -> None:
     """Write one source's derived data and mark it done, in one transaction.
 
     The `NovelFromSource` row lock is the one the importer takes, taken per
@@ -180,7 +186,7 @@ def _write_results(source, fingerprints, word_counts) -> None:
         create = [
             ChapterFingerprint(
                 chapter_id=chapter_pk,
-                fingerprint=to_signed(value),
+                fingerprint=to_signed(value),  # type: ignore[no-untyped-call]  # to_signed is untyped in lncrawl.core.fingerprint (cross-group)
                 norm_length=norm_length,
             )
             for chapter_pk, (value, norm_length) in fingerprints.items()
@@ -205,12 +211,12 @@ def _write_results(source, fingerprints, word_counts) -> None:
         locked.save(update_fields=["fingerprinted_at", "fingerprint_attempts"])
 
 
-def _fingerprint_source(source):
+def _fingerprint_source(source: NovelFromSource) -> str:
     """Fingerprint (and word-count) one source end to end. Returns an outcome string."""
     if _has_active_job(source):
         return SKIPPED_ACTIVE
 
-    chapters = list(source.chapters.filter(has_content=True).order_by("chapter_id"))
+    chapters = list(source.chapters.filter(has_content=True).order_by("chapter_id"))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     have_fingerprint = set(
         ChapterFingerprint.objects.filter(
             chapter__novel_from_source=source
@@ -226,8 +232,8 @@ def _fingerprint_source(source):
         return DONE
 
     by_name = {chapter_access.body_path(chapter): chapter for chapter in candidates}
-    fingerprints = {}
-    word_counts = {}
+    fingerprints: dict[int, tuple[int, int]] = {}
+    word_counts: dict[int, int] = {}
     try:
         path = source.absolute_source_path
         # One shared lock hold for the listing and the streamed read, with
@@ -237,7 +243,7 @@ def _fingerprint_source(source):
             if _has_active_job(source):
                 return SKIPPED_ACTIVE
             seen = set()
-            for name, data in iter_source_chapters(
+            for name, data in iter_source_chapters(  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
                 path, wanted_names=set(by_name), strict=True
             ):
                 seen.add(name)
@@ -246,16 +252,16 @@ def _fingerprint_source(source):
                     continue  # a placeholder body has nothing to derive
                 body = data.get("body")
                 if chapter.pk not in have_fingerprint:
-                    result = fingerprint(body)
+                    result = fingerprint(body)  # type: ignore[no-untyped-call]  # fingerprint is untyped in lncrawl.core.fingerprint (cross-group)
                     if result is not None:
                         fingerprints[chapter.pk] = result
                 if chapter.word_count is None:
-                    word_counts[chapter.pk] = count_words(body)
+                    word_counts[chapter.pk] = count_words(body)  # type: ignore[no-untyped-call]  # count_words is untyped in lncrawl.utils.words (cross-group)
         missing = set(by_name) - seen
         if missing:
             raise ChapterReadError(
                 f"no body on disk for {len(missing)} chapter(s) of source {source.pk}: "
-                f"{sorted(missing)[0]}"
+                f"{min(missing)}"
             )
     except SourceLockTimeout:
         logger.info(
@@ -285,12 +291,12 @@ def _fingerprint_source(source):
 
 def run_background_runner(
     *,
-    budget_seconds=RUN_BUDGET_SECONDS,
-    pause_seconds=None,
-    concurrency=None,
-    clock=time.monotonic,
-    sleep=time.sleep,
-):
+    budget_seconds: float = RUN_BUDGET_SECONDS,
+    pause_seconds: float | None = None,
+    concurrency: int | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, Any]:
     """One bounded pass of the fingerprint backfill. Returns a summary dict.
 
     ``clock``/``sleep`` are the only time sources, so a test can drive the budget
@@ -302,7 +308,7 @@ def run_background_runner(
     pause = max(0.0, float(pause_seconds))
     capacity = _crawler_concurrency(concurrency)
 
-    summary = {
+    summary: dict[str, Any] = {
         DONE: 0,
         FAILED: 0,
         SKIPPED_ACTIVE: 0,

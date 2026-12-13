@@ -49,12 +49,19 @@ import logging
 import os
 import statistics
 from collections import defaultdict
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, cast
 
 from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import Case, DateTimeField, F, Q, Value, When
 from django.utils import timezone
+
+from auth_app.models import CustomUser
 
 from ..models import (
     AlternativeTitle,
@@ -70,6 +77,7 @@ from ..models import (
     sources_models,
 )
 from ..models.source_helpers import truncate
+from ..models.source_links import AuthorImportError, TagImportError, _set_source_authors
 from ..models.sources_models import bulk_update_chunked
 from ..services.chapter_stats import STAT_FIELDS, refresh_chapter_stats_sql
 from ..services.novel_naming import refresh_naming
@@ -88,6 +96,10 @@ from lncrawl.core.fingerprint import (
     to_signed,
 )
 from lncrawl.core.keys import chapter_key
+from lncrawl.core.record import ChapterRecord, Record
+
+# truncate is untyped in models.source_helpers (cross-group); this alias is the one boundary.
+_truncate = cast(Callable[..., str], truncate)
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -124,7 +136,7 @@ class ImportSkipped(RuntimeError):
     back transaction because the write happens after it unwinds.
     """
 
-    def __init__(self, reason, external_source_pk=None) -> None:
+    def __init__(self, reason: str, external_source_pk: int | None = None) -> None:
         super().__init__(f"import skipped by the anomaly guard: {reason}")
         self.reason = reason
         self.external_source_pk = external_source_pk
@@ -134,6 +146,7 @@ class ImportAborted(RuntimeError):
     """This process no longer owns the job it is importing for (lease fencing)."""
 
 
+@dataclass(slots=True)
 class _Incoming:
     """One record entry as the import will write it.
 
@@ -142,25 +155,23 @@ class _Incoming:
     an undecided entry is not written at all.
     """
 
-    __slots__ = (
-        "body_ref",
-        "fingerprint",
-        "has_content",
-        "key",
-        "kind",
-        "locked",
-        "norm_length",
-        "number",
-        "number_in_volume",
-        "number_source",
-        "position",
-        "published_at",
-        "title",
-        "url",
-        "volume",
-        "volume_title",
-        "word_count",
-    )
+    position: int = 0
+    key: str = ""
+    url: str = ""
+    title: str = ""
+    volume: int = 0
+    volume_title: str = ""
+    body_ref: str | None | object = None
+    number: Decimal | None = None
+    number_source: int = 0
+    number_in_volume: Decimal | None = None
+    kind: int = 0
+    published_at: datetime | None = None
+    locked: bool = False
+    word_count: int | None = None
+    fingerprint: int | None = None
+    norm_length: int | None = None
+    has_content: bool | None = None
 
 
 @dataclass
@@ -172,7 +183,7 @@ class _Target:
     output_path: str
     source_dir: str
     external_source: ExternalSource
-    existing: object = None
+    existing: NovelFromSource | None = None
 
 
 # ---------------------------------------------------------------------------------------
@@ -180,7 +191,11 @@ class _Target:
 # ---------------------------------------------------------------------------------------
 
 
-def import_source(meta_json_path, added_by=None, job=None):
+def import_source(
+    meta_json_path: str | Path,
+    added_by: CustomUser | None = None,
+    job: Job | None = None,
+) -> NovelFromSource:
     """Import one ``meta.json`` (a v3 record) into the database.
 
     Returns the ``NovelFromSource``; raises ``ImportSkipped`` when the anomaly guard fired
@@ -227,25 +242,27 @@ def import_source(meta_json_path, added_by=None, job=None):
 
     # An image costs a render, so only a changed count or cover rebuilds it.
     if novel_from_source.chapters_count != chapters_before:
-        novel_from_source.generate_overview_image()
+        novel_from_source.generate_overview_image()  # type: ignore[no-untyped-call]  # generate_overview_image is untyped in models (cross-group)
     if cover_changed or not novel_from_source.cover_min_file:
-        novel_from_source.generate_cover_min()
+        novel_from_source.generate_cover_min()  # type: ignore[no-untyped-call]  # generate_cover_min is untyped in models (cross-group)
     return novel_from_source
 
 
-def _load_meta(meta_json_path):
-    with open(meta_json_path, "r", encoding="utf-8") as handle:
-        return json.load(handle)
+def _load_meta(meta_json_path: str | Path) -> dict[str, Any]:
+    with open(meta_json_path, encoding="utf-8") as handle:
+        return cast(dict[str, Any], json.load(handle))
 
 
-def _existing_chapters(novel_from_source):
+def _existing_chapters(
+    novel_from_source: NovelFromSource | None,
+) -> list[Chapter]:
     """The row's chapters as they stand now (empty for a row this import creates)."""
     if novel_from_source is None:
         return []
     return list(Chapter.objects.filter(novel_from_source=novel_from_source))
 
 
-def _fence_job(job) -> None:
+def _fence_job(job: Job | None) -> None:
     """Abort the import when the job is no longer the attempt that started it.
 
     The ``Job`` row stays locked for the rest of the transaction, so the supervisor's requeue
@@ -271,12 +288,13 @@ def _fence_job(job) -> None:
 # ---------------------------------------------------------------------------------------
 
 
-def _incoming(record):
+def _incoming(record: Record) -> list[_Incoming]:
     """The record's chapters in the order they will be numbered, de-duplicated."""
-    volume_titles = {
+    volume_titles: dict[Any, str] = {
         volume.id: volume.title for volume in record.volumes if volume.id is not None
     }
-    items, taken_keys = [], set()
+    items: list[_Incoming] = []
+    taken_keys: set[str] = set()
     for index, chapter in enumerate(record.chapters):
         # A v3 record has no positions: the import numbers the chapters 1..N itself,
         # in the order the record lists them.
@@ -296,10 +314,10 @@ def _incoming(record):
         item = _Incoming()
         item.position = position
         item.key = key
-        item.url = truncate(chapter.url or "")
-        item.title = truncate(chapter.title or f"Chapter {position}")
+        item.url = _truncate(chapter.url or "")
+        item.title = _truncate(chapter.title or f"Chapter {position}")
         item.volume = chapter.volume or 0
-        item.volume_title = truncate(volume_titles.get(chapter.volume, "") or "")
+        item.volume_title = _truncate(volume_titles.get(chapter.volume, "") or "")
         item.body_ref = _body_ref(chapter.body_file)
         item.number = chapter.number
         item.number_source = NUMBER_SOURCE_CODES[chapter.number_source]
@@ -315,7 +333,7 @@ def _incoming(record):
     return items
 
 
-def _decided_has_content(chapter) -> bool | None:
+def _decided_has_content(chapter: ChapterRecord) -> bool | None:
     """``has_content`` when the record decides it, else None (the fingerprint eligibility rule).
 
     The crawler sets ``word_count``/``fingerprint`` only for a complete body, so either
@@ -326,7 +344,7 @@ def _decided_has_content(chapter) -> bool | None:
     return None
 
 
-def _body_ref(name):
+def _body_ref(name: Any) -> str | None | object:
     """The folder-relative body name to store, validated before it is written.
 
     ``body_file`` comes from the crawl record and is later joined to the source folder and
@@ -338,7 +356,7 @@ def _body_ref(name):
     if not name:
         return None
     raw = str(name).strip().replace("\\", "/")
-    if raw.startswith("/") or raw.startswith("-") or _has_drive(raw):
+    if raw.startswith(("/", "-")) or _has_drive(raw):
         return _refused(name)
     body = raw if raw.startswith("json/") else f"json/{raw}"
     if ".." in body.split("/"):
@@ -346,11 +364,11 @@ def _body_ref(name):
     return body
 
 
-def _has_drive(name):
+def _has_drive(name: str) -> bool:
     return len(name) > 1 and name[1] == ":" and name[0].isalpha()
 
 
-def _refused(name):
+def _refused(name: Any) -> object:
     logger.error(
         'Import: refused body name %r (it must be relative, under json/, and free of "..")',
         name,
@@ -358,7 +376,9 @@ def _refused(name):
     return _KEEP
 
 
-def _resolve_has_content(incoming, bodies) -> None:
+def _resolve_has_content(
+    incoming: list[_Incoming], bodies: dict[str, Any] | None
+) -> None:
     """Settle the entries the record does not decide, from the bodies a read returned.
 
     ``bodies`` is ``None`` when the source could not be read at all (busy or unreadable): that
@@ -372,11 +392,17 @@ def _resolve_has_content(incoming, bodies) -> None:
         if item.has_content is not None or item.body_ref is _KEEP:
             # A refused body name names no file, so it cannot say the body is empty either.
             continue
-        body = bodies.get(item.body_ref) if item.body_ref else None
-        item.has_content = bool(body) and chapter_utils.chapter_dict_has_content(body)
+        body = (
+            bodies.get(item.body_ref)
+            if isinstance(item.body_ref, str) and item.body_ref
+            else None
+        )
+        item.has_content = bool(body) and chapter_utils.chapter_dict_has_content(
+            cast(dict[str, Any], body)
+        )
 
 
-def _read_bodies(source_dir, incoming):
+def _read_bodies(source_dir: str, incoming: list[_Incoming]) -> dict[str, Any] | None:
     """The bodies the record does not decide, in one streamed read.
 
     Asked for by ``body_ref``, not by position: a v3 body is ``json/<sha1(key)[:16]>.json``,
@@ -392,7 +418,7 @@ def _read_bodies(source_dir, incoming):
     if not wanted:
         return {}
     try:
-        return dict(chapter_utils.iter_source_chapters(source_dir, wanted_names=wanted))
+        return dict(chapter_utils.iter_source_chapters(source_dir, wanted_names=wanted))  # type: ignore[no-untyped-call]  # iter_source_chapters is untyped in utils.chapter_utils (cross-group)
     except chapter_utils.SourceLockTimeout as error:
         # A crawl is compressing the source: transient, so not an issue report.
         logger.warning(
@@ -410,7 +436,12 @@ def _read_bodies(source_dir, incoming):
 # ---------------------------------------------------------------------------------------
 
 
-def _check_anomaly(existing_rows, incoming, record, target) -> None:
+def _check_anomaly(
+    existing_rows: list[Chapter],
+    incoming: list[_Incoming],
+    record: Record,
+    target: _Target,
+) -> None:
     """Raise ``ImportSkipped`` when this crawl's table of contents looks wrong.
 
     Three rules, no per-source threshold: the table of contents drops to 0; a source of 20+
@@ -477,7 +508,7 @@ def _check_anomaly(existing_rows, incoming, record, target) -> None:
         )
 
 
-def _record_anomaly(external_source_pk) -> None:
+def _record_anomaly(external_source_pk: int | None) -> None:
     """Record the guard's decision on the site's health counters.
 
     Written after the import's transaction unwound, so it survives the rollback that keeps the
@@ -504,7 +535,9 @@ def _record_anomaly(external_source_pk) -> None:
 # ---------------------------------------------------------------------------------------
 
 
-def _resolve_target(record, source_dir, added_by):
+def _resolve_target(
+    record: Record, source_dir: str, added_by: CustomUser | None
+) -> _Target:
     """The novel, its ``ExternalSource`` and the row this import updates (or None).
 
     Lookup rule: an existing ``NovelFromSource`` keeps its ``ExternalSource``; only a new
@@ -517,14 +550,14 @@ def _resolve_target(record, source_dir, added_by):
     novel_path = os.path.relpath(os.path.dirname(source_dir), output_path)
     novel_slug = slugify(os.path.basename(novel_path), max_length=255)
 
-    novel = NovelFromSource.resolve_existing_novel(novel_path)
+    novel = NovelFromSource.resolve_existing_novel(novel_path)  # type: ignore[no-untyped-call]  # resolve_existing_novel is untyped in models (cross-group)
     if novel is None:
         novel, _created = Novel.objects.get_or_create(
             slug=novel_slug,
             defaults={"novel_path": novel_path, "added_by": added_by},
         )
 
-    source_url = truncate(record.novel.url)
+    source_url = _truncate(record.novel.url)
     site = lncrawler_paths.site_name_from_folder(os.path.basename(source_dir))
     lookup = Q(external_source__source_name=site)
     source_key = normalize_source_name(record.novel.source_key)
@@ -551,9 +584,9 @@ def _resolve_target(record, source_dir, added_by):
             # The title's own edition comes before the stored one: an LN title must not adopt
             # the WN row's label (``title_signals.same_work``).
             incoming_edition = (
-                crawled_edition or edition_label_from_title(title) or candidate.edition
+                crawled_edition or edition_label_from_title(title) or candidate.edition  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
             )
-            if same_work(candidate.title, candidate.edition, title, incoming_edition):
+            if same_work(candidate.title, candidate.edition, title, incoming_edition):  # type: ignore[no-untyped-call]  # same_work is untyped in utils.title_signals (cross-group)
                 existing = candidate
                 break
 
@@ -572,7 +605,7 @@ def _resolve_target(record, source_dir, added_by):
     )
 
 
-def _external_source_for(source_key):
+def _external_source_for(source_key: str) -> ExternalSource:
     """The ``ExternalSource`` of a brand-new row.
 
     A v3 record gives the site's identity (``NovelRecord.source_key`` is non-empty), so the
@@ -600,17 +633,17 @@ def _external_source_for(source_key):
         return row
 
 
-def _edition(record):
+def _edition(record: Record) -> str:
     """The crawler's own edition label."""
     return str(record.novel.edition or "").strip()[:100]
 
 
-def _editors(record):
+def _editors(record: Record) -> list[str]:
     """The crawler's editors."""
     return [str(name).strip() for name in record.novel.editors if str(name).strip()]
 
 
-def _status(record):
+def _status(record: Record) -> str:
     """``NovelFromSource.status``: the state readers filter on, from the two statuses.
 
     The record may state the original's status and the translation's; the translation
@@ -623,7 +656,9 @@ def _status(record):
     return "Unknown"
 
 
-def _write_source(target, record, incoming):
+def _write_source(
+    target: _Target, record: Record, incoming: list[_Incoming]
+) -> tuple[NovelFromSource, int, bool]:
     """Write the ``NovelFromSource`` row and its metadata; return ``(row, count before, cover changed)``.
 
     The chapter rows are written separately and last-but-one: this is everything else the
@@ -635,7 +670,7 @@ def _write_source(target, record, incoming):
         raise ValueError("The meta.json file does not contain a novel title")
 
     crawled_edition = _edition(record)
-    edition = crawled_edition or edition_label_from_title(title)
+    edition = crawled_edition or edition_label_from_title(title)  # type: ignore[no-untyped-call]  # edition_label_from_title is untyped in utils.title_signals (cross-group)
     novel_from_source = target.existing
     if novel_from_source is None:
         novel_from_source = NovelFromSource(novel=target.novel)
@@ -649,7 +684,7 @@ def _write_source(target, record, incoming):
     # Store the files under the canonical novel folder (and keep an update in the folder it
     # already lives in). Runs before any row is deleted: a folder owned by another source
     # refuses the import outright.
-    source_dir, source_folder = NovelFromSource._consolidate_source_directory(
+    source_dir, source_folder = NovelFromSource._consolidate_source_directory(  # type: ignore[no-untyped-call]  # _consolidate_source_directory is untyped in models (cross-group)
         source_dir=target.source_dir,
         output_path=target.output_path,
         novel=target.novel,
@@ -658,7 +693,7 @@ def _write_source(target, record, incoming):
         edition=edition,
     )
 
-    source_url = truncate(novel_meta.url)
+    source_url = _truncate(novel_meta.url)
     if novel_from_source.pk:
         # Drop a legacy duplicate alias row that would violate (novel, source_url).
         for duplicate in NovelFromSource.objects.filter(
@@ -671,18 +706,18 @@ def _write_source(target, record, incoming):
     novel_from_source.novel = target.novel
     novel_from_source.source_url = source_url
     novel_from_source.external_source = target.external_source
-    novel_from_source.title = truncate(title)
+    novel_from_source.title = _truncate(title)
     novel_from_source.edition = edition
-    novel_from_source.source_slug = NovelFromSource.unique_source_slug(
-        target.novel, truncate(source_slug, 100), exclude_pk=novel_from_source.pk
+    novel_from_source.source_slug = NovelFromSource.unique_source_slug(  # type: ignore[no-untyped-call]  # unique_source_slug is untyped in models (cross-group)
+        target.novel, _truncate(source_slug, 100), exclude_pk=novel_from_source.pk
     )
-    novel_from_source.source_folder = truncate(source_folder)
+    novel_from_source.source_folder = _truncate(source_folder)
     # Only keep the cover if the file actually exists: the crawler no longer writes a
     # placeholder cover, so a missing cover.jpg must stay NULL.
     novel_from_source.cover_file = None
     if os.path.isfile(os.path.join(source_dir, "cover.jpg")):
         novel_from_source.cover_file = "cover.jpg"
-    novel_from_source.cover_url = truncate(novel_meta.cover_url or "")
+    novel_from_source.cover_url = _truncate(novel_meta.cover_url or "")
     novel_from_source.language = novel_meta.language or "en"
     novel_from_source.status = _status(record)
     novel_from_source.synopsis = novel_meta.synopsis or ""
@@ -692,9 +727,11 @@ def _write_source(target, record, incoming):
         novel_from_source.pk is not None
         and novel_from_source.tags.filter(is_adult=True).exists()
     )
-    novel_from_source.original_publisher = truncate(novel_meta.original_publisher or "")
-    novel_from_source.english_publisher = truncate(novel_meta.english_publisher or "")
-    novel_from_source.novelupdates_url = truncate(novel_meta.novelupdates_url or "")
+    novel_from_source.original_publisher = _truncate(
+        novel_meta.original_publisher or ""
+    )
+    novel_from_source.english_publisher = _truncate(novel_meta.english_publisher or "")
+    novel_from_source.novelupdates_url = _truncate(novel_meta.novelupdates_url or "")
     novel_from_source.last_chapter_update = timezone.now()
     novel_from_source.source_version = novel_meta.source_version
     novel_from_source.work_type = novel_meta.work_type
@@ -748,7 +785,7 @@ def _write_source(target, record, incoming):
             ]
         )
     # The flag just saved decides the novel's: refresh it now, not only once the tags are linked.
-    sources_models.refresh_novel_adult([target.novel.pk])
+    sources_models.refresh_novel_adult([target.novel.pk])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
     refresh_naming(target.novel)
 
     _write_people(novel_from_source, record)
@@ -759,12 +796,13 @@ def _write_source(target, record, incoming):
     return novel_from_source, count_before, cover_after != cover_before
 
 
-def _write_people(novel_from_source, record) -> None:
+def _write_people(novel_from_source: NovelFromSource, record: Record) -> None:
     """Authors, editors, translators and tags (the record's ``groups[]`` are the translators)."""
     novel_meta = record.novel
     try:
-        sources_models._set_source_authors(novel_from_source, novel_meta.authors)
-    except sources_models.AuthorImportError:
+        _set_source_authors(novel_from_source, novel_meta.authors)
+
+    except AuthorImportError:
         # Authors are metadata: never let them block the chapters and titles.
         logger.warning(
             "Skipped authors for source %s: they kept changing during import",
@@ -782,16 +820,16 @@ def _write_people(novel_from_source, record) -> None:
         sources_models._set_source_tags(
             novel_from_source, tags, genre_names=list(novel_meta.genres)
         )
-    except sources_models.TagImportError:
+    except TagImportError:
         logger.warning(
             "Skipped tags for source %s: they kept changing during import",
             novel_from_source.pk,
         )
     # The source's flag is final now; its duplicates, if any, were deleted from this novel.
-    sources_models.refresh_novel_adult([novel_from_source.novel_id])
+    sources_models.refresh_novel_adult([novel_from_source.novel_id])  # type: ignore[no-untyped-call]  # refresh_novel_adult is untyped in models (cross-group)
 
 
-def _set_names(manager, model, names) -> None:
+def _set_names(manager: Any, model: Any, names: Iterable[str]) -> None:
     """Replace a name-only M2M with ``names``, writing nothing when the set is unchanged."""
     names = [name for name in names if name]
     current = sorted(manager.values_list("name", flat=True))
@@ -803,10 +841,10 @@ def _set_names(manager, model, names) -> None:
         manager.add(obj)
 
 
-def _write_titles(novel_from_source, record) -> None:
+def _write_titles(novel_from_source: NovelFromSource, record: Record) -> None:
     """The alternative titles (a plain list in the record, one row per name)."""
     manager = novel_from_source.alternative_titles
-    names = [truncate(name) for name in record.novel.alternative_titles if name]
+    names = [_truncate(name) for name in record.novel.alternative_titles if name]
     current = sorted(manager.values_list("name", flat=True))
     if current == sorted(set(names)):
         return
@@ -816,7 +854,9 @@ def _write_titles(novel_from_source, record) -> None:
         manager.add(title)
 
 
-def _write_volumes(novel_from_source, record, incoming) -> None:
+def _write_volumes(
+    novel_from_source: NovelFromSource, record: Record, incoming: list[_Incoming]
+) -> None:
     """The volumes the record states, and the ones it no longer lists.
 
     ``start_chapter``/``final_chapter``/``chapter_count`` have no record field (like the
@@ -824,7 +864,7 @@ def _write_volumes(novel_from_source, record, incoming) -> None:
     thing, so the columns stay filled.
     """
     spans = _volume_spans(incoming)
-    volume_ids = []
+    volume_ids: list[int] = []
     for volume in record.volumes:
         if volume.id is None:
             # A volume row is identified by the id its chapters point at; without one it can
@@ -835,7 +875,7 @@ def _write_volumes(novel_from_source, record, incoming) -> None:
             novel_from_source=novel_from_source,
             volume_id=volume.id,
             defaults={
-                "title": truncate(volume.title or f"Volume {volume.id}"),
+                "title": _truncate(volume.title or f"Volume {volume.id}"),
                 "number": volume.number,
                 "synopsis": volume.synopsis,
                 "release_date": volume.release_date,
@@ -852,9 +892,11 @@ def _write_volumes(novel_from_source, record, incoming) -> None:
         ).delete()
 
 
-def _volume_spans(incoming):
+def _volume_spans(
+    incoming: list[_Incoming],
+) -> dict[int, tuple[int, int, int]]:
     """``{volume id: (first position, last position, chapter count)}`` from the incoming list."""
-    spans = {}
+    spans: dict[int, tuple[int, int, int]] = {}
     for item in incoming:
         if not item.volume:
             continue
@@ -872,7 +914,11 @@ def _volume_spans(incoming):
 # ---------------------------------------------------------------------------------------
 
 
-def _write_chapters(novel_from_source, incoming, existing_rows) -> None:
+def _write_chapters(
+    novel_from_source: NovelFromSource,
+    incoming: list[_Incoming],
+    existing_rows: list[Chapter],
+) -> None:
     """Match, renumber, repoint and delete the source's chapters."""
     pairs, key_of, stale = _match_rows(incoming, existing_rows, novel_from_source)
     matched_pks = {row.pk for row in pairs.values()}
@@ -886,7 +932,8 @@ def _write_chapters(novel_from_source, incoming, existing_rows) -> None:
     # keep their old position above N when they carry user data, and are deleted when they do
     # not: the anomaly guard above already kept a source that shrank by more than half intact.
 
-    new_rows, created = [], {}
+    new_rows: list[Chapter] = []
+    created: dict[int, int] = {}
     for index, item in enumerate(incoming):
         if index in pairs:
             continue
@@ -908,14 +955,18 @@ def _write_chapters(novel_from_source, incoming, existing_rows) -> None:
     _write_fingerprints(novel_from_source, incoming, written)
 
 
-def _match_rows(incoming, existing_rows, novel_from_source):
+def _match_rows(
+    incoming: list[_Incoming],
+    existing_rows: list[Chapter],
+    novel_from_source: NovelFromSource | None,
+) -> tuple[dict[int, Chapter], dict[int, str], list[Chapter]]:
     """``(pairs, key_of, stale)`` for this crawl against ``existing_rows``.
 
     ``stale`` is an unmatched row whose position an incoming chapter claims. Nothing is
     written, so the anomaly guard can ask before the import writes anything and
     ``_write_chapters`` can ask again on the rows as they stand after the metadata write.
     """
-    key_of = {row.pk: row.key for row in existing_rows if row.key}
+    key_of: dict[int, str] = {row.pk: row.key for row in existing_rows if row.key}
     key_of.update(_keyless_keys(existing_rows, novel_from_source))
     pairs = _match(incoming, existing_rows, key_of, novel_from_source)
     matched_pks = {row.pk for row in pairs.values()}
@@ -928,7 +979,9 @@ def _match_rows(incoming, existing_rows, novel_from_source):
     return pairs, key_of, stale
 
 
-def _source_key_builder(novel_from_source):
+def _source_key_builder(
+    novel_from_source: NovelFromSource | None,
+) -> Callable[[str], str | None]:
     """The chapter-key builder of a source: its own ``chapter_key`` override, else the default.
 
     The class is resolved the way ``verify`` resolves one by key
@@ -956,12 +1009,14 @@ def _source_key_builder(novel_from_source):
 
         cls = build_crawler_class(spec)
         builder = getattr(object.__new__(cls), "chapter_key", None)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- any resolution failure falls back to the default builder, per docstring
         return chapter_key
-    return builder or chapter_key
+    return cast(Callable[[str], str | None], builder) if builder else chapter_key
 
 
-def _keyless_keys(rows, novel_from_source=None):
+def _keyless_keys(
+    rows: list[Chapter], novel_from_source: NovelFromSource | None = None
+) -> dict[int, str]:
     """The key of every row that has none yet, computed from its URL.
 
     The source's own ``chapter_key`` override when it defines one (``_source_key_builder``),
@@ -975,14 +1030,14 @@ def _keyless_keys(rows, novel_from_source=None):
     if not keyless:
         return {}
     builder = _source_key_builder(novel_from_source)
-    taken = {row.key for row in rows if row.key}
-    computed = {}
+    taken: set[str] = {row.key for row in rows if row.key}
+    computed: dict[int, str] = {}
     for row in sorted(keyless, key=lambda row: row.chapter_id):
         if not row.url:
             continue
         try:
             key = builder(row.url) or None
-        except Exception:
+        except Exception:  # noqa: BLE001 -- a source hook that cannot key this URL falls back to the default, per comment below
             # A source hook that cannot key this URL must not fail the import: the default
             # builder keys it exactly as a crawl without the override would have.
             key = chapter_key(row.url) or None
@@ -995,15 +1050,20 @@ def _keyless_keys(rows, novel_from_source=None):
     return computed
 
 
-def _match(incoming, rows, key_of, novel_from_source):
+def _match(
+    incoming: list[_Incoming],
+    rows: list[Chapter],
+    key_of: dict[int, str],
+    novel_from_source: NovelFromSource | None,
+) -> dict[int, Chapter]:
     """``{incoming index: row}`` for the chapters this crawl recognised.
 
     ``key`` first, then the fingerprint, then equal number and title. Every fallback
     matches 1:1 both ways, so a signal that leaves a choice matches nothing.
     """
-    used = set()
-    pairs = {}
-    by_key = defaultdict(list)
+    used: set[int] = set()
+    pairs: dict[int, Chapter] = {}
+    by_key: dict[str, list[Chapter]] = defaultdict(list)
     for row in rows:
         key = key_of.get(row.pk)
         if key:
@@ -1014,7 +1074,7 @@ def _match(incoming, rows, key_of, novel_from_source):
             pairs[index] = free[0]
             used.add(free[0].pk)
 
-    def remaining():
+    def remaining() -> tuple[list[int], list[Chapter]]:
         indexes = [index for index in range(len(incoming)) if index not in pairs]
         rows_left = [row for row in rows if row.pk not in used]
         return indexes, rows_left
@@ -1039,13 +1099,18 @@ def _match(incoming, rows, key_of, novel_from_source):
     return pairs
 
 
-def _take(candidates, rows, pairs, used) -> None:
+def _take(
+    candidates: dict[int, set[int]],
+    rows: list[Chapter],
+    pairs: dict[int, Chapter],
+    used: set[int],
+) -> None:
     """Match the 1:1 pairs of ``{index: {row pks}}`` into ``pairs``."""
-    reverse = defaultdict(set)
+    reverse: dict[int, set[int]] = defaultdict(set)
     for index, pks in candidates.items():
         for pk in pks:
             reverse[pk].add(index)
-    by_pk = {row.pk: row for row in rows}
+    by_pk: dict[int, Chapter] = {row.pk: row for row in rows}
     for index, pks in candidates.items():
         if len(pks) != 1:
             continue
@@ -1056,11 +1121,16 @@ def _take(candidates, rows, pairs, used) -> None:
         used.add(pk)
 
 
-def _fingerprint_candidates(incoming, indexes, rows, novel_from_source):
+def _fingerprint_candidates(
+    incoming: list[_Incoming],
+    indexes: list[int],
+    rows: list[Chapter],
+    novel_from_source: NovelFromSource | None,
+) -> dict[int, set[int]]:
     """The fingerprint match: distance ≤ 3 and the length rule, 1:1 both ways."""
-    stored = {
+    stored: dict[int, tuple[int, int]] = {
         fingerprint.chapter_id: (
-            from_signed(fingerprint.fingerprint),
+            cast(int, from_signed(fingerprint.fingerprint)),  # type: ignore[no-untyped-call]  # from_signed is untyped in lncrawl.core.fingerprint (cross-group)
             fingerprint.norm_length,
         )
         for fingerprint in ChapterFingerprint.objects.filter(
@@ -1068,7 +1138,7 @@ def _fingerprint_candidates(incoming, indexes, rows, novel_from_source):
         )
     }
     volume_numbers = _volume_numbers(novel_from_source)
-    candidates = {}
+    candidates: dict[int, set[int]] = {}
     for index in indexes:
         item = incoming[index]
         if item.fingerprint is None:
@@ -1077,7 +1147,7 @@ def _fingerprint_candidates(incoming, indexes, rows, novel_from_source):
             row.pk
             for row in rows
             if row.pk in stored
-            and near_duplicate(
+            and near_duplicate(  # type: ignore[no-untyped-call]  # near_duplicate is untyped in lncrawl.core.fingerprint (cross-group)
                 item.fingerprint, item.norm_length, stored[row.pk][0], stored[row.pk][1]
             )
         }
@@ -1094,9 +1164,11 @@ def _fingerprint_candidates(incoming, indexes, rows, novel_from_source):
     return candidates
 
 
-def _number_title_candidates(incoming, indexes, rows):
+def _number_title_candidates(
+    incoming: list[_Incoming], indexes: list[int], rows: list[Chapter]
+) -> dict[int, set[int]]:
     """Equal ``number`` **and** equal title (lowercased, whitespace collapsed), 1:1 both ways."""
-    candidates = {}
+    candidates: dict[int, set[int]] = {}
     for index in indexes:
         item = incoming[index]
         if item.number is None:
@@ -1114,21 +1186,25 @@ def _number_title_candidates(incoming, indexes, rows):
     return candidates
 
 
-def _norm_title(title):
+def _norm_title(title: str | None) -> str:
     return " ".join(str(title or "").lower().split())
 
 
-def _volume_numbers(novel_from_source):
+def _volume_numbers(
+    novel_from_source: NovelFromSource | None,
+) -> dict[int, Decimal]:
     """``{volume id: Volume.number}`` for the narrowing rule."""
     return {
-        volume_id: number
+        volume_id: cast(Decimal, number)
         for volume_id, number in Volume.objects.filter(
             novel_from_source=novel_from_source, number__isnull=False
         ).values_list("volume_id", "number")
     }
 
 
-def _same_number(item, row, volume_numbers):
+def _same_number(
+    item: _Incoming, row: Chapter, volume_numbers: dict[int, Decimal]
+) -> bool:
     if item.number is None or row.number is None or row.number != item.number:
         return False
     return volume_numbers.get(item.volume or 0) is not None and (
@@ -1136,7 +1212,7 @@ def _same_number(item, row, volume_numbers):
     )
 
 
-def _desired_fields(row, item):
+def _desired_fields(row: Chapter | None, item: _Incoming) -> dict[str, Any]:
     """The fields this import wants on ``row`` (or on a new chapter), compared field by field.
 
     With ``row`` given, only the fields whose value differs are returned: that is the delta
@@ -1170,7 +1246,7 @@ def _desired_fields(row, item):
     }
 
 
-def _desired_word_count(row, item):
+def _desired_word_count(row: Chapter | None, item: _Incoming) -> int | None:
     """The count the crawler stored, or the stored one when the text it counted did not move.
 
     The position is not part of that: the count describes the body, and the body no longer
@@ -1186,9 +1262,11 @@ def _desired_word_count(row, item):
     return None if moved else row.word_count
 
 
-def _update_matched(pairs, incoming) -> None:
+def _update_matched(pairs: dict[int, Chapter], incoming: list[_Incoming]) -> None:
     """Update only the matched rows that changed, one statement per set of changed fields."""
-    groups = defaultdict(list)
+    groups: dict[tuple[str, ...], list[tuple[Chapter, dict[str, Any]]]] = defaultdict(
+        list
+    )
     for index, row in pairs.items():
         changed = _desired_fields(row, incoming[index])
         if changed:
@@ -1200,7 +1278,9 @@ def _update_matched(pairs, incoming) -> None:
         bulk_update_chunked([row for row, _ in entries], list(names))
 
 
-def _repoint_stale(stale, incoming, written) -> None:
+def _repoint_stale(
+    stale: list[Chapter], incoming: list[_Incoming], written: dict[int, Chapter]
+) -> None:
     """Move a stale row's user data to the chapter that took its position, then drop it.
 
     ``Comment.chapter`` is CASCADE and ``ReadingHistory.current_chapter`` SET_NULL, so deleting
@@ -1218,7 +1298,7 @@ def _repoint_stale(stale, incoming, written) -> None:
     Chapter.objects.filter(pk__in=[row.pk for row in stale]).delete()
 
 
-def _repoint_user_data(old, new) -> None:
+def _repoint_user_data(old: Chapter, new: Chapter) -> None:
     """Move the user data of ``old`` onto ``new`` (the two relations that cascade or nullify)."""
     from ..models import Comment, ReadingHistory
 
@@ -1226,7 +1306,7 @@ def _repoint_user_data(old, new) -> None:
     ReadingHistory.objects.filter(current_chapter=old).update(current_chapter=new)
 
 
-def _prune_orphans(orphans, key_of) -> None:
+def _prune_orphans(orphans: list[Chapter], key_of: dict[int, str]) -> None:
     """Delete the orphans with no user data, keep the rest at their old position above N.
 
     The kept rows get their key filled from their URL but nothing else.
@@ -1251,7 +1331,7 @@ def _prune_orphans(orphans, key_of) -> None:
         bulk_update_chunked(written, ["key"])
 
 
-def _protected_by_user_data(pks):
+def _protected_by_user_data(pks: list[Any]) -> set[int]:
     """Which of ``pks`` some row a person wrote points at (the orphans the import keeps).
 
     Every reverse relation of ``Chapter`` protects a row, as today, except the fingerprint: it
@@ -1260,7 +1340,7 @@ def _protected_by_user_data(pks):
     """
     if not pks:
         return set()
-    protected = set()
+    protected: set[Any] = set()
     for relation in Chapter._meta.related_objects:
         if relation.related_model is ChapterFingerprint:
             continue
@@ -1270,10 +1350,14 @@ def _protected_by_user_data(pks):
                 **{f"{field}__in": pks}
             ).values_list(field, flat=True)
         )
-    return protected
+    return cast(set[int], protected)
 
 
-def _write_fingerprints(novel_from_source, incoming, written) -> None:
+def _write_fingerprints(
+    novel_from_source: NovelFromSource,
+    incoming: list[_Incoming],
+    written: dict[int, Chapter],
+) -> None:
     """Insert, update or delete ``ChapterFingerprint`` rows.
 
     The trigger is the record's fingerprint against the stored one: a new chapter gets a row, a
@@ -1289,7 +1373,9 @@ def _write_fingerprints(novel_from_source, incoming, written) -> None:
             chapter__novel_from_source=novel_from_source
         )
     }
-    create, update, delete = [], [], []
+    create: list[ChapterFingerprint] = []
+    update: list[ChapterFingerprint] = []
+    delete: list[Any] = []
     for index, row in written.items():
         item = incoming[index]
         current = stored.pop(row.pk, None)
@@ -1297,16 +1383,18 @@ def _write_fingerprints(novel_from_source, incoming, written) -> None:
             if current is not None:
                 delete.append(current.pk)
             continue
-        signed = to_signed(item.fingerprint)
+        signed = to_signed(item.fingerprint)  # type: ignore[no-untyped-call]  # to_signed is untyped in lncrawl.core.fingerprint (cross-group)
         if current is None:
             create.append(
                 ChapterFingerprint(
-                    chapter=row, fingerprint=signed, norm_length=item.norm_length
+                    chapter=row,
+                    fingerprint=signed,
+                    norm_length=cast(int, item.norm_length),
                 )
             )
         elif (current.fingerprint, current.norm_length) != (signed, item.norm_length):
             current.fingerprint = signed
-            current.norm_length = item.norm_length
+            current.norm_length = cast(int, item.norm_length)
             update.append(current)
     # Whatever is left belongs to orphans and stale rows: a stale row's row goes with its
     # cascade, an orphan's fingerprint is still true.

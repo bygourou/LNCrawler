@@ -26,6 +26,7 @@ record is adapter-produced, because every crawl still routes through it.
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from ..services.record import UnsupportedRecordVersion, read_record
 from ..utils.crawler_path import ensure_crawler_on_path
@@ -46,6 +47,9 @@ from .checks import (
 )
 from .sources import VerifyError, find_record, library, run_live
 
+if TYPE_CHECKING:
+    from lncrawl.core.record import Record
+
 __all__ = [
     "GATE_CHECKS",
     "Check",
@@ -62,7 +66,7 @@ class RecordError(Exception):
     """A file that is not a record this run can check (`record` fails, the rest is n/a)."""
 
 
-def load_record(path):
+def load_record(path: str | Path) -> Record:
     """The v3 record of a ``meta.json``, through `read_record`.
 
     ``read_record`` is the API's single entry point for a record and it only reads v3 files:
@@ -92,16 +96,16 @@ class Scorecard:
 
     source: str
     mode: str
-    checks: list
+    checks: list[Check]
     # The meta.json a run read, or (live) the novel URL it crawled.
     record: str = ""
     language: str | None = None
     chapters: int = 0
     bodies_read: int = 0
-    mtl_flags: dict = field(default_factory=dict)
+    mtl_flags: dict[str, Any] = field(default_factory=dict)
 
     @property
-    def failures(self) -> list:
+    def failures(self) -> list[Check]:
         """The gate failures only: an informational check never appears here."""
         return [
             check
@@ -115,7 +119,7 @@ class Scorecard:
         return not self.failures
 
     @property
-    def notes(self) -> list:
+    def notes(self) -> list[Check]:
         """The informational findings: `info` checks whose threshold was not met."""
         return [
             check
@@ -123,13 +127,13 @@ class Scorecard:
             if check.verdict == INFO and check.threshold == FAIL
         ]
 
-    def counts(self) -> dict:
-        counts = {PASS: 0, FAIL: 0, NA: 0, INFO: 0}
+    def counts(self) -> dict[str, int]:
+        counts: dict[str, int] = {PASS: 0, FAIL: 0, NA: 0, INFO: 0}
         for check in self.checks:
             counts[check.verdict] = counts.get(check.verdict, 0) + 1
         return counts
 
-    def to_json(self) -> dict:
+    def to_json(self) -> dict[str, Any]:
         return {
             "source": self.source,
             "mode": self.mode,

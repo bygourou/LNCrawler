@@ -17,7 +17,11 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 import time
+from collections.abc import Callable
+from datetime import datetime
+from typing import TYPE_CHECKING, Protocol, cast
 
 from django.conf import settings
 from django.db.models import Max
@@ -27,6 +31,19 @@ from loop_backoff import Backoff
 from ..utils.lncrawler_paths import job_host, normalize_source_name
 
 logger = logging.getLogger("lncrawler_api.harvest")
+
+
+class _Backoff(Protocol):
+    """loop_backoff.Backoff duck type (the package ships no stubs)."""
+
+    def succeed(self) -> float: ...
+    def fail(self) -> float: ...
+
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
+    from ..models import HarvestCandidate, HarvestConfig
 
 HARVEST_QUERY_PREFIX = "harvest:"
 
@@ -39,13 +56,14 @@ def harvest_query(source_name: str) -> str:
     return f"{HARVEST_QUERY_PREFIX}{source_name}"
 
 
-def get_config():
+def get_config() -> HarvestConfig:
     from ..models import HarvestConfig
 
-    return HarvestConfig.get_solo()
+    # get_solo is an untyped manager method (model, cross-group)
+    return cast(HarvestConfig, HarvestConfig.get_solo())  # type: ignore[no-untyped-call]  # get_solo is untyped in models (cross-group)
 
 
-def _active_source_names() -> set:
+def _active_source_names() -> set[str]:
     """Sources whose candidate is currently queued (i.e. a job is in flight)."""
     from ..models import HarvestCandidate
 
@@ -92,7 +110,9 @@ def reconcile() -> int:
     return touched
 
 
-def pending_candidates(config=None):
+def pending_candidates(
+    config: HarvestConfig | None = None,
+) -> QuerySet[HarvestCandidate]:
     """Pending, non-muted candidates ordered oldest first."""
     from ..models import HarvestCandidate
 
@@ -105,7 +125,7 @@ def pending_candidates(config=None):
     )
 
 
-def _source_last_enqueued() -> dict:
+def _source_last_enqueued() -> dict[str, datetime]:
     """Most recent harvest Job time per source, so sources rotate by turn.
 
     Derived from existing Job rows (query = ``harvest:<source>``) instead of a
@@ -126,7 +146,7 @@ def _source_last_enqueued() -> dict:
     }
 
 
-def _paused_source_names() -> set:
+def _paused_source_names() -> set[str]:
     """Sites whose health has paused them: harvest must not queue them.
 
     A user-requested job is untouched: it does not come through this feeder, and the claim
@@ -134,7 +154,7 @@ def _paused_source_names() -> set:
     """
     from ..models import ExternalSource
 
-    names = set()
+    names: set[str] = set()
     rows = ExternalSource.objects.filter(paused_until__gt=timezone.now()).values_list(
         "source_name", "key"
     )
@@ -145,7 +165,7 @@ def _paused_source_names() -> set:
     return names
 
 
-def enqueue_ready(config=None) -> int:
+def enqueue_ready(config: HarvestConfig | None = None) -> int:
     """Queue one download Job per idle source, up to the concurrency budget."""
     from ..models import HarvestCandidate, Job
 
@@ -165,7 +185,7 @@ def enqueue_ready(config=None) -> int:
     # Oldest pending candidate per source. Round-robin is per *source*, so the
     # source's turn decides order, not the candidate's created_at (candidates
     # arrive clustered per source, which made the head source repeat forever).
-    oldest = {}
+    oldest: dict[str, HarvestCandidate] = {}
     for candidate in pending_candidates(config).iterator():
         oldest.setdefault(candidate.source_name, candidate)
 
@@ -200,7 +220,7 @@ def enqueue_ready(config=None) -> int:
     return enqueued
 
 
-def should_scan(config) -> bool:
+def should_scan(config: HarvestConfig) -> bool:
     """True when the pending catalogue is low and the cooldown has elapsed."""
     if not config.enabled:
         return False
@@ -213,7 +233,7 @@ def should_scan(config) -> bool:
     return (timezone.now() - config.last_harvest_at).total_seconds() >= cooldown
 
 
-def run_scan_subprocess(on_tick=None) -> int:
+def run_scan_subprocess(on_tick: Callable[[], None] | None = None) -> int:
     """Run one browse scan in a short-lived subprocess (memory isolation).
 
     A scan may legitimately run for up to ``HARVEST_SCAN_TIMEOUT`` (30 min by default),
@@ -228,7 +248,7 @@ def run_scan_subprocess(on_tick=None) -> int:
     env["SERVICE_NAME"] = "harvest"
     timeout = int(os.environ.get("HARVEST_SCAN_TIMEOUT", "1800"))
     logger.info("Starting harvest scan subprocess: %s", " ".join(cmd))
-    proc = subprocess.Popen(
+    proc = subprocess.Popen(  # noqa: S603 -- fixed argv built above, no shell
         cmd,
         cwd=str(settings.BASE_DIR),
         env=env,
@@ -255,10 +275,12 @@ def run_scan_subprocess(on_tick=None) -> int:
         logger.info("Harvest scan output:\n%s", stdout.strip())
     if proc.returncode != 0:
         logger.error("Harvest scan failed (rc=%s): %s", proc.returncode, stderr.strip())
-    return proc.returncode
+    return cast(int, proc.returncode)
 
 
-def tick(config=None, on_tick=None) -> None:
+def tick(
+    config: HarvestConfig | None = None, on_tick: Callable[[], None] | None = None
+) -> None:
     """One feeder iteration: reconcile results, scan if stale, enqueue jobs."""
     config = config or get_config()
     if not config.enabled:
@@ -288,7 +310,11 @@ def tick(config=None, on_tick=None) -> None:
         logger.info("Harvest: queued %s download(s)", enqueued)
 
 
-def run_feeder(stop_event, interval=None, on_tick=None) -> None:
+def run_feeder(
+    stop_event: threading.Event,
+    interval: int | None = None,
+    on_tick: Callable[[], None] | None = None,
+) -> None:
     """Feeder loop, run in a thread of the scheduler process (``run_scheduler``).
 
     ``stop_event`` is a ``threading.Event``; the loop exits promptly when set.
@@ -302,7 +328,7 @@ def run_feeder(stop_event, interval=None, on_tick=None) -> None:
             interval = 20
     # A failing tick (DB down, scan crash) waits 20 s, then 40 s, ... up to the ceiling,
     # instead of retrying the same broken thing every interval.
-    backoff = Backoff(interval)
+    backoff: _Backoff = cast(_Backoff, Backoff(interval))
     logger.info("Harvest feeder started (interval=%ss)", interval)
     try:
         while not stop_event.is_set():

@@ -23,18 +23,21 @@ Thresholds are stated here; where a wording needed a decision (the gap runs, the
 length, the `n/a` cases) the comment in front of the check says what was decided and why.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import pairwise
+from typing import Any
 
 from lncrawl.core import fingerprint as fp
 from lncrawl.core.mtl_flags import flagged, flags_report
+from lncrawl.core.record import ChapterRecord, Record
 
 from ..languages import SUPPORTED_LANGUAGES
 from . import language as language_reader
 from .bodies import Bodies
 
-PASS = "pass"
+PASS = "pass"  # noqa: S105 -- verdict label, not a credential
 FAIL = "fail"
 NA = "n/a"
 INFO = "info"
@@ -97,7 +100,7 @@ GATE_CHECKS = (
     "cover",
 )
 
-GATE_SET = frozenset(GATE_CHECKS)
+GATE_SET: frozenset[str] = frozenset(GATE_CHECKS)
 
 # The informational checks, derived from the two tuples above so the split cannot drift:
 # every check is exactly one of gate or informational.
@@ -121,7 +124,7 @@ class Check:
     value: float | None = None
     threshold: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not self.threshold:
             object.__setattr__(self, "threshold", self.verdict)
 
@@ -137,7 +140,7 @@ class Cover:
     error: str = ""
 
 
-def _check(name, verdict, detail, value=None):
+def _check(name: str, verdict: str, detail: str, value: float | None = None) -> Check:
     # The one place the gate mapping happens: each check function reports whether its
     # threshold was met (`pass`/`fail`), and a non-gate check's reported verdict becomes
     # `info` here — never in a per-check branch. `n/a` is made by `_n_a`, untouched.
@@ -149,24 +152,24 @@ def _check(name, verdict, detail, value=None):
     )
 
 
-def _n_a(name, detail):
+def _n_a(name: str, detail: str) -> Check:
     return Check(name=name, verdict=NA, detail=detail, threshold=NA)
 
 
-def _share(passed, total):
-    return passed / total if total else None
+def _share(passed: int, total: int) -> float:
+    return passed / total if total else 0.0
 
 
-def _percent(share) -> str:
+def _percent(share: float) -> str:
     return f"{share:.1%}"
 
 
-def main_chapters(record) -> list:
+def main_chapters(record: Record) -> list[ChapterRecord]:
     """The chapters the `kind = main` thresholds measure over."""
     return [chapter for chapter in record.chapters if chapter.kind == "main"]
 
 
-def _no_bodies(bodies, reason) -> str:
+def _no_bodies(bodies: Bodies, reason: str) -> str:
     """The `n/a` detail of a body check: why there was nothing to measure."""
     if bodies.error:
         return f"{reason}: {bodies.error}"
@@ -188,7 +191,7 @@ def record_check(adapted: bool) -> Check:
     return _check("record", PASS, "a valid v3 record")
 
 
-def title(record) -> Check:
+def title(record: Record) -> Check:
     """The record names the novel and lists at least one chapter."""
     name = (record.novel.title or "").strip()
     count = len(record.chapters)
@@ -204,7 +207,7 @@ def title(record) -> Check:
     return _check("title", verdict, detail, count)
 
 
-def volumes(record) -> Check:
+def volumes(record: Record) -> Check:
     count = len(record.volumes)
     verdict = PASS if count >= MIN_VOLUMES else FAIL
     return _check("volumes", verdict, f"{count} volume(s), need {MIN_VOLUMES}", count)
@@ -215,7 +218,7 @@ def volumes(record) -> Check:
 ADAPTED_NOT_REPRESENTABLE = "v2 record — not representable"
 
 
-def genres(record, adapted: bool = False) -> Check:
+def genres(record: Record, adapted: bool = False) -> Check:
     if adapted:
         return _n_a("genres", ADAPTED_NOT_REPRESENTABLE)
     count = len(record.novel.genres)
@@ -223,7 +226,7 @@ def genres(record, adapted: bool = False) -> Check:
     return _check("genres", verdict, f"{count} genre(s), need {MIN_GENRES}", count)
 
 
-def groups(record, adapted: bool = False) -> Check:
+def groups(record: Record, adapted: bool = False) -> Check:
     if adapted:
         return _n_a("groups", ADAPTED_NOT_REPRESENTABLE)
     count = len(record.novel.groups)
@@ -231,7 +234,7 @@ def groups(record, adapted: bool = False) -> Check:
     return _check("groups", verdict, f"{count} group(s), need {MIN_GROUPS}", count)
 
 
-def volume_covers(record, adapted: bool = False) -> Check:
+def volume_covers(record: Record, adapted: bool = False) -> Check:
     if adapted:
         return _n_a("volume_covers", ADAPTED_NOT_REPRESENTABLE)
     count = sum(1 for volume in record.volumes if volume.cover_url)
@@ -244,7 +247,7 @@ def volume_covers(record, adapted: bool = False) -> Check:
     )
 
 
-def chapter_numbers(record, adapted: bool = False) -> Check:
+def chapter_numbers(record: Record, adapted: bool = False) -> Check:
     """`number_source = site` on the main chapters: the site gave the number itself."""
     if adapted:
         return _n_a("chapter_numbers", ADAPTED_NOT_REPRESENTABLE)
@@ -263,7 +266,7 @@ def chapter_numbers(record, adapted: bool = False) -> Check:
     )
 
 
-def number_parse(record) -> Check:
+def number_parse(record: Record) -> Check:
     """A number on ≥ 80 % of the main chapters; reported per language too."""
     chapters = main_chapters(record)
     if not chapters:
@@ -284,7 +287,7 @@ def number_parse(record) -> Check:
 # -- order and gaps -----------------------------------------------------------
 
 
-def _volume_groups(record):
+def _volume_groups(record: Record) -> dict[int | None, list[ChapterRecord]]:
     """Chapters grouped by the volume they point at: `{volume_id: [chapters in order]}`.
 
     The record's chapter list is the crawl's order, which is the position order, so
@@ -293,27 +296,27 @@ def _volume_groups(record):
     0 or not an int (`lncrawl/legacy_v2/adapter.py:_positive_int`), so real records do reach this
     group; they are consecutive in crawl order and stay in that order here.
     """
-    groups = {}
+    groups: dict[int | None, list[ChapterRecord]] = {}
     for chapter in record.chapters:
         groups.setdefault(chapter.volume, []).append(chapter)
     return groups
 
 
-def order(record) -> Check:
+def order(record: Record) -> Check:
     """≥ 95 % of adjacent numbered main pairs in a volume are non-decreasing.
 
     Only `kind = main` chapters that have a number take part: appended "Extra 1..30" side
     chapters would otherwise fail a healthy source.
     """
     pairs = decreasing = 0
-    worst_volume = None
+    worst_volume: int | None = None
     for volume, chapters in _volume_groups(record).items():
         numbers = [
             chapter.number
             for chapter in chapters
             if chapter.kind == "main" and chapter.number is not None
         ]
-        for previous, current in zip(numbers, numbers[1:]):
+        for previous, current in pairwise(numbers):
             pairs += 1
             if current < previous:
                 decreasing += 1
@@ -332,16 +335,16 @@ def order(record) -> Check:
     return _check("order", verdict, detail + ")", share)
 
 
-def _number_runs(numbers: Iterable[Decimal]) -> list:
+def _number_runs(numbers: Iterable[int]) -> list[list[int]]:
     """Split one volume's numbers where they restart ("dropped where numbers restart").
 
     A volume that carries two runs ("Chapter 1..50" then "Extra 1..30") has a restart, and
     without the split the lower run would read as a 19-number gap in the upper one. A run
     restarts whenever a number is below the highest of the run so far.
     """
-    runs = []
-    run = []
-    top = None
+    runs: list[list[int]] = []
+    run: list[int] = []
+    top: int | None = None
     for number in numbers:
         if top is not None and number < top:
             runs.append(run)
@@ -354,7 +357,7 @@ def _number_runs(numbers: Iterable[Decimal]) -> list:
     return runs
 
 
-def gaps(record) -> Check:
+def gaps(record: Record) -> Check:
     """< 5 % of the integers between a volume's lowest and highest number are missing.
 
     Computed **per `Volume.number`**: a 10-volume novel numbered 1..50 per volume
@@ -370,7 +373,7 @@ def gaps(record) -> Check:
     neither fills an integer nor extends the integer range (no `int()` truncation).
     """
     volume_numbers = {volume.id: volume.number for volume in record.volumes}
-    groups = {}
+    groups: dict[tuple[Decimal | None, int | None], list[int]] = {}
     for chapter in record.chapters:
         if chapter.kind != "main" or chapter.number is None:
             continue
@@ -403,7 +406,7 @@ def gaps(record) -> Check:
 # -- bodies -------------------------------------------------------------------
 
 
-def _body_error(name, bodies: Bodies):
+def _body_error(name: str, bodies: Bodies) -> Check | None:
     """The `n/a` for a body check when the whole-source read was discarded."""
     if bodies.error:
         return _n_a(name, f"bodies discarded: {bodies.error}")
@@ -426,10 +429,10 @@ def duplicate_bodies(bodies: Bodies) -> Check:
             "duplicate_bodies", _no_bodies(bodies, "no body long enough to fingerprint")
         )
     duplicates = 0
-    seen = []
+    seen: list[tuple[int, int]] = []
     for _, value, length in entries:
         if any(
-            fp.near_duplicate(value, length, other, other_length)
+            fp.near_duplicate(value, length, other, other_length)  # type: ignore[no-untyped-call]  # near_duplicate is untyped in lncrawl.core.fingerprint (cross-group)
             for other, other_length in seen
         ):
             duplicates += 1
@@ -479,7 +482,7 @@ def footer_line(bodies: Bodies) -> Check:
     )
 
 
-def short_chapters(record, bodies: Bodies) -> Check:
+def short_chapters(record: Record, bodies: Bodies) -> Check:
     """No `kind = main` chapter under 50 words.
 
     The word count is measured from the body read here (`count_words` of the text), never
@@ -491,7 +494,7 @@ def short_chapters(record, bodies: Bodies) -> Check:
     """
     if (error := _body_error("short_chapters", bodies)) is not None:
         return error
-    counts = []
+    counts: list[tuple[ChapterRecord, int]] = []
     for index, chapter in enumerate(record.chapters):
         if chapter.kind != "main":
             continue
@@ -521,7 +524,7 @@ def short_chapters(record, bodies: Bodies) -> Check:
     )
 
 
-def language(bodies: Bodies, record) -> Check:
+def language(bodies: Bodies, record: Record) -> Check:
     """The declared language matches the detection in ≥ 2 of the 3 samples."""
     if (error := _body_error("language", bodies)) is not None:
         return error
@@ -559,7 +562,7 @@ def language(bodies: Bodies, record) -> Check:
     )
 
 
-def locked(record, bodies: Bodies) -> Check:
+def locked(record: Record, bodies: Bodies) -> Check:
     """Every chapter with `locked = true` has no body, the count reported."""
     if (error := _body_error("locked", bodies)) is not None:
         return error
@@ -588,7 +591,7 @@ def locked(record, bodies: Bodies) -> Check:
 # -- live only ----------------------------------------------------------------
 
 
-def search(results, live: bool = False) -> Check:
+def search(results: Sequence[Any] | None, live: bool = False) -> Check:
     """`search_novel` gives ≥ 1 result (live only)."""
     if not live:
         return _n_a("search", "live only")
@@ -606,7 +609,7 @@ def search(results, live: bool = False) -> Check:
     )
 
 
-def browse(results, live: bool = False) -> Check:
+def browse(results: Sequence[Any] | None, live: bool = False) -> Check:
     """`browse_novels` gives ≥ 1 result (live only)."""
     if not live:
         return _n_a("browse", "live only")
@@ -644,7 +647,7 @@ def cover(cover: Cover | None, live: bool = False) -> Check:
 # -- the whole scorecard ------------------------------------------------------
 
 
-def rejected(reason: str) -> list:
+def rejected(reason: str) -> list[Check]:
     """The scorecard of a record that does not validate: the one fail, everything else n/a.
 
     Nothing else can be measured from a record the schema refuses, and reporting the rest as
@@ -660,21 +663,21 @@ def rejected(reason: str) -> list:
 
 
 def run_checks(
-    record,
+    record: Record,
     bodies: Bodies,
     *,
     live: bool = False,
-    search_results=None,
-    browse_results=None,
+    search_results: Sequence[Any] | None = None,
+    browse_results: Sequence[Any] | None = None,
     cover_result: Cover | None = None,
     adapted: bool = False,
-) -> tuple:
+) -> tuple[list[Check], dict[str, Any]]:
     """Every check for one record, in scorecard order, plus the MTL flag report.
 
     ``adapted`` is live-only: offline records are v3-only, so it is the
     live crawler adapter that leaves the four `ADAPTED_NOT_REPRESENTABLE` checks `n/a`.
     """
-    checks = [
+    checks: list[Check] = [
         record_check(adapted),
         title(record),
         volumes(record),
@@ -699,18 +702,18 @@ def run_checks(
     return checks, report
 
 
-def mtl_flags(record, bodies: Bodies) -> tuple:
+def mtl_flags(record: Record, bodies: Bodies) -> tuple[Check, dict[str, Any]]:
     """The MTL flags, shown for the per-site decision: `info`, never pass or fail.
 
     Computed on the same three sample bodies the language check reads — the chapters
     `verify` already has in hand (no extra IO, no full pass).
     """
     if bodies.error:
-        report = flags_report([], record.novel.language)
-        report["flagged"] = flagged(report)
+        report = flags_report([], record.novel.language)  # type: ignore[no-untyped-call]  # flags_report is untyped in lncrawl.core.mtl_flags (cross-group)
+        report["flagged"] = flagged(report)  # type: ignore[no-untyped-call]  # flagged is untyped in lncrawl.core.mtl_flags (cross-group)
         return _n_a("mtl_flags", f"bodies discarded: {bodies.error}"), report
-    report = flags_report([text for _, text in bodies.samples], record.novel.language)
-    report["flagged"] = flagged(report)
+    report = flags_report([text for _, text in bodies.samples], record.novel.language)  # type: ignore[no-untyped-call]  # flags_report is untyped in lncrawl.core.mtl_flags (cross-group)
+    report["flagged"] = flagged(report)  # type: ignore[no-untyped-call]  # flagged is untyped in lncrawl.core.mtl_flags (cross-group)
     detail = (
         f"chapters={report['chapters']} disclosure={report['disclosure']} "
         f"cjk_residue={report['cjk_residue']} llm_leftover={report['llm_leftover']} "
