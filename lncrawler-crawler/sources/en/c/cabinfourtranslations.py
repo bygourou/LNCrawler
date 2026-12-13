@@ -58,7 +58,7 @@ def _text(tag: Tag) -> str:
 def _drop_blurbs(body: str) -> str:
     """Remove the credit line and bare next/previous paragraphs; keep everything else."""
 
-    def keep(m: re.Match[str][str]) -> str:
+    def keep(m: re.Match[str]) -> str:
         text = " ".join(unescape(_TAG_RE.sub("", m.group(0))).split())
         if len(text) < _BLURB_MAX_LEN and (
             _CREDIT_RE.search(text) or _NAV_ONLY_RE.fullmatch(text)
@@ -85,7 +85,7 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
     title_selectors = ("h1.page-title", "h1.archive-title", "h1.entry-title", "h1")
     max_pages = 120  # 5 posts a page: the longest novel (~430 chapters) needs ~90
 
-    def _strip_chrome(self, body: str) -> None:
+    def _strip_chrome(self, body: Tag) -> None:
         super()._strip_chrome(body)
         for p in body.find_all("p"):
             text = _text(p)
@@ -93,7 +93,7 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
                 len(text) < _BLURB_MAX_LEN
                 and _TIP_TEXT_RE.search(text)
                 and any(
-                    _TIP_HREF_RE.search(a.get("href", ""))
+                    _TIP_HREF_RE.search(str(a.get("href") or ""))
                     for a in p.find_all("a", href=True)
                 )
             ):
@@ -143,7 +143,9 @@ class CabinFourTranslationsCrawler(WPComHTMLTemplate):
             return super()._paged(first_url, extract, first_soup)
         # Paging stops on raw posts, not chapters: a page of announcements is still a page.
         first_url = archive_page1(first_url)
-        out, seen, posts_seen = [], set(), set()
+        out: list[Any] = []
+        seen: set[str] = set()
+        posts_seen: set[str] = set()
         for page in range(1, self.max_pages + 1):
             url = first_url if page == 1 else archive_page(first_url, page)
             try:

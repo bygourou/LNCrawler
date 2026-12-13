@@ -217,7 +217,7 @@ def _line_groups(el: Any) -> list[Any]:
     Inline wrappers that hold a <br> (a <span> around the whole chapter head, as on
     some pages) are walked into, so their lines split too.
     """
-    groups = [[]]
+    groups: list[list[Any]] = [[]]
 
     def walk(node: Any) -> None:
         for child in list(node.children):
@@ -335,7 +335,7 @@ class DarkTranslationsCrawler(Crawler):
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._top_cache = None
+        self._top_cache: list[tuple[str, str, BeautifulSoup]] | None = None
 
     def _top_pages(self) -> Any:
         """Top-level pages linked from the home page: (url, link text, soup). Read once."""
@@ -439,7 +439,7 @@ class DarkTranslationsCrawler(Crawler):
     def _volume_names(self, lines: Any) -> Any:
         """Map volume number -> name. Accepts "Volume N <<Name>>" on one line, or
         "Volume N" followed by a name line; anything else keeps "Volume N"."""
-        names: dict[str, Any] = {}
+        names: dict[int, str] = {}
         for i, line in enumerate(lines):
             m = re.fullmatch(
                 r"Volume\s+(\d+)(?:\s*<<\s*(.+?)\s*>>)?",
@@ -543,7 +543,8 @@ class DarkTranslationsCrawler(Crawler):
         A chapter that names a teaser project gives no translators: its "Translated By"
         line credits another group's work, not this site's translators.
         """
-        translators, editors = [], []
+        translators: list[str] = []
+        editors: list[str] = []
         for chapter in chapters:
             if translators and editors:
                 break

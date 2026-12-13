@@ -11,8 +11,8 @@ Some series are only partly on the site; the chapter list is what the archive sh
 
 import logging
 import re
-from collections.abc import Sequence
-from typing import Any, ClassVar
+from collections.abc import MutableMapping, Sequence
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -85,7 +85,7 @@ class CloudTLSCrawler(WPComHTMLTemplate):
     novel_link_selector = "div.entry-content a[href]"
     body_selector = "div.entry-content"
 
-    _novel_page = ("", None)
+    _novel_page: tuple[str | Sequence[str] | None, BeautifulSoup | None] = ("", None)
 
     def initialize(self) -> None:
         super().initialize()
@@ -110,13 +110,22 @@ class CloudTLSCrawler(WPComHTMLTemplate):
             }
         )
 
-    def get_soup(self, url: str | Sequence[str] | None, **kwargs: Any):
+    def get_soup(
+        self,
+        url: str | Sequence[str] | None,
+        headers: MutableMapping[str, Any] | None = None,
+        encoding: str | None = None,
+        **kwargs: Any,
+    ) -> BeautifulSoup:
         # The series page is read for chapters and for metadata: fetch it once.
         if url != self.novel_url:
-            return super().get_soup(url, **kwargs)
+            return super().get_soup(url, headers=headers, encoding=encoding, **kwargs)
         if self._novel_page[0] != url:
-            self._novel_page = (url, super().get_soup(url, **kwargs))
-        return self._novel_page[1]
+            self._novel_page = (
+                url,
+                super().get_soup(url, headers=headers, encoding=encoding, **kwargs),
+            )
+        return cast(BeautifulSoup, self._novel_page[1])
 
     def _archive_links(self, soup: BeautifulSoup, page_url: str) -> Any:
         # A post appears as a title link and a comments link; keep the title link.

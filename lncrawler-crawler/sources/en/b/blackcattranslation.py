@@ -46,7 +46,7 @@ def _page_title(soup: BeautifulSoup) -> str:
     """Series name: og:title (the <title> adds the site name)."""
     meta = soup.select_one("meta[property='og:title']")
     raw = (
-        meta["content"]
+        str(meta["content"])
         if meta and meta.get("content")
         else (soup.title.get_text(" ", strip=True) if soup.title else "")
     )
@@ -72,7 +72,9 @@ _BLURB_LABEL_MAX = 80
 
 def _parse(soup: BeautifulSoup) -> tuple[Any, ...]:
     """Labelled lines, and the blurb: the paragraphs after 'Synopsis' up to the next label."""
-    info, blurb, in_blurb = {}, [], False
+    info: dict[str, str] = {}
+    blurb: list[str] = []
+    in_blurb = False
     for el in cast(Tag, soup.select_one("div.entry-content")).find_all(recursive=False):
         text = " ".join(el.get_text(" ", strip=True).split())
         pairs = _PAIR.findall(text)
@@ -153,7 +155,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._cache = None
+        self._cache: list[tuple[str, Any, Any]] | None = None
         self._credit_map: dict[
             str, tuple[Any, ...]
         ] = {}  # category slug -> (translators, editors)
@@ -172,7 +174,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
 
     def _credits_of(self, posts: Any) -> tuple[Any, ...]:
         """Translator and editor names from the credit paragraphs of a category's chapters."""
-        found = {"translator": [], "editor": []}
+        found: dict[str, list[str]] = {"translator": [], "editor": []}
         for p in posts:
             root = self.make_soup(p.get("content") or "").body
             for el in root.find_all(recursive=False) if root else []:
@@ -190,7 +192,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
         slugs = {slug for slug, _, _ in self._novels()}
         for c in (post.get("categories") or {}).values():
             if c["slug"] in slugs:
-                return c["slug"]
+                return cast(str, c["slug"])
         return None
 
     def _novels(self) -> Any:
@@ -200,7 +202,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 str, Any
             ] = {}  # series page URL -> (title, path, chapter paths)
             for a in self.get_soup(_HOME).select("a[href]"):
-                url = urljoin(_HOME, a["href"]).split("?")[0].split("#")[0]
+                url = urljoin(_HOME, str(a["href"])).split("?")[0].split("#")[0]
                 segs = [s for s in _path(url).split("/") if s]
                 if (
                     not url.startswith(_HOME)
@@ -215,7 +217,7 @@ class BlackcatTranslationCrawler(WordPressComBlogTemplate):
                 if body is None:
                     continue
                 chapters = {
-                    _path(urljoin(url, x["href"]))
+                    _path(urljoin(url, str(x["href"])))
                     for x in body.select("a[href]")
                     if _DATED.search(str(x["href"]))
                 }

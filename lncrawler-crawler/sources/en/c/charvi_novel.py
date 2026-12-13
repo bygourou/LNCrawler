@@ -43,14 +43,14 @@ class CharviNovelCrawler(BloggerLabelTemplate):
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_text_regex.add("Charvinovel")
-        self._scans = {}
-        self._info_titles = None
+        self._scans: dict[str, dict[str, Any]] = {}
+        self._info_titles: set[str] | None = None
 
     def list_labels(self) -> list[Any]:
         """Novel labels: the labels that have an info record, a post titled with
         the label. Genre, status, rating and group labels have no such post."""
         if self._info_titles is None:
-            titles = set()
+            titles: set[str] = set()
             start = 1
             for _ in range(_MAX_PAGES):
                 data = self.get_json(
@@ -78,7 +78,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
         and the info record (the post titled as the novel). Cached per label."""
         if label in self._scans:
             return self._scans[label]
-        scan = {"total": 0, "locked": set(), "info": None}
+        scan: dict[str, Any] = {"total": 0, "locked": set(), "info": None}
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(

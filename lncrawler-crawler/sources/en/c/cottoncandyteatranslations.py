@@ -20,7 +20,7 @@ full post feed and the static pages instead, with the template's title rules:
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import parse_qs, quote, urlparse
 
 from bs4 import Tag
@@ -66,11 +66,11 @@ _SENTINEL_RE = re.compile(r"\x00(\d+)\x00")
 
 
 def _title_of(entry: dict[str, Any]) -> str:
-    return entry.get("title", {}).get("$t", "").strip()
+    return cast(str, entry.get("title", {}).get("$t", "")).strip()
 
 
 def _content_of(entry: dict[str, Any]) -> str:
-    return entry.get("content", {}).get("$t", "")
+    return cast(str, entry.get("content", {}).get("$t", ""))
 
 
 def _norm(text: str) -> str:
@@ -231,7 +231,9 @@ class CottonCandyCrawler(BloggerLabelTemplate):
             novels[key] = _Novel(key, _core(first), members)
 
         for novel in novels.values():
-            novel.cores = {_alt_link(m): _core(_title_of(m)) for m in novel.members}
+            novel.cores = {
+                cast(str, _alt_link(m)): _core(_title_of(m)) for m in novel.members
+            }
         return novels
 
     def _index_title(self, entry: dict[str, Any], members: list[dict[str, Any]]) -> str:
@@ -334,20 +336,21 @@ class CottonCandyCrawler(BloggerLabelTemplate):
                 parts = [
                     (
                         self._chapter_title(
-                            post_title, str(novel.cores.get(link, post_title) or "")
+                            post_title,
+                            str(novel.cores.get(cast(str, link), post_title) or ""),
                         ),
                         content,
                     )
                 ]
             for k, (heading, html) in enumerate(parts, 1):
                 url = link if len(parts) == 1 else f"{link}#ch{k}"
-                self._bodies[url] = html
+                self._bodies[cast(str, url)] = html
                 self.chapters.append(
-                    str(
-                        Chapter(
-                            id=len(self.chapters) + 1, title=heading, url=url, volume=1
-                        )
-                        or ""
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=heading,
+                        url=cast(str, url),
+                        volume=1,
                     )
                 )
         if not self.chapters:

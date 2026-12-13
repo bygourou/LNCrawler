@@ -52,13 +52,11 @@ class CurspeCrawler(Crawler):
         soup = self.get_soup(f"{self.home_url}novels/?s={query}")
         out, seen = [], set()
         for a in soup.select("article h3 a[href]"):
-            url = a["href"]
-            if not _NOVEL_RE.fullmatch(str(url)) or url in seen:
+            url = str(a["href"])
+            if not _NOVEL_RE.fullmatch(url) or url in seen:
                 continue
             seen.add(url)
-            out.append(
-                str(SearchResult(title=unescape(a.get_text(strip=True)), url=url))
-            )
+            out.append(SearchResult(title=unescape(a.get_text(strip=True)), url=url))
         return out[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[Any]:
@@ -109,7 +107,7 @@ class CurspeCrawler(Crawler):
         self.volumes = [Volume(id=1)]
         locked, seen = 0, set()
         for item in soup.select("#wn-chapter-list a.wn-chapter-item"):
-            url = item.get("href", "")
+            url = str(item.get("href") or "")
             if item.get("data-locked") == "1":
                 locked += 1
                 continue
@@ -118,10 +116,10 @@ class CurspeCrawler(Crawler):
             seen.add(url)
             h = item.select_one("h4.wn-chapter-title")
             name = (
-                h.get_text(strip=True) if h else item.get("data-title", "")
+                h.get_text(strip=True) if h else str(item.get("data-title") or "")
             ) or f"Chapter {len(seen)}"
             self.chapters.append(
-                str(Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1))
+                Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1)
             )
         if not self.chapters and not locked:
             raise LNException(f"No chapter list on {self.novel_url}")
@@ -133,17 +131,19 @@ class CurspeCrawler(Crawler):
         if not body:
             raise LNException(f"No chapter body at {chapter.url}")
         text = self.cleaner.extract_contents(body)
+
         # Drop the leading paragraph that repeats the chapter title (the downloader adds its own).
-        key = lambda s: (
-            re.match(r"\s*(chapter\s+\d+|prologue|epilogue)", s, re.IGNORECASE)
-            or [None]
-        )[0]
+        def key(s: str) -> str | None:
+            km = re.match(r"\s*(chapter\s+\d+|prologue|epilogue)", s, re.IGNORECASE)
+            return km.group(0) if km else None
+
         m = re.match(r"<p>(.*?)</p>", text)
+        first_key = key(m.group(1)) if m else None
         if (
             m
             and len(m.group(1)) < 150
-            and key(m.group(1))
-            and key(m.group(1)).lower() == (key(chapter.title) or "").lower()
+            and first_key
+            and first_key.lower() == (key(chapter.title) or "").lower()
         ):
             text = text[m.end() :]
         return text
