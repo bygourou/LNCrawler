@@ -124,16 +124,20 @@ def _cache_error(key: str, where: str, error: BaseException) -> LNException:
     return LNException(f"Catalog '{key}' cache unusable at {where}: {error}")
 
 
-def cached_catalog(
+def cached_catalog[T](
     key: str,
-    builder: Callable[[], Any],
+    builder: Callable[[], T],
     ttl: timedelta,
     stale_ttl: timedelta = timedelta(days=30),
     min_interval: timedelta = timedelta(hours=1),
     *,
     build: bool = False,
-) -> Any:
+) -> T:
     """Return the catalog for `key`.
+
+    Generic in the payload: what comes back off disk is a JSON round trip of what the
+    builder returned, so the caller's declared type is the builder's (and a stored copy
+    written by an older version is the caller's risk, as with any cache).
 
     Read-only (default): the cached copy if younger than `stale_ttl`, else raise.
     Build: rebuild when older than `ttl`, at most once per `min_interval`; on a
