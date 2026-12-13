@@ -44,6 +44,13 @@ registry = test_purge_v2.registry
 texts = test_purge_v2.texts
 
 
+def chapter_of(row: Chapter | None) -> Chapter:
+    """The chapter a comment or history row points at; every fixture here sets one."""
+    if row is None:
+        raise AssertionError("fixture row without a chapter")
+    return row
+
+
 def read(path: str) -> str:
     with open(path, encoding="utf-8") as handle:
         return handle.read()
@@ -144,8 +151,10 @@ class DeleteCoveredSourceTests(ApplyTestCase):
         self.apply(registry(enabled=["here.example"]))
 
         self.moved.refresh_from_db()
-        self.assertEqual(self.moved.chapter.novel_from_source_id, self.live.pk)
-        self.assertEqual(self.moved.chapter.chapter_id, 5)
+        self.assertEqual(
+            chapter_of(self.moved.chapter).novel_from_source_id, self.live.pk
+        )
+        self.assertEqual(chapter_of(self.moved.chapter).chapter_id, 5)
         for comment in self.lost:
             self.assertFalse(Comment.objects.filter(pk=comment.pk).exists())
         self.assertEqual(Comment.objects.count(), 1)
@@ -158,8 +167,10 @@ class DeleteCoveredSourceTests(ApplyTestCase):
 
         self.reader.refresh_from_db()
         self.assertEqual(self.reader.source_id, self.live.pk)
-        self.assertEqual(self.reader.current_chapter.novel_from_source_id, self.live.pk)
-        self.assertEqual(self.reader.current_chapter.chapter_id, 7)
+        self.assertEqual(
+            chapter_of(self.reader.current_chapter).novel_from_source_id, self.live.pk
+        )
+        self.assertEqual(chapter_of(self.reader.current_chapter).chapter_id, 7)
 
     def test_the_target_stats_are_recomputed(self) -> None:
         # Corrupted on purpose: only a real refresh_chapter_stats writes them back.
@@ -256,9 +267,9 @@ class OffsetRuleTests(ApplyTestCase):
         self.assertEqual(record["mapping"]["offset_matches"], 39)
         shifted.refresh_from_db()
         self.assertEqual(shifted.source_id, live.pk)
-        self.assertEqual(shifted.current_chapter.chapter_id, 2)
+        self.assertEqual(chapter_of(shifted.current_chapter).chapter_id, 2)
         fingerprinted.refresh_from_db()
-        self.assertEqual(fingerprinted.current_chapter.chapter_id, 9)
+        self.assertEqual(chapter_of(fingerprinted.current_chapter).chapter_id, 9)
         # The intro maps onto no chapter: the row still moves (the reader did read the novel)
         # but loses its position, and the report counts it.
         intro.refresh_from_db()
@@ -298,7 +309,7 @@ class OffsetRuleTests(ApplyTestCase):
         )
         self.apply(registry(enabled=["here.example"]))
         unmapped.refresh_from_db()
-        self.assertEqual(unmapped.current_chapter.chapter_id, 11)
+        self.assertEqual(chapter_of(unmapped.current_chapter).chapter_id, 11)
 
 
 class NumberStepTests(ApplyTestCase):
@@ -344,8 +355,10 @@ class NumberStepTests(ApplyTestCase):
         self.assertEqual(record["outcome"], "deleted")
         self.reader.refresh_from_db()
         self.assertEqual(self.reader.source_id, self.live.pk)
-        self.assertEqual(self.reader.current_chapter.chapter_id, 21)
-        self.assertEqual(self.reader.current_chapter.number, Decimal("20.00"))
+        self.assertEqual(chapter_of(self.reader.current_chapter).chapter_id, 21)
+        self.assertEqual(
+            chapter_of(self.reader.current_chapter).number, Decimal("20.00")
+        )
 
     def test_a_chapter_without_both_numbers_falls_through_to_the_position(self) -> None:
         # The volume number is half of the pair: unset it and step 2 cannot fire.
@@ -388,7 +401,7 @@ class MTLTests(ApplyTestCase):
         self.assertEqual(record["mapping"]["offset"], 0)
         self.reader.refresh_from_db()
         self.assertEqual(self.reader.source_id, self.live.pk)
-        self.assertEqual(self.reader.current_chapter.chapter_id, 3)
+        self.assertEqual(chapter_of(self.reader.current_chapter).chapter_id, 3)
 
     def test_the_last_source_takes_the_novel(self) -> None:
         self.live.delete()
@@ -457,7 +470,7 @@ class MTLStaleLastSourceTests(ApplyTestCase):
         self.assertFalse(Comment.objects.exists())
         reader.refresh_from_db()
         self.assertEqual(reader.source_id, dead.pk)
-        self.assertEqual(reader.current_chapter.chapter_id, 3)
+        self.assertEqual(chapter_of(reader.current_chapter).chapter_id, 3)
         self.assertEqual(
             list(SourceVote.objects.values_list("source_id", "ip_address")),
             [(dead.pk, "1.1.1.1")],
@@ -709,7 +722,7 @@ class LockedNovelGuardTests(ApplyTestCase):
         dead.refresh_from_db()
         self.assertEqual(dead.novel_id, other.pk)
         movable.refresh_from_db()
-        self.assertEqual(movable.chapter.novel_from_source_id, dead.pk)
+        self.assertEqual(chapter_of(movable.chapter).novel_from_source_id, dead.pk)
         reader.refresh_from_db()
         self.assertEqual(reader.source_id, dead.pk)
         self.assertTrue(
