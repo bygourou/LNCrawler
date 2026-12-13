@@ -92,7 +92,7 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 errors.append(f"{path}: {type(e).__name__}: {e}")
         if soup is None:
-            e = Exception("; ".join(errors))
+            toc_error = Exception("; ".join(errors))
             # No ToC page: keep the category description as synopsis. Log why, since
             # author/status/tags then stay empty. A missing playwright is the usual
             # cause of a failed challenge bootstrap; the mixin only logs that at debug.
@@ -104,8 +104,8 @@ class BeeReadsCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             logger.warning(
                 "No ToC page for %s (%s: %s): author/status/tags left empty.%s",
                 slug,
-                type(e).__name__,
-                e,
+                type(toc_error).__name__,
+                toc_error,
                 hint,
             )
             return

@@ -6,7 +6,9 @@ is nothing to skip. Novel page gives cover, status (badge) and a synopsis.
 """
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
+
+from bs4 import Tag
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -43,7 +45,7 @@ class BlackLotusNovelCrawler(WPCategoryTemplate):
         first = next(
             (
                 el
-                for el in soup.body.children
+                for el in cast(Tag, soup.body).children
                 if getattr(el, "get_text", None) and el.get_text(strip=True)
             ),
             None,

@@ -1,8 +1,9 @@
 import logging  # noqa: I001 -- see code
 import re
+from collections.abc import Iterator
 from urllib.parse import quote_plus
 
-from bs4 import element, Tag
+from bs4 import element, Tag, BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -98,9 +99,9 @@ class SyosetuCrawler(Crawler):
                 (self.get_soup, f"{self.novel_url}?p={x}")
                 for x in range(1, page_num + 1)
             ]
-            pages = self.resolve_bounded(calls)
+            pages: Iterator[BeautifulSoup] = self.resolve_bounded(calls)
         else:
-            pages = iter([soup])
+            pages = iter([soup])  # Iterator[BeautifulSoup]
 
         volume_id = 0
         chapter_id = 0
@@ -157,8 +158,7 @@ class SyosetuCrawler(Crawler):
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".p-novel__body")
-        contents = cast(Tag, self.cleaner.extract_contents(contents))
-        return contents
+        return self.cleaner.extract_contents(contents)
 
     def _parse_infotop(self) -> None:
         match = re.search(r"/(n[a-z0-9]+)/?$", self.novel_url.rstrip("/"))

@@ -185,7 +185,7 @@ class ReChaptersCrawler(Crawler):
             for a in (ld.get("author") or [])
             if isinstance(a, dict) and a.get("name")
         ]
-        self.novel_author = ", ".join(authors)
+        self.novel_author = ", ".join(str(a) for a in authors if a)
 
         self.novel_synopsis = (ld.get("description") or "").strip()
 

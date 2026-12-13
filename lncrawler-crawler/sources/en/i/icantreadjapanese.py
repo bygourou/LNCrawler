@@ -72,7 +72,8 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
             if m:
                 ch.volume = int(m.group(1))
                 ch.title = ch.title[m.end() :].strip() or ch.title
-            volumes.add(ch.volume)
+            if ch.volume is not None:
+                volumes.add(ch.volume)
         self.volumes = [Volume(id=i) for i in sorted(volumes)]
         # Image-only posts (illustrations) have no text: they are dropped, not kept as empty chapters.
         for url, html in list(self._bodies.items()):
@@ -163,7 +164,12 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         page = self._info_page()
         if page is None:
             return
-        label = page.find(string=_SYNOPSIS).find_parent("p")
+        synopsis_at = page.find(string=_SYNOPSIS)
+        if synopsis_at is None:
+            return
+        label = synopsis_at.find_parent("p")
+        if label is None:
+            return
         paras: list[Any] = []
         head = label.get_text(" ", strip=True).split("Synopsis:", 1)[1].strip()
         if head:
@@ -178,7 +184,12 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         # The info page's "Author: X | Illustrator: Y" line. No illustrator field exists on the model.
         author_line = page.find(string=_AUTHOR_LABEL)
         if author_line is not None and author_line.find_parent("p") is not None:
-            m = _AUTHOR.search(author_line.find_parent("p").get_text(" ", strip=True))
+            author_parent = author_line.find_parent("p")
+            m = (
+                _AUTHOR.search(author_parent.get_text(" ", strip=True))
+                if author_parent is not None
+                else None
+            )
             if m:
                 self.novel_author = m.group(1)
         og = page.select_one('meta[property="og:image"]')

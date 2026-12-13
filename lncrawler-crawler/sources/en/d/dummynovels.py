@@ -186,7 +186,7 @@ class DummyNovelsCrawler(Crawler):
         return "\n".join(out).strip()
 
     @staticmethod
-    def _info_status(soup: BeautifulSoup) -> None:
+    def _info_status(soup: BeautifulSoup) -> NovelStatus | None:
         # The info line reads "Chapters: N Translator: ... Editors: ... <Status> Schedule: ..."
         # across widgets, so the window after "Chapters:" is searched, up to "Schedule".
         full = soup.get_text(" ", strip=True)

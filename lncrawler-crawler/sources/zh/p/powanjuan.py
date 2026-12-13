@@ -70,7 +70,10 @@ class PoWanJuanCrawler(Crawler):
         ).strip()
         logger.info("Novel title: %s", self.novel_title)
 
-        author = re.search(r"作者[:：]?\s*([^_|，,]+)", soup.title.get_text(strip=True))
+        author = re.search(
+            r"作者[:：]?\s*([^_|，,]+)",
+            (soup.title.get_text(strip=True) if soup.title else ""),
+        )
         if author:
             self.novel_author = author.group(1).strip()
         logger.info("Novel author: %s", self.novel_author)

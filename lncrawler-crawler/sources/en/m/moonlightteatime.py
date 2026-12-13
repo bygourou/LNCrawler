@@ -177,7 +177,7 @@ class MoonlightTeatimeCrawler(Crawler):
         )
 
         html = self.get_response(url).text
-        chapters: dict[str, Any] = {}
+        chapters: dict[int, Any] = {}
         for obj in rsc_objects(rsc_payload(html), _CHAPTER_START):
             number = obj.get("chapter_number")
             if not isinstance(number, int):

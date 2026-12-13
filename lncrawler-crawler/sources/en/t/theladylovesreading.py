@@ -13,6 +13,8 @@ from html import escape, unescape
 from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
+from bs4 import Tag
+
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -103,7 +105,7 @@ class TheLadyLovesReadingCrawler(WPCategoryTemplate):
         # The header ("This entry is part N of M ... Table of Content") and the
         # Patreon footer ("Enjoyed the chapter? ...") share paragraphs with the
         # text, so they are cut from the plain text, not by element.
-        text = soup.body.get_text("\n")
+        text = cast(Tag, soup.body).get_text("\n")
         text = _HEAD_RE.sub("", text, count=1)
         text = _FOOT_RE.sub("", text)
         paras = [line.strip() for line in text.split("\n") if line.strip()]

@@ -136,7 +136,7 @@ class MangaReadCrawler(Crawler):
         soup = self.get_soup(chapter["url"])
         contents = cast(Tag, soup.select_one("div.reading-content"))
 
-        for img in contents.findAll("img"):
+        for img in contents.find_all("img"):
             if img.has_attr("data-src"):
                 src_url = img["data-src"]
                 parent = img.parent

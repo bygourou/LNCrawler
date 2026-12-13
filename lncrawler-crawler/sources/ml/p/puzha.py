@@ -52,7 +52,7 @@ _LAST_SLUG = re.compile(r"(^|[_-])last$")
 _CHILLU = str.maketrans({"ൺ": "ണ്", "ൻ": "ന്", "ർ": "ര്", "ൽ": "ല്", "ൾ": "ള്", "ൿ": "ക്"})
 # Malayalam number words, 1 to 99, as titles write them. Titles are matched on
 # a skeleton (see _skeleton), so the spelling variants of one number collapse.
-_UNITS = {
+_UNITS: dict[int, tuple[str, str]] = {
     1: ("ഒന്ന്", "ഒന്നു"),
     2: ("രണ്ട്", "രണ്ടു"),
     3: ("മൂന്ന്", "മൂന്നു"),
@@ -63,7 +63,7 @@ _UNITS = {
     8: ("എട്ട്", "എട്ടു"),
     9: ("ഒമ്പത്", "ഒൻപത്"),
 }
-_TEENS = {
+_TEENS: dict[int, tuple[str, ...]] = {
     10: ("പത്ത്",),
     11: ("പതിനൊന്ന്",),
     12: ("പന്ത്രണ്ട്",),
@@ -76,7 +76,7 @@ _TEENS = {
     19: ("പത്തൊമ്പത്", "പത്തൊൻപത്"),
 }
 # Tens: each word spelling, then the stem that takes "ത്തി" and a unit.
-_TENS = {
+_TENS: dict[int, tuple[tuple[str, ...], tuple[str, ...]]] = {
     20: (("ഇരുപത്",), ("ഇരുപ",)),
     30: (("മുപ്പത്",), ("മുപ്പ",)),
     40: (("നാല്പത്", "നാല്പ്പത്"), ("നാല്പ", "നാല്പ്പ")),
@@ -106,10 +106,10 @@ def _build_number_words() -> dict[str, int]:
         add(words, number)
         # Inside a compound the unit loses its vowel: "ഇരുപത്തിയൊന്ന്".
         add([word.lstrip(_VOWELS) for word in words], number)
-    for number, words in _TEENS.items():
-        add(words, number)
-    for tens, (words, stems) in _TENS.items():
-        add(words, tens)
+    for number, teen_words in _TEENS.items():
+        add(teen_words, number)
+    for tens, (tens_words, stems) in _TENS.items():
+        add(tens_words, tens)
         for stem in stems:
             for unit, unit_words in _UNITS.items():
                 for word in unit_words:

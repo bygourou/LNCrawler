@@ -176,7 +176,7 @@ class NovelciCrawler(Crawler):
         ids = {role: novel.get(key) for key, role in roles.items() if novel.get(key)}
         if not ids:
             return
-        joined = ",".join(ids.values())
+        joined = ",".join(str(v) for v in ids.values() if v is not None)
         rows = self._rest(
             "profiller", {"select": "id,kullanici_adi", "id": f"in.({joined})"}
         )

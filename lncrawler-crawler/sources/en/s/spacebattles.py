@@ -109,7 +109,7 @@ class XenForoMixinSB(Crawler):
         body = first.select_one(".message-content .bbWrapper") if first else None
         if body is not None:
             boundary = next(
-                str(
+                (
                     node
                     for node in body.children
                     if isinstance(node, Tag)
@@ -117,7 +117,7 @@ class XenForoMixinSB(Crawler):
                         node.name == "hr"
                         or re.search(
                             r"text-align\s*:\s*center",
-                            str(node.get("style") or "" or ""),
+                            str(node.get("style") or ""),
                             re.IGNORECASE,
                         )
                     )

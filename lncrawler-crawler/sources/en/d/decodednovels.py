@@ -261,7 +261,7 @@ class DecodedNovelsCrawler(Crawler):
             logger.warning("No readable chapters found for %s", self.novel_url)
 
     def download_chapter_body(self, chapter: Chapter) -> str:
-        rendered = self._bodies.pop(chapter.post_id, None)
+        rendered = self._bodies.pop(cast(int, chapter.post_id), None)
         if rendered is None:
             post = self.get_json(
                 f"{self.home_url}wp-json/wp/v2/posts/{chapter.post_id}?_fields=content"

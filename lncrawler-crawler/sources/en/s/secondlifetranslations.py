@@ -124,7 +124,9 @@ class SecondLifeTransCrawler(Crawler):
         for vol_id, volume in enumerate(volumes, 1):
             self.volumes.append(Volume(id=vol_id, title=volume.text))
 
-            for a in volume.next_sibling.select("div > div > a"):
+            sibling = volume.next_sibling
+            links = sibling.select("div > div > a") if isinstance(sibling, Tag) else []
+            for a in links:
                 chap_id = 1 + len(self.chapters)
 
                 self.chapters.append(

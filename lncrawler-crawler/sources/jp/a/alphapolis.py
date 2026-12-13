@@ -33,7 +33,7 @@ class AlphapolisCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         tag = cast(Tag, soup.select_one("#app-cover-data"))
-        data = json.loads(tag.string)
+        data = json.loads(tag.string or "")
         content = data["content"]
         self.novel_title = content["title"].strip()
 
@@ -121,7 +121,7 @@ class AlphapolisCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def _migrate_v2(self, body: str, chapter: Chapter) -> bool:
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         # v1 bodies came from the whole episode box: scroll buttons, page counter, title.
         title = " ".join((chapter.get("title") or "").split())
         images = chapter.get("images") or {}

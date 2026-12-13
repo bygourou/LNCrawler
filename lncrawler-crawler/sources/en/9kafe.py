@@ -43,10 +43,9 @@ class NineKafeCrawler(EpubCrawler):
         if cards:
             links = [card.select_one('a[href*="/book/"]') for card in cards]
         else:
-            links = cast(
-                Tag,
+            links = list(
                 soup.select('.list-novel a[href*="/book/"]')
-                or soup.select('a[href*="/book/"]'),
+                or soup.select('a[href*="/book/"]')
             )
         results: list[SearchResult] = []
         seen = set()

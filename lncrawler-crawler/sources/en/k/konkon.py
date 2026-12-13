@@ -153,7 +153,7 @@ class KonkonCrawler(Crawler):
         novel = novels[0]
 
         self.novel_title = (novel.get("title") or "").strip()
-        self.novel_author = (novel.get("author_name") or "").strip() or None
+        self.novel_author = (novel.get("author_name") or "").strip() or ""
         self.novel_cover = _cover_url(novel.get("featured_image_key"))
         self.novel_synopsis = self.cleaner.extract_contents(
             self.make_soup(novel.get("description") or "").body

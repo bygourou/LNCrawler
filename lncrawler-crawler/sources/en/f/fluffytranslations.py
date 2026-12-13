@@ -166,7 +166,7 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
         # The meta description repeats the page's own labels and chrome after the blurb.
         cut = _SYNOPSIS_END_RE.search(self.novel_synopsis or "")
         if cut:
-            self.novel_synopsis = self.novel_synopsis[: cut.start()].strip() or None
+            self.novel_synopsis = self.novel_synopsis[: cut.start()].strip() or ""
 
         # Metadata from the novel page's own labels. Labels sometimes sit on their own line,
         # so "Author\n: name" is joined first.

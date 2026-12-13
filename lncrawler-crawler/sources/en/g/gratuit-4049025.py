@@ -171,14 +171,14 @@ class DarNanCrawler(Crawler):
                 len(self.chapters),
             )
 
-    def _sitemap_chapters(self, wanted: Any) -> dict[str, Any]:
+    def _sitemap_chapters(self, wanted: Any) -> dict[int, str]:
         """Map chapter number -> URL from sitemap.xml, one URL per number.
 
         A number can appear under two URLs. A URL nested under another novel's chapter is a mislink: it serves
         that other chapter's body, so the URL nested under the novel's own previous chapter wins.
         """
         sitemap = self.get_response(HOME + "sitemap.xml").text
-        cands = defaultdict(list)
+        cands: dict[int, list[Any]] = defaultdict(list)
         for order, loc in enumerate(re.findall(r"<loc>([^<]+)</loc>", sitemap)):
             segs = [s for s in urlparse(loc).path.split("/") if s]
             m = CHAPTER_RE.match(segs[-1]) if segs else None

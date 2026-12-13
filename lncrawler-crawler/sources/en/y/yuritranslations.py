@@ -130,6 +130,7 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
 
     def initialize(self) -> None:
         super().initialize()
+        self._info_post: dict[str, Any] | None = None
         self.cleaner.bad_text_regex.add(_PROMO)
         self.cleaner.bad_text_regex.add(_CREDIT_LABEL)
 

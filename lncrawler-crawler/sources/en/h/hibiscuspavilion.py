@@ -85,11 +85,13 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
     # The landing post's h1 is the site name on every novel: the title is og:title instead.
     title_selectors = ()
     adult_re = re.compile(r"^r-?18$", re.IGNORECASE)
-    _mtl_urls_cache: set[str] = None
+    _mtl_urls_cache: set[str] | None = None
 
     # -- catalog ------------------------------------------------------- #
 
-    def _own_novel_href(self, href: str | Sequence[str] | None, page_url: str) -> None:
+    def _own_novel_href(
+        self, href: str | Sequence[str] | None, page_url: str
+    ) -> str | None:
         # Landing posts are dated paths, unlike the template's single-segment novel pages.
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
@@ -202,7 +204,7 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
         )
         if syn:
             blurb = _TAG_BLOCK_RE.split(syn.group(1), 1)[0]
-            self.novel_synopsis = blurb.strip() or None
+            self.novel_synopsis = blurb.strip() or ""
         if not self.translators:
             first = self.get_soup(self.chapters[0].url).select_one(self.body_selector)
             if first is not None:

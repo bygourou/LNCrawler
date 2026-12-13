@@ -70,7 +70,12 @@ class NovelBikeCrawler(MadaraTLTemplate):
         remap = {v.id: i for i, v in enumerate(used, 1)}
         self.volumes = [Volume(id=remap[v.id], title=v.title) for v in used]
         self.chapters = [
-            Chapter(id=i, title=ch.title, url=ch.url, volume=remap[ch.volume])
+            Chapter(
+                id=i,
+                title=ch.title,
+                url=ch.url,
+                volume=remap[ch.volume] if ch.volume is not None else None,
+            )
             for i, ch in enumerate(keep, 1)
         ]
 

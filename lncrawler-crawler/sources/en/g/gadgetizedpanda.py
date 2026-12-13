@@ -21,7 +21,9 @@ Quirks handled here:
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
+
+from bs4 import Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -118,7 +120,11 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
             if post.get("link") not in self._intro_urls:
                 continue
             m = _INTRO.search(
-                " ".join(self.make_soup(html).body.get_text(" ", strip=True).split())
+                " ".join(
+                    cast(Tag, self.make_soup(html).body)
+                    .get_text(" ", strip=True)
+                    .split()
+                )
             )
             if not m:
                 continue

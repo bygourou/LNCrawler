@@ -176,7 +176,12 @@ class IndowebnovelCrawler(Crawler):
     def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = self.make_soup(body)
         # The old body wrapped every <p> in a second <p>: keep the inner one.
-        for inner in [p for p in soup.find_all("p") if p.parent.name == "p"]:
-            inner.parent.replace_with(inner)
+        for inner in [
+            p
+            for p in soup.find_all("p")
+            if p.parent is not None and p.parent.name == "p"
+        ]:
+            if inner.parent is not None:
+                inner.parent.replace_with(inner)
         _strip_watermark(soup)
         return "".join(str(p) for p in soup.find_all("p") if p.text.strip())

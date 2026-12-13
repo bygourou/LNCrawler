@@ -11,7 +11,7 @@ base. The rating span on the story page sets ``is_adult``.
 import logging
 import re
 from collections.abc import Sequence
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 from bs4.element import NavigableString
@@ -59,12 +59,13 @@ def _cut_at_label(summary: Tag) -> None:
         if not m:
             continue
         head = re.sub(r"[\s∞⋆*~=_·•-]+$", "", str(s)[: m.start()])
-        node = NavigableString(head)
-        s.replace_with(node)
-        while node is not None and node is not summary:
-            for sib in list(node.next_siblings):
+        text_node = NavigableString(head)
+        s.replace_with(text_node)
+        walk: Tag | NavigableString | None = text_node
+        while walk is not None and walk is not summary:
+            for sib in list(walk.next_siblings):
                 sib.extract()
-            node = cast(Tag, node.parent)
+            walk = walk.parent
         return
 
 

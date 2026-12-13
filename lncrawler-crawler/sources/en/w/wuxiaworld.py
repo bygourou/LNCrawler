@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
-from bs4 import Tag
+from bs4 import Tag, BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ class WuxiaworldCrawler(Crawler):
                     )
                 )
             nxt = soup.select_one(".pager a.next")
-            url = self.absolute_url(nxt["href"]) if nxt else None
+            url: str | None = self.absolute_url(nxt["href"]) if nxt else None
             if len(seen) > 2000:
                 break
         return results[offset : offset + limit]
@@ -99,6 +99,7 @@ class WuxiaworldCrawler(Crawler):
 
         # The lite theme omits genres; the main site lists them as genre links.
         path = urlparse(self.novel_url).path
+        meta_soup: BeautifulSoup = soup
         try:
             meta_soup = self.get_soup("https://www.wuxiaworld.com" + path)
         except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl

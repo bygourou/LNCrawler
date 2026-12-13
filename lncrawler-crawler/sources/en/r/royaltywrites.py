@@ -253,7 +253,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
         self.status = _STATUS.get(status_word, NovelStatus.unknown)
 
         desc = fields.get("Description/Summary", "")
-        self.novel_synopsis = desc[:_SYNOPSIS_MAX_LEN].strip() or None
+        self.novel_synopsis = desc[:_SYNOPSIS_MAX_LEN].strip() or ""
 
         soup = self.make_soup(entry.get("content", {}).get("$t", ""))
         for img in soup.select("img"):

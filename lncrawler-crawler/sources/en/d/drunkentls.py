@@ -145,8 +145,9 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
             text = self.make_soup(post.get("content") or "").get_text(" ", strip=True)
             if _MTL_DISCLOSURE_RE.search(text):
                 slugs.update(post.get("categories") or {})
-                if self.novel_key(post):
-                    slugs.add(self.novel_key(post))
+                mtl_key = self.novel_key(post)
+                if mtl_key:
+                    slugs.add(mtl_key)
         if (data.get("meta") or {}).get("next_page"):
             logger.warning(
                 "MTL search on %s has more than one page; later MTL posts not read",

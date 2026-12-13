@@ -69,10 +69,10 @@ class XbookcnCrawler(Crawler):
     def _posts(soup: BeautifulSoup) -> list[tuple[str, str]]:
         posts: list[tuple[str, str]] = []
         for a in soup.select("h3.post-title a, h2.post-title a"):
-            href = a.get("href")
+            href = str(a.get("href") or "")
             title = a.get_text(" ", strip=True)
             if href and title:
-                posts.append(str((title, href)))
+                posts.append((title, href))
         return posts
 
     @staticmethod
@@ -80,9 +80,7 @@ class XbookcnCrawler(Crawler):
         a = soup.select_one("a.blog-pager-older-link") or soup.select_one(
             "#blog-pager-older-link a"
         )
-        return str(
-            a.get("href") if isinstance(a, Tag) and a.get("href") else None or ""
-        )
+        return str(a.get("href")) if isinstance(a, Tag) and a.get("href") else None
 
     def _label_posts(self, label_url: str) -> list[tuple[str, str]]:
         """All posts of one label, following the older-posts pager."""

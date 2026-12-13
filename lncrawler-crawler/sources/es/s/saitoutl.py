@@ -11,10 +11,8 @@ import json
 import logging
 import re
 from html import unescape
-from typing import ClassVar, cast
+from typing import ClassVar
 from urllib.parse import quote_plus, unquote, urlparse
-
-from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -159,9 +157,7 @@ class SaitouTlCrawler(Crawler):
             num = int(m.group(2))
             if num not in numbered:
                 title_tag = a.select_one(".cap__titulo")
-                title = cast(
-                    Tag, title_tag.get_text(" ", strip=True) if title_tag else ""
-                )
+                title = title_tag.get_text(" ", strip=True) if title_tag else ""
                 numbered[num] = "" if title == "Empezar a leer" else title
 
         if not numbered:

@@ -10,7 +10,7 @@ chapter number (``gpod-c01``, ``gpod-c02``, ...), ordered by that number.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -118,17 +118,18 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         """
         page = [(c.url, c.title) for c in self.chapters]
         nos = [_chapter_no(u) for u, _ in page]
-        assert nos is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        assert nos is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        if not nos or None in nos or len({s for s, _ in nos}) != 1:
+        if not nos or None in nos:
             return
-        series = nos[0][0]
+        numbered = cast(list[tuple[str, int]], nos)
+        if len({s for s, _ in numbered}) != 1:
+            return
+        series = numbered[0][0]
         rows: dict[str, Any] = {}
         for url, title in self._blog_posts():
             no = _chapter_no(url)
             if no and no[0] == series:
                 rows[url] = (no[1], _label(title))
-        for (url, title), (_, n) in zip(page, nos):
+        for (url, title), (_, n) in zip(page, numbered):
             rows[url] = (n, title)
         ordered = sorted(rows.items(), key=lambda kv: kv[1][0])
         logger.info(

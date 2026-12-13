@@ -233,7 +233,7 @@ class FlenserTlCrawler(Crawler):
         main = soup.find("main")
         if not isinstance(main, Tag):
             return ""
-        paragraphs = main.find_all("p", recursive=False)
+        paragraphs: list[Tag] = list(main.find_all("p", recursive=False))
         # The first paragraph repeats the episode title; curly and straight quotes differ.
         if paragraphs and _loose(paragraphs[0].get_text(" ")) == _loose(chapter.title):
             paragraphs = paragraphs[1:]

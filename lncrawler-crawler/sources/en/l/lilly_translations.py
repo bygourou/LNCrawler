@@ -120,7 +120,10 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         for c in live:
             if c.get("slug") == slug:
                 return c
-        norm = lambda s: re.sub(r"[^a-z0-9]+", "", unescape(s).lower())
+
+        def norm(s: str) -> str:
+            return re.sub(r"[^a-z0-9]+", "", unescape(s).lower())
+
         for c in live:
             if norm(c.get("name", "")) == norm(title):
                 return c

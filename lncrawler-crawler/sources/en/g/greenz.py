@@ -49,7 +49,7 @@ class GreenzCrawler(Crawler):
             raise LNException("Greenz catalog is empty")
         return self._catalog_cache
 
-    def _cover(self, novel: dict[str, Any]) -> str:
+    def _cover(self, novel: dict[str, Any]) -> str | None:
         cover = (novel.get("cover") or {}).get("url")
         return f"{_SITE}{cover}" if cover else None
 
@@ -82,7 +82,7 @@ class GreenzCrawler(Crawler):
         novel = self.get_json(f"{_API}/novels/{novel_id}")["data"]
 
         self.novel_title = novel["name"].strip()
-        self.novel_author = (novel.get("author") or "").strip() or None
+        self.novel_author = (novel.get("author") or "").strip() or ""
         self.novel_cover = self._cover(novel)
         self.novel_synopsis = (novel.get("description") or "").strip()
         self.status = _STATUS.get(novel.get("status"), NovelStatus.unknown)

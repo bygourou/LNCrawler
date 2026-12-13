@@ -58,7 +58,7 @@ class TuziyiyisCrawler(BloggerLabelTemplate):
         if "Description" in lines:
             lines = lines[lines.index("Description") + 1 :]
         keep = [ln for ln in lines if ln and not _FOOTER_RE.search(ln)]
-        self.novel_synopsis = "\n".join(keep)[:_SYNOPSIS_MAX_LEN].strip() or None
+        self.novel_synopsis = "\n".join(keep)[:_SYNOPSIS_MAX_LEN].strip() or ""
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         """The template's body without the footer paragraphs."""

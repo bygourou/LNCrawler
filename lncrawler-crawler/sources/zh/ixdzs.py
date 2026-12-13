@@ -136,8 +136,7 @@ class IxdzsCrawler(Crawler):
         if possible_chapter_title:
             chapter.title = possible_chapter_title.get_text().strip()
 
-        content = soup.select("article.page-content section p")
-        content = self.cleaner.clean_contents(content)
-        content = "\n".join(str(p) for p in content)
-
-        return content
+        paragraphs = soup.select("article.page-content section p")
+        # clean_contents only accepts a single Tag (a ResultSet passes through
+        # unchanged), so join the selected paragraphs directly.
+        return "\n".join(str(p) for p in paragraphs)

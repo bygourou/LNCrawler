@@ -29,7 +29,7 @@ _LISTING_HOSTS = [_SITE, "https://lewd.zirusmusings.net"]
 def _released(stamp: str | None) -> datetime.date | None:
     """Release date of a 'MM/DD/YYYY HH:MM:SS' stamp, None when missing or unparsable."""
     try:
-        return datetime.datetime.strptime(stamp[:10], "%m/%d/%Y").date()  # noqa: DTZ007 -- the site's stamps are naive local dates; no timezone to preserve
+        return datetime.datetime.strptime((stamp or "")[:10], "%m/%d/%Y").date()  # noqa: DTZ007 -- the site's stamps are naive local dates; no timezone to preserve
     except TypeError, ValueError:
         return None
 

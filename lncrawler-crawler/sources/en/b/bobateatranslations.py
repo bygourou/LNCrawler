@@ -161,7 +161,8 @@ class BobaTeaCrawler(WPCategoryTemplate):
                 for sib in list(node.find_next_siblings()):
                     sib.decompose()
                 node = node.parent
-            toc.parent.decompose()
+            if toc.parent is not None:
+                toc.parent.decompose()
         for p in list(body.find_all("p")):
             if _WATERMARK.search(p.get_text(" ", strip=True)):
                 p.decompose()

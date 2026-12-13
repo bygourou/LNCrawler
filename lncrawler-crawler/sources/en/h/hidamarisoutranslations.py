@@ -50,12 +50,14 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._menu = None  # (status groups, page links), read once per run
+        self._menu: tuple[list[Any], dict[str, Any]] | None = (
+            None  # (status groups, page links), read once per run
+        )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         return drop_blocks(super().download_chapter_body(chapter), _is_boilerplate)
 
-    def _load_menu(self) -> tuple[Any, ...]:
+    def _load_menu(self) -> tuple[list[Any], dict[str, Any]]:
         soup = self.get_soup(self.home_url)
         groups: list[
             Any

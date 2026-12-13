@@ -12,8 +12,8 @@ The TOC comes back newest-first, so it is reversed before use.
 
 import logging
 import re
-from collections.abc import Generator, Iterable
-from typing import Any, ClassVar
+from collections.abc import Generator
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -49,7 +49,9 @@ class SleepyTranslationsCrawler(MadaraTemplate):
         # curl_cffi's chrome impersonation already sends a matching User-Agent
         # and client hints. Overriding it with a random/older UA makes the
         # site's bot protection (wpcloud) reject every request with HTTP 403.
-        self.user_agent = None
+        self.user_agent = cast(
+            str, None
+        )  # Scraper.user_agent should be str | None (see report)
 
     def initialize(self) -> None:
         super().initialize()
@@ -206,7 +208,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
 
     # -- chapters ------------------------------------------------------ #
 
-    def select_chapter_tags(self, soup: BeautifulSoup) -> Iterable[Tag]:
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
         toc_url = self.novel_url.rstrip("/") + "/ajax/chapters/"
         toc = self.post_soup(toc_url)
         rows = [li.select_one("a[href]") for li in toc.select("li.wp-manga-chapter")]

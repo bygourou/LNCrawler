@@ -154,7 +154,10 @@ class RoyalRoadCrawler(Crawler):
         assert warning is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if isinstance(warning, Tag):
             warnings = [
-                li.get_text(strip=True) for li in warning.parent.select("ul li")
+                li.get_text(strip=True)
+                for li in (
+                    warning.parent.select("ul li") if warning.parent is not None else []
+                )
             ]
             if any("ai-assisted" in w.lower() for w in warnings):
                 self.has_mtl = True

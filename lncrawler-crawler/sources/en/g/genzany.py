@@ -19,7 +19,9 @@ import re
 from collections import Counter
 from datetime import timedelta
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
+
+from bs4 import Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.exeptions import LNException
@@ -206,7 +208,7 @@ class GenzanyCrawler(WPCategoryTemplate):
         if not html:
             return data, ""
         return data, " ".join(
-            self.make_soup(html).body.get_text(" ", strip=True).split()
+            cast(Tag, self.make_soup(html).body).get_text(" ", strip=True).split()
         )
 
     def _title_for(

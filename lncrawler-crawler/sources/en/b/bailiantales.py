@@ -97,7 +97,9 @@ class BailiantalesCrawler(WPWebnovelTemplate):
             names = [a.get("name", "").strip() for a in auth if isinstance(a, dict)]
             author = ", ".join(n for n in names if n)
         meta = soup.select_one('meta[property="og:image"]')
-        cover = str(meta.get("content", "") or "").strip() if meta is not None else ""
+        cover: str | None = (
+            str(meta.get("content", "") or "").strip() if meta is not None else ""
+        )
         if not cover or _PLACEHOLDER_RE.search(cover):
             cover = None
         return author, [], cover
@@ -109,6 +111,8 @@ class BailiantalesCrawler(WPWebnovelTemplate):
         if self._is_locked(row) or self._is_protected(chapter_id):
             return None
         chapter = super()._row_chapter(row, href)
+        if chapter is None:
+            return None
         chapter.extra = {"chapter_id": chapter_id}
         return chapter
 

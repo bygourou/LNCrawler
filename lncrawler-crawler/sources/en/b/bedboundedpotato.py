@@ -16,7 +16,7 @@ import re
 from typing import Any, ClassVar
 from urllib.parse import unquote
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -121,7 +121,7 @@ class BedboundedPotatoCrawler(Crawler):
             raise LNException("No free chapters are available for this novel")
 
     @staticmethod
-    def _section_label(soup: BeautifulSoup, name: str) -> None:
+    def _section_label(soup: BeautifulSoup, name: str) -> Tag | None:
         for span in soup.select(".bn-series-section-label"):
             if span.get_text(strip=True).lower() == name.lower():
                 return span.parent

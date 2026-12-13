@@ -90,7 +90,7 @@ class LitnetCrawler(Crawler):
         co_author = data.get("co_author") or {}
         if co_author.get("name"):
             authors.append(co_author["name"])
-        self.novel_author = ", ".join(authors)
+        self.novel_author = ", ".join(str(a) for a in authors if a)
 
         self.genres = [
             g.get("name", "").strip()

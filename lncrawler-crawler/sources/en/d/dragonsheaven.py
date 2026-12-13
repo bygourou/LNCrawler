@@ -132,8 +132,8 @@ class DragonsHeavenCrawler(Crawler):
         if prose is not None:
             paras = [" ".join(p.stripped_strings) for p in prose.find_all("p")]
             paras = [x for x in paras if x]
-            blurb = "\n\n".join(paras) or prose.get_text(" ", strip=True) or None
-        self.novel_synopsis = blurb or data.get("description") or None
+            blurb = "\n\n".join(paras) or prose.get_text(" ", strip=True) or ""
+        self.novel_synopsis = blurb or data.get("description") or ""
         self.novel_tags = list(dict.fromkeys(data.get("genre") or []))
         self.novel_tags += [
             a.get_text(" ", strip=True) for a in soup.select('a[href^="/catalog?tag="]')

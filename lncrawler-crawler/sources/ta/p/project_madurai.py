@@ -225,7 +225,7 @@ class ProjectMaduraiCrawler(Crawler):
 
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str | None:
         soup = body_migrations.parse(body)
         blocks = soup.find_all(recursive=False)
         texts = [body_migrations.block_text(b) for b in blocks]

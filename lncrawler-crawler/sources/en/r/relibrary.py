@@ -2,7 +2,7 @@ import logging
 import re
 from collections.abc import Generator
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -27,6 +27,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
     body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
+        self._novel_soup: BeautifulSoup | None = None
         self.cleaner.bad_css.update(
             [
                 "tr",
@@ -77,8 +78,9 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         return results[offset : offset + limit]
 
     def get_novel_soup(self) -> BeautifulSoup:
-        self._novel_soup = super().get_novel_soup()
-        return self._novel_soup
+        soup = super().get_novel_soup()
+        self._novel_soup = soup
+        return soup
 
     def read_novel_info(self) -> None:
         self._novel_soup = None
@@ -148,7 +150,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
     def select_chapter_tags(self, soup: Tag) -> Generator[Tag]:
         yield from soup.select(".entry-content .rl-subpages a[href]")
 
-    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter]:
         # The index groups chapters in spoiler blocks, one per volume ("Forums" too).
         sections = [
             s
@@ -174,7 +176,9 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             if grouped and chapters:
                 heading = section.select_one(".su-spoiler-title")
                 title = heading.get_text(" ", strip=True) if heading else ""
-                yield Volume(id=vol_id, title=title or f"Volume {vol_id}")
+                self.volumes.append(
+                    Volume(id=vol_id, title=title or f"Volume {vol_id}")
+                )
             yield from chapters
 
         if locked:
@@ -182,7 +186,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
 
     def parse_chapter_list_in_browser(
         self,
-    ) -> Generator[Chapter | Volume]:
+    ) -> Generator[Chapter]:
         yield from self.parse_chapter_list(self.browser.soup)
 
     def parse_chapter_item(self, tag: Tag, id: int) -> Chapter:
@@ -193,7 +197,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         )
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one(".entry-content")
+        return cast(Tag, soup.select_one(".entry-content"))
 
     def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(

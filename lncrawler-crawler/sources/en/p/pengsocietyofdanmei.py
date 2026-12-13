@@ -253,7 +253,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
             self.novel_author = author
         m = _TRANSLATOR.search(text)
         if m:
-            self.translators = {t.strip() for t in m.group(1).split(",") if t.strip()}
+            self.translators = [t.strip() for t in m.group(1).split(",") if t.strip()]
         m = _STATUS.search(text)
         if m:
             self.status = _STATUS_MAP[m.group(1).lower()]

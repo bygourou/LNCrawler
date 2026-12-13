@@ -278,4 +278,4 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
             None,
         )
         if img:
-            self.novel_cover = self.image_url(img).split("?")[0]
+            self.novel_cover = (self.image_url(img) or "").split("?")[0]

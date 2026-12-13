@@ -137,7 +137,7 @@ class WuxiaSiteCrawler(MadaraTemplate):
             content = soup.select_one(".cha-words")
         if not isinstance(content, Tag):
             content = soup.select_one(".reading-content")
-        return content
+        return cast(Tag, content)
 
     def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         site_line = re.compile(_SITE_LINE)

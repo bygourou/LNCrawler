@@ -198,6 +198,6 @@ class DawnTranslationsCrawler(Crawler):
                 continue
             if len(m.group(1)) == 1:
                 p.decompose()
-            else:
+            elif first is not None:
                 first.replace_with(str(first)[m.end() :])
         return self.cleaner.extract_contents(soup.body or soup)

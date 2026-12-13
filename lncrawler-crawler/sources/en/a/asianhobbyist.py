@@ -1,7 +1,7 @@
 import html
 import logging
 import re
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
@@ -143,7 +143,7 @@ class AsianHobbyistCrawler(Crawler):
 
         # The chapter table lists every chapter, even when a chapter URL does
         # not share the series slug.
-        links = soup.select(".tableBody a[href]")
+        links: list[Tag] = list(soup.select(".tableBody a[href]"))
         if not links:
             slug = self.novel_url.rstrip("/").split("/")[-1]
             pattern = re.compile(rf"^https?://[^/]+/{re.escape(slug)}/[^/]+/?$")
@@ -156,7 +156,7 @@ class AsianHobbyistCrawler(Crawler):
         chapters: dict[str, Any] = {}
         for a in links:
             href = a.get("href", "")
-            title = cast(Tag, a.get_text(" ", strip=True))
+            title = a.get_text(" ", strip=True)
             if not title or title.lower().startswith("read "):
                 continue
             chapters[self.absolute_url(href)] = title
@@ -176,6 +176,6 @@ class AsianHobbyistCrawler(Crawler):
         # The cleaner drops empty paragraphs, so a stored end may not be the page's end.
         ends = soup.select("p")[:1] + soup.select("p")[-1:]
         if any(_PAGE_NUMBER_RE.match(p.get_text(" ", strip=True)) for p in ends):
-            return None
+            return ""
         _drop_scan_noise(soup)
         return str(soup)

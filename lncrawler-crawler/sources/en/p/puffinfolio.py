@@ -125,7 +125,9 @@ class PuffinFolioCrawler(Crawler):
         if not h1:
             raise LNException(f"No novel header found at {self.novel_url}")
         self.novel_title = h1.get_text(" ", strip=True)
-        header = h1.parent.parent
+        parent = h1.parent
+        assert parent is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        header = parent.parent
         assert header is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         subtitle = header.select_one("p.text-ink-faint")

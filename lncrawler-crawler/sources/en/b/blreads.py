@@ -18,7 +18,12 @@ _PREFIX = re.compile(
 _RATING = re.compile(r"^\d(?:\.\d)?/5\b")
 _RATE_PROMPT = re.compile(r"^Rate this Story\b", re.IGNORECASE)
 _CODE_SUFFIX = re.compile(r"\s+(?:C\d{3}|Ch\.\s*\d+)$")
-_norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
 _DATE = re.compile(r"^[A-Z][a-z]+ \d{1,2}, \d{4}")
 _WATERMARK = re.compile(r"^This site\b.*\bPermanent domain:", re.IGNORECASE)
 

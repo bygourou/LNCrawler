@@ -12,7 +12,7 @@ Human fan translations (TL notes, "poor translation" reports), not MTL.
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -69,7 +69,7 @@ class LightNovelToCrawler(Crawler):
         # /search renders at most one page (24 cards) -> list[SearchResult] -> list[SearchResult]; the search endpoint
         # behind it is not usable from outside the page.
         soup = self.get_soup(self.absolute_url("/search?q=" + quote_plus(query)))
-        return self._cards(soup)[:_PAGE_SIZE]
+        return cast(list[SearchResult], self._cards(soup)[:_PAGE_SIZE])
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results: list[SearchResult] = []

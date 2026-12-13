@@ -171,7 +171,9 @@ class NovelkiCrawler(Crawler):
         tags = project.get("tags") or []
         if isinstance(tags, list):
             self.novel_tags = [
-                t.get("name") for t in tags if isinstance(t, dict) and t.get("name")
+                str(t.get("name"))
+                for t in tags
+                if isinstance(t, dict) and t.get("name")
             ]
 
         volumes: list[Volume] = []

@@ -1,6 +1,6 @@
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
 from typing import Any, ClassVar, cast
 from urllib.parse import urlencode
 
@@ -105,7 +105,7 @@ class Kolnovel(MangaStreamTemplate):
 
     def select_search_items_in_browser(
         self, query: str | BeautifulSoup
-    ) -> Iterable[Tag]:
+    ) -> Generator[Tag]:
         params = {"s": query}
         self.visit(f"{self.home_url}?{urlencode(params)}")
         yield from self.browser.soup.select("article.kol-search__item")
@@ -165,7 +165,7 @@ class Kolnovel(MangaStreamTemplate):
         self.novel_title = self.parse_title(soup)
         self.novel_cover = self.parse_cover(soup)
         self.novel_author = ", ".join(self.parse_authors(soup))
-        self.novel_tags = ", ".join(self.parse_genres(soup))
+        self.novel_tags = list(self.parse_genres(soup))
         self.novel_synopsis = self.parse_summary(soup)
         self.alternative_titles = self.parse_alternative_titles(soup)
         self.status = self.parse_status(soup)

@@ -197,7 +197,7 @@ class MvlempyrIoCrawler(Crawler):
             try:
                 if int(acf.get("novel_code") or 0) != code:
                     continue
-                number = int(acf.get("chapter_number"))
+                number = int(acf.get("chapter_number") or 0)
             except TypeError, ValueError:
                 continue
             numbered.setdefault(number, post)

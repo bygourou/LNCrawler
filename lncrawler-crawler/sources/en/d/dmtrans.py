@@ -87,7 +87,7 @@ class DMTranslations(Crawler):
         self.novel_synopsis = "\n".join(synopsis)
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
-        chapters = content.findAll("a") if content else []
+        chapters = content.find_all("a") if content else []
         seen_urls = set()
 
         for a in chapters:

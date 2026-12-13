@@ -46,7 +46,7 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
 
     def initialize(self) -> None:
         super().initialize()
-        self._all = None
+        self._all: list[dict[str, Any]] | None = None
 
     def _all_posts(self) -> list[Any]:
         if self._all is None:

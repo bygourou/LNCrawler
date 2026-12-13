@@ -120,4 +120,4 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         )
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one("section#chapter-content")
+        return cast(Tag, soup.select_one("section#chapter-content"))

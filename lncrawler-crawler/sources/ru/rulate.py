@@ -96,7 +96,8 @@ class RulateCrawler(Crawler):
         possible_author = cast(Tag, soup.find("strong", text="Автор:"))
         assert possible_author is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if possible_author:
-            possible_author = possible_author.parent.find("a")
+            parent = possible_author.parent
+            possible_author = parent.find("a") if parent is not None else None
             if possible_author:
                 self.novel_author = possible_author.text
         logger.info("Novel author: %s", self.novel_author)

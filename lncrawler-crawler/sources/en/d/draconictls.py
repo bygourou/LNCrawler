@@ -18,7 +18,7 @@ import logging
 import re
 from typing import Any, ClassVar, cast
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -124,7 +124,7 @@ class DraconicTlsCrawler(Crawler):
         self._groups = groups
         return groups
 
-    def _available_volumes(self, page: int) -> dict[str, str]:
+    def _available_volumes(self, page: Tag) -> dict[str, str]:
         """Volume slug -> cover URL ('' when none) from the page's "Available Volumes" section."""
         heading = next(
             (

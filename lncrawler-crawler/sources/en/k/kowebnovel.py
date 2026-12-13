@@ -73,7 +73,7 @@ class KowebnovelCrawler(SupabaseSPATemplate):
         n = rows[0]
 
         self.novel_title = (n.get("title") or "").strip()
-        self.novel_author = (n.get("author") or "").strip() or None
+        self.novel_author = (n.get("author") or "").strip() or ""
         self.novel_cover = n.get("cover_image") or None
         self.novel_synopsis = (n.get("description") or "").strip()
         self.genres = self.clean_list(n.get("genres") or [])

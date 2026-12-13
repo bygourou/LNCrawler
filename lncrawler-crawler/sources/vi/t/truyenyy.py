@@ -145,13 +145,12 @@ class TruyenYyCrawler(Crawler):
                     continue
                 seen.add(href)
                 new += 1
-                title = str(a.get("title") or a.get_text(" ", strip=True) or "")
-                assert title is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+                title_text = str(a.get("title") or a.get_text(" ", strip=True) or "")
                 self.chapters.append(
                     Chapter(
                         id=len(self.chapters) + 1,
                         volume=1,
-                        title=title.strip(),
+                        title=title_text.strip(),
                         url=href,
                     )
                 )
@@ -195,7 +194,7 @@ class TruyenYyCrawler(Crawler):
         return str(soup)
 
     @staticmethod
-    def _undouble(node: Any) -> None:
+    def _undouble(node: Any) -> str | None:
         """Return one copy when a text node is the same passage written twice, else None."""
         if isinstance(node, Comment):
             return None

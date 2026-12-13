@@ -105,10 +105,10 @@ class SyosetuAdultCrawler(Crawler):
                     volume_id += 1
                     self.volumes.append(Volume(id=volume_id, title=tag.text.strip()))
                 else:
-                    link = tag.select("a")
-                    if not link:
+                    links = tag.select("a")
+                    if not links:
                         continue
-                    link = link[0]
+                    link = links[0]
                     chapter_id += 1
                     self.chapters.append(
                         Chapter(

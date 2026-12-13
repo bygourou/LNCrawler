@@ -318,11 +318,11 @@ class FuyunekoCrawler(Crawler):
 
         groups: dict[tuple[Any, ...], dict[str, Any]] = {}
         for it in items:
-            i = toc_of.get(it["path"])
-            if i is None:
-                i = self._assign(it["key"], tocs)
-            if i is not None:
-                gid, name = ("toc", i), tocs[i]["title"] or it["name"]
+            toc_idx = toc_of.get(it["path"])
+            if toc_idx is None:
+                toc_idx = self._assign(it["key"], tocs)
+            if toc_idx is not None:
+                gid, name = ("toc", toc_idx), tocs[toc_idx]["title"] or it["name"]
             else:
                 gid, name = ("title", it["key"]), it["name"]
             group = groups.setdefault(gid, {"name": name, "chapters": []})

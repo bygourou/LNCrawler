@@ -91,7 +91,8 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
             if m:
                 ch.volume = int(m.group(1))
                 ch.title = m.group(2).strip() or ch.title
-            volumes.add(ch.volume)
+            if ch.volume is not None:
+                volumes.add(ch.volume)
         self.volumes = [Volume(id=v) for v in sorted(volumes)]
 
     def download_chapter_body(self, chapter: Chapter) -> str:

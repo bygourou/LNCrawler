@@ -63,6 +63,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
             f"{self.home_url}search/keyword?keywords={quote(query)}&take=18",
             headers={"X-Requested-With": "XMLHttpRequest"},
         )
+        results: list[SearchResult] = []
         for card in soup.select(".column.result"):
             link = card.select_one("a[href*='/story/']")
             if not isinstance(link, Tag) or not link.get("href"):
@@ -70,11 +71,14 @@ class JoyLadaCrawler(BasicBrowserTemplate):
             title = link.get_text(" ", strip=True)
             if not title:
                 continue
-            yield SearchResult(
-                title=unescape(title),
-                url=self.absolute_url(link["href"]),
-                cover=self.image_url(card.select_one("img")),
+            results.append(
+                SearchResult(
+                    title=unescape(title),
+                    url=self.absolute_url(link["href"]),
+                    cover=self.image_url(card.select_one("img")),
+                )
             )
+        return results
 
     # -- novel info ---------------------------------------------------- #
 

@@ -23,7 +23,7 @@ from datetime import timedelta
 from html import unescape
 from typing import Any, ClassVar
 
-from bs4 import BeautifulSoup, Comment, Tag
+from bs4 import BeautifulSoup, Comment, ResultSet, Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -72,7 +72,13 @@ def _trim_edges(body: Tag) -> None:
             el.name == "p" and not el.get_text(strip=True) and el.find("img") is None
         )
 
-    for pick in (lambda k: k[-1:], lambda k: k[:1]):
+    def pick_last(k: ResultSet[Tag]) -> list[Tag]:
+        return list(k[-1:])
+
+    def pick_first(k: ResultSet[Tag]) -> list[Tag]:
+        return list(k[:1])
+
+    for pick in (pick_last, pick_first):
         while True:
             kids = body.find_all(recursive=False)
             edge = pick(kids)

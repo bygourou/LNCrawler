@@ -175,7 +175,7 @@ class NovelSetRomansCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         groups = self._catalog()
         items = sorted(groups.values(), key=lambda g: g["title"].lower())
-        out: list[tuple[str, str]] = []
+        out: list[SearchResult] = []
         for g in items[offset : offset + limit]:
             first = g["posts"][0]
             out.append(
@@ -198,7 +198,7 @@ class NovelSetRomansCrawler(Crawler):
         group = groups[key]
 
         self.novel_title = group["title"]
-        self.novel_author = None
+        self.novel_author = ""
         self.novel_synopsis = ""
         self.status = NovelStatus.unknown
 

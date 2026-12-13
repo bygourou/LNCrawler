@@ -18,7 +18,10 @@ from lncrawl.templates.fictioneer import FictioneerTemplate
 
 _CH = re.compile(r"\bch(\d+(?:\.\d+)?)\b", re.IGNORECASE)
 _VIEWS = re.compile(r"^Views:\s*[\d,]+$")
-_norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
 class BlleattlCrawler(FictioneerTemplate):

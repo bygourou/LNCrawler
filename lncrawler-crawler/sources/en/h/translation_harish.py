@@ -170,8 +170,8 @@ class TranslationHarishCrawler(Crawler):
             if url in seen_urls:
                 continue
             seen_urls.add(url)
-            label = cast(Tag, row.select_one(".link-text"))
-            title = _clean((label or link).get_text(" "))
+            label_tag = cast(Tag, row.select_one(".link-text"))
+            title = _clean((label_tag or link).get_text(" "))
             chapters.append(
                 Chapter(id=len(chapters) + 1, url=url, title=title, volume=1)
             )

@@ -16,7 +16,7 @@ import logging
 import re
 from collections.abc import Sequence
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -125,7 +125,7 @@ class TurtleRaineCrawler(FictioneerTemplate):
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
-        soup = self.last_soup
+        soup = cast(BeautifulSoup, self.last_soup)
         summary = self._summary()
         labels = _labels(summary) if summary is not None else {}
 
@@ -163,7 +163,7 @@ class TurtleRaineCrawler(FictioneerTemplate):
             return BeautifulSoup(self._summary_html, "lxml").select_one(
                 ".story__summary"
             )
-        return self.last_soup.select_one(".story__summary")
+        return cast(BeautifulSoup, self.last_soup).select_one(".story__summary")
 
     @staticmethod
     def _synopsis_only(summary: Any) -> Any:

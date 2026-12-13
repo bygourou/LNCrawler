@@ -320,7 +320,7 @@ class CyrisiaCrawler(EpubCrawler):
             key = bracket.group(0).lower() if bracket else ""
             publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
-        chosen: dict[str, Any] = {}
+        chosen: dict[int, Any] = {}
         unnumbered: list[tuple[int, str, str]] = []
         for index, (name, url) in enumerate(volumes):
             number = cls._volume_number(name)

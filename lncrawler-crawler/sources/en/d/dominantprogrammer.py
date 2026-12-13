@@ -12,6 +12,7 @@ Series Status, Translator and Genre (Fetish/Tags); its "Summary" row is the syno
 """
 
 import html
+import logging
 import re
 from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
@@ -20,6 +21,8 @@ from bs4 import Tag
 
 from lncrawl.models import Chapter, NovelStatus, SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
+
+logger = logging.getLogger(__name__)
 
 _SITE = "dominantprogrammer.wordpress.com"
 _MIN_POSTS = 1
@@ -125,7 +128,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
         self.is_adult = True
         page = self._project_page(title_key, want)
         if page is None:
-            self.logger.warning("No project page for %s", self.novel_title)
+            logger.warning("No project page for %s", self.novel_title)
             return
         self._read_project_page(page)
 

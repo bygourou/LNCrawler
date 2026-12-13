@@ -1,7 +1,7 @@
 import logging
 import re
 from collections.abc import Iterable
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -154,11 +154,12 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
             return self.absolute_url(tag["data-src"])
         elif tag.has_attr("src"):
             return self.absolute_url(tag["src"])
+        return ""
 
     def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         tag = soup.find("strong", string="Author:")
         assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        yield tag.next_sibling.text.strip()
+        yield str(tag.next_sibling).strip() if tag.next_sibling is not None else ""
 
     def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         tag = soup.find("strong", string=re.compile(r"^Tags"))
@@ -180,4 +181,4 @@ class SnowyCodexCrawler(ChapterOnlyBrowserTemplate):
         )
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one(".entry-content")
+        return cast(Tag, soup.select_one(".entry-content"))

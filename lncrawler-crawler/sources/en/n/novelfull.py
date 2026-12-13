@@ -1,6 +1,6 @@
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Generator
 from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
@@ -53,7 +53,7 @@ class NovelFullCrawler(NovelFullTemplate):
         self._novel_soup = super().get_novel_soup()
         return self._novel_soup
 
-    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         for a in soup.select(".info a[href*='/genre/']"):
             text = a.text.strip()
             if text:

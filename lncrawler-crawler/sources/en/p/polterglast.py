@@ -16,6 +16,8 @@ import re
 import unicodedata
 from typing import Any, ClassVar
 
+from bs4 import NavigableString, Tag
+
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -196,7 +198,7 @@ class PolterGlastCrawler(BloggerLabelTemplate):
         # Cut the Patreon footer: the top-level block holding it and all that follows.
         marker = body.find(string=_FOOTER)
         if marker is not None:
-            top = marker
+            top: Tag | NavigableString = marker
             while top.parent is not None and top.parent is not body:
                 top = top.parent
             for sib in list(top.find_next_siblings()):

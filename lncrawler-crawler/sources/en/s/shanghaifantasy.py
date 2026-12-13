@@ -83,7 +83,11 @@ class ShanghaiFantasyCrawler(Crawler):
         """Value of an info-grid row ``<p><span class="font-bold">Label: </span>value</p>``."""
         for span in soup.select("p > span.font-bold"):
             if span.get_text(strip=True).rstrip(":").strip() == label:
-                text = span.parent.get_text(" ", strip=True)
+                text = (
+                    span.parent.get_text(" ", strip=True)
+                    if span.parent is not None
+                    else ""
+                )
                 return text[len(span.get_text(strip=True)) :].strip()
         return ""
 

@@ -105,6 +105,7 @@ class YunyunTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
 
     def initialize(self) -> None:
         super().initialize()
+        self._info_post: dict[str, Any] | None = None
         self.cleaner.bad_text_regex.add(_PROMO)
 
     def novel_key(self, post: dict[str, Any]) -> str | None:

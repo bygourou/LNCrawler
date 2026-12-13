@@ -42,7 +42,7 @@ class MistMintHavenCrawler(Crawler):
     def _result(self, n: dict[str, Any]) -> SearchResult:
         genres = ", ".join(g["name"] for g in n.get("genres") or [] if g.get("name"))
         info = " · ".join(
-            x for x in [_STATUS_TEXT.get(n.get("status"), ""), genres] if x
+            x for x in [_STATUS_TEXT.get(cast(int, n.get("status")), ""), genres] if x
         )
         cover = self.absolute_url(n["avatarUrl"]) if n.get("avatarUrl") else None
         return SearchResult(

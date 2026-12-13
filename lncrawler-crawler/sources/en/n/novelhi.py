@@ -91,9 +91,9 @@ class NovelHiCrawler(Crawler):
             genres = self.get_json(
                 f"{self.home_url}book/queryBookGenre?bookId={book_id}"
             )
-            self.novel_tags = ", ".join(
-                item["genreName"] for item in (genres.get("data") or [])
-            )
+            self.novel_tags = [
+                str(item["genreName"]) for item in (genres.get("data") or [])
+            ]
         except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Failed to parse novel tags | %s", e)
         logger.info("Novel tags: %s", self.novel_tags)
@@ -130,7 +130,7 @@ class NovelHiCrawler(Crawler):
         token_tag = soup.select_one("input#chapterContentToken")
         if not path_tag or not token_tag:
             logger.warning("Chapter content is not available: %s", chapter.url)
-            return None
+            return ""
 
         data = self.get_json(
             self.absolute_url(path_tag["value"]) + "?token=" + str(token_tag["value"]),

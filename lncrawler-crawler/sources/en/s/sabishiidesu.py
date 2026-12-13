@@ -12,6 +12,8 @@ import logging
 import re
 from typing import Any, ClassVar, cast
 
+from bs4 import BeautifulSoup
+
 from lncrawl.models import Volume
 from lncrawl.templates.blogger import BloggerLabelTemplate, _clean
 
@@ -65,7 +67,9 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
     # -- novel --------------------------------------------------------- #
 
     def read_novel_info(self) -> None:
-        self._page = None  # novel page soup of this novel, fetched on demand
+        self._page: BeautifulSoup | bool | None = (
+            None  # novel page soup of this novel, fetched on demand
+        )
         super().read_novel_info()
         label = self.novel_label()
         arcs = self._arc_map()

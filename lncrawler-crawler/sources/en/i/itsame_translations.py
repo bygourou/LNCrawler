@@ -213,7 +213,7 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
             elif re.search(r"\bprologue\b", title, re.IGNORECASE):
                 num = -1
             else:
-                num = int(ch.group(1)) if ch else math.inf
+                num: int | float = int(ch.group(1)) if ch else math.inf
             if vol:
                 vol_no: int | None = int(vol.group(1))
             else:

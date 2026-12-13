@@ -108,7 +108,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
     def _is_locked_entry(self, entry: dict[str, Any]) -> bool:
         link = _alt_link(entry)
         return bool(link) and bool(
-            str(self.locked_re.search(self._body_text(link)) or "")
+            str(self.locked_re.search(self._body_text(link or "")) or "")
         )
 
     # -- catalog ------------------------------------------------------- #
@@ -162,7 +162,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             link = _alt_link(e)
             if not link or self.skip_title_re.search(e.get("title", {}).get("$t", "")):
                 continue
-            text = self._body_text(link)
+            text = self._body_text(link or "")
             if not text or self.locked_re.search(text):
                 continue
             intro = self._intro(label)

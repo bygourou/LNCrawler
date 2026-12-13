@@ -148,7 +148,7 @@ class NovelAngelCrawler(Crawler):
             raise LNException(f"Novel not found: {self.novel_url}")
 
         self.novel_title = str(book["title"]).strip()
-        self.novel_author = (book.get("author") or "").strip() or None
+        self.novel_author = (book.get("author") or "").strip() or ""
         self.novel_cover = book.get("bookImage") or None
         self.novel_synopsis = _paragraphs(book.get("description") or "")
         self.novel_tags = _tags(book.get("tags"))

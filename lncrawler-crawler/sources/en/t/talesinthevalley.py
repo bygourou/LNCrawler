@@ -15,7 +15,7 @@ Like" widget.
 import logging
 import re
 from collections.abc import Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -56,7 +56,7 @@ class TalesInTheValleyCrawler(FictioneerTemplate):
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
-        soup = self.last_soup
+        soup = cast(BeautifulSoup, self.last_soup)
         # The template took the WP account as the author; it is the uploader.
         accounts = [
             a.get_text(" ", strip=True)
@@ -76,7 +76,7 @@ class TalesInTheValleyCrawler(FictioneerTemplate):
             return BeautifulSoup(self._summary_html, "lxml").select_one(
                 ".story__summary"
             )
-        return self.last_soup.select_one(".story__summary")
+        return cast(BeautifulSoup, self.last_soup).select_one(".story__summary")
 
     @staticmethod
     def _synopsis_only(summary: Any) -> Any:

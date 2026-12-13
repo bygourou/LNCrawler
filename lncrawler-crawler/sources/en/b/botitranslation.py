@@ -51,7 +51,7 @@ class BotiTranslationCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _api(self, path: str, body: str | None = None) -> Any:
+    def _api(self, path: str, body: dict[str, Any] | None = None) -> Any:
         url = f"{_API}/{path}"
         if body is None:
             data = self.get_json(url, headers=_HEADERS)

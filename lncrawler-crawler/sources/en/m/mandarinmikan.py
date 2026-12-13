@@ -16,7 +16,7 @@ recorded (the team's own name is not) and removed from the chapter text. Transla
 import re
 from collections import OrderedDict
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -127,7 +127,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             ok = False
         if ok and _FAKE.search(_text(soup)):
             ok = False
-        self._story_cache[pid] = ok
+        self._story_cache[cast(int, pid)] = ok
         return ok
 
     def _work(self, post: dict[str, Any]) -> tuple[str, str] | None:

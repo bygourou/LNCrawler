@@ -109,6 +109,7 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             return self.absolute_url(tag["data-src"])
         if tag.has_attr("src"):
             return self.absolute_url(tag["src"])
+        return ""
 
     def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select(".m-imgtxt .txt a[href*='/author/']"):
@@ -228,4 +229,4 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
                 if isinstance(random_self_promo, Tag):
                     random_self_promo.decompose()
             return normalized_soup
-        return body_tag
+        return cast(Tag, body_tag)

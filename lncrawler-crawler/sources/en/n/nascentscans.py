@@ -74,8 +74,10 @@ class NascentScansCrawler(MangaStreamTLTemplate):
         # the first marker's link. Fall back to newest first when no marker exists.
         newest_first = True
         if markers:
-            first_href = markers[0].select_one("a[href]")["href"]
-            newest_first = body[-1].select_one("a[href]")["href"] == first_href
+            first_href = cast(Tag, markers[0].select_one("a[href]"))["href"]
+            newest_first = (
+                cast(Tag, body[-1].select_one("a[href]"))["href"] == first_href
+            )
         ordered = list(reversed(body)) if newest_first else list(body)
         # Stable sort by chapter number: a stray row out of order (same number,
         # different slug) lands next to its number; equal numbers keep site order.
