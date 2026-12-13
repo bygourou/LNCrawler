@@ -26,7 +26,7 @@ class PlaceholderCoverTests(MergeTestCase):
 
     def _image(self, seed):
         # Seeded noise: each seed gives a different dHash, the same seed the same one.
-        raw = random.Random(seed).randbytes(400 * 600)
+        raw = random.Random(seed).randbytes(400 * 600)  # noqa: S311 -- fixture data, not a security token
         return Image.frombytes("L", (400, 600), raw).convert("RGB")
 
     def _covered_source(self, novel, folder, seed):

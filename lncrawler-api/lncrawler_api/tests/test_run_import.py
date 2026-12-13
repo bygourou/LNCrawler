@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 from datetime import timedelta
 from io import StringIO
+from typing import Never
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -45,7 +46,6 @@ from ..utils import chapter_access, chapter_utils
 from ..utils.lncrawler_paths import novel_folder_name
 from ..verify import sources as verify_sources
 from .helpers import bare_novel, write_chapter
-from typing import Never
 
 TITLE = "Story Title"
 URL = "http://site.test/story"
@@ -1442,7 +1442,7 @@ class ImportFingerprintTests(ImportFolderTestCase):
         self.assertEqual(ChapterFingerprint.objects.get().fingerprint, to_signed(fp[0]))
 
     def test_a_changed_body_upserts_the_fingerprint(self) -> None:
-        path, before = self.v3_with_fingerprint(1, "/ch1", "alpha")
+        path, _before = self.v3_with_fingerprint(1, "/ch1", "alpha")
         source = NovelFromSource.from_meta_json(path)
         pk = ChapterFingerprint.objects.get().pk
 
@@ -1581,9 +1581,7 @@ class ImportMatchFallbackTests(ImportFolderTestCase):
             chapter=row, fingerprint=to_signed(fp[0]), norm_length=fp[1]
         )
 
-        path = self.v3_rows(
-            1, "Chapter 1", key="/new-key", number="1", number_source="site"
-        )
+        self.v3_rows(1, "Chapter 1", key="/new-key", number="1", number_source="site")
         # The record carries the same hash: it is the same body under a new key and title.
         folder = self.source_dir(site="site.test")
         meta = v3_record(

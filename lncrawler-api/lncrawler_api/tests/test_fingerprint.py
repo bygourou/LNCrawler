@@ -39,9 +39,9 @@ class FingerprintTests(SimpleTestCase):
 
     def test_the_same_body_hashes_the_same_in_another_process(self) -> None:
         script = (
-            "import sys; sys.path.insert(0, {!r})\n"
+            f"import sys; sys.path.insert(0, {str(CRAWLER_DIR)!r})\n"
             "from lncrawl.core.fingerprint import fingerprint\n"
-            "print(fingerprint({!r}))\n".format(str(CRAWLER_DIR), PLAIN)
+            f"print(fingerprint({PLAIN!r}))\n"
         )
         output = subprocess.run(
             [sys.executable, "-c", script], capture_output=True, text=True, check=True
@@ -70,7 +70,7 @@ class FingerprintTests(SimpleTestCase):
         self.assertEqual(fp.normalize("<p>Hello, world! 123</p>"), "hello world")
 
     def test_the_placeholder_body_has_no_tokens(self) -> None:
-        self.assertEqual(fp.normalize("<p><i>{}</i></p>".format(fp.FAIL_MESSAGE)), "")
+        self.assertEqual(fp.normalize(f"<p><i>{fp.FAIL_MESSAGE}</i></p>"), "")
         self.assertIsNone(fp.fingerprint(fp.FAIL_MESSAGE * 40))
 
     def test_a_han_body_is_shingled_as_character_three_grams(self) -> None:
@@ -137,7 +137,7 @@ class NearDuplicateTests(SimpleTestCase):
         self.assertFalse(fp.near_duplicate(value, length, value ^ 0x1FF, length))
 
     def test_the_length_rule(self) -> None:
-        value, length = fp.fingerprint(PLAIN)
+        value, _length = fp.fingerprint(PLAIN)
         # The guard is +-20 % of the longer count: 190/1000 passes, 210/1000 fails.
         self.assertTrue(fp.near_duplicate(value, 810, value, 1000))
         self.assertFalse(fp.near_duplicate(value, 790, value, 1000))
@@ -174,7 +174,7 @@ class NearDuplicateTests(SimpleTestCase):
 
 def _templated_chapter(seed, names, places, verbs, objects_):
     """A long, prose-like chapter: 50 paragraphs of templated sentences (seeded)."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 -- fixture data, not a security token
 
     def sentence() -> str:
         return (
@@ -188,7 +188,7 @@ def _templated_chapter(seed, names, places, verbs, objects_):
 
 
 class PerturbedPositivesTests(SimpleTestCase):
-    NAMES = [
+    NAMES = (
         "Elara",
         "Milo",
         "Sanna",
@@ -199,8 +199,8 @@ class PerturbedPositivesTests(SimpleTestCase):
         "Rashid",
         "Inez",
         "Boris",
-    ]
-    PLACES = [
+    )
+    PLACES = (
         "the harbor",
         "a mountain village",
         "the old library",
@@ -209,8 +209,8 @@ class PerturbedPositivesTests(SimpleTestCase):
         "a walled garden",
         "the river town",
         "a dark forest",
-    ]
-    VERBS = [
+    )
+    VERBS = (
         "found",
         "carried",
         "remembered",
@@ -221,8 +221,8 @@ class PerturbedPositivesTests(SimpleTestCase):
         "guarded",
         "opened",
         "followed",
-    ]
-    OBJECTS = [
+    )
+    OBJECTS = (
         "a silver key",
         "the lost letter",
         "an ancient map",
@@ -231,15 +231,13 @@ class PerturbedPositivesTests(SimpleTestCase):
         "a bundle of papers",
         "her journal",
         "the broken compass",
-    ]
+    )
 
     def setUp(self) -> None:
         self.paragraphs = _templated_chapter(
             1, self.NAMES, self.PLACES, self.VERBS, self.OBJECTS
         )
-        self.base = "\n".join(
-            "<p>{}</p>".format(paragraph) for paragraph in self.paragraphs
-        )
+        self.base = "\n".join(f"<p>{paragraph}</p>" for paragraph in self.paragraphs)
         self.base_fp = fp.fingerprint(self.base)
         self.assertIsNotNone(self.base_fp)
 

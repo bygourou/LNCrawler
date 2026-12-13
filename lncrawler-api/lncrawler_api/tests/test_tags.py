@@ -7,6 +7,7 @@ import shutil
 import tempfile
 from datetime import timedelta
 from types import SimpleNamespace
+from typing import ClassVar, Never
 from unittest import mock
 
 import numpy as np
@@ -69,7 +70,6 @@ from ..utils.query_helpers import exclude_adult, public_novels, public_sources
 from ..utils.tag_utils import normalize_tag
 from .helpers import bare_novel, make_source
 from .llm_helpers import llm_chain
-from typing import Never
 
 
 def tag_rows():
@@ -1235,7 +1235,7 @@ class EmbeddingRequestTests(SimpleTestCase):
 
 class _FakeResponse:
     status_code = 200
-    headers = {}
+    headers: ClassVar[dict] = {}
     text = ""
 
     def __init__(self, payload) -> None:
@@ -1451,9 +1451,11 @@ class ImportTagLockingTests(TestCase):
         self.assertIn(self.isekai, set(self.source.tags.all()))
 
     def test_gives_up_after_the_attempt_limit(self) -> None:
-        with mock.patch.object(sources_models, "lock_pks", return_value=set()) as lock:
-            with self.assertRaises(TagImportError):
-                _set_source_tags(self.source, ["Isekai"])
+        with (
+            mock.patch.object(sources_models, "lock_pks", return_value=set()) as lock,
+            self.assertRaises(TagImportError),
+        ):
+            _set_source_tags(self.source, ["Isekai"])
         self.assertEqual(lock.call_count, TAG_IMPORT_ATTEMPTS)
         self.assertFalse(self.source.tags.exists())
 
@@ -1709,9 +1711,11 @@ class ImportContinuesTests(TestCase):
 
     def test_exhausted_tag_retries_keep_the_import_going(self) -> None:
         path = self._write_meta()
-        with mock.patch.object(sources_models, "lock_pks", return_value=set()):
-            with self.assertLogs("lncrawler_api", level="WARNING") as logs:
-                source = NovelFromSource.from_meta_json(path)
+        with (
+            mock.patch.object(sources_models, "lock_pks", return_value=set()),
+            self.assertLogs("lncrawler_api", level="WARNING") as logs,
+        ):
+            source = NovelFromSource.from_meta_json(path)
 
         self.assertIn("Skipped tags for source", "\n".join(logs.output))
         self.assertEqual(source.alternative_titles.get().name, "Alt Title")
@@ -1757,9 +1761,11 @@ class UndoSameKeyTagTests(TestCase):
 class RenameIntegrityTests(TestCase):
     def test_integrity_error_on_save_becomes_merge_error(self) -> None:
         tag = Tag.objects.create(name="Isekai")
-        with mock.patch.object(Tag, "save", side_effect=IntegrityError("race")):
-            with self.assertRaises(MergeError):
-                rename_tag(tag, "Isekai Life")
+        with (
+            mock.patch.object(Tag, "save", side_effect=IntegrityError("race")),
+            self.assertRaises(MergeError),
+        ):
+            rename_tag(tag, "Isekai Life")
         tag.refresh_from_db()
         self.assertEqual(tag.name, "Isekai")
         self.assertFalse(tag_rows().exists())

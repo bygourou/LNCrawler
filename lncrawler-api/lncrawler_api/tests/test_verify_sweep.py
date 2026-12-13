@@ -18,6 +18,7 @@ import io
 import json
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from django.core.management import call_command
@@ -368,9 +369,9 @@ BODY = "word " * 120
 
 
 class DeadlineCrawler(Crawler):
-    base_url = ["https://fake.test/"]
+    base_url: ClassVar[list[str]] = ["https://fake.test/"]
     language = "en"
-    instances = []
+    instances: ClassVar[list[DeadlineCrawler]] = []
 
     def __init__(self) -> None:
         super().__init__()

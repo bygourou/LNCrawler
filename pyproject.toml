@@ -448,6 +448,13 @@ known-first-party = ["api_project", "auth_app", "lncrawler_api", "lncrawl"]
 
 [tool.ruff.lint.per-file-ignores]
 # Assertions are the test tool: S101 (assert) is allowed in tests only.
-"**/tests/**/*.py" = ["S101"]
-"**/test_*.py" = ["S101"]
-"**/*_test.py" = ["S101"]
+# Test fixtures need fake credentials and non-cryptographic hashes, and drive
+# subprocesses with fixed argv (S106 fake passwords, S324 md5 fixture hashes,
+# S603/S607 fixed-argv calls). None of it is shipped code.
+"**/tests/**/*.py" = ["S101", "S106", "S324", "S603", "S607"]
+"**/test_*.py" = ["S101", "S106", "S324", "S603", "S607"]
+"**/*_test.py" = ["S101", "S106", "S324", "S603", "S607"]
+# Dev scripts under crawler/tools/: they exist to print to a terminal (T201),
+# run fixed-argv subprocesses (S603/S607), fetch from the project's own URLs
+# (S310) and stay best-effort (BLE001). Not shipped, not imported.
+"lncrawler-crawler/tools/**/*.py" = ["T201", "S603", "S607", "S310", "BLE001"]

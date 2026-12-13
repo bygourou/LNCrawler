@@ -69,7 +69,9 @@ DROP = {
 
 known = set()
 for p in glob.glob(f"{SRC}/**/*.py", recursive=True):
-    for h in re.findall(r"https?://([a-zA-Z0-9.-]+)", open(p, errors="ignore").read()):
+    with open(p, errors="ignore") as fh:
+        text = fh.read()
+    for h in re.findall(r"https?://([a-zA-Z0-9.-]+)", text):
         known.add(h.lower().removeprefix("www."))
 
 queued = set()
@@ -78,8 +80,9 @@ for path, col in (
     (f"{O}/nf/nf_candidates.csv", "domain"),
 ):
     if os.path.exists(path):
-        for r in csv.DictReader(open(path)):
-            queued.add((r.get(col) or "").lower().removeprefix("www."))
+        with open(path) as fh:
+            for r in csv.DictReader(fh):
+                queued.add((r.get(col) or "").lower().removeprefix("www."))
 
 
 def host(url):
@@ -97,7 +100,9 @@ def hosted_on(d):
 rows, nocount = [], []
 seen = {}
 for path in sorted(glob.glob(f"{MULTI}/*.json")):
-    for r in json.load(open(path)):
+    with open(path) as fh:
+        loaded = json.load(fh)
+    for r in loaded:
         d = host(r.get("website") or "")
         if not d:
             continue

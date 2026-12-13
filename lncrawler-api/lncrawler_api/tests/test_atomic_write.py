@@ -20,11 +20,12 @@ from PIL import Image
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
+from typing import Never
+
 from lncrawl.core import downloader, novel_info
 from lncrawl.core.app import App
 from lncrawl.core.crawler import Crawler
 from lncrawl.utils import atomic
-from typing import Never
 
 # A writer that dies inside the atomic block, after a partial write and before
 # fsync/rename: what a crash, a watchdog kill or a reboot does.
@@ -90,6 +91,7 @@ class _TempDirMixin:
             env=env,
             capture_output=True,
             text=True,
+            check=False,
         )
         self.assertEqual(result.returncode, 9, result.stderr)
 
@@ -140,9 +142,11 @@ class AtomicWriteTests(_TempDirMixin, SimpleTestCase):
     def test_a_failing_fsync_keeps_the_target_and_removes_the_temp(self) -> None:
         target = self.make_tmp() / "meta.json"
         target.write_text("ancien", encoding="utf-8")
-        with mock.patch.object(atomic.os, "fsync", side_effect=OSError("io error")):
-            with self.assertRaises(OSError):
-                atomic.atomic_write(target, "nouveau")
+        with (
+            mock.patch.object(atomic.os, "fsync", side_effect=OSError("io error")),
+            self.assertRaises(OSError),
+        ):
+            atomic.atomic_write(target, "nouveau")
         self.assertEqual(target.read_text(encoding="utf-8"), "ancien")
         self.assertFalse(target.with_name(target.name + ".tmp").exists())
 
@@ -249,11 +253,13 @@ class ChapterWriteTests(_TempDirMixin, SimpleTestCase):
 
     def test_failed_chapter_write_keeps_the_old_file(self) -> None:
         self.file_name.write_text('{"title": "old"}', encoding="utf-8")
-        with mock.patch.object(atomic.os, "replace", side_effect=OSError("disk full")):
-            with self.assertRaises(OSError):
-                downloader._write_chapter_json(
-                    str(self.output), self.file_name, {"title": "new"}
-                )
+        with (
+            mock.patch.object(atomic.os, "replace", side_effect=OSError("disk full")),
+            self.assertRaises(OSError),
+        ):
+            downloader._write_chapter_json(
+                str(self.output), self.file_name, {"title": "new"}
+            )
         self.assertEqual(
             json.loads(self.file_name.read_text(encoding="utf-8")), {"title": "old"}
         )

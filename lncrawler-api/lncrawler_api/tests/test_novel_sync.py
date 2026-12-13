@@ -396,9 +396,11 @@ class FreeFolderTests(MergeTestCase):
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "gamma 2")))
 
     def test_gives_up_after_the_bounded_tries(self) -> None:
-        with mock.patch("os.mkdir", side_effect=FileExistsError):
-            with self.assertRaises(FileExistsError):
-                create_free_novel_folder("gamma", attempts=3)
+        with (
+            mock.patch("os.mkdir", side_effect=FileExistsError),
+            self.assertRaises(FileExistsError),
+        ):
+            create_free_novel_folder("gamma", attempts=3)
 
 
 class LegacyCaseTests(SyncTestCase):

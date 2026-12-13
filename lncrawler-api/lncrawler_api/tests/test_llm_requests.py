@@ -137,8 +137,8 @@ class TagR18TaskTests(MergeTestCase):
         tag = Tag.objects.create(name="Smut")
         candidate = make_candidate("tag_r18", [tag.pk])
         content = (
-            '{"tags": [{"id": %d, "rating": "explicit", "confidence": NaN}, '
-            '{"id": 999999, "rating": "explicit", "confidence": 1}]}' % tag.pk
+            f'{{"tags": [{{"id": {tag.pk}, "rating": "explicit", "confidence": NaN}}, '
+            '{"id": 999999, "rating": "explicit", "confidence": 1}]}'
         )
         result = llm_tasks.REGISTRY["tag_r18"].parse([candidate], None, content)
         self.assertEqual(set(result), {candidate.pk})
@@ -161,8 +161,8 @@ class TagR18TaskTests(MergeTestCase):
         porn_candidate = make_candidate("tag_r18", [porn.pk])
         smut_candidate = make_candidate("tag_r18", [smut.pk])
         content = (
-            '{"tags": [{"id": %d, "rating": "porn", "confidence": 1}, '
-            '{"id": %d, "rating": "explicit", "confidence": 0.9}]}' % (porn.pk, smut.pk)
+            f'{{"tags": [{{"id": {porn.pk}, "rating": "porn", "confidence": 1}}, '
+            f'{{"id": {smut.pk}, "rating": "explicit", "confidence": 0.9}}]}}'
         )
         result = llm_tasks.REGISTRY["tag_r18"].parse(
             [porn_candidate, smut_candidate],

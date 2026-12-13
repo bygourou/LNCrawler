@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Sweep NovelUpdates group pages to find the big groups and their real websites.
 
 For every group, the homepage feed groups first and then the whole group list, this reads

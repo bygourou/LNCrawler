@@ -16,6 +16,7 @@ import time
 import uuid
 from datetime import timedelta
 from pathlib import Path
+from typing import Never
 from unittest import mock
 
 import psycopg
@@ -28,7 +29,6 @@ from django.utils import timezone
 from ..models import Job
 from ..services import worker_pool
 from .helpers import bare_novel
-from typing import Never
 
 
 def _supervisor():
@@ -422,7 +422,7 @@ class HostClaimConcurrencyTests(TransactionTestCase):
                     10
                 )  # both claims enter together; the advisory lock serializes
                 results.append(self.sup.claim(conn))
-            except Exception as error:  # surfaced below, not swallowed
+            except Exception as error:  # noqa: BLE001 -- the test asserts that any failure type is contained (surfaced below, not swallowed)
                 errors.append(error)
             finally:
                 conn.close()
@@ -942,9 +942,9 @@ class InertWorkerTests(SimpleTestCase):
             mock.patch("crawler_supervisor.connect") as supervisor_connect,
             mock.patch("crawler_supervisor.claim") as claim,
             mock.patch.object(worker_pool, "WarmWorker") as warm,
+            self.assertRaises(CommandError),
         ):
-            with self.assertRaises(CommandError):
-                call_command("run_crawler_job")
+            call_command("run_crawler_job")
         warm.assert_not_called()
         claim.assert_not_called()
         connect.assert_not_called()
@@ -952,9 +952,11 @@ class InertWorkerTests(SimpleTestCase):
         self.assertEqual(self._new_renewal_threads(), [])
 
     def test_the_worker_flag_takes_no_job(self) -> None:
-        with mock.patch.object(worker_pool, "WarmWorker") as warm:
-            with self.assertRaises(CommandError):
-                call_command("run_crawler_job", "some-job-id", "download", worker=True)
+        with (
+            mock.patch.object(worker_pool, "WarmWorker") as warm,
+            self.assertRaises(CommandError),
+        ):
+            call_command("run_crawler_job", "some-job-id", "download", worker=True)
         warm.assert_not_called()
 
     def test_the_renewal_thread_is_a_daemon_and_stop_joins_it(self) -> None:

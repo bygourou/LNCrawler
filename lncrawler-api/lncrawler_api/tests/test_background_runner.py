@@ -126,7 +126,7 @@ class BudgetAndOrderTests(TestCase):
             self.assertIsNotNone(source.fingerprinted_at)
 
     def test_the_pause_is_between_sources_not_inside_one(self) -> None:
-        sources = [pending_source() for _ in range(3)]
+        [pending_source() for _ in range(3)]
         clock = FakeClock()
         entered_at = []
 
@@ -365,7 +365,7 @@ class ProcessingTests(RunnerFixture):
         self.assertIsNotNone(source.fingerprinted_at)
 
     def test_unreadable_bodies_are_left_for_the_next_run_not_marked_done(self) -> None:
-        source, (good, broken) = self.make_pending_source(
+        source, (_good, _broken) = self.make_pending_source(
             chapters=[
                 (1, BODY, {}),
                 (2, "{not json", {}),
@@ -394,10 +394,10 @@ class ProcessingTests(RunnerFixture):
         self.assertIsNotNone(source.fingerprinted_at)
 
     def test_a_freeze_mid_source_leaves_it_unfinished_and_rereads_only_it(self) -> None:
-        frozen, (one, two) = self.make_pending_source(
+        frozen, (one, _two) = self.make_pending_source(
             chapters=[(1, BODY, {}), (2, BODY, {})]
         )
-        other, (three,) = self.make_pending_source(chapters=[(1, BODY, {})])
+        other, (_three,) = self.make_pending_source(chapters=[(1, BODY, {})])
 
         read_paths = []
         real_iter = runner.iter_source_chapters

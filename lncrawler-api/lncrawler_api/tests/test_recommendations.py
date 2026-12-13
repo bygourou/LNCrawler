@@ -366,7 +366,7 @@ class HomeRecommendationTests(TestCase):
                         user, [seed.id], viewer=user, exclude_ids=exclude
                     )
                 )
-                NovelSerializer(
+                _ = NovelSerializer(
                     recommendations, many=True, context={"request": None}
                 ).data
             self.assertEqual(len(recommendations), n)

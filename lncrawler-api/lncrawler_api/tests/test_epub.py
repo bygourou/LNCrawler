@@ -240,8 +240,8 @@ class EpubJobTests(MergeTestCase):
                 for n in zf.namelist()
                 if n.endswith((".xhtml", ".opf"))
             }
-        for name, text in parsed.items():
-            minidom.parseString(text.encode())  # well-formed XML
+        for text in parsed.values():
+            minidom.parseString(text.encode())  # noqa: S318 -- the test feeds a hostile document to prove it is refused (well-formed XML here)
         opf = parsed["OEBPS/content.opf"]
         self.assertIn("<dc:description>Line one\nLine &amp; two</dc:description>", opf)
         self.assertIn("<dc:subject>Fantasy</dc:subject>", opf)
@@ -299,12 +299,14 @@ class EpubJobTests(MergeTestCase):
         from django.core.management import call_command
 
         path, _ = enqueue_and_build(self.source)
-        call_command("prune_epub_cache", stdout=open(os.devnull, "w"))
+        with open(os.devnull, "w") as devnull:
+            call_command("prune_epub_cache", stdout=devnull)
         self.assertTrue(os.path.exists(path))
 
         old = os.path.getmtime(path) - 3 * 24 * 3600
         os.utime(path, (old, old))
-        call_command("prune_epub_cache", stdout=open(os.devnull, "w"))
+        with open(os.devnull, "w") as devnull:
+            call_command("prune_epub_cache", stdout=devnull)
         self.assertFalse(os.path.exists(path))
 
 

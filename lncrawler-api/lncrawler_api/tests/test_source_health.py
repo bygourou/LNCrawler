@@ -499,9 +499,11 @@ class FailingSiteEndToEndTests(TestCase):
 
         scraper = Scraper(url)
         self.addCleanup(scraper.close)
-        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
-            with self.assertRaises(Exception) as caught:
-                scraper.get_response(url, timeout=5, max_retries=0)
+        with (
+            mock.patch("lncrawl.core.scraper._host_is_public", return_value=True),
+            self.assertRaises(Exception) as caught,
+        ):
+            scraper.get_response(url, timeout=5, max_retries=0)
         return str(caught.exception)
 
     def _site(self, slug, url):
@@ -525,7 +527,7 @@ class FailingSiteEndToEndTests(TestCase):
         # 1. The site answers 503 to the novel page, three crawls in a row.
         message = self._failing_message(self.url)
         self.assertIn("503", message)
-        external, source = self._site("http-503", self.url)
+        _external, _source = self._site("http-503", self.url)
         for expected in (1, 2, 3):
             job = self._failed_job(self.url, message)
             updated = source_health.finish_download_job(job.pk)
@@ -551,7 +553,7 @@ class FailingSiteEndToEndTests(TestCase):
         dead_url = "http://lncrawler-agent13.invalid/novel"
         dns_message = self._failing_message(dead_url)
         self.assertIn("resolve", dns_message.lower())
-        dead_external, dead_source = self._site("dead-dns", dead_url)
+        dead_external, _dead_source = self._site("dead-dns", dead_url)
         job = self._failed_job(dead_url, dns_message)
         updated = source_health.finish_download_job(job.pk)
         self.assertEqual(updated.last_failure_kind, "dns")

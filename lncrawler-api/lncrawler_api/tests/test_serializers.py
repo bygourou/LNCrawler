@@ -1,5 +1,7 @@
 """Tests for serializer profiles and query counts."""
 
+from typing import ClassVar
+
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
@@ -24,7 +26,7 @@ class SerializerProfileTests(TestCase):
     same fields the old per-view classes did, and excluded fields (and their
     queries) must never run."""
 
-    NOVEL_FIELDS = {
+    NOVEL_FIELDS: ClassVar[dict[str, list[str]]] = {
         "card": [
             "id",
             "slug",
@@ -78,7 +80,7 @@ class SerializerProfileTests(TestCase):
         ],
     }
 
-    SOURCE_FIELDS = {
+    SOURCE_FIELDS: ClassVar[dict[str, list[str]]] = {
         "card": [
             "id",
             "title",
@@ -593,7 +595,7 @@ class SerializerProfileTests(TestCase):
         from ..serializers import NovelSerializer
 
         with CaptureQueriesContext(connection) as captured:
-            NovelSerializer(queryset, many=True, context={"request": None}).data
+            _ = NovelSerializer(queryset, many=True, context={"request": None}).data
         return len(captured)
 
     def test_list_profile_query_count_is_flat(self) -> None:
@@ -662,7 +664,7 @@ class SerializerProfileTests(TestCase):
         self._make_novel(1)
         source = sources_queryset().first()
         with CaptureQueriesContext(connection) as captured:
-            NovelSourceSerializer(source, profile="card").data
+            _ = NovelSourceSerializer(source, profile="card").data
         self.assertEqual(len(captured), 0)
 
     def test_available_chapters_count_only_counts_content(self) -> None:
@@ -801,7 +803,7 @@ class SerializerProfileTests(TestCase):
 
         def count(number):
             with CaptureQueriesContext(connection) as captured:
-                NovelSourceSerializer(
+                _ = NovelSourceSerializer(
                     queryset[:number],
                     many=True,
                     context={"request": None},
@@ -988,4 +990,4 @@ class NovelCardCountersTests(TestCase):
 
         novel = self._novel()
         with self.assertRaisesMessage(AttributeError, "card_"):
-            NovelSerializer(novel, context={"request": None}).data
+            _ = NovelSerializer(novel, context={"request": None}).data

@@ -103,9 +103,8 @@ class DiskReportTests(TestCase):
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
     def test_disk_mode_never_calls_github(self, get, post) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            with override_settings(ISSUE_REPORTS_DIR=d):
-                github_issues.create_issue("title", "body", "abc123")
+        with tempfile.TemporaryDirectory() as d, override_settings(ISSUE_REPORTS_DIR=d):
+            github_issues.create_issue("title", "body", "abc123")
 
         get.assert_not_called()
         post.assert_not_called()
@@ -193,11 +192,10 @@ class FrontendFingerprintTests(TestCase):
 class DiskReportDedupLogTests(TestCase):
     @override_settings(ISSUE_REPORTS_TO_DISK=True)
     def test_duplicate_is_logged(self) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            with override_settings(ISSUE_REPORTS_DIR=d):
+        with tempfile.TemporaryDirectory() as d, override_settings(ISSUE_REPORTS_DIR=d):
+            github_issues.create_issue("t", "b", "abc123")
+            with self.assertLogs("lncrawler_api", level="INFO") as cm:
                 github_issues.create_issue("t", "b", "abc123")
-                with self.assertLogs("lncrawler_api", level="INFO") as cm:
-                    github_issues.create_issue("t", "b", "abc123")
         self.assertTrue(any("duplicate" in r.getMessage().lower() for r in cm.records))
 
 

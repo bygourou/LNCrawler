@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import timedelta
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -204,7 +204,7 @@ class ConsolidateSourceViewsTests(TestCase):
         )
 
     def test_old_daily_views_roll_into_weekly_buckets(self) -> None:
-        today = date.today()
+        today = timezone.localdate()
         monday = today - timedelta(days=today.isoweekday() - 1) - timedelta(weeks=5)
 
         WeeklySourceView.objects.create(
@@ -237,7 +237,7 @@ class ConsolidateSourceViewsTests(TestCase):
         self.assertEqual(recent.views, 5)
 
     def test_bot_and_user_daily_views_roll_into_separate_weekly_buckets(self) -> None:
-        today = date.today()
+        today = timezone.localdate()
         monday = today - timedelta(days=today.isoweekday() - 1) - timedelta(weeks=5)
 
         WeeklySourceView.objects.create(
@@ -269,7 +269,7 @@ class ConsolidateSourceViewsTests(TestCase):
         self.assertEqual(bot.views, 4)
 
     def test_consolidation_is_idempotent(self) -> None:
-        today = date.today()
+        today = timezone.localdate()
         monday = today - timedelta(days=today.isoweekday() - 1) - timedelta(weeks=5)
         WeeklySourceView.objects.create(
             source=self.source, granularity=WeeklySourceView.DAY, day=monday, views=3

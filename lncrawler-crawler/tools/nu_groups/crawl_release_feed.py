@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Find the groups that released recently, from the NovelUpdates homepage feed.
 
 Walks the paginated homepage (``/?pg=N``) until a page repeats the previous one, and

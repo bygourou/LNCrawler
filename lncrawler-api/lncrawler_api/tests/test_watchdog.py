@@ -11,6 +11,7 @@ import threading
 import time
 from datetime import timedelta
 from pathlib import Path
+from typing import Never
 from unittest import mock
 
 import watchdog
@@ -25,7 +26,6 @@ from ..scheduler import (
     WEEKLY_TASK_MAX_RUNTIME,
     scheduler,
 )
-from typing import Never
 
 
 class FakeClock:
@@ -162,6 +162,7 @@ class RealExitTests(SimpleTestCase):
             text=True,
             env={k: v for k, v in os.environ.items() if k != "DJANGO_SETTINGS_MODULE"},
             timeout=60,
+            check=False,
         )
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("subprocess watchdog: the loop stopped ticking", result.stderr)

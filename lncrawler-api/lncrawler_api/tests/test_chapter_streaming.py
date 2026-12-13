@@ -215,9 +215,11 @@ class LooseFileFallbackTests(StreamingTestCase):
 
         with self.assertLogs(LOGGER, "WARNING"):
             self.assertEqual(set(self.read_numbers([1, 2])), {1})
-        with self.assertLogs(LOGGER, "WARNING"):
-            with self.assertRaises(chapter_utils.ChapterReadError):
-                self.read_numbers([1, 2], strict=True)
+        with (
+            self.assertLogs(LOGGER, "WARNING"),
+            self.assertRaises(chapter_utils.ChapterReadError),
+        ):
+            self.read_numbers([1, 2], strict=True)
 
     def test_a_broken_member_nobody_asked_for_does_not_fail_a_strict_read(self) -> None:
         self.skip_without_7z()
@@ -237,9 +239,11 @@ class LooseFileFallbackTests(StreamingTestCase):
 
         with self.assertLogs(LOGGER, "WARNING"):
             self.assertEqual(self.read_numbers([1]), {})
-        with self.assertLogs(LOGGER, "WARNING"):
-            with self.assertRaises(chapter_utils.ChapterReadError):
-                self.read_numbers([1], strict=True)
+        with (
+            self.assertLogs(LOGGER, "WARNING"),
+            self.assertRaises(chapter_utils.ChapterReadError),
+        ):
+            self.read_numbers([1], strict=True)
 
 
 class CorruptArchiveTests(StreamingTestCase):
@@ -384,17 +388,24 @@ class SourceLockTests(StreamingTestCase):
             pass
 
     def test_shared_readers_do_not_block_each_other(self) -> None:
-        with source_lock(self.dir, shared=True):
-            with source_lock(self.dir, shared=True, timeout=1):
-                pass
+        with (
+            source_lock(self.dir, shared=True),
+            source_lock(self.dir, shared=True, timeout=1),
+        ):
+            pass
 
     def test_a_reader_waits_for_a_writer_and_times_out(self) -> None:
-        with source_lock(self.dir), self.assertRaises(SourceLockTimeout):
-            with source_lock(self.dir, shared=True, timeout=0.1):
-                pass
+        with (
+            source_lock(self.dir),
+            self.assertRaises(SourceLockTimeout),
+            source_lock(self.dir, shared=True, timeout=0.1),
+        ):
+            pass
 
     def test_a_writer_waits_for_a_reader_and_times_out(self) -> None:
-        with source_lock(self.dir, shared=True):
-            with self.assertRaises(SourceLockTimeout):
-                with source_lock(self.dir, timeout=0.1):
-                    pass
+        with (
+            source_lock(self.dir, shared=True),
+            self.assertRaises(SourceLockTimeout),
+            source_lock(self.dir, timeout=0.1),
+        ):
+            pass

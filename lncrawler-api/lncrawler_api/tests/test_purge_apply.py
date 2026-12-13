@@ -205,11 +205,14 @@ class DeleteCoveredSourceTests(ApplyTestCase):
             return_value=registry(enabled=["here.example"]),
         ):
             purge_v2.write_decisions(purge_v2.evaluate())
-        before = open(purge_v2.decision_path(), "rb").read()
+        with open(purge_v2.decision_path(), "rb") as decisions:
+            before = decisions.read()
 
         self.apply(registry(enabled=["here.example"]))
 
-        self.assertEqual(open(purge_v2.decision_path(), "rb").read(), before)
+        with open(purge_v2.decision_path(), "rb") as decisions:
+            after = decisions.read()
+        self.assertEqual(after, before)
         self.assertTrue(os.path.exists(purge_apply.applied_path()))
         self.assertEqual(
             json.loads(read(purge_v2.decision_path()))["decisions"][0]["action"],
@@ -1141,7 +1144,8 @@ class KillSwitchTests(ApplyTestCase):
             return_value=registry(enabled=["here.example"]),
         ):
             call_command("purge_library", stdout=stdout)
-        first = open(purge_v2.decision_path(), "rb").read()
+        with open(purge_v2.decision_path(), "rb") as decisions:
+            first = decisions.read()
         # A second report-only run: same bytes, and still nothing written but the table.
         with patch.object(
             purge_v2,
@@ -1150,7 +1154,9 @@ class KillSwitchTests(ApplyTestCase):
         ):
             call_command("purge_library", stdout=stdout)
 
-        self.assertEqual(open(purge_v2.decision_path(), "rb").read(), first)
+        with open(purge_v2.decision_path(), "rb") as decisions:
+            second = decisions.read()
+        self.assertEqual(second, first)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(
             sorted(os.listdir(os.path.join(self.library, novel.novel_path))), folders

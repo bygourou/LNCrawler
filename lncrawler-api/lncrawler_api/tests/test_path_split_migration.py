@@ -68,7 +68,7 @@ class PathSplitMigrationTests(TransactionTestCase):
         m = self._models(apps)
         # A normal novel with no novel_path yet: the parent of its source path names the folder.
         lotm = m["Novel"].objects.create(slug="lotm", novel_path=None)
-        site = self._source(
+        self._source(
             m,
             lotm,
             "site",

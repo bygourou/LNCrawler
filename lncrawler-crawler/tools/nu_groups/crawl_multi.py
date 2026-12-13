@@ -89,7 +89,8 @@ def domains(html, exclude=()):
 def save(source, rows):
     os.makedirs(CACHE, exist_ok=True)
     path = f"{CACHE}/{source}.json"
-    json.dump(rows, open(path, "w"), indent=1)
+    with open(path, "w") as fh:
+        json.dump(rows, fh, indent=1)
     print(f"{source}: {len(rows)} records -> {path}")
     return path
 

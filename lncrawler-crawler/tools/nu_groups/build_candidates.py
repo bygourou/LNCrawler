@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Build the list of group sites we could add as sources.
 
 Reads ``groups_checked.csv`` and writes ``$NU_GROUPS_DIR/candidates.csv``, one row per

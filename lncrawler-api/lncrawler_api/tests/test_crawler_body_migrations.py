@@ -10,6 +10,8 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
+from typing import ClassVar, Never
+
 from lncrawl.constants import SOURCES_DIR
 from lncrawl.core import downloader
 from lncrawl.core.body_migrations import drop_matching, sub_text
@@ -17,7 +19,6 @@ from lncrawl.core.crawler import Crawler
 from lncrawl.core.sources import _apply_module, _import_module_from_path
 from lncrawl.models.chapter import Chapter
 from lncrawl.utils.words import count_words
-from typing import Never
 
 URL = "http://migrate.invalid/novel/chapter-1"
 
@@ -25,7 +26,7 @@ URL = "http://migrate.invalid/novel/chapter-1"
 class _ChainCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 3
-    body_migrations = {2: "_to_v2", 3: "_to_v3"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_to_v2", 3: "_to_v3"}
 
     def _to_v2(self, body, chapter):
         return body + "-2"
@@ -38,7 +39,7 @@ class _BreakingCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 3
     # Version 2 is missing: a breaking change, nothing upgrades from 1.
-    body_migrations = {3: "_to_v3"}
+    body_migrations: ClassVar[dict[int, str]] = {3: "_to_v3"}
 
     def _to_v3(self, body, chapter):
         return body + "-3"
@@ -47,7 +48,7 @@ class _BreakingCrawler(Crawler):
 class _GiveUpCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 2
-    body_migrations = {2: "_to_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_to_v2"}
 
     def _to_v2(self, body, chapter) -> None:
         return None
@@ -56,7 +57,7 @@ class _GiveUpCrawler(Crawler):
 class _WatermarkCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 2
-    body_migrations = {2: "_drop_watermark"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_drop_watermark"}
 
     def _drop_watermark(self, body, chapter):
         return drop_matching(body, "WATERMARK")
@@ -65,7 +66,7 @@ class _WatermarkCrawler(Crawler):
 class _RaisingCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 2
-    body_migrations = {2: "_boom"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_boom"}
 
     def _boom(self, body, chapter) -> Never:
         raise ValueError("cannot migrate")
@@ -74,7 +75,7 @@ class _RaisingCrawler(Crawler):
 class _SpacerOnlyCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 2
-    body_migrations = {2: "_spacer"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_spacer"}
 
     def _spacer(self, body, chapter) -> str:
         return "<p> </p>"
@@ -83,7 +84,7 @@ class _SpacerOnlyCrawler(Crawler):
 class _EmptyStringCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 2
-    body_migrations = {2: "_empty"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_empty"}
 
     def _empty(self, body, chapter) -> str:
         return ""
@@ -92,7 +93,7 @@ class _EmptyStringCrawler(Crawler):
 class _ImageMutatingCrawler(Crawler):
     base_url = "http://migrate.invalid/"
     version = 2
-    body_migrations = {2: "_mutate_images"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_mutate_images"}
 
     def _mutate_images(self, body, chapter):
         chapter["images"]["images/x.jpg"] = "changed.jpg"
@@ -330,7 +331,7 @@ class SourceMigrationMapTests(SimpleTestCase):
             with self.subTest(source=path):
                 try:
                     module = _import_module_from_path(path)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 -- the test asserts that any failure type is contained
                     self.fail(f"{path} failed to import: {type(e).__name__}: {e}")
                 self.assertIsNotNone(module, f"{path} has no import spec")
                 for cls in _apply_module(path, module):

@@ -621,10 +621,9 @@ class AuthorMergeTaskTests(TestCase):
 
     def test_parse_drops_invalid_entries_and_rejects_empty_replies(self) -> None:
         content = (
-            '{"results": [{"id": %d, "names": "Pen Name / Real Name", "relation": "translation"},'
-            ' {"id": %d, "names": "Pen Name / Real Name", "relation": "same"},'
+            f'{{"results": [{{"id": {self.candidate.pk}, "names": "Pen Name / Real Name", "relation": "translation"}},'
+            f' {{"id": {self.candidate.pk}, "names": "Pen Name / Real Name", "relation": "same"}},'
             ' {"id": 999, "names": "Pen Name / Real Name", "relation": "translation"}]}'
-            % (self.candidate.pk, self.candidate.pk)
         )
         judged = self.task.parse([self.candidate], None, content)
         self.assertEqual(list(judged), [self.candidate.pk])
@@ -681,9 +680,11 @@ class ImportAuthorLockingTests(TestCase):
 
     def test_gives_up_after_the_attempt_limit_and_keeps_old_links(self) -> None:
         self.source.authors.add(self.okina)
-        with mock.patch.object(source_links, "lock_pks", return_value=set()) as lock:
-            with self.assertRaises(AuthorImportError):
-                _set_source_authors(self.source, ["Cuttlefish That Loves Diving"])
+        with (
+            mock.patch.object(source_links, "lock_pks", return_value=set()) as lock,
+            self.assertRaises(AuthorImportError),
+        ):
+            _set_source_authors(self.source, ["Cuttlefish That Loves Diving"])
         self.assertEqual(lock.call_count, AUTHOR_IMPORT_ATTEMPTS)
         self.assertEqual(list(self.source.authors.all()), [self.okina])
 

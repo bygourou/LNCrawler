@@ -2,7 +2,7 @@
 
 import json
 import os
-from datetime import date, timedelta
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -68,7 +68,7 @@ class MergeNovelsTests(MergeTestCase):
         WeeklySourceView.objects.create(
             source=self.dup_source,
             granularity=WeeklySourceView.DAY,
-            day=date.today(),
+            day=timezone.localdate(),
             views=3,
         )
         other = bare_novel("other", "other")
@@ -1266,7 +1266,7 @@ class DedupeSourceViewTests(MergeTestCase):
         )
 
     def test_same_day_bot_and_user_buckets_merge_by_kind(self) -> None:
-        today = date.today()
+        today = timezone.localdate()
         WeeklySourceView.objects.create(
             source=self.winner, granularity=WeeklySourceView.DAY, day=today, views=2
         )

@@ -22,6 +22,7 @@ import importlib.util
 import io
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from django.core.management import call_command
@@ -34,8 +35,9 @@ from ..verify import sources as verify_sources
 from ..verify.checks import FAIL, INFO, NA, PASS, Cover, browse, cover, search
 
 ensure_crawler_on_path()
-from lncrawl.core.crawler import Crawler
 from typing import Never
+
+from lncrawl.core.crawler import Crawler
 
 DATA = Path(__file__).with_name("data")
 
@@ -133,7 +135,7 @@ class LiveCaptureTests(SimpleTestCase):
 class FakeCrawler(Crawler):
     """A crawler shaped like a source, for the things a captured page cannot show."""
 
-    base_url = ["https://fake.test/"]
+    base_url: ClassVar[list[str]] = ["https://fake.test/"]
     language = "en"
     cover_size = (90, 90)
 

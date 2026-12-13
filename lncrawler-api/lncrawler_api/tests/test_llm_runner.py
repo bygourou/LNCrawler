@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import timedelta
+from typing import Never
 from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
@@ -16,7 +17,6 @@ from ..services.llm_service import LLMError, RateLimited
 from ..services.merge_service import fold_tag, merge_novels
 from .helpers import MergeTestCase, make_novel
 from .llm_helpers import llm_chain
-from typing import Never
 
 
 def make_candidate(kind, target_ids, names=(), **extra):

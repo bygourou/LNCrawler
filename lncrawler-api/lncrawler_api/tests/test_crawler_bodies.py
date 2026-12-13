@@ -257,7 +257,7 @@ class EarlyRecordTests(CrawlCase):
     def test_an_inserted_chapter_leaves_the_early_names_unchanged(self) -> None:
         self.crawl([chapter(1), chapter(2)], {url(n): body(f"m{n}") for n in (1, 2)})
 
-        app, calls, early = self.crawl_capturing_early_record(
+        _app, calls, early = self.crawl_capturing_early_record(
             [chapter(1), chapter(2, url(3)), chapter(3, url(2))],
             {url(n): body(f"m{n}") for n in (1, 2, 3)},
         )
@@ -288,7 +288,7 @@ class EarlyRecordTests(CrawlCase):
             encoding="utf-8",
         )
 
-        app, calls, early = self.crawl_capturing_early_record(
+        _app, calls, early = self.crawl_capturing_early_record(
             [chapter(1)], {url(1): body("fresh")}
         )
 
@@ -402,7 +402,7 @@ class ShortChapterTests(CrawlCase):
         with mock.patch.object(
             downloader, "count_words", lambda text: counted.append(text) or real(text)
         ):
-            app, calls = self.crawl([chapter(1)], {url(1): body("unused")})
+            _app, calls = self.crawl([chapter(1)], {url(1): body("unused")})
 
         self.assertEqual(calls, [])
         self.assertEqual(counted, [])
@@ -627,10 +627,12 @@ class SourceLockTests(SimpleTestCase):
         try:
             fcntl.flock(holder, fcntl.LOCK_EX)
             # Through the environment: a fractional budget must not fall back to 120 s.
-            with mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}):
-                with self.assertRaises(downloader.SourceLockTimeout):
-                    with downloader._source_lock(tmp, shared=True):
-                        self.fail("the lock must not be granted while it is held")
+            with (
+                mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}),
+                self.assertRaises(downloader.SourceLockTimeout),
+                downloader._source_lock(tmp, shared=True),
+            ):
+                self.fail("the lock must not be granted while it is held")
         finally:
             fcntl.flock(holder, fcntl.LOCK_UN)
             os.close(holder)
@@ -640,10 +642,12 @@ class SourceLockTests(SimpleTestCase):
         tmp, holder = self.lock_file()
         try:
             fcntl.flock(holder, fcntl.LOCK_SH)
-            with mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}):
-                with self.assertRaises(downloader.SourceLockTimeout):
-                    with downloader._source_lock(tmp):
-                        self.fail("an exclusive hold must wait out a shared reader")
+            with (
+                mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}),
+                self.assertRaises(downloader.SourceLockTimeout),
+                downloader._source_lock(tmp),
+            ):
+                self.fail("an exclusive hold must wait out a shared reader")
         finally:
             fcntl.flock(holder, fcntl.LOCK_UN)
             os.close(holder)
@@ -662,9 +666,11 @@ class SourceLockTests(SimpleTestCase):
             started = time.monotonic()
             # A generous deadline: the point is that the acquire retries and then wins, not
             # that it gives up (blocking `flock` would pass the old version of this test).
-            with mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "5"}):
-                with downloader._source_lock(tmp):
-                    waited = time.monotonic() - started
+            with (
+                mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "5"}),
+                downloader._source_lock(tmp),
+            ):
+                waited = time.monotonic() - started
         finally:
             thread.join()
             os.close(holder)
@@ -672,9 +678,11 @@ class SourceLockTests(SimpleTestCase):
         self.assertGreaterEqual(waited, 0.25)
 
     def test_a_malformed_lock_timeout_keeps_the_default_and_warns(self) -> None:
-        with mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "two minutes"}):
-            with self.assertLogs("lncrawl.core.downloader", level="WARNING") as logs:
-                timeout = downloader._lock_timeout()
+        with (
+            mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "two minutes"}),
+            self.assertLogs("lncrawl.core.downloader", level="WARNING") as logs,
+        ):
+            timeout = downloader._lock_timeout()
 
         self.assertEqual(timeout, downloader.SOURCE_LOCK_TIMEOUT)
         self.assertEqual(len(logs.output), 1)
@@ -691,11 +699,13 @@ class LockedSourceCrawlTests(CrawlCase):
         )
         try:
             fcntl.flock(holder, fcntl.LOCK_EX)
-            with mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}):
-                # The read of the first body's file is where it has to surface: swallowed
-                # here, the crawl would import a source it could not read as a fresh one.
-                with self.assertRaises(downloader.SourceLockTimeout):
-                    app.start_download()
+            # The read of the first body's file is where it has to surface: swallowed
+            # here, the crawl would import a source it could not read as a fresh one.
+            with (
+                mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}),
+                self.assertRaises(downloader.SourceLockTimeout),
+            ):
+                app.start_download()
         finally:
             fcntl.flock(holder, fcntl.LOCK_UN)
             os.close(holder)
@@ -795,7 +805,7 @@ class InsertedChapterTests(CrawlCase):
         self.assertEqual(len(app.chapters), 4)
 
     def test_every_chapter_reads_its_own_body_through_its_body_file(self) -> None:
-        app, _ = self.insert()
+        _app, _ = self.insert()
 
         record = self.record()
         self.assertEqual(
@@ -816,7 +826,7 @@ class InsertedChapterTests(CrawlCase):
             )
 
     def test_the_record_is_complete_for_the_shifted_chapters(self) -> None:
-        app, _ = self.insert()
+        _app, _ = self.insert()
 
         record = self.record()
         self.assertTrue(record.crawl.completed)
@@ -855,7 +865,7 @@ class StatsReuseTests(CrawlCase):
             mock.patch.object(downloader, "count_words", spy("words", real_count)),
             mock.patch.object(downloader, "fingerprint", spy("hash", real_hash)),
         ):
-            app, calls = self.crawl(
+            _app, calls = self.crawl(
                 [
                     chapter(1),
                     chapter(2, url(9)),
@@ -880,7 +890,7 @@ class StatsReuseTests(CrawlCase):
 
 class PlaceholderTests(CrawlCase):
     def test_a_placeholder_chapter_carries_no_word_count_or_fingerprint(self) -> None:
-        app, calls = self.crawl([chapter(1), chapter(2)], {url(1): body("one")})
+        _app, calls = self.crawl([chapter(1), chapter(2)], {url(1): body("one")})
 
         self.assertEqual(calls, [url(1), url(2)])
         record = self.record()
@@ -1108,7 +1118,7 @@ class ArchivedBodyTests(CrawlCase):
         self.archive()
         self.assertFalse((self.source_dir / "json").exists())
 
-        app, calls = self.crawl(chapters, bodies)
+        _app, calls = self.crawl(chapters, bodies)
 
         self.assertEqual(calls, [])
         self.assertFalse((self.source_dir / "json").exists())

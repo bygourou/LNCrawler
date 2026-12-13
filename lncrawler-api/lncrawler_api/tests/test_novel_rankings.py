@@ -1,6 +1,6 @@
 """Tests for the scheduler-refreshed Novel.rank_* projections and the search sorts that read them."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.core.cache import cache
 from django.test import TestCase
@@ -15,7 +15,7 @@ from .helpers import make_novel, make_source
 class NovelRankingRefreshTests(TestCase):
     def setUp(self) -> None:
         cache.clear()
-        self.today = date.today()
+        self.today = timezone.localdate()
         self.external = ExternalSource.objects.create(source_name="rank-site")
 
         self.alpha = make_novel("Alpha", "alpha")
@@ -96,7 +96,7 @@ class NovelRankingRefreshTests(TestCase):
 class NovelRankingSearchTests(TestCase):
     def setUp(self) -> None:
         cache.clear()
-        today = date.today()
+        today = timezone.localdate()
         external = ExternalSource.objects.create(source_name="rank-search-site")
 
         def make(title, total_views, week_views, ratings):

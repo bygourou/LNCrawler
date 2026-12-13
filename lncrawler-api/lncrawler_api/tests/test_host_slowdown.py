@@ -11,8 +11,9 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from lncrawl.core import taskman
 from typing import Never
+
+from lncrawl.core import taskman
 
 
 class FakeTime:

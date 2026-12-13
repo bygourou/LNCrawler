@@ -331,9 +331,9 @@ class SearchMonitorTests(TransactionTestCase):
                 return_value=lambda: app,
             ),
             patch.object(DownloaderService, "_setup_django"),
+            patch.object(Job, "update_search_results", record),
         ):
-            with patch.object(Job, "update_search_results", record):
-                DownloaderService._run_search_process(self.job.id, "solo leveling")
+            DownloaderService._run_search_process(self.job.id, "solo leveling")
 
         self.job.refresh_from_db()
         partial = [results for results in written if results.get("partial")]
@@ -399,26 +399,28 @@ class SearchCancelTests(TransactionTestCase):
             written.append(results)
             return original_update(job, results)
 
-        with patch(
-            "lncrawler_api.services.downloader_service._load_app",
-            return_value=lambda: app,
+        with (
+            patch(
+                "lncrawler_api.services.downloader_service._load_app",
+                return_value=lambda: app,
+            ),
+            patch.object(DownloaderService, "_setup_django"),
+            patch.object(Job, "update_search_results", record),
         ):
-            with patch.object(DownloaderService, "_setup_django"):
-                with patch.object(Job, "update_search_results", record):
-                    worker = threading.Thread(
-                        target=DownloaderService._run_search_process,
-                        args=(job.id, "solo leveling"),
-                    )
-                    worker.start()
-                    self.assertTrue(app.started.wait(30), "the search never started")
-                    Job.objects.filter(pk=job.id).update(status=Job.STATUS_FAILED)
-                    # The monitor is what cancels the app, one poll later; wait for it rather
-                    # than hoping a fixed sleep outlasted it.
-                    self.assertTrue(
-                        app._cancelled.wait(30),
-                        "the monitor never cancelled the search",
-                    )
-                    worker.join(timeout=30)
+            worker = threading.Thread(
+                target=DownloaderService._run_search_process,
+                args=(job.id, "solo leveling"),
+            )
+            worker.start()
+            self.assertTrue(app.started.wait(30), "the search never started")
+            Job.objects.filter(pk=job.id).update(status=Job.STATUS_FAILED)
+            # The monitor is what cancels the app, one poll later; wait for it rather
+            # than hoping a fixed sleep outlasted it.
+            self.assertTrue(
+                app._cancelled.wait(30),
+                "the monitor never cancelled the search",
+            )
+            worker.join(timeout=30)
 
         self.assertFalse(worker.is_alive())
         self.assertGreaterEqual(app.cancel_calls, 1)

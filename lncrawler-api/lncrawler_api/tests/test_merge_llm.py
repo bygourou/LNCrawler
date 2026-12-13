@@ -7,6 +7,7 @@ The runner's own rules (decide, claims, drop of gone targets) are in test_llm_ru
 import json
 import shutil
 import tempfile
+from typing import Never
 from unittest import mock
 
 from django.core.management import call_command
@@ -18,7 +19,6 @@ from ..services import llm_service, llm_tasks
 from .helpers import MergeTestCase, make_novel
 from .llm_helpers import llm_chain
 from .test_candidate_apply import novel_pair, two_novels
-from typing import Never
 
 
 def _chat_payload(content, finish_reason="stop", total_tokens=120):
@@ -404,14 +404,16 @@ class LLMCallLedgerTests(MergeTestCase):
         )
         messages = llm_service.build_messages({"title": "a"}, {"title": "b"})
         providers = [_provider("first"), _provider("second")]
-        with mock.patch.object(llm_service, "providers", return_value=providers):
-            with override_settings(**llm_chain()):
-                _content, tokens, provider, _call = llm_service.chat(
-                    messages,
-                    2048,
-                    "novel_merge",
-                    session=session,
-                )
+        with (
+            mock.patch.object(llm_service, "providers", return_value=providers),
+            override_settings(**llm_chain()),
+        ):
+            _content, tokens, provider, _call = llm_service.chat(
+                messages,
+                2048,
+                "novel_merge",
+                session=session,
+            )
         self.assertEqual(provider.name, "second")
         self.assertEqual(tokens, 300)
         # The 500 of the first provider is not charged: one row, under the second.

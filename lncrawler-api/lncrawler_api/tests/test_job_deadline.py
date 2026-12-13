@@ -7,6 +7,8 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
+from typing import ClassVar, Never
+
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import (
     FallbackToBrowser,
@@ -16,7 +18,6 @@ from lncrawl.core.scraper import Scraper
 from lncrawl.models import Chapter
 from lncrawl.templates.browser import shared
 from lncrawl.templates.browser.basic import BasicBrowserTemplate
-from typing import Never
 
 
 class SleepyCrawler(Crawler):
@@ -78,8 +79,7 @@ class JobDeadlineTests(SimpleTestCase):
         ]
         collected = []
         with self.assertRaises(JobDeadlineExceeded):
-            for chapter in crawler.download_chapters(chapters):
-                collected.append(chapter)
+            collected = list(crawler.download_chapters(chapters))
         # Every chapter body succeeded; the collection is cut short by the deadline itself.
         self.assertEqual(collected, [])
 
@@ -90,9 +90,11 @@ class JobDeadlineTests(SimpleTestCase):
         crawler.started_at -= 31
         session = CountingSession()
         crawler.scraper = session
-        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
-            with self.assertRaises(JobDeadlineExceeded):
-                crawler.get_response("https://example.test/novel", max_retries=0)
+        with (
+            mock.patch("lncrawl.core.scraper._host_is_public", return_value=True),
+            self.assertRaises(JobDeadlineExceeded),
+        ):
+            crawler.get_response("https://example.test/novel", max_retries=0)
         self.assertEqual(session.calls, 0)
 
     def test_a_request_within_the_deadline_is_made(self) -> None:
@@ -101,9 +103,11 @@ class JobDeadlineTests(SimpleTestCase):
         crawler.job_deadline = 30
         session = CountingSession()
         crawler.scraper = session
-        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
-            with self.assertRaises(AssertionError):
-                crawler.get_response("https://example.test/novel", max_retries=0)
+        with (
+            mock.patch("lncrawl.core.scraper._host_is_public", return_value=True),
+            self.assertRaises(AssertionError),
+        ):
+            crawler.get_response("https://example.test/novel", max_retries=0)
         self.assertEqual(session.calls, 1)
 
     def test_zero_disables_the_deadline(self) -> None:
@@ -131,16 +135,18 @@ class JobDeadlineTests(SimpleTestCase):
         self.addCleanup(crawler.close)
         crawler.job_deadline = 30
         crawler.started_at -= 31
-        with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
-            with self.assertRaises(JobDeadlineExceeded):
-                crawler.get_response("https://example.test/novel", max_retries=0)
+        with (
+            mock.patch("lncrawl.core.scraper._host_is_public", return_value=True),
+            self.assertRaises(JobDeadlineExceeded),
+        ):
+            crawler.get_response("https://example.test/novel", max_retries=0)
         self.assertFalse(crawler.rate_limited)
 
 
 class FakePage:
     """Enough of `Browser` to run a browser phase: a page, a class `visit`, a close."""
 
-    instances = []
+    instances: ClassVar[list[FakePage]] = []
 
     def __init__(self, **kwargs) -> None:
         self.kwargs = kwargs

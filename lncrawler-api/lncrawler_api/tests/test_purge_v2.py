@@ -480,7 +480,7 @@ class MTLTests(PurgeTestCase):
     def test_the_translation_type_label_deletes_and_loses_every_comment(self) -> None:
         novel = bare_novel("n")
         mtl = self.add_source(novel, "mtl.example", chapters=5, translation_type="mtl")
-        small = self.add_source(novel, "small.example", chapters=4)
+        self.add_source(novel, "small.example", chapters=4)
         big = self.add_source(novel, "big.example", chapters=30)
         self.comment(mtl, 1)
         self.comment(mtl, 2)

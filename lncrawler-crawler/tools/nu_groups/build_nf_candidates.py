@@ -27,7 +27,9 @@ PLATFORMS = (
 )
 known = set()
 for p in glob.glob(f"{SRC}/**/*.py", recursive=True):
-    for h in re.findall(r"https?://([a-zA-Z0-9.-]+)", open(p, errors="ignore").read()):
+    with open(p, errors="ignore") as fh:
+        text = fh.read()
+    for h in re.findall(r"https?://([a-zA-Z0-9.-]+)", text):
         known.add(h.lower().removeprefix("www."))
 
 
@@ -38,8 +40,10 @@ def hosted_on(d):
     return ""
 
 
-directory = {r["slug"]: r for r in csv.DictReader(open(f"{NF}/directory.csv"))}
-sites = json.load(open(f"{NF}/sites.json"))
+with open(f"{NF}/directory.csv") as fh:
+    directory = {r["slug"]: r for r in csv.DictReader(fh)}
+with open(f"{NF}/sites.json") as fh:
+    sites = json.load(fh)
 best = {}
 for slug, info in sites.items():
     if not info.get("website"):

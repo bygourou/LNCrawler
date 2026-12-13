@@ -35,9 +35,11 @@ class ChapterAccessTests(TestCase):
     def test_an_unreadable_folder_logs_the_body_name_not_a_position(self) -> None:
         # A file where the source folder should be: the read fails before any lock is taken,
         # and the warning must name the body — most reads pass no position at all.
-        with tempfile.NamedTemporaryFile(suffix=".json") as handle:
-            with self.assertLogs(LOGGER, level="WARNING") as logs:
-                self.assertIsNone(get_chapter(handle.name, 3))
+        with (
+            tempfile.NamedTemporaryFile(suffix=".json") as handle,
+            self.assertLogs(LOGGER, level="WARNING") as logs,
+        ):
+            self.assertIsNone(get_chapter(handle.name, 3))
         self.assertIn("json/00003.json", "\n".join(logs.output))
 
 

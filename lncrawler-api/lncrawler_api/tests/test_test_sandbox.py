@@ -95,6 +95,7 @@ class SandboxTests(SimpleTestCase):
             capture_output=True,
             text=True,
             timeout=120,
+            check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         line = [ln for ln in proc.stdout.splitlines() if ln.startswith("SANDBOX:")]

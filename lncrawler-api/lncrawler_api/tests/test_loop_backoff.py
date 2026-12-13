@@ -337,5 +337,6 @@ class StandaloneTests(SimpleTestCase):
             capture_output=True,
             text=True,
             env=env,
+            check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -36,8 +36,9 @@ from ..utils.folders import make_subfolders
 from .helpers import MergeTestCase, bare_novel
 
 ensure_crawler_on_path()
-from lncrawl.core import downloader
 from typing import Never
+
+from lncrawl.core import downloader
 
 ACTIVE_STATUSES = (
     Job.STATUS_CREATED,
@@ -71,9 +72,8 @@ class LockedMoveTests(MergeTestCase):
         for status in ACTIVE_STATUSES:
             with self.subTest(status=status):
                 job = make_job(status, self.novel)
-                with self.assertRaises(FolderBusy):
-                    with locked_move(self.novel):
-                        self.fail("the block must not run while a crawl is active")
+                with self.assertRaises(FolderBusy), locked_move(self.novel):
+                    self.fail("the block must not run while a crawl is active")
                 job.delete()
 
     def test_finished_crawl_does_not_block(self) -> None:
@@ -102,13 +102,16 @@ class LockedMoveTests(MergeTestCase):
     def test_exception_inside_locked_move_undoes_disk_and_database(self) -> Never:
         old = os.path.join(self.tmp, "lotm")
         new = os.path.join(self.tmp, "renamed")
-        with self.assertRaises(RuntimeError), locked_move(self.novel):
-            with file_journal() as files:
-                with transaction.atomic():
-                    files.move(old, new)
-                    self.novel.novel_path = "renamed"
-                    self.novel.save(update_fields=["novel_path"])
-                    raise RuntimeError("boom")
+        with (
+            self.assertRaises(RuntimeError),
+            locked_move(self.novel),
+            file_journal() as files,
+            transaction.atomic(),
+        ):
+            files.move(old, new)
+            self.novel.novel_path = "renamed"
+            self.novel.save(update_fields=["novel_path"])
+            raise RuntimeError("boom")
         self.assertTrue(os.path.isdir(os.path.join(old, "site-a")))
         self.assertFalse(os.path.exists(new))
         self.novel.refresh_from_db()
@@ -128,11 +131,10 @@ class LockedMoveTests(MergeTestCase):
                 Job.objects.filter(pk=job.pk).update(
                     target_url=target, lease_until=timezone.now() + timedelta(minutes=2)
                 )
-                with self.assertRaises(FolderBusy):
-                    with locked_move(self.novel):
-                        self.fail(
-                            "the block must not run while a leased crawl writes into the folder"
-                        )
+                with self.assertRaises(FolderBusy), locked_move(self.novel):
+                    self.fail(
+                        "the block must not run while a leased crawl writes into the folder"
+                    )
                 job.delete()
 
     def test_an_expired_lease_does_not_block_the_move(self) -> None:
@@ -452,7 +454,6 @@ class BusyMessageTests(MergeTestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "lotm", "site-a")))
 
     def test_candidate_apply_raises_candidate_error_with_the_busy_message(self) -> None:
-        token = timezone.now()
         candidate = Candidate.objects.create(
             kind=llm_tasks.NovelMergeTask.name,
             target_ids=[str(self.duplicate.pk), str(self.target.pk)],

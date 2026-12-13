@@ -11,6 +11,8 @@ from ..models import Job
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
+from typing import ClassVar, Never
+
 from lncrawl.core.exeptions import (
     FallbackToBrowser,
     JobDeadlineExceeded,
@@ -21,7 +23,6 @@ from lncrawl.models import Chapter
 from lncrawl.templates.browser import shared
 from lncrawl.templates.browser.basic import BasicBrowserTemplate
 from lncrawl.templates.browser.shared import BrowserLockTimeout
-from typing import Never
 
 
 class ExampleTemplate(BasicBrowserTemplate):
@@ -60,7 +61,7 @@ class FakeContext:
 class FakeBrowser:
     """Records construction/close; enough of Browser for the templates to call it."""
 
-    instances = []
+    instances: ClassVar[list[FakeBrowser]] = []
 
     def __init__(self, **kwargs) -> None:
         self.kwargs = kwargs
@@ -223,9 +224,11 @@ class SharedBrowserTests(SimpleTestCase):
         self.assertTrue(holding.wait(10))
 
         started = time.monotonic()
-        with mock.patch.object(shared, "USE_LOCK_TIMEOUT", 0.05):
-            with self.assertRaises(LNException) as raised:
-                shared.acquire_browser()
+        with (
+            mock.patch.object(shared, "USE_LOCK_TIMEOUT", 0.05),
+            self.assertRaises(LNException) as raised,
+        ):
+            shared.acquire_browser()
         self.assertLess(time.monotonic() - started, 10)
         self.assertIn("still in use", str(raised.exception))
         # Nothing was launched behind the wedged holder's back.
@@ -265,9 +268,11 @@ class SharedBrowserTests(SimpleTestCase):
         )
 
         started = time.monotonic()
-        with mock.patch.object(shared, "USE_LOCK_TIMEOUT", 0.05):
-            with self.assertRaises(BrowserLockTimeout):
-                list(crawler.download_chapters([first, second]))
+        with (
+            mock.patch.object(shared, "USE_LOCK_TIMEOUT", 0.05),
+            self.assertRaises(BrowserLockTimeout),
+        ):
+            list(crawler.download_chapters([first, second]))
         # One bound, not one per chapter.
         self.assertLess(time.monotonic() - started, 10)
         self.assertEqual(crawler.download_chapter_body_in_browser.call_count, 0)

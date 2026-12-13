@@ -638,7 +638,7 @@ class LiveCheckCommandTests(TestCase):
             summary_before,
         )
 
-        code, runner, out, _e = self.run_command(
+        code, runner, _out, _e = self.run_command(
             {"a.test": payload("a.test")}, "--force"
         )
         self.assertEqual(code, 0)

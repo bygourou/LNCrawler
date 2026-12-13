@@ -132,7 +132,7 @@ class StreamedRestoreTests(ColdSourceCase):
     def test_the_restored_bodies_are_the_ones_the_loose_files_held(self) -> None:
         names, bodies_by_name = self.cold_source(5)
 
-        seen, app, calls = self.restored(self.toc(5), self.site_bodies(5))
+        seen, _app, calls = self.restored(self.toc(5), self.site_bodies(5))
 
         self.assertEqual(calls, [])
         self.assertEqual(
@@ -155,7 +155,7 @@ class StreamedRestoreTests(ColdSourceCase):
         ]
         self.assertNotEqual(listing, [names[url(number)] for number in range(1, 7)])
 
-        seen, app, calls = self.restored(self.toc(6), self.site_bodies(6))
+        seen, _app, calls = self.restored(self.toc(6), self.site_bodies(6))
 
         self.assertEqual(calls, [])
         for number in range(1, 7):
@@ -202,7 +202,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
                 side_effect=self.doctored_listing(shorten=1),
             ),
         ):
-            app, calls = self.crawl(self.toc(4), self.site_bodies(4, "fresh"))
+            _app, calls = self.crawl(self.toc(4), self.site_bodies(4, "fresh"))
 
         self.assertIn("bytes past its last listed member", "\n".join(logs.output))
         self.assert_whole_pass_discarded(4, calls, names)
@@ -221,7 +221,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
                 side_effect=self.doctored_listing(extra=[phantom]),
             ),
         ):
-            app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
+            _app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
 
         self.assertIn("bytes early", "\n".join(logs.output))
         self.assert_whole_pass_discarded(3, calls, names)
@@ -239,7 +239,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
         self.corrupt_member("marker2")
 
         with self.assertLogs(LOGGER, level="ERROR") as logs:
-            app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
+            _app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
 
         self.assertIn("7z failed reading", "\n".join(logs.output))
         self.assert_whole_pass_discarded(3, calls, names)
@@ -282,7 +282,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
             self.assertLogs(LOGGER, level="ERROR") as logs,
             mock.patch("subprocess.Popen", side_effect=fake_popen),
         ):
-            app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
+            _app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
 
         self.assertIn("Data Error", "\n".join(logs.output))
         self.assert_whole_pass_discarded(3, calls, names)
@@ -297,7 +297,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
         self.archive()
 
         with self.assertLogs(LOGGER, level="WARNING") as logs:
-            app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
+            _app, calls = self.crawl(self.toc(3), self.site_bodies(3, "fresh"))
 
         self.assertEqual(calls, [url(3)])
         self.assertIn("is not in", "\n".join(logs.output))
@@ -312,7 +312,7 @@ class LoneChapterTests(ColdSourceCase):
         names, bodies_by_name = self.cold_source(1)
 
         with mock.patch("subprocess.Popen", wraps=subprocess.Popen) as popen:
-            seen, app, calls = self.restored(self.toc(1), self.site_bodies(1))
+            seen, _app, calls = self.restored(self.toc(1), self.site_bodies(1))
 
         self.assertEqual(calls, [])
         streams = self.streams(popen)
@@ -333,9 +333,9 @@ class LockedColdSourceTests(ColdSourceCase):
             with (
                 mock.patch.dict(os.environ, {"LNCRAWL_LOCK_TIMEOUT": "0.2"}),
                 mock.patch("subprocess.Popen", wraps=subprocess.Popen) as popen,
+                self.assertRaises(downloader.SourceLockTimeout),
             ):
-                with self.assertRaises(downloader.SourceLockTimeout):
-                    self.crawl(self.toc(3), self.site_bodies(3))
+                self.crawl(self.toc(3), self.site_bodies(3))
         finally:
             fcntl.flock(holder, fcntl.LOCK_UN)
             os.close(holder)

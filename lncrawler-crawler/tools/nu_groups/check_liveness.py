@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Check that each group site from groups.csv still answers, and classify it.
 
 Requests ``https://<domain>/`` once per unique domain (16 in parallel) and writes

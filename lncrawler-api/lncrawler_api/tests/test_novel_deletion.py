@@ -5,6 +5,7 @@ import os
 import time
 from datetime import timedelta
 from io import StringIO
+from typing import Never
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
@@ -37,7 +38,6 @@ from ..services.novel_deletion import (
 from ..services.novel_operations import file_journal
 from ..services.prune.orphans import _alias_target
 from .helpers import MergeTestCase, bare_novel, make_source
-from typing import Never
 
 
 class DeleteNovelTests(MergeTestCase):
@@ -104,12 +104,14 @@ class DeleteNovelTests(MergeTestCase):
             pass
 
         # The caller's journal spans its transaction: a rollback puts the renamed folders back.
-        with self.captureOnCommitCallbacks(execute=True):
-            with self.assertRaises(Boom):
-                with file_journal() as files:
-                    with transaction.atomic():
-                        delete_novel(self.novel, files=files)
-                        raise Boom()
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            self.assertRaises(Boom),
+            file_journal() as files,
+            transaction.atomic(),
+        ):
+            delete_novel(self.novel, files=files)
+            raise Boom()
 
         self.assertTrue(Novel.objects.filter(pk=self.novel_pk).exists())
         self.assertEqual(
@@ -125,9 +127,8 @@ class DeleteNovelTests(MergeTestCase):
             novel=self.novel,
         )
 
-        with self.captureOnCommitCallbacks(execute=True):
-            with self.assertRaises(FolderBusy):
-                delete_novel(self.novel)
+        with self.captureOnCommitCallbacks(execute=True), self.assertRaises(FolderBusy):
+            delete_novel(self.novel)
 
         self.assertTrue(Novel.objects.filter(pk=self.novel.pk).exists())
         self.assertEqual(NovelFromSource.objects.filter(novel=self.novel).count(), 2)
@@ -343,9 +344,8 @@ class AfterSourceDeletedTests(MergeTestCase):
             job_type=Job.JOB_TYPE_DOWNLOAD, status=Job.STATUS_DOWNLOADING, novel=novel
         )
 
-        with self.captureOnCommitCallbacks(execute=True):
-            with self.assertRaises(FolderBusy):
-                NovelFromSourceAdmin(NovelFromSource, admin.site)._delete_source(first)
+        with self.captureOnCommitCallbacks(execute=True), self.assertRaises(FolderBusy):
+            NovelFromSourceAdmin(NovelFromSource, admin.site)._delete_source(first)
 
         self.assertEqual(NovelFromSource.objects.filter(novel=novel).count(), 2)
         self.assertTrue(os.path.isdir(os.path.join(self.tmp, "busy-two", "bt-a")))
@@ -366,11 +366,8 @@ class AfterSourceDeletedTests(MergeTestCase):
             job_type=Job.JOB_TYPE_DOWNLOAD, status=Job.STATUS_DOWNLOADING, novel=busy
         )
 
-        with self.captureOnCommitCallbacks(execute=True):
-            with self.assertRaises(FolderBusy):
-                ExternalSourceAdmin(ExternalSource, admin.site)._delete_with_sources(
-                    site
-                )
+        with self.captureOnCommitCallbacks(execute=True), self.assertRaises(FolderBusy):
+            ExternalSourceAdmin(ExternalSource, admin.site)._delete_with_sources(site)
 
         self.assertTrue(NovelFromSource.objects.filter(pk=free_source.pk).exists())
         self.assertTrue(NovelFromSource.objects.filter(pk=busy_source.pk).exists())

@@ -2,11 +2,11 @@
 
 import tempfile
 import time
+from typing import ClassVar, Never
 
 from django.test import TestCase, TransactionTestCase, override_settings
 
 from ..models import Job
-from typing import Never
 
 
 class ChapterFailureReportingTests(TestCase):
@@ -28,7 +28,7 @@ class ChapterFailureReportingTests(TestCase):
 
         class FakeChapter:
             body = ""
-            images = {}
+            images: ClassVar[dict] = {}
             success = False
 
         list(Boom().download_chapters([FakeChapter()]))
@@ -69,8 +69,8 @@ class DownloadImportFailureTests(TransactionTestCase):
             novel_title = "Untitled"
             novel_url = "http://example.invalid/novel"
             source_name = "example.invalid"
-            volumes = []
-            chapters = []
+            volumes = ()
+            chapters = ()
 
         class FakeApp:
             def __init__(self) -> None:
@@ -204,8 +204,8 @@ class DownloadCancelTests(TransactionTestCase):
             novel_title = "Untitled"
             novel_url = "http://example.invalid/novel"
             source_name = "example.invalid"
-            volumes = []
-            chapters = []
+            volumes = ()
+            chapters = ()
 
         class FakeApp:
             def __init__(self) -> None:
@@ -260,8 +260,8 @@ class DownloadCancelTests(TransactionTestCase):
             novel_title = "Untitled"
             novel_url = "http://example.invalid/novel"
             source_name = "example.invalid"
-            volumes = []
-            chapters = []
+            volumes = ()
+            chapters = ()
 
         class FakeApp:
             def __init__(self) -> None:

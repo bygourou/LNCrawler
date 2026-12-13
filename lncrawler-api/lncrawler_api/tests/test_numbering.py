@@ -268,9 +268,6 @@ class ParseTitleTests(SimpleTestCase):
                 0.8,
                 f"{language}: {report[language]} titles numbered",
             )
-        print(
-            "parse rate per language:", ", ".join(f"{k} {v}" for k, v in report.items())
-        )
 
 
 class MarkerTableTests(SimpleTestCase):

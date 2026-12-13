@@ -11,6 +11,7 @@ Exceptions are declared in ``ALLOWED`` with the reason, never silently.
 
 import re
 from io import StringIO
+from typing import ClassVar
 
 from django.core.management import call_command
 from django.db import connection
@@ -145,7 +146,7 @@ def _not_null_check(statements, table, column):
 
 class MigrationRulesTests(SimpleTestCase):
     # sqlmigrate needs the connection; nothing here writes.
-    databases = {"default"}
+    databases: ClassVar[set[str]] = {"default"}
 
     def _check(self, name, sql) -> None:
         problems = []
@@ -259,13 +260,12 @@ class MigrationRulesTests(SimpleTestCase):
                     r"ALTER COLUMN\s+\S+\s+(?:SET DATA )?TYPE", statement, re.IGNORECASE
                 ):
                     flag("ALTER COLUMN TYPE", statement)
+                # SET NOT NULL is allowed only after this migration added a NOT VALID
+                # check on that very column of that very table and validated it.
                 if re.search(
                     r"ALTER COLUMN\s+\S+\s+SET NOT NULL", statement, re.IGNORECASE
-                ):
-                    # Allowed only after this migration added a NOT VALID check on that very
-                    # column of that very table and validated it.
-                    if not not_null_shape(statement):
-                        flag("SET NOT NULL", statement)
+                ) and not not_null_shape(statement):
+                    flag("SET NOT NULL", statement)
                 default = _ADD_COLUMN_DEFAULT.search(statement)
                 if default and not _CONSTANT_DEFAULT.match(default.group(1).strip()):
                     flag("ADD COLUMN default", statement)

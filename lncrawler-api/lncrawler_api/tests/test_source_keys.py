@@ -24,6 +24,7 @@ import ast
 import importlib
 from collections import defaultdict
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import urlsplit
 
 from django.test import SimpleTestCase
@@ -203,7 +204,10 @@ class RegistrationTests(SimpleTestCase):
 
     def test_the_key_is_the_host_of_the_first_base_url(self) -> None:
         class Source(Crawler):
-            base_url = ["https://WWW.Example.COM/", "https://example.net/"]
+            base_url: ClassVar[list[str]] = [
+                "https://WWW.Example.COM/",
+                "https://example.net/",
+            ]
 
         sources_module._register(Source)
         self.assertEqual(Source.key, "example.com")
@@ -396,7 +400,7 @@ class RegistryLintTests(SimpleTestCase):
     def _lock_buckets(self):
         """What differs between the committed lock and the registry, by kind."""
         text = LOCK_PATH.read_text(encoding="utf-8")
-        committed, tombstones = self._lock_sections(text)
+        committed, _tombstones = self._lock_sections(text)
         derived = keys.lock_text(self.crawlers)
         before, after = self._parse_lock(committed), self._parse_lock(derived)
         before_by_path = {path: key for key, path in before.items()}

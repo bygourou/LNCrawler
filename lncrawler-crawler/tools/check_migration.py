@@ -128,6 +128,7 @@ def check_novel(cls, source, url, tree, n_chapters):
         capture_output=True,
         text=True,
         timeout=900,
+        check=False,
     )
     lines = [line for line in proc.stdout.splitlines() if line.startswith("{")]
     if not lines:
