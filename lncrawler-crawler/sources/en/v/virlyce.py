@@ -1,7 +1,7 @@
 import logging  # noqa: I001 -- see code
 import re
 from html import escape
-from typing import Any, cast
+from typing import cast
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -20,13 +20,13 @@ class Virlyce(Crawler):
     base_url = "https://www.virlyce.com/"
 
     def search_novel(self, query: str) -> list[SearchResult]:
-        soup = self.get_soup(f"{self.base_url[0]}?s={quote_plus(query)}")
-        results: list[Any] = []
+        soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}")
+        results: list[SearchResult] = []
         for a in soup.select("h1.entry-title a[href]"):
             url = self.absolute_url(a["href"])
             # novels are root pages; chapters are /<novel>/chapter-N/
             if urlparse(url).path.strip("/").count("/") == 0:
-                results.append({"title": a.text.strip(), "url": url})
+                results.append(SearchResult(title=a.text.strip(), url=url))
         return results[:10]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
@@ -78,9 +78,9 @@ class Virlyce(Crawler):
         # The table of contents lists each book in bold ("Book 2 – Title (Complete)")
         # above its chapter links. Only links inside paragraphs are chapters, not
         # the share buttons.
-        volumes: list[Any] = []
-        volume = None
-        book_heading = None
+        volumes: list[Volume] = []
+        volume: Volume | None = None
+        book_heading: str | None = None
         for p in soup.select("div.entry-content p"):
             for el in p.find_all(["strong", "a"]):
                 if el.name == "strong":
@@ -95,14 +95,14 @@ class Virlyce(Crawler):
                         volumes.append(volume)
                         book_heading = None
                     chap_id = len(self.chapters) + 1
-                    chapter = {
-                        "id": chap_id,
-                        "url": self.absolute_url(el["href"]),
-                        "title": el.text.strip(),
-                    }
-                    if volume is not None:
-                        chapter["volume"] = volume.id
-                    self.chapters.append(str(Chapter(**chapter)))
+                    self.chapters.append(
+                        Chapter(
+                            id=chap_id,
+                            url=self.absolute_url(el["href"]),
+                            title=el.text.strip(),
+                            volume=volume.id if volume is not None else None,
+                        )
+                    )
         self.volumes = volumes
 
     def download_chapter_body(self, chapter: Chapter) -> str:

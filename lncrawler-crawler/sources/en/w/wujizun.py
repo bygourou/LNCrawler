@@ -20,7 +20,7 @@ _LABEL_RE = re.compile(
 class Wujizun(Crawler):
     base_url = "https://wujizun.com/"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_text_regex.update(
@@ -70,8 +70,8 @@ class Wujizun(Crawler):
 
         self._read_header(toc_parts)
 
-        volume_ids: dict[str, Any] = {}
-        seen = set()
+        volume_ids: dict[str, int] = {}
+        seen: set[str] = set()
         for volume_title, a in self._chapter_links(toc_parts):
             url = self.absolute_url(a["href"])
             if url in seen:
@@ -79,19 +79,22 @@ class Wujizun(Crawler):
             seen.add(url)
 
             chap_id = len(self.chapters) + 1
-            chapter = {
-                "id": chap_id,
-                "url": url,
-                "title": " ".join(a.get_text(" ", strip=True).split()),
-            }
+            volume_id: int | None = None
             if volume_title:
                 if volume_title not in volume_ids:
                     volume_ids[volume_title] = len(volume_ids) + 1
                     self.volumes.append(
                         Volume(id=volume_ids[volume_title], title=volume_title)
                     )
-                chapter["volume"] = volume_ids[volume_title]
-            self.chapters.append(str(Chapter(**chapter)))
+                volume_id = volume_ids[volume_title]
+            self.chapters.append(
+                Chapter(
+                    id=chap_id,
+                    url=url,
+                    title=" ".join(a.get_text(" ", strip=True).split()),
+                    volume=volume_id,
+                )
+            )
 
     def _read_header(self, content: Tag) -> None:
         """Author, genre, tags and synopsis from the lines above the first heading."""
@@ -166,7 +169,7 @@ class Wujizun(Crawler):
         body_parts = soup.select_one("div.entry-content")
         return self.cleaner.extract_contents(body_parts)
 
-    def _migrate_v2(self, body: str, chapter: Chapter) -> None:
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str | None:
         # The stored body is the cleaned wrapper div: extract it like the new download does.
         div = body_migrations.parse(body).find("div")
         if div is None:

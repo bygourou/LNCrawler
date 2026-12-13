@@ -1,7 +1,10 @@
 import logging
 import re
-from typing import Any, ClassVar
+from typing import ClassVar
 from urllib.parse import quote_plus
+
+from bs4 import Tag
+from bs4.element import NavigableString
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
@@ -22,7 +25,7 @@ class ZhiEnd(Crawler):
         "http://zhi-end.blogspot.co.id/",
     ]
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.home_url = "http://zhi-end.blogspot.com/"
@@ -75,9 +78,9 @@ class ZhiEnd(Crawler):
 
         # Index post: "~> Volume N" headings (bold) followed by chapter links.
         # Walk both in document order; links before any heading stay volume-less.
-        volume_ids: dict[Any, Any] = {}
-        current_volume = None
-        seen = set()
+        volume_ids: dict[int, int] = {}
+        current_volume: int | None = None
+        seen: set[str] = set()
         for node in soup.select(
             'div.entry-content b, div.entry-content [href*="zhi-end.blogspot"]'
         ):
@@ -104,14 +107,9 @@ class ZhiEnd(Crawler):
                 continue
             seen.add(url)
             chap_id = len(self.chapters) + 1
-            chapter = {
-                "id": chap_id,
-                "url": url,
-                "title": title,
-            }
-            if current_volume is not None:
-                chapter["volume"] = current_volume
-            self.chapters.append(str(Chapter(**chapter)))
+            self.chapters.append(
+                Chapter(id=chap_id, url=url, title=title, volume=current_volume)
+            )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
@@ -128,9 +126,11 @@ class ZhiEnd(Crawler):
 
         return self.cleaner.extract_contents(body_parts)
 
-    def _migrate_v2(self, body: str, chapter: Chapter) -> None:
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str | None:
         fixed = body_migrations.drop_matching(body, nav_regex, max_length=249)
         for node in body_migrations.parse(fixed).children:
+            if not isinstance(node, (Tag, NavigableString)):
+                continue
             match = nav_anywhere_regex.search(body_migrations.block_text(node))
             if match and match.start() > 0:
                 # The marker was merged into a longer line: refetch instead.
