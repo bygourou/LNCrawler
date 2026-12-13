@@ -123,7 +123,7 @@ class PlumliziCrawler(WPCategoryTemplate):
         hrefs = {h for h in hrefs if urlparse(h).netloc.lower() == host}
         if len(hrefs) != 1:
             return ""
-        target = hrefs.pop()
+        target: str = hrefs.pop()
         if urlparse(target).path.rstrip("/") == urlparse(chapter.url).path.rstrip("/"):
             return ""
         return target

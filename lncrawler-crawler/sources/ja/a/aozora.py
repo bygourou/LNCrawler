@@ -81,14 +81,14 @@ class AozoraCrawler(Crawler):
         with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
             data = archive.read(archive.namelist()[0]).decode("utf-8-sig")
 
-        works: dict[str, Any] = {}
+        works: dict[str, dict[str, Any]] = {}
         for row in csv.DictReader(io.StringIO(data)):
             work_id = (row.get("作品ID") or "").strip()
             if not work_id:
                 continue
-            entry = works.get(work_id)
+            entry: dict[str, Any] | None = works.get(work_id)
             if entry is None:
-                entry: dict[str, Any] = {
+                entry = {
                     "id": work_id,
                     "title": (row.get("作品名") or "").strip(),
                     "reading": (row.get("作品名読み") or "").strip(),
