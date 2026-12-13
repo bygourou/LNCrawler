@@ -21,8 +21,9 @@ import gzip
 import importlib.util
 import io
 import tempfile
+from collections.abc import MutableMapping
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 from unittest import mock
 
 from django.core.management import call_command
@@ -30,9 +31,9 @@ from django.test import SimpleTestCase
 from PIL import Image
 
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
-from ..verify import VerifyError, verify_live
+from ..verify import Scorecard, VerifyError, verify_live
 from ..verify import sources as verify_sources
-from ..verify.checks import FAIL, INFO, NA, PASS, Cover, browse, cover, search
+from ..verify.checks import FAIL, INFO, NA, PASS, Check, Cover, browse, cover, search
 
 ensure_crawler_on_path()
 from typing import Never
@@ -51,7 +52,7 @@ BODIES = [
 ]
 
 
-def only(scorecard, name):
+def only(scorecard: Scorecard, name: str) -> Check:
     for item in scorecard.checks:
         if item.name == name:
             return item
@@ -63,32 +64,44 @@ def only(scorecard, name):
 class LiveCaptureTests(SimpleTestCase):
     """A real source over its captured table of contents: the live run, no network."""
 
+    module: ClassVar[Any]
+    html: ClassVar[bytes]
+
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
         path = Path(CRAWLER_DIR) / "sources/en/w/witchculttranslation.py"
         spec = importlib.util.spec_from_file_location("test_verify_live_source", path)
+        assert spec is not None
         cls.module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
         spec.loader.exec_module(cls.module)
         with gzip.open(DATA / "witchculttranslation_toc.html.gz", "rb") as handle:
             cls.html = handle.read()
 
-    def captured_source(self):
+    def captured_source(self) -> Any:
         module, html = self.module, self.html
 
-        class Captured(module.WitchCultTranslationsCrawler):
-            def get_soup(self, url, **kwargs):
-                return self.make_soup(html)
+        def get_soup(self: Any, url: str, **kwargs: Any) -> Any:
+            return self.make_soup(html)
 
-            def download_chapter_body(self, chapter):
-                return BODIES[int(chapter["id"]) % len(BODIES)]
+        def download_chapter_body(self: Any, chapter: Any) -> str:
+            return BODIES[int(chapter["id"]) % len(BODIES)]
 
-            def browse_novels(self, offset=0, limit=50):
-                return [{"title": "Re:Zero", "url": module.TOC_URL}]
+        def browse_novels(self: Any, offset: int = 0, limit: int = 50) -> Any:
+            return [{"title": "Re:Zero", "url": module.TOC_URL}]
 
-        return Captured
+        return type(
+            "Captured",
+            (module.WitchCultTranslationsCrawler,),
+            {
+                "get_soup": get_soup,
+                "download_chapter_body": download_chapter_body,
+                "browse_novels": browse_novels,
+            },
+        )
 
-    def verify(self, query=None):
+    def verify(self, query: str | None = None) -> Scorecard:
         captured = self.captured_source()
         with mock.patch.object(
             verify_sources, "build_crawler_class", lambda source, name=None: captured
@@ -135,14 +148,14 @@ class LiveCaptureTests(SimpleTestCase):
 class FakeCrawler(Crawler):
     """A crawler shaped like a source, for the things a captured page cannot show."""
 
-    base_url: ClassVar[list[str]] = ["https://fake.test/"]
+    base_url: ClassVar[str | list[str]] = ["https://fake.test/"]
     language = "en"
     cover_size = (90, 90)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> Any:
         return [{"title": "The Storm", "url": "https://fake.test/novel/the-storm"}]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> Any:
         raise NotImplementedError()
 
     def read_novel_info(self) -> None:
@@ -151,26 +164,36 @@ class FakeCrawler(Crawler):
         self.novel_cover = "https://fake.test/cover.jpg"
         self.novel_synopsis = ""
         self.novel_tags = ["Action"]
-        self.volumes = [{"id": 1, "title": "Volume 1"}]
+        self.volumes = cast(Any, [{"id": 1, "title": "Volume 1"}])
         for index in range(1, 4):
             self.chapters.append(
-                {
-                    "id": index,
-                    "url": f"https://fake.test/novel/the-storm/{index}",
-                    "title": f"Chapter {index}: The Storm",
-                    "volume": 1,
-                }
+                cast(
+                    Any,
+                    {
+                        "id": index,
+                        "url": f"https://fake.test/novel/the-storm/{index}",
+                        "title": f"Chapter {index}: The Storm",
+                        "volume": 1,
+                    },
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Any) -> str:
         return BODIES[int(chapter["id"]) % len(BODIES)]
 
-    def download_image(self, url, headers=None, **kwargs):
+    def download_image(
+        self, url: str, headers: MutableMapping[str, Any] | None = None, **kwargs: Any
+    ) -> Image.Image:
         return Image.new("RGB", self.cover_size)
 
 
 class FakeCrawlerLiveTests(SimpleTestCase):
-    def verify(self, source="fake.test", cls=FakeCrawler, **arguments):
+    def verify(
+        self,
+        source: str = "fake.test",
+        cls: type[Crawler] = FakeCrawler,
+        **arguments: Any,
+    ) -> Scorecard:
         with mock.patch.object(
             verify_sources, "build_crawler_class", lambda value, name=None: cls
         ):
@@ -234,7 +257,12 @@ class FakeCrawlerLiveTests(SimpleTestCase):
 
     def test_a_failed_download_fails_the_cover_check(self) -> None:
         class BrokenCover(FakeCrawler):
-            def download_image(self, url, headers=None, **kwargs) -> Never:
+            def download_image(
+                self,
+                url: str,
+                headers: MutableMapping[str, Any] | None = None,
+                **kwargs: Any,
+            ) -> Never:
                 raise ValueError("not an image")
 
         scorecard = self.verify(cls=BrokenCover, query="storm")
@@ -254,7 +282,7 @@ class FakeCrawlerLiveTests(SimpleTestCase):
 
     def test_a_live_crash_exits_two_through_the_command(self) -> None:
         class Crashing(FakeCrawler):
-            def search_novel(self, query) -> Never:
+            def search_novel(self, query: str) -> Never:
                 raise ConnectionError("site unreachable")
 
         out, err = io.StringIO(), io.StringIO()
@@ -281,7 +309,7 @@ class FakeCrawlerLiveTests(SimpleTestCase):
 
     def test_no_novel_url_at_all_is_a_framework_error(self) -> None:
         class NothingFound(FakeCrawler):
-            def search_novel(self, query):
+            def search_novel(self, query: str) -> Any:
                 return []
 
         with self.assertRaises(VerifyError):
@@ -347,7 +375,7 @@ class FileFakeCrawler(Crawler):
     def search_novel(self, query):
         return [{'title': 'The Storm', 'url': 'https://fake.test/novel/the-storm'}]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> Any:
         raise NotImplementedError()
 
     def read_novel_info(self):

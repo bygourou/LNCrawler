@@ -4,6 +4,7 @@ import json
 import shutil
 import tempfile
 from types import SimpleNamespace
+from typing import Any, cast
 
 from django.test import SimpleTestCase
 
@@ -44,8 +45,8 @@ JAPANESE_BLURB = (
 )
 
 
-def make_crawler(**fields):
-    base = {
+def make_crawler(**fields: Any) -> Any:
+    base: dict[str, Any] = {
         "novel_title": "",
         "novel_author": "",
         "novel_synopsis": "",
@@ -78,24 +79,24 @@ def make_crawler(**fields):
     return SimpleNamespace(**base)
 
 
-def make_meta_soup(*descriptions):
+def make_meta_soup(*descriptions: str) -> BeautifulSoup:
     tags = "".join(
         f'<meta property="og:description" content="{text}"/>' for text in descriptions
     )
     return BeautifulSoup(f"<head>{tags}</head>", "html.parser")
 
 
-def is_junk(text, title):
+def is_junk(text: str, title: str) -> Any:
     """Call the junk check directly; it takes the normalised title, as the fallback passes it."""
     normalise = getattr(novel_info, "__normalise_text")
     return getattr(novel_info, "__is_junk_synopsis")(text, normalise(title))
 
 
 class TitleCaseTests(SimpleTestCase):
-    def format_title(self, title):
+    def format_title(self, title: str) -> str:
         crawler = make_crawler(novel_title=title)
         novel_info.format_novel(crawler)
-        return crawler.novel_title
+        return cast(str, crawler.novel_title)
 
     def test_mixed_case_titles_are_kept_as_written(self) -> None:
         for title in (
@@ -170,12 +171,12 @@ class TitleCaseTests(SimpleTestCase):
 
 
 class SynopsisFallbackTests(SimpleTestCase):
-    def fill_synopsis(self, title, *descriptions):
+    def fill_synopsis(self, title: str, *descriptions: str) -> str:
         crawler = make_crawler(
             novel_title=title, last_soup=make_meta_soup(*descriptions)
         )
         novel_info.format_novel(crawler)
-        return crawler.novel_synopsis
+        return cast(str, crawler.novel_synopsis)
 
     def test_meta_equal_to_title_is_rejected(self) -> None:
         self.assertEqual(self.fill_synopsis(LONG_TITLE, LONG_TITLE), "")
@@ -305,7 +306,7 @@ class DuplicateHeadingTests(SimpleTestCase):
         self.tmp = tempfile.mkdtemp(prefix="lncrawl-novel-info-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
-    def save(self, title, body):
+    def save(self, title: str, body: str) -> Any:
         chapter = Chapter(
             id=1, title=title, url="https://site.example/1", body=body, success=True
         )
