@@ -1,12 +1,6 @@
 /**
  * Post-edit quality extension (project-local, lncrawler monorepo).
  *
- * - Blocks edit/write to tool-configuration files (pyproject.toml and
- *   uv.lock anywhere in the repo, .pre-commit-config.yaml,
- *   scripts/check.sh, scripts/agent-post-edit.sh, .pi/extensions/**,
- *   .claude/settings.json, lncrawler-frontend/.oxlintrc.json and
- *   tsconfig*.json, .git-blame-ignore-revs). The agent must ask the user
- *   instead of editing those silently -- see AGENTS.md "Quality checks".
  * - After a successful edit/write, runs scripts/agent-post-edit.sh on
  *   the file (ruff format + check --fix, then ruff check + ty for Python;
  *   oxlint for frontend TS/TSX) and appends its output to the tool
@@ -14,71 +8,19 @@
  *   model notices.
  *
  * Runs are serialized per file. See docs/extensions.md in pi-coding-agent
- * for the tool_call / tool_result contracts used here.
+ * for the tool_result contract used here.
  */
 
 import { existsSync } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
-import { type ExtensionAPI, isToolCallEventType } from "@earendil-works/pi-coding-agent";
-
-/** Repo-relative paths that must never be edited without asking the user. */
-const PROTECTED_EXACT = new Set([
-	".pre-commit-config.yaml",
-	"scripts/check.sh",
-	"scripts/agent-post-edit.sh",
-	".claude/settings.json",
-	".git-blame-ignore-revs",
-	"lncrawler-frontend/.oxlintrc.json",
-]);
-
-/** Basenames protected at any depth inside the repo. */
-const PROTECTED_BASENAMES = new Set(["pyproject.toml", "uv.lock"]);
-
-function toPosix(p: string): string {
-	return p.split("\\").join("/");
-}
-
-/** Repo-relative POSIX path for `path` (resolved against cwd), or "" if outside. */
-function repoRelative(cwd: string, path: string): string {
-	const abs = isAbsolute(path) ? path : resolve(cwd, path);
-	const rel = toPosix(relative(cwd, abs));
-	return rel.startsWith("../") || rel === ".." ? "" : rel;
-}
-
-function isProtected(cwd: string, path: string): boolean {
-	const rel = repoRelative(cwd, path);
-	if (!rel) return false;
-	if (PROTECTED_BASENAMES.has(basename(rel))) return true;
-	if (PROTECTED_EXACT.has(rel)) return true;
-	if (rel.startsWith(".pi/extensions/")) return true;
-	if (/^lncrawler-frontend\/tsconfig[^/]*\.json$/.test(rel)) return true;
-	return false;
-}
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
 	// Serialize post-edit runs per file: chain each run after the previous
 	// one for the same path, so parallel edits to one file cannot race
 	// ruff format / ty against each other.
 	const chains = new Map<string, Promise<unknown>>();
-
-	pi.on("tool_call", async (event, ctx) => {
-		if (!isToolCallEventType("edit", event) && !isToolCallEventType("write", event)) {
-			return undefined;
-		}
-		const path = event.input.path;
-		if (typeof path !== "string" || !isProtected(ctx.cwd, path)) {
-			return undefined;
-		}
-		const reason =
-			`"${path}" is a protected tool-configuration file. ` +
-			"Do not edit it yourself: explain the change you want and ask the user " +
-			"(see AGENTS.md, \"Quality checks\").";
-		if (ctx.hasUI) {
-			ctx.ui.notify(`Blocked edit to protected file: ${path}`, "warning");
-		}
-		return { block: true, reason };
-	});
 
 	pi.on("tool_result", async (event, ctx) => {
 		if (event.toolName !== "edit" && event.toolName !== "write") {

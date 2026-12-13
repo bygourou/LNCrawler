@@ -19,6 +19,9 @@
 #   frontend-test    npm test            (skipped by --fast)
 #   backend-test     docker exec: manage.py test --parallel 4 --keepdb
 #                    (skipped by --fast)
+#   ast-grep         ast-grep scan + test + suppression-format grep
+#                    (api + crawler + frontend/src)
+#   agents-md        every AGENTS.md is at most 50 lines
 #
 # Docker steps print SKIP (not FAIL) when the lncrawler-api-1 container is
 # not running. Exit code is non-zero if any step FAILs. A summary table is
@@ -37,7 +40,7 @@ ONLY=""
 
 usage() {
     echo "Usage: $0 [--fast] [--only <step>]" >&2
-    echo "Steps: ruff-format ruff-check mypy ty deptry django frontend-lint frontend-typecheck frontend-test backend-test" >&2
+    echo "Steps: ruff-format ruff-check mypy ty deptry django frontend-lint frontend-typecheck frontend-test backend-test ast-grep agents-md" >&2
 }
 
 while [ $# -gt 0 ]; do
@@ -267,6 +270,61 @@ else
     else
         record backend-test FAIL
     fi
+fi
+
+# ------------------------------------------------------------- ast-grep ---
+# Custom rules live in ast-grep/rules/ (sgconfig.yml at the repo root).
+# Suppression format is enforced here, not by ast-grep itself (which only
+# checks that a rule id is present):
+#   ast-grep-ignore: <rule-id>[, <rule-id>...] -- <reason>
+# ast-grep test exits non-zero when there are no test files yet, so it is
+# skipped until the first rule test lands.
+
+if [ ! -x "$VENV/bin/ast-grep" ]; then
+    skip_step ast-grep "no venv at $VENV (run: cd lncrawler-api && uv sync)"
+elif selected ast-grep; then
+    echo
+    echo "=== ast-grep ==="
+    ast_grep_ok=1
+    echo "+ (cd $ROOT && ast-grep scan --error=unused-suppression --error=no-suppress-all lncrawler-api lncrawler-crawler lncrawler-frontend/src)"
+    if ! (cd "$ROOT" && "$VENV/bin/ast-grep" scan --error=unused-suppression --error=no-suppress-all lncrawler-api lncrawler-crawler lncrawler-frontend/src); then
+        ast_grep_ok=0
+    fi
+    if [ -n "$(find "$ROOT/ast-grep/tests" -name '*.yml' -o -name '*.yaml' 2>/dev/null | head -n 1)" ]; then
+        echo "+ (cd $ROOT && ast-grep test)"
+        if ! (cd "$ROOT" && "$VENV/bin/ast-grep" test); then
+            ast_grep_ok=0
+        fi
+    else
+        echo "SKIP: ast-grep test (no test files in ast-grep/tests/)"
+    fi
+    echo "+ grep ast-grep-ignore suppressions carry '<rule-id>[, ...] -- <reason>'"
+    bad_suppressions="$(grep -rnI --exclude-dir=.venv --exclude-dir=node_modules --exclude-dir=.git 'ast-grep-ignore' "$ROOT/lncrawler-api" "$ROOT/lncrawler-crawler" "$ROOT/lncrawler-frontend/src" 2>/dev/null | grep -vE 'ast-grep-ignore:[[:space:]]*[A-Za-z0-9_-]+([[:space:]]*,[[:space:]]*[A-Za-z0-9_-]+)*[[:space:]]+--[[:space:]]+[^[:space:]]' || true)"
+    if [ -n "$bad_suppressions" ]; then
+        echo "$bad_suppressions"
+        ast_grep_ok=0
+    fi
+    if [ "$ast_grep_ok" = 1 ]; then record ast-grep PASS; else record ast-grep FAIL; fi
+fi
+
+# ------------------------------------------------------------ agents-md ---
+# Every AGENTS.md (tracked or new) stays short: it is context every agent
+# reads. To add a rule to a full file, merge or reorganize existing ones.
+
+if selected agents-md; then
+    echo
+    echo "=== agents-md ==="
+    echo "+ every AGENTS.md is at most 50 lines"
+    agents_ok=1
+    while IFS= read -r agents_file; do
+        [ -n "$agents_file" ] || continue
+        agents_lines=$(wc -l < "$ROOT/$agents_file")
+        if [ "$agents_lines" -gt 50 ]; then
+            echo "$agents_file: $agents_lines lines (max 50)"
+            agents_ok=0
+        fi
+    done < <(cd "$ROOT" && git ls-files --cached --others --exclude-standard '*AGENTS.md' 2>/dev/null | grep -v 'node_modules/' || true)
+    if [ "$agents_ok" = 1 ]; then record agents-md PASS; else record agents-md FAIL; fi
 fi
 
 # -------------------------------------------------------------- summary ---

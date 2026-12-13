@@ -1,0 +1,6 @@
+ruleDirs:
+  - ast-grep/rules/python
+  - ast-grep/rules/typescript
+testConfigs:
+  - testDir: ast-grep/tests
+    snapshotDir: __snapshots__

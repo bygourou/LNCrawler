@@ -1,0 +1,10 @@
+# lncrawler-frontend
+
+React + TypeScript (Vite). Lint is oxlint (type-aware); `tsconfig` is strict.
+
+- Commands: `npm run lint` (constants + i18n checks + oxlint), `npm run typecheck`, `npm test` (vitest).
+- See a change in the browser: rebuild the container,
+  `docker compose up -d --build --no-deps frontend` (the bare Vite server cannot reach the API).
+- User-facing text: follow the `i18n-locales` skill (edit only `en.json` by hand).
+- Shared constants come from the backend: `npm run constants:sync`, never edit
+  `src/generated/` by hand.
