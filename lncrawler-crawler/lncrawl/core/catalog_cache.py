@@ -17,7 +17,7 @@ import zlib
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 
 from .exeptions import LNException
 
@@ -149,7 +149,7 @@ def cached_catalog[T](
     if not build:
         loaded = _load(name, os.path.join(_cache_path(), name + ".json.gz"))
         if loaded is not None and time.time() - loaded[1] < stale_ttl.total_seconds():
-            return loaded[0]
+            return cast(T, loaded[0])
         raise LNException(
             f"Catalog '{key}' not available (not built yet or cache dir unavailable: {_cache_path()})"
         )
@@ -163,7 +163,7 @@ def cached_catalog[T](
 
     hit = _load_fresh(name, path, ttl)
     if hit is not None:
-        return hit
+        return cast(T, hit)
 
     with _file_lock(base + ".lock") as lock_error:
         if lock_error is not None:
@@ -172,7 +172,7 @@ def cached_catalog[T](
         # Another process may have rebuilt the entry while we waited.
         hit = _load_fresh(name, path, ttl)
         if hit is not None:
-            return hit
+            return cast(T, hit)
 
         stale = _load(name, path)
         has_stale = stale is not None and (
@@ -187,7 +187,7 @@ def cached_catalog[T](
                 logger.warning(
                     "Catalog %s: last build attempt is recent, using stale cache", name
                 )
-                return stale[0]
+                return cast(T, stale[0])
             raise LNException(
                 f"Catalog {name} unavailable: last build attempt is recent and no cached copy exists"
             )
@@ -206,7 +206,7 @@ def cached_catalog[T](
                 logger.warning(
                     "Catalog %s rebuild failed, using stale cache: %s", name, e
                 )
-                return stale[0]
+                return cast(T, stale[0])
             raise
 
         try:
