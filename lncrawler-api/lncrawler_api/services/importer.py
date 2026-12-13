@@ -1130,7 +1130,7 @@ def _fingerprint_candidates(
     """The fingerprint match: distance ≤ 3 and the length rule, 1:1 both ways."""
     stored: dict[int, tuple[int, int]] = {
         fingerprint.chapter_id: (
-            cast(int, from_signed(fingerprint.fingerprint)),
+            from_signed(fingerprint.fingerprint),
             fingerprint.norm_length,
         )
         for fingerprint in ChapterFingerprint.objects.filter(

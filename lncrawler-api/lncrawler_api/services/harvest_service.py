@@ -59,8 +59,7 @@ def harvest_query(source_name: str) -> str:
 def get_config() -> HarvestConfig:
     from ..models import HarvestConfig
 
-    # get_solo is an untyped manager method (model, cross-group)
-    return cast(HarvestConfig, HarvestConfig.get_solo())
+    return HarvestConfig.get_solo()
 
 
 def _active_source_names() -> set[str]:

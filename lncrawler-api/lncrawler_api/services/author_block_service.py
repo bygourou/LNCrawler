@@ -26,7 +26,7 @@ def block_authors(pks: Iterable[int]) -> int:
         )
         for author in authors:
             author.novels.clear()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
-            author.is_blocked = True  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+            author.is_blocked = True
             author.save(update_fields=["is_blocked"])
         blocked_pks = [author.pk for author in authors]
         for pk in blocked_pks:

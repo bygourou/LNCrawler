@@ -1,5 +1,5 @@
 from collections.abc import Collection, Iterable
-from typing import Any, cast
+from typing import Any, Protocol, cast
 from uuid import UUID
 
 from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
@@ -86,13 +86,32 @@ def most_viewed_novel_ids(
     )
 
 
-def language_tier(source: NovelFromSource, languages: Collection[str] = ()) -> int:
+class RankableSource(Protocol):
+    """The source attributes ranking reads: a ``NovelFromSource`` or a lighter stand-in."""
+
+    @property
+    def title(self) -> str: ...
+
+    @property
+    def language(self) -> str | None: ...
+
+    @property
+    def upvotes(self) -> int: ...
+
+    @property
+    def downvotes(self) -> int: ...
+
+    @property
+    def available_chapters_count(self) -> int: ...
+
+
+def language_tier(source: RankableSource, languages: Collection[str] = ()) -> int:
     """0 when ``source`` is in ``languages`` (or no language is asked for), else 1."""
     return 0 if not languages or source.language in languages else 1
 
 
 def source_rank_key(
-    source: NovelFromSource, languages: Collection[str] = ()
+    source: RankableSource, languages: Collection[str] = ()
 ) -> tuple[int, int, int, int, str]:
     """Rank a novel's sources the same everywhere: language tier, best vote score, then
     upvotes, then the most chapters with content, then title. Empty chapters
@@ -106,9 +125,9 @@ def source_rank_key(
     )
 
 
-def rank_sources(
-    sources: Iterable[NovelFromSource], languages: Collection[str] = ()
-) -> NovelFromSource | None:
+def rank_sources[S: RankableSource](
+    sources: Iterable[S], languages: Collection[str] = ()
+) -> S | None:
     """The best of ``sources`` by ``source_rank_key``, or None when there are none."""
     return min(
         sources, key=lambda source: source_rank_key(source, languages), default=None

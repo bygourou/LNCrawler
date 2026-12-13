@@ -49,7 +49,7 @@ import os
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from decimal import Decimal
-from typing import Any, NamedTuple, cast
+from typing import Any, NamedTuple
 from uuid import UUID
 
 from django.conf import settings
@@ -169,7 +169,7 @@ def _fingerprinted(chapters: list[_Chapter]) -> list[tuple[int, int, int]]:
         return []
     values = {
         chapter_pk: (
-            cast(int, from_signed(value)),
+            from_signed(value),
             length,
         )
         for chapter_pk, value, length in ChapterFingerprint.objects.filter(

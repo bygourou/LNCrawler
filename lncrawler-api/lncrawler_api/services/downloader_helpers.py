@@ -59,7 +59,7 @@ def choose_crawl_output_path(
             .order_by("pk")
         )
         url_row = next((row for row in url_rows if row.source_path), None)
-        if url_row is not None:
+        if url_row is not None and url_row.source_path:
             return os.path.join(settings.LNCRAWL_OUTPUT_PATH, url_row.source_path)
         url_known = bool(url_rows)
 

@@ -540,7 +540,7 @@ class CandidateAdmin(TypedModelAdmin[Candidate]):
                     "admin_url": reverse(
                         "admin:lncrawler_api_author_change", args=[author.pk]
                     ),
-                    "aliases": [alias.name for alias in author.aliases.all()],
+                    "aliases": [alias.name for alias in author.aliases.all()],  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
                     "novel_count": novels.count(),
                     "titles": list(
                         novels.values_list("canonical_source__title", flat=True)[:5]

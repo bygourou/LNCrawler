@@ -478,6 +478,9 @@ class NovelAdmin(TypedModelAdmin[Novel]):
                     new_slug=form.cleaned_data.get("new_slug", ""),
                 )
                 message = f"Split {len(sources)} source(s) into '{destination}'."
+            elif target is None:
+                # The form requires it in this mode; the fallback cannot happen on a validated form.
+                messages.error(request, "Pick the novel to move the sources into.")
             else:
                 destination = move_sources_into_novel(novel, sources, target)
                 message = f"Moved {len(sources)} source(s) into '{destination}'."

@@ -49,7 +49,7 @@ def merge_authors(
     with transaction.atomic():
         # Lock both rows before reading links: a concurrent import must not credit
         # new sources to the source author between the read and the delete.
-        locked = lock_pks(Author, [source.pk, target.pk])
+        locked = lock_pks(Author, [source.pk, target.pk])  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         if len(locked) != 2:
             raise MergeError(
                 "An author was merged away concurrently; reload and try again."
@@ -123,7 +123,7 @@ def undo_author_entry(entry: dict[str, Any]) -> dict[str, Any]:
         raise MergeError("The target author is blocked; unblock it first.")
 
     with transaction.atomic():
-        locked = lock_pks(Author, [target.pk])
+        locked = lock_pks(Author, [target.pk])  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         if target.pk not in locked:
             raise MergeError("The target author was merged away; reload and try again.")
 
@@ -143,8 +143,8 @@ def undo_author_entry(entry: dict[str, Any]) -> dict[str, Any]:
                 "pk", flat=True
             )
         )
-        source.novels.add(*restored)
-        target.novels.remove(*entry["added_source_ids"])
+        source.novels.add(*restored)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+        target.novels.remove(*entry["added_source_ids"])  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
 
     logger.info(
         "Undid author merge of '%s' into '%s'",

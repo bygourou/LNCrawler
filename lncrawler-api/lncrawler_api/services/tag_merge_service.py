@@ -691,7 +691,7 @@ def apply_sets(
 
     involved = {pk for plan in plans for pk in plan["ids"]}
     signature = _plan_signature(plans)
-    if lock_pks(Tag, involved) != involved:
+    if lock_pks(Tag, involved) != involved:  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         raise PlanChanged("a tag of the plan was merged away or deleted")
     fresh, fresh_usage = plan_sets(sets)
     if _plan_signature(fresh) != signature:

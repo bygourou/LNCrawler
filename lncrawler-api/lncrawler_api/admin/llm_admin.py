@@ -54,7 +54,7 @@ def _usage_today() -> dict[str, Any]:
         .values("kind")
         .annotate(requests=Count("id"), tokens=Sum("tokens"))
     }
-    rows = [
+    rows: list[dict[str, Any]] = [
         {
             "label": task.label,
             "requests": by_kind.get(task.name, {}).get("requests", 0),

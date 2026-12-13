@@ -212,9 +212,8 @@ def _import_source(
             os.rename(staging, target)
             renamed = True
         with transaction.atomic():
-            novel_from_source = cast(
-                NovelFromSource,
-                NovelFromSource.from_meta_json(os.path.join(target, "meta.json")),
+            novel_from_source = NovelFromSource.from_meta_json(
+                os.path.join(target, "meta.json")
             )
     except BaseException as exc:
         left = _undo(source_folder, action, target if renamed else staging)

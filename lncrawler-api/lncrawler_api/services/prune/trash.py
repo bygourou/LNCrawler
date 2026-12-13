@@ -3,7 +3,7 @@
 import json
 import os
 from datetime import datetime
-from typing import Any, cast
+from typing import Any
 
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.services.novel_operations import FileJournal
@@ -26,7 +26,7 @@ class TrashMixin:
             return None
         root = os.path.realpath(self.root)
         trash = os.path.realpath(self.trash_root)
-        abs_src = cast(str | None, resolve_output_path(rel))
+        abs_src = resolve_output_path(rel)
         if (
             abs_src is None
             or abs_src == root

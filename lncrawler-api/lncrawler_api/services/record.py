@@ -11,6 +11,9 @@ ensure_crawler_on_path()
 
 from lncrawl.core.record import RECORD_VERSION, Record
 
+# ``RECORD_VERSION`` and ``Record`` are re-exported: callers read a record through this module.
+__all__ = ["RECORD_VERSION", "Record", "UnsupportedRecordVersion", "read_record"]
+
 
 class UnsupportedRecordVersion(ValueError):
     """A ``meta.json`` this module cannot turn into a v3 record."""

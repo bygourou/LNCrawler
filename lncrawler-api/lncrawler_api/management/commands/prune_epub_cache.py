@@ -65,8 +65,10 @@ class Command(BaseCommand):
         for novel_path, source_folder in source_paths:
             if not novel_path or not source_folder:
                 continue
-            source_path = os.path.join(novel_path, source_folder)
-            cache_dir = os.path.join(resolve_output_path(source_path), CACHE_DIRNAME)
+            resolved = resolve_output_path(os.path.join(novel_path, source_folder))
+            if resolved is None:
+                continue
+            cache_dir = os.path.join(resolved, CACHE_DIRNAME)
             try:
                 names = os.listdir(cache_dir)
             except OSError:

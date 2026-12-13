@@ -466,7 +466,7 @@ def fold_tag(
 
     # Lock both rows before reading links: a concurrent import must not attach
     # new sources to the source tag between the read and the delete.
-    if len(lock_pks(Tag, [source_tag.pk, target_tag.pk])) != 2:
+    if len(lock_pks(Tag, [source_tag.pk, target_tag.pk])) != 2:  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         raise MergeError("A tag was merged away concurrently; reload and try again.")
 
     source_ids = list(source_tag.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
@@ -571,7 +571,7 @@ def apply_rename(tag: Tag, new_name: str) -> dict[str, Any] | None:
         )
 
     with transaction.atomic():
-        if lock_pks(Tag, [tag.pk]) != {tag.pk}:
+        if lock_pks(Tag, [tag.pk]) != {tag.pk}:  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
             raise MergeError(f"'{old_name}' was merged away; reload and try again.")
         try:
             # Nested savepoint: an IntegrityError rolls back only this write, and the

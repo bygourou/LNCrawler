@@ -116,6 +116,9 @@ class OverviewGenerator:
 
     def generate_overview(self, source: NovelFromSource) -> bool:
         try:
+            if not source.source_path:
+                logger.warning("No source folder for: %s", source.title)
+                return False
             # The source folder must exist: a stale path fails the save below, it does not recreate the folder.
             output_dir = Path(settings.LNCRAWL_OUTPUT_PATH) / source.source_path
             overview_path = output_dir / "overview.jpg"

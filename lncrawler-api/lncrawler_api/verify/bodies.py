@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from html import unescape
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from ..utils import chapter_utils
 from ..utils.chapter_access import body_path as chapter_body_path
@@ -29,6 +29,10 @@ ensure_crawler_on_path()
 from lncrawl.core.fingerprint import fingerprint as simhash
 from lncrawl.core.record import ChapterRecord, Record
 from lncrawl.utils.words import count_words
+
+if TYPE_CHECKING:
+    from ..models.chapter_models import Chapter
+
 
 # The first, middle and last body (the 3 samples; live mode fetches the same three).
 SAMPLE_COUNT = 3
@@ -54,9 +58,8 @@ def body_name(chapter: ChapterRecord, position: int) -> str:
     row whose `body_ref` is NULL — so this goes through `body_path` rather than formatting
     `json/<position>.json` by hand a second time.
     """
-    return chapter_body_path(
-        SimpleNamespace(body_ref=chapter.body_file, chapter_id=position)
-    )
+    shim = SimpleNamespace(body_ref=chapter.body_file, chapter_id=position)
+    return chapter_body_path(cast("Chapter", shim))
 
 
 def text_lines(body: Any) -> set[str]:

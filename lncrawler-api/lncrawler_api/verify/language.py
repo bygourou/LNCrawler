@@ -25,7 +25,7 @@ def _strip_tags(text: str) -> str:
     """The text lingua reads: the fingerprint normalizer, tags and digits removed."""
     from lncrawl.core.fingerprint import normalize
 
-    return cast(str, normalize(text))
+    return normalize(text)
 
 
 def detector() -> Any:

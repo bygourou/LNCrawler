@@ -1,7 +1,7 @@
 import shutil
 import time
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
 from django.db.models import Sum
@@ -20,7 +20,7 @@ def _current_source_path(source_pk: int) -> str | None:
     the batch was read, so the folder is looked up again for each source.
     """
     row = NovelFromSource.objects.select_related("novel").filter(pk=source_pk).first()
-    return cast("str | None", row.absolute_source_path) if row is not None else None
+    return row.absolute_source_path if row is not None else None
 
 
 class Command(BaseCommand):

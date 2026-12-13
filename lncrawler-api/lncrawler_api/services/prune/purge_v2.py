@@ -46,7 +46,7 @@ import os
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
 from django.conf import settings
@@ -240,7 +240,7 @@ def _fingerprints(
             values[source_id].append(
                 (
                     chapter_pk,
-                    cast(int, from_signed(value)),
+                    from_signed(value),
                     length,
                 )
             )

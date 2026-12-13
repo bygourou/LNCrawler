@@ -666,13 +666,10 @@ class NovelFromSource(models.Model):
         its ``attempt`` is checked and the row locked inside the import's transaction.
         """
         # Local: the importer imports this module's models.
-        from typing import cast
 
         from ..services.importer import import_source
 
-        return cast(
-            "NovelFromSource", import_source(meta_json_path, added_by=added_by, job=job)
-        )
+        return import_source(meta_json_path, added_by=added_by, job=job)
 
     def generate_overview_image(self) -> bool:
         """

@@ -16,12 +16,13 @@ report exists during a report week with the kill-switch off.
 """
 
 import os
-from typing import Any
+from typing import Any, cast
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
 
 from lncrawler_api.services.prune import purge_apply, purge_v2
+from lncrawler_api.services.prune.common import PruneCommand
 from lncrawler_api.services.prune.deletion import DeletionMixin
 from lncrawler_api.services.prune.purge_apply import PurgeApplyMixin
 from lncrawler_api.services.prune.trash import TrashMixin
@@ -116,7 +117,8 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
             self.stdout.write(self.style.SUCCESS(f"  table: {path}"))
             return
 
-        applied = self.apply_decisions(report)
+        # The purge mixins are written against this protocol (see services/prune/common.py).
+        applied = cast(PruneCommand, self).apply_decisions(report)
         applied_path = purge_apply.write_applied(
             applied,
             os.path.join(os.path.dirname(path), purge_apply.APPLIED_FILENAME),

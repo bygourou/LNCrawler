@@ -47,7 +47,7 @@ def register_crawl(job: Job, novel: Novel) -> bool:
     owns the job (its lease was reclaimed): a zombie must not register a crawl.
     """
     with transaction.atomic():
-        if not lock_pks(Novel, [novel.pk]):
+        if not lock_pks(Novel, [novel.pk]):  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
             return False
         job.novel = novel
         if not job.save_fenced(["novel", "updated_at"]):
@@ -113,7 +113,7 @@ def locked(*novels: Novel | None) -> Generator[None]:
     """
     pks = _novel_pks(novels)
     with transaction.atomic():
-        present = lock_pks(Novel, pks)
+        present = lock_pks(Novel, pks)  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         if len(present) != len(pks):
             raise Novel.DoesNotExist(
                 f"Novel(s) {sorted(set(pks) - present)} no longer exist"
@@ -142,7 +142,7 @@ def locked_move(*novels: Novel | None) -> Generator[None]:
     pks = _novel_pks(novels)
     with transaction.atomic():
         try:
-            present = lock_pks(Novel, pks, nowait=True)
+            present = lock_pks(Novel, pks, nowait=True)  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         except OperationalError as exc:
             # Postgres: 55P03 lock_not_available, a row held by another transaction.
             raise FolderBusy() from exc

@@ -29,13 +29,13 @@ chapter read does.
 
 import os
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.utils import timezone
 
-from lncrawler_api.services.prune.common import MIN_NOVEL_AGE
+from lncrawler_api.services.prune.common import MIN_NOVEL_AGE, PruneCommand
 from lncrawler_api.services.prune.cursor import CursorMixin
 from lncrawler_api.services.prune.dead import HandledSourcesMixin
 from lncrawler_api.services.prune.deletion import DeletionMixin
@@ -153,8 +153,10 @@ class Command(
         # Cursors are scoped by the filters that change the candidate set, so a
         # manual --percent run cannot resume the scheduler's position.
         self.cursor_scope: str = f"-|{self.percent:g}"
+        # The phase mixins are written against this protocol (see services/prune/common.py).
+        prune = cast(PruneCommand, self)
         self.cursor: dict[str, Any] = (
-            {} if self.source_ids is not None else self._load_cursor()
+            {} if self.source_ids is not None else prune._load_cursor()
         )
 
         mode = "APPLY" if self.apply else "DRY-RUN"
@@ -167,9 +169,9 @@ class Command(
 
         if self.source_ids is None:
             if self.sweep_unregistered:
-                self._phase_unregistered_folders()
-            self._phase_orphan_novels()
-        self._phase_empty_sources()
+                prune._phase_unregistered_folders()
+            prune._phase_orphan_novels()
+        prune._phase_empty_sources()
 
         self.stdout.write(
             self.style.SUCCESS(

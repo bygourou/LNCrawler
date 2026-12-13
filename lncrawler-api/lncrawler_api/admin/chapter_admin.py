@@ -85,7 +85,13 @@ class ChapterAdmin(TypedModelAdmin[Chapter]):
                 .first()
             )
         super().save_model(request, obj, form, change)
-        refresh_chapter_stats({old_source_id, obj.novel_from_source_id} - {None})
+        refresh_chapter_stats(
+            {
+                sid
+                for sid in (old_source_id, obj.novel_from_source_id)
+                if sid is not None
+            }
+        )
 
     def delete_model(self, request: HttpRequest, obj: Chapter) -> None:
         source_id = obj.novel_from_source_id

@@ -217,7 +217,13 @@ def move_source_to_novel(
         # The target novel folder may be missing on disk; a move never creates a folder silently.
         files.mkdir(os.path.join(settings.LNCRAWL_OUTPUT_PATH, target_dir))
 
-    if old_folder and old_novel_path and target_dir and old_novel_path != target_dir:
+    if (
+        old_folder
+        and old_novel_path
+        and old_abs is not None
+        and target_dir
+        and old_novel_path != target_dir
+    ):
         # Only the novel and the folder name change: the cover and overview
         # paths are relative to the source folder and follow on their own.
         folder = _destination_folder(source, target_novel, target_dir, old_folder)

@@ -236,6 +236,8 @@ def _fingerprint_source(source: NovelFromSource) -> str:
     word_counts: dict[int, int] = {}
     try:
         path = source.absolute_source_path
+        if path is None:
+            raise ChapterReadError(f"source {source.pk} has no folder on disk")
         # One shared lock hold for the listing and the streamed read, with
         # the active-job check repeated inside it: a crawl that registered
         # after the first check is seen here, before any body is read.

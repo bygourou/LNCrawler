@@ -9,7 +9,7 @@ import logging
 import os
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, Self, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, Self
 from uuid import UUID
 
 from django.conf import settings
@@ -18,7 +18,7 @@ from django.db import IntegrityError
 from ..models import Novel, NovelAlias, NovelFromSource
 from ..utils.crawler_path import META_FILE_NAME
 from ..utils.lncrawler_paths import novel_folder_name
-from ..utils.query_helpers import language_tier, rank_sources
+from ..utils.query_helpers import RankableSource, language_tier, rank_sources
 from ..utils.slug import slugify
 from .folder_guard import FolderBusy, locked_move
 
@@ -37,18 +37,11 @@ DEFAULT_RENAME_LIMIT = 5
 ADOPT_SUFFIX_LIMIT = 10
 
 
-class _NamingSource(Protocol):
+class _NamingSource(RankableSource, Protocol):
+    """A row the naming rules read: a ``NovelFromSource`` or the sync's projected ``_Candidate``."""
+
     @property
     def pk(self) -> int: ...
-
-    @property
-    def title(self) -> str: ...
-
-    @property
-    def upvotes(self) -> int: ...
-
-    @property
-    def downvotes(self) -> int: ...
 
 
 def _net_votes(source: _NamingSource) -> int:
@@ -65,7 +58,7 @@ def choose_canonical(
     ``NAMING_VOTE_MARGIN`` more net votes, so close votes do not rename the folder back and forth.
     """
     languages = [settings.NAMING_LANGUAGE]
-    best = cast(_NamingSource | None, rank_sources(sources, languages))
+    best = rank_sources(sources, languages)
     if best is None or current is None or not any(s.pk == current.pk for s in sources):
         return best
     if best.pk == current.pk:

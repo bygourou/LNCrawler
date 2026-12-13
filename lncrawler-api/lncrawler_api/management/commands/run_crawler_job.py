@@ -1,7 +1,7 @@
 import logging
 import os
 import sys
-from typing import Any, cast
+from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
@@ -143,7 +143,7 @@ class Command(BaseCommand):
         """Take the lease of the one job this process runs, and return its attempt."""
         from ...services import job_lease
 
-        attempt = cast("int | None", job_lease.current_attempt(job_id))
+        attempt = job_lease.current_attempt(job_id)
         if attempt is not None:
             job_lease.start_renewal(job_id, attempt)
         return attempt

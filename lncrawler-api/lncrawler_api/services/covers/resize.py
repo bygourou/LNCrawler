@@ -27,6 +27,10 @@ def generate_cover_min(
             logger.warning("Cover image not found at: %s", cover_full_path)
             return False
 
+        if not source.source_path:
+            logger.warning("No source folder for: %s", source.title)
+            return False
+
         # The source folder must exist (folder guard, rule 1): no mkdir here.
         output_dir = Path(settings.LNCRAWL_OUTPUT_PATH) / source.source_path
 

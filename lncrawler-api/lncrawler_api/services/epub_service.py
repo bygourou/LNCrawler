@@ -22,7 +22,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
 from django.conf import settings
@@ -68,8 +68,16 @@ STYLESHEET = (
 _IMG_SRC_RE = re.compile(r'(<img[^>]+src=["\'])([^"\']+)(["\'])', re.IGNORECASE)
 
 
+def _source_root(source: NovelFromSource) -> str:
+    """The source folder, which must exist: an epub is only built for a downloaded source."""
+    root = source.absolute_source_path
+    if root is None:
+        raise ValueError(f"source {source.pk} has no folder on disk")
+    return root
+
+
 def _cache_dir(source: NovelFromSource) -> str:
-    return os.path.join(source.absolute_source_path, CACHE_DIRNAME)
+    return os.path.join(_source_root(source), CACHE_DIRNAME)
 
 
 def _book_filename(source: NovelFromSource, volume: int | None) -> str:
@@ -248,7 +256,7 @@ def _html_open(source: NovelFromSource, extra: str = "") -> str:
 
 def _chapter_title(chapter: Chapter, language: Any = "en") -> str:
     labelled = format_chapter_label(chapter.title, display_number(chapter), language)
-    return cast(str, labelled)
+    return labelled
 
 
 def _image_media_type(name: str) -> str:
@@ -510,7 +518,7 @@ def _build(
     progress: Callable[[int, int], None] | None = None,
     series: tuple[str, int] | None = None,
 ) -> None:
-    image_dir = os.path.join(source.absolute_source_path, "images")
+    image_dir = os.path.join(_source_root(source), "images")
     cover_path = _absolute_cover(source)
     cover_name: str | None = None
     seen_images: set[str] = set()
@@ -620,7 +628,7 @@ def get_or_build_epub(
         return dest, os.path.basename(dest)
 
     # The cache folder is the only folder created here; the source folder must exist.
-    make_subfolders(source.absolute_source_path, CACHE_DIRNAME)
+    make_subfolders(_source_root(source), CACHE_DIRNAME)
     with _build_lock(dest):
         # Another worker may have finished the same build while we waited.
         if _is_cache_fresh(dest, source):
