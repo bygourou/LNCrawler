@@ -107,8 +107,10 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
 
     def _is_locked_entry(self, entry: dict[str, Any]) -> bool:
         link = _alt_link(entry)
-        return bool(link) and bool(
-            str(self.locked_re.search(self._body_text(link or "")) or "")
+        return bool(
+            link
+            and self.locked_re is not None
+            and self.locked_re.search(self._body_text(link or ""))
         )
 
     # -- catalog ------------------------------------------------------- #
@@ -163,7 +165,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
             if not link or self.skip_title_re.search(e.get("title", {}).get("$t", "")):
                 continue
             text = self._body_text(link or "")
-            if not text or self.locked_re.search(text):
+            if not text or (self.locked_re is not None and self.locked_re.search(text)):
                 continue
             intro = self._intro(label)
             if intro:
@@ -264,7 +266,9 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
         body = soup.select_one(self.body_selector)
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
-        if self.locked_re.search(body.get_text(" ", strip=True)):
+        if self.locked_re is not None and self.locked_re.search(
+            body.get_text(" ", strip=True)
+        ):
             raise LockedChapter(f"Moved off-site, not read: {chapter.url}")
         text = self.cleaner.extract_contents(body)
         return _HEADER.sub("", text, count=1)

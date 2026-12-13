@@ -240,9 +240,9 @@ class NoveoStoriesCrawler(WPCategoryTemplate):
         for p in posts:
             raw_title = _post_title(p)
             body = (p.get("content") or {}).get("rendered", "")
-            if self.locked_body_re.search(body) or (
-                self.locked_title_re and self.locked_title_re.search(raw_title)
-            ):
+            if (
+                self.locked_body_re is not None and self.locked_body_re.search(body)
+            ) or (self.locked_title_re and self.locked_title_re.search(raw_title)):
                 locked += 1
                 continue
             if p["link"] in seen:

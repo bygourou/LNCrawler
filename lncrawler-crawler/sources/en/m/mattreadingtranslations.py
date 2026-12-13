@@ -67,7 +67,7 @@ class MattReadingCrawler(WPCategoryTemplate):
             return super().download_chapter_body(chapter)
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         html = data["content"]["rendered"]
-        if self.locked_body_re.search(html[:3000]):
+        if self.locked_body_re is not None and self.locked_body_re.search(html[:3000]):
             raise LockedChapter(f"Locked chapter: {chapter.url}")
         body = self.make_soup(html).body
         assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker

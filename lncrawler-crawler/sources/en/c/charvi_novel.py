@@ -97,7 +97,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
                 text = self.make_soup(e.get("content", {}).get("$t", "")).get_text(
                     " ", strip=True
                 )
-                if self.locked_re.search(text):
+                if self.locked_re is not None and self.locked_re.search(text):
                     scan["locked"].add(link)
             if not batch:
                 break

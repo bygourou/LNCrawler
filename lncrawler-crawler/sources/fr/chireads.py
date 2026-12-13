@@ -151,7 +151,7 @@ class Chireads(Crawler):
                         id=len(self.chapters) + 1,
                         volume=vol_id,
                         url=url,
-                        title=(chapter.get("title") or chapter.text)
+                        title=str(chapter.get("title") or chapter.text)
                         .replace("\xa0", " ")
                         .strip(),
                     )

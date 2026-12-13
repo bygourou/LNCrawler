@@ -116,7 +116,9 @@ class IzzainTranslationCrawler(Crawler):
         if not status_text:
             meta_line = soup.select_one("p.meta-line [data-status]")
             status_text = meta_line.get("data-status", "") if meta_line else ""
-        self.status = parse_status(status_text.strip().lower()) or NovelStatus.unknown
+        self.status = (
+            parse_status(str(status_text).strip().lower()) or NovelStatus.unknown
+        )
 
         genres = [_clean(a.get_text(" ")) for a in soup.select("ul.card-genres a")]
         self.genres = [g for g in dict.fromkeys(genres) if g]

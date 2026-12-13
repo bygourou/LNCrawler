@@ -141,7 +141,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             for t in terms
             if t
             and t.lower() not in self.excluded_labels
-            and not self.excluded_label_re.search(t)
+            and not (self.excluded_label_re and self.excluded_label_re.search(t))
         ]
 
     def list_labels(self) -> list[Any]:

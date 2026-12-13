@@ -88,13 +88,14 @@ class AozoraCrawler(Crawler):
                 continue
             entry = works.get(work_id)
             if entry is None:
-                works[work_id] = entry = {
+                entry: dict[str, Any] = {
                     "id": work_id,
                     "title": (row.get("作品名") or "").strip(),
                     "reading": (row.get("作品名読み") or "").strip(),
                     "card": (row.get("図書カードURL") or "").strip(),
                     "authors": [],
                 }
+                works[work_id] = entry
             name = "{} {}".format(
                 (row.get("姓") or "").strip(), (row.get("名") or "").strip()
             ).strip()

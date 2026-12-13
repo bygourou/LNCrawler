@@ -46,7 +46,9 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
                 post_id = e.get("id", {}).get("$t", "")
                 for c in e.get("category", []):
                     term = c.get("term", "").strip()
-                    if term and not self.excluded_label_re.search(term):
+                    if term and not (
+                        self.excluded_label_re and self.excluded_label_re.search(term)
+                    ):
                         by_label.setdefault(term, set()).add(post_id)
         # Merge labels that share posts into one group (one novel).
         groups: list[tuple[Any, ...]] = [({t}, set(ids)) for t, ids in by_label.items()]

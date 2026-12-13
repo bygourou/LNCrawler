@@ -84,7 +84,9 @@ class ApnaCrawler(Crawler):
         )
         if not isinstance(content, Tag):
             return ""
-        for label in content.find_all(string=lambda s: s.strip() == _HOME_LABEL):
+        for label in content.find_all(
+            string=lambda s: s is not None and s.strip() == _HOME_LABEL
+        ):
             label.extract()
         return self.cleaner.extract_contents(content)
 
