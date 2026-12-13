@@ -20,8 +20,6 @@ from PIL import Image
 from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from typing import Never
-
 from lncrawl.core import downloader, novel_info
 from lncrawl.core.app import App
 from lncrawl.core.crawler import Crawler
@@ -71,13 +69,13 @@ save_metadata(app)
 """
 
 
-class _TempDirMixin:
-    def make_tmp(self):
+class _TempDirMixin(SimpleTestCase):
+    def make_tmp(self) -> Path:
         tmp = Path(tempfile.mkdtemp(prefix="lncrawl-atomic-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         return tmp
 
-    def run_killed_writer(self, tmp_dir, script_source, arg) -> None:
+    def run_killed_writer(self, tmp_dir: Path, script_source: str, arg: Path) -> None:
         """Run a writer script that kills itself with exit code 9 mid-write."""
         script = Path(tmp_dir) / "writer.py"
         script.write_text(textwrap.dedent(script_source), encoding="utf-8")
@@ -121,20 +119,20 @@ class AtomicWriteTests(_TempDirMixin, SimpleTestCase):
 
     def test_fsync_runs_before_the_rename(self) -> None:
         target = self.make_tmp() / "meta.json"
-        calls = []
-        real_fsync, real_replace = atomic.os.fsync, atomic.os.replace
+        calls: list[str] = []
+        real_fsync, real_replace = os.fsync, os.replace
 
-        def fsync(fd):
+        def fsync(fd: int) -> None:
             calls.append("fsync")
-            return real_fsync(fd)
+            real_fsync(fd)
 
-        def replace(src, dst):
+        def replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
             calls.append("replace")
-            return real_replace(src, dst)
+            real_replace(src, dst)
 
         with (
-            mock.patch.object(atomic.os, "fsync", fsync),
-            mock.patch.object(atomic.os, "replace", replace),
+            mock.patch.object(os, "fsync", fsync),
+            mock.patch.object(os, "replace", replace),
         ):
             atomic.atomic_write(target, "texte")
         self.assertEqual(calls, ["fsync", "replace"])
@@ -143,14 +141,14 @@ class AtomicWriteTests(_TempDirMixin, SimpleTestCase):
         target = self.make_tmp() / "meta.json"
         target.write_text("ancien", encoding="utf-8")
         with (
-            mock.patch.object(atomic.os, "fsync", side_effect=OSError("io error")),
+            mock.patch.object(os, "fsync", side_effect=OSError("io error")),
             self.assertRaises(OSError),
         ):
             atomic.atomic_write(target, "nouveau")
         self.assertEqual(target.read_text(encoding="utf-8"), "ancien")
         self.assertFalse(target.with_name(target.name + ".tmp").exists())
 
-    def test_a_failing_writer_keeps_the_target_and_removes_the_temp(self) -> Never:
+    def test_a_failing_writer_keeps_the_target_and_removes_the_temp(self) -> None:
         target = self.make_tmp() / "meta.json"
         target.write_text('{"novel": "complete"}', encoding="utf-8")
         tmp = target.with_name(target.name + ".tmp")
@@ -186,7 +184,7 @@ class _FakeCrawler(Crawler):
     language = "en"
 
 
-def make_app(output_path):
+def make_app(output_path: Path) -> App:
     app = App()
     app.crawler = _FakeCrawler()
     app.crawler.novel_url = "https://site.example/novel"
@@ -254,7 +252,7 @@ class ChapterWriteTests(_TempDirMixin, SimpleTestCase):
     def test_failed_chapter_write_keeps_the_old_file(self) -> None:
         self.file_name.write_text('{"title": "old"}', encoding="utf-8")
         with (
-            mock.patch.object(atomic.os, "replace", side_effect=OSError("disk full")),
+            mock.patch.object(os, "replace", side_effect=OSError("disk full")),
             self.assertRaises(OSError),
         ):
             downloader._write_chapter_json(
@@ -271,10 +269,10 @@ class ChapterWriteTests(_TempDirMixin, SimpleTestCase):
 class _ImageCrawler:
     """``download_image`` returns a fresh image per call, as the real crawler does."""
 
-    def __init__(self, fail=False) -> None:
+    def __init__(self, fail: bool = False) -> None:
         self.fail = fail
 
-    def download_image(self, url):
+    def download_image(self, url: str) -> Image.Image:
         if self.fail:
             raise OSError("image download failed")
         return Image.new("RGB", (8, 8), "red")
@@ -285,7 +283,7 @@ class CoverWriteTests(_TempDirMixin, SimpleTestCase):
         self.tmp = self.make_tmp()
         self.cover = self.tmp / "cover.jpg"
 
-    def fetch(self, fail=False) -> None:
+    def fetch(self, fail: bool = False) -> None:
         app = mock.Mock()
         app.crawler = _ImageCrawler(fail=fail)
         downloader._fetch_content_image(

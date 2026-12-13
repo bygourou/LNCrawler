@@ -5,7 +5,7 @@ import os
 import time
 from datetime import timedelta
 from io import StringIO
-from typing import Never
+from typing import Any, cast
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
@@ -36,6 +36,7 @@ from ..services.novel_deletion import (
     sweep_stale_quarantine,
 )
 from ..services.novel_operations import file_journal
+from ..services.prune.common import PruneCommand
 from ..services.prune.orphans import _alias_target
 from .helpers import MergeTestCase, bare_novel, make_source
 
@@ -67,7 +68,7 @@ class DeleteNovelTests(MergeTestCase):
         self.novel_pk = self.novel.pk
         self.source_pks = [self.site_a.pk, self.site_b.pk]
 
-    def _exists(self, *parts):
+    def _exists(self, *parts: str) -> bool:
         return os.path.exists(os.path.join(self.tmp, *parts))
 
     def test_removes_every_source_folder_and_the_novel_folder(self) -> None:
@@ -99,7 +100,7 @@ class DeleteNovelTests(MergeTestCase):
 
         self.assertEqual(_quarantined(self.tmp), [])
 
-    def test_rolled_back_delete_keeps_rows_and_files(self) -> Never:
+    def test_rolled_back_delete_keeps_rows_and_files(self) -> None:
         class Boom(Exception):
             pass
 
@@ -170,12 +171,14 @@ class DeleteNovelTests(MergeTestCase):
         orphan = bare_novel("ghost", "ghost")
         orphan_pk = orphan.pk
         os.makedirs(os.path.join(self.tmp, "ghost"))
-        trashed = []
+        trashed: list[str] = []
+
+        def trash(folder: str) -> str:
+            trashed.append(folder)
+            return "trash/ghost"
 
         with self.captureOnCommitCallbacks(execute=True):
-            result = delete_novel(
-                orphan, trash=lambda folder: trashed.append(folder) or "trash/ghost"
-            )
+            result = delete_novel(orphan, trash=trash)
 
         self.assertEqual(trashed, ["ghost"])
         self.assertEqual(result, "trash/ghost")
@@ -290,7 +293,10 @@ class AfterSourceDeletedTests(MergeTestCase):
         cmd = _prune_command(self.tmp)
         cmd.apply = True
 
-        self.assertTrue(cmd._delete_source_named(source, "test"))
+        # Command mixes in the deletion phase but does not inherit PruneCommand;
+        # the phase method runs on it through the protocol surface.
+        prune_cmd = cast(PruneCommand, cmd)
+        self.assertTrue(prune_cmd._delete_source_named(source, "test"))
 
         self.assertFalse(Novel.objects.filter(pk=novel.pk).exists())
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "pr")))
@@ -655,12 +661,12 @@ class MergeKeepsTargetTests(MergeTestCase):
         self.assertTrue(NovelAlias.objects.filter(slug="same-b", novel=target).exists())
 
 
-def _quarantined(parent):
+def _quarantined(parent: str) -> list[str]:
     """The ``.deleting-*`` folders waiting in ``parent``."""
     return [name for name in os.listdir(parent) if name.startswith(".deleting-")]
 
 
-def _prune_command(root):
+def _prune_command(root: str) -> Command:
     """A prune command with the attributes the phases read, as the tests of the prune module set them."""
     cmd = Command()
     cmd.apply = False
@@ -675,7 +681,7 @@ def _prune_command(root):
     cmd.cursor = {}
     cmd.cursor_scope = "-|100"
     cmd.age_cutoff = timezone.now() - timedelta(days=7)
-    cmd.stdout = StringIO()
+    cmd.stdout = cast(Any, StringIO())
     return cmd
 
 

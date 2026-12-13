@@ -34,9 +34,12 @@ class ForgotPasswordEmailTests(TestCase):
         token = PasswordResetToken.objects.get(user=self.user)
         # Only the hash is stored; the email carries the raw token, so verify
         # the emailed link hashes back to the stored row.
-        raw = re.search(r"token=([\w\-]+)", message.body).group(1)
+        match = re.search(r"token=([\w\-]+)", str(message.body))
+        assert match is not None
+        raw = match.group(1)
         self.assertEqual(PasswordResetToken.hash_token(raw), token.token)
-        html = next(
-            content for content, mime in message.alternatives if mime == "text/html"
-        )
+        # The locmem backend stores an EmailMultiAlternatives, which carries the
+        # html part in ``alternatives``; plain EmailMessage has no such attribute.
+        alternatives = getattr(message, "alternatives", [])
+        html = next(content for content, mime in alternatives if mime == "text/html")
         self.assertIn(raw, html)

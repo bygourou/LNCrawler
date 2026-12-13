@@ -1,15 +1,22 @@
 """Tests for the scheduler-refreshed Novel.rank_* projections and the search sorts that read them."""
 
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from typing import Any
 
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import ExternalSource, NovelFromSource, NovelRating, WeeklySourceView
+from ..models import (
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    NovelRating,
+    WeeklySourceView,
+)
 from ..services.novel_rankings import refresh_novel_rankings
-from .helpers import make_novel, make_source
+from .helpers import make_novel, make_source, payload
 
 
 class NovelRankingRefreshTests(TestCase):
@@ -43,18 +50,22 @@ class NovelRankingRefreshTests(TestCase):
         self._daily(g1, self.today, 10)
         self._rate(self.gamma, 5, "10.0.0.5")
 
-    def _source(self, novel, slug, total_views):
+    def _source(self, novel: Novel, slug: str, total_views: int) -> NovelFromSource:
+        canonical = novel.canonical_source
+        assert canonical is not None
         return NovelFromSource.objects.create(
             novel=novel,
             external_source=self.external,
-            title=novel.canonical_source.title,
+            title=canonical.title,
             source_url=f"http://rank/{slug}",
             source_slug=slug,
             language="en",
             total_views=total_views,
         )
 
-    def _daily(self, source, day, views):
+    def _daily(
+        self, source: NovelFromSource, day: date, views: int
+    ) -> WeeklySourceView:
         return WeeklySourceView.objects.create(
             source=source,
             day=day,
@@ -62,10 +73,10 @@ class NovelRankingRefreshTests(TestCase):
             views=views,
         )
 
-    def _rate(self, novel, rating, ip):
+    def _rate(self, novel: Novel, rating: int, ip: str) -> NovelRating:
         return NovelRating.objects.create(novel=novel, rating=rating, ip_address=ip)
 
-    def _refreshed(self, novel):
+    def _refreshed(self, novel: Novel) -> Novel:
         novel.refresh_from_db()
         return novel
 
@@ -99,7 +110,9 @@ class NovelRankingSearchTests(TestCase):
         today = timezone.localdate()
         external = ExternalSource.objects.create(source_name="rank-search-site")
 
-        def make(title, total_views, week_views, ratings):
+        def make(
+            title: str, total_views: int, week_views: int, ratings: list[int]
+        ) -> Novel:
             novel = make_novel(
                 title=title, slug=title.lower(), novel_path=title.lower()
             )
@@ -133,10 +146,10 @@ class NovelRankingSearchTests(TestCase):
         make("Gamma", total_views=900, week_views=10, ratings=[5])
         refresh_novel_rankings()
 
-    def _titles(self, **params):
+    def _titles(self, **params: Any) -> list[str]:
         response = self.client.get(reverse("search_novels"), params)
         self.assertEqual(response.status_code, 200)
-        return [n["suggested_source"]["title"] for n in response.data["results"]]
+        return [n["suggested_source"]["title"] for n in payload(response)["results"]]
 
     def test_popularity_sort_uses_refreshed_order(self) -> None:
         titles = self._titles(sort_by="popularity", sort_order="desc")
@@ -165,7 +178,7 @@ class LastUpdatedSortTests(TestCase):
         now = timezone.now()
         external = ExternalSource.objects.create(source_name="rank-updated-site")
 
-        def make(title, *updates):
+        def make(title: str, *updates: datetime | None) -> Novel:
             slug = title.lower().replace(" ", "-")
             novel = make_novel(title=title, slug=slug, novel_path=title)
             for index, updated in enumerate(updates):
@@ -188,12 +201,12 @@ class LastUpdatedSortTests(TestCase):
         make("Bare")
         refresh_novel_rankings()
 
-    def _titles(self, **params):
+    def _titles(self, **params: Any) -> list[str]:
         response = self.client.get(
             reverse("search_novels"), {"adult": "show", **params}
         )
         self.assertEqual(response.status_code, 200)
-        return [n["suggested_source"]["title"] for n in response.data["results"]]
+        return [n["suggested_source"]["title"] for n in payload(response)["results"]]
 
     def test_desc_puts_most_recent_update_first_and_never_updated_last(self) -> None:
         self.assertEqual(

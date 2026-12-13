@@ -2,6 +2,7 @@
 
 import json
 import re
+from typing import Any
 
 from django.urls import reverse
 
@@ -9,7 +10,7 @@ from ..models import AlternativeTitle, Chapter, NovelFromSource, Tag
 from .helpers import LanguageAwareSourceTestCase
 
 
-def _ld(response):
+def _ld(response: Any) -> Any:
     html = response.content.decode()
     start = html.index('application/ld+json">') + len('application/ld+json">')
     return json.loads(html[start : html.index("</script>", start)])
@@ -34,7 +35,7 @@ class SeoNovelJsonLdTests(LanguageAwareSourceTestCase):
             AlternativeTitle.objects.create(name="バイリンガル")
         )
 
-    def _book(self, response):
+    def _book(self, response: Any) -> tuple[Any, Any]:
         blocks = _ld(response)
         return blocks, next(b for b in blocks if b.get("@type") == "Book")
 
@@ -76,7 +77,7 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
         self.en_source.save(update_fields=["source_slug"])
         self.en_source.tags.add(Tag.objects.create(name="Weak to Strong"))
 
-    def _page(self, source_slug=None):
+    def _page(self, source_slug: str | None = None) -> Any:
         if source_slug is None:
             url = reverse("seo_novel", args=[self.novel.slug])
         else:
@@ -85,7 +86,7 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
         self.assertEqual(response.status_code, 200)
         return response
 
-    def _book_for(self, source_slug=None):
+    def _book_for(self, source_slug: str | None = None) -> tuple[Any, Any]:
         blocks = _ld(self._page(source_slug))
         return blocks, next(b for b in blocks if b.get("@type") == "Book")
 
@@ -105,9 +106,11 @@ class SeoJsonLdGenreTests(LanguageAwareSourceTestCase):
         self.assertEqual(blocks[0]["@context"], "https://schema.org")
         # The tag still reaches the page's keywords: the genre list replaced it in
         # ``genre`` only, so folding ``tags`` into ``_book_genres`` would empty them.
-        keywords = re.search(
+        match = re.search(
             r'<meta name="keywords" content="([^"]*)"', response.content.decode()
-        ).group(1)
+        )
+        assert match is not None
+        keywords = match.group(1)
         self.assertIn("Weak to Strong", keywords.split(", "))
 
     def test_genre_list_and_tag_fallback_are_both_cut_at_fifteen(self) -> None:

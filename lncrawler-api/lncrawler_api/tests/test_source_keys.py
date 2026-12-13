@@ -24,7 +24,7 @@ import ast
 import importlib
 from collections import defaultdict
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlsplit
 
 from django.test import SimpleTestCase
@@ -62,7 +62,7 @@ TOMBSTONE_MISSING_ADVICE = (
 )
 
 
-def _base_urls(crawler):
+def _base_urls(crawler: type[Crawler]) -> list[str]:
     urls = crawler.base_url
     return [urls] if isinstance(urls, str) else list(urls)
 
@@ -92,7 +92,8 @@ class ChapterKeyTests(SimpleTestCase):
         ]
         for url, expected in cases:
             with self.subTest(url=url):
-                self.assertEqual(keys.chapter_key(url), expected)
+                # chapter_key also pins the None case: no URL, no identity.
+                self.assertEqual(keys.chapter_key(cast(str, url)), expected)
 
     def test_a_key_never_exceeds_the_column(self) -> None:
         long_url = (
@@ -179,7 +180,7 @@ class SourceKeyTests(SimpleTestCase):
             base_url = "https://site.com"
             job_deadline = 3600
 
-            def chapter_key(self, url):
+            def chapter_key(self, url: str) -> str:  # ty: ignore[incompatible-attribute-override]  # base chapter_key is a staticmethod; sources override it as an instance method
                 return url.rsplit("/", 1)[-1]
 
         instance = object.__new__(Rewritten)
@@ -204,7 +205,7 @@ class RegistrationTests(SimpleTestCase):
 
     def test_the_key_is_the_host_of_the_first_base_url(self) -> None:
         class Source(Crawler):
-            base_url: ClassVar[list[str]] = [
+            base_url: ClassVar[list[str]] = [  # ty: ignore[incompatible-mutable-override]  # a list-only base_url is this fixture's point; mypy accepts the narrowing
                 "https://WWW.Example.COM/",
                 "https://example.net/",
             ]
@@ -255,6 +256,10 @@ class RegistrationTests(SimpleTestCase):
 class RegistryLintTests(SimpleTestCase):
     """Duplicate host, the committed `keys.lock`, a statically indexed `base_url`, v2 count."""
 
+    crawlers: ClassVar[list[type[Crawler]]]
+    _trees: ClassVar[dict[str, Any]]
+    overridden: ClassVar[set[str]]
+
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
@@ -268,15 +273,15 @@ class RegistryLintTests(SimpleTestCase):
         }
 
     @classmethod
-    def _declared(cls, crawler):
+    def _declared(cls, crawler: type[Crawler]) -> set[str]:
         """The names the class body assigns: what the source says, before `_register` runs."""
         path = crawler.file_path
         cache_key = f"{path}:{crawler.__name__}"
         if cache_key in cls._trees:
-            return cls._trees[cache_key]
+            return cast(set[str], cls._trees[cache_key])
         if path not in cls._trees:
             cls._trees[path] = ast.parse(Path(path).read_text(encoding="utf-8"))
-        targets = set()
+        targets: set[str] = set()
         for node in cls._trees[path].body:
             if isinstance(node, ast.ClassDef) and node.name == crawler.__name__:
                 for statement in node.body:
@@ -321,7 +326,7 @@ class RegistryLintTests(SimpleTestCase):
         for crawler in self.crawlers:
             if crawler.__name__ in self.overridden:
                 continue
-            host = urlsplit(_base_urls(crawler)[0]).hostname
+            host = urlsplit(_base_urls(crawler)[0]).hostname or ""
             with self.subTest(source=crawler.__name__):
                 self.assertEqual(api_normalize_source_name(host), crawler.key)
 
@@ -368,7 +373,7 @@ class RegistryLintTests(SimpleTestCase):
                     )
 
     @staticmethod
-    def _parse_lock(text):
+    def _parse_lock(text: str) -> dict[str, str]:
         pairs = {}
         for line in text.strip().splitlines():
             if line and not line.startswith("#"):
@@ -377,7 +382,7 @@ class RegistryLintTests(SimpleTestCase):
         return pairs
 
     @staticmethod
-    def _lock_sections(text):
+    def _lock_sections(text: str) -> tuple[str, str]:
         """(main section, tombstone section) of keys.lock — the tombstones start at
         the `# Disabled stubs deleted...` header and run to the end of the file."""
         lines = text.splitlines()
@@ -387,17 +392,17 @@ class RegistryLintTests(SimpleTestCase):
                 return (main + "\n" if main else main), "\n".join(lines[index:])
         return text, ""
 
-    def _tombstones(self):
+    def _tombstones(self) -> dict[str, str]:
         # key -> path, not keys alone: a tombstone line pointing at any other file
         # (even a live `.py`) must fail, so the path is part of what is asserted.
         _main, tombstones = self._lock_sections(LOCK_PATH.read_text(encoding="utf-8"))
         return self._parse_lock(tombstones)
 
     @staticmethod
-    def _has_tombstone_header(text):
+    def _has_tombstone_header(text: str) -> bool:
         return any(line.startswith(TOMBSTONE_HEADER) for line in text.splitlines())
 
-    def _lock_buckets(self):
+    def _lock_buckets(self) -> dict[str, Any]:
         """What differs between the committed lock and the registry, by kind."""
         text = LOCK_PATH.read_text(encoding="utf-8")
         committed, _tombstones = self._lock_sections(text)

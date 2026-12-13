@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from ..models import ExternalSource, Job, Novel, NovelAlias, NovelFromSource
@@ -21,7 +22,11 @@ from .helpers import MergeTestCase, bare_novel, make_source
 
 
 class SyncTestCase(MergeTestCase):
-    def make_novel(self, folder, title, **fields):
+    sync_output: str = ""
+
+    def make_novel(
+        self, folder: str, title: str, **fields: Any
+    ) -> tuple[Novel, NovelFromSource]:
         """A novel whose folder ``folder`` holds one source folder ``site``, named by a source titled ``title``."""
         os.makedirs(os.path.join(self.tmp, folder, "site"), exist_ok=True)
         novel = bare_novel(slugify(folder), folder)
@@ -37,14 +42,14 @@ class SyncTestCase(MergeTestCase):
         self.write_meta(folder, url)
         return novel, source
 
-    def write_meta(self, folder, url) -> None:
+    def write_meta(self, folder: str, url: str) -> None:
         """The meta.json the crawler leaves in a source folder, naming the source's URL."""
         path = os.path.join(self.tmp, folder, "site", "meta.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({"novel": {"url": url}}, handle)
 
-    def add_source(self, novel, title, **fields):
+    def add_source(self, novel: Novel, title: str, **fields: Any) -> NovelFromSource:
         """Another source of ``novel`` on its own site, in the folder ``other``."""
         external = ExternalSource.objects.create(source_name=f"other-{title}")
         return make_source(
@@ -57,17 +62,17 @@ class SyncTestCase(MergeTestCase):
             **fields,
         )
 
-    def retitle(self, source, title) -> None:
+    def retitle(self, source: NovelFromSource, title: str) -> None:
         """Change the title of ``source`` without refreshing the naming (as an import would)."""
         NovelFromSource.objects.filter(pk=source.pk).update(title=title)
 
-    def run_sync(self, **kwargs):
+    def run_sync(self, **kwargs: Any) -> dict[str, int]:
         out = io.StringIO()
         result = sync_novel_naming(stdout=out, **kwargs)
-        self.output = out.getvalue()
+        self.sync_output = out.getvalue()
         return result
 
-    def on_disk(self, *parts):
+    def on_disk(self, *parts: str) -> bool:
         return os.path.isdir(os.path.join(self.tmp, *parts))
 
 
@@ -247,7 +252,7 @@ class RenameTests(SyncTestCase):
     def test_a_folder_appearing_at_the_target_cancels_the_rename(self) -> None:
         original_move = FileJournal.move
 
-        def racing_move(journal, src, dst):
+        def racing_move(journal: FileJournal, src: str, dst: str) -> None:
             # Another writer creates the target between the check and the move.
             os.makedirs(dst)
             Path(dst, "theirs.txt").write_text("keep")
@@ -273,9 +278,9 @@ class RenameTests(SyncTestCase):
         fourth = self.add_source(self.novel, "Zed")
         Novel.objects.filter(pk=self.novel.pk).update(canonical_source=self.source)
         real_choose = novel_naming.choose_canonical
-        calls = []
+        calls: list[int] = []
 
-        def interleaved(sources, current):
+        def interleaved(sources: Any, current: Any) -> Any:
             chosen = real_choose(sources, current)
             calls.append(1)
             if len(calls) == 1:
@@ -297,9 +302,9 @@ class RenameTests(SyncTestCase):
     ) -> None:
         # The title is back to the folder's name between the plan and the lock: nothing moves.
         real_choose = novel_naming.choose_canonical
-        calls = []
+        calls: list[int] = []
 
-        def retitled_after_plan(sources, current):
+        def retitled_after_plan(sources: Any, current: Any) -> Any:
             chosen = real_choose(sources, current)
             calls.append(1)
             if len(calls) == 1:
@@ -328,7 +333,7 @@ class RenameTests(SyncTestCase):
         self.assertFalse(self.on_disk("new title"))
         self.assertIn(
             "would rename old-title: folder 'old title' -> 'new title', slug old-title -> new-title",
-            self.output,
+            self.sync_output,
         )
         self.assertEqual(result.get("renamed"), 1)
 
@@ -379,9 +384,9 @@ class SteadyStateTests(SyncTestCase):
 class FreeFolderTests(MergeTestCase):
     def test_a_folder_created_by_another_writer_is_skipped(self) -> None:
         real_mkdir = os.mkdir
-        raced = []
+        raced: list[str] = []
 
-        def racing_mkdir(path) -> None:
+        def racing_mkdir(path: str) -> None:
             if not raced:
                 raced.append(path)
                 real_mkdir(path)  # the other writer gets the name first

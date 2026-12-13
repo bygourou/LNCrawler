@@ -75,7 +75,7 @@ class ChapterArchiveWriteTests(TestCase):
 
         self.assertTrue(
             chapter_utils.compress_folder_to_tar_7zip(
-                tmp, "json", os.path.join(tmp, "json.7z")
+                Path(tmp), "json", Path(tmp) / "json.7z"
             )
         )
         self.assertFalse(os.path.exists(json_dir))

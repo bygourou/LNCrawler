@@ -2,6 +2,8 @@
 posted on a chapter, the comment summary of the chapter content payload, the
 profile comments tab, and the write endpoints (add, vote, edit)."""
 
+from typing import Any
+
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
@@ -12,7 +14,7 @@ from rest_framework.test import APIClient
 from ..models import Chapter, ExternalSource, Novel, NovelFromSource, ReadingHistory
 from ..models.comments_models import Comment, CommentVote
 from ..utils import MAX_MESSAGE_LENGTH
-from .helpers import make_novel, make_source
+from .helpers import make_novel, make_source, payload
 
 
 class CommentThreadTests(TestCase):
@@ -24,7 +26,7 @@ class CommentThreadTests(TestCase):
         self.source.save(update_fields=["source_slug"])
         self.chapter = self.add_chapter(self.source, 1)
 
-    def add_chapter(self, source, number):
+    def add_chapter(self, source: NovelFromSource, number: int) -> Chapter:
         return Chapter.objects.create(
             novel_from_source=source,
             chapter_id=number,
@@ -33,17 +35,25 @@ class CommentThreadTests(TestCase):
             has_content=True,
         )
 
-    def add_source(self, novel, slug):
+    def add_source(self, novel: Novel, slug: str) -> NovelFromSource:
+        canonical = novel.canonical_source
+        assert canonical is not None
         return NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(source_name=f"{slug}-site"),
-            title=novel.canonical_source.title,
+            title=canonical.title,
             source_url=f"http://{slug}/1",
             source_slug=slug,
             language="en",
         )
 
-    def chapter_comment(self, message, chapter=None, parent=None, **kwargs):
+    def chapter_comment(
+        self,
+        message: str,
+        chapter: Chapter | None = None,
+        parent: Comment | None = None,
+        **kwargs: Any,
+    ) -> Comment:
         chapter = chapter or self.chapter
         return Comment.objects.create(
             chapter=chapter,
@@ -53,7 +63,7 @@ class CommentThreadTests(TestCase):
             **kwargs,
         )
 
-    def get_chapter_comments(self, **params):
+    def get_chapter_comments(self, **params: Any) -> Any:
         url = reverse(
             "chapter_comments",
             kwargs={
@@ -64,14 +74,14 @@ class CommentThreadTests(TestCase):
         )
         return self.client.get(url, params)
 
-    def add_reply_chain(self, label, depth=3):
+    def add_reply_chain(self, label: str, depth: int = 3) -> Comment:
         root = self.chapter_comment(f"{label} root")
         parent = root
         for level in range(1, depth + 1):
             parent = self.chapter_comment(f"{label} level {level}", parent=parent)
         return root
 
-    def get_chapter_content(self):
+    def get_chapter_content(self) -> Any:
         url = reverse(
             "chapter_content_by_number",
             kwargs={
@@ -86,16 +96,16 @@ class CommentThreadTests(TestCase):
         comment = self.chapter_comment("Hello")
         response = self.get_chapter_comments()
         self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(response.data, list)
-        self.assertEqual([item["id"] for item in response.data], [str(comment.id)])
+        self.assertIsInstance(payload(response), list)
+        self.assertEqual([item["id"] for item in payload(response)], [str(comment.id)])
 
     def test_all_roots_are_returned_in_one_response(self) -> None:
         roots = [self.chapter_comment(f"Root {index}") for index in range(25)]
         response = self.get_chapter_comments()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 25)
+        self.assertEqual(len(payload(response)), 25)
         self.assertEqual(
-            {item["id"] for item in response.data}, {str(root.id) for root in roots}
+            {item["id"] for item in payload(response)}, {str(root.id) for root in roots}
         )
 
     def test_oldest_root_keeps_its_reply_chain_among_many_roots(self) -> None:
@@ -109,8 +119,10 @@ class CommentThreadTests(TestCase):
             self.chapter_comment(f"Root {index}")
 
         response = self.get_chapter_comments()
-        self.assertEqual(len(response.data), 25)
-        oldest = next(item for item in response.data if item["id"] == str(old_root.id))
+        self.assertEqual(len(payload(response)), 25)
+        oldest = next(
+            item for item in payload(response) if item["id"] == str(old_root.id)
+        )
         reply = oldest["replies"][0]
         self.assertEqual(reply["id"], str(level_1.id))
         self.assertEqual(reply["replies"][0]["id"], str(level_2.id))
@@ -121,8 +133,8 @@ class CommentThreadTests(TestCase):
         root = self.chapter_comment("Root")
         self.chapter_comment("Reply", parent=root)
         response = self.get_chapter_comments()
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["id"], str(root.id))
+        self.assertEqual(len(payload(response)), 1)
+        self.assertEqual(payload(response)[0]["id"], str(root.id))
 
     def test_roots_are_ranked_by_score_then_newest(self) -> None:
         # Created oldest first: score 5, then 9, then 5 again (newest).
@@ -130,7 +142,7 @@ class CommentThreadTests(TestCase):
         second = self.chapter_comment("second", upvotes=9, downvotes=0)
         third = self.chapter_comment("third", upvotes=7, downvotes=2)
 
-        results = self.get_chapter_comments().data
+        results = payload(self.get_chapter_comments())
         self.assertEqual(
             [c["id"] for c in results], [str(second.id), str(third.id), str(first.id)]
         )
@@ -140,7 +152,7 @@ class CommentThreadTests(TestCase):
         reply = self.chapter_comment("Reply", parent=root)
         nested = self.chapter_comment("Nested", parent=reply)
 
-        results = self.get_chapter_comments().data
+        results = payload(self.get_chapter_comments())
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["id"], str(root.id))
         self.assertEqual(len(results[0]["replies"]), 1)
@@ -150,7 +162,7 @@ class CommentThreadTests(TestCase):
     def test_thread_query_count_does_not_grow_with_roots(self) -> None:
         # Each root carries a three-level reply chain. The reply levels are loaded
         # one query per level, so the count must not depend on the number of roots.
-        def count_queries():
+        def count_queries() -> int:
             with CaptureQueriesContext(connection) as context:
                 response = self.get_chapter_comments()
             self.assertEqual(response.status_code, 200)
@@ -181,11 +193,13 @@ class CommentThreadTests(TestCase):
             {"parent_id": str(root.id), "message": "A reply", "author_name": "Replier"},
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(response.data["type"], "chapter")
-        self.assertEqual(response.data["source_slug"], "site")
-        self.assertEqual(response.data["chapter_display_title"], "Chapter 1")
-        self.assertEqual(Comment.objects.get(pk=response.data["id"]).parent_id, root.id)
+        self.assertEqual(response.status_code, 201, payload(response))
+        self.assertEqual(payload(response)["type"], "chapter")
+        self.assertEqual(payload(response)["source_slug"], "site")
+        self.assertEqual(payload(response)["chapter_display_title"], "Chapter 1")
+        self.assertEqual(
+            Comment.objects.get(pk=payload(response)["id"]).parent_id, root.id
+        )
 
     def test_reply_on_chapter_route_to_another_chapter_is_not_found(self) -> None:
         other_chapter = self.add_chapter(self.source, 2)
@@ -221,7 +235,7 @@ class CommentThreadTests(TestCase):
         stranger_source = make_source(stranger)
         self.chapter_comment("Elsewhere", chapter=self.add_chapter(stranger_source, 1))
 
-        data = self.get_chapter_content().data
+        data = payload(self.get_chapter_content())
         self.assertEqual(data["comment_count"], 3)
         self.assertEqual(data["top_comment"]["id"], str(root.id))
         # A spoiler's text is withheld from the summary.
@@ -232,11 +246,11 @@ class CommentThreadTests(TestCase):
 
     def test_top_comment_message_is_truncated(self) -> None:
         self.chapter_comment("x" * 200)
-        data = self.get_chapter_content().data
+        data = payload(self.get_chapter_content())
         self.assertEqual(len(data["top_comment"]["message"]), 160)
 
     def test_chapter_content_without_comments(self) -> None:
-        data = self.get_chapter_content().data
+        data = payload(self.get_chapter_content())
         self.assertEqual(data["comment_count"], 0)
         self.assertIsNone(data["top_comment"])
 
@@ -248,9 +262,9 @@ class CommentThreadTests(TestCase):
         url = reverse("novel_comments", kwargs={"novel_slug": "comments"})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(response.data, list)
-        self.assertEqual(len(response.data), 2)
-        self.assertIn(str(novel_comment.id), [item["id"] for item in response.data])
+        self.assertIsInstance(payload(response), list)
+        self.assertEqual(len(payload(response)), 2)
+        self.assertIn(str(novel_comment.id), [item["id"] for item in payload(response)])
 
 
 class CommentWriteTests(TestCase):
@@ -265,7 +279,9 @@ class CommentWriteTests(TestCase):
         )
         self.add_url = reverse("add_novel_comment", kwargs={"novel_slug": "writes"})
 
-    def make_comment(self, message="Hello", novel=None, **kwargs):
+    def make_comment(
+        self, message: str = "Hello", novel: Novel | None = None, **kwargs: Any
+    ) -> Comment:
         return Comment.objects.create(
             novel=novel or self.novel, author_name="reader", message=message, **kwargs
         )
@@ -276,9 +292,9 @@ class CommentWriteTests(TestCase):
             {"message": "  Hello  ", "author_name": "Guest"},
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(response.data["message"], "Hello")
-        self.assertEqual(response.data["type"], "novel")
+        self.assertEqual(response.status_code, 201, payload(response))
+        self.assertEqual(payload(response)["message"], "Hello")
+        self.assertEqual(payload(response)["type"], "novel")
         self.assertEqual(Novel.objects.get(pk=self.novel.pk).comment_count, 1)
 
     def test_add_comment_rejects_a_blank_message(self) -> None:
@@ -300,7 +316,7 @@ class CommentWriteTests(TestCase):
     def test_guest_comment_needs_an_author_name(self) -> None:
         response = self.client.post(self.add_url, {"message": "Hello"}, format="json")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("Author name", response.data["error"])
+        self.assertIn("Author name", payload(response)["error"])
 
     def test_reply_with_a_malformed_parent_id_is_bad_request(self) -> None:
         response = self.client.post(
@@ -318,8 +334,10 @@ class CommentWriteTests(TestCase):
             {"message": "Reply", "author_name": "Guest", "parent_id": str(root.id)},
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(Comment.objects.get(pk=response.data["id"]).parent_id, root.id)
+        self.assertEqual(response.status_code, 201, payload(response))
+        self.assertEqual(
+            Comment.objects.get(pk=payload(response)["id"]).parent_id, root.id
+        )
 
     def test_reply_to_a_comment_of_another_novel_is_not_found(self) -> None:
         other = make_novel("Elsewhere", "elsewhere")
@@ -338,11 +356,13 @@ class CommentWriteTests(TestCase):
             {"message": "Hello", "author_name": "Guest", "contains_spoiler": "false"},
             format="multipart",
         )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertFalse(response.data["contains_spoiler"])
-        self.assertFalse(Comment.objects.get(pk=response.data["id"]).contains_spoiler)
+        self.assertEqual(response.status_code, 201, payload(response))
+        self.assertFalse(payload(response)["contains_spoiler"])
+        self.assertFalse(
+            Comment.objects.get(pk=payload(response)["id"]).contains_spoiler
+        )
 
-    def vote_url(self, comment):
+    def vote_url(self, comment: Comment) -> str:
         return reverse("vote_comment", kwargs={"comment_id": comment.id})
 
     def test_vote_rejects_an_unknown_vote_type(self) -> None:
@@ -359,21 +379,30 @@ class CommentWriteTests(TestCase):
             self.vote_url(comment), {"vote_type": "up"}, format="json"
         )
         self.assertEqual(
-            (up.data["upvotes"], up.data["downvotes"], up.data["vote_score"]), (1, 0, 1)
+            (
+                payload(up)["upvotes"],
+                payload(up)["downvotes"],
+                payload(up)["vote_score"],
+            ),
+            (1, 0, 1),
         )
 
         down = self.client.post(
             self.vote_url(comment), {"vote_type": "down"}, format="json"
         )
         self.assertEqual(
-            (down.data["upvotes"], down.data["downvotes"], down.data["vote_score"]),
+            (
+                payload(down)["upvotes"],
+                payload(down)["downvotes"],
+                payload(down)["vote_score"],
+            ),
             (0, 1, -1),
         )
 
-    def edit_url(self, comment):
+    def edit_url(self, comment: Comment) -> str:
         return reverse("edit_comment", kwargs={"comment_id": comment.id})
 
-    def owned_comment(self):
+    def owned_comment(self) -> Comment:
         return Comment.objects.create(
             novel=self.novel, user=self.owner, author_name="owner", message="Original"
         )
@@ -412,8 +441,8 @@ class CommentWriteTests(TestCase):
             {"message": "  Changed  ", "contains_spoiler": True},
             format="json",
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertTrue(response.data["edited"])
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertTrue(payload(response)["edited"])
         comment.refresh_from_db()
         self.assertEqual(comment.message, "Changed")
         self.assertTrue(comment.edited)
@@ -428,8 +457,8 @@ class CommentWriteTests(TestCase):
         response = self.client.put(
             self.edit_url(comment), {"message": "Changed"}, format="json"
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["replies"], [])
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["replies"], [])
 
 
 class ProfileCommentsTests(TestCase):
@@ -453,7 +482,9 @@ class ProfileCommentsTests(TestCase):
             privacy_settings={"comments": "public"},
         )
 
-    def add_chain(self, label, on_chapter=False, depth=3):
+    def add_chain(
+        self, label: str, on_chapter: bool = False, depth: int = 3
+    ) -> tuple[Comment, list[Comment]]:
         # Every comment in the chain carries the test client's vote, so the
         # profile endpoint has a user_vote to resolve for each of them.
         target = {"chapter": self.chapter} if on_chapter else {"novel": self.novel}
@@ -477,7 +508,7 @@ class ProfileCommentsTests(TestCase):
             replies.append(parent)
         return root, replies
 
-    def get_profile_comments(self):
+    def get_profile_comments(self) -> Any:
         url = reverse("profile_user_comments", kwargs={"username": "commenter"})
         return self.client.get(url, {"page_size": 100})
 
@@ -486,8 +517,8 @@ class ProfileCommentsTests(TestCase):
         chapter_root, chapter_replies = self.add_chain("Chapter chain", on_chapter=True)
 
         response = self.get_profile_comments()
-        self.assertEqual(response.status_code, 200, response.data)
-        by_id = {item["id"]: item for item in response.data["results"]}
+        self.assertEqual(response.status_code, 200, payload(response))
+        by_id = {item["id"]: item for item in payload(response)["results"]}
 
         novel_item = by_id[str(novel_root.id)]
         self.assertEqual(novel_item["target_type"], "novel")
@@ -521,8 +552,8 @@ class ProfileCommentsTests(TestCase):
         )
         self.client.force_login(viewer)
         response = self.get_profile_comments()
-        self.assertEqual(response.status_code, 200, response.data)
-        auth_item = {item["id"]: item for item in response.data["results"]}[
+        self.assertEqual(response.status_code, 200, payload(response))
+        auth_item = {item["id"]: item for item in payload(response)["results"]}[
             str(novel_root.id)
         ]
         self.assertEqual(auth_item["user_vote"], "up")
@@ -537,11 +568,11 @@ class ProfileCommentsTests(TestCase):
         # of the owner's comments the page holds — anonymous or authenticated
         # (the latter also prefetches the viewer's reading history per reply
         # level, which must stay one query per level, not per reply).
-        def count_queries():
+        def count_queries() -> tuple[int, int]:
             with CaptureQueriesContext(connection) as context:
                 response = self.get_profile_comments()
-            self.assertEqual(response.status_code, 200, response.data)
-            return len(response.data["results"]), len(context.captured_queries)
+            self.assertEqual(response.status_code, 200, payload(response))
+            return len(payload(response)["results"]), len(context.captured_queries)
 
         for index in range(5):
             self.add_chain(f"Small {index}", on_chapter=index % 2 == 0)
@@ -573,7 +604,7 @@ class ProfileCommentsTests(TestCase):
         self.assertEqual(anon_with_twenty, anon_with_five)
         self.assertEqual(auth_with_twenty, auth_with_five)
         # The history is genuinely consulted for replies, not just prefetched.
-        results = self.get_profile_comments().data["results"]
+        results = payload(self.get_profile_comments())["results"]
         novel_root = next(item for item in results if item["message"] == "Small 1 root")
         self.assertEqual(novel_root["replies"][0]["target_title"], "Viewer's Title")
 
@@ -591,31 +622,31 @@ class ProfileCommentsTests(TestCase):
 
         # No params: the default page size is 20.
         first = self.client.get(url)
-        self.assertEqual(first.status_code, 200, first.data)
-        self.assertEqual(first.data["count"], 25)
-        self.assertEqual(first.data["total_pages"], 2)
-        self.assertEqual(first.data["current_page"], 1)
-        self.assertEqual(len(first.data["results"]), 20)
+        self.assertEqual(first.status_code, 200, payload(first))
+        self.assertEqual(payload(first)["count"], 25)
+        self.assertEqual(payload(first)["total_pages"], 2)
+        self.assertEqual(payload(first)["current_page"], 1)
+        self.assertEqual(len(payload(first)["results"]), 20)
 
         second = self.client.get(url, {"page": 2})
-        self.assertEqual(second.data["current_page"], 2)
-        self.assertEqual(second.data["total_pages"], 2)
-        self.assertEqual(len(second.data["results"]), 5)
+        self.assertEqual(payload(second)["current_page"], 2)
+        self.assertEqual(payload(second)["total_pages"], 2)
+        self.assertEqual(len(payload(second)["results"]), 5)
         self.assertEqual(
-            {item["id"] for item in first.data["results"]}
-            | {item["id"] for item in second.data["results"]},
+            {item["id"] for item in payload(first)["results"]}
+            | {item["id"] for item in payload(second)["results"]},
             {str(comment.id) for comment in comments},
         )
 
         # An out-of-range page clamps to the last page.
         last = self.client.get(url, {"page": 999})
-        self.assertEqual(last.data["current_page"], 2)
+        self.assertEqual(payload(last)["current_page"], 2)
         self.assertEqual(
-            [item["id"] for item in last.data["results"]],
-            [item["id"] for item in second.data["results"]],
+            [item["id"] for item in payload(last)["results"]],
+            [item["id"] for item in payload(second)["results"]],
         )
 
         # An explicit page_size is honoured.
         sized = self.client.get(url, {"page_size": 10})
-        self.assertEqual(sized.data["total_pages"], 3)
-        self.assertEqual(len(sized.data["results"]), 10)
+        self.assertEqual(payload(sized)["total_pages"], 3)
+        self.assertEqual(len(payload(sized)["results"]), 10)

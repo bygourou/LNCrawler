@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -27,6 +28,7 @@ from django.utils import timezone
 
 from ..management.commands.live_check import (
     FALLBACK_NOTE,
+    SourceRow,
     best_crawled_novel,
     build_live_check_list,
     classify_run,
@@ -44,7 +46,9 @@ from ..verify.checks import GATE_SET
 ensure_crawler_on_path()
 
 
-def row(identifier, count, family=None, enabled=True):
+def row(
+    identifier: str, count: int, family: str | None = None, enabled: bool = True
+) -> SourceRow:
     return {
         "identifier": identifier,
         "count": count,
@@ -53,9 +57,11 @@ def row(identifier, count, family=None, enabled=True):
     }
 
 
-def payload(source="src.test", chapters=3, **check_overrides):
+def payload(
+    source: str = "src.test", chapters: int = 3, **check_overrides: tuple[str, str]
+) -> dict[str, Any]:
     """A passing live scorecard JSON, as `verify --json` writes it, with overrides."""
-    checks = {
+    checks: dict[str, tuple[str, str]] = {
         "record": ("pass", "a v2 meta.json, mapped to a valid record"),
         "title": ("pass", "a title and 3 chapter(s) listed"),
         "volumes": ("pass", "1 volume(s), need 1"),
@@ -91,7 +97,7 @@ def payload(source="src.test", chapters=3, **check_overrides):
     for name, verdict_detail in check_overrides.items():
         checks[name] = verdict_detail
 
-    def scorecard_check(name, threshold, detail):
+    def scorecard_check(name: str, threshold: str, detail: str) -> dict[str, Any]:
         # As `verify --json` writes it: gate/threshold alongside verdict,
         # where a non-gate check reports `info` whatever its threshold did.
         gate = name in GATE_SET
@@ -127,18 +133,27 @@ def payload(source="src.test", chapters=3, **check_overrides):
     }
 
 
-def fake_runner(behaviour):
+class _FakeRunner:
     """A runner(source, json_path, timeout) driven by a {source: behaviour} table.
 
     A behaviour is a payload dict (written to json_path, exit 0 or 1 as its verdict
     says), the string 'timeout', the string 'exit2', or a callable taking the json
-    path for anything else. The calls are recorded on the function.
+    path for anything else. The calls are recorded on the instance.
     """
-    calls = []
 
-    def runner(source, json_path, timeout, novel_url=None):
-        calls.append((source, Path(json_path), timeout, novel_url))
-        action = behaviour[source]
+    def __init__(self, behaviour: dict[str, Any]) -> None:
+        self.behaviour = behaviour
+        self.calls: list[tuple[str, Path, float, str | None]] = []
+
+    def __call__(
+        self,
+        source: str,
+        json_path: str | Path,
+        timeout: float,
+        novel_url: str | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append((source, Path(json_path), timeout, novel_url))
+        action = self.behaviour[source]
         if action == "timeout":
             raise subprocess.TimeoutExpired(cmd="verify", timeout=timeout)
         if action == "exit2":
@@ -149,7 +164,7 @@ def fake_runner(behaviour):
                 stderr=f"verify: cannot reach {source}\n",
             )
         if callable(action):
-            return action(Path(json_path))
+            return cast(subprocess.CompletedProcess[str], action(Path(json_path)))
         Path(json_path).write_text(json.dumps(action), encoding="utf-8")
         return subprocess.CompletedProcess(
             args=[],
@@ -158,8 +173,9 @@ def fake_runner(behaviour):
             stderr="",
         )
 
-    runner.calls = calls
-    return runner
+
+def fake_runner(behaviour: dict[str, Any]) -> _FakeRunner:
+    return _FakeRunner(behaviour)
 
 
 class ListBuildingTests(TestCase):
@@ -339,7 +355,7 @@ class RunSourceTests(TestCase):
         self.assertNotIn("--url", run.call_args.args[0])
 
     def test_a_good_exit_without_a_scorecard_is_could_not_run(self) -> None:
-        def no_file(_path):
+        def no_file(_path: str | Path) -> subprocess.CompletedProcess[str]:
             return subprocess.CompletedProcess(
                 args=[], returncode=1, stdout="", stderr=""
             )
@@ -357,7 +373,14 @@ class RunSourceTests(TestCase):
 class CrawledNovelChoiceTests(TestCase):
     """The DB novel pick: most `has_content` chapters, then most recently read, then pk."""
 
-    def make_crawled(self, external, slug, url, content=0, empty=0):
+    def make_crawled(
+        self,
+        external: ExternalSource,
+        slug: str,
+        url: str,
+        content: int = 0,
+        empty: int = 0,
+    ) -> NovelFromSource:
         novel = Novel.objects.create(slug=slug)
         source_novel = NovelFromSource.objects.create(
             novel=novel,
@@ -383,7 +406,7 @@ class CrawledNovelChoiceTests(TestCase):
             )
         return source_novel
 
-    def mark_read(self, source_novel, days_ago):
+    def mark_read(self, source_novel: NovelFromSource, days_ago: int) -> ReadingHistory:
         user = get_user_model().objects.create_user(
             username=f"reader-{source_novel.pk}",
             email=f"reader-{source_novel.pk}@example.test",
@@ -476,12 +499,14 @@ class LiveCheckCommandTests(TestCase):
         self.day = "2026-12-12"
         self.report_dir = self.reports / self.day
 
-    def write_list(self, *sources) -> None:
+    def write_list(self, *sources: str) -> None:
         self.list_path.write_text(
             "".join(f"{source}\n" for source in sources), encoding="utf-8"
         )
 
-    def run_command(self, behaviour, *extra):
+    def run_command(
+        self, behaviour: dict[str, Any], *extra: str
+    ) -> tuple[Any, _FakeRunner, str, str]:
         runner = fake_runner(behaviour)
         out, err = io.StringIO(), io.StringIO()
         with (
@@ -506,7 +531,9 @@ class LiveCheckCommandTests(TestCase):
             )
         return raised.exception.code, runner, out.getvalue(), err.getvalue()
 
-    def make_crawled_source(self, source_name, url, content=1):
+    def make_crawled_source(
+        self, source_name: str, url: str, content: int = 1
+    ) -> NovelFromSource:
         external = ExternalSource.objects.create(
             source_name=source_name, key=source_name
         )
@@ -652,7 +679,7 @@ class LiveCheckCommandTests(TestCase):
         self.assertFalse(self.report_dir.exists())
 
     def test_scorecard_filenames_are_made_safe_and_unique(self) -> None:
-        taken = set()
+        taken: set[str] = set()
         self.assertEqual(
             scorecard_filename("novel bin.com", taken), "novel_bin.com.json"
         )
@@ -670,7 +697,9 @@ class WriteListCommandTests(TestCase):
         self.root = Path(self.tmp.name)
         self.list_path = self.root / "live_check.txt"
 
-    def make_source(self, name, count, key=None):
+    def make_source(
+        self, name: str, count: int, key: str | None = None
+    ) -> ExternalSource:
         external = ExternalSource.objects.create(source_name=name, key=key)
         for index in range(count):
             novel = Novel.objects.create(slug=f"{name}-{index}".replace(".", "-"))

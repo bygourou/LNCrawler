@@ -101,7 +101,7 @@ class SubstitutionTests(SimpleTestCase):
         results = set()
         errors = []
 
-        def worker(offset) -> None:
+        def worker(offset: int) -> None:
             try:
                 for i in range(2000):
                     cleaner.substitutions = variants[(i + offset) % 2]

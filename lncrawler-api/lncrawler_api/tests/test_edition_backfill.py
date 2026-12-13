@@ -18,7 +18,7 @@ class EditionBackfillTests(TestCase):
         self.novel = make_novel(title="Foo", slug="foo", novel_path="foo")
         self.external = ExternalSource.objects.create(source_name="site")
 
-    def _row(self, title, url):
+    def _row(self, title: str, url: str) -> NovelFromSource:
         return NovelFromSource.objects.create(
             novel=self.novel,
             external_source=self.external,
