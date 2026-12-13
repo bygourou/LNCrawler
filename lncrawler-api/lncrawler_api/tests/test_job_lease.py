@@ -10,7 +10,9 @@ from ..models import Job
 from ..services import job_lease
 
 
-def make_job(attempt=1, lease_seconds=60, status=Job.STATUS_DOWNLOADING):
+def make_job(
+    attempt: int = 1, lease_seconds: int = 60, status: str = Job.STATUS_DOWNLOADING
+) -> Job:
     return Job.objects.create(
         job_type=Job.JOB_TYPE_DOWNLOAD,
         status=status,
@@ -24,6 +26,7 @@ class RenewTests(TestCase):
         job = make_job(attempt=3, lease_seconds=10)
         self.assertTrue(job_lease.renew(job.pk, 3, 300))
         job.refresh_from_db()
+        assert job.lease_until is not None  # narrowing for mypy; set by make_job
         remaining = (job.lease_until - timezone.now()).total_seconds()
         self.assertAlmostEqual(remaining, 300, delta=10)
 
@@ -61,7 +64,7 @@ class FenceTests(TestCase):
     def setUp(self) -> None:
         self.addCleanup(job_lease.unpin)
 
-    def _claimed(self, attempt=2):
+    def _claimed(self, attempt: int = 2) -> Job:
         """A claimed job in this process: the pin is what run_crawler_job did at startup."""
         job = make_job(attempt=attempt)
         job_lease.pin(attempt)
@@ -139,6 +142,9 @@ class RenewalStopsAfterTests(TestCase):
                 job = make_job(attempt=1, lease_seconds=-5, status=status)
                 self.assertFalse(job_lease.renew(job.pk, 1, 300))
                 job.refresh_from_db()
+                assert (
+                    job.lease_until is not None
+                )  # narrowing for mypy; set by make_job
                 self.assertLess(job.lease_until, timezone.now())
 
 
@@ -177,9 +183,13 @@ class RenewalThreadTests(TransactionTestCase):
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 job.refresh_from_db()
+                assert (
+                    job.lease_until is not None
+                )  # narrowing for mypy; set by make_job
                 if job.lease_until > timezone.now() + timedelta(seconds=60):
                     break
                 time.sleep(0.02)
+            assert job.lease_until is not None  # narrowing for mypy; set by make_job
             self.assertGreater(job.lease_until, timezone.now() + timedelta(seconds=60))
         finally:
             stop.set()
@@ -193,4 +203,5 @@ class RenewalThreadTests(TransactionTestCase):
             stop.set()
         self.assertTrue(any("no longer attempt" in line for line in logs.output))
         job.refresh_from_db()
+        assert job.lease_until is not None  # narrowing for mypy; set by make_job
         self.assertLess(job.lease_until, timezone.now())

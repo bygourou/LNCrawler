@@ -2,6 +2,7 @@
 and the reply count on the comment changelist."""
 
 from datetime import timedelta
+from typing import Any
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
@@ -30,8 +31,8 @@ class AdminHomeTests(TestCase):
         LLMProviderCooldown.objects.all().delete()
 
     def make_candidate(
-        self, kind=Candidate.KIND_TAG_R18, status=Candidate.STATUS_REVIEW
-    ):
+        self, kind: str = Candidate.KIND_TAG_R18, status: str = Candidate.STATUS_REVIEW
+    ) -> Candidate:
         n = Candidate.objects.count()
         return Candidate.objects.create(
             kind=kind,
@@ -43,7 +44,7 @@ class AdminHomeTests(TestCase):
             confidence=0.9,
         )
 
-    def make_task(self, name, **fields):
+    def make_task(self, name: str, **fields: Any) -> ScheduledTask:
         values = {
             "interval_seconds": 3600,
             "next_run_at": timezone.now(),
@@ -52,7 +53,9 @@ class AdminHomeTests(TestCase):
         values.update(fields)
         return ScheduledTask.objects.create(name=name, **values)
 
-    def get_home(self):
+    def get_home(
+        self,
+    ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         return self.client.get(reverse("admin:index"))
 
     def test_superuser_sees_home_sections_and_regrouped_sidebar(self) -> None:
@@ -237,7 +240,7 @@ class CommentChangelistReplyCountTests(TestCase):
         self.client.force_login(user)
         self.novel = bare_novel("reply-counts")
 
-    def make_comment(self, message, parent=None):
+    def make_comment(self, message: str, parent: Comment | None = None) -> Comment:
         return Comment.objects.create(
             novel=self.novel,
             author_name="reader",
