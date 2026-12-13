@@ -1,5 +1,7 @@
 """The crawler's default Origin/Referer header values must stay Latin-1 safe."""
 
+from collections.abc import Iterable
+from typing import Any, cast
 from unittest import mock
 
 from curl_cffi.requests.exceptions import HTTPError
@@ -48,7 +50,7 @@ class HeaderUrlTests(SimpleTestCase):
 class FakeResponse:
     """Enough of a curl_cffi response for `raise_for_status` and the Retry-After wait."""
 
-    def __init__(self, status_code, headers=None) -> None:
+    def __init__(self, status_code: int, headers: dict[str, str] | None = None) -> None:
         self.status_code = status_code
         self.headers = headers or {}
         self.encoding = "utf8"
@@ -61,12 +63,12 @@ class FakeResponse:
 class FakeSession:
     """A curl_cffi Session stand-in: answers the given statuses in order, then 200."""
 
-    def __init__(self, statuses) -> None:
+    def __init__(self, statuses: Iterable[int]) -> None:
         self.statuses = list(statuses)
         self.calls = 0
-        self.headers = {}
+        self.headers: dict[str, str] = {}
 
-    def get(self, url, **kwargs):
+    def get(self, url: str, **kwargs: Any) -> FakeResponse:
         self.calls += 1
         status = self.statuses.pop(0) if self.statuses else 200
         # A Retry-After of 0 keeps a retried request instant.
@@ -79,17 +81,17 @@ class FakeSession:
 class RateLimitedTests(SimpleTestCase):
     """A request that still ends on 429/503 after its retries marks the crawl."""
 
-    def make_scraper(self, *statuses):
+    def make_scraper(self, *statuses: int) -> Scraper:
         # The rate-limit gate learns from the fake 429/503 answers and spaces the next request
         # to the host; each test starts from a host with no learnt delay.
         taskman.reset_slowdown()
         self.addCleanup(taskman.reset_slowdown)
         scraper = Scraper("https://example.test/")
         self.addCleanup(scraper.close)
-        scraper.scraper = FakeSession(statuses)
+        scraper.scraper = cast(Any, FakeSession(statuses))
         return scraper
 
-    def fetch(self, scraper, **kwargs):
+    def fetch(self, scraper: Scraper, **kwargs: Any) -> Any:
         with mock.patch("lncrawl.core.scraper._host_is_public", return_value=True):
             return scraper.get_response("https://example.test/novel", **kwargs)
 
@@ -104,7 +106,7 @@ class RateLimitedTests(SimpleTestCase):
         with self.assertRaises(HTTPError):
             self.fetch(scraper, max_retries=1)  # one retry, both 503
         self.assertTrue(scraper.rate_limited)
-        self.assertEqual(scraper.scraper.calls, 2)
+        self.assertEqual(cast(FakeSession, scraper.scraper).calls, 2)
 
     def test_a_429_the_retry_then_gets_past_is_not_recorded(self) -> None:
         scraper = self.make_scraper(429, 200)

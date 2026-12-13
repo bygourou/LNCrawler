@@ -2,7 +2,7 @@
 
 from django.test import TestCase
 
-from ..models import Author, ExternalSource, Tag
+from ..models import Author, ExternalSource, Novel, NovelFromSource, Tag
 from ..services.novel_rankings import refresh_name_counts
 from .helpers import make_novel, make_source
 
@@ -24,7 +24,9 @@ class NameCountRefreshTests(TestCase):
         self.a2 = self._source(self.alpha, "a2", self.isekai, author=self.kiryu)
         self.b1 = self._source(self.beta, "b1", self.isekai)
 
-    def _source(self, novel, slug, *tags, author=None):
+    def _source(
+        self, novel: Novel, slug: str, *tags: Tag, author: Author | None = None
+    ) -> NovelFromSource:
         source = make_source(
             novel,
             external=self.external,
@@ -36,7 +38,7 @@ class NameCountRefreshTests(TestCase):
             source.authors.add(author)
         return source
 
-    def _count(self, obj):
+    def _count(self, obj: Tag | Author) -> int:
         obj.refresh_from_db()
         return obj.novel_count
 

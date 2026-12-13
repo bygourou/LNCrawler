@@ -10,6 +10,7 @@ silently change the source's status.
 
 import ast
 from pathlib import Path
+from typing import Any, ClassVar
 
 from django.test import SimpleTestCase
 
@@ -21,7 +22,7 @@ from lncrawl.core.statuses import COMMON_STATUSES, parse_status
 from lncrawl.models import NovelStatus
 
 
-def _value(node):
+def _value(node: ast.AST) -> Any:
     """The value of a status-map entry: a `NovelStatus` member's name or a constant."""
     if isinstance(node, ast.Attribute):
         return node.attr
@@ -30,9 +31,9 @@ def _value(node):
     raise ValueError(f"not a status map entry: {ast.dump(node)[:80]}")
 
 
-def local_status_maps():
+def local_status_maps() -> dict[str, dict[Any, Any]]:
     """``{source file: {key: status name}}`` for every remaining local `_STATUSES` map."""
-    maps = {}
+    maps: dict[str, dict[Any, Any]] = {}
     for path in sorted(Path(SOURCES_DIR).rglob("*.py")):
         if "__pycache__" in path.parts:
             continue
@@ -45,9 +46,12 @@ def local_status_maps():
             names = [t.id for t in node.targets if isinstance(t, ast.Name)]
             if "_STATUSES" not in names:
                 continue
+            if not isinstance(node.value, ast.Dict):
+                continue
             maps[str(path.relative_to(SOURCES_DIR))] = {
                 _value(key): _value(value)
                 for key, value in zip(node.value.keys, node.value.values)
+                if key is not None and value is not None
             }
     return maps
 
@@ -95,6 +99,8 @@ class ParseStatusTests(SimpleTestCase):
 
 class LocalStatusMapTests(SimpleTestCase):
     """A local `_STATUSES` exists only for a word the shared table cannot decide."""
+
+    maps: ClassVar[dict[str, dict[Any, Any]]]
 
     @classmethod
     def setUpClass(cls) -> None:
