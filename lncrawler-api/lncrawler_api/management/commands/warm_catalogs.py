@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 def _load_warmable_crawlers(source_filter: str | None) -> list[Any]:

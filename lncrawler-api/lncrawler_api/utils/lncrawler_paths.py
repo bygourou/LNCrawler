@@ -11,7 +11,7 @@ from django.conf import settings
 
 from lncrawler_api.utils.slug import slugify
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # Prefix of a folder renamed aside to be deleted. Dot-prefixed: no crawl or sweep reads it as a novel.
 DELETING_PREFIX = ".deleting-"

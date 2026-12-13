@@ -7,7 +7,7 @@ from typing import Any, Protocol
 
 from django.db.models import QuerySet
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # A novel is never pruned before it has had time to settle, so a fresh crawl
 # (or a bad first import) cannot be wiped before it is even reviewed.

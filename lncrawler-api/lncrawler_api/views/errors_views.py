@@ -19,6 +19,7 @@ from api_project.redaction import redact
 from lncrawler_api.utils import get_client_ip
 from lncrawler_api.utils.bot_detection import is_bot_request
 
+# ast-grep-ignore: logger-name -- browser-reported errors channel
 logger = logging.getLogger("frontend")
 
 _RATE_LIMIT = 30  # requests per IP per window

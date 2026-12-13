@@ -21,7 +21,7 @@ import time
 import requests
 from django.conf import settings
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 _API = "https://api.github.com"
 _TIMEOUT = 10

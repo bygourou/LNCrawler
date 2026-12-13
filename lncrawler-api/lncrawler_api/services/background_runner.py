@@ -72,7 +72,7 @@ ensure_crawler_on_path()
 from lncrawl.core.fingerprint import fingerprint, to_signed
 from lncrawl.utils.words import count_words
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # One invocation's budget: checked between sources, so a single large source
 # is always finished (and marked) before the run returns — it may overshoot by that

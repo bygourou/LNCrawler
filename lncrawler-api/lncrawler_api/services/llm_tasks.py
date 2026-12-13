@@ -37,7 +37,7 @@ from lncrawler_api.utils.author_names import (
     romanization_fits,
 )
 
-logger = logging.getLogger("lncrawler_api.merge")
+logger = logging.getLogger(__name__)
 
 # A claim older than this lost its worker mid-call: the candidates go back to the pool.
 STUCK_CLAIM_AFTER = timedelta(minutes=30)

@@ -5,7 +5,7 @@ from typing import Any, ClassVar
 from django.db import models, transaction
 from django.utils import timezone
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 class ScheduledTask(models.Model):

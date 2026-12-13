@@ -9,7 +9,7 @@ from lncrawler_api.services.covers.hashing import dhash_file
 from lncrawler_api.services.covers.overview import generate_overview
 from lncrawler_api.services.covers.placeholders import is_placeholder_hash
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 def generate_cover_min(

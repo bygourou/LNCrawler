@@ -30,7 +30,7 @@ from lncrawler_api.services.novel_operations import FileJournal, file_journal
 from lncrawler_api.utils import lncrawler_paths
 from lncrawler_api.utils.chapter_utils import SOURCE_LOCK_FILE
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # What ``after_source_deleted`` returns when it deleted the novel: ``trash_path`` is where prune
 # moved the novel folder (None when the folder was not moved).

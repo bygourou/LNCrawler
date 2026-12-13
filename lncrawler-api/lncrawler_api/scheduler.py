@@ -17,7 +17,7 @@ from django.utils import timezone
 from lncrawler_api.models import ScheduledTask
 from lncrawler_api.services import llm_service
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 HOUR = 3600
 DAY = 86400

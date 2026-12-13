@@ -28,7 +28,7 @@ from lncrawler_api.utils import lncrawler_paths
 from lncrawler_api.utils.slug import slugify
 from lncrawler_api.utils.title_signals import edition_label_from_title, same_work
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # Folder under LNCRAWL_OUTPUT_PATH that holds folders waiting to be deleted. The
 # leading dot keeps crawls, imports and sweeps from treating it as a novel.

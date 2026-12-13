@@ -39,7 +39,7 @@ from lncrawler_api.utils.chapter_label import format_chapter_label
 from lncrawler_api.utils.chapter_utils import SourceLockTimeout, iter_source_chapters
 from lncrawler_api.utils.folders import make_subfolders
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 CACHE_DIRNAME = "epub_cache"
 LOCK_SUFFIX = ".lock"

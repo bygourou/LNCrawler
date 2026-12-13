@@ -36,7 +36,7 @@ from lncrawler_api.services.candidate_blocks import blocked_pairs, pair_key
 from lncrawler_api.services.merge_common import sorted_pk_signature
 from lncrawler_api.services.merge_service import MergeError, apply_rename, fold_tag
 
-logger = logging.getLogger("lncrawler_api.merge")
+logger = logging.getLogger(__name__)
 
 # Rows of the embedding similarity matrix computed at once (bounds memory).
 EMBED_CHUNK = 256

@@ -30,6 +30,7 @@ from loop_backoff import Backoff
 
 from lncrawler_api.utils.lncrawler_paths import job_host, normalize_source_name
 
+# ast-grep-ignore: logger-name -- harvest channel, routed to harvest.log by LOGGING
 logger = logging.getLogger("lncrawler_api.harvest")
 
 

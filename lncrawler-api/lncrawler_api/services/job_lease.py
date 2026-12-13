@@ -21,7 +21,7 @@ from job_lease import LEASE_SECONDS, RENEW_EVERY_SECONDS
 
 from lncrawler_api.models import Job
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # The statuses a lease can be renewed on: a finished job holds none. Derived from the model,
 # so a status that becomes terminal there stops being renewable here too.

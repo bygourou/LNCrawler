@@ -29,7 +29,7 @@ from lncrawler_api.models import ExternalSource
 from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)

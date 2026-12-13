@@ -17,7 +17,7 @@ from django.core.management.base import BaseCommand, CommandParser
 from django.db import transaction
 from django.utils import timezone
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 BULK_CHUNK = 1000
 MAX_URL_LEN = 2048  # matches HarvestCandidate.novel_url / Job.target_url max_length

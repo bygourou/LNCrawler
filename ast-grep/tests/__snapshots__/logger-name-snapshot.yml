@@ -1,0 +1,50 @@
+id: logger-name
+snapshots:
+  "from logging import getLogger\nlogger = getLogger(\"x.y\")\n":
+    labels:
+    - source: logger = getLogger("x.y")
+      style: primary
+      start: 30
+      end: 55
+    - source: |
+        from logging import getLogger
+        logger = getLogger("x.y")
+      style: secondary
+      start: 0
+      end: 56
+    - source: logger = getLogger("x.y")
+      style: secondary
+      start: 30
+      end: 55
+  "import logging\nlogger = logging.getLogger(\"lncrawler_api\")\n":
+    labels:
+    - source: logger = logging.getLogger("lncrawler_api")
+      style: primary
+      start: 15
+      end: 58
+    - source: |
+        import logging
+        logger = logging.getLogger("lncrawler_api")
+      style: secondary
+      start: 0
+      end: 59
+    - source: logger = logging.getLogger("lncrawler_api")
+      style: secondary
+      start: 15
+      end: 58
+  "import logging\nlogger = logging.getLogger()\n":
+    labels:
+    - source: logger = logging.getLogger()
+      style: primary
+      start: 15
+      end: 43
+    - source: |
+        import logging
+        logger = logging.getLogger()
+      style: secondary
+      start: 0
+      end: 44
+    - source: logger = logging.getLogger()
+      style: secondary
+      start: 15
+      end: 43

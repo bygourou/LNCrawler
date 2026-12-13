@@ -196,7 +196,7 @@ class DiskReportDedupLogTests(TestCase):
     def test_duplicate_is_logged(self) -> None:
         with tempfile.TemporaryDirectory() as d, override_settings(ISSUE_REPORTS_DIR=d):
             github_issues.create_issue("t", "b", "abc123")
-            with self.assertLogs("lncrawler_api", level="INFO") as cm:
+            with self.assertLogs(github_issues.logger.name, level="INFO") as cm:
                 github_issues.create_issue("t", "b", "abc123")
         self.assertTrue(any("duplicate" in r.getMessage().lower() for r in cm.records))
 

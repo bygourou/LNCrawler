@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from lncrawler_api.models import Author, Candidate
 
-logger = logging.getLogger("lncrawler_api.merge")
+logger = logging.getLogger(__name__)
 
 
 def block_authors(pks: Iterable[int]) -> int:

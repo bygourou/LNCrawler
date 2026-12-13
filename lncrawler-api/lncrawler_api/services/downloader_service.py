@@ -32,7 +32,7 @@ from lncrawler_api.utils.crawler_path import (
 from lncrawler_api.utils.lncrawler_paths import job_host
 
 # Configure logger
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # Set once the crawler package has been added to sys.path.
 _crawler_package_loaded = False

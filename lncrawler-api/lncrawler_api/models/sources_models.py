@@ -23,7 +23,7 @@ from lncrawler_api.models.novels_models import (
     Translator,
 )
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 from lncrawler_api.db_functions import search_norm
 from lncrawler_api.db_locks import lock_pks
 from lncrawler_api.models.chapter_models import Chapter as Chapter  # noqa: PLC0414 -- explicit re-export for mypy

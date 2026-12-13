@@ -7,7 +7,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):

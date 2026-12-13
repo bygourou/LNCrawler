@@ -22,7 +22,7 @@ from lncrawler_api.services.merge_service import MergeError, undo_tag_entry
 from lncrawler_api.services.split_service import SplitError, split_novel
 from lncrawler_api.services.tag_merge_service import NeedsReview, PlanChanged
 
-logger = logging.getLogger("lncrawler_api.merge")
+logger = logging.getLogger(__name__)
 
 
 class CandidateError(MergeError):

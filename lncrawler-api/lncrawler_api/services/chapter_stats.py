@@ -17,7 +17,7 @@ from django.db.backends.utils import CursorWrapper
 
 from lncrawler_api.models import Chapter, NovelFromSource
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 DEFAULT_BATCH_SIZE = 500
 # How long a batch waits for a row another transaction holds. Short, so the

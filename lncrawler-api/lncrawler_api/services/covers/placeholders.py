@@ -8,7 +8,7 @@ from django.conf import settings
 from lncrawler_api.models import NovelFromSource, PlaceholderCover
 from lncrawler_api.utils.folders import make_subfolders
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 def is_placeholder_hash(phash: str | None) -> bool:

@@ -51,7 +51,7 @@ import loop_backoff
 import psycopg
 from django.db import close_old_connections, connections
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 class _Backoff(Protocol):

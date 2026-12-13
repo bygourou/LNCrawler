@@ -26,7 +26,7 @@ from django.utils import timezone
 from lncrawler_api.models import ExternalSource, Job, NovelFromSource
 from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # The failure kinds; anything else is recorded as ``other``.
 FAILURE_KINDS = tuple(kind for kind, _label in ExternalSource.FAILURE_CHOICES)

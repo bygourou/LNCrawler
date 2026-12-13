@@ -17,6 +17,7 @@ from lncrawler_api.admin._typed import TypedModelAdmin
 from lncrawler_api.models import HarvestCandidate, HarvestConfig, ScheduledTask
 from lncrawler_api.services import harvest_service
 
+# ast-grep-ignore: logger-name -- harvest channel, routed to harvest.log by LOGGING
 logger = logging.getLogger("lncrawler_api.harvest")
 
 # One harvest scan at a time: it hits the network, so overlapping runs would hammer sources.

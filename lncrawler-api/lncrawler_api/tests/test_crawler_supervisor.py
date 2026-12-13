@@ -732,7 +732,7 @@ class CrewTests(SimpleTestCase):
             mock.patch.object(
                 self.sup.subprocess, "Popen", return_value=self._proc(12)
             ) as popen,
-            self.assertLogs("crawler_supervisor", "INFO") as logs,
+            self.assertLogs(self.sup.log.name, "INFO") as logs,
         ):
             sup._reap_workers()
             self.assertEqual(sup.workers, {})
@@ -746,7 +746,7 @@ class CrewTests(SimpleTestCase):
         proc = self._proc(11, running=False)
         proc.returncode = -9  # OOM-killed, say: it could not release the job it held
         sup.workers[11] = proc
-        with self.assertLogs("crawler_supervisor", "WARNING") as logs:
+        with self.assertLogs(self.sup.log.name, "WARNING") as logs:
             sup._reap_workers()
         self.assertEqual(sup.workers, {})
         self.assertIn("requeued when its lease expires", logs.output[0])
@@ -784,7 +784,7 @@ class CrewTests(SimpleTestCase):
             mock.patch.object(
                 self.sup.subprocess, "Popen", side_effect=OSError("no fork for you")
             ),
-            self.assertLogs("crawler_supervisor", "ERROR"),
+            self.assertLogs(self.sup.log.name, "ERROR"),
         ):
             self.assertFalse(sup._ensure_workers())
         self.assertEqual(sup.workers, {})

@@ -43,7 +43,7 @@ import loop_backoff
 import psycopg
 import watchdog
 
-log = logging.getLogger("crawler_supervisor")
+log = logging.getLogger(__name__)
 
 TABLE = "lncrawler_api_job"
 

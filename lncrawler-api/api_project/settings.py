@@ -509,6 +509,28 @@ LOGGING = {
             "level": LOG_LEVEL,
             "propagate": False,
         },
+        "api_project": {
+            "handlers": ["lncrawler_api_console", "service_file", "github_issues"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        # The reporter itself: its own failures are logged here (console +
+        # file) but must not re-enter the github_issues handler, whose drain
+        # thread calls this module -- an ERROR from here would queue a report
+        # about reporting. Today it only logs INFO/WARNING, below that
+        # handler's ERROR level, so this keeps the same behaviour.
+        "api_project.github_issues": {
+            "handlers": ["lncrawler_api_console", "service_file"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+    },
+    # Catch-all: a first-party logger outside the packages above, or any
+    # third-party WARNING+, must not fall to Python's lastResort (stderr
+    # only). WARNING, not LOG_LEVEL: DEBUG from third parties stays out.
+    "root": {
+        "handlers": ["lncrawler_api_console", "service_file", "github_issues"],
+        "level": "WARNING",
     },
 }
 

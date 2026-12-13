@@ -19,7 +19,7 @@ from lncrawler_api.services.record import RECORD_VERSION
 from lncrawler_api.utils import lncrawler_paths
 from lncrawler_api.utils.lncrawler_paths import novel_folder_name
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # Import novels downloaded outside the app into the library + DB.
 #

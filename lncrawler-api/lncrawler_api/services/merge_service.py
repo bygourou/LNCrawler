@@ -58,7 +58,7 @@ from lncrawler_api.services.novel_operations import (
 from lncrawler_api.utils.slug import slugify
 from lncrawler_api.utils.tag_utils import normalize_tag
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 
 class MergeError(Exception):

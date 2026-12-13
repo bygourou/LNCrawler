@@ -33,6 +33,28 @@ def _file_handlers(logger: logging.Logger) -> Iterator[Path]:
             yield Path(filename).resolve()
 
 
+def _effective_handlers(name: str) -> list[logging.Handler]:
+    """Handlers a record from ``name`` reaches: its own, then each ancestor's
+    while propagate is set, root last -- the walk Logger.callHandlers does."""
+    handlers: list[logging.Handler] = []
+    parts = name.split(".")
+    prefixes = [".".join(parts[:i]) for i in range(len(parts), 0, -1)] + [""]
+    for prefix in prefixes:
+        logger = logging.getLogger(prefix or None)
+        handlers.extend(logger.handlers)
+        if not logger.propagate:
+            break
+    return handlers
+
+
+def _handler_filenames(handlers: list[logging.Handler]) -> set[Path]:
+    return {
+        Path(filename).resolve()
+        for handler in handlers
+        if (filename := getattr(handler, "baseFilename", None))
+    }
+
+
 class SandboxTests(SimpleTestCase):
     def test_the_data_folders_point_into_a_temporary_folder(self) -> None:
         tempdir = Path(tempfile.gettempdir()).resolve()
@@ -83,6 +105,39 @@ class SandboxTests(SimpleTestCase):
             path = Path(getattr(settings, name))
             self.assertTrue(path.resolve().is_relative_to(logs_dir), name)
             self.assertIn(marker, path.read_text(encoding="utf-8"), name)
+
+    def test_module_loggers_route_by_package_prefix(self) -> None:
+        """Module loggers are named after their module (getLogger(__name__)), so
+        routing is by package prefix: every first-party name, and the root
+        catch-all for anything else, must reach the service file -- except the
+        harvest channel, which has harvest.log instead."""
+        from api_project.logging_handlers import GitHubIssueHandler
+
+        service_file = Path(settings.SERVICE_LOG_FILE).resolve()
+        harvest_file = Path(settings.HARVEST_LOG_FILE).resolve()
+        for name in (
+            "lncrawler_api.services.merge_service",
+            "auth_app.views",
+            "api_project.github_issues",
+            "lncrawl.core.crawler",
+            "some_third_party.module",
+        ):
+            with self.subTest(name=name):
+                self.assertIn(
+                    service_file, _handler_filenames(_effective_handlers(name))
+                )
+        # The issue reporter must not re-enter its own handler (see settings.py).
+        self.assertFalse(
+            any(
+                isinstance(handler, GitHubIssueHandler)
+                for handler in _effective_handlers("api_project.github_issues")
+            )
+        )
+        harvest_filenames = _handler_filenames(
+            _effective_handlers("lncrawler_api.harvest")
+        )
+        self.assertIn(harvest_file, harvest_filenames)
+        self.assertNotIn(service_file, harvest_filenames)
 
     def test_a_fresh_interpreter_reads_the_sandbox_from_the_environment(self) -> None:
         """What a parallel worker sees: the exact settings a worker process would load."""

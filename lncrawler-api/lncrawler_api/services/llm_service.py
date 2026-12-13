@@ -32,7 +32,7 @@ from django.utils import timezone
 
 from lncrawler_api.models import LLMCall, LLMProviderCooldown
 
-logger = logging.getLogger("lncrawler_api.merge")
+logger = logging.getLogger(__name__)
 
 PROVIDER_URLS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",

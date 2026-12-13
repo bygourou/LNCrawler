@@ -275,7 +275,7 @@ class SupervisorPollTests(SimpleTestCase):
                 stack.enter_context(mock.patch.object(mod, name, value))
             for name, value in seams.items():
                 stack.enter_context(mock.patch.object(sup, name, value))
-            logs = stack.enter_context(self.assertLogs("crawler_supervisor", "DEBUG"))
+            logs = stack.enter_context(self.assertLogs(mod.log.name, "DEBUG"))
             sup.run()
         return sup, waits, logs
 

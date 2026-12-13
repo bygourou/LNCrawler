@@ -1,0 +1,28 @@
+id: logger-name
+language: Python
+severity: error
+message: "Name the module logger after its module: logging.getLogger(__name__)."
+note: |
+  Every log line is then traceable to its file.
+  LOGGING routes by package prefix (lncrawler_api, auth_app, api_project, lncrawl), so nothing needs a hand-picked name.
+  A dedicated channel with its own handler (e.g. harvest.log) is the only exception, suppressed with its reason.
+ignores:
+  - "**/migrations/**"
+rule:
+  kind: expression_statement
+  has:
+    any:
+      - pattern: $VAR = logging.getLogger($$$ARGS)
+      - pattern: $VAR = getLogger($$$ARGS)
+      - pattern: '$VAR: $TYPE = logging.getLogger($$$ARGS)'
+      - pattern: '$VAR: $TYPE = getLogger($$$ARGS)'
+  not:
+    has:
+      any:
+        - pattern: $VAR = logging.getLogger(__name__)
+        - pattern: $VAR = getLogger(__name__)
+        - pattern: '$VAR: $TYPE = logging.getLogger(__name__)'
+        - pattern: '$VAR: $TYPE = getLogger(__name__)'
+  inside:
+    kind: module
+    immediate: true

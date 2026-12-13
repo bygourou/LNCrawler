@@ -29,7 +29,7 @@ from lncrawler_api.utils.slug import slugify
 if TYPE_CHECKING:
     from lncrawler_api.services.novel_operations import FileJournal
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # A challenger replaces the current canonical source only with this many more net votes.
 NAMING_VOTE_MARGIN = 2

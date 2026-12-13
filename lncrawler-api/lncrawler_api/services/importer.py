@@ -104,7 +104,7 @@ from lncrawl.core.record import ChapterRecord, Record
 # truncate is untyped in models.source_helpers (cross-group); this alias is the one boundary.
 _truncate = cast(Callable[..., str], truncate)
 
-logger = logging.getLogger("lncrawler_api")
+logger = logging.getLogger(__name__)
 
 # The anomaly guard's thresholds: no per-source override until a source needs one.
 ANOMALY_MIN_CHAPTERS = 20

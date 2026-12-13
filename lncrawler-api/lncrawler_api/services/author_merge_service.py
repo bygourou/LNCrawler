@@ -17,7 +17,7 @@ from lncrawler_api.services.manual_merge import pair_candidate, record_manual_me
 from lncrawler_api.services.merge_service import MergeError
 from lncrawler_api.utils.author_names import normalize_author
 
-logger = logging.getLogger("lncrawler_api.merge")
+logger = logging.getLogger(__name__)
 
 
 class AuthorMergeRefused(MergeError):
