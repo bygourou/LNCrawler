@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 from decimal import Decimal
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -30,7 +31,7 @@ class ChapterAccessTests(TestCase):
 
     def test_a_read_with_neither_a_body_nor_a_position_is_simply_none(self) -> None:
         self.assertIsNone(get_chapter("/nonexistent"))
-        self.assertIsNone(get_chapter(None))
+        self.assertIsNone(get_chapter(cast(str, None)))
 
     def test_an_unreadable_folder_logs_the_body_name_not_a_position(self) -> None:
         # A file where the source folder should be: the read fails before any lock is taken,
@@ -57,15 +58,16 @@ class ChapterBodyReadTests(MergeTestCase):
             novel_folder="bodies",
             source_folder="site",
         )
+        self.source_path = cast(str, self.source.absolute_source_path)
 
-    def write_body(self, name, body) -> None:
+    def write_body(self, name: str, body: str) -> None:
         """Write ``json/<name>`` (a v3 key-named file or a legacy position-named one)."""
-        json_dir = os.path.join(self.source.absolute_source_path, "json")
+        json_dir = os.path.join(self.source_path, "json")
         os.makedirs(json_dir, exist_ok=True)
         with open(os.path.join(json_dir, name), "w", encoding="utf-8") as handle:
             json.dump({"title": name, "body": body}, handle)
 
-    def chapter(self, **fields):
+    def chapter(self, **fields: Any) -> Chapter:
         return Chapter.objects.create(
             novel_from_source=self.source,
             url=f"http://bodies/{fields.get('chapter_id', 1)}",
@@ -85,7 +87,7 @@ class ChapterBodyReadTests(MergeTestCase):
         self.assertEqual(chapter.body, "this chapter's body")
         self.assertEqual(
             get_chapter(
-                self.source.absolute_source_path,
+                self.source_path,
                 body_path=chapter_access.body_path(chapter),
             ),
             {"title": "0123456789abcdef.json", "body": "this chapter's body"},
@@ -100,10 +102,9 @@ class ChapterBodyReadTests(MergeTestCase):
 
         self.assertEqual(chapter.body, "the renumbered chapter")
         # The position-based read, still used by the v2 importer, is unchanged.
-        self.assertEqual(
-            get_chapter(self.source.absolute_source_path, 3)["body"],
-            "the chapter now at position 3",
-        )
+        result = get_chapter(self.source_path, 3)
+        assert result is not None
+        self.assertEqual(result["body"], "the chapter now at position 3")
 
     def test_a_row_without_body_ref_reads_the_position_file(self) -> None:
         # A v2 row: body_ref NULL until an import writes it.
@@ -123,9 +124,7 @@ class ChapterBodyReadTests(MergeTestCase):
     def test_a_body_ref_that_leaves_the_source_folder_is_refused(self) -> None:
         # `body_ref` comes from a crawl record and `Chapter.body` feeds a public payload: a
         # name that leaves the folder, is absolute, or looks like a 7z option is not read.
-        outside = os.path.join(
-            self.source.absolute_source_path, "..", "other", "meta.json"
-        )
+        outside = os.path.join(self.source_path, "..", "other", "meta.json")
         os.makedirs(os.path.dirname(outside), exist_ok=True)
         with open(outside, "w", encoding="utf-8") as handle:
             json.dump({"title": "x", "body": "another source's body"}, handle)
@@ -134,9 +133,7 @@ class ChapterBodyReadTests(MergeTestCase):
 
         cases = {
             "traversal": "json/../../other/meta.json",
-            "absolute": os.path.join(
-                self.source.absolute_source_path, "json", "00003.json"
-            ),
+            "absolute": os.path.join(self.source_path, "json", "00003.json"),
             "7z option": "-oX.json",
             # A bare name has no folder: it reads nothing, rather than falling into json/.
             "no json folder": "00003.json",
@@ -150,9 +147,7 @@ class ChapterBodyReadTests(MergeTestCase):
                     side_effect=AssertionError("an unsafe name must never reach 7z"),
                 ):
                     self.assertIsNone(chapter.body)
-                self.assertIsNone(
-                    get_chapter(self.source.absolute_source_path, body_path=name)
-                )
+                self.assertIsNone(get_chapter(self.source_path, body_path=name))
 
     def test_a_body_ref_inside_the_archive_is_read(self) -> None:
         # The name `body_path` gives is also the json.7z member: a cold source has no
@@ -164,17 +159,17 @@ class ChapterBodyReadTests(MergeTestCase):
         self.write_body("00003.json", "the position file")
         subprocess.run(
             ["7z", "a", "-bso0", "json.7z", "json"],
-            cwd=self.source.absolute_source_path,
+            cwd=self.source_path,
             check=True,
             capture_output=True,
         )
-        shutil.rmtree(os.path.join(self.source.absolute_source_path, "json"))
+        shutil.rmtree(os.path.join(self.source_path, "json"))
         chapter = self.chapter(chapter_id=3, body_ref=f"json/{name}")
 
         self.assertEqual(chapter.body, "archived body")
         self.assertEqual(
             get_chapter(
-                self.source.absolute_source_path,
+                self.source_path,
                 body_path=chapter_access.body_path(chapter),
             ),
             {"title": name, "body": "archived body"},
@@ -188,7 +183,7 @@ class ChapterNumberSerializerTests(TestCase):
         self.novel = make_novel("Payloads", "payloads")
         self.source = make_source(self.novel)
 
-    def chapter(self, **fields):
+    def chapter(self, **fields: Any) -> Chapter:
         return Chapter.objects.create(
             novel_from_source=self.source,
             url="http://payloads/1",

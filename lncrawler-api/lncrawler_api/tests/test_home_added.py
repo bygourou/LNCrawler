@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 from datetime import timedelta
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -18,7 +19,7 @@ from rest_framework.authtoken.models import Token
 from ..models import ExternalSource, Job, Novel, NovelFromSource
 from ..services import DownloaderService
 from ..services.novel_naming import refresh_naming
-from .helpers import make_source, set_adult
+from .helpers import make_source, payload, set_adult
 
 
 class DownloadAttributionTests(TestCase):
@@ -53,10 +54,10 @@ class DownloadViewAuthTests(TestCase):
         )
         self.token = Token.objects.create(user=self.user)
 
-    def _post(self, name, payload):
+    def _post(self, name: str, data: Any) -> Any:
         return self.client.post(
             reverse(name),
-            data=json.dumps(payload),
+            data=json.dumps(data),
             content_type="application/json",
             headers={"authorization": f"Token {self.token.key}"},
         )
@@ -75,7 +76,7 @@ class DownloadViewAuthTests(TestCase):
         job = Job.objects.get(id=response.json()["job_id"])
         self.assertEqual(job.user, self.user)
 
-    def _search_completed_job(self, **kwargs):
+    def _search_completed_job(self, **kwargs: Any) -> Job:
         return Job.objects.create(
             status=Job.STATUS_SEARCH_COMPLETED,
             job_type=Job.JOB_TYPE_SEARCH,
@@ -147,7 +148,7 @@ class FromMetaJsonAttributionTests(TestCase):
             username="u1", email="u1@example.com", password="x"
         )
 
-    def _write_meta(self, title="My Novel", url="http://s/1"):
+    def _write_meta(self, title: str = "My Novel", url: str = "http://s/1") -> str:
         directory = os.path.join(self.tmp, "mynovel", "src")
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")
@@ -226,8 +227,8 @@ class HomeAddedSectionsTests(TestCase):
 
     def test_recently_added_lists_all_novels_newest_first(self) -> None:
         response = self.client.get(reverse("home_page"))
-        self.assertEqual(response.status_code, 200, response.data)
-        ids = [n["id"] for n in response.data["recently_added"]]
+        self.assertEqual(response.status_code, 200, payload(response))
+        ids = [n["id"] for n in payload(response)["recently_added"]]
         self.assertEqual(
             ids, [str(self.plain.id), str(self.theirs.id), str(self.mine.id)]
         )
@@ -236,9 +237,9 @@ class HomeAddedSectionsTests(TestCase):
         # The same three novels fill top_novels (by title) and recently_added (newest first). One card fetch
         # feeds both sections, so each must still come out in its own order.
         response = self.client.get(reverse("home_page"))
-        self.assertEqual(response.status_code, 200, response.data)
-        top = response.data["top_novels"]
-        added = response.data["recently_added"]
+        self.assertEqual(response.status_code, 200, payload(response))
+        top = payload(response)["top_novels"]
+        added = payload(response)["recently_added"]
         self.assertEqual(
             [n["id"] for n in top],
             [str(self.mine.id), str(self.plain.id), str(self.theirs.id)],
@@ -272,7 +273,7 @@ class HomeAddedSectionsTests(TestCase):
             "top_rated_novels",
             "recently_added",
         ):
-            ids = [n["id"] for n in response.data[section]]
+            ids = [n["id"] for n in payload(response)[section]]
             self.assertEqual(ids, [str(self.plain.id)], section)
 
     def test_recently_added_excludes_dmca_and_adult(self) -> None:
@@ -294,12 +295,12 @@ class HomeAddedSectionsTests(TestCase):
         self.user.save(update_fields=["show_r18"])
         self.client.force_login(self.user)
         response = self.client.get(reverse("home_page"))
-        added_ids = {n["id"] for n in response.data["recently_added"]}
+        added_ids = {n["id"] for n in payload(response)["recently_added"]}
         self.assertNotIn(str(self.mine.id), added_ids)
         self.assertNotIn(str(adult.id), added_ids)
 
     def test_home_query_count_is_flat(self) -> None:
-        def measure(count):
+        def measure(count: int) -> int:
             for index in range(count):
                 novel = Novel.objects.create(
                     slug=f"extra-{count}-{index}",

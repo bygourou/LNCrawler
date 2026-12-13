@@ -3,11 +3,14 @@ deletable by their owner."""
 
 import uuid
 from datetime import timedelta
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+
+from auth_app.models import CustomUser
 
 from ..models import ReadingHistory
 from .helpers import make_novel, set_adult
@@ -23,7 +26,9 @@ class ReadingHistoryListTests(TestCase):
         self.novel = make_novel(title="Foo", slug="foo")
         self.source = self.novel.sources.get()
 
-    def read(self, slug, days_ago, user=None):
+    def read(
+        self, slug: str, days_ago: int, user: CustomUser | None = None
+    ) -> ReadingHistory:
         """A reading entry for the novel ``slug`` (created on first use), last read ``days_ago`` days ago."""
         novel = (
             self.novel
@@ -40,7 +45,7 @@ class ReadingHistoryListTests(TestCase):
         )
         return entry
 
-    def history(self, query=""):
+    def history(self, query: str = "") -> Any:
         return self.client.get(reverse("list_reading_history") + query)
 
     def test_read_item_has_kind_and_at(self) -> None:

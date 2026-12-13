@@ -2,6 +2,7 @@
 
 import threading
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import patch
 
 from django.test import TestCase, TransactionTestCase
@@ -11,7 +12,7 @@ from ..services import DownloaderService
 from ..services.downloader_helpers import _format_search_results
 from .helpers import make_novel
 
-PARTIAL_RESULTS = {
+PARTIAL_RESULTS: dict[str, Any] = {
     "status": "success",
     "results": [
         {
@@ -38,6 +39,7 @@ class SearchSnapshotTests(TestCase):
 
     def test_results_are_readable_while_searching(self) -> None:
         data = DownloaderService.get_search_results(self.job.id)
+        assert data is not None
 
         self.assertEqual(data["status"], "success")
         self.assertTrue(data["partial"])
@@ -72,7 +74,7 @@ class SearchSnapshotTests(TestCase):
         )
 
 
-FLAG_RESULTS = {
+FLAG_RESULTS: dict[str, Any] = {
     "status": "success",
     "results": [
         {
@@ -112,7 +114,8 @@ class FlagExistingSourcesTests(TestCase):
             search_results=FLAG_RESULTS,
         )
 
-    def sources_of(self, data):
+    def sources_of(self, data: dict[str, Any] | None) -> Any:
+        assert data is not None
         return data["results"][0]["sources"]
 
     def test_known_url_is_flagged_as_added(self) -> None:
@@ -144,6 +147,7 @@ class FlagExistingSourcesTests(TestCase):
 
         self.job.refresh_from_db()
         self.assertEqual(self.job.search_results, FLAG_RESULTS)
+        assert self.job.search_results is not None
         self.assertNotIn("added", self.job.search_results["results"][0]["sources"][0])
 
     def test_flag_lookup_is_one_query_whatever_the_source_count(self) -> None:
@@ -274,8 +278,8 @@ class FakeApp:
     def __init__(self) -> None:
         self.progress = 0
         self.crawler = None
-        self.crawler_links = []
-        self.search_results = []
+        self.crawler_links: list[Any] = []
+        self.search_results: list[Any] = []
         # Set by the test when the monitor thread has written a partial snapshot. The search
         # waits on it between steps instead of sleeping past the monitor's interval: on a
         # loaded box a fixed 1.3 s sometimes elapsed before the thread was scheduled at all.
@@ -319,7 +323,7 @@ class SearchMonitorTests(TransactionTestCase):
 
         app = FakeApp()
 
-        def record(job, results):
+        def record(job: Job, results: dict[str, Any]) -> None:
             written.append(results)
             if results.get("partial"):
                 app.partial_written.set()
@@ -341,6 +345,7 @@ class SearchMonitorTests(TransactionTestCase):
 
         self.assertEqual(self.job.status, Job.STATUS_SEARCH_COMPLETED)
         self.assertNotIn("partial", written[-1])
+        assert self.job.search_results is not None
         self.assertNotIn("partial", self.job.search_results)
         self.assertEqual(
             len(self.job.search_results["results"][0]["sources"]), len(FAKE_SOURCES)
@@ -353,8 +358,8 @@ class SlowSearchApp:
     def __init__(self) -> None:
         self.progress = 0
         self.crawler = None
-        self.crawler_links = []
-        self.search_results = []
+        self.crawler_links: list[Any] = []
+        self.search_results: list[Any] = []
         self.cancel_calls = 0
         self._cancelled = threading.Event()
         # Set as soon as the search is in its loop: the test cancels from that point instead of
@@ -395,9 +400,9 @@ class SearchCancelTests(TransactionTestCase):
         original_update = Job.update_search_results
         written = []
 
-        def record(job, results):
+        def record(job: Job, results: dict[str, Any]) -> None:
             written.append(results)
-            return original_update(job, results)
+            original_update(job, results)
 
         with (
             patch(
