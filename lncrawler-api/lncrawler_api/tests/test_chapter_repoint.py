@@ -9,6 +9,7 @@ needed key matching to become reachable at all: a **new** chapter taking a stale
 import os
 import shutil
 import tempfile
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -34,7 +35,7 @@ class RepointChapterDataTests(MergeTestCase):
             self.novel, external, "Foo", "http://site/lose", "foo", "lose", 3
         )
 
-    def _chapter(self, source, number):
+    def _chapter(self, source: NovelFromSource, number: int) -> Chapter:
         return source.chapters.get(chapter_id=number)
 
     def test_comments_and_reading_position_move_to_the_matching_winner_chapter(
@@ -92,18 +93,18 @@ class ImportRepointTestCase(TestCase):
         )
 
     @property
-    def folder(self):
+    def folder(self) -> str:
         path = os.path.join(self.library, "story", "site.test")
         os.makedirs(path, exist_ok=True)
         return path
 
-    def write_meta(self, meta):
+    def write_meta(self, meta: dict[str, Any]) -> str:
         path = os.path.join(self.folder, "meta.json")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(Record.model_validate(meta).model_dump_json())
         return path
 
-    def import_v3(self, chapters):
+    def import_v3(self, chapters: list[dict[str, Any]]) -> NovelFromSource:
         path = self.write_meta(
             {
                 "record_version": 3,
@@ -118,14 +119,18 @@ class ImportRepointTestCase(TestCase):
         )
         return NovelFromSource.from_meta_json(path)
 
-    def v3_chapter(self, position, key, title=None):
+    def v3_chapter(
+        self, position: int, key: str, title: str | None = None
+    ) -> dict[str, str]:
         return {
             "key": key,
             "url": f"https://site.test/{key.strip('/')}",
             "title": title or f"Chapter {position}",
         }
 
-    def comment_on(self, source, position, message="keep me"):
+    def comment_on(
+        self, source: NovelFromSource, position: int, message: str = "keep me"
+    ) -> tuple[Chapter, Comment, ReadingHistory]:
         chapter = source.chapters.get(chapter_id=position)
         comment = Comment.objects.create(
             chapter=chapter, author_name="a", message=message

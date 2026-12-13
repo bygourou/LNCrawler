@@ -4,6 +4,7 @@ import os
 import shutil
 import threading
 import time
+import uuid
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock
@@ -15,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..management.commands.prune_epub_cache import Command as PruneEpubCache
-from ..models import Candidate, ExternalSource, Job, Novel, NovelFromSource
+from ..models import Candidate, ExternalSource, Job, LLMCall, Novel, NovelFromSource
 from ..services import candidate_service, llm_tasks
 from ..services.covers import overview
 from ..services.downloader_service import DownloaderService
@@ -36,8 +37,6 @@ from ..utils.folders import make_subfolders
 from .helpers import MergeTestCase, bare_novel
 
 ensure_crawler_on_path()
-from typing import Never
-
 from lncrawl.core import downloader
 
 ACTIVE_STATUSES = (
@@ -48,7 +47,7 @@ ACTIVE_STATUSES = (
 )
 
 
-def make_job(status=Job.STATUS_DOWNLOADING, novel=None):
+def make_job(status: str = Job.STATUS_DOWNLOADING, novel: Novel | None = None) -> Job:
     return Job.objects.create(
         job_type=Job.JOB_TYPE_DOWNLOAD, status=status, novel=novel
     )
@@ -94,12 +93,12 @@ class LockedMoveTests(MergeTestCase):
 
     def test_register_crawl_on_a_missing_novel_returns_false(self) -> None:
         job = make_job(novel=None)
-        ghost = Novel(pk=987654321, slug="ghost", novel_path="ghost")
+        ghost = Novel(pk=uuid.uuid4(), slug="ghost", novel_path="ghost")
         self.assertFalse(register_crawl(job, ghost))
         job.refresh_from_db()
         self.assertIsNone(job.novel_id)
 
-    def test_exception_inside_locked_move_undoes_disk_and_database(self) -> Never:
+    def test_exception_inside_locked_move_undoes_disk_and_database(self) -> None:
         old = os.path.join(self.tmp, "lotm")
         new = os.path.join(self.tmp, "renamed")
         with (
@@ -201,7 +200,7 @@ class LockedMoveTests(MergeTestCase):
             )
 
     def test_deleted_novel_makes_locked_move_busy_and_locked_raise(self) -> None:
-        ghost = Novel(pk=987654321, slug="ghost", novel_path="ghost")
+        ghost = Novel(pk=uuid.uuid4(), slug="ghost", novel_path="ghost")
         with self.assertRaises(FolderBusy), locked_move(ghost):
             self.fail("the block must not run for a deleted novel")
         with self.assertRaises(Novel.DoesNotExist), locked(ghost):
@@ -281,13 +280,11 @@ class WritersWithOutdatedPathTests(MergeTestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "gone")))
 
     def test_upload_folder_is_created_under_an_existing_source(self) -> None:
-        make_subfolders(self.source.absolute_source_path, "audio", "part-001", "g1")
+        source_path = self.source.absolute_source_path
+        assert source_path is not None
+        make_subfolders(source_path, "audio", "part-001", "g1")
         self.assertTrue(
-            os.path.isdir(
-                os.path.join(
-                    self.source.absolute_source_path, "audio", "part-001", "g1"
-                )
-            )
+            os.path.isdir(os.path.join(source_path, "audio", "part-001", "g1"))
         )
 
     def test_epub_build_lock_raises_on_a_missing_cache_folder(self) -> None:
@@ -321,7 +318,9 @@ class LockedRowTests(TransactionTestCase):
     def setUp(self) -> None:
         self.novel = bare_novel("held", "held")
 
-    def _hold_row(self, holding, release):
+    def _hold_row(
+        self, holding: threading.Event, release: threading.Event
+    ) -> threading.Thread:
         def hold() -> None:
             try:
                 with transaction.atomic():
@@ -394,13 +393,20 @@ class MergeRetryTests(MergeTestCase):
             llm_tasks.NovelMergeTask, "apply_change", side_effect=FolderBusy()
         ):
             llm_tasks._settle_two_phase(
-                task, candidate.pk, token, judgement, None, counts, None
+                task,
+                candidate.pk,
+                token,
+                judgement,
+                LLMCall.objects.create(kind="novel_merge"),
+                counts,
+                None,
             )
 
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(candidate.attempts, 0)
         self.assertIsNone(candidate.claimed_at)
+        assert candidate.not_before is not None
         self.assertGreater(candidate.not_before, timezone.now() + timedelta(minutes=1))
         self.assertEqual(counts["retry"], 1)
         self.assertEqual(counts["failed"], 0)
