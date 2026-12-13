@@ -42,7 +42,7 @@ REVIEWED = {
     "bilinovel.com": "other",
 }
 
-# The 254 domains migrated from stubs, which recorded neither a date nor
+# The 237 domains migrated from stubs, which recorded neither a date nor
 # how the disabling was tested. They are the allowlist for `date`/`tested` being null:
 # the loader cannot tell a migrated row from a new one, so the test below requires
 # both fields on every row whose domain is not listed here. Adding a newly disabled
@@ -88,7 +88,6 @@ MIGRATED_DOMAINS = frozenset(
         "crazypanda712696579.wordpress.com",
         "daotranslate.com",
         "deimostranslations.wordpress.com",
-        "dndtranslation.blogspot.com",
         "easternwordsmith.com",
         "ebooklist.ir",
         "efpfanfic.net",
@@ -120,7 +119,6 @@ MIGRATED_DOMAINS = frozenset(
         "indolightnovel.com",
         "inkitt.com",
         "inner child reads.com",
-        "jaybrooke0.wordpress.com",
         "jjwxc.net",
         "jnovels.com",
         "joara.com",
@@ -128,7 +126,6 @@ MIGRATED_DOMAINS = frozenset(
         "katreadingcafe.com",
         "kawebook.com",
         "kbm.id",
-        "kinokura.wordpress.com",
         "kisahnovel.com",
         "kitenovel.com",
         "kkaebi.io",
@@ -148,7 +145,6 @@ MIGRATED_DOMAINS = frozenset(
         "masiro.me",
         "meionovel.id",
         "metruyenchu.com.vn",
-        "midnightsnacktranslations.wordpress.com",
         "mijiashu.com",
         "mitemin.net",
         "momotranslations.com",
@@ -161,7 +157,6 @@ MIGRATED_DOMAINS = frozenset(
         "myanbooklibrary.blogspot.com",
         "mydramanovel.com",
         "n.ziyouz.com",
-        "ncs69.blogspot.com",
         "neopage.com",
         "neverlandtls.wordpress.com",
         "nextnovels.com",
@@ -210,8 +205,6 @@ MIGRATED_DOMAINS = frozenset(
         "peachpitting.com",
         "peachtea.agency",
         "pearlandreef.com",
-        "peonynoveltl.blogspot.com",
-        "pink grapes.blogspot.com",
         "pomelopup.com",
         "postype.com",
         "pratilipi.com",
@@ -220,12 +213,10 @@ MIGRATED_DOMAINS = frozenset(
         "qinkan.net",
         "qiufengshuwu.com",
         "quykiep.com",
-        "racoochoco.com",
         "rainylotus.com",
         "ranobes.top",
         "raysvault.com",
         "readawrite.com",
-        "readhive.org",
         "readingruoye.blogspot.com",
         "readmoo.com",
         "readnovelmtl.com",
@@ -234,13 +225,10 @@ MIGRATED_DOMAINS = frozenset(
         "requiemtls.com",
         "ridibooks.com",
         "roman farsi.ir",
-        "sakhyulations.com",
         "sakuranovel.id",
         "sangtacviet.vip",
         "scrollerspub.com",
         "series.naver.com",
-        "shallotnoodle.wordpress.com",
-        "sharramycats.wordpress.com",
         "shuhaige.net",
         "shumilou.net",
         "shynovels.com",
@@ -249,15 +237,12 @@ MIGRATED_DOMAINS = frozenset(
         "skydemonorder.com",
         "skynovelvault.com",
         "sonicmtl.com",
-        "souzoukai.home.blog",
         "speeddrivezone.web.id",
         "spiritfanfiction.com",
         "sstruyen.vn",
         "storiesecho.com",
         "storylog.co",
         "storyseedling.com",
-        "suzurantranslations.wordpress.com",
-        "sylver135.wordpress.com",
         "syosetu.org",
         "tadu.com",
         "tangerinearchive.com",
@@ -266,7 +251,6 @@ MIGRATED_DOMAINS = frozenset(
         "telling.asia",
         "telugubooks.in",
         "tinytranslation.xyz",
-        "tiramisutl.com",
         "topwebfiction.com",
         "truyen.free.fr",
         "truyen.tangthuvien.vn",
@@ -296,7 +280,6 @@ MIGRATED_DOMAINS = frozenset(
         "xbiquge.so",
         "xianhuatales.com",
         "xsbiquge.la",
-        "xtraordinarytl.com",
         "yomu.com.br",
         "yoru.world",
         "yourhiddenpoem.blogspot.com",
@@ -415,12 +398,12 @@ class DisableKindTests(SimpleTestCase):
             counts[row.reason] = counts.get(row.reason, 0) + 1
         for crawler in self.disabled_crawlers():
             counts[crawler.disable_kind] = counts.get(crawler.disable_kind, 0) + 1
-        # 255 disabled sources were classified; 254 of them moved to
+        # 239 disabled sources remain classified; 238 of them are rows in
         # disabled.yaml and kept the one full implementation (wtrlab) in code. A much
         # smaller total means rows were lost in the migration.
-        self.assertEqual(len(self.rows) + len(self.disabled_crawlers()), 255)
-        self.assertEqual(len(self.rows), 254)
-        self.assertEqual(sum(counts.values()), 255)
+        self.assertEqual(len(self.rows) + len(self.disabled_crawlers()), 239)
+        self.assertEqual(len(self.rows), 238)
+        self.assertEqual(sum(counts.values()), 239)
         self.assertGreater(counts.get("mtl", 0), 20)
         self.assertGreater(counts.get("paywall", 0), 20)
         self.assertGreater(counts.get("blocked", 0), 20)
@@ -445,12 +428,12 @@ class DisableKindTests(SimpleTestCase):
 
     def test_newly_disabled_rows_record_date_and_tested(self) -> None:
         # `date`/`tested` are REQUIRED for a newly disabled site (file header,
-        # SOURCE_GUIDE) but the 254 migrated rows recorded neither, so
+        # SOURCE_GUIDE) but the 237 migrated rows recorded neither, so
         # MIGRATED_DOMAINS allowlists exactly those. The loader stays tolerant (it
         # cannot know which rows are migrated); this test is the enforcement: any
         # row beyond the allowlist must carry both, and an allowlisted row must
         # still be the null pair it was migrated as.
-        self.assertEqual(len(MIGRATED_DOMAINS), 254)
+        self.assertEqual(len(MIGRATED_DOMAINS), 237)
         self.assertEqual(
             {row.domain for row in self.rows} & MIGRATED_DOMAINS, MIGRATED_DOMAINS
         )

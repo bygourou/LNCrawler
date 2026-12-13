@@ -262,12 +262,6 @@
   disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
   date: null
   tested: null
-- domain: "dndtranslation.blogspot.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
 - domain: "easternwordsmith.com"
   hosts: []
   reason: "blocked"
@@ -454,12 +448,6 @@
   disable_reason: "Chapter bodies are obfuscated: every paragraph in the .post-content block is private-use glyphs (U+E000 to U+F8FF, zero ASCII letters) with no readable text, on plain chapters as well as extras, so the translation cannot be read without a glyph map. Tested with curl_cffi on genius-mechanic chapters 99, 200, 353-2 and a-lunatic-says-he-loves-me chapter 1 and extra-3. The WordPress posts REST endpoint returns 404, so the chapter list comes from the novel page."
   date: null
   tested: null
-- domain: "jaybrooke0.wordpress.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
 - domain: "jjwxc.net"
   hosts: []
   reason: "paywall"
@@ -500,12 +488,6 @@
   hosts: []
   reason: "paywall"
   disable_reason: "Cloudflare-fronted; detail URL tokens are client-side encrypted with crypto-js; chapter bodies are behind a coin paywall. Tested with curl only, not in a real browser."
-  date: null
-  tested: null
-- domain: "kinokura.wordpress.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
   date: null
   tested: null
 - domain: "kisahnovel.com"
@@ -622,12 +604,6 @@
   disable_reason: "(Machine-translated (MTL) content — extremely low quality, intentionally excluded)"
   date: null
   tested: null
-- domain: "midnightsnacktranslations.wordpress.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
 - domain: "mijiashu.com"
   hosts: []
   reason: "blocked"
@@ -702,10 +678,10 @@
   tested: null
 - domain: "ncs69.blogspot.com"
   hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
+  reason: "mtl"
+  disable_reason: "Machine-translated (MTL) bulk-imported catalog — no translator credits anywhere, chapters copied with mismatched numbering (post C134 headed 'Episode 159'), garbled literal MTL prose, ad-network script injected in every chapter body"
+  date: "2026-12-13"
+  tested: "curl_cffi scraper: home, Blogger feeds, novel pages and chapters C12/C84/C134/C186/C225"
 - domain: "neopage.com"
   hosts: []
   reason: "blocked"
@@ -994,18 +970,6 @@
   disable_reason: "Cloudflare challenge on chapter and home pages, curl_cffi 403. The RSS feed lists chapters but has only excerpts, so no bodies. Headless Chromium stays on the challenge page."
   date: null
   tested: null
-- domain: "peonynoveltl.blogspot.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
-- domain: "pink grapes.blogspot.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
 - domain: "pomelopup.com"
   hosts: []
   reason: "mtl"
@@ -1054,12 +1018,6 @@
   disable_reason: "Chapter list is gated behind a per-visitor verification code (a 'download code' fetched from be-traffic.truyenchuhay.org and entered in a modal) before any chapter is listed. Chapter entries have no href and no open API route was found, so the chapter bodies are not reachable over plain HTTP."
   date: null
   tested: null
-- domain: "racoochoco.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
 - domain: "rainylotus.com"
   hosts: []
   reason: "paywall"
@@ -1082,12 +1040,6 @@
   hosts: []
   reason: "blocked"
   disable_reason: "Chapter text is an encrypted .raw payload rendered through a per-novel font substitution (PUA codepoints); DRM, not crawler-readable."
-  date: null
-  tested: null
-- domain: "readhive.org"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
   date: null
   tested: null
 - domain: "readingruoye.blogspot.com"
@@ -1138,12 +1090,6 @@
   disable_reason: "Full novel text is only available as a PDF/EPUB download, and the download is gated behind a site membership; there are no free chapter pages to crawl."
   date: null
   tested: null
-- domain: "sakhyulations.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
 - domain: "sakuranovel.id"
   hosts: []
   reason: "blocked"
@@ -1166,18 +1112,6 @@
   hosts: []
   reason: "paywall"
   disable_reason: "Body text is not in the HTML: reading goes through launchViewer and the nstore viewer. Free episodes need a login-gated ticket action; the sampled title was paid."
-  date: null
-  tested: null
-- domain: "shallotnoodle.wordpress.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
-- domain: "sharramycats.wordpress.com"
-  hosts: ["sharramycats.wpcomstaging.com"]
-  reason: "other"
-  disable_reason: "No comment."
   date: null
   tested: null
 - domain: "shuhaige.net"
@@ -1228,12 +1162,6 @@
   disable_reason: "Machine-translated (MTL) content — extremely low quality, intentionally excluded"
   date: null
   tested: null
-- domain: "souzoukai.home.blog"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
 - domain: "speeddrivezone.web.id"
   hosts: []
   reason: "mtl"
@@ -1268,18 +1196,6 @@
   hosts: []
   reason: "blocked"
   disable_reason: "Glyph-obfuscated bodies (cls spans, CJK radicals) decoded client-side. Turnstile captcha on chapters 150 and later. Free share 52-77 percent of sampled series."
-  date: null
-  tested: null
-- domain: "suzurantranslations.wordpress.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
-  date: null
-  tested: null
-- domain: "sylver135.wordpress.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
   date: null
   tested: null
 - domain: "syosetu.org"
@@ -1328,12 +1244,6 @@
   hosts: []
   reason: "mtl"
   disable_reason: "Machine-translated (MTL) content, intentionally excluded: the site describes its own translations as machine translations"
-  date: null
-  tested: null
-- domain: "tiramisutl.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
   date: null
   tested: null
 - domain: "topwebfiction.com"
@@ -1508,12 +1418,6 @@
   hosts: []
   reason: "blocked"
   disable_reason: "403 Forbidden 'The region has been denied' on every path (IP/region block, not a challenge); tested with curl, curl_cffi chrome and safari impersonation, and the real browser pane"
-  date: null
-  tested: null
-- domain: "xtraordinarytl.com"
-  hosts: []
-  reason: "other"
-  disable_reason: "No comment."
   date: null
   tested: null
 - domain: "yomu.com.br"

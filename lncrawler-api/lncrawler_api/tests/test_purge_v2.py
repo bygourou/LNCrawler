@@ -4,7 +4,7 @@ The evaluator writes a report and changes nothing, so every test here can call i
 compare: what these pin is the *decision* (case, action, chosen sibling, the numbers the
 owner's spot-check reads), never a deletion.
 
-The registry is faked: 450 real crawlers plus 254 `disabled.yaml` rows take seconds to load and
+The registry is faked: 466 real crawlers plus 238 `disabled.yaml` rows take seconds to load and
 none of them is what these rules are about (`test_source_registry` fakes it the same way). A
 source whose name is absent from the fake registry has **no** crawler, which is the dead.
 """
