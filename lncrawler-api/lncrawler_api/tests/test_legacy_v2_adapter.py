@@ -17,6 +17,7 @@ import os
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, ClassVar, cast
 
 from django.test import SimpleTestCase
 
@@ -32,15 +33,15 @@ DATA = Path(__file__).with_name("data")
 STATION = "https://example.test/novel/the-storm"
 
 
-def novel(**overrides):
-    fields = {"url": STATION, "title": "The Storm"}
+def novel(**overrides: Any) -> Novel:
+    fields: dict[str, Any] = {"url": STATION, "title": "The Storm"}
     fields.update(overrides)
     return Novel(**fields)
 
 
-def one(**overrides):
+def one(**overrides: Any) -> Record:
     """The record of a novel holding one chapter, with ``overrides`` over the chapter."""
-    fields = {
+    fields: dict[str, Any] = {
         "id": 1,
         "url": STATION + "/chapter-1",
         "title": "Chapter 1: The Storm",
@@ -59,9 +60,9 @@ def one(**overrides):
     )
 
 
-def crawler(**overrides):
+def crawler(**overrides: Any) -> Any:
     """A crawler-shaped object, as `novel_from_crawler` reads it (the v2 attribute names)."""
-    fields = {
+    fields: dict[str, Any] = {
         "novel_url": STATION,
         "novel_title": "The Storm",
         "novel_author": "A. Writer, B. Writer",
@@ -143,6 +144,7 @@ class DateMappingTests(SimpleTestCase):
             with self.subTest(text=text):
                 published = one(published_at=text).chapters[0].published_at
                 self.assertIsNotNone(published)
+                assert published is not None
                 self.assertIsNotNone(published.tzinfo)
                 self.assertEqual(
                     (published.year, published.month, published.day), (2023, 5, 1)
@@ -266,7 +268,8 @@ class TranslationTypeTests(SimpleTestCase):
         ):
             with self.subTest(synopsis=synopsis):
                 self.assertEqual(
-                    adapter._translation_type({"synopsis": synopsis}), "unknown"
+                    adapter._translation_type(cast(Any, {"synopsis": synopsis})),
+                    "unknown",
                 )
                 record = adapter.record_from_novel(
                     novel(synopsis=synopsis), source_key="x.test"
@@ -345,7 +348,7 @@ class CrawlerAdaptationTests(SimpleTestCase):
         self.assertEqual(record.chapters[0].key, "/novel/the-storm/chapter-1")
 
     def test_the_crawlers_key_builder_wins(self) -> None:
-        def builder(url):
+        def builder(url: str) -> str:
             return "site-id:" + url.rsplit("/", 1)[-1]
 
         record = adapter.adapt_crawler(crawler(chapter_key=builder))
@@ -427,6 +430,8 @@ class CrawlerAdaptationTests(SimpleTestCase):
 
 
 class RealSourceTests(SimpleTestCase):
+    module: ClassVar[Any]
+    html: ClassVar[bytes]
     """One real source, end to end: its own parser over a captured page, then the adapter.
 
     The page is the site's table of contents (`witchculttranslation`, one request, no
@@ -441,12 +446,15 @@ class RealSourceTests(SimpleTestCase):
 
         path = os.path.join(CRAWLER_DIR, "sources/en/w/witchculttranslation.py")
         spec = importlib.util.spec_from_file_location("test_witchculttranslation", path)
+        assert spec is not None
         cls.module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.module)
+        loader = spec.loader
+        assert loader is not None
+        loader.exec_module(cls.module)
         with gzip.open(DATA / "witchculttranslation_toc.html.gz") as handle:
             cls.html = handle.read()
 
-    def make_crawler(self):
+    def make_crawler(self) -> Any:
         crawler = self.module.WitchCultTranslationsCrawler()
         self.addCleanup(crawler.close)
         crawler.novel_url = self.module.TOC_URL
