@@ -40,7 +40,7 @@ class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         return self._all
 
     def _categories(self) -> list[Any]:
-        readable = set()
+        readable: set[Any] = set()
         for post in self._all_posts():
             if not self._is_locked(post):
                 readable.update(

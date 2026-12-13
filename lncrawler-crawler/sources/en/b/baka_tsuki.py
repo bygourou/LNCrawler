@@ -196,7 +196,7 @@ class BakaTsukiCrawler(Crawler):
                 node = node.find_next_sibling()
             sections.append((heading, nodes))
 
-        counts = Counter()
+        counts: Counter[str] = Counter()
         for a in content.find_all("a", href=True):
             target = self._link_target(a)
             if target:

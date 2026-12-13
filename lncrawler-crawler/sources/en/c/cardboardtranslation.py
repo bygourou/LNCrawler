@@ -12,6 +12,7 @@ landing page, not a chapter, so it is dropped from the chapter list.
 
 import html
 import re
+from collections.abc import Sequence
 from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LockedChapter
@@ -61,11 +62,17 @@ class CardboardTranslationCrawler(BloggerLabelTemplate):
         self._bodies: dict[str, str] = {}
         self._titles: dict[str, str] = {}
 
-    def get_json(self, url: str, *args: Any, **kwargs: Any):
+    def get_json(
+        self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any
+    ) -> Any:
         # The chapter list (base read_novel_info) -> Any -> Any asks the summary feed; the
         # full feed returns the same entries plus each post's body.
         data = super().get_json(
-            url.replace("/posts/summary/", "/posts/default/", 1), *args, **kwargs
+            url.replace("/posts/summary/", "/posts/default/", 1)
+            if isinstance(url, str)
+            else url,
+            *args,
+            **kwargs,
         )
         for e in (data.get("feed") or {}).get("entry") or []:
             link = next(

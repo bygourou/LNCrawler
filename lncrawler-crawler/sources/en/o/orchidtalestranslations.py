@@ -98,7 +98,7 @@ class OrchidTalesTranslationsCrawler(
     def _bucket_children(self) -> dict[int, list[Any]]:
         """Child novel names of each bucket category, keyed by the bucket's category ID."""
         if getattr(self, "_children_cache", None) is None:
-            self._children_cache = {}
+            self._children_cache: dict[Any, list[str]] = {}
             for c in self._raw_categories():
                 if c.get("parent"):
                     name = unescape(c.get("name") or "").strip()
@@ -212,7 +212,8 @@ class OrchidTalesTranslationsCrawler(
             logger.warning("No series page for %s: %s", self.novel_url, e)
             return
         lines = _lines(soup)
-        author, synopsis, syn_on = "", [], False
+        author, syn_on = "", False
+        synopsis: list[str] = []
         tags: list[Any] = []
         for i, line in enumerate(lines):
             m = _AUTHOR.match(line)

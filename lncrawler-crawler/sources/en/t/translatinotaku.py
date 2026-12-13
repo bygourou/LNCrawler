@@ -81,7 +81,7 @@ class TranslatinOtakuCrawler(MadaraTemplate):
         images = chapter.get("images") or {}
         dropping = False
 
-        def drop(text: str, tag: Tag):
+        def drop(text: str, tag: Tag) -> bool:
             nonlocal dropping
             dropping = dropping or _has_gravatar(tag, images)
             return dropping
@@ -130,7 +130,8 @@ class TranslatinOtakuCrawler(MadaraTemplate):
         return ""
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results, seen = [], set()
+        results: list[SearchResult] = []
+        seen: set[str] = set()
         page = 1
         while len(results) < offset + limit:
             url = self.home_url if page == 1 else f"{self.home_url}page/{page}/"

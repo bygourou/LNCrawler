@@ -83,10 +83,11 @@ class TurtleRaineCrawler(FictioneerTemplate):
             ]
         )
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # The homepage pages repeat each other (about 16 stories in total) -> list[SearchResult] -> list[SearchResult];
         # the WP API lists every story, 100 per request.
-        results, seen = [], set()
+        results: list[SearchResult] = []
+        seen: set[str] = set()
         try:
             for page in range(1, 6):
                 url = (

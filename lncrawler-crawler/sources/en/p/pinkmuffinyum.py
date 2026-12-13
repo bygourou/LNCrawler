@@ -62,13 +62,13 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
     base_url: ClassVar[str | list[str]] = ["https://pinkmuffinyum.wordpress.com/"]
     language = "en"
     _novel_cache = None
-    _term = None
+    _term: str | None = None
 
     def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
-    def _novel_term(self):
+    def _novel_term(self) -> str | None:
         # Query part set by _posts() -> Any -> Any for the query it is running.
         return self._term
 

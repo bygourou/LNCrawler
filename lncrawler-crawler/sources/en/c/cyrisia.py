@@ -23,7 +23,7 @@ import hashlib
 import logging
 import os
 import re
-from typing import Any
+from typing import Any, cast
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -371,7 +371,7 @@ class CyrisiaCrawler(EpubCrawler):
         volumes = getattr(self, "_volume_urls", None)
         if not volumes:
             raise LNException("No EPUB volumes resolved")
-        return self.get_response(volumes[0]).content
+        return cast(bytes, self.get_response(volumes[0]).content)
 
     # -- Crawler API --------------------------------------------------- #
 

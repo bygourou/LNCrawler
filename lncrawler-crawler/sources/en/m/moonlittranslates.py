@@ -115,7 +115,7 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
 
     def _parse_tags(self, cat_id: int) -> None:
         """Novel tags: the bl / danmei / romance tags carried by its posts."""
-        ids = set()
+        ids: set[Any] = set()
         for page in range(1, 4):
             posts = self.get_json(
                 f"{self.api}posts?categories={cat_id}&per_page=100&page={page}&_fields=tags"

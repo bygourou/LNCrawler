@@ -24,7 +24,7 @@ assert _spec.loader is not None  # noqa: S101 -- import-time invariant: spec_fro
 _spec.loader.exec_module(_base)
 
 
-class GadyaKoshCrawler(_base.WikisourceCrawler):  # type: ignore[misc] -- base is loaded by file path at runtime (see above), so its type is Any to mypy
+class GadyaKoshCrawler(_base.WikisourceCrawler):  # type: ignore[misc]  # base is loaded by file path at runtime (see above), so its type is Any to mypy
     base_url: ClassVar[str | list[str]] = ["https://www.gadyakosh.org/gk/"]
     language = "hi"
     version = 2

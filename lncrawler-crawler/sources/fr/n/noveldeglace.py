@@ -201,7 +201,7 @@ class NoveldeglaceCrawler(Crawler):
 
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body: str, chapter: Chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str | None:
         # The box is removed by class (div.index) -> Any -> Any -> None -> None, which the stored body no longer has.
         if "Table des mati" in body:
             return None

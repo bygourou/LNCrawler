@@ -71,11 +71,11 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
     _posts_cache: list[dict[str, Any]] | None = None
     _groups_cache: dict[str, dict[str, Any]] | None = None
 
-    def novel_key(self, post: dict[str, Any]):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         # The post's first category that is a novel (the template's default bucket is skipped) -> str | None -> str | None.
         for term in (post.get("categories") or {}).values():
             if term.get("name") and not self.non_novel_re.match(term.get("slug", "")):
-                return term["name"]
+                return cast(str, term["name"])
         # Filed under Uncategorized: "Name | Chapter N" belongs to the novel "Name".
         head = unescape(post.get("title") or "").split("|", 1)
         return head[0].strip() if len(head) == 2 and head[0].strip() else None

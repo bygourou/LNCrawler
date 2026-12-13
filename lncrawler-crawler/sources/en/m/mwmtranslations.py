@@ -87,7 +87,7 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
         return self._clean(body)
 
     def _categories(self) -> list[Any]:
-        readable = set()
+        readable: set[Any] = set()
         for post in self._all_posts():
             if not self._is_locked(post):
                 readable.update(

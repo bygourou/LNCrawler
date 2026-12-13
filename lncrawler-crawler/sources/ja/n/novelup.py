@@ -159,7 +159,7 @@ class NovelUpCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         self._cards = []
-        seen = set()
+        seen: set[str] = set()
         page = 1
         while len(self._cards) < offset + limit and page <= 200:
             soup = self._get_soup(

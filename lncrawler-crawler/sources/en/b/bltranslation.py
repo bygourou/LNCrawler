@@ -78,7 +78,7 @@ class BlTranslationCrawler(BloggerLabelTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._info = {}
+        self._info: dict[str, Any] = {}
 
     def list_labels(self) -> list[Any]:
         """Novel labels: the "Novel: <title>" labels with at least one chapter

@@ -72,7 +72,7 @@ class KonilaCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         for page in range(1, _MAX_BROWSE_PAGES + 1):
             soup = self.get_soup(f"{self.home_url}novels?page={page}")
             new = [r for r in self._cards(soup) if r.url not in seen]

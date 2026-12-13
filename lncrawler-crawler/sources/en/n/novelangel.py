@@ -17,7 +17,7 @@ and sampled chapter bodies read as human-written prose, so no MTL stub.
 
 import html
 import logging
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -45,7 +45,7 @@ _STATUS = {
 def _unwrap(payload: Any) -> dict[str, Any]:
     """API responses nest the record under ``data``; accept both shapes."""
     if isinstance(payload, dict) and isinstance(payload.get("data"), dict):
-        return payload["data"]
+        return cast(dict[str, Any], payload["data"])
     return payload if isinstance(payload, dict) else {}
 
 

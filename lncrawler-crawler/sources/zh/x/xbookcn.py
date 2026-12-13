@@ -85,7 +85,7 @@ class XbookcnCrawler(Crawler):
     def _label_posts(self, label_url: str) -> list[tuple[str, str]]:
         """All posts of one label, following the older-posts pager."""
         posts: list[tuple[str, str]] = []
-        seen_pages = set()
+        seen_pages: set[str] = set()
         url: str | None = label_url
         while url and url not in seen_pages and len(seen_pages) < MAX_PAGES:
             seen_pages.add(url)

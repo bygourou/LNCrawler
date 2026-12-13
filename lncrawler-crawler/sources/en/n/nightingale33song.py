@@ -25,7 +25,7 @@ class NightingaleCrawler(BloggerLabelTemplate):
         self.chapters = dedupe_titles(self.chapters)
 
 
-def dedupe_titles(chapters: Any):
+def dedupe_titles(chapters: Any) -> list[Chapter]:
     seen = set()
     kept: list[Chapter] = []
     for ch in chapters:

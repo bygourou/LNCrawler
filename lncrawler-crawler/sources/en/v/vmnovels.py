@@ -121,7 +121,7 @@ def _drop_supporter_blocks(paras: list[Any]) -> None:
     paragraph. A chapter heading or a paragraph of story ends the run.
     """
     texts = [" ".join(p.get_text(" ", strip=True).split()) for p in paras]
-    drop = set()
+    drop: set[int] = set()
     for i, t in enumerate(texts):
         if (
             len(t) > 200

@@ -13,7 +13,7 @@ Chapter bodies are server-rendered HTML on the reader page
 """
 
 import logging
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -77,11 +77,11 @@ class NovelManiaCrawler(Crawler):
         return _STATUS_MAP.get((value or "").strip().lower(), NovelStatus.unknown)
 
     @staticmethod
-    def _first(data: dict[str, Any], *keys: Any) -> None:
+    def _first(data: dict[str, Any], *keys: Any) -> str | None:
         for key in keys:
             value = data.get(key)
             if value:
-                return value
+                return cast(str, value)
         return None
 
     def _search_result(self, item: dict[str, Any]) -> SearchResult:

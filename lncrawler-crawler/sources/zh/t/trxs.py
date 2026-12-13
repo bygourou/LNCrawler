@@ -41,7 +41,7 @@ class TrxsCrawler(Crawler):
 
     def _parse_listing(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         for a in soup.select("a[href]"):
             href = a.get("href") or ""
             if not _NOVEL_HREF.search(str(href)) or href in seen:
@@ -100,7 +100,7 @@ class TrxsCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Latest novels from /tongren/, 20 per page."""
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         page = offset // _PER_PAGE + 1
         skip = offset % _PER_PAGE
         while len(results) < limit and page <= _MAX_BROWSE_PAGES:

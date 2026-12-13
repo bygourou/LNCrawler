@@ -62,7 +62,7 @@ def _strip_watermark(match: re.Match[str]) -> str:
         re.sub(r"[^a-z]", "", r.translate(_WATERMARK_LOOKALIKES)) == "novelight"
         for r in readings
     ):
-        return cast(str, match.group(0))
+        return match.group(0)
     spaced = match.group(1) or match.group(9)
     return " " if spaced else ""
 

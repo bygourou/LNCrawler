@@ -65,7 +65,7 @@ class LightNovelToCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         # /search renders at most one page (24 cards) -> list[SearchResult] -> list[SearchResult]; the search endpoint
         # behind it is not usable from outside the page.
         soup = self.get_soup(self.absolute_url("/search?q=" + quote_plus(query)))

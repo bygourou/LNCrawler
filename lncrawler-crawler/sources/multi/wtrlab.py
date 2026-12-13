@@ -30,7 +30,7 @@ class WtrLab(Crawler):
     )
     disable_kind = "blocked"
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         # Swap: requests.post -> crawler HTTP helper. Search and reader live on
         # the apex host (the www host now returns an empty result set) -> Generator[Any, None, None] -> Generator[Any, None, None] -> list[SearchResult] -> list[SearchResult].
         base = self.base_url[0].rstrip("/")
@@ -40,6 +40,7 @@ class WtrLab(Crawler):
         ).json()
         logger.info("Search results: %s", novels)
 
+        results: list[SearchResult] = []
         for novel in novels["data"]:
             data = novel["data"]
             meta = {
@@ -47,11 +48,14 @@ class WtrLab(Crawler):
                 "Author": data["author"],
                 "Status": "Ongoing" if novel["status"] else "Completed",
             }
-            yield SearchResult(
-                title=data["title"],
-                url=f"{base}/en/serie-{novel['raw_id']}/f{novel['slug']}",
-                info=" | ".join(f"{k}: {v}" for k, v in meta.items()),
+            results.append(
+                SearchResult(
+                    title=data["title"],
+                    url=f"{base}/en/serie-{novel['raw_id']}/f{novel['slug']}",
+                    info=" | ".join(f"{k}: {v}" for k, v in meta.items()),
+                )
             )
+        return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         base = self.base_url[0].rstrip("/")

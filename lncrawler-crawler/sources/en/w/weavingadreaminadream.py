@@ -11,7 +11,7 @@ Catalog: WordPress.com categories with posts (search and browse, read live).
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import unquote
 
 from slugify import slugify
@@ -69,11 +69,11 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_promo(body)
 
-    def novel_key(self, post: dict[str, Any]):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         # The post's first category that is a novel (the template's default bucket is skipped) -> str | None -> str | None.
         for slug, term in (post.get("categories") or {}).items():
             if term.get("name") and not self.non_novel_re.match(slug):
-                return term["name"]
+                return cast(str, term["name"])
         return None
 
     def _novel_page(self, slug: str) -> str | None:

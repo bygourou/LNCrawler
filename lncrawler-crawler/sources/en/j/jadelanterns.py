@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
-from lncrawl.models import Chapter
+from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
 # the translator credit opens every chapter body; the reader already sees it in the novel info
@@ -27,7 +27,7 @@ class JadeLanternsCrawler(FictioneerTemplate):
     base_url: ClassVar[str | list[str]] = ["https://jadelanterns.space/"]
     language = "en"
 
-    def parse_cards(self, soup: BeautifulSoup | Tag):
+    def parse_cards(self, soup: BeautifulSoup | Tag) -> list[SearchResult]:
         # the listing renders some stories twice on one page (large and small card) -> list[SearchResult] -> list[SearchResult];
         # the template only dedupes across pages
         seen = set()

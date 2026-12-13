@@ -32,7 +32,7 @@ MAX_RANK_PAGES = 200
 _RANK_URL = "/topfull/allvisit/{page}.html"
 _CHALLENGE_MARKERS = ("Just a moment", "cf-browser-verification", "captcha-delivery")
 
-from opencc import OpenCC  # type: ignore[import-untyped] -- opencc ships no stubs or py.typed marker
+from opencc import OpenCC  # type: ignore[import-untyped]  # opencc ships no stubs or py.typed marker
 
 _to_simplified = OpenCC("t2s").convert
 

@@ -81,7 +81,9 @@ class FlyOnTheWallsCrawler(FictioneerTemplate):
         super().initialize()
         self.cleaner.bad_css.update([".jp-relatedposts", ".wordads-tag"])
 
-    def get_soup(self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any):
+    def get_soup(
+        self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any
+    ) -> BeautifulSoup:
         # The base parser fetches the novel page itself; reuse the page
         # already fetched in read_novel_info instead of a second request.
         if self._story_page is not None and url == self.novel_url:

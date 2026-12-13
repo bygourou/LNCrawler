@@ -208,7 +208,7 @@ class EsjZoneCrawler(Crawler):
         # has stacked headings ("第二卷" then "第五章") with nothing between them
         pending_title = None
         for item in chapter_list.find_all(["p", "a"]):
-            classes = item.get("class") or []
+            classes: list[str] = list(item.get("class") or [])
             if item.name == "p" and "non" in classes:
                 title_txt = item.get_text(" ", strip=True)
                 if title_txt:

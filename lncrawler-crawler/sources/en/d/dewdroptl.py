@@ -70,7 +70,8 @@ class DewdropTLCrawler(PassiveChallengeMixin, FictioneerTemplate):
         soup = self.make_soup(html)
         lines = [x.strip() for x in soup.get_text("\n", strip=True).split("\n")]
         lines = [x for x in lines if x]
-        labels, blurb = {}, []
+        labels: dict[str, str] = {}
+        blurb: list[str] = []
         i = 0
         while i < len(lines):
             line = lines[i]

@@ -144,7 +144,7 @@ class DarNanCrawler(Crawler):
         self.novel_cover = str(img["src"] if img else None or "")
 
         # Prefixes used by this novel's chapter slugs, taken from its own page links.
-        prefixes = Counter()
+        prefixes: Counter[str] = Counter()
         for a in main.select("a[href]"):
             last = str(a["href"]).rstrip("/").split("/")[-1]
             m = CHAPTER_RE.match(last)

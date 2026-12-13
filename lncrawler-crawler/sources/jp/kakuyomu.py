@@ -120,7 +120,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
         # in __NEXT_DATA__; the rendered TOC only shows the first rows.
         cached = getattr(self, "_work_cache", None)
         if cached is not None and cached[0] is soup:
-            return cached[1]
+            return cast(tuple[Any, ...], cached[1])
 
         tag = soup.select_one("script#__NEXT_DATA__")
         if not isinstance(tag, Tag):

@@ -88,7 +88,7 @@ class PageMekuCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         self._items = []
-        seen = set()
+        seen: set[str] = set()
         page = 1
         while len(self._items) < offset + limit and page <= 200:
             soup = self.get_soup(f"{self.home_url}books", params={"page": page})

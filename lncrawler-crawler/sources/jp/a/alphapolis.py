@@ -126,7 +126,7 @@ class AlphapolisCrawler(Crawler):
         title = " ".join((chapter.get("title") or "").split())
         images = chapter.get("images") or {}
 
-        def is_scroll_img(img: Any):
+        def is_scroll_img(img: Any) -> re.Match[str] | None:
             # Stored src is images/<md5>.jpg: the original URL is in chapter["images"].
             src = img.get("src") or ""
             original = images.get(src.rsplit("/", 1)[-1], "")

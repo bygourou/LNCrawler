@@ -43,7 +43,7 @@ class CapriciousOnlineCrawler(WPComHTMLTemplate):
     # Dated posts of the table of contents; character-portrait posts are not chapters.
     chapter_link_re = r"/\d{4}/\d{2}/\d{2}/(?![^/]*portraits)[^/]+/?$"
 
-    def _crawl_novels(self):
+    def _crawl_novels(self) -> list[dict[str, str]]:
         # Keep a series only when its page has chapter posts: a series whose chapters
         # are hosted elsewhere has none. The cover gives the full title (the menu gives
         # an abbreviation) -> Any -> Any.

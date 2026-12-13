@@ -113,7 +113,7 @@ class Zw256Crawler(Crawler):
 
         synopsis_parts: list[Any] = []
         for p in soup.select("#nr_history p"):
-            classes = p.get("class") or []
+            classes: list[str] = list(p.get("class") or [])
             if "ztread" in classes or "txtread" in classes:
                 continue
             text = p.get_text(strip=True)

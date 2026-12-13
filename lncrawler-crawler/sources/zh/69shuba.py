@@ -24,7 +24,7 @@ class sixnineshu(Crawler):
         self.init_parser("html.parser")
         self.init_executor(ratelimit=20)
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         # The real search.php endpoint is gated by a Cloudflare Turnstile
         # challenge that curl_cffi cannot solve. `/all.html` is the complete
         # novel index (unchallenged) -> list[SearchResult] -> list[SearchResult] so filter it locally instead.

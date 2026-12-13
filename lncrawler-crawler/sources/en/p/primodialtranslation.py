@@ -68,7 +68,7 @@ class PrimodialTranslation(MangaStreamTLTemplate):
         # inline-styled "Rate on NovelUpdates" and a related-series button.
         self.cleaner.bad_css.update({'.entry-content div[style*="display: flex"]'})
 
-    def parse_chapter_body(self, tag: Tag):
+    def parse_chapter_body(self, tag: Tag | None) -> str:
         # A missing body must fail loudly, never save an empty chapter.
         if tag is None:
             raise LNException("No chapter body found")

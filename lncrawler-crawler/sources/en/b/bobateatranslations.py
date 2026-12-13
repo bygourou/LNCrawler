@@ -56,7 +56,7 @@ class BobaTeaCrawler(WPCategoryTemplate):
     def _menu_titles(self) -> dict[str, Any]:
         """Map abbreviation (lowercase, = category slug) to full title, from the menu."""
         if getattr(self, "_menu_title_cache", None) is None:
-            self._menu_title_cache = {}
+            self._menu_title_cache: dict[str, str] = {}
             for a in self.get_soup(self.home_url).find_all("a", href=True):
                 path = urlparse(str(a["href"])).path.strip("/").split("/")
                 text = " ".join(a.get_text(" ", strip=True).split())
@@ -118,7 +118,9 @@ class BobaTeaCrawler(WPCategoryTemplate):
         if box is None:
             return
         lines = [ln.strip() for ln in box.get_text("\n").split("\n") if ln.strip()]
-        fields, key, stop = {}, None, set()
+        fields: dict[str, list[str]] = {}
+        key = None
+        stop: set[str] = set()
         for ln in lines:
             m = _FIELD.match(ln)
             if _FOOT.match(ln):

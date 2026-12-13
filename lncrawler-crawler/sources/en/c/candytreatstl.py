@@ -213,7 +213,10 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         body = self.get_soup(self.novel_url).select_one("div.entry-content")
         if body is None:
             raise LNException(f"No novel page body at {self.novel_url}")
-        fields, syn, alt, key = {}, [], [], None
+        fields: dict[str, str] = {}
+        syn: list[str] = []
+        alt: list[str] = []
+        key = None
         for p in body.find_all(["p", "blockquote"]):
             line = " ".join(p.get_text(" ", strip=True).split())
             if not line:

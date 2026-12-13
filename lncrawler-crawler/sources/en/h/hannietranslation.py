@@ -88,7 +88,8 @@ class HannieTranslationCrawler(Crawler):
                 continue
             if path in nav and self._is_toc(path, content):
                 nav_tocs.append(path)
-            title, blurb, toc = "", [], None  # toc: URL whose Status line may follow
+            title, toc = "", None  # toc: URL whose Status line may follow
+            blurb: list[str] = []
             for p in content.find_all("p"):
                 text = p.get_text(" ", strip=True)
                 link = p.find("a", href=True)
