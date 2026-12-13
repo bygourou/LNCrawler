@@ -2,6 +2,7 @@
 
 import threading
 import time
+from typing import Any, cast
 from unittest import mock
 
 from django.core.management import call_command
@@ -30,26 +31,26 @@ class ExampleTemplate(BasicBrowserTemplate):
 
     base_url = "https://example.test"
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         # `check_deadline` reads this, so the real check runs and only its verdict is faked.
         self.expired = False
 
-    def deadline_exceeded(self):
+    def deadline_exceeded(self) -> bool:
         return self.expired
 
     def read_novel_info_in_browser(self) -> None:
         pass
 
-    def download_chapter_body_in_soup(self, chapter) -> Never:
+    def download_chapter_body_in_soup(self, chapter: Chapter) -> Never:
         raise FallbackToBrowser()
 
-    def download_chapter_body_in_browser(self, chapter) -> str:
+    def download_chapter_body_in_browser(self, chapter: Chapter) -> str:
         return "a body"
 
 
 class FakeContext:
-    def cookies(self):
+    def cookies(self) -> list[dict[str, str]]:
         return [
             {"name": "clearance", "value": "1", "domain": "example.test", "path": "/"}
         ]
@@ -63,16 +64,16 @@ class FakeBrowser:
 
     instances: ClassVar[list[FakeBrowser]] = []
 
-    def __init__(self, **kwargs) -> None:
-        self.kwargs = kwargs
+    def __init__(self, **kwargs: Any) -> None:
+        self.kwargs: dict[str, Any] = kwargs
         self.active = True
         self.closed = False
-        self.visited = []
+        self.visited: list[str] = []
         self.current_url = ""
         self._context = FakeContext()
         FakeBrowser.instances.append(self)
 
-    def visit(self, url, wait_until="domcontentloaded"):
+    def visit(self, url: str, wait_until: str = "domcontentloaded") -> FakeBrowser:
         self.visited.append(url)
         return self
 
@@ -83,10 +84,10 @@ class FakeBrowser:
         return "<html><body>a novel</body></html>"
 
     @property
-    def soup(self):
+    def soup(self) -> str:
         return self.html()
 
-    def _call(self, value, timeout=None):
+    def _call(self, value: Any, timeout: Any = None) -> Any:
         return value
 
     def close(self) -> None:
@@ -103,13 +104,13 @@ class SharedBrowserTests(SimpleTestCase):
         self.addCleanup(patcher.stop)
         self.addCleanup(shared.reset_for_tests)
 
-    def _acquire_from_another_thread(self, lock_timeout=0.5):
+    def _acquire_from_another_thread(self, lock_timeout: float = 0.5) -> dict[str, Any]:
         """Acquire and release the shared browser from a second thread.
 
         The use lock is an RLock, so the acquiring thread has to be a different one: the
         same thread would be let in again on a lock it never released.
         """
-        outcome = {}
+        outcome: dict[str, Any] = {}
         entered = threading.Event()
 
         def borrow() -> None:
@@ -132,7 +133,7 @@ class SharedBrowserTests(SimpleTestCase):
         return outcome
 
     def test_two_acquisitions_launch_one_browser(self) -> None:
-        first = shared.acquire_browser(headless=True)
+        first = cast(FakeBrowser, shared.acquire_browser(headless=True))
         second = shared.acquire_browser(headless=False, timeout=5)
         self.assertIs(first, second)
         self.assertEqual(len(FakeBrowser.instances), 1)
@@ -142,7 +143,7 @@ class SharedBrowserTests(SimpleTestCase):
         shared.release_browser()
 
     def test_a_released_browser_keeps_running_for_the_next_user(self) -> None:
-        first = shared.acquire_browser(headless=True)
+        first = cast(FakeBrowser, shared.acquire_browser(headless=True))
         shared.release_browser(close=False)
         with shared.use_browser(timeout=60) as second:
             self.assertIs(first, second)
@@ -150,7 +151,7 @@ class SharedBrowserTests(SimpleTestCase):
         self.assertEqual(len(FakeBrowser.instances), 1)
 
     def test_close_releases_and_the_next_user_gets_a_new_browser(self) -> None:
-        first = shared.acquire_browser()
+        first = cast(FakeBrowser, shared.acquire_browser())
         shared.release_browser(close=True)
         self.assertTrue(first.closed)
         second = shared.acquire_browser()
@@ -159,7 +160,7 @@ class SharedBrowserTests(SimpleTestCase):
         shared.release_browser(close=True)
 
     def test_close_shared_browser_for_the_exit_path(self) -> None:
-        browser = shared.acquire_browser()
+        browser = cast(FakeBrowser, shared.acquire_browser())
         shared.close_shared_browser()
         self.assertTrue(browser.closed)
         self.assertFalse(shared.has_browser())
@@ -168,7 +169,7 @@ class SharedBrowserTests(SimpleTestCase):
         crawler = ExampleTemplate(workers=1)
         self.addCleanup(crawler.close)
         crawler.init_browser()
-        first = crawler.browser
+        first = cast(FakeBrowser, crawler.browser)
         crawler.init_browser()  # a second build must not launch a second browser
         self.assertIs(crawler.browser, first)
         self.assertEqual(len(FakeBrowser.instances), 1)
@@ -196,10 +197,10 @@ class SharedBrowserTests(SimpleTestCase):
         crawler = ExampleTemplate(workers=1)
         self.addCleanup(crawler.close)
 
-        def broken(chapter) -> Never:
+        def broken(chapter: Chapter) -> Never:
             raise ValueError("the source cannot parse this page")
 
-        crawler.download_chapter_body_in_browser = broken
+        crawler.download_chapter_body_in_browser = broken  # type: ignore[method-assign]  # instance stand-in for the method under test
         with self.assertRaises(ValueError):
             crawler.download_chapter_body(Chapter(1, url="https://example.test/1"))
         self.assertFalse(shared.has_browser())
@@ -260,12 +261,10 @@ class SharedBrowserTests(SimpleTestCase):
             Chapter(1, url="https://example.test/1"),
             Chapter(2, url="https://example.test/2"),
         )
-        crawler.download_chapter_body_in_soup = mock.Mock(
-            side_effect=FallbackToBrowser()
-        )
-        crawler.download_chapter_body_in_browser = mock.Mock(
-            side_effect=ValueError("browser")
-        )
+        soup_body = mock.Mock(side_effect=FallbackToBrowser())
+        crawler.download_chapter_body_in_soup = soup_body  # type: ignore[method-assign]  # instance stand-in for the method under test
+        browser_body = mock.Mock(side_effect=ValueError("browser"))
+        crawler.download_chapter_body_in_browser = browser_body  # type: ignore[method-assign]  # instance stand-in for the method under test
 
         started = time.monotonic()
         with (
@@ -275,7 +274,7 @@ class SharedBrowserTests(SimpleTestCase):
             list(crawler.download_chapters([first, second]))
         # One bound, not one per chapter.
         self.assertLess(time.monotonic() - started, 10)
-        self.assertEqual(crawler.download_chapter_body_in_browser.call_count, 0)
+        self.assertEqual(browser_body.call_count, 0)
 
     def test_a_second_crawler_does_not_inherit_the_first_browser_wrapper(self) -> None:
         # A shared browser can outlive the crawler that bound its `visit` (the challenge
@@ -284,7 +283,7 @@ class SharedBrowserTests(SimpleTestCase):
         first = ExampleTemplate(workers=1)
         self.addCleanup(first.close)
         first.init_browser()
-        browser = first.browser
+        browser = cast(FakeBrowser, first.browser)
         shared.release_browser(close=False)  # the page stays up for the next crawler
         first.expired = True  # the first crawl is over its deadline
 
@@ -302,7 +301,7 @@ class SharedBrowserTests(SimpleTestCase):
         crawler.expired = True
         with self.assertRaises(JobDeadlineExceeded):
             crawler.visit("https://example.test/page")
-        self.assertEqual(crawler.browser.visited, [])
+        self.assertEqual(cast(FakeBrowser, crawler.browser).visited, [])
 
     def test_the_challenge_mixin_uses_the_shared_browser(self) -> None:
         from lncrawl.templates.browser import challenge
@@ -312,7 +311,7 @@ class SharedBrowserTests(SimpleTestCase):
 
         crawler = Mixed("https://example.test/")
         self.addCleanup(crawler.close)
-        with mock.patch.object(challenge.time, "sleep"):
+        with mock.patch("lncrawl.templates.browser.challenge.time.sleep"):
             self.assertTrue(crawler._pass_challenge("https://example.test/novel"))
         self.assertEqual(len(FakeBrowser.instances), 1)
         # Left running for the next borrower, not closed: the next user shares it.
@@ -333,12 +332,12 @@ class RunCrawlerJobExitTests(TestCase):
         ensure_crawler_on_path()
         shared.reset_for_tests()
         self.addCleanup(shared.reset_for_tests)
-        self.order = []
+        self.order: list[Any] = []
 
         def _close() -> None:
             self.order.append("close")
 
-        def _exit(code) -> Never:
+        def _exit(code: int) -> Never:
             self.order.append(("exit", code))
             raise SystemExit(code)
 
