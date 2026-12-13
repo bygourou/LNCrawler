@@ -1,9 +1,7 @@
 import logging
 import re
-from typing import Any, cast
+from typing import Any
 from urllib.parse import quote_plus
-
-from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
@@ -20,7 +18,7 @@ class DivineDaoLibraryCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
-            href = a.get("href", "")
+            href = str(a.get("href") or "")
             if not re.match(
                 r"^https?://www\.divinedaolibrary\.com/story/[^/]+/$", str(href or "")
             ):
@@ -31,10 +29,7 @@ class DivineDaoLibraryCrawler(Crawler):
             card = a.find_parent("li", class_="card")
             cover = self.image_url(card.select_one("img") if card else None)
             results.append(
-                str(
-                    SearchResult(title=a.get_text(strip=True), url=href, cover=cover)
-                    or ""
-                )
+                SearchResult(title=a.get_text(strip=True), url=href, cover=cover)
             )
         return results
 
@@ -136,33 +131,31 @@ class DivineDaoLibraryCrawler(Crawler):
                 volume_id += 1
                 vol = volume_id
                 name = group.select_one("button.chapter-group__name span")
-                title = cast(Tag, name.get_text(" ", strip=True) if name else "")
-                title = re.sub(
+                vol_title = name.get_text(" ", strip=True) if name else ""
+                vol_title = re.sub(
                     r"\s*\((?:complete|completed|ongoing|hiatus)\)$",
                     "",
-                    title,
+                    vol_title,
                     flags=re.IGNORECASE,
                 )
-                self.volumes.append(Volume(id=vol, title=title or f"Volume {vol}"))
+                self.volumes.append(Volume(id=vol, title=vol_title or f"Volume {vol}"))
             for a in links:
-                chapter = {
-                    "id": len(self.chapters) + 1,
-                    "title": a.get_text(strip=True),
-                    "url": a["href"],
-                }
-                if vol is not None:
-                    chapter["volume"] = vol
-                self.chapters.append(str(Chapter(**chapter)))
+                self.chapters.append(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=a.get_text(strip=True),
+                        url=str(a["href"]),
+                        volume=vol,
+                    )
+                )
 
         if not self.chapters:
             for a in soup.select("section.story__chapters a[href]"):
                 self.chapters.append(
-                    str(
-                        Chapter(
-                            id=len(self.chapters) + 1,
-                            title=a.get_text(strip=True),
-                            url=a["href"],
-                        )
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=a.get_text(strip=True),
+                        url=str(a["href"]),
                     )
                 )
 

@@ -15,7 +15,7 @@ class LnoriCrawler(Crawler):
     language = "en"
 
     def initialize(self) -> None:
-        self._book_cache = {}
+        self._book_cache: dict[str, Any] = {}
         self.cleaner.bad_css.update(
             {
                 ".image_full",
@@ -32,7 +32,7 @@ class LnoriCrawler(Crawler):
         if not tag or not tag.string:
             return {}
         try:
-            return json.loads(tag.string)
+            return cast(dict[str, Any], json.loads(tag.string))
         except ValueError:
             return {}
 
@@ -87,14 +87,14 @@ class LnoriCrawler(Crawler):
             section = soup.select_one(f'section.chapter[id="{fragment}"]')
             if section is None or len(section.get_text(strip=True)) < 200:
                 continue
-            chapter = {
-                "id": len(self.chapters) + 1,
-                "title": (part.get("name") or "").strip(),
-                "url": f"{book_url}#{fragment}",
-            }
-            if volume is not None:
-                chapter["volume"] = volume
-            self.chapters.append(str(Chapter(**chapter)))
+            self.chapters.append(
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=(part.get("name") or "").strip(),
+                    url=f"{book_url}#{fragment}",
+                    volume=volume,
+                )
+            )
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)

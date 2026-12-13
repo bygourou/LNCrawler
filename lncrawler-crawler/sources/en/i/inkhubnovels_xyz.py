@@ -154,15 +154,13 @@ class InkHubCrawler(Crawler):
                 continue
             seen.add(m.group(1))
             out.append(
-                str(
-                    SearchResult(
-                        title=unescape(
-                            a.get("title") or a.get_text(" ", strip=True)
-                        ).strip(),
-                        url=a["href"],
-                        info="",
-                        cover=self._cover(item.select_one("img")),
-                    )
+                SearchResult(
+                    title=unescape(
+                        str(a.get("title") or a.get_text(" ", strip=True))
+                    ).strip(),
+                    url=str(a["href"]),
+                    info="",
+                    cover=self._cover(item.select_one("img")),
                 )
             )
         return out
@@ -222,10 +220,8 @@ class InkHubCrawler(Crawler):
                 continue
             seen.add(m.group(1))
             out.append(
-                str(
-                    SearchResult(
-                        title=h.get_text(" ", strip=True), url=h["href"], info=""
-                    )
+                SearchResult(
+                    title=h.get_text(" ", strip=True), url=str(h["href"]), info=""
                 )
             )
         return out[:50]
@@ -268,15 +264,15 @@ class InkHubCrawler(Crawler):
         if title:
             self.novel_title = title.get_text(" ", strip=True)
         else:
-            og = str(soup.select_one('meta[property="og:title"]') or "")
+            og = soup.select_one('meta[property="og:title"]')
             self.novel_title = (
-                (og.get("content") if og else "")
+                (str(og.get("content") or "") if og else "")
                 .replace(" - Ink Hub Novels", "")
                 .strip()
             )
         # the summary image is a 300px thumbnail; og:image is the full cover
-        og_img = str(soup.select_one('meta[property="og:image"]'))
-        self.novel_cover = (og_img.get("content") or "").strip() if og_img else ""
+        og_img = soup.select_one('meta[property="og:image"]')
+        self.novel_cover = str(og_img.get("content") or "").strip() if og_img else ""
         self.novel_cover = self.novel_cover or self._cover(
             soup.select_one(".summary_image img")
         )

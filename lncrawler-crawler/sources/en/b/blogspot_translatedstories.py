@@ -13,9 +13,10 @@ whose posts carry the NSFW or SMUT label is marked adult.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlparse
 
+from bs4 import Tag
 from slugify import slugify
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -98,7 +99,7 @@ def _status_of(word: str) -> NovelStatus | None:
     return None
 
 
-def _body_status(body: str) -> NovelStatus | None:
+def _body_status(body: Tag) -> NovelStatus | None:
     """A bracketed status word on the novel page's first lines, e.g. "Title (On Hiatus)"."""
     lines = [
         x.strip() for x in body.get_text("\n", strip=True).split("\n") if x.strip()
@@ -111,7 +112,7 @@ def _body_status(body: str) -> NovelStatus | None:
     return None
 
 
-def _strip_promo(body: str) -> None:
+def _strip_promo(body: Tag) -> None:
     """Remove shoutout paragraphs and patron lists. A translator's note stays: only its
     promo sentence goes, and the note is dropped only when nothing else is left."""
     for el in body.find_all(["p", "div", "li"]):
@@ -142,7 +143,7 @@ def _page_code(title: str) -> str:
     )
 
 
-def _page_synopsis(body: str) -> str:
+def _page_synopsis(body: Tag) -> str:
     """The lines under the synopsis heading, up to the table of contents or the next field."""
     lines = [x.strip() for x in body.get_text("\n", strip=True).split("\n")]
     start = next(
@@ -208,7 +209,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 if slug.endswith(".html") and title:
                     titles.setdefault(slug, title)
             cache["index"] = titles
-        return cache["index"]
+        return cast(dict[str, str], cache["index"])
 
     def _label_terms(self, label: str) -> set[str]:
         """Lowercase categories of the label's posts (summary feed, paged)."""
@@ -233,7 +234,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 if not batch or start > total:
                     break
             terms[label] = found
-        return terms[label]
+        return cast(set[str], terms[label])
 
     def parse_novel_extras(self, label: str) -> None:
         """Status from the bracketed word of the novel page's title; adult when any
@@ -257,7 +258,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
         found = self._cache().setdefault("page_of", {})
         if label not in found:
             found[label] = self._page_of_label(label)
-        return found[label]
+        return cast(str | None, found[label])
 
     @staticmethod
     def _post_key(url: str) -> str:
@@ -286,7 +287,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 if not batch or start > total:
                     break
             cache[label] = keys
-        return cache[label]
+        return cast(set[str], cache[label])
 
     def _page_post_keys(self, slug: str) -> set[str]:
         """Post keys of the post links in a novel page's text."""
@@ -296,7 +297,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
             links = body.select("a[href]") if body else []
             keys = {self._post_key(str(a["href"])) for a in links}
             cache[slug] = {k for k in keys if re.fullmatch(r"\d{4}/\d{2}/.+", k)}
-        return cache[slug]
+        return cast(set[str], cache[slug])
 
     def _page_of_label(self, label: str) -> str | None:
         """The static page whose text links to the most of the label's posts; failing that,
@@ -329,12 +330,12 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
             logger.warning("No novel page text for %s", label)
             return
         if self.status == NovelStatus.unknown:
-            self.status = _body_status(str(body)) or NovelStatus.unknown
+            self.status = _body_status(body) or NovelStatus.unknown
         m = _AUTHOR_RE.search(body.get_text(" ", strip=True))
         name = m.group(1).strip(" :|") if m else ""
         if name and len(name) <= 120 and name.lower() not in _NO_VALUE:
             self.novel_author = name
-        synopsis = _page_synopsis(str(body))
+        synopsis = _page_synopsis(body)
         if synopsis:
             self.novel_synopsis = synopsis
         img = body.select_one("img")
@@ -361,7 +362,7 @@ class BlogspotTranslatedStoriesCrawler(BloggerLabelTemplate):
                 s.extract()
             elif _INLINE_RE.search(t):
                 s.replace_with(_INLINE_RE.sub(" ", t))
-        _strip_promo(str(body))
+        _strip_promo(body)
         for el in body.find_all(["p", "div", "span"]):
             if not el.get_text(strip=True) and not el.find("img"):
                 el.decompose()

@@ -111,13 +111,14 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
     def _novel_slugs(self) -> list[str]:
         """Slugs of the site's ``novel`` posts (one list request, read once per session)."""
         if self._novel_cache is None:
+            data: Any
             try:
                 data = self.get_json(f"{self.api}novel?per_page=100&_fields=slug")
             except (
                 RetryErrorGroup
             ) as e:  # no list: candidates come from the group pages only
                 logger.info("Novel list unavailable: %s", e)
-                data: list[Any] = []
+                data = []
             self._novel_cache = [
                 d["slug"]
                 for d in (data if isinstance(data, list) else [])
@@ -125,7 +126,9 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             ]
         return self._novel_cache
 
-    def _check_novel(self, slugs: list[str], cat: dict[str, Any]) -> None:
+    def _check_novel(
+        self, slugs: list[str], cat: dict[str, Any]
+    ) -> tuple[str, Tag] | None:
         """The first of ``slugs`` that is this category's novel page, as (slug, body), or None."""
         for slug in slugs:
             try:
@@ -134,7 +137,9 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 logger.debug("No novel page /novel/%s/: %s", slug, e)
                 continue
             canonical = soup.find("link", rel="canonical")
-            if canonical is not None and "/category/" in canonical.get("href", ""):
+            if canonical is not None and "/category/" in str(
+                canonical.get("href") or ""
+            ):
                 continue  # /novel/<slug>/ redirected to the category archive
             body = soup.select_one(".entry-content")
             if body is None:
@@ -143,7 +148,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             prefixes = Counter(
                 m.group(1)
                 for a in body.select("a[href]")
-                for m in [_CHAPTER_LINK_RE.match(a["href"])]
+                for m in [_CHAPTER_LINK_RE.match(str(a["href"]))]
                 if m
             )
             if prefixes and prefixes.most_common(1)[0][0] == cat["slug"]:

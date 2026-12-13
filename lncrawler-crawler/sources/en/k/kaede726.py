@@ -48,7 +48,7 @@ class KaedeCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _post_re(self) -> re.Pattern[str][str]:
+    def _post_re(self) -> re.Pattern[str]:
         # the blog's own post permalinks, http or https (both occur in the page HTML)
         host = urlparse(self.home_url).netloc
         return re.compile(r"^https?://" + re.escape(host) + r"/\d{4}/\d{2}/")
@@ -58,15 +58,17 @@ class KaedeCrawler(Crawler):
     ) -> tuple[list[tuple[int, str, str]], dict[int, str]]:
         """((volume, title, url) of the chapter posts in page order, {volume: cover url})."""
         post = self._post_re()
-        seen, out, covers = set(), [], {}
+        seen: set[str] = set()
+        out: list[tuple[int, str, str]] = []
+        covers: dict[int, str] = {}
         vol, headed = 1, False
         for el in root.find_all(True):
             if el.name == "img" and headed and el.get("src"):
                 covers.setdefault(
-                    vol, str(re.sub(r"/s\d+(?:-c)?/", "/s1600/", el["src"]))
+                    vol, re.sub(r"/s\d+(?:-c)?/", "/s1600/", str(el["src"]))
                 )
             elif el.name == "a":
-                url = urljoin(self.home_url, el.get("href", "")).split("#")[0]
+                url = urljoin(self.home_url, str(el.get("href") or "")).split("#")[0]
                 text = el.get_text(" ", strip=True)
                 if text and url not in seen and post.match(url):
                     seen.add(url)
@@ -107,7 +109,8 @@ class KaedeCrawler(Crawler):
                         "covers": covers,
                     }
                 )
-        keep, claimed = set(), set()
+        keep: set[int] = set()
+        claimed: set[str] = set()
         for i in sorted(range(len(pages)), key=lambda i: -len(pages[i]["chapters"])):
             urls = {c[2] for c in pages[i]["chapters"]}
             if not urls & claimed:

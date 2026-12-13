@@ -46,7 +46,7 @@ def _toc_data(html: str) -> dict[str, Any]:
         elif html[k] == "}":
             depth -= 1
             if depth == 0:
-                return json.loads(html[start : k + 1])
+                return cast(dict[str, Any], json.loads(html[start : k + 1]))
     return {}
 
 
@@ -57,7 +57,7 @@ class KaysTLCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _ajax(self, data: dict[str, Any]) -> dict[str, Any]:
+    def _ajax(self, data: dict[str, Any]) -> Any:
         headers = {
             "Referer": f"{self.home_url}browse/",
             "X-Requested-With": "XMLHttpRequest",
@@ -74,13 +74,11 @@ class KaysTLCrawler(Crawler):
                 continue
             img = card.select_one("img")
             out.append(
-                str(
-                    SearchResult(
-                        title=a.get_text(" ", strip=True),
-                        url=a["href"],
-                        info=None,
-                        cover=self.image_url(img) if img is not None else None,
-                    )
+                SearchResult(
+                    title=a.get_text(" ", strip=True),
+                    url=str(a["href"]),
+                    info=None,
+                    cover=self.image_url(img) if img is not None else None,
                 )
             )
         return out
@@ -140,9 +138,9 @@ class KaysTLCrawler(Crawler):
             synopsis.append(p.get_text(" ", strip=True))
         self.novel_synopsis = "\n".join(s for s in synopsis if s)
 
-        lock_input = str(soup.select_one("input.lockedChapters"))
+        lock_input = soup.select_one("input.lockedChapters")
         locked = (
-            set((lock_input.get("value") or "").split(",")) if lock_input else set()
+            set(str(lock_input.get("value") or "").split(",")) if lock_input else set()
         )
         locked.discard("")
         skipped = 0

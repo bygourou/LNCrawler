@@ -26,7 +26,7 @@ def _initials(slug: str) -> str:
     return "".join(word[0] for word in slug.split("-") if word)
 
 
-def _chapter_number(url: str, slug: str, home: str, legacy_ok: bool) -> int:
+def _chapter_number(url: str, slug: str, home: str, legacy_ok: bool) -> int | None:
     """Chapter number if url belongs to novel `slug`, else None.
 
     A legacy URL has no slug, so it counts only when `legacy_ok` (the initials are unique in the catalog).
@@ -55,10 +55,10 @@ class CookiePastaCrawler(Crawler):
             path = href.replace(self.home_url, "").strip("/")
             if not path or "/" in path or path in NON_NOVEL:
                 continue
-            img = str(a.find("img") or "")
+            img = a.find("img")
             out.append(
                 SearchResult(
-                    title=(img.get("alt") if img else "").strip() or path,
+                    title=(str(img.get("alt") or "") if img else "").strip() or path,
                     url=self.home_url + path + "/",
                     cover=self.image_url(img) if img else None,
                 )
@@ -101,9 +101,9 @@ class CookiePastaCrawler(Crawler):
 
         # Chapter table on the novel page (titles) and the sitemap (which has gaps
         # and duplicates, e.g. Portable Space 158-166) are merged by chapter number.
-        titles: dict[Any, Any] = {}
+        titles: dict[str, str] = {}
         for a in soup.select("div.table-row a.chapter-link"):
-            titles[a["href"]] = " ".join(a.get_text(" ", strip=True).split())
+            titles[str(a["href"])] = " ".join(a.get_text(" ", strip=True).split())
         sitemap = self.get_response(self.home_url + "chapter-sitemap.xml").text
         slug = self.novel_url.rstrip("/").split("/")[-1]
         catalog = [
@@ -114,7 +114,7 @@ class CookiePastaCrawler(Crawler):
             slug in catalog
             and [_initials(s) for s in catalog].count(_initials(slug)) == 1
         )
-        urls: dict[str, Any] = {}
+        urls: dict[int, str] = {}
         for loc in list(titles) + re.findall(r"<loc>([^<]+)</loc>", sitemap):
             num = _chapter_number(loc, slug, self.home_url, legacy_ok)
             if num is not None:

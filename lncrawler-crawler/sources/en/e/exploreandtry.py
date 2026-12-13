@@ -150,15 +150,11 @@ class ExploreAndTryCrawler(Crawler):
         nums = [_NUM_RE.search(str(_chapter_path(u) or "")) for _, u in links]
         if links and all(nums):
             links.sort(
-                key=str(
-                    lambda x: (
-                        int(
-                            cast(
-                                "re.Match[str]", _NUM_RE.search(_chapter_path(x[1]))
-                            ).group(1)
-                        )
-                        or ""
-                    )
+                key=lambda x: int(
+                    cast(
+                        "re.Match[str]",
+                        _NUM_RE.search(str(_chapter_path(x[1]) or "")),
+                    ).group(1)
                 )
             )
         return links[:_MAX_CHAPTERS]
@@ -196,7 +192,7 @@ class ExploreAndTryCrawler(Crawler):
         ]
         self.volumes = [Volume(id=1)]
 
-    def _follow_next(self, first_url: str) -> list[tuple[str, str]]:
+    def _follow_next(self, first_url: str) -> tuple[list[tuple[str, str]], bool]:
         """Chapter posts from ``first_url`` on, by their "Next" links."""
         out: list[tuple[str, str]] = []
         seen = set()
@@ -257,7 +253,7 @@ class ExploreAndTryCrawler(Crawler):
                 )
                 url = _norm(href, self.home_url) if href else None
                 mm = pat.match(_chapter_path(url) or "") if url else None
-                if mm and int(mm.group(1)) > last_no:
+                if url and mm and int(mm.group(1)) > last_no:
                     title = re.sub(
                         r"\s+", " ", e.get("title", {}).get("$t", "")
                     ).strip()
@@ -308,7 +304,9 @@ class ExploreAndTryCrawler(Crawler):
         tags = fields.get("tags") or fields.get("tag") or fields.get("genre") or ""
         if tags:
             self.novel_tags = [t.strip() for t in re.split(r"[,/]", tags) if t.strip()]
-        self.novel_synopsis = "\n".join(synopsis)[:_SYNOPSIS_MAX_LEN].strip() or None
+        self.novel_synopsis = cast(
+            str, "\n".join(synopsis)[:_SYNOPSIS_MAX_LEN].strip() or None
+        )
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)

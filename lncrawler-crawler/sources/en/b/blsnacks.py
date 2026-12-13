@@ -56,7 +56,9 @@ _GROUP_STATUS = {
 
 def _parse(soup: BeautifulSoup) -> tuple[Any, ...]:
     """Labelled lines, and the blurb: the paragraphs after 'Synopsis' up to the next label."""
-    info, blurb, in_blurb = {}, [], False
+    info: dict[str, str] = {}
+    blurb: list[str] = []
+    in_blurb = False
     for el in cast(Tag, soup.select_one("div.entry-content")).find_all(recursive=False):
         text = " ".join(el.get_text(" ", strip=True).split())
         pairs = _PAIR.findall(text)
@@ -135,7 +137,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not self.non_novel_re.match(c["slug"]):
-                return c["name"]
+                return cast(str, c["name"])
         return None
 
     def _catalog(self) -> Any:
@@ -153,7 +155,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             ]
         return self._catalog_cache
 
-    def _page_for(self, cat: dict[str, Any], pages: Any) -> None:
+    def _page_for(self, cat: dict[str, Any], pages: dict[str, str]) -> str | None:
         """Menu page of a category: the same slug without 'en-', else the most similar page slug
         (the site spells 'kemonotachi' and 'kemenotachi', and 'hyperventilation-2' for hyperventilation)."""
         key = _LANG_SLUG.sub("", cat.get("slug", ""))
@@ -181,7 +183,8 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
 
         page = self._page_for({"slug": slug}, self._menu_pages())
         soup = self.get_soup(page) if page else None
-        info, self.novel_synopsis = _parse(soup) if soup else ({}, "")
+        info_any, self.novel_synopsis = _parse(soup) if soup else ({}, "")
+        info = cast(dict[str, str], info_any)
         self.novel_author = info.get("author", "")
         genres = info.get("tags") or info.get("genre") or info.get("genres") or ""
         self.novel_tags = [t.strip() for t in re.split(r"[;,]", genres) if t.strip()]
@@ -199,7 +202,7 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             page.rstrip("/") if page else ""
         ) or _status(info.get("status", ""))
         og = soup.select_one("meta[property='og:image']") if soup else None
-        self.novel_cover = og["content"] if og else None
+        self.novel_cover = cast(str, og["content"]) if og else None
 
     def _menu_status(self) -> dict[str, Any]:
         """Series page URL -> status, from the home menu's 'Completed' and 'Ongoing' groups."""
@@ -213,12 +216,12 @@ class BlsnacksCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     continue
                 for a in group.parent.select("a[href]"):
                     href = (
-                        urljoin(self.home_url, a["href"])
+                        urljoin(self.home_url, str(a["href"]))
                         .split("?")[0]
                         .split("#")[0]
                         .rstrip("/")
                     )
-                    if href != urljoin(self.home_url, group["href"]).rstrip("/"):
+                    if href != urljoin(self.home_url, str(group["href"])).rstrip("/"):
                         out.setdefault(href, status)
             self._status_cache = out
         return self._status_cache

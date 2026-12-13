@@ -120,7 +120,7 @@ class JapTemCrawler(WPCategoryTemplate):
             # that page this novel's own ToC, not a category page or another ToC.
             self.last_soup = toc
 
-    def _toc_soup(self, title: str | None = None) -> None:
+    def _toc_soup(self, title: str | None = None) -> BeautifulSoup | None:
         """The ToC page of a novel: the /projects/ entry whose heading is its title."""
         want = _norm_title(self.novel_title if title is None else title)
         if not want:
@@ -247,7 +247,7 @@ class JapTemCrawler(WPCategoryTemplate):
                 m = _CHAPTER_TITLE_RE.match(title)
                 if m:
                     chapter.title = m.group("rest").strip()
-            if chapter.volume not in volumes:
+            if chapter.volume is not None and chapter.volume not in volumes:
                 volumes.append(chapter.volume)
         self.volumes = [Volume(id=v) for v in volumes] or [Volume(id=1)]
 
@@ -325,9 +325,9 @@ class JapTemCrawler(WPCategoryTemplate):
         if not name or len(name) > _MAX_CREDIT_NAME:
             return
         attr = "editors" if _EDITOR_ROLE_RE.search(role) else "translators"
-        names = getattr(self, attr, None)
+        names = cast(list[Any] | None, getattr(self, attr, None))
         if names is None:
-            names: list[Any] = []
+            names = []
             setattr(self, attr, names)
         if name not in names:
             names.append(name)

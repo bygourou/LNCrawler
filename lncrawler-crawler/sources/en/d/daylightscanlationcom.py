@@ -10,10 +10,12 @@ markers.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import MutableMapping, Sequence
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import NovelStatus
@@ -55,7 +57,7 @@ def _clean_title(title: str) -> str:
     return re.sub(r"\s*(\[[^\]]*\]|\(R\d+\))", "", unescape(title)).strip()
 
 
-def _paragraphs(page: int) -> list[Any]:
+def _paragraphs(page: BeautifulSoup) -> list[Any]:
     body = page.select_one("div.entry-content")
     return [p for p in body.find_all("p") if p.get_text(strip=True)] if body else []
 
@@ -115,7 +117,7 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
         self.cleaner.bad_text_regex.add(_BOILERPLATE)
         self.cleaner.bad_text_regex.add(_DISCORD)
 
-    def _strip_chrome(self, body: str) -> None:
+    def _strip_chrome(self, body: Tag) -> None:
         # The comment widget (replies, "Leave a Reply" form) sits inside the body.
         for el in body.select("#comments, .wp-block-post-comments"):
             el.extract()
@@ -139,14 +141,20 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
             raise LNException(f"Incomplete info post list from {self.home_url}")
         return [{"title": _clean_title(p["title"]), "url": p["URL"]} for p in posts]
 
-    def get_soup(self, url: str | Sequence[str] | None, **kwargs: Any):
+    def get_soup(
+        self,
+        url: str | Sequence[str] | None,
+        headers: MutableMapping[str, Any] | None = None,
+        encoding: str | None = None,
+        **kwargs: Any,
+    ) -> BeautifulSoup:
         # read_novel_info fetches the info post; the template asks for it again.
         if url == self.novel_url and getattr(self, "_info", None) is not None:
-            return self._info
-        return super().get_soup(url, **kwargs)
+            return cast(BeautifulSoup, self._info)
+        return super().get_soup(url, headers=headers, encoding=encoding, **kwargs)
 
     def read_novel_info(self) -> None:
-        self._info = self.get_soup(self.novel_url)
+        self._info: BeautifulSoup | None = self.get_soup(self.novel_url)
         try:
             super().read_novel_info()
             page = self._info

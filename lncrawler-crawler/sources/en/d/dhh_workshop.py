@@ -15,8 +15,9 @@ the Chinese translates, the other edits). Left empty when that line does not par
 import logging
 import re
 from collections import Counter
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
+from bs4 import Tag
 from bs4.element import NavigableString
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -86,7 +87,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         """label -> (page slug, page title, page title key), one label per novel page."""
         cache = self._cache()
         if "owners" in cache:
-            return cache["owners"]
+            return cast(dict[str, tuple[str, str, str]], cache["owners"])
         pages = self._novel_pages()
         best: dict[str, tuple[Any, ...]] = {}
         for label in self._candidate_labels():
@@ -105,6 +106,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 for e in sample
             )
             top, count = prefixes.most_common(1)[0]
+            owner: str | None
             if top in pages:
                 owner = top
             else:
@@ -155,7 +157,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             self._summary_feed = self.get_json(
                 f"{self.home_url}feeds/posts/summary?alt=json&max-results=0"
             )
-        return self._summary_feed
+        return cast(dict[str, Any], self._summary_feed)
 
     def _about_url(self) -> str:
         """The static page titled "About" (slug from pages()), else the usual slug."""
@@ -171,7 +173,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             self._team_cache = self._read_team()
         return self._team_cache
 
-    def _read_team(self) -> None:
+    def _read_team(self) -> tuple[str, str] | None:
         try:
             text = self.get_soup(self._about_url()).get_text(" ", strip=True)
         except Exception as e:  # 404, network or bot wall: the credits stay empty  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
@@ -187,7 +189,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
         editor = (
             next((n for n in pair if n != translator), None) if translator else None
         )
-        return (translator, editor) if editor else None
+        return (cast(str, translator), cast(str, editor)) if editor else None
 
     def _signoff_re(self) -> Any:
         """The blog's team sign-off line, from its title: "X Translations" -> "X Translation Team"."""
@@ -207,7 +209,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             self._signoff_cache = pattern
         return self._signoff_cache
 
-    def _strip_signoff(self, body: str) -> None:
+    def _strip_signoff(self, body: Tag) -> None:
         """Removes the team sign-off ("Best regards," and the team line) wherever it sits."""
         team_re = self._signoff_re()
         if team_re is None:
@@ -224,7 +226,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
             if isinstance(prev, NavigableString) and _CLOSING_RE.match(prev):
                 gap.append(prev)
             else:
-                gap: list[Any] = []  # no closing line: only the team line goes
+                gap = []  # no closing line: only the team line goes
             for n in gap + [node]:
                 n.extract()
             if (
@@ -290,7 +292,7 @@ class DhhWorkshopCrawler(BloggerLabelTemplate):
                 node.extract()
             if block is not None and not block.get_text(strip=True):
                 block.decompose()
-        self._strip_signoff(str(body))
+        self._strip_signoff(body)
         # the post repeats the novel title as its first line; the downloader adds its own heading
         title_key = _key(getattr(self, "novel_title", None) or "")
         if title_key:

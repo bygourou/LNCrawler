@@ -63,7 +63,7 @@ def _flat(text: str) -> str:
     return re.sub(r"[\W_]+", "", unescape(re.sub(r"<[^>]+>", " ", text)).lower())
 
 
-def _drop_heading(body: str, title: str) -> Any:
+def _drop_heading(body: str, title: str) -> str:
     """Drop a leading block that opens with the chapter title, subtitle included.
 
     The post opens with its title as a heading ('Mt. Dragonends Chapter 8: <em>Dragon
@@ -138,7 +138,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         """Every novel category is listed at its category URL, which is what chapters are read by."""
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def _series_by_slug(self, slug: str, pages: Any) -> None:
+    def _series_by_slug(self, slug: str, pages: dict[str, str]) -> str | None:
         """Menu page with the same slug, else the most similar menu slug."""
         if slug in pages:
             return pages[slug]
@@ -151,7 +151,7 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             return pages[best]
         return None
 
-    def _page_hrefs(self, page: int) -> Any:
+    def _page_hrefs(self, page: str) -> Any:
         if page not in _MENU_HREFS:
             soup = self.get_soup(page)
             _MENU_HREFS[page] = frozenset(
@@ -207,5 +207,8 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                 vol = int(m.group(1))
             ch.volume = vol
         self.volumes = [
-            Volume(id=i) for i in sorted({ch.volume for ch in self.chapters})
+            Volume(id=i)
+            for i in sorted(
+                {ch.volume for ch in self.chapters if ch.volume is not None}
+            )
         ]

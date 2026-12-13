@@ -11,7 +11,7 @@ import difflib
 import re
 from collections import Counter
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from slugify import slugify
@@ -65,7 +65,8 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         """Category slug -> project page URL, for the categories that have a series page."""
         if getattr(self, "_proj_cats", None) is None:
             cats = {c["slug"]: c for c in self._categories()}
-            out, unmatched = {}, {}
+            out: dict[str, str] = {}
+            unmatched: dict[str, str] = {}
             for slug, url in self._project_pages().items():
                 hit = [
                     s
@@ -87,7 +88,7 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     continue
                 linked = set()
                 for a in body.select("a[href]"):
-                    m = _DATE_PATH.search(str(urlparse(a["href"]).path))
+                    m = _DATE_PATH.search(urlparse(str(a["href"])).path)
                     if m and m.group(1) in by_path:
                         linked.add(m.group(1))
                 votes = Counter(
@@ -120,19 +121,19 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             self._projects = pages
         return self._projects
 
-    def _project_url(self, slug: str) -> None:
+    def _project_url(self, slug: str) -> str | None:
         pages = self._project_pages()
         if slug in pages:
-            return pages[slug]
+            return cast(str, pages[slug])
         if slug in self._project_cats():
-            return self._project_cats()[slug]
+            return cast(str, self._project_cats()[slug])
         best = max(
             pages,
             key=lambda s: difflib.SequenceMatcher(None, slug, s).ratio(),
             default=None,
         )
         if best and difflib.SequenceMatcher(None, slug, best).ratio() >= _SIMILAR:
-            return pages[best]
+            return cast(str, pages[best])
         return None
 
     def read_novel_info(self) -> None:
@@ -167,5 +168,5 @@ class EnsjTransCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             break
         self.novel_synopsis = "\n".join(s for s in syn if s)
         og = soup.select_one("meta[property='og:image']")
-        cover = og["content"] if og else None
+        cover = cast(str, og["content"]) if og else None
         self.novel_cover = None if not cover or _PLACEHOLDER.search(cover) else cover

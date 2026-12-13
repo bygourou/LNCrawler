@@ -8,10 +8,8 @@ Non-novel posts (glossaries, etc.) are excluded by title.
 import logging
 import re
 from difflib import SequenceMatcher
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from urllib.parse import urljoin
-
-from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -63,7 +61,7 @@ class BloomingTranslationCrawler(Crawler):
             soup = self.get_soup(f"{self.home_url}category/toc/")
             seen: dict[str, Any] = {}
             for a in soup.select("a[href]"):
-                url = urljoin(self.home_url, a["href"]).split("?")[0].split("#")[0]
+                url = urljoin(self.home_url, str(a["href"])).split("?")[0].split("#")[0]
                 if not url.startswith(self.home_url) or not _DATED.search(url):
                     continue
                 title = a.get_text(" ", strip=True)
@@ -139,21 +137,22 @@ class BloomingTranslationCrawler(Crawler):
         self.volumes = [Volume(id=1)]
         seen = set()
         for a in body.select("a[href]"):
-            url = urljoin(self.home_url, a["href"]).split("#")[0]
-            title = cast(Tag, a.get_text(" ", strip=True))
+            url = urljoin(self.home_url, str(a["href"])).split("#")[0]
+            link_title = a.get_text(" ", strip=True)
             if (
                 url in seen
                 or not _DATED.search(url)
                 or not url.startswith(self.home_url)
-                or _NOT_NOVEL.search(title)
+                or _NOT_NOVEL.search(link_title)
             ):
                 continue
             seen.add(url)
             self.chapters.append(
-                str(
-                    Chapter(
-                        id=len(self.chapters) + 1, title=title or url, url=url, volume=1
-                    )
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=link_title or url,
+                    url=url,
+                    volume=1,
                 )
             )
 
