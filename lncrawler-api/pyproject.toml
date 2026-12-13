@@ -31,7 +31,12 @@ dependencies = [
 ]
 
 [dependency-groups]
+# Installed in the API image only with INSTALL_TEST_DEPS=true (see Dockerfile).
+test = [
+    "tblib==3.2.2",
+]
 dev = [
+    {include-group = "test"},
     "ast-grep-cli==0.51.4",
     "deptry==0.25.1",
     "django-stubs[compatible-mypy]==6.1.3",

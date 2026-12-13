@@ -52,9 +52,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # --no-install-project: this is an application run from the bind-mounted source tree,
 # not a package to install into the venv. These copies exist only for this install
 # layer; at runtime the bind-mounted source tree hides them.
+# INSTALL_TEST_DEPS=true (dev boxes, API_TEST_DEPS in .env) adds the `test` group:
+# what `manage.py test` needs inside the container (tblib lets --parallel report failures).
+ARG INSTALL_TEST_DEPS=false
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project \
+        $( [ "${INSTALL_TEST_DEPS}" = "true" ] && echo --group test ) \
     && { test "$(python -c 'import importlib.metadata; print(importlib.metadata.version("playwright"))')" = "${PLAYWRIGHT_VERSION}" \
         || { echo "playwright in uv.lock != PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION}; update the ARG"; exit 1; }; }
 

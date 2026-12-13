@@ -42,7 +42,10 @@ services:
       retries: 5
 
   api:
-    build: ./lncrawler-api
+    build:
+      context: ./lncrawler-api
+      args:
+        INSTALL_TEST_DEPS: ${API_TEST_DEPS:-false}
     image: lncrawler-api
     restart: unless-stopped
     volumes: &api-volumes
