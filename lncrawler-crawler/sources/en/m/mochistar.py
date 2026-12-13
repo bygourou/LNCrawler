@@ -62,19 +62,19 @@ class MochistarCrawler(WPWebnovelTemplate):
         return [n for n in names if n]
 
     @staticmethod
-    def _embedded_cover(w: dict[str, Any]) -> str | None:
+    def _embedded_cover(rec: dict[str, Any]) -> str | None:
         try:
-            return w["_embedded"]["wp:featuredmedia"][0]["source_url"] or None
+            return rec["_embedded"]["wp:featuredmedia"][0]["source_url"] or None
         except KeyError, IndexError, TypeError:
             return None
 
-    def _result(self, w: dict[str, Any]) -> SearchResult:
-        status = self._term_names(w, "novel_status")
+    def _result(self, rec: dict[str, Any]) -> SearchResult:
+        status = self._term_names(rec, "novel_status")
         return SearchResult(
-            title=unescape(w.get("title", {}).get("rendered", "")).strip(),
-            url=w["link"],
+            title=unescape(rec.get("title", {}).get("rendered", "")).strip(),
+            url=rec["link"],
             info=status[0] if status else "",
-            cover=self._embedded_cover(w),
+            cover=self._embedded_cover(rec),
         )
 
     # -- novel --------------------------------------------------------- #

@@ -46,9 +46,9 @@ class AbyssWhispersCrawler(MangaStreamTLTemplate):
             paragraphs = [root.get_text(" ", strip=True)]
         return "\n".join(p for p in paragraphs if p)
 
-    def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
+    def select_chapter_tags(self, parent: Tag) -> Generator[Tag]:
         skipped = 0
-        for link in super().select_chapter_tags(tag):
+        for link in super().select_chapter_tags(parent):
             row = link.find_parent("li")
             num = row.select_one(".epl-num") if row is not None else None
             if num is not None and _EXTRA_RE.match(num.get_text(" ", strip=True)):

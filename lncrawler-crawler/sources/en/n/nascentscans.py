@@ -60,8 +60,8 @@ class NascentScansCrawler(MangaStreamTLTemplate):
                     child.decompose()
         return super().parse_summary(soup)
 
-    def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
-        rows = [li for li in tag.select(".eplister li") if li.select_one("a[href]")]
+    def select_chapter_tags(self, parent: Tag) -> Generator[Tag]:
+        rows = [li for li in parent.select(".eplister li") if li.select_one("a[href]")]
         markers = [li for li in rows if _MARKER_CLASSES & set(li.get("class") or [])]
         assert markers is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         assert markers is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
