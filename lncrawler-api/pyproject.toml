@@ -11,7 +11,7 @@ dependencies = [
     "django-cors-headers==4.9.0",
     "djangorestframework==3.18.3",
     "gunicorn==27.0.1",
-    "lingua-language-detector==1.4.2",
+    "lingua-language-detector==1.4.2",  # 2.x has no cp315 wheel yet; low-accuracy mode, never preload (see verify/language.py)
     "lxml==6.2.1",
     "lxml_html_clean==0.4.7",
     "numpy==2.5.5",

@@ -55,7 +55,13 @@ def detector() -> Any:
         logger.warning(
             "lingua does not know %s; they cannot be verified", sorted(missing)
         )
-    _detector = LanguageDetectorBuilder.from_languages(*languages).build()
+    # Low-accuracy mode costs ~3 MiB less and nothing in accuracy on chapter bodies (it only
+    # degrades texts under ~120 characters). Never preload the models: that loads all 75.
+    _detector = (
+        LanguageDetectorBuilder.from_languages(*languages)
+        .with_low_accuracy_mode()
+        .build()
+    )
     return _detector
 
 
