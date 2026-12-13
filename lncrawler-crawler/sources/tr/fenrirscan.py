@@ -131,7 +131,8 @@ class FenrirScans(Crawler):
 
         # Status: <a class="status-badge status-ongoing">Devam Ediyor</a>
         badge = soup.select_one(".status-badge")
-        badge_classes = badge.get("class", []) if isinstance(badge, Tag) else []
+        classes = badge.get("class") if isinstance(badge, Tag) else None
+        badge_classes = [classes] if isinstance(classes, str) else list(classes or [])
         if "status-completed" in badge_classes:
             self.status = NovelStatus.completed
         elif "status-ongoing" in badge_classes:
@@ -204,7 +205,7 @@ class FenrirScans(Crawler):
         )
         if not content:
             logger.error("No content found for chapter: %s", chapter["url"])
-            return None
+            return ""
         # Creator promo closes some chapters (see _promo_tail).
         for p in _promo_tail(content.find_all("p")):
             p.decompose()

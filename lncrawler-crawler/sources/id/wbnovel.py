@@ -69,7 +69,7 @@ class WBNovelCrawler(Crawler):
                 for x in cast(
                     Tag, soup.select_one(".post-title h1, .post-title h3")
                 ).contents
-                if not x.name
+                if not isinstance(x, Tag)
             ]
         ).strip()
         logger.info("Novel title: %s", self.novel_title)
@@ -79,7 +79,7 @@ class WBNovelCrawler(Crawler):
             self.novel_cover = self.absolute_url(possible_image["src"])
         logger.info("Novel cover: %s", self.novel_cover)
 
-        author = cast(Tag, soup.find("div", {"class": "author-content"})).findAll("a")
+        author = cast(Tag, soup.find("div", {"class": "author-content"})).find_all("a")
         if len(author) == 2:
             self.novel_author = author[0].text + " (" + author[1].text + ")"
         else:
@@ -125,7 +125,7 @@ class WBNovelCrawler(Crawler):
 
         content_area = cast(Tag, soup.select_one(" .page-content-listing"))
 
-        for span in content_area.findAll("span"):
+        for span in content_area.find_all("span"):
             span.extract()
 
         chapters = content_area.select("ul.main li.wp-manga-chapter a")
@@ -147,18 +147,19 @@ class WBNovelCrawler(Crawler):
 
         contents = cast(Tag, soup.select_one("div.text-left"))
 
-        for img in contents.findAll("img"):
+        for img in contents.find_all("img"):
             if img.has_attr("data-lazy-src"):
-                src_url = img["data-lazy-src"]
+                src_url = str(img["data-lazy-src"])
                 parent = img.parent
+                if parent is None:
+                    continue
                 img.extract()
-                new_tag = soup.new_tag("img", src=src_url)
-                parent.append(new_tag)
+                parent.append(soup.new_tag("img", src=src_url))
 
         if contents.h3:
             contents.h3.extract()
 
-        for codeblock in contents.findAll("div", {"class": "code-block"}):
+        for codeblock in contents.find_all("div", {"class": "code-block"}):
             codeblock.extract()
 
         return str(contents)
