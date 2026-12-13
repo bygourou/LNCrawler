@@ -1,6 +1,8 @@
 """Tests for reading lists, pagination and the library."""
 
 import json
+from collections.abc import Iterable
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -8,9 +10,12 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from auth_app.models import CustomUser
+
 from ..models import (
     Chapter,
     ExternalSource,
+    Novel,
     NovelBookmark,
     NovelFromSource,
     NovelRating,
@@ -23,7 +28,7 @@ from ..serializers.chapter_serializers import ChapterSerializer
 from ..serializers.reading_history_serializers import ReadingHistorySerializer
 from ..services.chapter_stats import refresh_chapter_stats
 from ..utils.query_helpers import annotate_reading_history
-from .helpers import make_novel
+from .helpers import make_novel, payload
 
 
 class PaginationRobustnessTests(TestCase):
@@ -32,7 +37,7 @@ class PaginationRobustnessTests(TestCase):
         for name in ("list_novels", "search_novels", "list_all_reading_lists"):
             response = self.client.get(reverse(name), {"page": "abc"})
             self.assertEqual(response.status_code, 200, name)
-            self.assertEqual(response.data["current_page"], 1, name)
+            self.assertEqual(payload(response)["current_page"], 1, name)
 
 
 class ReadingListVisibilityTests(TestCase):
@@ -69,13 +74,13 @@ class ReadingListVisibilityTests(TestCase):
             role=ReadingListCollaborator.READER,
         )
 
-    def detail_url(self, reading_list):
+    def detail_url(self, reading_list: ReadingList) -> str:
         return reverse("reading_list_detail", kwargs={"list_id": reading_list.id})
 
     def test_browse_only_shows_public_lists(self) -> None:
         response = self.client.get(reverse("list_all_reading_lists"))
         self.assertEqual(response.status_code, 200)
-        titles = [item["title"] for item in response.data["results"]]
+        titles = [item["title"] for item in payload(response)["results"]]
         self.assertIn("Public", titles)
         self.assertNotIn("Private", titles)
 
@@ -91,7 +96,7 @@ class ReadingListVisibilityTests(TestCase):
         self.client.force_login(self.reader)
         response = self.client.get(self.detail_url(self.private))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["user_role"], "reader")
+        self.assertEqual(payload(response)["user_role"], "reader")
 
     def test_reader_cannot_add_item(self) -> None:
         self.client.force_login(self.reader)
@@ -107,7 +112,7 @@ class ReadingListVisibilityTests(TestCase):
             reverse("add_novel_to_list", kwargs={"list_id": self.private.id}),
             {"novel_id": str(self.novel.id)},
         )
-        self.assertEqual(add.status_code, 201, add.data)
+        self.assertEqual(add.status_code, 201, payload(add))
 
         delete = self.client.delete(
             reverse("delete_reading_list", kwargs={"list_id": self.private.id})
@@ -128,7 +133,7 @@ class ReadingListVisibilityTests(TestCase):
             data=json.dumps({"is_public": True}),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 200, payload(response))
         self.private.refresh_from_db()
         self.assertTrue(self.private.is_public)
 
@@ -142,7 +147,7 @@ class ReadingListVisibilityTests(TestCase):
         self.client.force_login(self.editor)
         response = self.client.get(reverse("get_user_reading_lists"))
         self.assertEqual(response.status_code, 200)
-        ids = {item["id"] for item in response.data["results"]}
+        ids = {item["id"] for item in payload(response)["results"]}
         self.assertIn(str(self.private.id), ids)
 
     def test_novel_detail_hides_private_list_from_anonymous(self) -> None:
@@ -152,7 +157,7 @@ class ReadingListVisibilityTests(TestCase):
             reverse("novel_detail_by_slug", kwargs={"novel_slug": self.novel.slug})
         )
         self.assertEqual(response.status_code, 200)
-        titles = [item["title"] for item in response.data["reading_lists"]]
+        titles = [item["title"] for item in payload(response)["reading_lists"]]
         self.assertIn("Public", titles)
         self.assertNotIn("Private", titles)
 
@@ -162,7 +167,7 @@ class ReadingListVisibilityTests(TestCase):
         response = self.client.get(
             reverse("novel_detail_by_slug", kwargs={"novel_slug": self.novel.slug})
         )
-        titles = [item["title"] for item in response.data["reading_lists"]]
+        titles = [item["title"] for item in payload(response)["reading_lists"]]
         self.assertIn("Private", titles)
 
 
@@ -183,12 +188,12 @@ class LibraryReworkTests(TestCase):
         }
         self.owner.save()
 
-    def _bookmark(self, novel):
+    def _bookmark(self, novel: Novel) -> str:
         self.client.force_login(self.owner)
         response = self.client.post(
             reverse("add_novel_bookmark", kwargs={"novel_slug": novel.slug})
         )
-        return str(response.data["bookmark_id"])
+        return str(payload(response)["bookmark_id"])
 
     def test_custom_reorder_persists(self) -> None:
         first_id = self._bookmark(self.first)
@@ -204,10 +209,12 @@ class LibraryReworkTests(TestCase):
             ),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 200, payload(response))
 
         listed = self.client.get(reverse("list_bookmarked_novels"))
-        titles = [item["suggested_source"]["title"] for item in listed.data["results"]]
+        titles = [
+            item["suggested_source"]["title"] for item in payload(listed)["results"]
+        ]
         self.assertEqual(titles, ["Beta", "Alpha"])
 
     def test_folder_assignment_and_filter(self) -> None:
@@ -217,8 +224,8 @@ class LibraryReworkTests(TestCase):
             data=json.dumps({"name": "Favorites"}),
             content_type="application/json",
         )
-        self.assertEqual(created.status_code, 201, created.data)
-        folder_id = created.data["id"]
+        self.assertEqual(created.status_code, 201, payload(created))
+        folder_id = payload(created)["id"]
 
         bookmark_id = self._bookmark(self.first)
         assigned = self.client.patch(
@@ -226,17 +233,20 @@ class LibraryReworkTests(TestCase):
             data=json.dumps({"folder": folder_id, "note": "great read"}),
             content_type="application/json",
         )
-        self.assertEqual(assigned.status_code, 200, assigned.data)
+        self.assertEqual(assigned.status_code, 200, payload(assigned))
 
         filtered = self.client.get(
             reverse("list_bookmarked_novels"), {"folder": folder_id}
         )
         self.assertEqual(
-            [item["suggested_source"]["title"] for item in filtered.data["results"]],
+            [
+                item["suggested_source"]["title"]
+                for item in payload(filtered)["results"]
+            ],
             ["Alpha"],
         )
-        self.assertEqual(filtered.data["results"][0]["note"], "great read")
-        self.assertEqual(filtered.data["folders"][0]["count"], 1)
+        self.assertEqual(payload(filtered)["results"][0]["note"], "great read")
+        self.assertEqual(payload(filtered)["folders"][0]["count"], 1)
 
     def test_public_mirror_shows_owner_rating_not_viewer(self) -> None:
         self._bookmark(self.first)
@@ -252,8 +262,8 @@ class LibraryReworkTests(TestCase):
         response = self.client.get(
             reverse("user_library", kwargs={"username": self.owner.username})
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["results"][0]["user_rating"], 4)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["results"][0]["user_rating"], 4)
 
     def test_public_mirror_hides_rating_when_private(self) -> None:
         self._bookmark(self.first)
@@ -272,8 +282,8 @@ class LibraryReworkTests(TestCase):
         response = self.client.get(
             reverse("user_library", kwargs={"username": self.owner.username})
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertIsNone(response.data["results"][0]["user_rating"])
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertIsNone(payload(response)["results"][0]["user_rating"])
 
 
 LIBRARY_ITEM_KEYS = {
@@ -312,10 +322,18 @@ LIBRARY_HISTORY_KEYS = {
 }
 
 
-class LibraryFixtures:
+class LibraryFixtures(TestCase):
     """Bookmarked novels for the library tests. Needs ``self.owner`` and ``self.novel_count``."""
 
-    def _bookmarked_novel(self, current=None, without=(), reader=None):
+    owner: CustomUser
+    novel_count: int
+
+    def _bookmarked_novel(
+        self,
+        current: int | None = None,
+        without: Iterable[int] = (),
+        reader: CustomUser | None = None,
+    ) -> dict[int, Chapter]:
         """A novel bookmarked by the owner, with one source holding chapters 1-5, those in ``without`` having
         no content, and a history for ``reader`` (the owner by default) whose current chapter is
         ``current`` (a chapter number) when given."""
@@ -326,12 +344,14 @@ class LibraryFixtures:
             slug=f"novel-{number}",
             novel_path=f"novel-{number}",
         )
+        canonical = novel.canonical_source
+        assert canonical is not None
         source = NovelFromSource.objects.create(
             novel=novel,
             external_source=ExternalSource.objects.create(
                 source_name=f"Source {number}"
             ),
-            title=novel.canonical_source.title,
+            title=canonical.title,
             source_url=f"http://source/{number}",
             source_slug=f"source-{number}",
             language="en",
@@ -360,21 +380,21 @@ class LibraryFixtures:
             )
         return chapters
 
-    def _library_by_title(self):
+    def _library_by_title(self) -> dict[str, Any]:
         response = self.client.get(reverse("list_bookmarked_novels"))
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 200, payload(response))
         return {
             item["suggested_source"]["title"]: item["reading_history"]
-            for item in response.data["results"]
+            for item in payload(response)["results"]
         }
 
-    def _query_count(self, url):
+    def _query_count(self, url: str) -> int:
         with CaptureQueriesContext(connection) as context:
             response = self.client.get(url)
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 200, payload(response))
         return len(context.captured_queries)
 
-    def _public_library_url(self):
+    def _public_library_url(self) -> str:
         return reverse("user_library", kwargs={"username": self.owner.username})
 
 
@@ -454,7 +474,7 @@ class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
 
         self.assertEqual(with_six, with_two)
 
-    def _query_counts(self):
+    def _query_counts(self) -> dict[str, int]:
         """Query counts of the owner's own library, and of another viewer's public mirror of it."""
         counts = {"owner list": self._query_count(reverse("list_bookmarked_novels"))}
         counts["owner mirror"] = self._query_count(self._public_library_url())
@@ -480,7 +500,7 @@ class LibraryPayloadContractTests(LibraryFixtures, TestCase):
         self.owner.save()
         self.novel_count = 0
 
-    def _assert_item_keys(self, item, with_history) -> None:
+    def _assert_item_keys(self, item: dict[str, Any], with_history: bool) -> None:
         self.assertEqual(set(item), LIBRARY_ITEM_KEYS)
         self.assertEqual(set(item["suggested_source"]), LIBRARY_SOURCE_KEYS)
         if with_history:
@@ -500,18 +520,18 @@ class LibraryPayloadContractTests(LibraryFixtures, TestCase):
             (self._public_library_url(), False),
         ):
             with self.subTest(url=url):
-                item = self.client.get(url).data["results"][0]
+                item = payload(self.client.get(url))["results"][0]
                 self._assert_item_keys(item, with_history=with_history)
 
     def test_other_viewers_get_the_same_keys_without_progress(self) -> None:
         self._bookmarked_novel(current=2)
 
         self.client.force_login(self.viewer)
-        item = self.client.get(self._public_library_url()).data["results"][0]
+        item = payload(self.client.get(self._public_library_url()))["results"][0]
         self._assert_item_keys(item, with_history=False)
 
         self.client.logout()
-        item = self.client.get(self._public_library_url()).data["results"][0]
+        item = payload(self.client.get(self._public_library_url()))["results"][0]
         self._assert_item_keys(item, with_history=False)
 
 
@@ -533,11 +553,13 @@ class LibraryProgressVisibilityTests(LibraryFixtures, TestCase):
         self._bookmarked_novel(current=2)
         self.client.force_login(self.owner)
 
-        private = self.client.get(reverse("list_bookmarked_novels")).data["results"][0]
+        private = payload(self.client.get(reverse("list_bookmarked_novels")))[
+            "results"
+        ][0]
         self.assertEqual(private["reading_history"]["current_chapter"]["chapter_id"], 2)
         self.assertEqual(private["reading_source"]["source_slug"], "source-1")
 
-        public = self.client.get(self._public_library_url()).data["results"][0]
+        public = payload(self.client.get(self._public_library_url()))["results"][0]
         self.assertIsNone(public["reading_history"])
         self.assertIsNone(public["reading_source"])
 
@@ -553,7 +575,7 @@ class LibraryProgressVisibilityTests(LibraryFixtures, TestCase):
         )
 
         self.client.force_login(self.viewer)
-        item = self.client.get(self._public_library_url()).data["results"][0]
+        item = payload(self.client.get(self._public_library_url()))["results"][0]
 
         self.assertIsNone(item["reading_history"])
         self.assertIsNone(item["reading_source"])
@@ -564,7 +586,7 @@ class LibraryProgressVisibilityTests(LibraryFixtures, TestCase):
     def test_anonymous_sees_no_progress(self) -> None:
         self._bookmarked_novel(current=2)
 
-        item = self.client.get(self._public_library_url()).data["results"][0]
+        item = payload(self.client.get(self._public_library_url()))["results"][0]
 
         self.assertIsNone(item["reading_history"])
         self.assertIsNone(item["reading_source"])
