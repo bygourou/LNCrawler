@@ -14,12 +14,17 @@ import json
 import os
 import shutil
 import tempfile
+from collections.abc import Iterable
+from typing import Any
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
+from ..utils.crawler_path import ensure_crawler_on_path
+
+ensure_crawler_on_path()
 from lncrawl.core.fingerprint import hamming, to_signed
 
 from ..models import (
@@ -27,6 +32,7 @@ from ..models import (
     ChapterFingerprint,
     Comment,
     ExternalSource,
+    Novel,
     NovelFromSource,
     ReadingHistory,
 )
@@ -37,7 +43,7 @@ from .helpers import bare_novel
 MIN_SAMPLE = purge_v2.MIN_SAMPLE
 
 
-def fp(salt, index):
+def fp(salt: str, index: int) -> int:
     """A 64-bit fingerprint: the same ``(salt, index)`` is the same text, any other is unrelated.
 
     ``sha256`` rather than a counter: two consecutive integers differ in one or two bits, which
@@ -48,7 +54,9 @@ def fp(salt, index):
     )
 
 
-def registry(enabled=(), disabled=(), mtl=()):
+def registry(
+    enabled: Iterable[str] = (), disabled: Iterable[str] = (), mtl: Iterable[str] = ()
+) -> dict[str, RegistryEntry]:
     """A ``services.source_registry`` view: enabled, disabled (blocked) and MTL crawlers."""
     entries = {}
     for name in enabled:
@@ -60,7 +68,7 @@ def registry(enabled=(), disabled=(), mtl=()):
     return entries
 
 
-def texts(salt, count, missing=()):
+def texts(salt: str, count: int, missing: Iterable[int] = ()) -> list[int | None]:
     """``count`` fingerprints of one text under ``salt``; ``missing`` positions get none."""
     return [None if index in missing else fp(salt, index) for index in range(count)]
 
@@ -77,14 +85,14 @@ class PurgeTestCase(TestCase):
 
     def add_source(
         self,
-        novel,
-        name,
-        fingerprints=None,
-        chapters=None,
-        status="alive",
-        translation_type="unknown",
-        content=True,
-    ):
+        novel: Novel,
+        name: str,
+        fingerprints: Iterable[int | None] | None = None,
+        chapters: int | None = None,
+        status: str = "alive",
+        translation_type: str = "unknown",
+        content: bool = True,
+    ) -> NovelFromSource:
         """A source of ``novel`` on the site ``name``, with one chapter per fingerprint.
 
         ``chapters`` adds chapters without a fingerprint (short ones, or a source the
@@ -122,14 +130,22 @@ class PurgeTestCase(TestCase):
             )
         return source
 
-    def comment(self, source, position, message="a comment"):
+    def comment(
+        self, source: NovelFromSource, position: int, message: str = "a comment"
+    ) -> Comment:
         return Comment.objects.create(
             chapter=source.chapters.get(chapter_id=position),
             author_name="reader",
             message=message,
         )
 
-    def history(self, novel, source, position=1, username=None):
+    def history(
+        self,
+        novel: Novel,
+        source: NovelFromSource,
+        position: int = 1,
+        username: str | None = None,
+    ) -> ReadingHistory:
         username = username or f"reader-{ReadingHistory.objects.count()}"
         user = get_user_model().objects.create_user(
             username=username,
@@ -143,7 +159,7 @@ class PurgeTestCase(TestCase):
             current_chapter=source.chapters.get(chapter_id=position),
         )
 
-    def decide(self, entries):
+    def decide(self, entries: dict[str, RegistryEntry]) -> Any:
         """The record of the only candidate, from a run against the faked registry."""
         report = purge_v2.evaluate(registry=entries)
         self.assertEqual(len(report["decisions"]), 1, report["decisions"])
@@ -471,6 +487,7 @@ class TiebreakTests(PurgeTestCase):
         ]
 
         winner = purge_v2._pick_sibling(entries)
+        assert winner is not None
 
         self.assertEqual(winner["source_id"], 2)
         self.assertEqual(purge_v2._chosen_by(winner, entries), "chapters_compared")
@@ -604,7 +621,9 @@ class CoverageRuleTests(PurgeTestCase):
         self.assertEqual(purge_v2._matched_chapters(x, y), [])
 
 
-def _naive_matches(x_values, y_values):
+def _naive_matches(
+    x_values: list[tuple[int, int, int]], y_values: list[tuple[int, int, int]]
+) -> list[int]:
     """The 1:1 rule written the obvious way, to check the windowed one against."""
     from lncrawl.core.fingerprint import near_duplicate
 
