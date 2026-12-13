@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -5,6 +7,7 @@ from rest_framework.test import APIClient
 
 from ..models.users_models import ReaderSettingsSlot
 from ..serializers.users_serializers import READER_SETTINGS_MAX_BYTES
+from .helpers import payload
 
 
 class ReaderSettingsTests(TestCase):
@@ -18,10 +21,16 @@ class ReaderSettingsTests(TestCase):
         )
         self.client.force_authenticate(self.user)
 
-    def slot_url(self, slot="desktop"):
+    def slot_url(self, slot: str = "desktop") -> str:
         return reverse("reader_settings_slot", kwargs={"slot": slot})
 
-    def put(self, data, base_revision, slot="desktop", schema_version=1):
+    def put(
+        self,
+        data: Any,
+        base_revision: int | None,
+        slot: str = "desktop",
+        schema_version: int = 1,
+    ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         return self.client.put(
             self.slot_url(slot),
             {
@@ -45,18 +54,18 @@ class ReaderSettingsTests(TestCase):
     def test_first_save_creates_revision_1(self) -> None:
         response = self.put({"fontSize": 20}, None)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["revision"], 1)
+        self.assertEqual(payload(response)["revision"], 1)
 
         response = self.client.get(self.slot_url())
-        self.assertEqual(response.data["data"], {"fontSize": 20})
-        self.assertEqual(response.data["revision"], 1)
+        self.assertEqual(payload(response)["data"], {"fontSize": 20})
+        self.assertEqual(payload(response)["revision"], 1)
 
     def test_save_from_current_revision_increments(self) -> None:
         self.put({"fontSize": 20}, None)
         response = self.put({"fontSize": 22}, 1)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["revision"], 2)
-        self.assertEqual(response.data["data"], {"fontSize": 22})
+        self.assertEqual(payload(response)["revision"], 2)
+        self.assertEqual(payload(response)["data"], {"fontSize": 22})
 
     def test_stale_revision_is_refused_with_current_copy(self) -> None:
         self.put({"fontSize": 20}, None)
@@ -64,8 +73,8 @@ class ReaderSettingsTests(TestCase):
 
         response = self.put({"fontSize": 30}, 1)
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.data["revision"], 2)
-        self.assertEqual(response.data["data"], {"fontSize": 22})
+        self.assertEqual(payload(response)["revision"], 2)
+        self.assertEqual(payload(response)["data"], {"fontSize": 22})
         self.assertEqual(
             ReaderSettingsSlot.objects.get(user=self.user).data, {"fontSize": 22}
         )
@@ -75,12 +84,12 @@ class ReaderSettingsTests(TestCase):
         self.put({"fontSize": 20}, None)
         response = self.put({"fontSize": 16}, None)
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.data["data"], {"fontSize": 20})
+        self.assertEqual(payload(response)["data"], {"fontSize": 20})
 
     def test_revision_without_copy_is_refused(self) -> None:
         response = self.put({"fontSize": 20}, 3)
         self.assertEqual(response.status_code, 409)
-        self.assertIsNone(response.data["revision"])
+        self.assertIsNone(payload(response)["revision"])
         self.assertFalse(ReaderSettingsSlot.objects.exists())
 
     def test_device_types_are_separate(self) -> None:
@@ -88,12 +97,12 @@ class ReaderSettingsTests(TestCase):
         self.put({"fontSize": 16}, None, slot="mobile")
 
         self.assertEqual(
-            self.client.get(self.slot_url("desktop")).data["data"], {"fontSize": 20}
+            payload(self.client.get(self.slot_url("desktop")))["data"], {"fontSize": 20}
         )
         self.assertEqual(
-            self.client.get(self.slot_url("mobile")).data["data"], {"fontSize": 16}
+            payload(self.client.get(self.slot_url("mobile")))["data"], {"fontSize": 16}
         )
-        listing = self.client.get(reverse("list_reader_settings")).data
+        listing = payload(self.client.get(reverse("list_reader_settings")))
         self.assertEqual([row["slot"] for row in listing], ["desktop", "mobile"])
         self.assertNotIn("data", listing[0])
 
@@ -116,7 +125,7 @@ class ReaderSettingsTests(TestCase):
         )
 
         self.assertEqual(self.client.get(self.slot_url()).status_code, 404)
-        self.assertEqual(self.client.get(reverse("list_reader_settings")).data, [])
+        self.assertEqual(payload(self.client.get(reverse("list_reader_settings"))), [])
         self.assertEqual(self.put({"fontSize": 20}, None).status_code, 200)
         self.assertEqual(
             ReaderSettingsSlot.objects.get(user=self.other).data, {"fontSize": 40}
