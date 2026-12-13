@@ -77,7 +77,7 @@ class LightNovelHeaven(Crawler):
             [
                 str(x)
                 for x in cast(Tag, soup.select_one(".post-title h1")).contents
-                if not x.name
+                if not getattr(x, "name", None)
             ]
         ).strip()
         logger.info("Novel title: %s", self.novel_title)

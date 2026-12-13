@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from typing import Any, ClassVar
 from urllib.parse import urlparse, urlunparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter
@@ -65,7 +65,7 @@ _TAG_BLOCK_RE = re.compile(
 )
 
 
-def _clean_body(body: str) -> None:
+def _clean_body(body: Tag) -> None:
     """Cut the comment thread (it follows the chapter) and remove nav-only blocks."""
     _cut_comments(body)
     for el in body.find_all(["p", "div", "h1", "h2", "h3", "h4"]):
@@ -219,5 +219,5 @@ class HibiscusPavilionCrawler(WPComHTMLTemplate):
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)
         _credit_lines(body)
-        _clean_body(str(body))
+        _clean_body(body)
         return self.cleaner.extract_contents(body)

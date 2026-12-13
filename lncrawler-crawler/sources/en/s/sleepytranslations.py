@@ -43,7 +43,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
     base_url = "https://sleepytranslations.com/"
     language = "en"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def change_user_agent(self) -> None:
         # curl_cffi's chrome impersonation already sends a matching User-Agent

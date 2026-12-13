@@ -155,7 +155,7 @@ class ShinTranslationsCrawler(FictioneerTemplate):
 
     def _read_volume(self, url: str) -> None:
         soup = self.get_soup(url)
-        article = str(soup.select_one("article[data-age-rating]"))
+        article = soup.select_one("article[data-age-rating]")
         if (
             article is not None
             and (article.get("data-age-rating") or "").lower() in _ADULT_RATINGS

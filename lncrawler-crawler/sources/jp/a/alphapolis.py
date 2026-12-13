@@ -27,7 +27,7 @@ class AlphapolisCrawler(Crawler):
     base_url = "https://www.alphapolis.co.jp/"
     language = "ja"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)

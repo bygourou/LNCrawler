@@ -72,9 +72,8 @@ class TuuhCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         def meta(prop: Any) -> str:
-            tag = str(
-                soup.select_one(f'meta[property="{prop}"]')
-                or soup.select_one(f'meta[name="{prop}"]')
+            tag = soup.select_one(f'meta[property="{prop}"]') or soup.select_one(
+                f'meta[name="{prop}"]'
             )
             return (tag.get("content") or "").strip() if tag else ""
 

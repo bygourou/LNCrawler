@@ -181,9 +181,9 @@ class VMNovelsCrawler(WPCategoryTemplate):
     ]
     language = "en"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
     # Non-novel buckets are matched by _NON_NOVEL_RE, not by the template's set.
-    excluded_categories: set[Any] = set()  # noqa: RUF012 -- see code
+    excluded_categories: ClassVar[set[str]] = set()
 
     def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         cats = super()._categories(query, pages)

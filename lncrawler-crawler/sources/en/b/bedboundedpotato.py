@@ -153,7 +153,7 @@ class BedboundedPotatoCrawler(Crawler):
             a = row.select_one("a.bn-chapter-list__title[href]")
             if a is None:
                 continue
-            if _LOCK_RE.search(" ".join(row.get("class", []))):
+            if _LOCK_RE.search(" ".join(row.get("class") or [])):
                 locked += 1
                 continue
             vol_key = row.get("data-chapter-volume", "0")

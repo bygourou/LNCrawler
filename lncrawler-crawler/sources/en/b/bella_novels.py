@@ -12,7 +12,7 @@ Navigation lines ("Last Chapter | TOC | Next Chapter") are removed from bodies.
 """
 
 import re
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -60,7 +60,7 @@ class BellaNovelsCrawler(BloggerLabelTemplate):
             data = self.get_json(
                 f"{self.home_url}feeds/pages/default?alt=json&max-results=500"
             )
-            cache: dict[str, Any] = {}
+            cache = {}
             for e in data.get("feed", {}).get("entry") or []:
                 link = next(
                     (

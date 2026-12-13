@@ -313,7 +313,7 @@ class AkuTranslationsCrawler(Crawler):
         attr = "editors" if _EDITOR_ROLE_RE.search(role) else "translators"
         names = getattr(self, attr, None)
         if names is None:
-            names: list[Any] = []
+            names = []
             setattr(self, attr, names)
         if name not in names:
             names.append(name)

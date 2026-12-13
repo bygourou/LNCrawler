@@ -1,6 +1,6 @@
 import logging  # noqa: I001 -- see code
 import re
-from typing import Any, ClassVar, cast
+from typing import ClassVar, cast
 from urllib.parse import quote_plus
 
 from lncrawl.core import body_migrations
@@ -22,7 +22,7 @@ class RulateCrawler(Crawler):
     language = "ru"
     # v2: the site's own URL line is no longer kept at the end of bodies.
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update([".thumbnail"])

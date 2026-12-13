@@ -85,7 +85,7 @@ class OpowiadaniaCrawler(Crawler):
         try:
             data = response.json()
         except ValueError, TypeError:
-            data: dict[str, Any] = {}
+            data = {}
         user = data.get("user") if isinstance(data, dict) else None
         if response.status_code != 200 or not isinstance(user, dict):
             message = data.get("message") if isinstance(data, dict) else None

@@ -149,7 +149,9 @@ class VelicresRealmCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
         body = soup.find("body")
-        m = re.search(r"postid-(\d+)", " ".join(body.get("class", []) if body else []))
+        m = re.search(
+            r"postid-(\d+)", " ".join(body.get("class") or [] if body else [])
+        )
         if not m:
             raise LNException(f"Novel id not found on {self.novel_url}")
         n = self.get_json(f"{self.api}novel/{m.group(1)}?_fields={_NOVEL_FIELDS}") or {}

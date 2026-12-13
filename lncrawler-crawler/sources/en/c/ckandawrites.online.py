@@ -27,7 +27,7 @@ class CkandawritesOnline(MangaStreamTemplate):
             if not items:
                 break
             for item in items:
-                a = str(item.select_one("h2 a[href]") or item.select_one("a.tip[href]"))
+                a = item.select_one("h2 a[href]") or item.select_one("a.tip[href]")
                 if not a:
                     continue
                 title = (a.get("title") or a.text).strip()

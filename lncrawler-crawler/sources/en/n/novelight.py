@@ -1,7 +1,7 @@
 import logging
 import re
 import unicodedata
-from typing import Any, ClassVar, cast
+from typing import ClassVar, cast
 from urllib.parse import quote_plus, urlencode
 
 from bs4 import Tag
@@ -52,7 +52,7 @@ STOLEN_RE = re.compile(
 )
 
 
-def _strip_watermark(match: re.Match[str][str]) -> str:
+def _strip_watermark(match: re.Match[str]) -> str:
     name = next(g for g in match.groups()[2:7] if g is not None)
     name = unicodedata.normalize("NFKC", name)
     # NFKC turns "Ⅰ" into "I". A capital "I" can stand for a lowercase "l" (a
@@ -70,7 +70,7 @@ def _strip_watermark(match: re.Match[str][str]) -> str:
 class NoveLightCrawler(Crawler):
     base_url = "https://novelight.net/"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update(["div.advertisment"])

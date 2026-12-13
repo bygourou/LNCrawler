@@ -197,7 +197,7 @@ class DominantProgrammerCrawler(WordPressComBlogTemplate):
                 td = nxt.find("td") if nxt else None
                 lines = td.get_text("\n").split("\n") if td else []
             else:
-                lines: list[Any] = []
+                lines = []
                 for sib in el.find_next_siblings():
                     if sib.name in ("h1", "h2", "h3", "h4", "table", "hr", "figure"):
                         break

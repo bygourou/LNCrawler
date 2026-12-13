@@ -1,9 +1,9 @@
-import logging  # noqa: I001 -- see code
+import logging
 import re
 from typing import ClassVar, cast
 from urllib.parse import quote_plus
 
-from bs4 import element, Tag
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -99,7 +99,7 @@ class SyosetuAdultCrawler(Crawler):
             if not eplist:
                 continue
             for tag in eplist:
-                if type(tag) is element.NavigableString:
+                if not isinstance(tag, Tag):
                     continue
                 if "p-eplist__chapter-title" in tag.attrs.get("class", ""):
                     volume_id += 1

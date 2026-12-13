@@ -31,7 +31,7 @@ def _strip_watermark(root: Any) -> None:
 class IndowebnovelCrawler(Crawler):
     base_url = "https://indowebnovel.id/"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.home_url = "https://indowebnovel.id/"

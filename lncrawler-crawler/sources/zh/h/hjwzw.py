@@ -26,7 +26,7 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
-from opencc import OpenCC
+from opencc import OpenCC  # type: ignore[import-untyped] -- opencc ships no stubs or py.typed marker
 
 _to_simplified = OpenCC("t2s").convert
 

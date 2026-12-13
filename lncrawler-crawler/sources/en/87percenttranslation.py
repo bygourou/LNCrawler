@@ -12,6 +12,8 @@ from html import unescape
 from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlsplit
 
+from bs4 import Tag
+
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wpcom_api import (
@@ -47,14 +49,14 @@ def _is_title(text: str) -> bool:
     return len(text) <= 120 and bool(_TITLE_LINE_RE.match(text))
 
 
-def _strip_title_line(body: str) -> None:
+def _strip_title_line(body: Tag) -> None:
     """Drop the heading that opens the post: a leading bold line, or a plain first block that is only the title."""
     p = next((p for p in body.find_all("p") if p.get_text(" ", strip=True)), None)
     if p is None:
         return
     kids = [k for k in p.contents if not (isinstance(k, str) and not k.strip())]
     lead = kids[0] if kids else None
-    if getattr(lead, "name", None) in ("strong", "b"):
+    if isinstance(lead, Tag) and lead.name in ("strong", "b"):
         if not _is_title(lead.get_text(" ", strip=True)):
             return
         lead.decompose()
@@ -269,6 +271,6 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             text = p.get_text(" ", strip=True)
             if len(text) <= 60 and _NAV_RE.match(text):
                 p.extract()
-        _strip_title_line(str(body))
+        _strip_title_line(body)
 
         return self.cleaner.extract_contents(body)

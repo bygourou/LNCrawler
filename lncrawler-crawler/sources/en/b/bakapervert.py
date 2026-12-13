@@ -193,7 +193,7 @@ class BakapervertCrawler(Crawler):
                     volume=volume_of[url],
                 )
             )
-        vols = sorted({c.volume for c in self.chapters})
+        vols = sorted({c.volume for c in self.chapters if c.volume is not None})
         self.volumes = [Volume(id=v) for v in vols]
 
     def download_chapter_body(self, chapter: Chapter) -> str:

@@ -38,7 +38,7 @@ class NovelPhoenixCrawler(Crawler):
     language = "en"
     # v2: drop the injected watermark paragraphs.
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update(

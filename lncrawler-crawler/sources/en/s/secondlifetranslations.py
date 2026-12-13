@@ -27,7 +27,7 @@ def decrypt_string(crypted_string: Any) -> str:
 class SecondLifeTransCrawler(Crawler):
     base_url = "https://secondlifetranslations.com/"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         # The "Support <translator> on Ko-fi" call-to-action block at the end of some chapters.

@@ -59,7 +59,7 @@ class NovelkiCrawler(Crawler):
         try:
             data = response.json()
         except ValueError, TypeError:
-            data: dict[str, Any] = {}
+            data = {}
         payload = (data.get("data") or {}) if isinstance(data, dict) else {}
         token = payload.get("token") if isinstance(payload, dict) else None
         if response.status_code != 200 or not token:

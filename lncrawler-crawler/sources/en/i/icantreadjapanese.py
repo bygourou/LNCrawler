@@ -12,6 +12,7 @@ import re
 from typing import Any, ClassVar, cast
 from urllib.parse import unquote, urlparse
 
+from bs4 import BeautifulSoup
 from slugify import slugify
 
 from lncrawl.models import SearchResult, Volume
@@ -138,7 +139,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
                 self._menu_links.append((a.get_text(" ", strip=True), href + "/"))
         return self._menu_links
 
-    def _info_page(self) -> None:
+    def _info_page(self) -> BeautifulSoup | None:
         """The novel's info page (a page with a Synopsis label), or None.
 
         Menu labels match the novel name by word set or by letters alone ("LittleBird"

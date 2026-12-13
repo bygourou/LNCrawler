@@ -19,7 +19,7 @@ class TwkanCrawler(Crawler):
 
     language = "zh"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_text_regex.update(_BAD_TEXTS)

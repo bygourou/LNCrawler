@@ -104,10 +104,10 @@ class LightNovelToCrawler(Crawler):
             try:
                 book = json.loads(match.group(0))
             except ValueError:
-                book: dict[str, Any] = {}
+                book = {}
             break
         else:
-            book: dict[str, Any] = {}
+            book = {}
 
         if not book:
             # Fallback: the JSON-LD block is sometimes inlined in RSC pushes.
@@ -117,7 +117,7 @@ class LightNovelToCrawler(Crawler):
                 try:
                     book = json.loads(match.group(0))
                 except ValueError:
-                    book: dict[str, Any] = {}
+                    book = {}
 
         self.novel_title = (book.get("name") or "").strip()
         if not self.novel_title:

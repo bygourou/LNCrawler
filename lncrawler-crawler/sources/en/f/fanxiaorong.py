@@ -63,7 +63,7 @@ class FanXiaoRongCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         """Every novel category is read by its category URL (the posts), not by its menu page."""
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def _chapter_link(self, html: str) -> None:
+    def _chapter_link(self, html: str) -> str | None:
         """The chapter page an announcement post links to, or None for a non-chapter post."""
         if not html:
             return None

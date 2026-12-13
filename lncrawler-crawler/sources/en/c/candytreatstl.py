@@ -170,7 +170,7 @@ class CandyTreatsCrawler(WPComHTMLTemplate):
         try:
             rows = super()._crawl_novels()
         except LNException:
-            rows: list[Any] = []
+            rows = []
         keys: set[str] = set()
         for r in rows:
             keys |= _initials(r["title"])

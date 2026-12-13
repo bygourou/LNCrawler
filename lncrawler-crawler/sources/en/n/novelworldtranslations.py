@@ -15,7 +15,7 @@ from datetime import timedelta
 from typing import Any, ClassVar
 from urllib.parse import quote
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from bs4.element import NavigableString
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -63,7 +63,7 @@ _BREAK = re.compile(r"\n|(?:\xa0\s*){2,}")
 _INLINE_WRAP = ("span", "a", "font", "em", "strong", "i", "b", "u")
 
 
-def _split_paragraphs(body: str, soup: BeautifulSoup) -> None:
+def _split_paragraphs(body: Tag, soup: BeautifulSoup) -> None:
     """Turn paragraph breaks in bare text into <br> so the cleaner, which splits
     paragraphs only on <br>, keeps each paragraph apart."""
     for node in list(body.find_all(string=True)):
@@ -219,7 +219,7 @@ class NovelWorldTranslationsCrawler(BloggerLabelTemplate):
         body = soup.select_one(self.body_selector)
         if body is None:
             raise LNException(f"No chapter body at {chapter.url}")
-        _split_paragraphs(str(body), soup)
+        _split_paragraphs(body, soup)
         text = self.cleaner.extract_contents(body)
         for pattern in _INLINE:
             text = re.sub(pattern, "", text, flags=re.IGNORECASE)

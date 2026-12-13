@@ -35,7 +35,7 @@ PROMO_MARKERS = ("กดเก็บเข้าชั้น", "อยากอ�
 
 class NovelDekDCrawler(Crawler):
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
     base_url: ClassVar[str | list[str]] = [
         "https://novel.dek-d.com/",
         "https://writer.dek-d.com/",

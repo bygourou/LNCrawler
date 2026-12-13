@@ -147,7 +147,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
             ]
         return self._novel_cache
 
-    def _title_match(self, post: dict[str, Any]) -> None:
+    def _title_match(self, post: dict[str, Any]) -> str | None:
         m = _LABEL.match((post.get("title") or "").strip())
         if not m:
             return None

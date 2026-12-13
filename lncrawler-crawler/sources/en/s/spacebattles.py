@@ -297,7 +297,7 @@ class SpaceBattlesCrawler(XenForoMixinSB, Crawler):
     base_url = "https://forums.spacebattles.com/"
     language = "en"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.set_header("Accept-Language", "en-US,en;q=0.9")

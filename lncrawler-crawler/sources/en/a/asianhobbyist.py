@@ -53,7 +53,7 @@ class AsianHobbyistCrawler(Crawler):
     base_url: ClassVar[str | list[str]] = ["https://www.asianhobbyist.com/"]
     language = "en"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.home_url, params={"s": query})

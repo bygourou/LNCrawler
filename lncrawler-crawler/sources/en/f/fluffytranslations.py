@@ -30,7 +30,7 @@ import re
 from typing import Any, ClassVar
 from urllib.parse import urlparse, urlunparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter
@@ -66,7 +66,7 @@ _SYNOPSIS_END_RE = re.compile(
 )
 
 
-def _strip_promos(body: str) -> None:
+def _strip_promos(body: Tag) -> None:
     """Remove the author's recommendation lines and the line that introduces them."""
     for el in body.find_all("p"):
         if el.decomposed:
@@ -80,7 +80,7 @@ def _strip_promos(body: str) -> None:
             el.decompose()
 
 
-def _clean_body(body: str) -> None:
+def _clean_body(body: Tag) -> None:
     """Cut the comment thread and remove watermark, disclaimer and nav-only blocks."""
     _cut_comments(body)
     for el in body.find_all(["p", "div", "h1", "h2", "h3", "h4"]):
@@ -202,6 +202,6 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)
         _credit_lines(body)
-        _clean_body(str(body))
-        _strip_promos(str(body))
+        _clean_body(body)
+        _strip_promos(body)
         return self.cleaner.extract_contents(body)

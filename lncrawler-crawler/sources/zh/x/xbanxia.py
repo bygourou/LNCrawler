@@ -36,7 +36,7 @@ class XbanxiaCrawler(Crawler):
 
     language = "zh"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     @staticmethod
     def _novel_id(url: str) -> str:

@@ -111,7 +111,7 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
     )
     version = 2
     # v2 drops the reader comments that v1 stored after the story (no refetch).
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -212,7 +212,7 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
         # Every volume id a chapter uses must exist; a volume without a heading gets an empty title.
         self.volumes = [
             Volume(id=v, title=volume_titles.get(v, ""))
-            for v in sorted({c.volume for c in self.chapters})
+            for v in sorted({c.volume for c in self.chapters if c.volume is not None})
         ]
 
         if not self.chapters:

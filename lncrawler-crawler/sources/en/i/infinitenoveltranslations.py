@@ -26,7 +26,7 @@ def _drop_link_bars(root: Any) -> None:
 class InfiniteNovelTranslationsCrawler(Crawler):
     base_url = "https://infinitenoveltranslations.net/"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/?s=" + quote_plus(query)))

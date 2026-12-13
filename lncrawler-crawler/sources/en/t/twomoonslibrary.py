@@ -20,7 +20,7 @@ profiles and the blurb stay.
 
 import logging
 import re
-from typing import ClassVar, cast
+from typing import ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -154,25 +154,22 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
             if _SCHEDULE.match(text) or _BLOCK_LABEL.match(text):
                 el.decompose()
                 continue
-            label = cast(
-                Tag,
-                next(
-                    (
-                        s
-                        for s in el.select("strong, b")
-                        if s.get_text(" ", strip=True).endswith(":")
-                        and _META_LABEL.search(s.get_text(" ", strip=True))
-                    ),
-                    None,
+            label_tag = next(
+                (
+                    s
+                    for s in el.select("strong, b")
+                    if s.get_text(" ", strip=True).endswith(":")
+                    and _META_LABEL.search(s.get_text(" ", strip=True))
                 ),
+                None,
             )
-            if label is None:
+            if label_tag is None:
                 continue
-            if text.startswith(label.get_text(" ", strip=True)):
+            if text.startswith(label_tag.get_text(" ", strip=True)):
                 el.decompose()
                 continue
             # label inside a blurb paragraph: cut from the label to the end
-            for node in [label, *list(label.next_siblings)]:
+            for node in [label_tag, *list(label_tag.next_siblings)]:
                 node.extract()
             while el.contents and (
                 getattr(el.contents[-1], "name", None) == "br"

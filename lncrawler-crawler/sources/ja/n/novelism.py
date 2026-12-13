@@ -58,7 +58,7 @@ class NovelismCrawler(Crawler):
         if title:
             self.novel_title = title.get_text(" ", strip=True)
 
-        synopsis = str(soup.select_one('meta[name="description"]') or "")
+        synopsis = soup.select_one('meta[name="description"]')
         if synopsis:
             self.novel_synopsis = synopsis.get("content", "").strip()
 

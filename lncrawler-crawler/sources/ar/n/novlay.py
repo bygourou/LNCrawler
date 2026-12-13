@@ -51,7 +51,7 @@ class NovlayCrawler(Crawler):
 
     @staticmethod
     def _meta(soup: BeautifulSoup, name: str) -> str:
-        tag = str(soup.select_one(f'meta[property="{name}"]'))
+        tag = soup.select_one(f'meta[property="{name}"]')
         return (tag.get("content") or "").strip() if tag else ""
 
     @staticmethod

@@ -154,7 +154,7 @@ class BakaTsukiCrawler(Crawler):
 
         self._read_volumes(content)
 
-    def _link_target(self, a: Any) -> None:
+    def _link_target(self, a: Any) -> str | None:
         """Page title behind a wiki link, or None for external, redlink and namespace links."""
         href = a.get("href") or ""
         if "title=" not in href or "action=" in href:

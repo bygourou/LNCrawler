@@ -29,7 +29,7 @@ def _drop_boilerplate(root: Any) -> None:
 class ChickenGegeCrawler(Crawler):
     base_url: ClassVar[str | list[str]] = ["https://www.chickengege.org/"]
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -83,7 +83,7 @@ class ChickenGegeCrawler(Crawler):
             tag.replace("-", " ").title()
             for tag in re.findall(
                 r"\bnovelist-genre-([a-z0-9-]+)",
-                " ".join(genre_tags.get("class", [])) if genre_tags else "",
+                " ".join(genre_tags.get("class") or []) if genre_tags else "",
             )
         ]
         logger.info("Novel tags: %s", self.novel_tags)

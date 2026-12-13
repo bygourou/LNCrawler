@@ -57,7 +57,7 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
                 data = self.get_json(f"{self.home_url}series/api/library")
             except Exception as e:  # the blog labels still work without it  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("skyworld library unavailable: %s", e)
-                data: list[Any] = []
+                data = []
             self._library = (
                 [x for x in data if isinstance(x, dict)]
                 if isinstance(data, list)

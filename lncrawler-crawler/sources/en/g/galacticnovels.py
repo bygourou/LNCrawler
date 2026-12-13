@@ -68,7 +68,7 @@ class GalacticNovelsCrawler(FictioneerTemplate):
             elif text.lower().startswith("author:"):
                 # drop the "Author: …" line; the blurb follows a <br>
                 for node in list(p.children):
-                    if node.name == "br":
+                    if getattr(node, "name", None) == "br":
                         node.extract()
                         break
                     node.extract()

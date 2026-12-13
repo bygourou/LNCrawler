@@ -48,7 +48,7 @@ def _subject(node: Any) -> str:
     bullets = [
         span
         for span in node.select("span")
-        if any(c.startswith("bullet") for c in span.get("class", []))
+        if any(c.startswith("bullet") for c in span.get("class") or [])
     ]
     for span in bullets:
         span.extract()
@@ -95,7 +95,7 @@ class NaverNovelCrawler(Crawler):
                 if node is not None:
                     title = node.get_text(" ", strip=True)
             if not title:
-                img = str(a.select_one("img[alt]"))
+                img = a.select_one("img[alt]")
                 title = (img.get("alt") or "").strip() if img else ""
             if title and not titles.get(key):
                 titles[key] = title

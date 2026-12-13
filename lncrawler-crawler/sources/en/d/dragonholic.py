@@ -56,7 +56,7 @@ class DragonholicCrawler(Crawler):
             if url in seen:
                 continue
             seen.add(url)
-            img = str(a.select_one("img") or "")
+            img = a.select_one("img")
             title = unescape((img.get("alt") if img else "") or "").strip()
             if not title:
                 title = a.get_text(" ", strip=True)

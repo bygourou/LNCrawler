@@ -33,7 +33,7 @@ class TapToTaleCrawler(WPCategoryTemplate):
     has_mtl = False
     is_adult = False
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def _migrate_v2(self, body: str, chapter: dict[str, Any]) -> str:
         return body_migrations.drop_matching(

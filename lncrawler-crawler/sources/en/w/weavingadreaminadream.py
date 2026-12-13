@@ -61,7 +61,7 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     language = "en"
     category_fallback = True
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         return _strip_promo(super().download_chapter_body(chapter))

@@ -60,7 +60,7 @@ class TranslatinOtakuCrawler(MadaraTemplate):
     base_url = "https://translatinotaku.net/"
     language = "en"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         super().initialize()

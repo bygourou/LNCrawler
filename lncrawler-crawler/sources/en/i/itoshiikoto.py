@@ -178,7 +178,10 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
             chapter.volume = (
                 _title_volume(chapter.title) or toc.get(_slug_of(chapter.url)) or 1
             )
-        self.volumes = [Volume(id=v) for v in sorted({c.volume for c in self.chapters})]
+        self.volumes = [
+            Volume(id=v)
+            for v in sorted({c.volume for c in self.chapters if c.volume is not None})
+        ]
 
         for url, html in list(self._bodies.items()):
             self._bodies[url] = self._strip_nav(html)

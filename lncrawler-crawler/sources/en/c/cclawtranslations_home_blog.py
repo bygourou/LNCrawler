@@ -149,7 +149,7 @@ class CclawTranslationsCrawler(Crawler):
                 )
             )
 
-        used = sorted({c.volume for c in self.chapters})
+        used = sorted({c.volume for c in self.chapters if c.volume is not None})
         self.volumes = [
             Volume(
                 id=v,

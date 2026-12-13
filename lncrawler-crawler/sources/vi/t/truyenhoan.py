@@ -22,7 +22,7 @@ class TruyenHoanCrawler(Crawler):
     base_url = "https://truyenhoan.com/"
     has_mtl = False
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup("https://truyenhoan.com/tim-kiem", params={"q": query})

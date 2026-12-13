@@ -60,7 +60,7 @@ class ProjectMaduraiCrawler(Crawler):
     has_mtl = False
     # v2: the usage notice and empty paragraphs are no longer kept in bodies.
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     # -- catalogue ----------------------------------------------------- #
 

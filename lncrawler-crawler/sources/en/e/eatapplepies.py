@@ -60,7 +60,7 @@ class EatApplePiesCrawler(Crawler):
     base_url = "https://eatapplepies.com/"
     language = "en"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     @property
     def _api(self) -> str:

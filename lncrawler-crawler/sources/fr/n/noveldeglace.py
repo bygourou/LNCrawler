@@ -38,7 +38,7 @@ class NoveldeglaceCrawler(Crawler):
     base_url = "https://noveldeglace.com/"
     language = "fr"
     version = 2
-    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     # -- helpers ------------------------------------------------------- #
 

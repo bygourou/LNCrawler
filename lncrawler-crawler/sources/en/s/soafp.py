@@ -122,7 +122,7 @@ class SOAFPCrawler(Crawler):
         volume_no = 0
         skipped = 0
         for details in soup.select("details"):
-            label = str(details.select_one("summary.volume-header"))
+            label = details.select_one("summary.volume-header")
             if label is None:
                 continue
             volume_no += 1

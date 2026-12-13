@@ -68,7 +68,7 @@ class AwanderingPotatoCrawler(Crawler):
     def api(self) -> str:
         return f"{self.home_url}wp-json/wp/v2/"
 
-    def _post_re(self) -> re.Pattern[str][str]:
+    def _post_re(self) -> re.Pattern[str]:
         return re.compile(r"^https://awanderingpotato\.com/\d{4}/\d{2}/\d{2}/[^/]+/$")
 
     def _genre_pages(self) -> list[tuple[Any, ...]]:

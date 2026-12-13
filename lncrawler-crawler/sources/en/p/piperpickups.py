@@ -274,7 +274,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         try:
             catalog = self._catalog()
         except LNException:
-            catalog: dict[str, Any] = {}
+            catalog = {}
         for slug, rec in catalog.items():
             if q and q in rec.get("title", "").lower():
                 hits.append(
@@ -294,7 +294,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         try:
             catalog = self._catalog()
         except LNException:
-            catalog: dict[str, Any] = {}
+            catalog = {}
         for key, rec in catalog.items():
             if not rec.get("category"):
                 results.append(

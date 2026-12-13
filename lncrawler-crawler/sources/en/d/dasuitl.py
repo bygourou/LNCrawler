@@ -259,7 +259,9 @@ class DasuitlCrawler(PassiveChallengeMixin, WPCategoryTemplate):
                     if is_tag
                     else str(edge).strip()
                 )
-                if (is_tag and edge.name == "hr") or _EDGE_JUNK_RE.match(text):
+                if (isinstance(edge, Tag) and edge.name == "hr") or _EDGE_JUNK_RE.match(
+                    text
+                ):
                     edge.extract()
                 else:
                     break

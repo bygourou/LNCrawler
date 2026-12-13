@@ -173,7 +173,7 @@ class HannieTranslationCrawler(Crawler):
         # TOC post the h1 is the site name, so the slug is the last fallback.
         raw = listed_title
         if not raw:
-            og_title = str(soup.select_one('meta[property="og:title"]'))
+            og_title = soup.select_one('meta[property="og:title"]')
             raw = (og_title.get("content") or "").strip() if og_title else ""
             if not raw:
                 title_el = soup.select_one("h1.entry-title, h1")

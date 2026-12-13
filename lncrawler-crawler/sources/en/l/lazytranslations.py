@@ -217,9 +217,9 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         if label is None and group is not None and group.find("a") is not None:
             label = cast(Tag, group.find("a")).get_text(" ", strip=True).lower()
         self.status = _STATUS.get(str(label or ""), NovelStatus.unknown)
-        self._apply_volumes(str(body))
+        self._apply_volumes(body)
 
-    def _apply_volumes(self, body: str) -> None:
+    def _apply_volumes(self, body: Tag) -> None:
         """Volumes are the page's "VOLUME N: ..." headings; a chapter link belongs to the
         last heading above it, matched to a chapter by its number. Chapters the page does not
         link keep the previous volume."""

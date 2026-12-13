@@ -146,7 +146,7 @@ class MZNovelsCrawler(Crawler):
             try:
                 genres = [str(g) for g in json.loads(m.group(1))]
             except ValueError:
-                genres: list[Any] = []
+                genres = []
         self.novel_tags = genres
         self.is_adult = "Adult" in genres
 

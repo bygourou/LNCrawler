@@ -43,7 +43,7 @@ class NovelBinCrawler(Crawler):
         "https://novelbin.cc",
     ]
     version = 2
-    body_migrations: ClassVar[dict[str, Any]] = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[int, str]] = {2: "_migrate_v2"}
 
     @staticmethod
     def __book_json(soup: BeautifulSoup) -> dict[str, Any]:

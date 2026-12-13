@@ -131,7 +131,7 @@ class NovelArchiveCrawler(Crawler):
 
         names = novel.get("chapter_names")
         if not isinstance(names, list):
-            names: list[Any] = []
+            names = []
         try:
             total = int(novel.get("total_chapters") or 0)
         except TypeError, ValueError:

@@ -78,7 +78,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
             names = [a.get("name", "").strip() for a in author if isinstance(a, dict)]
             self.novel_author = ", ".join(n for n in names if n)
 
-        meta = str(soup.select_one('meta[property="og:image"]') or "")
+        meta = soup.select_one('meta[property="og:image"]')
         cover = meta.get("content", "").strip() if meta is not None else ""
         if cover and not _PLACEHOLDER_RE.search(cover):
             self.novel_cover = self.absolute_url(cover)
@@ -96,7 +96,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
 
         badge = soup.select_one(".status-badge")
         m = (
-            _STATUS_RE.search(" ".join(badge.get("class", [])))
+            _STATUS_RE.search(" ".join(badge.get("class") or []))
             if badge is not None
             else None
         )

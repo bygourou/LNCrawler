@@ -271,7 +271,7 @@ class LazyGirlTranslationsCrawler(Crawler):
 
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_title)
-        volume_ids = sorted({c.volume for c in self.chapters})
+        volume_ids = sorted({c.volume for c in self.chapters if c.volume is not None})
         self.volumes = [Volume(id=v, title=f"Volume {v}") for v in volume_ids]
         if not self.chapters:
             logger.warning("No chapters found for %s", self.novel_url)

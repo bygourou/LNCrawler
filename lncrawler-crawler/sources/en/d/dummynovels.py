@@ -22,7 +22,7 @@ from html import unescape
 from typing import Any, ClassVar
 from urllib.parse import urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -259,18 +259,22 @@ class DummyNovelsCrawler(Crawler):
         widgets = [
             w
             for w in soup.select(".elementor-widget-container")
-            if (str(w.parent).get("data-widget_type") or "").startswith(
-                "theme-post-content"
-            )
+            if (
+                (w.parent.get("data-widget_type") or "")
+                if isinstance(w.parent, Tag)
+                else ""
+            ).startswith("theme-post-content")
         ]
         if widgets:
             return widgets
         # Fallback: the non-comment text widget with the most paragraph text.
         best, best_len = None, 0
         for w in soup.select(".elementor-widget-container"):
-            if (str(w.parent).get("data-widget_type") or "").startswith(
-                "post-comments"
-            ):
+            if (
+                (w.parent.get("data-widget_type") or "")
+                if isinstance(w.parent, Tag)
+                else ""
+            ).startswith("post-comments"):
                 continue
             n = sum(len(p.get_text(strip=True)) for p in w.find_all("p"))
             if n > best_len:

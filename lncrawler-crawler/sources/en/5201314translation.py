@@ -11,7 +11,7 @@ import re
 import time
 from typing import Any, ClassVar
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -77,7 +77,12 @@ class Translation5201314Crawler(Crawler):
                         one_shot = True
                     elif _SERIES_RE.match(text):
                         one_shot = False
-                elif name == "a" and el.get("href") and not one_shot:
+                elif (
+                    name == "a"
+                    and isinstance(el, Tag)
+                    and el.get("href")
+                    and not one_shot
+                ):
                     href = el["href"].split("?")[0]
                     text = el.get_text(" ", strip=True)
                     if (

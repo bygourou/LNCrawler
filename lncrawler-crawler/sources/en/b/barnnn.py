@@ -53,7 +53,7 @@ def _blurb(lines: list[str]) -> str:
     return "\n".join(keep)
 
 
-def _heading(title: str) -> re.Pattern[str][str]:
+def _heading(title: str) -> re.Pattern[str]:
     """A body line that repeats the chapter title: the title without a trailing
     parenthesis, then end of line or a separator."""
     core = re.sub(r"\s*\(.*\)$", "", title.strip())
