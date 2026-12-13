@@ -10,7 +10,7 @@
 
 import logging
 import re
-from typing import Any, ClassVar, cast
+from typing import ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -37,7 +37,7 @@ _WATERMARK_RE = re.compile(
 
 
 class NineHeavensCrawler(Crawler):
-    base_url: ClassVar[list[Any]] = [SITE + "/"]
+    base_url: ClassVar[list[str]] = [SITE + "/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -71,7 +71,8 @@ class NineHeavensCrawler(Crawler):
         return self._cards(self.get_soup(f"{SITE}/novels/?q={quote_plus(query)}"))[:50]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        items, seen = [], set()
+        items: list[SearchResult] = []
+        seen: set[str] = set()
         for page in range(1, _MAX_PAGES + 1):
             cards = self._cards(self.get_soup(f"{SITE}/novels/?page={page}"))
             if not cards:
@@ -130,14 +131,16 @@ class NineHeavensCrawler(Crawler):
             dict.fromkeys(c for c in chips if c and c.lower() not in _STATUS_CHIPS)
         )
 
-        rows, locked, seen = [], 0, set()
+        rows: list[tuple[str, str]] = []
+        locked = 0
+        seen: set[str] = set()
         for page in range(1, _MAX_PAGES + 1):
             page_soup = self.get_soup(f"{base}?tab=chapters&page={page}")
             links = page_soup.select("#chapters a.ct")
             if not links:
                 break
             for a in links:
-                if "is-premium" in a.get("class", []):
+                if "is-premium" in (a.get("class") or []):
                     locked += 1
                     continue
                 url = self.absolute_url(a["href"])
@@ -148,12 +151,9 @@ class NineHeavensCrawler(Crawler):
                 rows.append((url, title.get_text(strip=True) if title else ""))
         # The list is newest first; reading order is the reverse.
         self.volumes = [Volume(id=1)]
-        for url, title in reversed(rows):
+        for url, chap_title in reversed(rows):
             self.chapters.append(
-                str(
-                    Chapter(id=len(self.chapters) + 1, url=url, title=title, volume=1)
-                    or ""
-                )
+                Chapter(id=len(self.chapters) + 1, url=url, title=chap_title, volume=1)
             )
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)

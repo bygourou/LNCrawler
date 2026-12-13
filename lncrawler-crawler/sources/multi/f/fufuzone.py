@@ -9,7 +9,7 @@ Indonesian and English share one host (one class per host), so the source is ``m
 """
 
 import re
-from typing import Any, ClassVar
+from typing import ClassVar
 from urllib.parse import urljoin, urlparse
 
 from bs4 import Tag
@@ -86,7 +86,7 @@ class FufuzoneCrawler(BloggerLabelTemplate):
 
     def _catalog(self) -> list[SearchResult]:
         """Novels of the site's own lists, in list order, one request per list."""
-        cached = getattr(self, "_novels", None)
+        cached: list[SearchResult] | None = getattr(self, "_novels", None)
         if cached is not None:
             return cached
         host = urlparse(self.home_url).netloc
@@ -97,7 +97,7 @@ class FufuzoneCrawler(BloggerLabelTemplate):
             if body is None:
                 raise LNException(f"No novel list at {path}")
             for a in body.find_all("a", href=True):
-                url = urljoin(self.home_url, a["href"]).split("#")[0]
+                url = urljoin(self.home_url, str(a["href"])).split("#")[0]
                 parts = urlparse(url)
                 if (
                     parts.netloc != host
@@ -186,7 +186,7 @@ class FufuzoneCrawler(BloggerLabelTemplate):
             if colon and name in _FIELDS:
                 key = _FIELDS[name]
                 fields.setdefault(key, [])
-                loose: list[Any] = []
+                loose = []
                 if value.strip():
                     fields[key].append(value.strip())
                     key = None
@@ -228,7 +228,7 @@ class FufuzoneCrawler(BloggerLabelTemplate):
     def _read_toc(self, root: Tag) -> None:
         """Chapter posts in document order, grouped by volume headings."""
         groups: list[tuple[str, list[tuple[str, str]]]] = [("", [])]
-        seen = set()
+        seen: set[str] = set()
         for node in root.descendants:
             if isinstance(node, NavigableString):
                 if node.parent is not None and node.parent.name == "a":
@@ -237,7 +237,7 @@ class FufuzoneCrawler(BloggerLabelTemplate):
                 if _VOLUME.match(text):
                     groups.append((text, []))
             elif isinstance(node, Tag) and node.name == "a" and node.get("href"):
-                url = urljoin(self.home_url, node["href"]).split("#")[0]
+                url = urljoin(self.home_url, str(node["href"])).split("#")[0]
                 path = urlparse(url).path
                 title = _line(node.get_text(" ", strip=True))
                 if (

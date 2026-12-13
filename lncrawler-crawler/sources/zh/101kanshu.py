@@ -9,7 +9,7 @@ Bodies are in #txtcontent; ads (div.txtad / script) are stripped.
 import logging
 import re
 from html import escape
-from typing import Any, ClassVar
+from typing import ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -31,33 +31,33 @@ class Kanshu101Crawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def _parse_list(self, soup: BeautifulSoup, seen: Any) -> Any:
+    def _parse_list(self, soup: BeautifulSoup, seen: set[str]) -> list[SearchResult]:
         """Parse a list page (search / hot ranking) into new SearchResults."""
         results: list[SearchResult] = []
         for li in soup.select("#article_list_content > li"):
             a = li.select_one("a.imgbox")
             if not a or not a.get("href"):
                 continue
-            url = f"{SITE}{a['href']}" if str(a["href"]).startswith("/") else a["href"]
+            href = str(a["href"])
+            url = f"{SITE}{href}" if href.startswith("/") else href
             if url in seen:
                 continue
             seen.add(url)
             title_a = li.select_one("h3 a")
-            title = title_a.get_text(strip=True) if title_a else a.get("title", "")
+            title = (
+                title_a.get_text(strip=True) if title_a else str(a.get("title") or "")
+            )
             info = [l.get_text(strip=True) for l in li.select(".labelbox label")]
             latest = li.select_one(".zxzj a")
             if latest:
                 info.append("最近章節: " + latest.get_text(strip=True))
             cover = a.select_one("img[data-src]")
             results.append(
-                str(
-                    SearchResult(
-                        title=title,
-                        url=url,
-                        info=" | ".join(info),
-                        cover=self.image_url(cover),
-                    )
-                    or ""
+                SearchResult(
+                    title=title,
+                    url=url,
+                    info=" | ".join(info),
+                    cover=self.image_url(cover),
                 )
             )
         return results
@@ -65,7 +65,7 @@ class Kanshu101Crawler(Crawler):
     def search_novel(self, query: str) -> list[SearchResult]:
         """Site search, 15 results per page; stops when a page adds nothing new."""
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         for page in range(1, 21):
             soup = self.get_soup(f"{SITE}/search/{quote(query)}/{page}.html")
             new = self._parse_list(soup, seen)
@@ -77,7 +77,7 @@ class Kanshu101Crawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Hot ranking (newhot_0_0_<page>.html), 30 per page."""
         results: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         page = 1
         while len(results) < offset + limit and page <= 100:
             soup = self.get_soup(f"{SITE}/novels/newhot_0_0_{page}.html")
@@ -141,8 +141,8 @@ class Kanshu101Crawler(Crawler):
                 "X-Requested-With": "XMLHttpRequest",
             },
         )
-        seen = set()
-        items: list[Any] = []
+        seen: set[str] = set()
+        items: list[tuple[str, str]] = []
         for a in chap_soup.select("li a[href*='/txt/']"):
             url = str(a["href"])
             if url.startswith("/"):
