@@ -33,4 +33,7 @@ class DedupHelperTests(TestCase):
         from ..utils import build_media_url
 
         self.assertIsNone(build_media_url(None))
-        self.assertTrue(build_media_url("a b/cover.jpg").endswith("/a%20b/cover.jpg"))
+        url = build_media_url("a b/cover.jpg")
+        self.assertIsNotNone(url)
+        assert url is not None
+        self.assertTrue(url.endswith("/a%20b/cover.jpg"))

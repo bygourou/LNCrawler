@@ -15,7 +15,7 @@ class SeoQueryCountTests(LanguageAwareSourceTestCase):
         self.fr_source.source_slug = "src-fr"
         self.fr_source.save(update_fields=["source_slug"])
 
-    def _count(self, name, *args):
+    def _count(self, name: str, *args: str) -> int:
         with CaptureQueriesContext(connection) as ctx:
             response = self.client.get(reverse(name, args=args))
         self.assertEqual(response.status_code, 200)

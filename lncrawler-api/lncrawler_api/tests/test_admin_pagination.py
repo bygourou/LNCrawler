@@ -5,7 +5,9 @@ from lncrawler_api.admin.perf import CappedCountPaginator
 
 
 class CappedCountPaginatorTests(TestCase):
-    def _paginator(self, per_page=10, cap=None):
+    def _paginator(
+        self, per_page: int = 10, cap: int | None = None
+    ) -> CappedCountPaginator:
         qs = get_user_model().objects.order_by("pk")
         paginator = CappedCountPaginator(qs, per_page)
         if cap is not None:

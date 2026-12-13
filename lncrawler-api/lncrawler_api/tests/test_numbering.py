@@ -135,7 +135,7 @@ CORPUS = {
 }
 
 # (title, number, kind) — every shape the parser covers, in several languages.
-CASES = [
+CASES: list[tuple[str, int | Decimal | None, str | None]] = [
     ("Chapter 12", 12, numbering.KIND_MAIN),
     ("Chapter 12: The Storm", 12, numbering.KIND_MAIN),
     ("Ch. 12", 12, numbering.KIND_MAIN),

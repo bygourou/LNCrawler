@@ -1,11 +1,14 @@
 """Tests for the cross-source duplicate candidate finder."""
 
+from typing import Any
+
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.db.models import QuerySet
 from django.test import override_settings
 from django.urls import reverse
 
-from ..management.commands.find_merge_candidates import combo_certainty, normalize_text
+from ..management.commands.find_merge_candidates import combo_certainty
 from ..models import (
     AlternativeTitle,
     Author,
@@ -15,15 +18,16 @@ from ..models import (
     NovelFromSource,
 )
 from ..services.merge_common import sorted_pk_signature
+from ..utils.title_signals import normalize_text
 from .helpers import MergeTestCase, bare_novel, make_novel
 
 
-def novel_rows():
+def novel_rows() -> QuerySet[Candidate, Candidate]:
     """Every novel_merge candidate row, as the finder writes them."""
     return Candidate.objects.filter(kind=Candidate.KIND_NOVEL_MERGE)
 
 
-def pair_candidate(a, b, **extra):
+def pair_candidate(a: Novel, b: Novel, **extra: Any) -> Candidate:
     """A novel_merge candidate for the pair ``a``, ``b`` under the finder's own signature."""
     ids = [str(a.pk), str(b.pk)]
     return Candidate.objects.create(
@@ -162,7 +166,7 @@ class MergeCandidateReviewViewTests(MergeTestCase):
             certainty=0.9,
         )
 
-    def review_url(self):
+    def review_url(self) -> str:
         return reverse("admin:lncrawler_api_candidate_review", args=["novel_merge"])
 
     def test_page_shows_the_highest_certainty_candidate(self) -> None:
@@ -264,7 +268,7 @@ class DiscriminantTests(MergeTestCase):
         self.es = ExternalSource.objects.create(source_name="site")
         self.other_es = ExternalSource.objects.create(source_name="other")
 
-    def _review_all(self, **options) -> None:
+    def _review_all(self, **options: Any) -> None:
         # review_low=0 keeps sub-threshold pairs so their signals can be checked.
         call_command("find_merge_candidates", review_low=0.0, **options)
 
@@ -382,7 +386,7 @@ class DiscriminantTests(MergeTestCase):
 
         self.assertEqual(novel_rows().count(), 1)
 
-    def _add_cover(self, novel, phash, url) -> None:
+    def _add_cover(self, novel: Novel, phash: str, url: str) -> None:
         NovelFromSource.objects.create(
             novel=novel,
             external_source=self.es,
@@ -525,7 +529,7 @@ class DiscriminantTests(MergeTestCase):
         candidate = novel_rows().get()
         self.assertGreaterEqual(candidate.signals["alt"], 0.4)
 
-    def _add_translated_pair(self, chapters) -> None:
+    def _add_translated_pair(self, chapters: int) -> None:
         # Different titles, so only the author and the chapter count connect them.
         author = Author.objects.create(name="Shared Author")
         for novel, es, title, url in (

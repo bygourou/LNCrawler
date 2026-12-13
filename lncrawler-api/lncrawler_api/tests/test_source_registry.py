@@ -5,7 +5,9 @@ checking the same view against real-shaped classes.
 """
 
 import sys
+from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.conf import settings
@@ -28,9 +30,15 @@ def _ensure_crawler_path() -> None:
         sys.path.insert(0, crawler_path)
 
 
-def _fake_crawler(name, hosts, is_disabled=False, disable_reason=None, key=None):
+def _fake_crawler(
+    name: str,
+    hosts: list[str],
+    is_disabled: bool = False,
+    disable_reason: str | None = None,
+    key: str | None = None,
+) -> Any:
     """A class shaped like ``Crawler`` after ``sources._register``: it carries its key."""
-    cls = type(
+    cls: Any = type(
         name,
         (),
         {
@@ -47,14 +55,14 @@ def _fake_crawler(name, hosts, is_disabled=False, disable_reason=None, key=None)
 class _StaleRows:
     """A ``values_list`` result frozen before the write that consumes it."""
 
-    def __init__(self, rows) -> None:
+    def __init__(self, rows: Any) -> None:
         self._rows = rows
 
-    def iterator(self):
+    def iterator(self) -> Iterator[Any]:
         return iter(self._rows)
 
 
-def _registry(classes, disabled_rows=()):
+def _registry(classes: list[Any], disabled_rows: Iterable[Any] = ()) -> Any:
     _ensure_crawler_path()
     with (
         patch("lncrawl.core.sources.crawler_list", classes),
@@ -64,7 +72,12 @@ def _registry(classes, disabled_rows=()):
         return load_registry()
 
 
-def _disabled_row(domain, reason="blocked", text="blocked in a real browser", hosts=()):
+def _disabled_row(
+    domain: str,
+    reason: str = "blocked",
+    text: str = "blocked in a real browser",
+    hosts: Iterable[str] = (),
+) -> Any:
     """A `disabled.yaml` row shaped like `DisabledEntry`."""
     _ensure_crawler_path()
     from lncrawl.core.sources import DisabledEntry
@@ -100,7 +113,7 @@ class LoadRegistryTests(TestCase):
     def test_disabled_crawlers_are_marked(self) -> None:
         for flag in ({"is_disabled": True}, {"disable_reason": "cloudflare"}):
             registry = _registry(
-                [_fake_crawler("gone.example", ["gone.example"], **flag)]
+                [_fake_crawler("gone.example", ["gone.example"], **cast(Any, flag))]
             )
             self.assertFalse(registry["gone.example"].enabled, flag)
 
@@ -158,7 +171,9 @@ class LoadRegistryTests(TestCase):
 
 
 class SyncDisabledStatusesTests(TestCase):
-    def _ext(self, source_name, status="alive", key=None):
+    def _ext(
+        self, source_name: str, status: str = "alive", key: str | None = None
+    ) -> ExternalSource:
         return ExternalSource.objects.create(
             source_name=source_name, status=status, key=key
         )
@@ -206,7 +221,7 @@ class SyncDisabledStatusesTests(TestCase):
         row = self._ext("gone.example")
         read = ExternalSource.objects.values_list
 
-        def stale_plan(*args, **kwargs):
+        def stale_plan(*args: Any, **kwargs: Any) -> _StaleRows:
             plan = list(read(*args, **kwargs))
             ExternalSource.objects.filter(pk=row.pk).update(status="dead")
             return _StaleRows(plan)
@@ -327,7 +342,7 @@ class SyncDisabledStatusesTests(TestCase):
 
 
 class BackfillKeysTests(TestCase):
-    def _ext(self, source_name, key=None):
+    def _ext(self, source_name: str, key: str | None = None) -> ExternalSource:
         return ExternalSource.objects.create(source_name=source_name, key=key)
 
     def test_fills_only_null_keys(self) -> None:

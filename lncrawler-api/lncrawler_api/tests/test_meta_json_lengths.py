@@ -18,7 +18,7 @@ class LongMetaTests(TestCase):
         self.override.enable()
         self.addCleanup(self.override.disable)
 
-    def _write_meta(self, title="Long", folder="longtitle"):
+    def _write_meta(self, title: str = "Long", folder: str = "longtitle") -> str:
         directory = os.path.join(self.tmp, folder, "site")
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "meta.json")

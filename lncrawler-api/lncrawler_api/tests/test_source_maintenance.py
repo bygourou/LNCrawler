@@ -6,10 +6,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.conf import settings
@@ -61,7 +63,7 @@ class PruneLibraryTests(MergeTestCase):
                 novel_path="sample",
             )
 
-        cmd = Command()
+        cmd = cast(Any, Command())
         cmd.percent = 50
         sampled = set(cmd._sample(Novel.objects.all()).values_list("id", flat=True))
         all_ids = set(Novel.objects.values_list("id", flat=True))
@@ -90,7 +92,7 @@ class PruneLibraryTests(MergeTestCase):
         # Simulate a stale flag: files are on disk but the column says empty.
         self.dead.chapters.update(has_content=False)
 
-        cmd = Command()
+        cmd = cast(Any, Command())
         cmd.apply = True
         cmd.limit = 0
         cmd.percent = 100
@@ -118,7 +120,7 @@ class PruneLibraryTests(MergeTestCase):
                 novel_path="paged",
             )
 
-        cmd = Command()
+        cmd = cast(Any, Command())
         cmd.limit = 2
         cmd.percent = 100
         cmd.examined = 0
@@ -126,7 +128,7 @@ class PruneLibraryTests(MergeTestCase):
         cmd.cursor = {}
         cmd._save_cursor = lambda: None
 
-        seen = []
+        seen: list[Any] = []
         while True:
             batch = list(cmd._window(Novel.objects.all(), "novel"))
             if not batch:
@@ -290,7 +292,12 @@ def _ensure_crawler_path() -> None:
         sys.path.insert(0, crawler_path)
 
 
-def _fake_crawler(name, hosts, is_disabled=False, disable_reason=None):
+def _fake_crawler(
+    name: str,
+    hosts: Iterable[str],
+    is_disabled: bool = False,
+    disable_reason: str | None = None,
+) -> Any:
     return type(
         name,
         (),
@@ -304,7 +311,7 @@ def _fake_crawler(name, hosts, is_disabled=False, disable_reason=None):
 
 
 class PruneHandledSourcesTests(TestCase):
-    def _handled(self, classes, disabled_rows=()):
+    def _handled(self, classes: list[Any], disabled_rows: Iterable[Any] = ()) -> Any:
         _ensure_crawler_path()
         with (
             patch("lncrawl.core.sources.crawler_list", classes),
@@ -313,7 +320,7 @@ class PruneHandledSourcesTests(TestCase):
                 "lncrawl.core.sources.load_disabled", return_value=list(disabled_rows)
             ),
         ):
-            return Command()._load_handled_sources()
+            return cast(Any, Command())._load_handled_sources()
 
     def test_a_yaml_disabled_host_is_not_handled(self) -> None:
         # The site has no crawler at all, so prune's handled set must not
@@ -371,7 +378,7 @@ class PruneHandledSourcesTests(TestCase):
         self.assertIn("moved.example", handled)
 
 
-def _fake_7z_stream(members):
+def _fake_7z_stream(members: dict[str, bytes]) -> Any:
     """Stand-in for the archive read of ``json.7z``.
 
     ``members`` maps archive member paths to raw bytes, in archive order. Returns
@@ -381,14 +388,14 @@ def _fake_7z_stream(members):
     the stream for real. The payload goes through a file: argv is limited to a few
     hundred KB.
     """
-    calls = []
+    calls: list[Any] = []
     listing = [(name, len(body), False) for name, body in members.items()]
     handle, payload_path = tempfile.mkstemp(prefix="lncrawl-7z-payload-")
     with os.fdopen(handle, "wb") as payload:
         payload.write(b"".join(members.values()))
     real_popen = subprocess.Popen
 
-    def fake_popen(cmd, **kwargs):
+    def fake_popen(cmd: Any, **kwargs: Any) -> Any:
         calls.append(cmd)
         child = [
             sys.executable,
@@ -402,7 +409,7 @@ def _fake_7z_stream(members):
 
 
 @contextmanager
-def _archive(members):
+def _archive(members: dict[str, bytes]) -> Iterator[list[Any]]:
     """Patch the archive listing and stream for ``members``; yields the Popen calls."""
     listing, fake_popen, calls, payload_path = _fake_7z_stream(members)
     try:
@@ -416,12 +423,12 @@ def _archive(members):
 
 
 @contextmanager
-def _archive_failing():
+def _archive_failing() -> Iterator[None]:
     """Patch the archive so its stream ends early with exit 2, as a corrupt 7z does."""
     listing = [("json/00001.json", 10, False)]
     real_popen = subprocess.Popen
 
-    def fake_popen(cmd, **kwargs):
+    def fake_popen(cmd: Any, **kwargs: Any) -> Any:
         child = [sys.executable, "-c", "import sys; sys.exit(2)"]
         return real_popen(child, stdout=kwargs["stdout"], stderr=kwargs["stderr"])
 
@@ -438,10 +445,10 @@ class ReadChaptersByNameTests(TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         open(os.path.join(self.tmp, "json.7z"), "wb").close()
 
-    def _member(self, number, body="<p>hi</p>"):
+    def _member(self, number: int, body: str = "<p>hi</p>") -> bytes:
         return json.dumps({"title": f"c{number}", "body": body}).encode("utf-8")
 
-    def _read(self, numbers):
+    def _read(self, numbers: Iterable[int]) -> dict[str, Any]:
         names = {f"json/{number:05}.json" for number in numbers}
         return dict(chapter_utils.iter_source_chapters(self.tmp, wanted_names=names))
 
@@ -542,19 +549,26 @@ class ReadChaptersByNameTests(TestCase):
         self.assertFalse(os.path.exists(json_dir))
 
 
-def _words(prefix, chapter, count=300):
+def _words(prefix: str, chapter: int, count: int = 300) -> str:
     return " ".join(f"{prefix}{chapter}w{i}" for i in range(count))
 
 
 class PruneFixtureBase(MergeTestCase):
-    def _novel(self, slug, age_days=8):
+    def _novel(self, slug: str, age_days: int = 8) -> Novel:
         novel = bare_novel(slug, slug)
         Novel.objects.filter(pk=novel.pk).update(
             created_at=timezone.now() - timedelta(days=age_days)
         )
         return novel
 
-    def _text_source(self, novel, ext, folder, bodies, archived=False):
+    def _text_source(
+        self,
+        novel: Novel,
+        ext: ExternalSource,
+        folder: str,
+        bodies: dict[int, str],
+        archived: bool = False,
+    ) -> NovelFromSource:
         """Source with real chapter files; ``archived`` leaves only json.7z."""
         source_path = os.path.join(folder, ext.source_name)
         abs_dir = os.path.join(self.tmp, source_path)
@@ -592,8 +606,8 @@ class PruneFixtureBase(MergeTestCase):
             shutil.rmtree(json_dir)
         return source
 
-    def _prune_command(self):
-        cmd = Command()
+    def _prune_command(self) -> Any:
+        cmd = cast(Any, Command())
         cmd.apply = False
         cmd.limit = 0
         cmd.percent = 100
@@ -610,7 +624,7 @@ class PruneFixtureBase(MergeTestCase):
         return cmd
 
     @staticmethod
-    def _ext_names():
+    def _ext_names() -> dict[int, str]:
         return {
             ext.id: normalize_source_name(ext.source_name)
             for ext in ExternalSource.objects.all()
@@ -618,7 +632,7 @@ class PruneFixtureBase(MergeTestCase):
 
 
 class PhaseTwoRepairTests(PruneFixtureBase):
-    def _archived_source(self, slug, bodies):
+    def _archived_source(self, slug: str, bodies: dict[int, str]) -> NovelFromSource:
         novel = self._novel(slug)
         source = self._text_source(
             novel,
@@ -630,7 +644,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         source.chapters.update(has_content=False)
         return source
 
-    def _members(self, numbers):
+    def _members(self, numbers: Iterable[int]) -> dict[str, bytes]:
         return {
             f"json/{n:05}.json": json.dumps(
                 {"title": f"c{n}", "body": _words("r", n)}
@@ -657,7 +671,9 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         self.assertEqual(spy.call_count, 1)
         self.assertEqual(source.chapters.filter(has_content=True).count(), 0)
         self.assertFalse(
-            os.path.exists(os.path.join(self.tmp, source.source_path, "json"))
+            os.path.exists(
+                os.path.join(self.tmp, cast(str, source.source_path), "json")
+            )
         )
         self.assertIn("content present on disk", cmd.stdout.getvalue())
 
@@ -681,7 +697,9 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         self.assertEqual(spy.call_count, 1)
         self.assertEqual(source.chapters.filter(has_content=True).count(), 2)
         self.assertFalse(
-            os.path.exists(os.path.join(self.tmp, source.source_path, "json"))
+            os.path.exists(
+                os.path.join(self.tmp, cast(str, source.source_path), "json")
+            )
         )
         self.assertTrue(NovelFromSource.objects.filter(pk=source.pk).exists())
         # The repair flipped has_content, so the stored available count follows it.
@@ -713,7 +731,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
         )
         for chapter in source.chapters.all():
             name = f"json/body-{chapter.chapter_id:016x}.json"
-            root = os.path.join(self.tmp, source.source_path)
+            root = os.path.join(self.tmp, cast(str, source.source_path))
             os.replace(
                 os.path.join(root, f"json/{chapter.chapter_id:05}.json"),
                 os.path.join(root, name),
@@ -739,7 +757,7 @@ class PhaseTwoRepairTests(PruneFixtureBase):
             {},
         )
         with open(
-            os.path.join(self.tmp, source.source_path, "json", "00001.json"),
+            os.path.join(self.tmp, cast(str, source.source_path), "json", "00001.json"),
             "w",
             encoding="utf-8",
         ) as fh:
@@ -768,12 +786,14 @@ class DeletionTests(PruneFixtureBase):
             author_name="anon",
             message="hi",
         )
-        self.abs_dead = os.path.join(self.tmp, self.dead.source_path)
+        self.abs_dead = os.path.join(self.tmp, cast(str, self.dead.source_path))
 
     def test_folder_moves_only_after_successful_delete(self) -> None:
         cmd = self._prune_command()
         cmd.apply = True
-        rel = self.dead.source_path  # delete unlinks the folder from the row in memory
+        rel = cast(
+            str, self.dead.source_path
+        )  # delete unlinks the folder from the row in memory
         self.assertTrue(cmd._delete_source_named(self.dead, "test"))
 
         self.assertFalse(os.path.isdir(self.abs_dead))

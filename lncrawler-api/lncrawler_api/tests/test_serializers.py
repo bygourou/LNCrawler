@@ -1,9 +1,11 @@
 """Tests for serializer profiles and query counts."""
 
-from typing import ClassVar
+from collections.abc import Iterable
+from typing import Any, ClassVar, cast
 
 from django.core.cache import cache
 from django.db import connection
+from django.db.models import QuerySet
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -18,7 +20,7 @@ from ..models import (
     WeeklySourceView,
 )
 from ..services.novel_naming import refresh_naming
-from .helpers import make_novel
+from .helpers import make_novel, payload
 
 
 class SerializerProfileTests(TestCase):
@@ -423,6 +425,7 @@ class SerializerProfileTests(TestCase):
 
         novel = self._make_novel(1)
         source = novel.sources.first()
+        assert source is not None
         for chapter_id, has_content in [(6, True), (7, False), (8, True)]:
             Chapter.objects.create(
                 novel_from_source=source,
@@ -451,8 +454,12 @@ class SerializerProfileTests(TestCase):
 
         from ..serializers import ChapterSerializer
 
-        def add_chapters(index, chapters):
+        def add_chapters(
+            index: int, chapters: Iterable[tuple[int, Any, bool]]
+        ) -> NovelFromSource:
             source = self._make_novel(index).sources.first()
+            assert source is not None
+            assert source is not None
             for chapter_id, number, has_content in chapters:
                 Chapter.objects.create(
                     novel_from_source=source,
@@ -464,7 +471,7 @@ class SerializerProfileTests(TestCase):
                 )
             return source
 
-        def next_number(chapter):
+        def next_number(chapter: Chapter) -> Any:
             return ChapterSerializer(chapter, profile="content").data[
                 "next_chapter_number"
             ]
@@ -490,6 +497,7 @@ class SerializerProfileTests(TestCase):
 
         novel = self._make_novel(1)
         source = novel.sources.first()
+        assert source is not None
         numbered = Chapter.objects.create(
             novel_from_source=source,
             chapter_id=3,
@@ -525,7 +533,7 @@ class SerializerProfileTests(TestCase):
         from ..serializers import NovelSerializer
 
         novel = self._make_novel(1)
-        novel.library_bookmark = SimpleNamespace(owner_rating=5)
+        cast(Any, novel).library_bookmark = SimpleNamespace(owner_rating=5)
 
         shown = NovelSerializer(
             novel,
@@ -570,7 +578,7 @@ class SerializerProfileTests(TestCase):
         history_table = ReadingHistory._meta.db_table
         self.assertFalse(any(history_table in query["sql"] for query in captured))
 
-    def _make_novel(self, index):
+    def _make_novel(self, index: int) -> Novel:
         novel = Novel.objects.create(slug=f"novel-{index}", novel_path=f"n{index}")
         source = NovelFromSource.objects.create(
             novel=novel,
@@ -588,7 +596,7 @@ class SerializerProfileTests(TestCase):
         refresh_naming(novel)
         return novel
 
-    def _list_queries(self, queryset):
+    def _list_queries(self, queryset: QuerySet[Novel, Novel]) -> int:
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
 
@@ -623,6 +631,7 @@ class SerializerProfileTests(TestCase):
         user = get_user_model().objects.create_user(username="reader", password="x")
         novel = self._make_novel(1)
         source = novel.sources.first()
+        assert source is not None
         read = Chapter.objects.create(
             novel_from_source=source,
             chapter_id=1,
@@ -645,7 +654,7 @@ class SerializerProfileTests(TestCase):
         )
 
         prefetched = novel_queryset(Novel.objects.filter(pk=novel.pk), user).get()
-        history = prefetched.user_histories[0]
+        history = cast(Any, prefetched).user_histories[0]
 
         with CaptureQueriesContext(connection) as captured:
             value = ReadingHistorySerializer().get_unread_chapters(history)
@@ -676,6 +685,7 @@ class SerializerProfileTests(TestCase):
         from ..utils.query_helpers import sources_queryset
 
         source = self._make_novel(1).sources.first()
+        assert source is not None
         for chapter_id, has_content in ((1, True), (2, False), (3, True)):
             Chapter.objects.create(
                 novel_from_source=source,
@@ -702,8 +712,8 @@ class SerializerProfileTests(TestCase):
         response = self.client.get(
             reverse("novel_detail_by_slug", kwargs={"novel_slug": novel.slug})
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(len(response.data["sources"]), 1)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(len(payload(response)["sources"]), 1)
 
     def test_similar_novels_fallback_prefers_source_backed_novels(self) -> None:
         # A source-less novel's summed views are NULL, which sorts first on a
@@ -739,9 +749,9 @@ class SerializerProfileTests(TestCase):
                 kwargs={"novel_slug": "novel-1", "source_slug": "site-1"},
             )
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["synopsis"], "A long synopsis")
-        self.assertIn("first_available_chapter", response.data)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["synopsis"], "A long synopsis")
+        self.assertIn("first_available_chapter", payload(response))
 
     def test_source_detail_embeds_novel_detail(self) -> None:
         """The source response carries the novel detail (with lightweight
@@ -753,10 +763,10 @@ class SerializerProfileTests(TestCase):
                 kwargs={"novel_slug": "novel-1", "source_slug": "site-1"},
             )
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["novel"]["slug"], "novel-1")
-        self.assertEqual(len(response.data["novel"]["sources"]), 1)
-        self.assertNotIn("synopsis", response.data["novel"]["sources"][0])
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["novel"]["slug"], "novel-1")
+        self.assertEqual(len(payload(response)["novel"]["sources"]), 1)
+        self.assertNotIn("synopsis", payload(response)["novel"]["sources"][0])
 
     def test_novel_detail_nested_sources_keep_viewer_vote(self) -> None:
         """The summary profile reports the viewer's own vote, so a regression
@@ -765,13 +775,15 @@ class SerializerProfileTests(TestCase):
 
         novel = self._make_novel(1)
         SourceVote.objects.create(
-            source=novel.sources.first(), ip_address="127.0.0.1", vote_type="up"
+            source=cast(NovelFromSource, novel.sources.first()),
+            ip_address="127.0.0.1",
+            vote_type="up",
         )
         response = self.client.get(
             reverse("novel_detail_by_slug", kwargs={"novel_slug": novel.slug})
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["sources"][0]["user_vote"], "up")
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["sources"][0]["user_vote"], "up")
 
     def test_summary_sources_serialize_without_per_source_queries(self) -> None:
         """Serializing more summary sources must cost the same: any growth is
@@ -801,7 +813,7 @@ class SerializerProfileTests(TestCase):
         # is warm rather than trusting the flat count alone.
         self.assertTrue(all(hasattr(s, "user_votes") for s in queryset))
 
-        def count(number):
+        def count(number: int) -> int:
             with CaptureQueriesContext(connection) as captured:
                 _ = NovelSourceSerializer(
                     queryset[:number],
@@ -871,6 +883,7 @@ class SerializerProfileTests(TestCase):
 
         novel = self._make_novel(1)
         source = novel.sources.first()
+        assert source is not None
         chapters = {}
         for chapter_id, has_content in ((1, True), (2, False), (3, True), (4, False)):
             chapters[chapter_id] = Chapter.objects.create(
@@ -902,7 +915,7 @@ class SerializerProfileTests(TestCase):
         history = ReadingHistory.objects.create(
             user=user,
             novel=novel,
-            source=novel.sources.first(),
+            source=cast(NovelFromSource, novel.sources.first()),
         )
 
         data = ReadingHistorySerializer(history, profile="detail").data
@@ -913,7 +926,7 @@ class NovelCardCountersTests(TestCase):
     """The card counters are SQL annotations set by ``novel_queryset``: card and detail read the same numbers,
     the views follow the selected languages, and a novel built without the annotations fails loudly."""
 
-    def _novel(self):
+    def _novel(self) -> Novel:
         novel = make_novel(title="Counted", slug="counted", novel_path="counted")
         for language, total_views, views in (("en", 100, 3), ("fr", 7, 5)):
             source = NovelFromSource.objects.create(
@@ -932,7 +945,7 @@ class NovelCardCountersTests(TestCase):
             )
         return novel
 
-    def _rate(self, novel, ratings) -> None:
+    def _rate(self, novel: Novel, ratings: Iterable[int]) -> None:
         for index, rating in enumerate(ratings):
             NovelRating.objects.create(
                 novel=novel, ip_address=f"10.0.0.{index}", rating=rating
@@ -975,15 +988,15 @@ class NovelCardCountersTests(TestCase):
         scoped = novel_queryset(
             Novel.objects.filter(pk=novel.pk), languages=["fr"]
         ).get()
-        self.assertEqual(scoped.card_total_views, 7)
-        self.assertEqual(scoped.card_weekly_views, 5)
+        self.assertEqual(getattr(scoped, "card_total_views", None), 7)
+        self.assertEqual(getattr(scoped, "card_weekly_views", None), 5)
         data = NovelSerializer(scoped, context={"request": None}).data
         self.assertEqual(data["total_views"], 7)
         self.assertEqual(data["weekly_views"], 5)
 
         everything = novel_queryset(Novel.objects.filter(pk=novel.pk)).get()
-        self.assertEqual(everything.card_total_views, 107)
-        self.assertEqual(everything.card_weekly_views, 8)
+        self.assertEqual(getattr(everything, "card_total_views", None), 107)
+        self.assertEqual(getattr(everything, "card_weekly_views", None), 8)
 
     def test_counters_fail_loudly_without_the_annotations(self) -> None:
         from ..serializers import NovelSerializer

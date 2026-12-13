@@ -11,20 +11,19 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from typing import Never
 
 from lncrawl.core import taskman
 
 
 class FakeTime:
-    def __init__(self, start=1000.0) -> None:
+    def __init__(self, start: float = 1000.0) -> None:
         self.now = start
-        self.slept = []
+        self.slept: list[float] = []
 
-    def clock(self):
+    def clock(self) -> float:
         return self.now
 
-    def sleep(self, seconds) -> None:
+    def sleep(self, seconds: float) -> None:
         self.slept.append(seconds)
         self.now += seconds
 
@@ -36,11 +35,11 @@ class HostSlowdownTests(SimpleTestCase):
             clock=self.time.clock, sleep=self.time.sleep
         )
 
-    def _throttle(self, times=1, host="a.example") -> None:
+    def _throttle(self, times: int = 1, host: str = "a.example") -> None:
         for _ in range(times):
             self.slowdown.record(host, 429)
 
-    def _clean(self, times=1, host="a.example") -> None:
+    def _clean(self, times: int = 1, host: str = "a.example") -> None:
         for _ in range(times):
             self.slowdown.record(host, 200)
 
@@ -109,9 +108,9 @@ class HostSlowdownTests(SimpleTestCase):
         # One permit: a request that took the slot before waiting out the delay would hold
         # it across the sleep, so every other request to the host would queue behind it.
         semaphore = threading.Semaphore(1)
-        free_while_waiting = []
+        free_while_waiting: list[bool] = []
 
-        def sleep(seconds) -> None:
+        def sleep(seconds: float) -> None:
             # True when the permit was still there: the gate had not taken it yet.
             free = semaphore.acquire(blocking=False)
             free_while_waiting.append(free)
@@ -142,7 +141,7 @@ class HostSlowdownTests(SimpleTestCase):
         )
         self.assertEqual(self.slowdown.interval("host0.example"), 0.0)
 
-    def test_gate_observes_a_throttle_and_a_clean_answer(self) -> Never:
+    def test_gate_observes_a_throttle_and_a_clean_answer(self) -> None:
         gate = self.slowdown.gate("a.example")
 
         class _Response:
@@ -159,7 +158,7 @@ class HostSlowdownTests(SimpleTestCase):
             pass
         self.assertEqual(self.slowdown.interval("a.example"), 1)
 
-    def test_the_module_slowdown_is_the_one_the_gate_uses(self) -> Never:
+    def test_the_module_slowdown_is_the_one_the_gate_uses(self) -> None:
         taskman.reset_slowdown()
         self.addCleanup(taskman.reset_slowdown)
         manager = taskman.TaskManager(workers=1)
