@@ -37,7 +37,7 @@ _WATERMARK_RE = re.compile(
 
 
 class NineHeavensCrawler(Crawler):
-    base_url: ClassVar[list[str]] = [SITE + "/"]
+    base_url: ClassVar[str | list[str]] = [SITE + "/"]
     language = "en"
 
     def initialize(self) -> None:
