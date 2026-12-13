@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from typing import Any, ClassVar
 from urllib.parse import urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wpcom_html import WPComHTMLTemplate
@@ -97,9 +97,10 @@ class SnowlymeCrawler(WPComHTMLTemplate):
         found, seen = [], set()
         for url, title in super()._chapter_links(soup, page_url):
             if urlparse(url).query:
-                url = self._post_of(url)
-                if not url:
+                resolved = self._post_of(url)
+                if not resolved:
                     continue
+                url = resolved
             if url not in seen:
                 seen.add(url)
                 found.append((url, title))
@@ -114,7 +115,7 @@ class SnowlymeCrawler(WPComHTMLTemplate):
             return None
         return super()._chapter_href(resp.url, self.home_url)
 
-    def _strip_chrome(self, body: str) -> None:
+    def _strip_chrome(self, body: Tag) -> None:
         super()._strip_chrome(body)
         # Comment threads and the empty Next button block sit inside the entry content.
         for el in body.select(_COMMENT_CSS):

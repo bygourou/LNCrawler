@@ -124,9 +124,10 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
 
     def initialize(self) -> None:
         super().initialize()
-        self._post_cache = None
-        self._pages_cache = None
-        self._catalog_cache = None
+        self._post_cache: list[dict[str, Any]] | None = None
+        self._pages_cache: dict[str, str] | None = None
+        # Own name: the mixin declares _catalog_cache as a non-optional list.
+        self._live_catalog_cache: list[SearchResult] | None = None
         # The cleaner joins these as text, so pass the pattern strings.
         self.cleaner.bad_text_regex.add(_CREDIT.pattern)
 
@@ -134,12 +135,14 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html)
         assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for p in soup.find_all("p"):
             t = _text(p)
             if _WATERMARK.match(t) or _is_nav(t):
                 p.decompose()
-        return "".join(str(el) for el in soup.body.contents)
+        body_el = soup.body
+        if body_el is None:
+            return ""
+        return "".join(str(el) for el in body_el.contents)
 
     def _novel_term(self) -> str | None:
         """Read the whole blog: the novel is found by its category, not by the URL."""
@@ -181,13 +184,13 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
             return None
         for c in cats:
             if not self.non_novel_re.match(c.get("slug", "")):
-                return c["name"]
+                return str(c["name"])
         return None
 
     def _catalog(self) -> list[SearchResult]:
-        if self._catalog_cache is None:
+        if self._live_catalog_cache is None:
             live = {self.novel_key(p) for p in self._posts()}
-            self._catalog_cache = [
+            self._live_catalog_cache = [
                 SearchResult(
                     title=unescape(c["name"]).strip(),
                     url=f"{self.home_url}category/{c['slug']}/",
@@ -196,7 +199,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
                 for c in self._categories()
                 if c["name"] in live
             ]
-        return self._catalog_cache
+        return self._live_catalog_cache
 
     def _pages(self) -> dict[str, str]:
         """Series pages: the home menu's own pages, plus the pages linked from its listing pages."""
