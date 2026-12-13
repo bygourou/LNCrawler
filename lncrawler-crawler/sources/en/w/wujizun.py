@@ -79,19 +79,19 @@ class Wujizun(Crawler):
             seen.add(url)
 
             chap_id = len(self.chapters) + 1
-            chapter = Chapter(
-                id=chap_id,
-                url=url,
-                title=" ".join(a.get_text(" ", strip=True).split()),
-            )
+            chapter = {
+                "id": chap_id,
+                "url": url,
+                "title": " ".join(a.get_text(" ", strip=True).split()),
+            }
             if volume_title:
                 if volume_title not in volume_ids:
                     volume_ids[volume_title] = len(volume_ids) + 1
                     self.volumes.append(
                         Volume(id=volume_ids[volume_title], title=volume_title)
                     )
-                chapter.volume = volume_ids[volume_title]
-            self.chapters.append(chapter)
+                chapter["volume"] = volume_ids[volume_title]
+            self.chapters.append(str(Chapter(**chapter)))
 
     def _read_header(self, content: Tag) -> None:
         """Author, genre, tags and synopsis from the lines above the first heading."""
