@@ -20,6 +20,7 @@ each say: the copies agree on all 13 rows, so the merge changed **nothing** on r
 import importlib.util
 import json
 from pathlib import Path
+from typing import Any, ClassVar
 
 from django.test import SimpleTestCase
 
@@ -33,12 +34,15 @@ DATA = Path(__file__).with_name("data")
 SOURCES = Path(CRAWLER_DIR) / "sources"
 
 
-def load_source(relative):
+def load_source(relative: str) -> Any:
     """Load a source module by path, the way the registry does."""
     path = SOURCES / relative
     spec = importlib.util.spec_from_file_location("test_source_" + path.stem, path)
+    assert spec is not None
+    loader = spec.loader
+    assert loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    loader.exec_module(module)
     return module
 
 
@@ -116,6 +120,8 @@ class MergedDisclosureTests(SimpleTestCase):
 
 class TruyenyyCreditTests(SimpleTestCase):
     """The converter rule is the site's credit line, not the word in prose."""
+
+    module: ClassVar[Any]
 
     @classmethod
     def setUpClass(cls) -> None:
