@@ -40,18 +40,6 @@
   disable_reason: "chapter pages are a JS shell ('加载中') that redirects to /user/verify.html, a human-verify gate; tested with curl_cffi scraper on home, /book/10376/ and chapter 1 and 2 (desktop and m. hosts)"
   date: null
   tested: null
-- domain: "8book.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Chapter bodies are fetched from URLs built by per-novel obfuscated inline JS (variable names and constants change per novel); not reproducible without running site JS"
-  date: null
-  tested: null
-- domain: "8novel.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Chapter bodies are not in the HTML. They are fetched by obfuscated client-side JS (/js/read.js and inline scrambled $.get URL builder) that decodes the text in the browser; too complex for plain HTTP. Tested with curl only (book, chapter and read.js pages all 200)."
-  date: null
-  tested: null
 - domain: "99csw.com"
   hosts: []
   reason: "blocked"
@@ -214,12 +202,6 @@
   disable_reason: "Cloudflare managed challenge (Turnstile) returns 403 to native requests and never clears in headless/headful Playwright."
   date: null
   tested: null
-- domain: "cherrymist.cafe"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Chapter bodies are glyph-ciphered (private-use codepoints, per-chapter seed) behind an anti-copy watermark layer; plain API text not available"
-  date: null
-  tested: null
 - domain: "ciweimao.com"
   hosts: ["wap.ciweimao.com"]
   reason: "blocked"
@@ -284,12 +266,6 @@
   hosts: []
   reason: "not_novel"
   disable_reason: "PDF-only, no readable chapters"
-  date: null
-  tested: null
-- domain: "estar.jp"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "No reliable listing: ranking/trend/finished pages carry no work ids in server-rendered HTML (only /page/promotion/popular_works exposes a few). Body text is in a devalue-encoded Nuxt payload with ruby markup and needs custom decoding."
   date: null
   tested: null
 - domain: "famtl.vercel.app"
@@ -442,12 +418,6 @@
   disable_reason: null
   date: null
   tested: null
-- domain: "inner child reads.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Chapter bodies are obfuscated: every paragraph in the .post-content block is private-use glyphs (U+E000 to U+F8FF, zero ASCII letters) with no readable text, on plain chapters as well as extras, so the translation cannot be read without a glyph map. Tested with curl_cffi on genius-mechanic chapters 99, 200, 353-2 and a-lunatic-says-he-loves-me chapter 1 and extra-3. The WordPress posts REST endpoint returns 404, so the chapter list comes from the novel page."
-  date: null
-  tested: null
 - domain: "jjwxc.net"
   hosts: []
   reason: "paywall"
@@ -476,12 +446,6 @@
   hosts: []
   reason: "paywall"
   disable_reason: "More than half of the chapters are paywalled or locked; partial novels are not offered"
-  date: null
-  tested: null
-- domain: "kawebook.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "chapter text is glyph-remapped via custom web fonts (cs_prajad1/cs_prajad2), so raw HTML characters are not the real Thai text; paid chapters gated by coin/heart payment modals. Tested with curl (server-rendered, no bot wall)"
   date: null
   tested: null
 - domain: "kbm.id"
@@ -682,12 +646,6 @@
   disable_reason: "Machine-translated (MTL) bulk-imported catalog — no translator credits anywhere, chapters copied with mismatched numbering (post C134 headed 'Episode 159'), garbled literal MTL prose, ad-network script injected in every chapter body"
   date: "2026-12-13"
   tested: "curl_cffi scraper: home, Blogger feeds, novel pages and chapters C12/C84/C134/C186/C225"
-- domain: "neopage.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Server-rendered chapter pages hold only a ~200 char preview; full text comes from /v1/book/chapter/content with a client-signed sn token and a protobuf body (protos/chapter.proto). Tested in curl_cffi and a real browser"
-  date: null
-  tested: null
 - domain: "neverlandtls.wordpress.com"
   hosts: ["neverlandtls.com"]
   reason: "dead"
@@ -908,12 +866,6 @@
   hosts: []
   reason: "blocked"
   disable_reason: "Varnish 403 (error 54113) on every request, no challenge page to solve; tested with curl, curl_cffi chrome and safari impersonation, and the real browser pane"
-  date: null
-  tested: null
-- domain: "nulltranslation.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Chapter bodies are encrypted: the chapter page ships the text as a base64 binary RSC chunk at about 7.99 bits per byte, and the unlock API /api/chapter/unlocked/chapter/<id> answers 401 without a site session; catalog and chapter lists are readable but no body can be read"
   date: null
   tested: null
 - domain: "nunubook.com"
@@ -1192,12 +1144,6 @@
   disable_reason: "Cloudflare managed challenge on every request; curl 403, and a real browser is also stuck on 'Just a moment...' after ~8s (not resolved passively). Also blocked in a real browser"
   date: null
   tested: null
-- domain: "storyseedling.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Glyph-obfuscated bodies (cls spans, CJK radicals) decoded client-side. Turnstile captcha on chapters 150 and later. Free share 52-77 percent of sampled series."
-  date: null
-  tested: null
 - domain: "syosetu.org"
   hosts: []
   reason: "blocked"
@@ -1442,12 +1388,6 @@
   hosts: []
   reason: "not_novel"
   disable_reason: "Unreachable and not a content host (review site)."
-  date: null
-  tested: null
-- domain: "zenithtls.com"
-  hosts: []
-  reason: "blocked"
-  disable_reason: "Chapter bodies are sealed ciphertext: the chapter page RSC payload carries sealedContent with v s iv and d fields, and the text is only decrypted client-side. Free chapters exist (price 0, e.g. chapter 43) but no plain text is served. Catalog 105 novels from /api/novels totalDocs; per-novel free and locked split not measured. Tested with curl_cffi on 2026-12-07."
   date: null
   tested: null
 - domain: "zongheng.com"

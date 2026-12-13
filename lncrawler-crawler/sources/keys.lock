@@ -6,6 +6,8 @@
 69shuba.com	zh/69shuba.py
 87percenttranslation.wordpress.com	en/87percenttranslation.py
 88tangeatdrinkread.wordpress.com	en/88tangeatdrinkread.py
+8book.com	zh/8book.py
+8novel.com	zh/8novel.py
 98novels.com	en/98novels.py
 9ethtranslations.wordpress.com	en/9ethtranslations.py
 9kafe.com	en/9kafe.py
@@ -72,6 +74,7 @@ cardboardtranslation.com	en/c/cardboardtranslation.py
 cclawtranslations.home.blog	en/c/cclawtranslations_home_blog.py
 cetranslation.blogspot.com	en/c/cetranslation.py
 charvi novel.blogspot.com	en/c/charvi_novel.py
+cherrymist.cafe	en/c/cherrymist.py
 chichilations.home.blog	en/c/chichilations.py
 chickengege.org	en/c/chickengege.py
 chikari.moe	en/c/chikari.py
@@ -121,6 +124,7 @@ ebanglalibrary.com	bn/e/ebanglalibrary.py
 en.skyworldtl.com	en/s/skyworldtl.py
 ensjtrans.wordpress.com	en/e/ensjtrans.py
 esjzone.cc	zh/e/esjzone.py
+estar.jp	ja/e/estar.py
 etudetranslations.com	en/e/etudetranslations.py
 everythingsweet.me	en/e/everythingsweet.py
 exiledrebelsscanlations.com	en/e/exiledrebels.py
@@ -172,6 +176,7 @@ indratranslations.com	en/i/indratranslations.py
 infinitenoveltranslations.net	en/i/infinitenoveltranslations.py
 inkhubnovels.xyz	en/i/inkhubnovels_xyz.py
 inkytranslator.blogspot.com	en/i/inkytranslator.py
+inner child reads.com	en/i/inner_child_reads.py
 inoveltranslation.com	en/i/inoveltranslation.py
 isotls.com	en/i/isotls.py
 itoshiikoto.wordpress.com	en/i/itoshiikoto.py
@@ -191,6 +196,7 @@ justforfuntrans.com	en/j/justforfuntrans.py
 kaede726.blogspot.com	en/k/kaede726.py
 kakuyomu.jp	jp/kakuyomu.py
 kanunu8.com	zh/k/kanunu8.py
+kawebook.com	th/k/kawebook.py
 kaystls.site	en/k/kaystls.py
 kinokura.wordpress.com	en/k/kinokura.py
 kirikotranslations.wordpress.com	en/k/kirikotranslations.py
@@ -248,6 +254,7 @@ mznrgntranslations.blogspot.com	en/m/mznrgntranslations.py
 nascentscans.com	en/n/nascentscans.py
 ncode.syosetu.com	jp/s/syosetu.py
 negaraizu.wordpress.com	en/n/negaraizu.py
+neopage.com	ja/n/neopage.py
 neverlandtranslations.wordpress.com	en/n/neverlandtranslations.py
 newurbantranslation.blogspot.com	en/n/newurbantranslation.py
 nhvnovels.com	en/n/nhvnovels.py
@@ -300,6 +307,7 @@ novelworldtranslations.blogspot.com	en/n/novelworldtranslations.py
 noveostories.com	en/n/noveostories.py
 novgo.net	en/n/novgo.py
 novlay.com	ar/n/novlay.py
+nulltranslation.com	en/n/nulltranslation.py
 oasistranslations.wordpress.com	es/o/oasistranslations.py
 oceanstale.com	en/o/oceanstale.py
 one fourthassed.blogspot.com	en/o/one_fourthassed.py
@@ -387,6 +395,7 @@ stabbingwithasyringe.home.blog	en/s/stabbingwithasyringe.py
 starlit tales.com	en/s/starlit_tales.py
 starlitscrolls.com	en/s/starlitscrolls.py
 storiesrealm.com	en/s/storiesrealm.py
+storyseedling.com	en/s/storyseedling.py
 sutekisteaktranslations.com	en/s/sutekisteaktranslations.py
 suzurantranslations.wordpress.com	en/s/suzurantranslations.py
 sweetdreamstranslations.blogspot.com	en/s/sweetdreamstranslations.py
@@ -457,6 +466,7 @@ xxsy.net	zh/x/xxsy.py
 yumeneijiworks.com	en/y/yumeneijiworks.py
 yunyuntranslations.wordpress.com	en/y/yunyuntranslations.py
 yuritranslations.wordpress.com	en/y/yuritranslations.py
+zenithtls.com	en/z/zenithtls.py
 zeustranslations.blogspot.com	en/z/zeustranslations.py
 zhi end.blogspot.com	id/zhiend.py
 zhuzhiteahouse.com	en/z/zhuzhiteahouse.py
@@ -468,8 +478,6 @@ zzznovels.wixsite.com	en/z/zzznovels.py
 # is never silently removed; the set must match sources/disabled.yaml exactly.
 17k.com	disabled.yaml
 33bqg.com	disabled.yaml
-8book.com	disabled.yaml
-8novel.com	disabled.yaml
 99csw.com	disabled.yaml
 aileen novel.online	disabled.yaml
 anyaru.com	disabled.yaml
@@ -497,7 +505,6 @@ cabaca.id	disabled.yaml
 cangji.net	disabled.yaml
 celestia05.wordpress.com	disabled.yaml
 centralnovel.com	disabled.yaml
-cherrymist.cafe	disabled.yaml
 ciweimao.com	disabled.yaml
 ciyuanji.com	disabled.yaml
 convallariaslibrary.com	disabled.yaml
@@ -509,7 +516,6 @@ easternwordsmith.com	disabled.yaml
 ebooklist.ir	disabled.yaml
 efpfanfic.net	disabled.yaml
 elibraryofcambodia.org	disabled.yaml
-estar.jp	disabled.yaml
 famtl.vercel.app	disabled.yaml
 fanfic.es	disabled.yaml
 fanfiction.pl	disabled.yaml
@@ -535,13 +541,11 @@ hostednovel.com	disabled.yaml
 hottruyen.vn	disabled.yaml
 indolightnovel.com	disabled.yaml
 inkitt.com	disabled.yaml
-inner child reads.com	disabled.yaml
 jjwxc.net	disabled.yaml
 jnovels.com	disabled.yaml
 joara.com	disabled.yaml
 justlightnovels.com	disabled.yaml
 katreadingcafe.com	disabled.yaml
-kawebook.com	disabled.yaml
 kbm.id	disabled.yaml
 kisahnovel.com	disabled.yaml
 kitenovel.com	disabled.yaml
@@ -575,7 +579,6 @@ myanbooklibrary.blogspot.com	disabled.yaml
 mydramanovel.com	disabled.yaml
 n.ziyouz.com	disabled.yaml
 ncs69.blogspot.com	disabled.yaml
-neopage.com	disabled.yaml
 neverlandtls.wordpress.com	disabled.yaml
 nextnovels.com	disabled.yaml
 noicetranslations.com	disabled.yaml
@@ -613,7 +616,6 @@ novelturk.com	disabled.yaml
 novelupdates.com	disabled.yaml
 novelyra.com	disabled.yaml
 novema.jp	disabled.yaml
-nulltranslation.com	disabled.yaml
 nunubook.com	disabled.yaml
 oceanofepub.net	disabled.yaml
 omofictions.com	disabled.yaml
@@ -660,7 +662,6 @@ spiritfanfiction.com	disabled.yaml
 sstruyen.vn	disabled.yaml
 storiesecho.com	disabled.yaml
 storylog.co	disabled.yaml
-storyseedling.com	disabled.yaml
 syosetu.org	disabled.yaml
 tadu.com	disabled.yaml
 tangerinearchive.com	disabled.yaml
@@ -702,5 +703,4 @@ yomu.com.br	disabled.yaml
 yoru.world	disabled.yaml
 yourhiddenpoem.blogspot.com	disabled.yaml
 yousuu.com	disabled.yaml
-zenithtls.com	disabled.yaml
 zongheng.com	disabled.yaml

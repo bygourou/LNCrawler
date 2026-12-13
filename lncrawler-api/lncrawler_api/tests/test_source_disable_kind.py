@@ -51,8 +51,6 @@ MIGRATED_DOMAINS = frozenset(
     {
         "17k.com",
         "33bqg.com",
-        "8book.com",
-        "8novel.com",
         "99csw.com",
         "aileen novel.online",
         "anyaru.com",
@@ -80,7 +78,6 @@ MIGRATED_DOMAINS = frozenset(
         "cangji.net",
         "celestia05.wordpress.com",
         "centralnovel.com",
-        "cherrymist.cafe",
         "ciweimao.com",
         "ciyuanji.com",
         "convallariaslibrary.com",
@@ -92,7 +89,6 @@ MIGRATED_DOMAINS = frozenset(
         "ebooklist.ir",
         "efpfanfic.net",
         "elibraryofcambodia.org",
-        "estar.jp",
         "famtl.vercel.app",
         "fanfic.es",
         "fanfiction.pl",
@@ -118,13 +114,11 @@ MIGRATED_DOMAINS = frozenset(
         "hottruyen.vn",
         "indolightnovel.com",
         "inkitt.com",
-        "inner child reads.com",
         "jjwxc.net",
         "jnovels.com",
         "joara.com",
         "justlightnovels.com",
         "katreadingcafe.com",
-        "kawebook.com",
         "kbm.id",
         "kisahnovel.com",
         "kitenovel.com",
@@ -157,7 +151,6 @@ MIGRATED_DOMAINS = frozenset(
         "myanbooklibrary.blogspot.com",
         "mydramanovel.com",
         "n.ziyouz.com",
-        "neopage.com",
         "neverlandtls.wordpress.com",
         "nextnovels.com",
         "noicetranslations.com",
@@ -195,7 +188,6 @@ MIGRATED_DOMAINS = frozenset(
         "novelupdates.com",
         "novelyra.com",
         "novema.jp",
-        "nulltranslation.com",
         "nunubook.com",
         "oceanofepub.net",
         "omofictions.com",
@@ -242,7 +234,6 @@ MIGRATED_DOMAINS = frozenset(
         "sstruyen.vn",
         "storiesecho.com",
         "storylog.co",
-        "storyseedling.com",
         "syosetu.org",
         "tadu.com",
         "tangerinearchive.com",
@@ -284,7 +275,6 @@ MIGRATED_DOMAINS = frozenset(
         "yoru.world",
         "yourhiddenpoem.blogspot.com",
         "yousuu.com",
-        "zenithtls.com",
         "zongheng.com",
     }
 )
@@ -401,9 +391,9 @@ class DisableKindTests(SimpleTestCase):
         # 239 disabled sources remain classified; 238 of them are rows in
         # disabled.yaml and kept the one full implementation (wtrlab) in code. A much
         # smaller total means rows were lost in the migration.
-        self.assertEqual(len(self.rows) + len(self.disabled_crawlers()), 239)
-        self.assertEqual(len(self.rows), 238)
-        self.assertEqual(sum(counts.values()), 239)
+        self.assertEqual(len(self.rows) + len(self.disabled_crawlers()), 229)
+        self.assertEqual(len(self.rows), 228)
+        self.assertEqual(sum(counts.values()), 229)
         self.assertGreater(counts.get("mtl", 0), 20)
         self.assertGreater(counts.get("paywall", 0), 20)
         self.assertGreater(counts.get("blocked", 0), 20)
@@ -433,7 +423,7 @@ class DisableKindTests(SimpleTestCase):
         # cannot know which rows are migrated); this test is the enforcement: any
         # row beyond the allowlist must carry both, and an allowlisted row must
         # still be the null pair it was migrated as.
-        self.assertEqual(len(MIGRATED_DOMAINS), 237)
+        self.assertEqual(len(MIGRATED_DOMAINS), 227)
         self.assertEqual(
             {row.domain for row in self.rows} & MIGRATED_DOMAINS, MIGRATED_DOMAINS
         )
