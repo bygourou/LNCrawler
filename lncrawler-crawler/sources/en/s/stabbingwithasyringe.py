@@ -17,7 +17,7 @@ Translator credit lines are removed from each body.
 
 import re
 from collections.abc import Sequence
-from typing import Any, ClassVar
+from typing import ClassVar
 from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
@@ -70,7 +70,7 @@ def _canonical(url: str) -> str:
     return urlunparse((p.scheme, p.netloc, path, "", "", ""))
 
 
-def _rank(ch: Any) -> int:
+def _rank(ch: Chapter) -> int:
     text = f"{ch.url} {ch.title}"
     if _AFTER.search(text):
         return 2
@@ -93,7 +93,9 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
     )
     body_selector = "div.entry-content"
 
-    def _own_novel_href(self, href: str | Sequence[str] | None, page_url: str) -> None:
+    def _own_novel_href(
+        self, href: str | Sequence[str] | None, page_url: str
+    ) -> str | None:
         """A novel page: <section>/<novel>/ on this blog, canonical form. Not the index or a query link."""
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
@@ -104,20 +106,23 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             return None
         return _canonical(url).rstrip("/")
 
-    def _chapter_href(self, href: str | Sequence[str] | None, page_url: str) -> Any:
+    def _chapter_href(
+        self, href: str | Sequence[str] | None, page_url: str
+    ) -> str | None:
         url = super()._chapter_href(href, page_url)
         return _canonical(url) if url else None
 
-    def is_chapter(self, url: str, title: str):
+    def is_chapter(self, url: str, title: str) -> bool:
         return (
             not _FULL_TEXT.search(urlparse(url).path)
             and title.strip().lower() != "full text"
         )
 
-    def _novel_links(self, soup: BeautifulSoup, page_url: str) -> Any:
+    def _novel_links(self, soup: BeautifulSoup, page_url: str) -> list[tuple[str, str]]:
         """Index links with titles from their link text. Image-only anchors have none, so the
         text is taken from all anchors of a novel; a novel with no text takes its own heading."""
-        texts, order = {}, []
+        texts: dict[str, str] = {}
+        order: list[str] = []
         for a in soup.select(self.novel_link_selector):
             url = self._own_novel_href(a.get("href", ""), page_url)
             if not url:
@@ -127,7 +132,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             text = " ".join(a.get_text(" ", strip=True).split())
             if text:
                 texts.setdefault(url, text)
-        found: list[Any] = []
+        found: list[tuple[str, str]] = []
         for url in order:
             title = texts.get(url)
             if not title:
@@ -140,7 +145,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             found.append((url, title))
         return found
 
-    def _live_novels(self) -> Any:
+    def _live_novels(self) -> list[SearchResult]:
         """The index is one page, read live (no catalog cache). Read once per instance."""
         if self._novels is None:
             self._novels = [
@@ -163,9 +168,10 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             for ch in self.chapters
             if not _FULL_TEXT.search(ch.url) and not _NO_NUMBER.search(ch.url)
         ]
-        keyed: list[Any] = []
+        keyed: list[tuple[int | None, int, Chapter]] = []
         for i, ch in enumerate(self.chapters):
             m = _VOLUME.search(ch.url)
+            vol: int | None
             if m:
                 vol = int(m.group(1))
             elif _FRONT.search(ch.url):
@@ -174,17 +180,17 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
                 vol = None  # epilogue, afterstories: after the last numbered volume
             keyed.append((vol, i, ch))
         top = max((v for v, _, _ in keyed if v is not None), default=0)
-        keyed = [(top + 1 if v is None else v, i, ch) for v, i, ch in keyed]
+        ranked = [(top + 1 if v is None else v, i, ch) for v, i, ch in keyed]
         # volume, then the story's epilogue, then afterstories, then listing order
-        keyed.sort(key=lambda k: (k[0], _rank(k[2]), k[1]))
+        ranked.sort(key=lambda k: (k[0], _rank(k[2]), k[1]))
         self.chapters = []
-        for vol, _, ch in keyed:
-            ch.volume = vol
+        volume_ids: set[int] = set()
+        for vol_id, _, ch in ranked:
+            ch.volume = vol_id
             ch.id = len(self.chapters) + 1
             self.chapters.append(ch)
-        self.volumes = [
-            Volume(id=v) for v in sorted({ch.volume for ch in self.chapters})
-        ]
+            volume_ids.add(vol_id)
+        self.volumes = [Volume(id=v) for v in sorted(volume_ids)]
 
         page = self.get_soup(self.novel_url).select_one("div.entry-content")
         if page is None:
@@ -201,7 +207,7 @@ class StabbingWithASyringeCrawler(WPComHTMLTemplate):
             if not m:
                 continue
             self.novel_author = m.group(1).strip()
-            blurb: list[Any] = []
+            blurb: list[str] = []
             for para in paras[i + 1 :]:
                 if _BLURB_END.match(para):
                     break

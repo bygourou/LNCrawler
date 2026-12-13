@@ -53,7 +53,7 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
 
     def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
         soup = self.get_soup(
-            str(f"{self.home_url}series-finder/?sf=1&sh={quote_plus(query)}")
+            f"{self.home_url}series-finder/?sf=1&sh={quote_plus(str(query))}"
         )
         yield from soup.select(".search_main_box .search_title a[href]")
 
@@ -93,20 +93,22 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
         logger.debug(self.novel_url)
         self.visit(self.novel_url)
         self.browser.wait(".fictionposts-template-default")
+        return self.browser.soup
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".fic_title")
         assert tag, "No title found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.text.strip()
 
-    def parse_cover(self, soup: BeautifulSoup) -> str:
+    def parse_cover(self, soup: BeautifulSoup) -> str | None:
         tag = soup.select_one(".fic_image img")
         if not tag:
-            return
+            return None
         if tag.has_attr("data-src"):
             return self.absolute_url(tag["data-src"])
         if tag.has_attr("src"):
             return self.absolute_url(tag["src"])
+        return None
 
     def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         for a in soup.select(".auth_name_fic"):
@@ -124,13 +126,11 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
         self,
     ) -> Generator[Chapter | Volume]:
         _pages = max(
-            str(
-                [
-                    int(cast("re.Match[str]", digit_regex.search(a["href"])).group(1))
-                    for a in self.browser.soup.select(".simple-pagination a")
-                    if digit_regex.search(a["href"]) is not None
-                ]
-            )
+            [
+                int(cast("re.Match[str]", digit_regex.search(str(a["href"]))).group(1))
+                for a in self.browser.soup.select(".simple-pagination a")
+                if digit_regex.search(str(a["href"])) is not None
+            ]
         )
         if not _pages:
             _pages = 1
@@ -184,4 +184,6 @@ class ScribbleHubCrawler(SearchableBrowserTemplate):
         self.browser.wait("main#main")
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one("#chp_raw")
+        tag = soup.select_one("#chp_raw")
+        assert tag, "No chapter body found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        return tag

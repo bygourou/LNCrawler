@@ -127,7 +127,7 @@ def _key(text: str) -> tuple[Any, ...]:
     )
 
 
-def _kind(rest: str) -> tuple[Any, ...]:
+def _kind(rest: str) -> tuple[str, ...]:
     """'' or '(Edited vers.)' is the main text of a chapter; '– Side Story' or 'Epilogue 1' is another work."""
     if _SIDE_RE.search(rest):
         return ("side", " ".join(re.findall(r"[a-z0-9]+", rest.lower())))
@@ -172,9 +172,9 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._translators: dict[str, Any] = {}
-        self._editors: dict[str, Any] = {}
-        self._labels: dict[str, Any] = {}
+        self._translators: dict[str, None] = {}
+        self._editors: dict[str, None] = {}
+        self._labels: dict[str, str] = {}
 
     def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
@@ -190,7 +190,9 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if _NOTICE_TITLE_RE.search(unescape(post.get("title") or "")):
             return True
         soup = self.make_soup(content)
-        offsite = any(_is_offsite(a.get("href", "")) for a in soup.select("a[href]"))
+        offsite = any(
+            _is_offsite(str(a.get("href", ""))) for a in soup.select("a[href]")
+        )
         for a in soup.select("a"):
             a.decompose()
         words = len(soup.get_text(" ", strip=True).split())
@@ -238,12 +240,13 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def _drop_repeats(self) -> None:
         """Parts and side works are all kept. A repost (same number and kind) keeps the post whose body
         names that number, else the newest."""
-        groups: dict[str, Any] = {}
+        groups: dict[tuple[str, tuple[str, ...]], list[int]] = {}
         for i, ch in enumerate(self.chapters):
             m = _CHAPTER_RE.search(ch.title)
             if m and not _PART_RE.match(m.group(2)):
-                groups.setdefault((m.group(1), _kind(m.group(2))), []).append(i)
-        drop = set()
+                key: tuple[str, tuple[str, ...]] = (m.group(1), _kind(m.group(2)))
+                groups.setdefault(key, []).append(i)
+        drop: set[int] = set()
         for (number, _), idxs in groups.items():
             if len(idxs) < 2:
                 continue
@@ -255,11 +258,15 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         self.chapters = [ch for i, ch in enumerate(self.chapters) if i not in drop]
         # Numbered chapters are sorted by number into the slots they hold (parts of one number keep
         # posting order). Unnumbered entries keep their slot, except a prologue, which goes first.
-        nums = [_CHAPTER_RE.search(ch.title) for ch in self.chapters]
-        slots = [i for i, m in enumerate(nums) if m]
+        numbers: dict[int, re.Match[str]] = {
+            i: m
+            for i, ch in enumerate(self.chapters)
+            if (m := _CHAPTER_RE.search(ch.title)) is not None
+        }
+        slots = list(numbers)
         chapters = list(self.chapters)
         for slot, i in zip(
-            slots, sorted(slots, key=lambda i: (float(nums[i].group(1)), i))
+            slots, sorted(slots, key=lambda i: (float(numbers[i].group(1)), i))
         ):
             chapters[slot] = self.chapters[i]
         heads = [
@@ -276,15 +283,15 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def _split_volumes(self) -> None:
         """Volume from a 'Vol.N' title prefix (dropped from the title); no prefix keeps the previous one."""
         current = 1
+        volume_ids: set[int] = set()
         for ch in self.chapters:
             m = _VOL_RE.search(ch.title)
             if m:
                 current = int(m.group(1))
                 ch.title = (ch.title[: m.start()] + ch.title[m.end() :]).strip()
             ch.volume = current
-        self.volumes = [
-            Volume(id=i) for i in sorted({ch.volume for ch in self.chapters})
-        ]
+            volume_ids.add(current)
+        self.volumes = [Volume(id=i) for i in sorted(volume_ids)]
 
     def _series_name(self) -> tuple[Any, ...]:
         """The series name most chapter titles start with ('The Return of the former hero ch.5' -> ...)."""
@@ -373,7 +380,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                         self._add_name(self._editors, name)
 
     @staticmethod
-    def _add_name(names: dict[str, Any], name: str) -> None:
+    def _add_name(names: dict[str, None], name: str) -> None:
         """Keeps the first spelling; 'Saint Devil' and 'SaintDevil' are one person."""
         key = re.sub(r"\s+", "", name).lower()
         if key not in {re.sub(r"\s+", "", n).lower() for n in names}:

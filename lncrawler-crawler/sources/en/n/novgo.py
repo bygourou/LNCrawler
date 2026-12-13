@@ -1,9 +1,7 @@
 import logging
 import re
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
-
-from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -116,10 +114,13 @@ class NovgoCrawler(Crawler):
             for a in page_soup.select('a.con[href*="/chapter-"]'):
                 url = self.absolute_url(a["href"])
                 if url not in found:
-                    title = str(a.get("title") or a.get_text(" ", strip=True) or "")
-                    assert title is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
-                    title = cast(Tag, " ".join(title.replace("\u200b", "").split()))
-                    found[url] = re.sub(r"^Chapter\s*[–-]\s*(\d)", r"Chapter \1", title)
+                    raw_title = a.get("title") or a.get_text(" ", strip=True) or ""
+                    chapter_title = " ".join(
+                        str(raw_title).replace("\u200b", "").split()
+                    )
+                    found[url] = re.sub(
+                        r"^Chapter\s*[–-]\s*(\d)", r"Chapter \1", chapter_title
+                    )
 
         # The number comes from the title: decimal chapters (392.1) have
         # "3921" in their URL.
@@ -127,12 +128,12 @@ class NovgoCrawler(Crawler):
             match = re.match(r"Chapter (\d+(?:\.\d+)?)", item[1])
             return float(match.group(1)) if match else float("inf")
 
-        for index, (url, title) in enumerate(sorted(found.items(), key=order)):
+        for index, (url, chapter_title) in enumerate(sorted(found.items(), key=order)):
             # "Chapter 2165 (END) - Title" -> "Chapter 2165 (END): Title"
-            title = cast(
-                Tag, re.sub(r"^(Chapter \d+(?:\.\d+)?(?: \(END\))?) - ", r"\1: ", title)
+            chapter_title = re.sub(
+                r"^(Chapter \d+(?:\.\d+)?(?: \(END\))?) - ", r"\1: ", chapter_title
             )
-            self.chapters.append(str(Chapter(id=index + 1, title=title, url=url)))
+            self.chapters.append(Chapter(id=index + 1, title=chapter_title, url=url))
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])

@@ -13,7 +13,7 @@ Meta categories (Actualité, Non classé) are skipped.
 import logging
 import re
 from html import unescape
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote_plus, unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -130,7 +130,8 @@ class JgardenCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}category/{slug}/"
 
-    def _api(self, path: str, **params: Any) -> dict[str, Any]:
+    def _api(self, path: str, **params: Any) -> Any:
+        """Raw JSON of a WP REST endpoint: a list for collections, an object for a single one."""
         query = "&".join(f"{k}={quote_plus(str(v))}" for k, v in params.items())
         return self.get_json(f"{self.home_url}wp-json/wp/v2/{path}?{query}")
 
@@ -159,8 +160,11 @@ class JgardenCrawler(Crawler):
     # -- search / browse ----------------------------------------------- #
 
     def search_novel(self, query: str) -> list[SearchResult]:
-        cats = self._api(
-            "categories", search=query, per_page=50, _fields="name,slug,count"
+        cats = cast(
+            list[dict[str, Any]],
+            self._api(
+                "categories", search=query, per_page=50, _fields="name,slug,count"
+            ),
         )
         return [
             SearchResult(
@@ -192,7 +196,10 @@ class JgardenCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         slug = unquote(urlparse(self.novel_url).path.rstrip("/").split("/")[-1])
-        cats = self._api("categories", slug=slug, _fields="id,name,slug,description")
+        cats = cast(
+            list[dict[str, Any]],
+            self._api("categories", slug=slug, _fields="id,name,slug,description"),
+        )
         if not cats:
             raise LNException(f"No novel category found for slug '{slug}'")
         cat = cats[0]
@@ -205,7 +212,10 @@ class JgardenCrawler(Crawler):
 
         page_slug = match_page_slug(cat["slug"], self._series_page_slugs())
         if page_slug:
-            pages = self._api("pages", slug=page_slug, _fields="content")
+            pages = cast(
+                list[dict[str, Any]],
+                self._api("pages", slug=page_slug, _fields="content"),
+            )
             if pages:
                 self._read_series_page(self.make_soup(pages[0]["content"]["rendered"]))
         else:
@@ -295,7 +305,9 @@ class JgardenCrawler(Crawler):
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         slug = unquote(urlparse(chapter.url).path.rstrip("/").split("/")[-1])
-        posts = self._api("posts", slug=slug, _fields="content")
+        posts = cast(
+            list[dict[str, Any]], self._api("posts", slug=slug, _fields="content")
+        )
         if not posts:
             raise LNException(f"Chapter not found: {chapter.url}")
         soup = self.make_soup(posts[0]["content"]["rendered"])

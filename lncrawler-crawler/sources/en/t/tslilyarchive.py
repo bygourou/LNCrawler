@@ -49,7 +49,7 @@ class TSLilyArchiveCrawler(Crawler):
     def _novel_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out: list[SearchResult] = []
         for a in soup.select('a[href*="/novels/"]'):
-            url = urljoin(self.home_url, a.get("href", ""))
+            url = urljoin(self.home_url, str(a.get("href", "")))
             if not re.fullmatch(re.escape(self.home_url) + r"novels/[^/?#]+/", url):
                 continue
             img = a.find("img", alt=True)
@@ -72,7 +72,7 @@ class TSLilyArchiveCrawler(Crawler):
                     if h and h.get_text(strip=True):
                         title = h.get_text(" ", strip=True)
                         break
-            out.append(str(SearchResult(title=title or url, url=url)))
+            out.append(SearchResult(title=title or url, url=url))
         return out
 
     def _catalog(self) -> list[SearchResult]:
@@ -149,14 +149,19 @@ class TSLilyArchiveCrawler(Crawler):
                 locked += 1
                 continue
             p = li.select_one("p")
-            free.append((a["href"], p.get_text(" ", strip=True) if p else ""))
-        seen = set()
-        for url, title in sorted(free, key=str(lambda x: _chapter_no(x[0]))):
+            free.append((str(a["href"]), p.get_text(" ", strip=True) if p else ""))
+        seen: set[str] = set()
+        for url, chapter_title in sorted(free, key=lambda x: _chapter_no(x[0])):
             if url in seen:
                 continue
             seen.add(url)
             self.chapters.append(
-                str(Chapter(id=len(self.chapters) + 1, title=title, url=url, volume=1))
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=chapter_title,
+                    url=url,
+                    volume=1,
+                )
             )
         if locked:
             logger.info("Skipped %d paid chapter(s) of %s", locked, self.novel_url)

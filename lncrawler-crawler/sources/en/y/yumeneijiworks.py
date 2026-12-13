@@ -35,10 +35,10 @@ class YumeNeijiWorksCrawler(Crawler):
     def _catalog(self) -> list[SearchResult]:
         if not self._catalog_cache:
             soup = self.get_soup(f"{self.home_url}novels/")
-            seen: dict[str, Any] = {}
+            seen: dict[str, SearchResult] = {}
             for a in soup.select("a[href]"):
                 url = (
-                    _ALIAS.sub(self.home_url, urljoin(self.home_url, a["href"]))
+                    _ALIAS.sub(self.home_url, urljoin(self.home_url, str(a["href"])))
                     .split("?")[0]
                     .split("#")[0]
                 )
@@ -99,11 +99,11 @@ class YumeNeijiWorksCrawler(Crawler):
         self.novel_synopsis = "\n".join(paras[:6])
 
         self.volumes = [Volume(id=1)]
-        seen = set()
+        seen: set[str] = set()
         for a in body.select("a[href]"):
-            url = _ALIAS.sub(self.home_url, urljoin(self.home_url, a["href"])).split(
-                "#"
-            )[0]
+            url = _ALIAS.sub(
+                self.home_url, urljoin(self.home_url, str(a["href"]))
+            ).split("#")[0]
             if (
                 url in seen
                 or not _DATED.search(url)

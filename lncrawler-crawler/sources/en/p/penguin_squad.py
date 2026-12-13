@@ -167,7 +167,7 @@ class PenguinSquadCrawler(Crawler):
             image = meta.get("content") if isinstance(meta, Tag) else None
         self.novel_cover = self.absolute_url(image) if image else None
 
-        meta = str(soup.select_one('meta[name="description"]'))
+        meta = soup.select_one('meta[name="description"]')
         self.novel_synopsis = (
             (str(meta.get("content") or "")).strip() if isinstance(meta, Tag) else ""
         )
@@ -189,7 +189,7 @@ class PenguinSquadCrawler(Crawler):
         )
         self.novel_tags = self.genres + self.tags
 
-        rows: dict[str, Any] = {}
+        rows: dict[int, Any] = {}
         for obj in rsc_objects(rsc_payload(html), _CHAPTER_START):
             number = obj.get("chapter_number")
             if isinstance(number, int) and obj.get("slug"):

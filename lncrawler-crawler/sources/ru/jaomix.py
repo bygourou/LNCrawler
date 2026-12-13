@@ -27,11 +27,11 @@ class JaomixCrawler(Crawler):
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.base_url[0]}?searchrn={quote_plus(query)}")
         return [
-            {
-                "title": a["title"],
-                "url": self.absolute_url(a["href"]),
-                "cover": self.image_url(a.select_one("img")),
-            }
+            SearchResult(
+                title=str(a["title"]),
+                url=self.absolute_url(a["href"]),
+                cover=self.image_url(a.select_one("img")),
+            )
             for a in soup.select(".img-home a[title][href]")
         ][:10]
 
@@ -45,8 +45,8 @@ class JaomixCrawler(Crawler):
                 break
             for a in items:
                 results.append(
-                    str(
-                        SearchResult(title=a["title"], url=self.absolute_url(a["href"]))
+                    SearchResult(
+                        title=str(a["title"]), url=self.absolute_url(a["href"])
                     )
                 )
             page += 1
@@ -120,15 +120,14 @@ class JaomixCrawler(Crawler):
             for o in soup.select("select.sel-toc option[value]")
             if str(o["value"]).strip() not in ("", "0")
         ]
-        if not pages:
-            pages = None  # no TOC select: the novel page itself is the list
-        elif len(pages) > MAX_TOC_PAGES:
+        if len(pages) > MAX_TOC_PAGES:
             logger.warning(
                 "TOC has %d blocks, reading only %d", len(pages), MAX_TOC_PAGES
             )
             pages = pages[:MAX_TOC_PAGES]
 
-        blocks = pages or [None]
+        # No TOC select (or an empty one): the novel page itself is the list.
+        blocks: list[str | None] = [*pages] if pages else [None]
         found: list[Any] = []
         seen = set()
         empty_streak = 0

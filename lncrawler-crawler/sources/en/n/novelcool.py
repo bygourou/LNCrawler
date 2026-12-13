@@ -51,12 +51,12 @@ class NovelCool(Crawler):
 
         results: list[SearchResult] = []
         for item in soup.select("div.book-item"):
-            a = str(item.select_one(".book-info a[itemprop='url']") or "")
+            a = item.select_one(".book-info a[itemprop='url']")
             if not a:
                 continue
             results.append(
                 SearchResult(
-                    title=a.get("title", a.text).strip(),
+                    title=str(a.get("title", a.text)).strip(),
                     url=self.absolute_url(a["href"]),
                     cover=self.image_url(item.select_one("img[itemprop='image']")),
                 )
@@ -67,12 +67,12 @@ class NovelCool(Crawler):
         soup = self.get_soup(f"{self.home_url}category/popular.html")
         results: list[SearchResult] = []
         for item in soup.select("div.book-item"):
-            a = str(item.select_one("a[title][href]"))
+            a = item.select_one("a[title][href]")
             if not a:
                 continue
             results.append(
                 SearchResult(
-                    title=(a.get("title") or a.text).strip(),
+                    title=str(a.get("title") or a.text).strip(),
                     url=self.absolute_url(a["href"]),
                 )
             )
@@ -183,7 +183,7 @@ class NovelCool(Crawler):
         for page_url in page_urls:
             page = self.get_soup(page_url)
             for img in page.select("img.mangaread-manga-pic"):
-                src = img.get("src") or img.get("data-src")
+                src = str(img.get("src") or img.get("data-src") or "")
                 if src:
-                    body.append(str(page.new_tag("img", src=src)))
+                    body.append(page.new_tag("img", src=src))
         return self.cleaner.extract_contents(body)
