@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 from datetime import timedelta
 from io import StringIO
-from typing import Never
+from typing import Any, Never
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -57,14 +57,14 @@ URL = "http://site.test/story"
 
 
 def v3_record(
-    chapters,
-    title=TITLE,
-    url=URL,
-    source_key="site.test",
-    crawl=None,
-    volumes=None,
-    **novel,
-):
+    chapters: list[dict[str, Any]],
+    title: str = TITLE,
+    url: str = URL,
+    source_key: str = "site.test",
+    crawl: dict[str, Any] | None = None,
+    volumes: list[dict[str, Any]] | None = None,
+    **novel: Any,
+) -> dict[str, Any]:
     record = {
         "record_version": 3,
         "novel": {"title": title, "url": url, "source_key": source_key, **novel},
@@ -78,7 +78,14 @@ def v3_record(
     return record
 
 
-def v3_chapter(position, key=None, url=None, body_file=None, title=None, **fields):
+def v3_chapter(
+    position: int,
+    key: str | None = None,
+    url: str | None = None,
+    body_file: str | None = None,
+    title: str | None = None,
+    **fields: Any,
+) -> dict[str, Any]:
     chapter = {
         "key": key or f"/ch{position}",
         "url": url or f"{URL}/{position}",
@@ -90,12 +97,12 @@ def v3_chapter(position, key=None, url=None, body_file=None, title=None, **field
     return chapter
 
 
-def entry(position, **fields):
+def entry(position: int, **fields: Any) -> dict[str, Any]:
     """One chapter of a v3 record, at ``position`` in the list (see `v3_chapter`)."""
     return v3_chapter(position, **fields)
 
 
-def write_meta(source_dir, meta):
+def write_meta(source_dir: str, meta: dict[str, Any]) -> str:
     os.makedirs(source_dir, exist_ok=True)
     path = os.path.join(source_dir, "meta.json")
     with open(path, "w", encoding="utf-8") as handle:
@@ -103,7 +110,7 @@ def write_meta(source_dir, meta):
     return path
 
 
-def write_body(source_dir, name, text):
+def write_body(source_dir: str, name: str, text: str) -> str:
     """Write one body file under the source folder (``json/...``) and return its name."""
     path = os.path.join(source_dir, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -112,17 +119,17 @@ def write_body(source_dir, name, text):
     return name
 
 
-def key_body_name(key) -> str:
+def key_body_name(key: str) -> str:
     """The name a v3 downloader gives a body: ``json/<sha1(key)[:16]>.json``."""
     import hashlib
 
     return f"json/{hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]}.json"
 
 
-def chapter_writes(context):
+def chapter_writes(context: CaptureQueriesContext) -> list[str]:
     """The statements of a `CaptureQueriesContext` that write the chapter table."""
     table = Chapter._meta.db_table
-    writes = []
+    writes: list[str] = []
     for query in context.captured_queries:
         head = " ".join(query["sql"].split()[:4])
         if head.startswith(("INSERT INTO", "UPDATE", "DELETE FROM")) and table in head:
@@ -130,7 +137,7 @@ def chapter_writes(context):
     return writes
 
 
-def chapter_update_fields(sql):
+def chapter_update_fields(sql: str) -> list[str]:
     """The columns an `UPDATE <chapter> SET a = ..., b = ...` statement writes."""
     after_set = sql.split(" SET ", 1)[1]
     # Django writes `SET "col" = CASE WHEN ...` for bulk_update, plain `SET "col" = x` otherwise.
@@ -157,7 +164,7 @@ def chapter_update_fields(sql):
     return sorted(fields)
 
 
-def fingerprint_writes(context):
+def fingerprint_writes(context: CaptureQueriesContext) -> list[str]:
     """The statements of a `CaptureQueriesContext` that write the fingerprint table."""
     table = ChapterFingerprint._meta.db_table
     writes = []
@@ -184,26 +191,31 @@ class ImportFolderTestCase(TestCase):
             override.enable()
             self.addCleanup(override.disable)
 
-    def run_import(self, *args):
+    def run_import(self, *args: str) -> str:
         out = StringIO()
         call_command("run_import", *args, stdout=out)
         return out.getvalue()
 
-    def source_dir(self, novel="story", site="site.test"):
+    def source_dir(self, novel: str = "story", site: str = "site.test") -> str:
         """The library folder of a source (the import's target)."""
         path = os.path.join(self.library, novel, site)
         os.makedirs(path, exist_ok=True)
         return path
 
-    def import_meta(self, meta, novel="story", site="site.test"):
+    def import_meta(
+        self, meta: dict[str, Any], novel: str = "story", site: str = "site.test"
+    ) -> NovelFromSource:
         path = write_meta(self.source_dir(novel, site), meta)
         return NovelFromSource.from_meta_json(path)
 
 
 class RunImportTests(ImportFolderTestCase):
     def make_source(
-        self, novel_folder="wrong-name", source_folder="site", chapter_files="json"
-    ):
+        self,
+        novel_folder: str = "wrong-name",
+        source_folder: str = "site",
+        chapter_files: str | None = "json",
+    ) -> str:
         """A source folder in the import folder with junk; ``chapter_files`` is "json", "archive" or None."""
         folder = os.path.join(self.imports, novel_folder, source_folder)
         write_meta(folder, v3_record([entry(n) for n in (1, 2)]))
@@ -220,14 +232,14 @@ class RunImportTests(ImportFolderTestCase):
             _write(os.path.join(folder, "json.7z"), b"7z-archive")
         return folder
 
-    def library_folder(self, title=TITLE, source="site"):
+    def library_folder(self, title: str = TITLE, source: str = "site") -> str:
         return os.path.join(self.library, novel_folder_name(title), source)
 
-    def run_failing_import(self, action):
+    def run_failing_import(self, action: str) -> str:
         """Run an import whose from_meta_json writes the rows, then raises."""
         real = NovelFromSource.from_meta_json
 
-        def import_then_fail(meta_path, **kwargs) -> Never:
+        def import_then_fail(meta_path: str, **kwargs: Any) -> Never:
             real(meta_path, **kwargs)
             raise RuntimeError("disk full")
 
@@ -236,12 +248,12 @@ class RunImportTests(ImportFolderTestCase):
         ):
             return self.run_import("--action", action)
 
-    def run_with_foreign_target(self, action):
+    def run_with_foreign_target(self, action: str) -> str:
         """Run an import where a foreign folder appears at the target and the lock is refused."""
         folder = self.make_source()
         foreign = os.path.join(self.library_folder(), "foreign.txt")
 
-        def appear_then_busy(*novels) -> Never:
+        def appear_then_busy(*novels: Any) -> Never:
             _write(foreign, b"mine")
             raise FolderBusy()
 
@@ -265,7 +277,7 @@ class RunImportTests(ImportFolderTestCase):
         )
         return folder
 
-    def assert_skipped(self, folder, reason, out) -> None:
+    def assert_skipped(self, folder: str, reason: str, out: str) -> None:
         self.assertIn(reason, out)
         self.assertTrue(os.path.isfile(os.path.join(folder, "meta.json")))
         self.assertEqual(os.listdir(self.library), [])
@@ -547,7 +559,7 @@ class RunImportTests(ImportFolderTestCase):
         self.assertFalse(Chapter.objects.exists())
 
 
-def _write(path, data=b"") -> None:
+def _write(path: str, data: bytes = b"") -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as handle:
         handle.write(data)
@@ -556,7 +568,7 @@ def _write(path, data=b"") -> None:
 class ImportHasContentStreamTests(ImportFolderTestCase):
     """``has_content`` when meta.json does not decide it: one streamed read of json.7z."""
 
-    def make_source(self):
+    def make_source(self) -> str:
         # No word_count and no fingerprint: the record decides nothing about
         # has_content, so only the streamed body read can.
         folder = os.path.join(self.imports, "wrong-name", "site")
@@ -566,7 +578,7 @@ class ImportHasContentStreamTests(ImportFolderTestCase):
             write_chapter(folder, number)
         return folder
 
-    def archive(self, folder, store=False) -> None:
+    def archive(self, folder: str, store: bool = False) -> None:
         """Pack the loose ``json/`` into a real ``json.7z`` and drop the folder."""
         command = ["7z", "a", "-bso0", "json.7z", "json"]
         if store:
@@ -575,7 +587,7 @@ class ImportHasContentStreamTests(ImportFolderTestCase):
         subprocess.run(command, cwd=folder, check=True, capture_output=True)
         shutil.rmtree(os.path.join(folder, "json"))
 
-    def corrupt_one_member(self, folder) -> None:
+    def corrupt_one_member(self, folder: str) -> None:
         archive = os.path.join(folder, "json.7z")
         with open(archive, "rb") as handle:
             data = handle.read()
@@ -1199,7 +1211,9 @@ class ImportAnomalyTests(ImportFolderTestCase):
         super().setUp()
         self.external = None
 
-    def import_with_counted_bodies(self, count, word_count=1000, rate_limited=False):
+    def import_with_counted_bodies(
+        self, count: int, word_count: int = 1000, rate_limited: bool = False
+    ) -> NovelFromSource:
         chapters = [v3_chapter(n, word_count=word_count) for n in range(1, count + 1)]
         meta = v3_record(
             chapters, crawl={"completed": True, "rate_limited": rate_limited}
@@ -1303,7 +1317,7 @@ class ImportAnomalyTests(ImportFolderTestCase):
             list(source.chapters.values_list("word_count", flat=True)), [10] * 4
         )
 
-    def keep_orphans(self, source, start, count) -> None:
+    def keep_orphans(self, source: NovelFromSource, start: int, count: int) -> None:
         """Rows no crawl lists any more, each with a comment: user data keeps them."""
         for position in range(start, start + count):
             row = Chapter.objects.create(
@@ -1367,7 +1381,7 @@ class ImportAnomalyTests(ImportFolderTestCase):
 class ImportFencingTests(ImportFolderTestCase):
     """The importer locks the Job row and aborts when its attempt changed."""
 
-    def make_job(self, attempt=1):
+    def make_job(self, attempt: int = 1) -> Job:
         return Job.objects.create(
             status=Job.STATUS_DOWNLOADING,
             job_type=Job.JOB_TYPE_DOWNLOAD,
@@ -1407,11 +1421,14 @@ class ImportFencingTests(ImportFolderTestCase):
 class ImportFingerprintTests(ImportFolderTestCase):
     """A fingerprint is inserted, kept, upserted or deleted with the body it describes."""
 
-    def v3_with_fingerprint(self, number, key, body, words=401):
+    def v3_with_fingerprint(
+        self, number: int, key: str, body: str, words: int = 401
+    ) -> tuple[str, tuple[int, int]]:
         folder = self.source_dir(site="site.test")
         name = write_body(folder, key_body_name(key), body)
         fp = fingerprint(f"{body} " + "word " * words)
         self.assertIsNotNone(fp)
+        assert fp is not None
         chapter = v3_chapter(
             number,
             key=key,
@@ -1478,6 +1495,7 @@ class ImportFingerprintTests(ImportFolderTestCase):
         name1 = write_body(folder, key_body_name("/ch0"), "new")
         name2 = write_body(folder, key_body_name("/ch1"), "alpha")
         fp = fingerprint("alpha " + "word " * 401)
+        assert fp is not None
         write_meta(
             folder,
             v3_record(
@@ -1557,7 +1575,15 @@ class ImportSourceLookupTests(ImportFolderTestCase):
 class ImportMatchFallbackTests(ImportFolderTestCase):
     """The two 1:1 fallbacks, which a v2 crawl reaches once its URLs change."""
 
-    def v3_rows(self, position, title, url=None, body_file=None, key=None, **fields):
+    def v3_rows(
+        self,
+        position: int,
+        title: str,
+        url: str | None = None,
+        body_file: str | None = None,
+        key: str | None = None,
+        **fields: Any,
+    ) -> str:
         folder = self.source_dir(site="site.test")
         chapter = v3_chapter(
             position,
@@ -1577,6 +1603,7 @@ class ImportMatchFallbackTests(ImportFolderTestCase):
         )
         row = source.chapters.get()
         fp = fingerprint("word " * 500)
+        assert fp is not None
         ChapterFingerprint.objects.create(
             chapter=row, fingerprint=to_signed(fp[0]), norm_length=fp[1]
         )
@@ -1706,7 +1733,7 @@ class ImportKeylessRowTests(ImportFolderTestCase):
         """
 
         class HookedCrawler:
-            def chapter_key(self, url):
+            def chapter_key(self, url: str) -> str:
                 return "id:" + url.rsplit("/", 1)[-1]
 
         folder = self.source_dir(site="site.test")
@@ -1743,7 +1770,7 @@ class PruneSourceIdsTests(TestCase):
         registry.start()
         self.addCleanup(registry.stop)
 
-    def empty_source(self, slug):
+    def empty_source(self, slug: str) -> NovelFromSource:
         """A source with no chapters and no folder on disk: phase 2 would delete it."""
         return NovelFromSource.objects.create(
             novel=bare_novel(slug, slug),
