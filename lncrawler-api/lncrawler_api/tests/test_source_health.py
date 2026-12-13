@@ -56,7 +56,7 @@ class HealthTestCase(TestCase):
 
     def _finish_source(self, **kwargs: Any) -> ExternalSource:
         """``_finish`` for the cases that must land: fails the test if nothing was written."""
-        source = self._finish_source(**kwargs)
+        source = self._finish(**kwargs)
         assert source is not None  # narrowing for mypy
         return source
 
