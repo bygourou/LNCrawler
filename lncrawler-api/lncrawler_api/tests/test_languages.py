@@ -1,5 +1,7 @@
 """Tests for language filtering and language-aware sources."""
 
+from typing import Any
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -15,6 +17,7 @@ from .helpers import (
     bare_novel,
     make_novel,
     make_source,
+    payload,
     set_adult,
 )
 
@@ -70,13 +73,17 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
 
     def test_language_filtered_suggested_source_matches_language(self) -> None:
         response = self.client.get(reverse("home_page"), {"languages": "fr"})
-        novel = next(n for n in response.data["top_novels"] if n["slug"] == "bilingue")
+        novel = next(
+            n for n in payload(response)["top_novels"] if n["slug"] == "bilingue"
+        )
         self.assertEqual(novel["suggested_source"]["title"], "Français")
 
     def test_suggested_source_falls_back_when_language_absent(self) -> None:
         # English source (worst votes) wins only because fr is excluded.
         response = self.client.get(reverse("home_page"), {"languages": "en"})
-        novel = next(n for n in response.data["top_novels"] if n["slug"] == "bilingue")
+        novel = next(
+            n for n in payload(response)["top_novels"] if n["slug"] == "bilingue"
+        )
         self.assertEqual(novel["suggested_source"]["title"], "English")
 
     def test_language_filter_scopes_view_counts_and_badges(self) -> None:
@@ -84,14 +91,18 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
         NovelFromSource.objects.filter(pk=self.fr_source.pk).update(total_views=7)
 
         response = self.client.get(reverse("home_page"), {"languages": "fr"})
-        novel = next(n for n in response.data["top_novels"] if n["slug"] == "bilingue")
+        novel = next(
+            n for n in payload(response)["top_novels"] if n["slug"] == "bilingue"
+        )
         self.assertEqual(novel["total_views"], 7)
         self.assertEqual(novel["languages"], ["fr"])
 
 
 class ReadingSourceSerializationTests(LanguageAwareSourceTestCase):
-    def _novel(self, response):
-        return next(n for n in response.data["top_novels"] if n["slug"] == "bilingue")
+    def _novel(self, response: object) -> Any:
+        return next(
+            n for n in payload(response)["top_novels"] if n["slug"] == "bilingue"
+        )
 
     def test_reading_source_exposes_history_source_full_metadata(self) -> None:
         # History is on the worst-voted (non-preferred) source: the card must
@@ -153,11 +164,11 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
             language="en",
         )
 
-    def _home_titles(self, response):
-        return [n["slug"] for n in response.data["top_novels"]]
+    def _home_titles(self, response: object) -> list[str]:
+        return [n["slug"] for n in payload(response)["top_novels"]]
 
-    def _search_titles(self, response):
-        return [n["slug"] for n in response.data["results"]]
+    def _search_titles(self, response: object) -> list[str]:
+        return [n["slug"] for n in payload(response)["results"]]
 
     def _flag_adult(self) -> None:
         # Bilingue has two sources: flag both so the novel is adult (2/2).
@@ -196,7 +207,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
 
         hide = self.client.get(reverse("search_novels"), {"adult": "hide"})
         self.assertIn("bilingue", self._search_titles(hide))
-        self.assertEqual(hide.data["hidden_adult"], 0)
+        self.assertEqual(payload(hide)["hidden_adult"], 0)
 
     def test_sitemaps_exclude_adult_novel_and_its_sources(self) -> None:
         from ..views.sitemap import (
@@ -246,7 +257,7 @@ class SearchLanguageFilterTests(LanguageAwareSourceTestCase):
     def test_legacy_single_language_param_still_works(self) -> None:
         response = self.client.get(reverse("search_novels"), {"language": "fr"})
         self.assertEqual(response.status_code, 200)
-        titles = [n["slug"] for n in response.data["results"]]
+        titles = [n["slug"] for n in payload(response)["results"]]
         self.assertEqual(titles, ["bilingue"])
 
     def test_multi_language_param_merges_without_duplicates(self) -> None:
@@ -254,5 +265,5 @@ class SearchLanguageFilterTests(LanguageAwareSourceTestCase):
             reverse("search_novels"), {"languages": ["fr", "en"]}
         )
         self.assertEqual(response.status_code, 200)
-        titles = [n["slug"] for n in response.data["results"]]
+        titles = [n["slug"] for n in payload(response)["results"]]
         self.assertEqual(titles.count("bilingue"), 1)

@@ -2,7 +2,7 @@
 
 import hashlib
 import importlib
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -18,7 +18,7 @@ MIGRATE_FROM = [("lncrawler_api", "0095_mergecandidate_merged_at")]
 MIGRATE_TO = [("lncrawler_api", "0097_candidate_data")]
 
 
-def signature(*pks):
+def signature(*pks: int) -> str:
     return hashlib.sha1(",".join(str(pk) for pk in sorted(pks)).encode()).hexdigest()
 
 
@@ -36,7 +36,7 @@ class CandidateDataMigrationTests(TransactionTestCase):
         # The round trip back past 0130 leaks a duplicate index; see helpers.
         drop_leaked_prewindow_index()
 
-    def _set_created_at(self, model_name, pk, when) -> None:
+    def _set_created_at(self, model_name: str, pk: int, when: datetime) -> None:
         # auto_now_add fields cannot be set on create, so the test sets them afterwards.
         self.old.get_model("lncrawler_api", model_name).objects.filter(pk=pk).update(
             created_at=when
@@ -300,7 +300,7 @@ class CandidateDataMigrationTests(TransactionTestCase):
         r = self.rows
         self._migrate_to_leaf()
 
-        def get(kind, sig):
+        def get(kind: str, sig: str) -> Candidate:
             return Candidate.objects.get(kind=kind, signature=sig)
 
         # Novel merges.
@@ -338,6 +338,7 @@ class CandidateDataMigrationTests(TransactionTestCase):
         self.assertEqual(judged.status, "review")
         self.assertEqual(judged.confidence, 0.9)
         # The answer key the runner and re-decide read is derived from the old verdict.
+        assert judged.verdict is not None
         self.assertEqual(judged.verdict["answer"], "yes")
 
         # Author merges.
@@ -363,8 +364,11 @@ class CandidateDataMigrationTests(TransactionTestCase):
         self.assertEqual(tag.confidence, 0.96)
         self.assertEqual(get("tag_merge", "tag-nomerge").status, "rejected")
         self.assertEqual(get("tag_merge", "tag-nomerge").decided_by, "llm")
+        assert tag.verdict is not None
         self.assertEqual(tag.verdict["answer"], "yes")
-        self.assertEqual(get("tag_merge", "tag-nomerge").verdict["answer"], "no")
+        nomerge_verdict = get("tag_merge", "tag-nomerge").verdict
+        assert nomerge_verdict is not None
+        self.assertEqual(nomerge_verdict["answer"], "no")
         self.assertFalse(
             Candidate.objects.filter(kind="tag_merge", signature="tag-gone").exists()
         )
