@@ -1,7 +1,8 @@
 """Tests for the admin Operations page and the author soft delete actions."""
 
+from collections.abc import Callable
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -9,10 +10,12 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import formats, timezone
 
+from auth_app.models import CustomUser
+
 from ..models import Author, HarvestConfig, ScheduledTask
 
 
-def make_staff(username, *codenames):
+def make_staff(username: str, *codenames: str) -> CustomUser:
     """A staff user holding the given lncrawler_api permissions (no superuser bypass)."""
     user = get_user_model().objects.create_user(
         username, f"{username}@example.com", "pw", is_staff=True
@@ -234,7 +237,7 @@ class OperationsPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
 
-def _in_calling_thread(target) -> None:
+def _in_calling_thread(target: Callable[[], None]) -> None:
     """Stands in for the daemon-thread seam: runs the target in the calling thread."""
     target()
 
@@ -255,7 +258,11 @@ class RunScanAdvisoryLockTests(TestCase):
         "lncrawler_api.services.harvest_service.acquire_scan_lock", return_value=False
     )
     def test_scan_is_skipped_when_the_advisory_lock_is_held(
-        self, acquire, run_scan, release, _connection
+        self,
+        acquire: MagicMock,
+        run_scan: MagicMock,
+        release: MagicMock,
+        _connection: MagicMock,
     ) -> None:
         with self.assertLogs("lncrawler_api.harvest", "INFO") as logs:
             response = self.client.post(self.url, {"action": "run_scan"}, follow=True)
@@ -271,7 +278,11 @@ class RunScanAdvisoryLockTests(TestCase):
         "lncrawler_api.services.harvest_service.acquire_scan_lock", return_value=True
     )
     def test_scan_runs_and_releases_the_advisory_lock(
-        self, acquire, run_scan, release, _connection
+        self,
+        acquire: MagicMock,
+        run_scan: MagicMock,
+        release: MagicMock,
+        _connection: MagicMock,
     ) -> None:
         self.client.post(self.url, {"action": "run_scan"})
 

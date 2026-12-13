@@ -1,4 +1,7 @@
+from typing import Any
+
 from django.core.cache import cache
+from django.core.paginator import Page, Paginator
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
@@ -13,7 +16,7 @@ from ..models import (
 from ..models.sources_models import refresh_novel_adult
 from ..services.novel_naming import refresh_naming
 from ..utils.pagination import paginate
-from .helpers import bare_novel, make_novel, make_source
+from .helpers import bare_novel, make_novel, make_source, payload
 
 
 class FuzzyTitleSearchTests(TestCase):
@@ -25,10 +28,10 @@ class FuzzyTitleSearchTests(TestCase):
             novel_path="b",
         )
 
-    def _titles(self, query):
+    def _titles(self, query: str) -> list[str]:
         response = self.client.get(reverse("search_novels"), {"query": query})
         self.assertEqual(response.status_code, 200)
-        return [n["suggested_source"]["title"] for n in response.data["results"]]
+        return [n["suggested_source"]["title"] for n in payload(response)["results"]]
 
     def test_exact_title_matches(self) -> None:
         self.assertIn("Bungou Stray Dogs", self._titles("bungou stray dogs"))
@@ -59,10 +62,10 @@ class HiddenAdultCountTests(TestCase):
         )
         refresh_novel_adult()
 
-    def _search(self, **params):
+    def _search(self, **params: Any) -> Any:
         response = self.client.get(reverse("search_novels"), params)
         self.assertEqual(response.status_code, 200)
-        return response.data
+        return payload(response)
 
     def test_hide_counts_the_adult_matches_it_drops(self) -> None:
         data = self._search(adult="hide")
@@ -120,12 +123,12 @@ class MultiTitleSearchTests(TestCase):
             AlternativeTitle.objects.create(name="L'Épée du Roi")
         )
 
-    def _titles(self, query):
+    def _titles(self, query: str) -> list[str]:
         response = self.client.get(
             reverse("search_novels"), {"query": query, "adult": "show"}
         )
         self.assertEqual(response.status_code, 200)
-        return [n["suggested_source"]["title"] for n in response.data["results"]]
+        return [n["suggested_source"]["title"] for n in payload(response)["results"]]
 
     def test_source_title_match_ranks_first(self) -> None:
         self.assertEqual(self._titles("martial peak")[0], "Dövüş Zirvesi")
@@ -193,7 +196,7 @@ class MultiTitleSearchTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            [n["slug"] for n in response.data["results"]], ["sorted-story"]
+            [n["slug"] for n in payload(response)["results"]], ["sorted-story"]
         )
 
     def test_sort_breaks_ties_between_equal_title_matches(self) -> None:
@@ -220,7 +223,7 @@ class MultiTitleSearchTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            [n["slug"] for n in response.data["results"]][:2], ["twin-b", "twin-a"]
+            [n["slug"] for n in payload(response)["results"]][:2], ["twin-b", "twin-a"]
         )
 
 
@@ -247,10 +250,10 @@ class HiddenAdultDistinctCountTests(TestCase):
                 source.tags.add(action)
         refresh_novel_adult()
 
-    def _data(self, **params):
+    def _data(self, **params: Any) -> Any:
         response = self.client.get(reverse("search_novels"), params)
         self.assertEqual(response.status_code, 200)
-        return response.data
+        return payload(response)
 
     def test_tag_filter_counts_each_novel_once(self) -> None:
         self.assertEqual(self._data(adult="show", tag="Action")["count"], 2)
@@ -304,12 +307,12 @@ class GenreFilterTests(TestCase):
         self.isekai_source.tags.add(self.isekai)
         self.isekai_source.genres.add(self.isekai)
 
-    def _data(self, **params):
+    def _data(self, **params: Any) -> Any:
         response = self.client.get(reverse("search_novels"), params)
         self.assertEqual(response.status_code, 200)
-        return response.data
+        return payload(response)
 
-    def _titles(self, **params):
+    def _titles(self, **params: Any) -> list[str]:
         return sorted(
             n["suggested_source"]["title"] for n in self._data(**params)["results"]
         )
@@ -325,7 +328,7 @@ class GenreFilterTests(TestCase):
             reverse("autocomplete_suggestion"), {"type": "genre", "query": "fantasy"}
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([s["name"] for s in response.data], ["Fantasy"])
+        self.assertEqual([s["name"] for s in payload(response)], ["Fantasy"])
 
     def test_several_genres_intersect(self) -> None:
         # One chained filter per value: a novel must carry every requested genre,
@@ -344,14 +347,14 @@ class GenreFilterTests(TestCase):
             reverse("autocomplete_suggestion"), {"type": "genre", "query": "fantasia"}
         )
         self.assertEqual(genre_alias.status_code, 200)
-        self.assertEqual([s["name"] for s in genre_alias.data], ["Fantasy"])
-        self.assertEqual(genre_alias.data[0].get("alias"), "Fantasia")
+        self.assertEqual([s["name"] for s in payload(genre_alias)], ["Fantasy"])
+        self.assertEqual(payload(genre_alias)[0].get("alias"), "Fantasia")
 
         plain_alias = self.client.get(
             reverse("autocomplete_suggestion"), {"type": "genre", "query": "wyvern"}
         )
         self.assertEqual(plain_alias.status_code, 200)
-        self.assertEqual(plain_alias.data, [])
+        self.assertEqual(payload(plain_alias), [])
 
     def test_genres_intersect_across_the_sources_of_one_novel(self) -> None:
         # Pinned chained-filter semantics: source1 carries Fantasy, source2 of
@@ -421,7 +424,7 @@ class PaginateCountParamTests(TestCase):
                 title=f"Pag {index}", slug=f"pag-{index}", novel_path=f"pag-{index}"
             )
 
-    def _paginate(self, **kwargs):
+    def _paginate(self, **kwargs: Any) -> tuple[Paginator[Any], Page[Any]]:
         request = RequestFactory().get("/", {"page": "2", "page_size": "2"})
         return paginate(
             request, Novel.objects.order_by("canonical_source__title"), 20, 50, **kwargs
