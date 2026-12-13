@@ -28,7 +28,7 @@ class RazureCrawler(Crawler):
     def _listing(self, query: str = "") -> list[SearchResult]:
         """Novel-type series from the site's own Type filter. Pages end at the first empty page."""
         out: list[SearchResult] = []
-        seen = set()
+        seen: set[str] = set()
         extra = f"&search={quote_plus(query)}" if query else ""
         for page in range(1, 51):
             path = "series/" if page == 1 else f"series/page/{page}/"
@@ -38,21 +38,21 @@ class RazureCrawler(Crawler):
                 break
             for card in cards:
                 link = card.select_one("a.wtr-arc-card__hit[href]")
-                if link is None or link["href"] in seen:
+                if link is None:
                     continue
-                seen.add(link["href"])
+                href = str(link["href"])
+                if href in seen:
+                    continue
+                seen.add(href)
                 title = card.select_one(".wtr-arc-card__over-title")
                 img = card.select_one("img")
                 out.append(
-                    str(
-                        SearchResult(
-                            title=title.get_text(" ", strip=True)
-                            if title
-                            else (img.get("alt", "") if img else ""),
-                            url=link["href"],
-                            cover=self.image_url(img) if img else None,
-                        )
-                        or ""
+                    SearchResult(
+                        title=title.get_text(" ", strip=True)
+                        if title
+                        else str(img.get("alt", "") if img else ""),
+                        url=href,
+                        cover=self.image_url(img) if img else None,
                     )
                 )
         return out
@@ -111,9 +111,9 @@ class RazureCrawler(Crawler):
         ]
 
         locked = 0
-        seen = set()
+        seen: set[str] = set()
         for row in soup.select("a.cn-chapter-row"):
-            url = row.get("href")
+            url = str(row.get("href") or "")
             if row.get("data-premium") == "1":
                 locked += 1
                 continue
@@ -125,13 +125,11 @@ class RazureCrawler(Crawler):
             for extra in title.select(".cn-row-lock, .cn-unlock-date-pill"):
                 extra.extract()
             self.chapters.append(
-                str(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        volume=1,
-                        url=url,
-                        title=" ".join(title.get_text(" ", strip=True).split()),
-                    )
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    volume=1,
+                    url=url,
+                    title=" ".join(title.get_text(" ", strip=True).split()),
                 )
             )
         if locked:

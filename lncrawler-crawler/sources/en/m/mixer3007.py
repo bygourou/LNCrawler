@@ -17,6 +17,7 @@ are skipped and counted by the template.
 import logging
 import re
 import unicodedata
+from collections.abc import MutableMapping, Sequence
 from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
@@ -49,10 +50,10 @@ def _norm_title(title: str) -> str:
 def _is_past_last_page(error: Exception) -> bool:
     """True for WordPress' answer to a page past the last one (400 rest_post_invalid_page_number)."""
     response = getattr(error, "response", None)
-    if getattr(response, "status_code", None) != 400:
+    if response is None or getattr(response, "status_code", None) != 400:
         return False
     try:
-        return response.json().get("code") == "rest_post_invalid_page_number"
+        return bool(response.json().get("code") == "rest_post_invalid_page_number")
     except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
         return False
 
@@ -93,7 +94,12 @@ class Mixer3007Crawler(WPCategoryTemplate):
     def api(self) -> str:
         return "https://public-api.wordpress.com/wp/v2/sites/mixer3007.wordpress.com/"
 
-    def get_json(self, url: str, headers: Any = None, **kwargs: Any):
+    def get_json(
+        self,
+        url: str | Sequence[str] | None,
+        headers: MutableMapping[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> Any:
         # The chapter list pages until a short page. A category whose post count is a multiple
         # of 100 gets one more request past the last page, which WordPress answers with HTTP 400
         # ("invalid page number"). That is the end of the list, not an error.
