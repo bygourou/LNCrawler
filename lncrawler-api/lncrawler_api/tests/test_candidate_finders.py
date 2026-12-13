@@ -6,13 +6,15 @@ Covers ``candidate_blocks``, ``find_author_candidates``, ``find_merge_candidates
 
 import hashlib
 import uuid
+from collections.abc import Iterable
 from io import StringIO
+from typing import Any
 
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from ..models import Author, Candidate, ExternalSource, NovelFromSource, Tag
+from ..models import Author, Candidate, ExternalSource, Novel, NovelFromSource, Tag
 from ..services.author_block_service import block_authors
 from ..services.author_merge_service import merge_authors
 from ..services.candidate_blocks import blocked_pairs, pair_key
@@ -21,7 +23,12 @@ from ..services.merge_service import merge_novels, merge_tags
 from .helpers import MergeTestCase, make_novel
 
 
-def row(kind, target_ids, status=Candidate.STATUS_PENDING, **extra):
+def row(
+    kind: str,
+    target_ids: Iterable[int | str | uuid.UUID],
+    status: str = Candidate.STATUS_PENDING,
+    **extra: Any,
+) -> Candidate:
     """A candidate naming ``target_ids``, with a signature no other row has."""
     return Candidate.objects.create(
         kind=kind,
@@ -33,7 +40,12 @@ def row(kind, target_ids, status=Candidate.STATUS_PENDING, **extra):
     )
 
 
-def pair_row(kind, pks, status=Candidate.STATUS_PENDING, **extra):
+def pair_row(
+    kind: str,
+    pks: Iterable[int | str | uuid.UUID],
+    status: str = Candidate.STATUS_PENDING,
+    **extra: Any,
+) -> Candidate:
     """A candidate for the pair ``pks`` under the finder's own signature."""
     return Candidate.objects.create(
         kind=kind,
@@ -45,11 +57,13 @@ def pair_row(kind, pks, status=Candidate.STATUS_PENDING, **extra):
     )
 
 
-def source_on(novel, url, site):
+def source_on(novel: Novel, url: str, site: str) -> NovelFromSource:
+    canonical = novel.canonical_source
+    assert canonical is not None
     return NovelFromSource.objects.create(
         novel=novel,
         external_source=ExternalSource.objects.create(source_name=site),
-        title=novel.canonical_source.title,
+        title=canonical.title,
         source_url=url,
         language="en",
     )

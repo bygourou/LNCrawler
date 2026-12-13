@@ -8,6 +8,7 @@ and the ``candidate_blocks`` reads after an undo.
 import shutil
 import tempfile
 from io import StringIO
+from typing import Any, Protocol
 from unittest import mock
 
 from django.core.management import call_command
@@ -33,7 +34,22 @@ from .test_candidate_finders import pair_row
 YES = {"answer": "yes", "confidence": 0.9, "reason": "same work"}
 
 
-def two_novels(test):
+class _SourceMaker(Protocol):
+    """The slice of ``MergeTestCase`` these helpers use: its ``make_source`` fixture."""
+
+    def make_source(
+        self,
+        novel: Novel,
+        external_source: ExternalSource,
+        title: str,
+        url: str,
+        novel_folder: str,
+        source_folder: str,
+        chapters: int = 0,
+    ) -> NovelFromSource: ...
+
+
+def two_novels(test: _SourceMaker) -> tuple[Novel, Novel]:
     """Two novels with two sources each, on four different sites: both sides move over."""
     first = bare_novel("alpha-tale")
     second = bare_novel("beta-tale")
@@ -50,7 +66,9 @@ def two_novels(test):
     return first, second
 
 
-def novel_pair(first, second, status=Candidate.STATUS_REVIEW, **extra):
+def novel_pair(
+    first: Novel, second: Novel, status: str = Candidate.STATUS_REVIEW, **extra: Any
+) -> Candidate:
     extra.setdefault("verdict", YES)
     return pair_row(
         Candidate.KIND_NOVEL_MERGE,
@@ -78,7 +96,12 @@ class TwoPhaseNovelApplyTests(TransactionTestCase):
         original = llm_tasks.NovelMergeTask.apply_change
         seen = {}
 
-        def probe(task, cand, judgement, **kwargs):
+        def probe(
+            task: llm_tasks.NovelMergeTask,  # ty: ignore[invalid-type-form]  # ty misreads the registered task class as a value; mypy accepts it
+            cand: Candidate,
+            judgement: dict[str, Any],
+            **kwargs: Any,
+        ) -> list[dict[str, Any]]:
             seen["atomic"] = connection.in_atomic_block
             seen["claimed"] = Candidate.objects.get(pk=cand.pk).claimed_at is not None
             return original(task, cand, judgement, **kwargs)
@@ -134,7 +157,7 @@ class TwoPhaseNovelApplyTests(TransactionTestCase):
 class NovelUndoTests(MergeTestCase):
     make_source = MergeTestCase.make_source
 
-    def applied(self):
+    def applied(self) -> tuple[Candidate, Any]:
         """A novel pair applied through the service; returns (candidate, entry)."""
         first, second = two_novels(self)
         candidate = novel_pair(first, second)
