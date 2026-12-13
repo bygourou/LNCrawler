@@ -6,6 +6,7 @@ import os
 import tempfile
 import threading
 import time
+from typing import Any, cast
 from unittest import mock
 
 from django.test import TestCase, override_settings
@@ -13,7 +14,7 @@ from django.test import TestCase, override_settings
 from api_project import github_issues
 
 
-def _resp(status_code, payload=None):
+def _resp(status_code: int, payload: dict[str, Any] | None = None) -> Any:
     resp = mock.Mock()
     resp.status_code = status_code
     resp.text = ""
@@ -35,7 +36,7 @@ class CreateIssueTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_creates_issue_when_no_open_issue(self, get, post) -> None:
+    def test_creates_issue_when_no_open_issue(self, get: Any, post: Any) -> None:
         get.return_value = _resp(200, {"total_count": 0})
         post.return_value = _resp(201, {"number": 1})
 
@@ -47,7 +48,7 @@ class CreateIssueTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_skips_when_open_issue_exists(self, get, post) -> None:
+    def test_skips_when_open_issue_exists(self, get: Any, post: Any) -> None:
         get.return_value = _resp(200, {"total_count": 1})
 
         github_issues.create_issue("title", "body", "abc123")
@@ -56,7 +57,7 @@ class CreateIssueTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_dedups_repeat_in_same_process(self, get, post) -> None:
+    def test_dedups_repeat_in_same_process(self, get: Any, post: Any) -> None:
         get.return_value = _resp(200, {"total_count": 0})
         post.return_value = _resp(201, {})
 
@@ -67,7 +68,7 @@ class CreateIssueTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_search_failure_does_not_create(self, get, post) -> None:
+    def test_search_failure_does_not_create(self, get: Any, post: Any) -> None:
         # Fail closed: if we cannot check for an existing issue, don't risk a dupe.
         get.return_value = _resp(500)
 
@@ -84,7 +85,7 @@ class CreateIssueTests(TestCase):
 class DisabledTests(TestCase):
     @mock.patch("api_project.github_issues.requests.get")
     @mock.patch("api_project.github_issues.requests.post")
-    def test_noop_when_disabled(self, post, get) -> None:
+    def test_noop_when_disabled(self, post: Any, get: Any) -> None:
         github_issues.create_issue("title", "body", "abc123")
 
         get.assert_not_called()
@@ -102,7 +103,7 @@ class DiskReportTests(TestCase):
 
     @mock.patch("api_project.github_issues.requests.post")
     @mock.patch("api_project.github_issues.requests.get")
-    def test_disk_mode_never_calls_github(self, get, post) -> None:
+    def test_disk_mode_never_calls_github(self, get: Any, post: Any) -> None:
         with tempfile.TemporaryDirectory() as d, override_settings(ISSUE_REPORTS_DIR=d):
             github_issues.create_issue("title", "body", "abc123")
 
@@ -162,7 +163,7 @@ class FrontendFingerprintTests(TestCase):
     identical ("Request failed with status code 500") for every failing
     request, so it cannot be the only input."""
 
-    def _fingerprint(self, context):
+    def _fingerprint(self, context: str) -> Any:
         with self.assertLogs("frontend", level="ERROR") as cm:
             resp = self.client.post(
                 "/report-error/",
@@ -176,7 +177,8 @@ class FrontendFingerprintTests(TestCase):
                 content_type="application/json",
             )
         self.assertEqual(resp.status_code, 200)
-        return cm.records[-1].github_fingerprint
+        fingerprint: Any = getattr(cm.records[-1], "github_fingerprint", None)
+        return fingerprint
 
     def test_different_endpoints_get_different_fingerprints(self) -> None:
         a = self._fingerprint("GET /novels/1")
@@ -206,7 +208,7 @@ class HandlerForkTests(TestCase):
 
     @mock.patch("api_project.logging_handlers.threading.Thread")
     @mock.patch("api_project.logging_handlers.os.getpid")
-    def test_drain_thread_restarts_after_fork(self, getpid, thread) -> None:
+    def test_drain_thread_restarts_after_fork(self, getpid: Any, thread: Any) -> None:
         from api_project.logging_handlers import GitHubIssueHandler
 
         handler = GitHubIssueHandler()
@@ -221,12 +223,12 @@ class HandlerForkTests(TestCase):
         self.assertEqual(thread.call_count, 2)
 
         # A drain thread that died must be re-armed, not trusted forever.
-        handler._drain_thread.is_alive.return_value = False
+        cast(Any, handler._drain_thread).is_alive.return_value = False
         handler._ensure_drain()
         self.assertEqual(thread.call_count, 3)
 
 
-def _error_record(message):
+def _error_record(message: str) -> logging.LogRecord:
     return logging.LogRecord("test", logging.ERROR, __file__, 1, message, None, None)
 
 
@@ -249,7 +251,7 @@ class HandlerFlushTests(TestCase):
         handler = GitHubIssueHandler()
         sent = []
 
-        def slow_create(title, body, fp) -> None:
+        def slow_create(title: str, body: str, fp: str) -> None:
             time.sleep(0.05)
             sent.append(fp)
 

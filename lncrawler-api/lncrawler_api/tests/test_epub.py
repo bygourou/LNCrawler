@@ -5,11 +5,12 @@ import shutil
 import subprocess
 import zipfile
 from decimal import Decimal
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.urls import reverse
 
-from ..models import Chapter, ExternalSource, Job
+from ..models import Chapter, ExternalSource, Job, NovelFromSource
 from ..services import epub_service
 from ..services.epub_service import (
     cached_epub,
@@ -37,9 +38,10 @@ class EpubJobTests(MergeTestCase):
             "site",
             chapters=2,
         )
+        self.source_path = cast(str, self.source.absolute_source_path)
         self.source.chapters.update(has_content=True)
 
-    def _url(self, name):
+    def _url(self, name: str) -> str:
         return reverse(name, args=[self.novel.slug, self.source.source_slug])
 
     def test_job_key_round_trip(self) -> None:
@@ -69,6 +71,7 @@ class EpubJobTests(MergeTestCase):
         self.assertEqual(job.status, Job.STATUS_DOWNLOAD_COMPLETED)
         self.assertEqual(job.progress, 2)
         self.assertEqual(job.total_items, 2)
+        assert job.output_path is not None
         self.assertTrue(zipfile.is_zipfile(job.output_path))
 
         response = self.client.post(self._url("prepare_source_epub"))
@@ -81,6 +84,7 @@ class EpubJobTests(MergeTestCase):
         job = Job.objects.get(id=response.json()["job"]["id"])
         self.assertEqual(job.job_type, Job.JOB_TYPE_EPUB)
 
+        assert job.query is not None
         run_epub_job(job.id, job.query)
         self.assertIsNotNone(cached_epub(self.source))
 
@@ -97,9 +101,11 @@ class EpubJobTests(MergeTestCase):
         job = Job.objects.create(
             job_type=Job.JOB_TYPE_EPUB, query=epub_job_key(self.source.id)
         )
+        assert job.query is not None
         run_epub_job(job.id, job.query)
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_FAILED)
+        assert job.error_message is not None
         self.assertIn("No downloadable chapters", job.error_message)
 
     def test_epub_jobs_hidden_from_job_list(self) -> None:
@@ -110,7 +116,7 @@ class EpubJobTests(MergeTestCase):
     def test_epub_includes_cover_and_chapter_images(self) -> None:
         import json
 
-        root = self.source.absolute_source_path
+        root = self.source_path
         os.makedirs(os.path.join(root, "images"), exist_ok=True)
         with open(os.path.join(root, "images", "abc.jpg"), "wb") as f:
             f.write(b"img")
@@ -143,7 +149,7 @@ class EpubJobTests(MergeTestCase):
     def test_epub_reads_archived_bodies_in_one_streamed_pass(self) -> None:
         if not shutil.which("7z"):
             self.skipTest("7z not available")
-        root = self.source.absolute_source_path
+        root = self.source_path
         subprocess.run(
             ["7z", "a", "-bso0", "json.7z", "json"],
             cwd=root,
@@ -195,7 +201,7 @@ class EpubJobTests(MergeTestCase):
             self.skipTest("7z not available")
         import json
 
-        root = self.source.absolute_source_path
+        root = self.source_path
         name = "0123456789abcdef.json"
         with open(os.path.join(root, "json", name), "w", encoding="utf-8") as f:
             json.dump({"title": "c1", "body": "key named words"}, f)
@@ -256,7 +262,7 @@ class EpubJobTests(MergeTestCase):
     def test_a_corrupt_archive_fails_the_epub_with_one_warning(self) -> None:
         if not shutil.which("7z"):
             self.skipTest("7z not available")
-        root = self.source.absolute_source_path
+        root = self.source_path
         subprocess.run(
             ["7z", "a", "-mx=0", "-bso0", "json.7z", "json"],
             cwd=root,
@@ -273,6 +279,7 @@ class EpubJobTests(MergeTestCase):
         job = enqueue_epub_job(self.source)
 
         with self.assertLogs("lncrawler_api", "WARNING") as caught:
+            assert job.query is not None
             run_epub_job(job.id, job.query)
 
         job.refresh_from_db()
@@ -290,6 +297,7 @@ class EpubJobTests(MergeTestCase):
             ),
             self.assertRaises(SourceLockTimeout),
         ):
+            assert job.query is not None
             run_epub_job(job.id, job.query)
 
         job.refresh_from_db()
@@ -310,8 +318,11 @@ class EpubJobTests(MergeTestCase):
         self.assertFalse(os.path.exists(path))
 
 
-def enqueue_and_build(source):
+def enqueue_and_build(source: NovelFromSource) -> tuple[str, Any]:
     job = enqueue_epub_job(source)
+    assert job.query is not None
     run_epub_job(job.id, job.query)
     job.refresh_from_db()
+    assert job.output_path is not None
+    assert job.output_files is not None
     return job.output_path, job.output_files[0]

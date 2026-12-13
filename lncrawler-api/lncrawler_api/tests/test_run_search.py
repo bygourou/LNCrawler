@@ -1,42 +1,48 @@
 """Tests for the cross-source search loop in lncrawl.core.search."""
 
 import time
+from typing import Any
 from unittest import mock
 
 from django.test import SimpleTestCase
 
 
-def _fast_source(title, url):
-    class FastSource:
-        source_name = url
+class FastSource:
+    title = ""
+    url = ""
+    source_name = ""
 
-        def __init__(self) -> None:
-            self.request_timeout = None
+    def __init__(self) -> None:
+        self.request_timeout = None
 
-        def initialize(self) -> None:
-            pass
+    def initialize(self) -> None:
+        pass
 
-        def search_novel(self, query):
-            return [{"title": title, "url": url, "info": None}]
+    def search_novel(self, query: str) -> list[dict[str, Any]]:
+        return [{"title": self.title, "url": self.url, "info": None}]
 
-        def close(self) -> None:
-            pass
-
-    return FastSource
+    def close(self) -> None:
+        pass
 
 
-def _delayed_source(seconds, title, url):
-    class DelayedSource(_fast_source(title, url)):
-        def search_novel(self, query):
+def _fast_source(title: str, url: str) -> type[FastSource]:
+    return type(
+        "FastSource", (FastSource,), {"title": title, "url": url, "source_name": url}
+    )
+
+
+def _delayed_source(seconds: float, title: str, url: str) -> type[FastSource]:
+    class DelayedSource(FastSource):
+        def search_novel(self, query: str) -> list[dict[str, Any]]:
             time.sleep(seconds)
             return [{"title": title, "url": url, "info": None}]
 
     return DelayedSource
 
 
-def _slow_source(seconds):
-    class SlowSource(_fast_source("Slow Novel", "http://slow/1")):
-        def search_novel(self, query):
+def _slow_source(seconds: float) -> type[FastSource]:
+    class SlowSource(FastSource):
+        def search_novel(self, query: str) -> list[dict[str, Any]]:
             time.sleep(seconds)
             return [{"title": "Slow Novel", "url": "http://slow/1", "info": None}]
 
@@ -52,7 +58,7 @@ class RunSearchTests(SimpleTestCase):
 
         self.search = search
 
-    def _run(self, crawlers, **kwargs):
+    def _run(self, crawlers: list[Any], **kwargs: Any) -> Any:
         with mock.patch.object(
             self.search, "get_search_crawlers", return_value=crawlers
         ):
@@ -114,8 +120,8 @@ class RunSearchTests(SimpleTestCase):
         self.assertIsNot(first[0]["novels"][0], second[0]["novels"][0])
 
     def test_results_per_source_are_capped(self) -> None:
-        class FloodSource(_fast_source("unused", "http://flood")):
-            def search_novel(self, query):
+        class FloodSource(FastSource):
+            def search_novel(self, query: str) -> Any:
                 return [
                     {"title": f"Novel {i}", "url": f"http://flood/{i}", "info": None}
                     for i in range(80)
@@ -128,8 +134,8 @@ class RunSearchTests(SimpleTestCase):
     def test_cover_reaches_novels_from_dict_and_search_result(self) -> None:
         from lncrawl.models import SearchResult
 
-        class DictCover(_fast_source("unused", "http://dict")):
-            def search_novel(self, query):
+        class DictCover(FastSource):
+            def search_novel(self, query: str) -> Any:
                 return [
                     {
                         "title": "Solo Leveling",
@@ -139,8 +145,8 @@ class RunSearchTests(SimpleTestCase):
                     }
                 ]
 
-        class ModelCover(_fast_source("unused", "http://model")):
-            def search_novel(self, query):
+        class ModelCover(FastSource):
+            def search_novel(self, query: str) -> Any:
                 return [
                     SearchResult(
                         "Solo Leveling", "http://model/1", cover="https://model/1.jpg"
@@ -161,8 +167,8 @@ class RunSearchTests(SimpleTestCase):
     def test_non_http_or_missing_cover_is_none(self) -> None:
         from lncrawl.models import SearchResult
 
-        class BadCover(_fast_source("unused", "http://bad")):
-            def search_novel(self, query):
+        class BadCover(FastSource):
+            def search_novel(self, query: str) -> Any:
                 return [
                     SearchResult(
                         "Solo Leveling",
@@ -191,7 +197,7 @@ class ImageUrlTests(SimpleTestCase):
         self.scraper = Scraper("https://example.com/")
         self.addCleanup(self.scraper.close)
 
-    def _img(self, attrs):
+    def _img(self, attrs: str) -> Any:
         from bs4 import BeautifulSoup
 
         return BeautifulSoup(f"<img {attrs}>", "html.parser").img

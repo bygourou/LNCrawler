@@ -11,6 +11,8 @@ The vocabulary lives on the base `Crawler` (`lncrawl.core.crawler.DISABLE_KINDS`
 it is Django-free: the crawler package must not import the API.
 """
 
+from typing import ClassVar
+
 from django.test import SimpleTestCase
 
 from ..utils.crawler_path import ensure_crawler_on_path
@@ -18,6 +20,7 @@ from ..utils.crawler_path import ensure_crawler_on_path
 ensure_crawler_on_path()
 from lncrawl.core.crawler import DISABLE_KINDS, Crawler
 from lncrawl.core.sources import (
+    DisabledEntry,
     get_crawler_by_url,
     get_disabled_entry,
     load_disabled,
@@ -305,6 +308,10 @@ MIGRATED_DOMAINS = frozenset(
 
 
 class DisableKindTests(SimpleTestCase):
+    crawlers: ClassVar[list[type[Crawler]]]
+    rows: ClassVar[list[DisabledEntry]]
+    by_domain: ClassVar[dict[str, DisabledEntry]]
+
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
@@ -312,7 +319,7 @@ class DisableKindTests(SimpleTestCase):
         cls.rows = load_disabled(force=True)
         cls.by_domain = {row.domain: row for row in cls.rows}
 
-    def disabled_crawlers(self):
+    def disabled_crawlers(self) -> list[type[Crawler]]:
         return [c for c in self.crawlers if c.is_disabled or c.disable_reason]
 
     def test_the_vocabulary_is_the_specs(self) -> None:
@@ -403,7 +410,7 @@ class DisableKindTests(SimpleTestCase):
                 )
 
     def test_the_classified_sites_cover_the_whole_catalogue(self) -> None:
-        counts = {}
+        counts: dict[str | None, int] = {}
         for row in self.rows:
             counts[row.reason] = counts.get(row.reason, 0) + 1
         for crawler in self.disabled_crawlers():
@@ -421,8 +428,10 @@ class DisableKindTests(SimpleTestCase):
     def test_a_yaml_host_resolves_as_disabled_with_its_kind_and_text(self) -> None:
         entry = get_disabled_entry("https://www.33bqg.com/book/1")
         self.assertIsNotNone(entry)
+        assert entry is not None
         self.assertEqual(entry.domain, "33bqg.com")
         self.assertEqual(entry.reason, "blocked")
+        assert entry.disable_reason is not None
         self.assertIn("user/verify.html", entry.disable_reason)
         # An alias host resolves to the same row.
         self.assertIs(get_disabled_entry("m.33bqg.com"), entry)
@@ -463,7 +472,7 @@ class DisableKindTests(SimpleTestCase):
 class DisabledYamlValidationTests(SimpleTestCase):
     """`load_disabled`'s file rules, on throwaway text (the real file is covered above)."""
 
-    def assertRejected(self, text) -> None:
+    def assertRejected(self, text: str) -> None:
         # Resolve the class (and the parser) per call, never the module-level import:
         # `test_source_keys` reloads `lncrawl.core.sources` in place, after which the
         # parser raises the post-reload class while this module still binds the

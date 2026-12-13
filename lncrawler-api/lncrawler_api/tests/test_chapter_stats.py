@@ -1,5 +1,7 @@
 """Stored chapter stats on NovelFromSource: the refresh writer and the admin hooks that call it."""
 
+from collections.abc import Iterable
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.contrib.admin.sites import AdminSite
@@ -7,13 +9,15 @@ from django.db import DatabaseError
 from django.test import RequestFactory, TestCase
 
 from ..admin.chapter_admin import ChapterAdmin
-from ..models import Chapter
+from ..models import Chapter, NovelFromSource
 from ..services import chapter_stats
 from ..services.chapter_stats import refresh_chapter_stats
 from .helpers import make_novel, make_source
 
 
-def add_chapters(source, flags, first_id=1):
+def add_chapters(
+    source: NovelFromSource, flags: Iterable[bool], first_id: int = 1
+) -> list[Chapter]:
     """One chapter per entry of ``flags`` (its has_content), numbered from ``first_id``."""
     return [
         Chapter.objects.create(
@@ -27,7 +31,7 @@ def add_chapters(source, flags, first_id=1):
     ]
 
 
-def stats(source):
+def stats(source: NovelFromSource) -> tuple[int, int, int | None, int | None]:
     """(chapters_count, available_chapters_count, first pk, latest pk) as stored on the row."""
     source.refresh_from_db()
     return (
@@ -130,7 +134,8 @@ class RefreshChapterStatsTests(TestCase):
         real = chapter_stats.refresh_chapter_stats_sql
         calls = []
 
-        def flaky(cursor, source_ids=None):
+        def flaky(cursor: Any, source_ids: Iterable[int] | None = None) -> int:
+            assert source_ids is not None
             calls.append(list(source_ids))
             if len(calls) == 1:
                 raise DatabaseError("simulated failure")
@@ -158,7 +163,9 @@ class ChapterAdminStatsTests(TestCase):
 
     def test_reassigning_a_chapter_refreshes_both_sources(self) -> None:
         self.moved.novel_from_source = self.new
-        self.admin.save_model(self.request, self.moved, form=None, change=True)
+        self.admin.save_model(
+            self.request, self.moved, form=cast(Any, None), change=True
+        )
 
         self.assertEqual(stats(self.old), (1, 1, self.first.pk, self.first.pk))
         self.assertEqual(stats(self.new), (1, 1, self.moved.pk, self.moved.pk))
@@ -171,7 +178,7 @@ class ChapterAdminStatsTests(TestCase):
             title="3",
             has_content=True,
         )
-        self.admin.save_model(self.request, added, form=None, change=False)
+        self.admin.save_model(self.request, added, form=cast(Any, None), change=False)
 
         self.assertEqual(stats(self.old), (3, 3, self.first.pk, added.pk))
 
