@@ -7,7 +7,7 @@ from django.test import SimpleTestCase
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
-from typing import ClassVar, Never
+from typing import Any, ClassVar, Never, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import (
@@ -25,14 +25,14 @@ class SleepyCrawler(Crawler):
 
     base_url = "https://example.test"
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.body_calls = 0
 
     def read_novel_info(self) -> None:
         pass
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         self.body_calls += 1
         return "a body"
 
@@ -41,10 +41,10 @@ class CountingSession:
     """A curl_cffi session that fails the test if the deadline let a request through."""
 
     def __init__(self) -> None:
-        self.headers = {}
+        self.headers: dict[str, str] = {}
         self.calls = 0
 
-    def get(self, url, **kwargs) -> Never:
+    def get(self, url: str, **kwargs: Any) -> Never:
         self.calls += 1
         raise AssertionError("the request should have been refused by the deadline")
 
@@ -89,7 +89,7 @@ class JobDeadlineTests(SimpleTestCase):
         crawler.job_deadline = 30
         crawler.started_at -= 31
         session = CountingSession()
-        crawler.scraper = session
+        crawler.scraper = cast(Any, session)
         with (
             mock.patch("lncrawl.core.scraper._host_is_public", return_value=True),
             self.assertRaises(JobDeadlineExceeded),
@@ -102,7 +102,7 @@ class JobDeadlineTests(SimpleTestCase):
         self.addCleanup(crawler.close)
         crawler.job_deadline = 30
         session = CountingSession()
-        crawler.scraper = session
+        crawler.scraper = cast(Any, session)
         with (
             mock.patch("lncrawl.core.scraper._host_is_public", return_value=True),
             self.assertRaises(AssertionError),
@@ -148,15 +148,15 @@ class FakePage:
 
     instances: ClassVar[list[FakePage]] = []
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: Any) -> None:
         self.kwargs = kwargs
         self.active = True
-        self.visited = []
-        self.cookies_snapshot = []
+        self.visited: list[str] = []
+        self.cookies_snapshot: list[Any] = []
         self.current_url = ""
         FakePage.instances.append(self)
 
-    def visit(self, url, wait_until="domcontentloaded"):
+    def visit(self, url: str, wait_until: str = "domcontentloaded") -> FakePage:
         self.visited.append(url)
         return self
 
@@ -176,13 +176,13 @@ class SteppedTemplate(BasicBrowserTemplate):
 
     base_url = "https://example.test"
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.expired = False
         self.soup_bodies = 0
         self.browser_bodies = 0
 
-    def deadline_exceeded(self):
+    def deadline_exceeded(self) -> bool:
         return self.expired
 
     def read_novel_info_in_browser(self) -> None:
@@ -191,11 +191,11 @@ class SteppedTemplate(BasicBrowserTemplate):
             self.expired = number > 1
             self.visit(f"https://example.test/page/{number}")
 
-    def download_chapter_body_in_soup(self, chapter) -> Never:
+    def download_chapter_body_in_soup(self, chapter: Chapter) -> Never:
         self.soup_bodies += 1
         raise FallbackToBrowser()
 
-    def download_chapter_body_in_browser(self, chapter) -> str:
+    def download_chapter_body_in_browser(self, chapter: Chapter) -> str:
         self.browser_bodies += 1
         return "a body"
 
@@ -219,12 +219,14 @@ class BrowserTemplateDeadlineTests(SimpleTestCase):
         self.addCleanup(crawler.close)
         crawler.expired = True
 
-        def soup(chapter) -> Never:
+        def soup(chapter: Chapter) -> Never:
             raise JobDeadlineExceeded("past 6 h")
 
-        crawler.download_chapter_body_in_soup = soup
         chapter = Chapter(1, url="https://example.test/1")
-        with self.assertRaises(JobDeadlineExceeded):
+        with (
+            mock.patch.object(crawler, "download_chapter_body_in_soup", soup),
+            self.assertRaises(JobDeadlineExceeded),
+        ):
             crawler.download_chapter_body(chapter)
         # No browser phase: a crawl past its deadline must not spend the browser on it.
         self.assertEqual(crawler.browser_bodies, 0)
@@ -234,10 +236,14 @@ class BrowserTemplateDeadlineTests(SimpleTestCase):
         crawler = SteppedTemplate(workers=1)
         self.addCleanup(crawler.close)
         crawler.expired = True
-        crawler.read_novel_info_in_soup = mock.Mock(
-            side_effect=JobDeadlineExceeded("past 6 h")
-        )
-        with self.assertRaises(JobDeadlineExceeded):
+        with (
+            mock.patch.object(
+                crawler,
+                "read_novel_info_in_soup",
+                mock.Mock(side_effect=JobDeadlineExceeded("past 6 h")),
+            ),
+            self.assertRaises(JobDeadlineExceeded),
+        ):
             crawler.read_novel_info()
         self.assertEqual(FakePage.instances, [])
 
@@ -261,13 +267,15 @@ class BrowserTemplateDeadlineTests(SimpleTestCase):
         crawler = SteppedTemplate(workers=1)
         self.addCleanup(crawler.close)
 
-        def soup(chapter) -> Never:
+        def soup(chapter: Chapter) -> Never:
             # The native pass fails the only chapter, and the deadline passes right after.
             crawler.expired = True
             raise FallbackToBrowser()
 
-        crawler.download_chapter_body_in_soup = soup
-        with self.assertRaises(JobDeadlineExceeded):
+        with (
+            mock.patch.object(crawler, "download_chapter_body_in_soup", soup),
+            self.assertRaises(JobDeadlineExceeded),
+        ):
             list(crawler.download_chapters([Chapter(1, url="https://example.test/1")]))
         # The browser never got the chapter the soup pass already paid for.
         self.assertEqual(crawler.browser_bodies, 0)

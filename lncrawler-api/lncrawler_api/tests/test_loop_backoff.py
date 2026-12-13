@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time as real_time
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 from django.conf import settings
@@ -22,13 +23,13 @@ from loop_backoff import CEILING_SECONDS, Backoff
 from lncrawler_api.services import harvest_service
 
 
-def _supervisor():
+def _supervisor() -> Any:
     import crawler_supervisor  # the module is standalone: it imports no Django
 
     return crawler_supervisor
 
 
-def _messages(logs, level=logging.INFO):
+def _messages(logs: Any, level: int = logging.INFO) -> list[str]:
     return [r.getMessage() for r in logs.records if r.levelno >= level]
 
 
@@ -63,14 +64,14 @@ class BackoffTests(SimpleTestCase):
 class _StopEvent:
     """A ``threading.Event`` stand-in: ``max_waits`` iterations, recording each delay."""
 
-    def __init__(self, max_waits) -> None:
-        self.waits = []
+    def __init__(self, max_waits: int) -> None:
+        self.waits: list[float] = []
         self.max_waits = max_waits
 
-    def is_set(self):
+    def is_set(self) -> bool:
         return len(self.waits) >= self.max_waits
 
-    def wait(self, delay) -> bool:
+    def wait(self, delay: float) -> bool:
         if self.is_set():
             return True
         self.waits.append(delay)
@@ -80,7 +81,9 @@ class _StopEvent:
 class FeederLoopTests(SimpleTestCase):
     """``run_feeder``: backoff on error, base interval otherwise."""
 
-    def _run(self, max_waits, reconnect=None, on_tick=None, **seams):
+    def _run(
+        self, max_waits: int, reconnect: Any = None, on_tick: Any = None, **seams: Any
+    ) -> tuple[list[float], Any]:
         stop_event = _StopEvent(max_waits)
         with (
             mock.patch("django.db.close_old_connections", reconnect or mock.Mock()),
@@ -88,7 +91,9 @@ class FeederLoopTests(SimpleTestCase):
             mock.patch.multiple(harvest_service, **seams),
             self.assertLogs("lncrawler_api.harvest", "DEBUG") as logs,
         ):
-            harvest_service.run_feeder(stop_event, interval=20, on_tick=on_tick)
+            harvest_service.run_feeder(
+                cast(Any, stop_event), interval=20, on_tick=on_tick
+            )
         return stop_event.waits, logs
 
     def test_a_failing_tick_backs_off_up_to_the_ceiling(self) -> None:
@@ -177,7 +182,7 @@ class ScanTickTests(SimpleTestCase):
     minutes: every wait pass must stamp a tick, and the scan's own timeout still bounds it.
     """
 
-    def _proc(self, expiries, returncode=0):
+    def _proc(self, expiries: int, returncode: int = 0) -> Any:
         proc = mock.Mock(returncode=returncode)
         proc.communicate.side_effect = [
             subprocess.TimeoutExpired("7z", 30)
@@ -187,9 +192,7 @@ class ScanTickTests(SimpleTestCase):
     def test_each_wait_pass_stamps_the_tick(self) -> None:
         hook = mock.Mock()
         with (
-            mock.patch.object(
-                harvest_service.subprocess, "Popen", return_value=self._proc(3)
-            ),
+            mock.patch.object(subprocess, "Popen", return_value=self._proc(3)),
             self.assertLogs("lncrawler_api.harvest", "DEBUG"),
         ):
             self.assertEqual(harvest_service.run_scan_subprocess(on_tick=hook), 0)
@@ -199,10 +202,8 @@ class ScanTickTests(SimpleTestCase):
         # Two wait passes expire, then the kill's own communicate() reaps it.
         proc = self._proc(2)
         with (
-            mock.patch.object(harvest_service.subprocess, "Popen", return_value=proc),
-            mock.patch.object(
-                harvest_service.time, "monotonic", side_effect=[0, 0, 1801]
-            ),
+            mock.patch.object(subprocess, "Popen", return_value=proc),
+            mock.patch.object(real_time, "monotonic", side_effect=[0, 0, 1801]),
             self.assertLogs("lncrawler_api.harvest", "ERROR") as logs,
         ):
             self.assertEqual(
@@ -217,22 +218,22 @@ class SupervisorPollTests(SimpleTestCase):
 
     def _run(
         self,
-        turns,
-        module_seams=None,
-        instance_seams=None,
-        requeue_every=0,
-        workers=0,
-        concurrency=1,
-        spawn=None,
-    ):
+        turns: int,
+        module_seams: dict[str, Any] | None = None,
+        instance_seams: dict[str, Any] | None = None,
+        requeue_every: float = 0,
+        workers: int = 0,
+        concurrency: int = 1,
+        spawn: Any = None,
+    ) -> tuple[Any, list[float], Any]:
         mod = _supervisor()
         sup = mod.Supervisor(
             concurrency=concurrency, poll=2.0, requeue_every=requeue_every
         )
-        waits = []
+        waits: list[float] = []
         stopped = mock.Mock()
 
-        def record(delay) -> None:
+        def record(delay: float) -> None:
             waits.append(delay)
             if len(waits) >= turns:
                 sup.running = False
@@ -246,7 +247,7 @@ class SupervisorPollTests(SimpleTestCase):
             sup.workers[pid] = proc
         spawn_mock = spawn or mock.Mock(side_effect=lambda: mock.Mock(pid=99))
 
-        def spawn_worker():
+        def spawn_worker() -> Any:
             """Never a real worker, and one whose poll() says when it is still running."""
             proc = spawn_mock()
             if proc is not None:
@@ -254,7 +255,7 @@ class SupervisorPollTests(SimpleTestCase):
                 proc.poll.side_effect = lambda: None if sup.running else 0
             return proc
 
-        seams = {
+        seams: dict[str, Any] = {
             "stopped": stopped,
             "_ensure_conn": mock.Mock(return_value=mock.Mock()),
             "_spawn_worker": spawn_worker,
