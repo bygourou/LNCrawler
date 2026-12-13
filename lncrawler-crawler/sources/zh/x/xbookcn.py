@@ -14,7 +14,7 @@ answer "The feed ... is not enabled", so this source works on the HTML instead:
 
 import logging
 import re
-from typing import ClassVar
+from typing import ClassVar, cast
 from urllib.parse import quote, unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -45,7 +45,7 @@ class XbookcnCrawler(Crawler):
         """Novel labels in directory order, deduplicated (cached per run)."""
         cached = getattr(self, "_xbook_labels", None)
         if cached is not None:
-            return cached
+            return cast(list[str], cached)
         names: list[str] = []
         seen = set()
         try:

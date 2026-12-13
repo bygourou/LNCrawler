@@ -37,14 +37,10 @@ class LeafStudioCrawler(Crawler):
         results: list[SearchResult] = []
         for item in soup.select("a.novel-item"):
             results.append(
-                str(
-                    SearchResult(
-                        title=cast(
-                            Tag, item.select_one("p.novel-item-title")
-                        ).text.strip(),
-                        url=item["href"],
-                        cover=self.image_url(item.select_one("img")),
-                    )
+                SearchResult(
+                    title=cast(Tag, item.select_one("p.novel-item-title")).text.strip(),
+                    url=item["href"],
+                    cover=self.image_url(item.select_one("img")),
                 )
             )
         return results
@@ -101,11 +97,7 @@ class LeafStudioCrawler(Crawler):
         )
         for item in soup.select("a.free_chap").__reversed__():
             self.chapters.append(
-                str(
-                    Chapter(
-                        id=len(self.chapters) + 1, title=item.text, url=item["href"]
-                    )
-                )
+                Chapter(id=len(self.chapters) + 1, title=item.text, url=item["href"])
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

@@ -18,7 +18,7 @@ setting it in ``read_novel_info()`` works; the host subdomain is mapped here.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, unquote, urlencode, urlparse
 
 from bs4 import Tag
@@ -168,7 +168,7 @@ class WikisourceCrawler(Crawler):
         query = dict(params)
         query["format"] = "json"
         url = self._site() + self.api_path + "?" + urlencode(query)
-        return self.get_json(url)
+        return cast(dict[str, Any], self.get_json(url))
 
     def _page_url(self, title: str) -> str:
         slug = quote(title.strip().replace(" ", "_"), safe="/_")
@@ -417,7 +417,7 @@ class WikisourceCrawler(Crawler):
         for page in data.get("query", {}).get("pages", {}).values():
             info = page.get("imageinfo")
             if info:
-                return info[0].get("url")
+                return cast(str | None, info[0].get("url"))
         return None
 
     def _redirects(self, page: str) -> list[str]:

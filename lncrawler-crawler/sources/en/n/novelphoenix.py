@@ -63,7 +63,7 @@ class NovelPhoenixCrawler(Crawler):
                 continue
             seen.add(url)
             cover = self.image_url(a.select_one(".novel-cover img"))
-            results.append(str(SearchResult(title=title, url=url, cover=cover)))
+            results.append(SearchResult(title=title, url=url, cover=cover))
         return results[:20]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:

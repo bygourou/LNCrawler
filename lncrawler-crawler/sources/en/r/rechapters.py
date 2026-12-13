@@ -21,7 +21,7 @@ import html
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlencode, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -109,7 +109,7 @@ class ReChaptersCrawler(Crawler):
         items = ((data or {}).get("data") or {}).get("items") or []
         for item in items:
             if item.get("nanoId") == nano_id:
-                return item
+                return cast(dict[str, Any] | None, item)
         return None
 
     @staticmethod

@@ -9,7 +9,7 @@ synopsis and cover come from the novel's info page: the home-menu link, or
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -187,7 +187,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
     def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not _NON_NOVEL.search(c["name"]):
-                return c["name"]
+                return cast(str | None, c["name"])
         return None
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:

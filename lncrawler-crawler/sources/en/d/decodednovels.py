@@ -14,7 +14,7 @@ counted; no such post was seen on the sampled novels.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -103,7 +103,7 @@ class DecodedNovelsCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     def _get_json_list(self, path: str) -> list[Any]:
-        return self.get_json(f"{self.home_url}wp-json/wp/v2/{path}")
+        return cast(list[Any], self.get_json(f"{self.home_url}wp-json/wp/v2/{path}"))
 
     def _category_id_from_page(self, content: BeautifulSoup) -> int | None:
         # Only links inside the novel's own content: the page chrome links to other novels.

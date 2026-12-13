@@ -11,7 +11,7 @@ and cover.
 
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult
@@ -192,7 +192,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
             title = unescape(p.get("title", {}).get("rendered", ""))
             m = _INDEX_POST.search(title)
             if m and _norm(title[: m.start()]) == want:
-                return p
+                return cast(dict[str, Any] | None, p)
         return None
 
     def _index_fields(self, post: dict[str, Any]) -> tuple[str, str, str | None]:

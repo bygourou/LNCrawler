@@ -12,7 +12,7 @@ page's body is the article content.
 """
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -57,7 +57,7 @@ class NomadTranslationsCrawler(Crawler):
     def _novels(self) -> list[SearchResult]:
         cached = getattr(self, "_novel_cache", None)
         if cached is not None:
-            return cached
+            return cast(list[SearchResult], cached)
         host = urlparse(self.home_url).netloc
         out: dict[str, str] = {}
         for page in range(1, _MAX_LIST_PAGES + 1):

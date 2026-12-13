@@ -15,7 +15,7 @@ import logging
 import re
 import threading
 import zipfile
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -195,4 +195,4 @@ class AniPalaceCrawler(Crawler):
         data = response.content
         with self._lock:
             self._epubs[group] = data
-        return data
+        return cast(bytes, data)

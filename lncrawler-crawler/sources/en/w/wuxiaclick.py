@@ -1,7 +1,7 @@
 import json
 import logging
 from html import escape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -31,7 +31,7 @@ def _next_data(soup: BeautifulSoup) -> dict[str, Any]:
     script = soup.find("script", {"id": "__NEXT_DATA__"})
     if not script or not script.string:
         raise LNException("No __NEXT_DATA__ payload")
-    return json.loads(script.string)
+    return cast(dict[str, Any], json.loads(script.string))
 
 
 def _cover(key: str, size: int) -> str | None:
@@ -202,11 +202,11 @@ class WuxiaClick(Crawler):
                 data = self.get_json(
                     f"{home_url}_next/data/{build_id}/novel/{slug}.json?page={page}"
                 )
-                return data["pageProps"]["toc"]
+                return cast(dict[str, Any], data["pageProps"]["toc"])
             except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("TOC data route failed (%s), using HTML page", e)
         data = _next_data(self.get_soup(f"{home_url}novel/{slug}?page={page}"))
-        return data["props"]["pageProps"]["toc"]
+        return cast(dict[str, Any], data["props"]["pageProps"]["toc"])
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         props = _next_data(self.get_soup(chapter["url"]))["props"]["pageProps"]

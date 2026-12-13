@@ -10,7 +10,7 @@ novel name is dropped. Patreon and Ko-fi links are supporter links, not a gate.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -40,7 +40,7 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
     def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if c["slug"] not in _NOT_NOVELS:
-                return c["name"]
+                return cast(str | None, c["name"])
         return None
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:

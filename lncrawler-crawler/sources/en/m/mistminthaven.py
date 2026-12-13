@@ -10,7 +10,7 @@
 """
 
 import logging
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -37,7 +37,7 @@ class MistMintHavenCrawler(Crawler):
         self.init_executor(ratelimit=1)
 
     def _api(self, path: str) -> dict[str, Any]:
-        return self.get_json(f"{API}/{path}", headers=HEADERS)
+        return cast(dict[str, Any], self.get_json(f"{API}/{path}", headers=HEADERS))
 
     def _result(self, n: dict[str, Any]) -> SearchResult:
         genres = ", ".join(g["name"] for g in n.get("genres") or [] if g.get("name"))

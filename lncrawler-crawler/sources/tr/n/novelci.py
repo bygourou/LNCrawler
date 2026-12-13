@@ -13,7 +13,7 @@ Chapter pages are ``/novel/<slug>/bolum-<n>``.
 import html as html_lib
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -86,7 +86,7 @@ class NovelciCrawler(Crawler):
     def _novel_id(self) -> int:
         cached = getattr(self, "_nc_id", None)
         if cached:
-            return cached
+            return cast(int, cached)
         slug = self._slug(self.novel_url)
         rows = self._rest(
             "romanlar", {"select": "id", "slug": f"eq.{slug}", "limit": "1"}
@@ -94,7 +94,7 @@ class NovelciCrawler(Crawler):
         if not rows:
             raise LNException(f"No novel for slug {slug!r}")
         self._nc_id = rows[0]["id"]
-        return self._nc_id
+        return cast(int, self._nc_id)
 
     @staticmethod
     def _content_html(text: str) -> str:

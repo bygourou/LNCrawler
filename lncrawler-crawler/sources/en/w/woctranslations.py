@@ -109,7 +109,7 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
                 logger.warning("Not listed, novel page unreadable: %s (%s)", url, e)
                 return False
             listable[url] = any(self.is_chapter(u, t) for u, t in items)
-        return listable[url]
+        return cast(bool, listable[url])
 
     def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()

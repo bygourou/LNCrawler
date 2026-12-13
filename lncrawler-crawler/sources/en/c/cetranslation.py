@@ -18,7 +18,7 @@ One label = one novel. Catalog, titles and chapter fetching come from
 
 import logging
 import re
-from typing import Any, ClassVar, NamedTuple
+from typing import Any, ClassVar, NamedTuple, cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -209,7 +209,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
                 if self._is_chapter(e.get("title", {}).get("$t", ""), e):
                     hits += 1
             cache[label] = (hits >= 3, urls)
-        return cache[label]
+        return cast(tuple[Any, ...], cache[label])
 
     def _is_chapter(self, title: str, entry: dict[str, Any]) -> bool:
         """A chapter has a chapter marker in its title (chapter, part, episode,

@@ -25,7 +25,7 @@ import json
 import logging
 import re
 from collections import Counter
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -138,7 +138,7 @@ class ZzzNovelsCrawler(Crawler):
         """Built once per run: novel slug -> posts, plus the catalog names and static pages."""
         cached = getattr(self, "_index_cache", None)
         if cached is not None:
-            return cached
+            return cast(dict[str, Any], cached)
 
         names: dict[str, str] = {}
         posts_by_slug: dict[str, list[dict[str, Any]]] = {}

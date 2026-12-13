@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -61,7 +61,9 @@ class NovelBuddyCrawler(Crawler):
         tag = soup.find("script", id="__NEXT_DATA__")
         if not tag or not tag.string:
             return {}
-        return json.loads(tag.string).get("props", {}).get("pageProps", {})
+        return cast(
+            dict[str, Any], json.loads(tag.string).get("props", {}).get("pageProps", {})
+        )
 
     @staticmethod
     def __status_from(value: Any) -> NovelStatus:

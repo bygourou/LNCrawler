@@ -14,7 +14,7 @@ the novel.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlsplit
 
 from lncrawl.core.exeptions import LNException
@@ -129,7 +129,7 @@ class HowDeadHowDeadCrawler(BloggerLabelTemplate):
     def _post_url(entry: dict[str, Any]) -> str | None:
         for link in entry.get("link", []):
             if link.get("rel") == "alternate":
-                return link.get("href")
+                return cast(str | None, link.get("href"))
         return None
 
     @staticmethod

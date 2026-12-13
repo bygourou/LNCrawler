@@ -14,7 +14,7 @@
 
 import re
 from html import unescape
-from typing import ClassVar
+from typing import ClassVar, cast
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -100,4 +100,4 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
         body = recs[0].get("content", {}).get("rendered", "")
         if not body.strip():
             raise LNException(f"Empty chapter body at {chapter.url}")
-        return body
+        return cast(str, body)

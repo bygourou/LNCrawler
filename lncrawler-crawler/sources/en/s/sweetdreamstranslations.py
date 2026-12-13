@@ -22,7 +22,7 @@ import logging
 import re
 from datetime import timedelta
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, unquote
 
 from slugify import slugify
@@ -71,7 +71,7 @@ def _alt_link(entry: dict[str, Any]) -> str | None:
 
 
 def _publish(entry: dict[str, Any]) -> str:
-    return entry.get("published", {}).get("$t", "")
+    return cast(str, entry.get("published", {}).get("$t", ""))
 
 
 def _plain(html: str) -> str:

@@ -160,13 +160,11 @@ class BedboundedPotatoCrawler(Crawler):
             if vol_key not in volumes:
                 volumes[vol_key] = len(volumes) + 1
             self.chapters.append(
-                str(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        url=a["href"],
-                        title=a.get_text(" ", strip=True),
-                        volume=volumes[vol_key],
-                    )
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=a["href"],
+                    title=a.get_text(" ", strip=True),
+                    volume=volumes[vol_key],
                 )
             )
         self.volumes = [Volume(id=i) for i in volumes.values()] or [Volume(id=1)]

@@ -42,9 +42,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
             if href in seen:
                 continue
             seen.add(href)
-            results.append(
-                str(SearchResult(title=a.get_text(strip=True), url=href) or "")
-            )
+            results.append(SearchResult(title=a.get_text(strip=True), url=href))
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:

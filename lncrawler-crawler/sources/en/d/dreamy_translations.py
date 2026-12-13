@@ -23,7 +23,7 @@ the result. They are kept identical to the copy in ``penguin_squad.py``.
 import logging
 import re
 from html import escape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -80,7 +80,7 @@ class DreamyTranslationsCrawler(Crawler):
     def _catalog(self) -> list[dict[str, Any]]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
-            return cached
+            return cast(list[dict[str, Any]], cached)
         html = self.get_response(f"{self.home_url}series").text
         rows: list[dict[str, Any]] = []
         seen = set()

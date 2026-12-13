@@ -21,7 +21,7 @@ import re
 import time
 from datetime import timedelta
 from html import escape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -69,7 +69,7 @@ class IchijouTranslationsCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     def _api(self, path: str) -> dict[str, Any]:
-        return self.get_json(f"{API}{path}", headers=HEADERS)
+        return cast(dict[str, Any], self.get_json(f"{API}{path}", headers=HEADERS))
 
     def _work_url(self, work: dict[str, Any]) -> str:
         return f"{SITE}/obras/{work['id']}-{work['slug']}"
@@ -83,10 +83,13 @@ class IchijouTranslationsCrawler(Crawler):
         self, page: int, limit: int = 100, search: str = ""
     ) -> dict[str, Any]:
         q = f"&search={quote_plus(search)}" if search else ""
-        return self._api(
-            f"/home/works-catalog?page={page}&limit={limit}"
-            f"&sortBy=title&sortOrder=ASC{q}"
-        )["data"]
+        return cast(
+            dict[str, Any],
+            self._api(
+                f"/home/works-catalog?page={page}&limit={limit}"
+                f"&sortBy=title&sortOrder=ASC{q}"
+            )["data"],
+        )
 
     def _volumes(self, work_id: int) -> list[dict[str, Any]]:
         content = self._api(

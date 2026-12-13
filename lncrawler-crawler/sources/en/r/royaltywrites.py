@@ -13,7 +13,7 @@ Chapters are read from the label's summary feed (``BloggerLabelTemplate``).
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -113,7 +113,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
                 for c in data.get("feed", {}).get("category", [])
                 if c.get("term")
             ]
-        return cache["catalog"]
+        return cast(list[str], cache["catalog"])
 
     def _landing(self) -> dict[str, dict[str, Any]]:
         """chapter label -> the novel's landing post (one request per host)."""
@@ -154,7 +154,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
                 else:
                     novels[label] = e
             cache["landing"] = novels
-        return cache["landing"]
+        return cast(dict[str, dict[str, Any]], cache["landing"])
 
     def list_labels(self) -> list[str]:
         return list(self._landing().keys())

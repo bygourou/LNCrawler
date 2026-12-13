@@ -157,14 +157,12 @@ class XbanxiaCrawler(Crawler):
             seen.add(url)
             index = len(self.chapters) + 1
             self.chapters.append(
-                str(
-                    Chapter(
-                        id=index,
-                        title=a.get("title")
-                        or a.get_text(strip=True)
-                        or f"Chapter {index}",
-                        url=url,
-                    )
+                Chapter(
+                    id=index,
+                    title=a.get("title")
+                    or a.get_text(strip=True)
+                    or f"Chapter {index}",
+                    url=url,
                 )
             )
         logger.info("Found %d chapters", len(self.chapters))

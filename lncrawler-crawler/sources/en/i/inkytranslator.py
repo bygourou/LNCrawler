@@ -11,7 +11,7 @@ translated-novels page. Translator notes stay; the watermark lines and the
 
 import re
 from datetime import timedelta
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -167,7 +167,7 @@ class InkyTranslatorCrawler(BloggerLabelTemplate):
                 continue
             intro = self._intro(label)
             if intro:
-                return intro["title"]
+                return cast(str | None, intro["title"])
             return _intro_title(text.split("\n", 1)[0], label) or label
         return None
 

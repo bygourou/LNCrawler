@@ -13,7 +13,7 @@ import json
 import logging
 import re
 from html import escape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -39,7 +39,7 @@ def _nuxt_payload(html: str) -> dict[str, Any]:
     match = _NUXT_DATA.search(html)
     if not match:
         raise LNException("Nuxt payload not found")
-    return devalue_loads(json.loads(match.group(1)))
+    return cast(dict[str, Any], devalue_loads(json.loads(match.group(1))))
 
 
 class AbsoluteMysteryCrawler(Crawler):
@@ -123,4 +123,4 @@ class AbsoluteMysteryCrawler(Crawler):
             body = "".join(
                 f"<p>{escape(line)}</p>" for line in body.splitlines() if line.strip()
             )
-        return body
+        return cast(str, body)

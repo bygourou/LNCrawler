@@ -15,7 +15,7 @@
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, quote_plus, unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -59,7 +59,7 @@ class VelicresRealmCrawler(Crawler):
             and covers[0].get("file")
             and not _PLACEHOLDER_COVER.search(covers[0]["file"])
         ):
-            return _UPLOADS + covers[0]["file"]
+            return cast(str | None, _UPLOADS + covers[0]["file"])
         return None
 
     def _result(self, n: dict[str, Any]) -> SearchResult:
@@ -84,7 +84,7 @@ class VelicresRealmCrawler(Crawler):
             data = self.get_json(f"{self.api}translator/{tid}?_fields=id,title") or {}
             name = (data.get("title") or {}).get("rendered") or ""
             self._translators[tid] = unescape(name).strip()
-        return self._translators[tid]
+        return cast(str, self._translators[tid])
 
     def _blurb(self, n: dict[str, Any]) -> str:
         html = (n.get("content") or {}).get("rendered") or ""

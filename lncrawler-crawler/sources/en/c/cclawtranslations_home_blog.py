@@ -14,7 +14,7 @@ Licensed and dropped projects are not listed: their pages carry no readable TOC.
 import logging
 import re
 import time
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -52,7 +52,7 @@ class CclawTranslationsCrawler(Crawler):
         """Map each project TOC URL to (status, title), read from the project pages."""
         hit = _project_cache.get(self.home_url)
         if hit and time.monotonic() - hit[0] < _PROJECT_CACHE_TTL:
-            return hit[1]
+            return cast(dict[str, tuple[Any, ...]], hit[1])
 
         found: dict[str, tuple[Any, ...]] = {}
         for path, status in _LISTS:

@@ -10,7 +10,7 @@ feed. The "Advanced Chapters" are sold ahead of release and are not in it.
 import logging
 import re
 import time
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -102,7 +102,7 @@ class SodaDaysCrawler(BloggerLabelTemplate):
                 if not batch or start > total:
                     break
             hit = _INFO[self.home_url] = {"ts": time.time(), "posts": posts}
-        return hit["posts"]
+        return cast(list[dict[str, Any]], hit["posts"])
 
     def _info_of(self, label: str) -> dict[str, Any]:
         """The one info post carrying the label, or None."""

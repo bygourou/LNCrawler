@@ -10,7 +10,7 @@ the label; those novels set ``has_mtl`` and are left out of browse and search.
 """
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -48,7 +48,7 @@ class BaobeiTranslationCrawler(BloggerLabelTemplate):
             )
             entries = (data.get("feed", {}) or {}).get("entry") or []
             cache[key] = entries[0] if entries else None
-        return cache[key]
+        return cast(dict[str, Any] | None, cache[key])
 
     def list_labels(self) -> list[Any]:
         return [t for t in super().list_labels() if not _MT.search(t)]

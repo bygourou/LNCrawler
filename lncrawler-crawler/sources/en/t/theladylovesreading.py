@@ -10,7 +10,7 @@ prefix is stripped. Bodies are free; the site adds a Patreon footer
 import logging
 import re
 from html import escape, unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -56,7 +56,7 @@ class TheLadyLovesReadingCrawler(WPCategoryTemplate):
         )
         if not data:
             raise LNException(f"No series for {self.novel_url}")
-        return data[0]
+        return cast(dict[str, Any], data[0])
 
     def read_novel_info(self) -> None:
         ser = self.novel_category()

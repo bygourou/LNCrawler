@@ -15,7 +15,7 @@ import time
 from collections import Counter, defaultdict
 from datetime import timedelta
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, unquote, urljoin, urlparse
 
 from lncrawl.core import body_migrations
@@ -306,7 +306,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
 
     def novel_key(self, post: dict[str, Any]) -> str | None:
         # _posts() only returns posts of this novel's categories.
-        return self._row()["slug"]
+        return cast(str | None, self._row()["slug"])
 
     def read_novel_info(self) -> None:
         super().read_novel_info()

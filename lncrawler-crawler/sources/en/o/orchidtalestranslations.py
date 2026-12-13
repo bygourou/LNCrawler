@@ -19,7 +19,7 @@ skipped and counted, and translator notes stay in the body.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -188,11 +188,11 @@ class OrchidTalesTranslationsCrawler(
         # Filed only under bucket(s): a prologue of one of the buckets' child novels.
         kids = [n for c in cats for n in children.get(c.get("ID"), [])]
         if len(kids) == 1:
-            return kids[0]
+            return cast(str | None, kids[0])
         title = unescape(post.get("title") or "").strip().lower()
         for kid in kids:
             if title.startswith(kid.lower()):
-                return kid
+                return cast(str | None, kid)
         return None
 
     def _series_page(self, slug: str, name: str) -> str | None:

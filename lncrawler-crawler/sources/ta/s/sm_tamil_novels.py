@@ -10,7 +10,7 @@ sharing one slug base, and a chapter URL maps to the post with that slug.
 import html
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import unquote, urlparse
 
 from bs4 import Tag
@@ -79,7 +79,7 @@ class SmTamilNovelsCrawler(Crawler):
         posts = self._api("/posts", slug=slug, per_page=1, _fields=_POST_FIELDS)
         if not posts:
             raise LNException(f"No WordPress post found for slug: {slug}")
-        return posts[0]
+        return cast(dict[str, Any], posts[0])
 
     def _series(self, post: dict[str, Any]) -> list[dict[str, Any]]:
         """All posts sharing this post's slug base, oldest chapter first."""

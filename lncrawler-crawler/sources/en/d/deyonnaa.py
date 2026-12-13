@@ -17,7 +17,7 @@ search finds no "Chapter 42"+ posts, so the rest is not on this blog.
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urljoin
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -113,7 +113,7 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
                     continue
                 mapped[hits[0]] = (title, url, status_word)
             cache["index"] = mapped
-        return cache["index"]
+        return cast(dict[str, tuple[str, str, str]], cache["index"])
 
     def list_labels(self) -> list[str]:
         return list(self._index())

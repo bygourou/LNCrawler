@@ -14,7 +14,7 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -52,7 +52,7 @@ _CHALLENGE_MARKERS = ("Just a moment", "cf-browser-verification", "captcha-deliv
 
 def _normalize(text: str) -> str:
     text = (text or "").strip().lower()
-    return _to_simplified(text)
+    return cast(str, _to_simplified(text))
 
 
 class HjwzwCrawler(Crawler):

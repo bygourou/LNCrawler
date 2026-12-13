@@ -14,7 +14,7 @@ Search results carry the section label in ``info`` next to the author.
 import html
 import logging
 import re
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote_plus, urlparse
 
 from bs4 import BeautifulSoup
@@ -52,7 +52,7 @@ def _subject(node: Any) -> str:
     ]
     for span in bullets:
         span.extract()
-    return node.get_text(" ", strip=True)
+    return cast(str, node.get_text(" ", strip=True))
 
 
 class NaverNovelCrawler(Crawler):

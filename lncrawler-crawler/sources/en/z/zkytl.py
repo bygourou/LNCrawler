@@ -26,7 +26,7 @@ the novel's own category name or menu code loses that prefix.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus, urljoin
 
 from bs4 import BeautifulSoup
@@ -317,7 +317,7 @@ class ZkytlCrawler(WPCategoryTemplate):
             if not isinstance(found, list) or not found:
                 raise LNException(f"No post found for {chapter.url}")
             data = found[0]
-        return data["content"]["rendered"]
+        return cast(str, data["content"]["rendered"])
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = self._post_html(chapter)

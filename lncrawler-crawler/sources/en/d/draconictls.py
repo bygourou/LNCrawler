@@ -162,7 +162,7 @@ class DraconicTlsCrawler(Crawler):
         self, g: dict[str, Any], chapters: dict[str, dict[int, str]]
     ) -> str:
         if g["soup"] is not None and g["soup"].select_one("h1"):
-            return g["soup"].select_one("h1").get_text(" ", strip=True)
+            return cast(str, g["soup"].select_one("h1").get_text(" ", strip=True))
         title = ""
         slug = g["slugs"][0]
         for num in sorted(chapters[slug])[:3]:

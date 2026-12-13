@@ -18,7 +18,7 @@ landing post that carries its label, title, synopsis, author and cover.
 """
 
 import re
-from typing import ClassVar
+from typing import ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -102,7 +102,7 @@ class ZeusTranslationsCrawler(BloggerLabelTemplate):
             cache["series"] = titles
             cache["completed"] = completed
             cache["authors"] = authors
-        return cache["series"]
+        return cast(dict[str, str], cache["series"])
 
     def _is_completed(self, label: str) -> bool:
         self._series()

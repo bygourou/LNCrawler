@@ -221,18 +221,14 @@ class EsjZoneCrawler(Crawler):
                 self.volumes.append(volume)
                 pending_title = None
             self.chapters.append(
-                str(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        title=(
-                            str(
-                                item.get("data-title") or item.get_text(" ", strip=True)
-                            )
-                        ).strip(),
-                        url=self._mirror(item["href"]),
-                        volume=volume.id if volume else None,
-                        volume_title=volume.title if volume else None,
-                    )
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=(
+                        str(item.get("data-title") or item.get_text(" ", strip=True))
+                    ).strip(),
+                    url=self._mirror(item["href"]),
+                    volume=volume.id if volume else None,
+                    volume_title=volume.title if volume else None,
                 )
             )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)

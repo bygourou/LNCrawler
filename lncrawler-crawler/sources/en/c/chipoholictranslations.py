@@ -16,7 +16,7 @@ author, status or tag fields.
 """
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from lncrawl.core import body_migrations
@@ -156,11 +156,11 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         # 1. a homepage link whose text names the label, exact match first
         for href, text in links:
             if text.lower() == lab:
-                return text
+                return cast(str, text)
         pat = re.compile(r"(?<!\w)" + re.escape(lab) + r"(?!\w)", re.IGNORECASE)
         for href, text in links:
             if pat.search(text):
-                return text
+                return cast(str, text)
         # 2. the homepage link to the label's oldest post, then to the posts' other labels
         post = self._oldest_post(label)
         if not post:
@@ -169,14 +169,14 @@ class ChipoholicTranslationsCrawler(BloggerLabelTemplate):
         first = _alt_link(post) or ""
         for href, text in links:
             if first and _plain(href) == _plain(first):
-                return text
+                return cast(str, text)
         for other in cats:
             o = other.strip().lower()
             if o and o != lab:
                 o_pat = re.compile(r"(?<!\w)" + re.escape(o) + r"(?!\w)", re.IGNORECASE)
                 for href, text in links:
                     if o_pat.search(text):
-                        return text
+                        return cast(str, text)
         return ""
 
     def parse_novel_extras(self, label: str) -> None:

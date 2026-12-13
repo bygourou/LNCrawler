@@ -11,7 +11,7 @@ Blogger, one series code label per novel.
 import html
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -127,7 +127,7 @@ class ChocoNovelCrawler(BloggerLabelTemplate):
                     "Series index has %d posts; only the first 150 are read", total
                 )
             cache["series"] = index
-        return cache["series"]
+        return cast(dict[str, str], cache["series"])
 
     def list_labels(self) -> list[str]:
         index = self._series()

@@ -16,7 +16,7 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 
 from bs4 import Tag
@@ -39,7 +39,7 @@ _to_simplified = OpenCC("t2s").convert
 
 def _normalize(text: str) -> str:
     text = unescape(text or "").strip().lower()
-    return _to_simplified(text)
+    return cast(str, _to_simplified(text))
 
 
 def _image_path(url: str | None) -> str:

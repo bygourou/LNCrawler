@@ -11,7 +11,7 @@ illustration and manga pages are not chapters and are left out.
 """
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -59,7 +59,7 @@ class BakapervertCrawler(Crawler):
         """(title, url, status) of every novel listed in the site menu."""
         cached = getattr(self, "_novel_cache", None)
         if cached is not None:
-            return cached
+            return cast(list[tuple[str, str, NovelStatus]], cached)
         soup = self.get_soup(self.home_url)
         out: list[tuple[str, str, NovelStatus]] = []
         seen = set()

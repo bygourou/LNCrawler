@@ -41,13 +41,10 @@ class TruyenHoanCrawler(Crawler):
             row = a.find_parent(class_="row")
             cover = row.select_one("[data-desk-image]") if row else None
             results.append(
-                str(
-                    SearchResult(
-                        title=title,
-                        url=href,
-                        cover=self.absolute_url(cover and cover["data-desk-image"]),
-                    )
-                    or ""
+                SearchResult(
+                    title=title,
+                    url=href,
+                    cover=self.absolute_url(cover and cover["data-desk-image"]),
                 )
             )
         return results
@@ -143,14 +140,11 @@ class TruyenHoanCrawler(Crawler):
                     continue
                 seen.add(href)
                 self.chapters.append(
-                    str(
-                        Chapter(
-                            id=len(self.chapters) + 1,
-                            volume=1,
-                            title=a.get_text(" ", strip=True),
-                            url=href,
-                        )
-                        or ""
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        volume=1,
+                        title=a.get_text(" ", strip=True),
+                        url=href,
                     )
                 )
 

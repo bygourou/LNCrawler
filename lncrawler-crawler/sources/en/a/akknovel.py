@@ -50,13 +50,11 @@ class AkkNovelCrawler(Crawler):
             title = a.get_text(" ", strip=True) or (a.get("title") or "")
             img = a.find("img")
             out.append(
-                str(
-                    SearchResult(
-                        title=title or m.group(1).replace("-", " ").title(),
-                        url=f"{_SITE}/series/{m.group(1)}",
-                        info="",
-                        cover=self.image_url(img) if img else None,
-                    )
+                SearchResult(
+                    title=title or m.group(1).replace("-", " ").title(),
+                    url=f"{_SITE}/series/{m.group(1)}",
+                    info="",
+                    cover=self.image_url(img) if img else None,
                 )
             )
         return out

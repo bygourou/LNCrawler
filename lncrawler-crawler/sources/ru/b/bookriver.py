@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -46,7 +46,7 @@ class BookriverCrawler(Crawler):
         if isinstance(images, list):
             for img in images:
                 if isinstance(img, dict) and img.get("url"):
-                    return img["url"]
+                    return cast(str | None, img["url"])
         return None
 
     def _info(self, book: dict[str, Any]) -> str:
@@ -69,7 +69,10 @@ class BookriverCrawler(Crawler):
         )
 
     def _books_page(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
-        return self.get_json(f"{API}{path}", params=params, headers=HEADERS)
+        return cast(
+            dict[str, Any],
+            self.get_json(f"{API}{path}", params=params, headers=HEADERS),
+        )
 
     def _graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         payload = {"query": query, "variables": variables}

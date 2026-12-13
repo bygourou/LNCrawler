@@ -10,7 +10,7 @@ lists only some novels). Genre and non-novel labels are excluded by a site-level
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from slugify import slugify
@@ -136,7 +136,7 @@ class WyrdTranslationsCrawler(BloggerLabelTemplate):
         label are tried first. Cached per label once found."""
         cache = self._cache()["slugs"]
         if cache.get(label):
-            return cache[label]
+            return cast(str | None, cache[label])
         paths: list[Any] = []
         for e in self.label_posts(label):
             href = next(

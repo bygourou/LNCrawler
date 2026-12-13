@@ -118,13 +118,11 @@ class AthenaTLSCrawler(Crawler):
                     continue
                 title = (a.select_one(".i2-ch__t") or a).get_text(" ", strip=True)
                 self.chapters.append(
-                    str(
-                        Chapter(
-                            id=len(self.chapters) + 1,
-                            volume=vol_id,
-                            title=title,
-                            url=url,
-                        )
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        volume=vol_id,
+                        title=title,
+                        url=url,
                     )
                 )
         if locked:

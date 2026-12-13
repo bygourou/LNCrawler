@@ -148,13 +148,11 @@ class TruyenYyCrawler(Crawler):
                 title = str(a.get("title") or a.get_text(" ", strip=True) or "")
                 assert title is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 self.chapters.append(
-                    str(
-                        Chapter(
-                            id=len(self.chapters) + 1,
-                            volume=1,
-                            title=title.strip(),
-                            url=href,
-                        )
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        volume=1,
+                        title=title.strip(),
+                        url=href,
                     )
                 )
             # Overshooting ?trang=N repeats the last page: stop when nothing new.

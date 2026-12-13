@@ -22,7 +22,7 @@ import logging
 import re
 from collections import Counter
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -112,7 +112,9 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         counts = {c["id"]: c.get("count", 0) for c in cats}
 
         def top(c: dict[str, Any]) -> bool:
-            return c.get("parent", 0) == 0 or counts.get(c.get("parent"), 0) == 0
+            return cast(
+                bool, c.get("parent", 0) == 0 or counts.get(c.get("parent"), 0) == 0
+            )
 
         live = [c for c in cats if c.get("count", 0) > 0 and top(c)]
         for c in live:

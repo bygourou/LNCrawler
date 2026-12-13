@@ -10,7 +10,7 @@ publication date, since the titles are not numbered consistently.
 import html
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -111,7 +111,7 @@ def _author_from_title(title: str) -> str | None:
             continue
         if not re.search(r"[^\W\d_]", name):
             continue
-        return name
+        return cast(str | None, name)
     return None
 
 

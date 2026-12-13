@@ -22,7 +22,7 @@ detail says MTL are still read, with ``has_mtl`` set.
 import html
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -85,7 +85,7 @@ class ReadNovelEuCrawler(Crawler):
                 # Re-raise the original error so transport failures (e.g. HTTP 429)
                 # stay in RetryErrorGroup and count as expected per-chapter failures.
                 raise
-            return resp.json()
+            return cast(dict[str, Any], resp.json())
 
     # -- helpers ------------------------------------------------------- #
 

@@ -9,7 +9,7 @@ decoding every chunk in order and dropping the decoys.
 
 import base64
 import logging
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -52,7 +52,7 @@ class SainoKanTLSCrawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.base_url[0]}/novels?search={quote_plus(query)}")
-        return self._parse_cards(soup)
+        return cast(list[SearchResult], self._parse_cards(soup))
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results: list[SearchResult] = []

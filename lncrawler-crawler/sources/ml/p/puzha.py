@@ -11,7 +11,7 @@ several were posted out of order. Posts that repeat an instalment are dropped.
 import html
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -326,7 +326,9 @@ def _is_end_of_pages(error: Exception) -> bool:
     if getattr(response, "status_code", None) == 400:
         return True
     try:
-        return response.json().get("code") == "rest_post_invalid_page_number"
+        return cast(
+            bool, response.json().get("code") == "rest_post_invalid_page_number"
+        )
     except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
         return False
 

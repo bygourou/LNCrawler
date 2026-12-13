@@ -16,7 +16,7 @@ import json
 import logging
 import re
 from html import escape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -67,13 +67,16 @@ class BotiTranslationCrawler(Crawler):
         return data["data"]
 
     def _catalog_page(self, number: int) -> dict[str, Any]:
-        return self._api(
-            "content/books/custom/MostPopularLocal",
-            {
-                "conditionJson": _RANK_CONDITION,
-                "pageNumber": number,
-                "pageSize": _CATALOG_PAGE_SIZE,
-            },
+        return cast(
+            dict[str, Any],
+            self._api(
+                "content/books/custom/MostPopularLocal",
+                {
+                    "conditionJson": _RANK_CONDITION,
+                    "pageNumber": number,
+                    "pageSize": _CATALOG_PAGE_SIZE,
+                },
+            ),
         )
 
     def _result(self, n: dict[str, Any]) -> SearchResult:

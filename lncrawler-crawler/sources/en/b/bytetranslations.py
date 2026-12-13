@@ -95,14 +95,14 @@ class ByteTranslationsCrawler(Crawler):
                 f"{self.api}parent_novel?slug=novel-{novel[0]['id']}&_fields=id,name,count"
             )
             if isinstance(terms, list) and terms:
-                return terms[0]
+                return cast(dict[str, Any], terms[0])
         # Fallback: exact name match on the term list
         terms = self.get_json(
             f"{self.api}parent_novel?search={quote_plus(title)}&_fields=id,name,count"
         )
         for term in terms if isinstance(terms, list) else []:
             if unescape(term.get("name", "")).strip() == title:
-                return term
+                return cast(dict[str, Any], term)
         raise LNException(f"No chapter collection for {self.novel_url}")
 
     def _parse_page(self, soup: BeautifulSoup) -> None:

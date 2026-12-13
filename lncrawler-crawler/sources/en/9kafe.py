@@ -104,7 +104,10 @@ class NineKafeCrawler(EpubCrawler):
         url = self._volume_urls_by_key.get(key)
         if not url:
             return super().fetch_epub_bytes(key)
-        return self.get_response(url, headers={"Origin": None, "Referer": None}).content
+        return cast(
+            bytes,
+            self.get_response(url, headers={"Origin": None, "Referer": None}).content,
+        )
 
     def _chunk_pages(self, download_url: str) -> list[tuple[str, str]]:
         soup = self.get_soup(download_url)

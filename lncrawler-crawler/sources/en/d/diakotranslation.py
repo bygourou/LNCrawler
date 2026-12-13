@@ -12,7 +12,7 @@ newest is kept (an older translation of the same chapter). Bodies come from the 
 import logging
 import re
 from collections import Counter, defaultdict
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -139,7 +139,7 @@ class DiakoCrawler(BloggerLabelTemplate):
                 if not batch or start > total:
                     break
             cache["feed"] = posts
-        return cache["feed"]
+        return cast(list[dict[str, Any]], cache["feed"])
 
     def _nsfw_slugs(self) -> set[Any]:
         soup = self.get_soup(_NSFW_PAGE)
@@ -154,7 +154,7 @@ class DiakoCrawler(BloggerLabelTemplate):
         """Novel key -> {title, url, slug, adult, chapters: [(title, link, body)]}, by title."""
         cache = self._cache()
         if "groups" in cache:
-            return cache["groups"]
+            return cast(dict[str, dict[str, Any]], cache["groups"])
         pages = self.pages()
         page_ok = {s for s in pages if not self.excluded_page_re.search(s[:-5])}
         page_by_title = {_norm(self._clean_page_title(pages[s])): s for s in page_ok}
@@ -250,10 +250,10 @@ class DiakoCrawler(BloggerLabelTemplate):
         return list(self._groups())
 
     def label_title(self, label: str) -> str:
-        return self._groups()[label]["title"]
+        return cast(str, self._groups()[label]["title"])
 
     def label_url(self, label: str) -> str:
-        return self._groups()[label]["url"]
+        return cast(str, self._groups()[label]["url"])
 
     # -- novel --------------------------------------------------------- #
 

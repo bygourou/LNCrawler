@@ -8,7 +8,7 @@ the series found in the posts; a novel URL is <home>/<series slug>/. A series' t
 
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import unquote
 
 from slugify import slugify
@@ -68,7 +68,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
         ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        return self._catalog()[offset : offset + limit]
+        return cast(list[SearchResult], self._catalog()[offset : offset + limit])
 
     def _toc_pages(self) -> Any:
         """Table-of-contents pages from the home menu, keyed by their URL slug."""

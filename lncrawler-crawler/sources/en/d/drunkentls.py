@@ -23,7 +23,7 @@ Catalog: WordPress.com categories with posts, minus MTL novels (search and brows
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -109,7 +109,7 @@ class DrunkenTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempl
     def _catalog(self) -> list[SearchResult]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
-            return cached
+            return cast(list[SearchResult], cached)
         pages = self._menu_pages()
         cats = {slugify(c["name"]): c for c in self._categories()}
         out: list[SearchResult] = []

@@ -18,7 +18,7 @@ import logging
 import re
 from difflib import SequenceMatcher
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
@@ -120,7 +120,7 @@ class WhiteMoonLightTranslations(WPCategoryTemplate):
         data = self.get_json(f"{self.api}pages?per_page=100&_fields=link,title")
         for p in data if isinstance(data, list) else []:
             if _same_title(name, unescape(p.get("title", {}).get("rendered", ""))):
-                return p.get("link")
+                return cast(str | None, p.get("link"))
         return None
 
     def parse_novel_extras(self, cat: dict[str, Any]) -> None:

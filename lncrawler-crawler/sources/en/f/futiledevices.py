@@ -16,7 +16,7 @@ import html
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import Tag
 
@@ -71,7 +71,7 @@ class FutileDevicesCrawler(Crawler):
             known = {r["url"].rstrip("/") for r in routes}
             routes += self._project_pages(known)
             self._routes = routes
-        return self._routes
+        return cast(list[dict[str, Any]], self._routes)
 
     def _project_pages(self, known: set[Any]) -> list[dict[str, Any]]:
         recs: list[dict[str, Any]] = []
