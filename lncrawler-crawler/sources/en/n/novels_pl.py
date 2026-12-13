@@ -47,22 +47,23 @@ def _ensure_site(soup: BeautifulSoup) -> None:
 
 def _novel_links(soup: BeautifulSoup, base: str) -> list[SearchResult]:
     results: list[SearchResult] = []
-    seen = set()
+    seen: set[str] = set()
     novel_anchors = [
         a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(str(a["href"]))
     ]
-    covers: dict[str, Any] = {}
+    covers: dict[str, str] = {}
     for a in novel_anchors:
         img = a.select_one("img")
         if isinstance(img, Tag) and img.get("src"):
             covers.setdefault(
-                urljoin(base, a["href"]).split("?")[0], urljoin(base, img["src"])
+                urljoin(base, str(a["href"])).split("?")[0],
+                urljoin(base, str(img["src"])),
             )
     for a in novel_anchors:
         title = a.get_text(" ", strip=True)
         if not title:
             continue  # image links carry no text
-        url = urljoin(base, a["href"]).split("?")[0]
+        url = urljoin(base, str(a["href"])).split("?")[0]
         if url in seen:
             continue
         seen.add(url)
@@ -129,11 +130,11 @@ def _novel_meta(soup: BeautifulSoup, page_url: str) -> dict[str, Any]:
 
     og_image = soup.find("meta", attrs={"property": "og:image"})
     if isinstance(og_image, Tag) and og_image.get("content"):
-        meta["cover"] = urljoin(page_url, og_image["content"])
+        meta["cover"] = urljoin(page_url, str(og_image["content"]))
     else:
         img = soup.select_one("img.lazy-image")
         meta["cover"] = (
-            urljoin(page_url, img["src"])
+            urljoin(page_url, str(img["src"]))
             if isinstance(img, Tag) and img.get("src")
             else ""
         )
@@ -178,7 +179,7 @@ def _info_scope(soup: BeautifulSoup) -> Tag:
 
 
 def _chapter_rows(soup: BeautifulSoup, base: str) -> list[tuple[int | None, str, str]]:
-    rows: list[Any] = []
+    rows: list[tuple[int | None, str, str]] = []
     for tr in soup.select("table.listing tr[id^='c_']"):
         a = tr.find("a", href=True)
         if not isinstance(a, Tag):
@@ -186,12 +187,12 @@ def _chapter_rows(soup: BeautifulSoup, base: str) -> list[tuple[int | None, str,
         m = re.search(r"c_(\d+)", str(tr.get("id") or ""))
         num = int(m.group(1)) if m else None
         title = a.get_text(" ", strip=True)
-        rows.append((num, title, urljoin(base, a["href"]).split("?")[0]))
+        rows.append((num, title, urljoin(base, str(a["href"])).split("?")[0]))
     return rows
 
 
 def _max_page(soup: BeautifulSoup) -> int:
-    nums: list[Any] = []
+    nums: list[int] = []
     for a in soup.find_all("a", href=True):
         m = re.search(r"[?&]p=(\d+)", str(a["href"]))
         if m:
@@ -288,7 +289,9 @@ class NovelsPlCrawler(BasicBrowserTemplate):
             soup, lambda url: self._browser_soup(url, ready=_has_chapter_rows)
         )
 
-    def _fill_novel(self, soup: BeautifulSoup, fetch: Any) -> None:
+    def _fill_novel(
+        self, soup: BeautifulSoup, fetch: Callable[[str], BeautifulSoup]
+    ) -> None:
         base = self.novel_url.split("?")[0]
         meta = _novel_meta(soup, base)
         if not meta["title"]:
@@ -311,7 +314,7 @@ class NovelsPlCrawler(BasicBrowserTemplate):
             rows.extend(page_rows)
 
         # The table is newest-first; sort oldest-first and drop duplicate URLs.
-        unique: dict[str, Any] = {}
+        unique: dict[str, tuple[int | None, str]] = {}
         for num, title, url in rows:
             unique.setdefault(url, (num, title))
         ordered = sorted(
