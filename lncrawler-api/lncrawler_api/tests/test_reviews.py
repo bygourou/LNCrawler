@@ -7,7 +7,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from auth_app.models import CustomUser
-from lncrawler_api.models.reviews_models import Review
+from lncrawler_api.models.reviews_models import Review, ReviewReaction
 from lncrawler_api.tests.helpers import make_novel, payload
 
 
@@ -65,3 +65,32 @@ class ReviewEndpointTests(TestCase):
         url = reverse("add_reaction", kwargs={"review_id": self.review.id})
         response = self.client.post(url, {"reaction": "whatever"}, format="json")
         self.assertEqual(response.status_code, 400)
+
+    def test_add_reaction_creates_then_updates_then_toggles_off(self) -> None:
+        url = reverse("add_reaction", kwargs={"review_id": self.review.id})
+
+        created = self.client.post(url, {"reaction": "heart"}, format="json")
+        self.assertEqual(created.status_code, 201, payload(created))
+        self.assertEqual(payload(created)["reaction"], "heart")
+        self.assertIn("id", payload(created))
+
+        updated = self.client.post(url, {"reaction": "laugh"}, format="json")
+        self.assertEqual(updated.status_code, 200, payload(updated))
+        self.assertEqual(payload(updated)["id"], payload(created)["id"])
+        self.assertEqual(payload(updated)["reaction"], "laugh")
+
+        removed = self.client.post(url, {"reaction": "laugh"}, format="json")
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(removed.content, b"")
+
+    def test_remove_reaction_returns_an_empty_204(self) -> None:
+        ReviewReaction.objects.create(
+            review=self.review,
+            ip_address="127.0.0.1",
+            reaction="heart",
+        )
+        url = reverse("remove_reaction", kwargs={"review_id": self.review.id})
+        response = self.client.delete(url)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")
+        self.assertFalse(ReviewReaction.objects.exists())

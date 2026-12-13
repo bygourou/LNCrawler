@@ -20,7 +20,6 @@ from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
 from auth_app.models import PRIVACY_CHOICES, PRIVACY_SECTIONS, CustomUser
-from auth_app.serializers import SOCIAL_LINK_KEYS, absolute_media_url
 from lncrawler_api.languages import (
     is_supported_language,
     normalize_language,
@@ -40,7 +39,10 @@ from lncrawler_api.models.users_models import (
 from lncrawler_api.privacy import are_friends, can_view
 from lncrawler_api.serializers.fields import LanguagesField, PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
-from lncrawler_api.utils.query_helpers import novel_queryset
+from lncrawler_api.serializers.novels_serializers import NovelSerializer
+from lncrawler_api.utils.media_utils import absolute_media_url
+from lncrawler_api.utils.query_helpers import exclude_adult, novel_queryset
+from lncrawler_api.utils.social_links import SOCIAL_LINK_KEYS
 
 User = get_user_model()
 
@@ -198,9 +200,6 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         return codes
 
     def get_pinned_novels(self, obj: CustomUser) -> Any:
-        from lncrawler_api.serializers.novels_serializers import NovelSerializer
-        from lncrawler_api.utils.query_helpers import exclude_adult
-
         pinned = ProfilePinnedNovel.objects.filter(user=obj)
         pinned = exclude_adult(pinned, self._viewer(), "novel__")
         pinned = pinned.prefetch_related(
@@ -326,8 +325,6 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         cache_attr = f"_recent_history_cache_{obj.pk}"
         cache = getattr(self, cache_attr, None)
         if cache is None:
-            from lncrawler_api.utils.query_helpers import exclude_adult
-
             history_qs = ReadingHistory.objects.filter(user=obj)
             history_qs = exclude_adult(history_qs, self._viewer(), "novel__")
             cache = list(
@@ -388,8 +385,6 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         ]
 
     def _recent_novel(self, novel: Novel) -> ReturnDict[str, Any]:
-        from lncrawler_api.serializers.novels_serializers import NovelSerializer
-
         return NovelSerializer(novel, context=self.context).data
 
     def to_representation(self, instance: CustomUser) -> dict[str, Any]:
@@ -400,6 +395,97 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
                     representation.get(field), self.context
                 )
         return representation
+
+
+class NovelBookmarkSerializer(serializers.ModelSerializer[NovelBookmark]):
+    """One library bookmark row, as returned by the bookmark endpoints."""
+
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
+        model = NovelBookmark
+        fields = ("id", "novel", "folder", "note", "position", "created_at")
+        read_only_fields = fields
+
+
+class LibraryFolderSerializer(serializers.ModelSerializer[LibraryFolder]):
+    """A library folder with its bookmark count, as ``_folder_count_annotation`` computed it."""
+
+    count = serializers.SerializerMethodField()
+
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
+        model = LibraryFolder
+        fields = ("id", "name", "count")
+        read_only_fields = fields
+
+    def get_count(self, obj: LibraryFolder) -> int:
+        return int(getattr(obj, "count", 0) or 0)
+
+
+class LibraryListSerializer(serializers.Serializer[Any]):
+    """The library payload envelope: one page of novel cards plus the folders,
+    the effective sort, and (only on the owner's own list) recommendations.
+    ``results``/``folders``/``recommendations`` carry data already serialized
+    by their own serializers in the view."""
+
+    count = serializers.IntegerField(read_only=True)
+    total_pages = serializers.IntegerField(read_only=True)
+    current_page = serializers.IntegerField(read_only=True)
+    results = serializers.SerializerMethodField()
+    folders = serializers.SerializerMethodField()
+    sort = serializers.CharField(read_only=True)
+    recommendations = serializers.SerializerMethodField()
+
+    def get_results(self, obj: dict[str, Any]) -> Any:
+        return obj["results"]
+
+    def get_folders(self, obj: dict[str, Any]) -> Any:
+        return obj["folders"]
+
+    def get_recommendations(self, obj: dict[str, Any]) -> Any:
+        return obj.get("recommendations")
+
+    def to_representation(self, instance: dict[str, Any]) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        if "recommendations" not in instance:
+            data.pop("recommendations", None)
+        return data
+
+
+class ReadingHistoryListItemSerializer(serializers.Serializer[Any]):
+    """One reading-history list entry: the novel card with ``kind`` and ``at``
+    (last read) merged in. The view prefetches the card-ready novel onto
+    ``history_card_novel`` so a page still loads in bulk."""
+
+    kind = serializers.SerializerMethodField()
+    at = serializers.DateTimeField(source="last_read_at")
+
+    def get_kind(self, obj: ReadingHistory) -> str:
+        return "read"
+
+    def to_representation(self, instance: ReadingHistory) -> dict[str, Any]:
+        novel = getattr(instance, "history_card_novel", None) or instance.novel
+        data: dict[str, Any] = dict(NovelSerializer(novel, context=self.context).data)
+        data.update(super().to_representation(instance))
+        return data
+
+
+class ReaderSettingsSlotSerializer(serializers.ModelSerializer[ReaderSettingsSlot]):
+    """A saved reader-settings slot, settings included."""
+
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
+        model = ReaderSettingsSlot
+        fields = ("slot", "data", "schema_version", "revision", "updated_at")
+        read_only_fields = fields
+
+
+class ReaderSettingsSlotSummarySerializer(
+    serializers.ModelSerializer[ReaderSettingsSlot]
+):
+    """A saved reader-settings slot without the settings themselves."""
+
+    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
+        model = ReaderSettingsSlot
+        fields = ("slot", "revision", "updated_at")
+        read_only_fields = fields
 
 
 # Settings are a flat set of about fifty values; this leaves plenty of room

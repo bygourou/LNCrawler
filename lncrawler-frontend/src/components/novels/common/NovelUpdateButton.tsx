@@ -39,8 +39,8 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
     setError(null);
     try {
       const response = await downloadService.startDirectDownload(sourceUrl);
-      if (response.job_id) {
-        setUpdateJobId(response.job_id);
+      if (response.id) {
+        setUpdateJobId(response.id);
         setIsPolling(true);
       } else {
         setError(t('updateButton.startFailed'));

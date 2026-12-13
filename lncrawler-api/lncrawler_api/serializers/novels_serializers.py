@@ -92,6 +92,73 @@ class HomePageQuerySerializer(serializers.Serializer[Any]):
     languages = LanguagesField()
 
 
+class RatingSummarySerializer(serializers.Serializer[Any]):
+    """A novel's rating after the viewer rates it."""
+
+    avg_rating = serializers.FloatField(allow_null=True)
+    rating_count = serializers.IntegerField()
+    user_rating = serializers.IntegerField()
+
+
+class AutocompleteSuggestionSerializer(serializers.Serializer[Any]):
+    """One autocomplete entry; ``alias`` is the matched name when it is an alias."""
+
+    name = serializers.CharField()
+    count = serializers.IntegerField()
+    alias = serializers.CharField(required=False)
+
+
+class HomePageSerializer(serializers.Serializer[Any]):
+    """The home page sections, each serialized with its usual profile."""
+
+    top_novels = serializers.SerializerMethodField()
+    trending_novels = serializers.SerializerMethodField()
+    top_rated_novels = serializers.SerializerMethodField()
+    recently_added = serializers.SerializerMethodField()
+    recently_updated = serializers.SerializerMethodField()
+    recent_reviews = serializers.SerializerMethodField()
+    recommended_novels = serializers.SerializerMethodField()
+
+    def get_top_novels(self, obj: dict[str, Any]) -> Any:
+        return NovelSerializer(obj["top_novels"], many=True, context=self.context).data
+
+    def get_trending_novels(self, obj: dict[str, Any]) -> Any:
+        return NovelSerializer(
+            obj["trending_novels"], many=True, context=self.context
+        ).data
+
+    def get_top_rated_novels(self, obj: dict[str, Any]) -> Any:
+        return NovelSerializer(
+            obj["top_rated_novels"], many=True, context=self.context
+        ).data
+
+    def get_recently_added(self, obj: dict[str, Any]) -> Any:
+        return NovelSerializer(
+            obj["recently_added"], many=True, context=self.context
+        ).data
+
+    def get_recently_updated(self, obj: dict[str, Any]) -> Any:
+        return NovelSourceSerializer(
+            obj["recently_updated"],
+            many=True,
+            context=self.context,
+            profile="card",
+        ).data
+
+    def get_recent_reviews(self, obj: dict[str, Any]) -> Any:
+        # Local import: reviews -> users -> novels is a real import cycle.
+        from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
+
+        return ReviewSerializer(
+            obj["recent_reviews"], many=True, context=self.context, profile="card"
+        ).data
+
+    def get_recommended_novels(self, obj: dict[str, Any]) -> Any:
+        return NovelSerializer(
+            obj["recommended_novels"], many=True, context=self.context
+        ).data
+
+
 class NovelAggregatesMixin(ProfileFieldsMixin):
     """Computes the read-only counters shared by the novel profiles. They are
     read from the ``card_*`` annotations that ``novel_queryset`` puts on every
@@ -444,21 +511,21 @@ class NovelSerializer(
             for novel in most_viewed:
                 similar_novels.append({"to_novel": novel, "similarity": 0.0})
 
-        # Serialize the novels
+        # Serialize the novels, each with its similarity score.
         result: list[dict[str, Any]] = []
         for item in similar_novels:
             if hasattr(item, "to_novel"):
                 # Regular NovelSimilarity object
-                novel_data = NovelSerializer(item.to_novel, context=self.context).data
-                novel_data["similarity"] = item.similarity
+                novel, similarity = item.to_novel, item.similarity
             else:
                 # Dictionary from most viewed novels
-                novel_data = NovelSerializer(
-                    item["to_novel"], context=self.context
+                novel, similarity = item["to_novel"], item["similarity"]
+            result.append(
+                SimilarNovelSerializer(
+                    novel,
+                    context={**self.context, "similarity": similarity},
                 ).data
-                novel_data["similarity"] = item["similarity"]
-
-            result.append(novel_data)
+            )
 
         return result
 
@@ -511,3 +578,21 @@ class NovelSerializer(
             return None
         folder = bookmark.folder
         return folder.name if folder is not None else None
+
+
+class SimilarNovelSerializer(NovelSerializer):
+    """A novel card carrying its similarity to the novel it was picked for.
+
+    The score is not on the novel: the caller passes it in the context as
+    ``similarity``.
+    """
+
+    similarity = serializers.SerializerMethodField()
+
+    field_profiles: ClassVar[dict[str, list[str]]] = {
+        **NovelSerializer.field_profiles,
+        "card": [*NovelSerializer.field_profiles["card"], "similarity"],
+    }
+
+    def get_similarity(self, obj: Novel) -> float:
+        return float(self.context.get("similarity") or 0.0)

@@ -17,7 +17,7 @@ const triggerDownload = (url: string) => {
 };
 
 // Downloads a source as EPUB. The backend either serves a fresh file right away
-// ("ready") or queues a background job ("pending") that we poll until it completes.
+// (state "ready") or queues a background job (state "pending") that we poll until it completes.
 // preparingKey is 'full' or the volume number of the build in progress, or null.
 export function useEpubDownload(novelSlug: string, sourceSlug: string) {
   const { t } = useTranslation();
@@ -99,7 +99,7 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
         const result = await novelService.prepareSourceEpub(novelSlug, sourceSlug, volume);
         if (!mountedRef.current) return;
 
-        if (result.status !== 'pending') {
+        if (result.state !== 'pending') {
           finish();
           triggerDownload(url);
           return;
@@ -114,7 +114,7 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
         const poll = async () => {
           let job;
           try {
-            job = (await jobService.getJobDetails(jobId))?.job;
+            job = await jobService.getJobDetails(jobId);
           } catch (err) {
             if (runRef.current !== run) return;
             if (isClientError(err)) {

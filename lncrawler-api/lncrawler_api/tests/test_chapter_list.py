@@ -116,6 +116,18 @@ class ChapterListTests(TestCase):
         response = self.client.post(url, {"vote_type": "sideways"}, format="json")
         self.assertEqual(response.status_code, 400)
 
+    def test_vote_returns_the_vote_summary(self) -> None:
+        url = reverse(
+            "vote_source",
+            kwargs={"novel_slug": "rising", "source_slug": "site"},
+        )
+        response = self.client.post(url, {"vote_type": "up"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            payload(response),
+            {"upvotes": 1, "downvotes": 0, "vote_score": 1, "user_vote": "up"},
+        )
+
     def test_source_detail_rejects_an_unsupported_language(self) -> None:
         url = reverse(
             "source_detail",

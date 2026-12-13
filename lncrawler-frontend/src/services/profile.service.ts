@@ -6,6 +6,14 @@ import { Review } from './review.service';
 import { buildLibraryParams } from './user.service';
 import type { Comment } from '@models/comments_types';
 
+// One novel pinned on the current user's profile, as the pin endpoint returns it.
+export interface PinnedNovel {
+  id: string;
+  novel: string;
+  position: number;
+  created_at: string;
+}
+
 interface PublicLibraryQuery {
   page?: number;
   pageSize?: number;
@@ -83,8 +91,9 @@ const profileService = {
   },
 
   // Pin / unpin a novel on the current user's own profile
-  pinNovel: async (novelId: string): Promise<void> => {
-    await api.post(`/users/profile/pinned/${novelId}/`);
+  pinNovel: async (novelId: string): Promise<PinnedNovel> => {
+    const response = await api.post(`/users/profile/pinned/${novelId}/`);
+    return response.data;
   },
 
   unpinNovel: async (novelId: string): Promise<void> => {

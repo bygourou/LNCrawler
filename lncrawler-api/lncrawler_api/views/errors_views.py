@@ -10,6 +10,7 @@ import logging
 import re
 
 from django.core.cache import cache
+from rest_framework import status
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
@@ -105,7 +106,7 @@ def report_error(request: Request) -> Response:
         or _is_extension_error(stack)
         or is_bot_request(request)
     ):
-        return Response({"detail": "ignored"})
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     ip = get_client_ip(request)
     key = f"report-error:{ip}"
@@ -139,4 +140,4 @@ def report_error(request: Request) -> Response:
             "github_details": redact(f"url={url}\ncontext={context}\n\n{stack}"),
         },
     )
-    return Response({"detail": "ok"})
+    return Response(status=status.HTTP_204_NO_CONTENT)

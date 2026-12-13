@@ -15,18 +15,18 @@ from auth_app.models import CustomUser
 from lncrawler_api.errors import NotFoundError, UnavailableForLegalReasons
 from lncrawler_api.models import Novel, NovelFromSource, SourceVote, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
-from lncrawler_api.serializers import (
-    ChapterSerializer,
-    NovelSerializer,
-    NovelSourceSerializer,
-)
+from lncrawler_api.serializers import ChapterSerializer
 from lncrawler_api.serializers.sources_serializers import (
-    GalleryImageSerializer,
+    EpubPrepareSerializer,
     NovelChaptersBySourceQuerySerializer,
+    SourceChaptersSerializer,
     SourceDetailQuerySerializer,
+    SourceDetailSerializer,
     SourceEpubQuerySerializer,
+    SourceGallerySerializer,
     SourceImageGalleryQuerySerializer,
     VoteOnSourceInputSerializer,
+    VoteSummarySerializer,
 )
 from lncrawler_api.services.epub_service import (
     cached_epub,
@@ -84,18 +84,6 @@ def source_detail(request: Request, novel_slug: str, source_slug: str) -> Respon
 
     query_serializer = SourceDetailQuerySerializer(data=request.query_params)
     query_serializer.is_valid(raise_exception=True)
-    serializer = NovelSourceSerializer(
-        source, context={"request": request}, profile="detail"
-    )
-    # Add novel info to the response
-    data = serializer.data
-    data.update(
-        {
-            "novel_id": str(novel.id),
-            "novel_slug": novel.slug,
-            "novel_title": source.title,
-        }
-    )
     # Embed the novel detail so the source page renders the novel sections
     # (rating, bookmark, similar novels, reading lists, other sources) from
     # this one response instead of a second request. Nested sources use the
@@ -106,16 +94,16 @@ def source_detail(request: Request, novel_slug: str, source_slug: str) -> Respon
         profile="detail",
         ip=get_client_ip(request),
     ).get()
-    data["novel"] = NovelSerializer(
-        novel,
+    serializer = SourceDetailSerializer(
+        source,
         context={
             "request": request,
             "languages": query_serializer.validated_data["languages"],
+            "novel": novel,
         },
-        profile="detail",
-    ).data
+    )
 
-    return Response(data)
+    return Response(serializer.data)
 
 
 @api_view(["POST"])
@@ -144,12 +132,14 @@ def vote_source(request: Request, novel_slug: str, source_slug: str) -> Response
 
     # Return updated vote counts
     return Response(
-        {
-            "upvotes": source.upvotes,
-            "downvotes": source.downvotes,
-            "vote_score": source.vote_score,
-            "user_vote": vote_type,
-        }
+        VoteSummarySerializer(
+            {
+                "upvotes": source.upvotes,
+                "downvotes": source.downvotes,
+                "vote_score": source.vote_score,
+                "user_vote": vote_type,
+            }
+        ).data
     )
 
 
@@ -187,30 +177,31 @@ def novel_chapters_by_source(
         page_number = max(1, -(-upto // page_size))
     page_obj = paginator.get_page(page_number if page_number is not None else 1)
 
-    serializer = ChapterSerializer(page_obj, many=True)
     overview_rel = source.overview_picture_path
 
     return Response(
-        {
-            "novel_id": str(novel.id),
-            "novel_title": source.title,
-            "novel_slug": novel.slug,
-            "source_id": str(source.id),
-            "source_name": source.external_source.source_name,
-            "source_slug": source.source_slug,
-            "is_dmca": novel.is_dmca,
-            "count": paginator.count,
-            "total_pages": paginator.num_pages,
-            "current_page": page_obj.number,
-            "has_volumes": _has_volumes(source),
-            "chapters": serializer.data,
-            "source_overview_image_url": (
-                build_media_url(overview_rel)
-                if overview_rel is not None
-                and os.path.exists(resolve_output_path(overview_rel) or "")
-                else None
-            ),
-        }
+        SourceChaptersSerializer(
+            {
+                "novel_id": str(novel.id),
+                "novel_title": source.title,
+                "novel_slug": novel.slug,
+                "source_id": str(source.id),
+                "source_name": source.external_source.source_name,
+                "source_slug": source.source_slug,
+                "is_dmca": novel.is_dmca,
+                "count": paginator.count,
+                "total_pages": paginator.num_pages,
+                "current_page": page_obj.number,
+                "has_volumes": _has_volumes(source),
+                "chapters": page_obj,
+                "source_overview_image_url": (
+                    build_media_url(overview_rel)
+                    if overview_rel is not None
+                    and os.path.exists(resolve_output_path(overview_rel) or "")
+                    else None
+                ),
+            }
+        ).data
     )
 
 
@@ -343,21 +334,21 @@ def source_image_gallery(
         if index >= end:
             break
 
-    serializer = GalleryImageSerializer(image_data, many=True)
-
     return Response(
-        {
-            "novel_id": str(novel.id),
-            "novel_title": source.title,
-            "novel_slug": novel.slug,
-            "source_id": str(source.id),
-            "source_name": source.external_source.source_name,
-            "source_slug": source.source_slug,
-            "count": paginator.count,
-            "total_pages": paginator.num_pages,
-            "current_page": page_obj.number,
-            "images": serializer.data,
-        }
+        SourceGallerySerializer(
+            {
+                "novel_id": str(novel.id),
+                "novel_title": source.title,
+                "novel_slug": novel.slug,
+                "source_id": str(source.id),
+                "source_name": source.external_source.source_name,
+                "source_slug": source.source_slug,
+                "count": paginator.count,
+                "total_pages": paginator.num_pages,
+                "current_page": page_obj.number,
+                "images": image_data,
+            }
+        ).data
     )
 
 
@@ -395,7 +386,7 @@ def _epub_pending_response(
     )
     job = enqueue_epub_job(source, volume, user=user)
     return Response(
-        {"status": "pending", "job": job.to_dict()},
+        EpubPrepareSerializer({"state": "pending", "job": job}).data,
         status=status.HTTP_202_ACCEPTED,
     )
 
@@ -432,11 +423,14 @@ def prepare_source_epub(
 ) -> Response:
     """
     Make sure the EPUB for this source (or ?volume=N) is ready.
-    200 {"status": "ready"} when the cache is fresh, otherwise
-    202 {"status": "pending", "job": {...}} with a queued build job to poll.
+    200 {"state": "ready"} when the cache is fresh, otherwise
+    202 {"state": "pending", "job": {...}} with a queued build job to poll.
     """
     source, volume = _resolve_epub_request(request, novel_slug, source_slug)
 
     if cached_epub(source, volume) is not None:
-        return Response({"status": "ready"}, status=status.HTTP_200_OK)
+        return Response(
+            EpubPrepareSerializer({"state": "ready", "job": None}).data,
+            status=status.HTTP_200_OK,
+        )
     return _epub_pending_response(source, volume, request)

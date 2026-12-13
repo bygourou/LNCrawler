@@ -909,27 +909,12 @@ class DownloaderService:
                 logger.exception("Could not mark job %s as failed", job_id)
 
     @classmethod
-    def get_search_status(cls, job_id: UUID | str) -> dict[str, Any]:
-        """Get the current status of the search"""
+    def get_search_status(cls, job_id: UUID | str) -> Job:
+        """Get the current status of the search: the job itself."""
         from lncrawler_api.models import Job
 
         try:
-            job = Job.objects.get(id=job_id)
-            return {
-                "status": job.status,
-                "status_display": job.get_status_display(),
-                "query": job.query,
-                "search_completed": job.status == Job.STATUS_SEARCH_COMPLETED,
-                "progress": job.progress,
-                "total_items": job.total_items,
-                "progress_percentage": job.get_progress_percentage(),
-                "has_results": job.search_results is not None
-                and len(job.search_results) > 0,
-                "result_count": sum(
-                    1 for _ in _iter_search_sources(job.search_results)
-                ),
-                "error": job.error_message,
-            }
+            return Job.objects.get(id=job_id)
         except Job.DoesNotExist:
             raise JobNotFound(f"Job with ID {job_id} not found") from None
 
@@ -972,7 +957,7 @@ class DownloaderService:
     @classmethod
     def start_direct_download(
         cls, novel_url: str, job: Job | None = None, user: CustomUser | None = None
-    ) -> dict[str, Any]:
+    ) -> Job:
         if not novel_url:
             raise InvalidJobInput("Could not determine novel URL")
 
@@ -1015,11 +1000,7 @@ class DownloaderService:
         )
         logger.debug(f"Queued novel URL: {novel_url}")
 
-        return {
-            "status": "success",
-            "message": "Download queued",
-            "job_id": str(job.id),
-        }
+        return job
 
     @classmethod
     def start_download(
@@ -1029,7 +1010,7 @@ class DownloaderService:
         source_index: int = 0,
         user: CustomUser | None = None,
         novel_url: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> Job:
         """
         Start downloading a novel
 
@@ -1094,8 +1075,8 @@ class DownloaderService:
             raise JobNotFound(f"Job with ID {job_id} not found") from None
 
     @classmethod
-    def get_download_status(cls, job_id: UUID | str) -> dict[str, Any]:
-        """Get the current status of the download"""
+    def get_download_status(cls, job_id: UUID | str) -> Job:
+        """Get the current status of the download: the job itself."""
         from lncrawler_api.models import Job
 
         try:
@@ -1104,18 +1085,7 @@ class DownloaderService:
             if job.status == Job.STATUS_FAILED:
                 raise InvalidJobState(job.error_message or "Download failed")
 
-            return {
-                "status": "success",
-                "job_status": job.status,
-                "status_display": job.get_status_display(),
-                "download_completed": job.status == Job.STATUS_DOWNLOAD_COMPLETED,
-                "progress": job.progress,
-                "total_chapters": job.total_items,
-                "total_items": job.total_items,
-                "progress_unit": job.progress_unit,
-                "progress_percentage": job.get_progress_percentage(),
-                "selected_novel": job.selected_novel,
-            }
+            return job
 
         except Job.DoesNotExist:
             raise JobNotFound(f"Job with ID {job_id} not found") from None
@@ -1137,8 +1107,7 @@ class DownloaderService:
                     context={"current_status": job.get_status_display()},
                 )
 
-            result = {
-                "status": "success",
+            result: dict[str, Any] = {
                 "output_path": job.output_path,
                 "output_files": job.output_files,
                 "selected_novel": job.selected_novel,
@@ -1155,7 +1124,7 @@ class DownloaderService:
             raise JobNotFound(f"Job with ID {job_id} not found") from None
 
     @classmethod
-    def cancel_job(cls, job_id: UUID | str) -> dict[str, Any]:
+    def cancel_job(cls, job_id: UUID | str) -> None:
         """Cancel a job (queued or running)."""
         from lncrawler_api.models import Job
 
@@ -1168,11 +1137,6 @@ class DownloaderService:
             # Mark it failed; a running worker checks this flag before
             # publishing results, and a queued job will never be claimed.
             job.update_status(Job.STATUS_FAILED, "Job cancelled by user")
-
-            return {
-                "status": "success",
-                "message": "Job cancelled",
-            }
 
         except Job.DoesNotExist:
             raise JobNotFound(f"Job with ID {job_id} not found") from None

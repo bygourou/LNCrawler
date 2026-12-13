@@ -66,6 +66,14 @@ class RateNovelValidationTests(TestCase):
     def test_missing_rating_is_a_400(self) -> None:
         self.assertEqual(self._rate({}).status_code, 400)
 
+    def test_rate_returns_the_rating_summary(self) -> None:
+        response = self._rate({"rating": 4})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            payload(response),
+            {"avg_rating": 4.0, "rating_count": 1, "user_rating": 4},
+        )
+
 
 class ReadingListVisibilityTests(TestCase):
     def setUp(self) -> None:
@@ -341,7 +349,7 @@ class LibraryReworkTests(TestCase):
         response = self.client.post(
             reverse("add_novel_bookmark", kwargs={"novel_slug": novel.slug})
         )
-        return str(payload(response)["bookmark_id"])
+        return str(payload(response)["id"])
 
     def test_custom_reorder_persists(self) -> None:
         first_id = self._bookmark(self.first)
@@ -357,7 +365,8 @@ class LibraryReworkTests(TestCase):
             ),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")
 
         listed = self.client.get(reverse("list_bookmarked_novels"))
         titles = [
@@ -382,6 +391,9 @@ class LibraryReworkTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(assigned.status_code, 200, payload(assigned))
+        self.assertEqual(str(payload(assigned)["novel"]), str(self.first.id))
+        self.assertEqual(str(payload(assigned)["folder"]), str(folder_id))
+        self.assertEqual(payload(assigned)["note"], "great read")
 
         filtered = self.client.get(
             reverse("list_bookmarked_novels"), {"folder": folder_id}
@@ -395,6 +407,55 @@ class LibraryReworkTests(TestCase):
         )
         self.assertEqual(payload(filtered)["results"][0]["note"], "great read")
         self.assertEqual(payload(filtered)["folders"][0]["count"], 1)
+
+    def test_bookmark_create_then_idempotent_create(self) -> None:
+        self.client.force_login(self.owner)
+        created = self.client.post(
+            reverse("add_novel_bookmark", kwargs={"novel_slug": self.first.slug})
+        )
+        self.assertEqual(created.status_code, 201, payload(created))
+        body = payload(created)
+        self.assertEqual(str(body["novel"]), str(self.first.id))
+        self.assertIsNone(body["folder"])
+        self.assertIsNone(body["note"])
+
+        again = self.client.post(
+            reverse("add_novel_bookmark", kwargs={"novel_slug": self.first.slug})
+        )
+        self.assertEqual(again.status_code, 200, payload(again))
+        self.assertEqual(payload(again)["id"], body["id"])
+
+    def test_remove_bookmark_is_an_empty_204(self) -> None:
+        self._bookmark(self.first)
+        removed = self.client.delete(
+            reverse("remove_novel_bookmark", kwargs={"novel_slug": self.first.slug})
+        )
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(removed.content, b"")
+        self.assertFalse(
+            NovelBookmark.objects.filter(user=self.owner, novel=self.first).exists()
+        )
+
+    def test_pin_returns_the_pin_resource(self) -> None:
+        self.client.force_login(self.owner)
+        created = self.client.post(
+            reverse("pinned_novel", kwargs={"novel_id": self.first.id})
+        )
+        self.assertEqual(created.status_code, 201, payload(created))
+        body = payload(created)
+        self.assertEqual(str(body["novel"]), str(self.first.id))
+
+        again = self.client.post(
+            reverse("pinned_novel", kwargs={"novel_id": self.first.id})
+        )
+        self.assertEqual(again.status_code, 200, payload(again))
+        self.assertEqual(payload(again)["id"], body["id"])
+
+        removed = self.client.delete(
+            reverse("pinned_novel", kwargs={"novel_id": self.first.id})
+        )
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(removed.content, b"")
 
     def test_public_mirror_shows_owner_rating_not_viewer(self) -> None:
         self._bookmark(self.first)
@@ -757,7 +818,7 @@ class UsersInputValidationTests(TestCase):
         response = self.client.post(
             reverse("add_novel_bookmark", kwargs={"novel_slug": self.novel.slug})
         )
-        self.bookmark_id = str(payload(response)["bookmark_id"])
+        self.bookmark_id = str(payload(response)["id"])
 
     def test_library_invalid_query_params_are_400(self) -> None:
         for params in (

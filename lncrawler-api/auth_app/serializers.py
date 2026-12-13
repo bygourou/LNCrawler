@@ -1,31 +1,13 @@
-from collections.abc import Mapping
-from typing import Any, cast
+from typing import Any
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from auth_app.models import CustomUser, PasswordResetToken
+from lncrawler_api.serializers.users_serializers import UserSerializer
 
 User = get_user_model()
-
-# Allowlisted social profile keys. Kept small so we never render arbitrary
-# user-controlled keys on the public profile.
-SOCIAL_LINK_KEYS = ("mal", "anilist", "novelupdates", "discord", "x", "website")
-
-
-def absolute_media_url(
-    url: str | None, context: Mapping[str, Any] | None = None
-) -> str | None:
-    """Turn a stored MEDIA path into an absolute URL for API responses."""
-    if not url or url.startswith("http"):
-        return url
-    request = (context or {}).get("request")
-    if request:
-        return cast(str, request.build_absolute_uri(url))
-    formatted_url = url if url.startswith("/") else f"/{url}"
-    return f"{settings.SITE_API_URL}{formatted_url}"
 
 
 class RegisterSerializer(serializers.ModelSerializer[CustomUser]):
@@ -56,6 +38,23 @@ class RegisterSerializer(serializers.ModelSerializer[CustomUser]):
 class UserExistsQuerySerializer(serializers.Serializer[Any]):
     username = serializers.CharField(required=False, allow_blank=True, default="")
     email = serializers.EmailField(required=False, allow_blank=True, default="")
+
+
+class UserExistsSerializer(serializers.Serializer[Any]):
+    username_exists = serializers.BooleanField(read_only=True)
+    email_exists = serializers.BooleanField(read_only=True)
+
+
+class AuthTokenSerializer(serializers.Serializer[Any]):
+    token = serializers.CharField(read_only=True)
+
+
+class AuthTokenUserSerializer(serializers.Serializer[Any]):
+    token = serializers.CharField(read_only=True)
+    user = serializers.SerializerMethodField()
+
+    def get_user(self, obj: dict[str, Any]) -> Any:
+        return UserSerializer(obj["user"], context=self.context).data
 
 
 class LoginSerializer(serializers.Serializer[Any]):

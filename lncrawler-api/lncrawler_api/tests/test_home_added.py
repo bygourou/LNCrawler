@@ -33,10 +33,9 @@ class DownloadAttributionTests(TestCase):
         job = DownloaderService.start_search("some query", user=user)
         self.assertEqual(job.user, user)
 
-        result = DownloaderService.start_direct_download(
+        direct = DownloaderService.start_direct_download(
             "http://example.invalid/novel", user=user
         )
-        direct = Job.objects.get(id=result["job_id"])
         self.assertEqual(direct.user, user)
 
     def test_anonymous_jobs_have_no_user(self) -> None:
@@ -64,16 +63,16 @@ class DownloadViewAuthTests(TestCase):
 
     def test_start_search_attributes_token_user(self) -> None:
         response = self._post("start_search", {"query": "some query"})
-        self.assertEqual(response.status_code, 200, response.content)
-        job = Job.objects.get(id=response.json()["job_id"])
+        self.assertEqual(response.status_code, 201, response.content)
+        job = Job.objects.get(id=response.json()["id"])
         self.assertEqual(job.user, self.user)
 
     def test_start_direct_download_attributes_token_user(self) -> None:
         response = self._post(
             "start_direct_download", {"novel_url": "http://example.invalid/novel"}
         )
-        self.assertEqual(response.status_code, 200, response.content)
-        job = Job.objects.get(id=response.json()["job_id"])
+        self.assertEqual(response.status_code, 201, response.content)
+        job = Job.objects.get(id=response.json()["id"])
         self.assertEqual(job.user, self.user)
 
     def _search_completed_job(self, **kwargs: Any) -> Job:
@@ -94,7 +93,8 @@ class DownloadViewAuthTests(TestCase):
             content_type="application/json",
             headers={"authorization": f"Token {self.token.key}"},
         )
-        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["id"], str(job.id))
         job.refresh_from_db()
         self.assertEqual(job.user, self.user)
 
@@ -109,7 +109,7 @@ class DownloadViewAuthTests(TestCase):
             content_type="application/json",
             headers={"authorization": f"Token {self.token.key}"},
         )
-        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.status_code, 201, response.content)
         job.refresh_from_db()
         self.assertEqual(job.user, other)
 
@@ -119,8 +119,8 @@ class DownloadViewAuthTests(TestCase):
             data=json.dumps({"query": "some query"}),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 200, response.content)
-        job = Job.objects.get(id=response.json()["job_id"])
+        self.assertEqual(response.status_code, 201, response.content)
+        job = Job.objects.get(id=response.json()["id"])
         self.assertIsNone(job.user)
 
     def test_invalid_token_is_rejected(self) -> None:

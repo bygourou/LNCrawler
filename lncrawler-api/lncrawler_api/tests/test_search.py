@@ -320,6 +320,13 @@ class GenreFilterTests(TestCase):
     def test_one_genre_returns_only_its_novels(self) -> None:
         self.assertEqual(self._titles(genre="Fantasy"), ["Fantasy Story"])
 
+    def test_empty_autocomplete_query_returns_an_empty_list(self) -> None:
+        response = self.client.get(
+            reverse("autocomplete_suggestion"), {"type": "tag", "query": ""}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload(response), [])
+
     def test_genre_autocomplete_offers_only_flagged_tags(self) -> None:
         Tag.objects.create(
             name="Fantasy Tales"

@@ -474,11 +474,7 @@ class HarvestPauseTests(TestCase):
             source_name="paused.example",
             paused_until=timezone.now() + timedelta(hours=1),
         )
-        result = DownloaderService.start_direct_download(
-            "https://paused.example/novel/1"
-        )
-        self.assertEqual(result["status"], "success")
-        job = Job.objects.get(pk=result["job_id"])
+        job = DownloaderService.start_direct_download("https://paused.example/novel/1")
         self.assertEqual(job.status, Job.STATUS_CREATED)
         self.assertEqual(job.host, "paused.example")
 

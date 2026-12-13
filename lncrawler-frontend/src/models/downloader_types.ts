@@ -27,9 +27,8 @@ export interface SearchResult {
 }
 
 export interface SearchResults {
-  status: string;
   results: SearchResult[];
-  partial?: boolean;
+  is_partial: boolean;
 }
 
 // Download-related types
@@ -37,11 +36,6 @@ export interface DownloadParams {
   novel_index: number;
   source_index: number;
   novel_url?: string;
-}
-
-export interface DownloadStartResponse {
-  status: string;
-  job_id?: string;
 }
 
 export interface SelectedNovel {
@@ -52,7 +46,6 @@ export interface SelectedNovel {
 }
 
 export interface DownloadStatus {
-  status: string;
   job_status: string;
   status_display: string;
   download_completed: boolean;
@@ -65,11 +58,11 @@ export interface DownloadStatus {
 }
 
 export interface DownloadResults {
-  status: string;
   output_path: string;
   output_files: string[];
   selected_novel: SelectedNovel;
   output_slug: string;
+  import_message?: string | null;
 }
 
 // Job-related types
@@ -85,7 +78,7 @@ export interface Job {
   total_items: number;
   progress_unit: string;
   progress_percentage: number;
-  search_results: SearchResult[] | null;
+  search_results: SearchResults | null;
   selected_novel: SelectedNovel | null;
   output_path: string | null;
   output_files: string[] | null;

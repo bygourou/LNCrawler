@@ -1,0 +1,96 @@
+id: response-from-serializer
+snapshots:
+  "return JsonResponse({\"detail\": \"ok\"})\n":
+    labels:
+    - source: "JsonResponse({\"detail\": \"ok\"})"
+      style: primary
+      start: 7
+      end: 37
+    - source: JsonResponse
+      style: secondary
+      start: 7
+      end: 19
+    - source: "{\"detail\": \"ok\"}"
+      style: secondary
+      start: 20
+      end: 36
+    - source: "{\"detail\": \"ok\"}"
+      style: secondary
+      start: 20
+      end: 36
+  "return Response([])\n":
+    labels:
+    - source: Response([])
+      style: primary
+      start: 7
+      end: 19
+    - source: Response
+      style: secondary
+      start: 7
+      end: 15
+    - source: "[]"
+      style: secondary
+      start: 16
+      end: 18
+    - source: "[]"
+      style: secondary
+      start: 16
+      end: 18
+  "return Response([s.data for s in items])\n":
+    labels:
+    - source: Response([s.data for s in items])
+      style: primary
+      start: 7
+      end: 40
+    - source: Response
+      style: secondary
+      start: 7
+      end: 15
+    - source: "[s.data for s in items]"
+      style: secondary
+      start: 16
+      end: 39
+    - source: "[s.data for s in items]"
+      style: secondary
+      start: 16
+      end: 39
+  "return Response(data={\"message\": \"ok\"})\n":
+    labels:
+    - source: "Response(data={\"message\": \"ok\"})"
+      style: primary
+      start: 7
+      end: 39
+    - source: Response
+      style: secondary
+      start: 7
+      end: 15
+    - source: "{\"message\": \"ok\"}"
+      style: secondary
+      start: 21
+      end: 38
+    - source: "data={\"message\": \"ok\"}"
+      style: secondary
+      start: 16
+      end: 38
+    - source: "data={\"message\": \"ok\"}"
+      style: secondary
+      start: 16
+      end: 38
+  "return Response({\"status\": \"success\", \"job_id\": job.id})\n":
+    labels:
+    - source: "Response({\"status\": \"success\", \"job_id\": job.id})"
+      style: primary
+      start: 7
+      end: 56
+    - source: Response
+      style: secondary
+      start: 7
+      end: 15
+    - source: "{\"status\": \"success\", \"job_id\": job.id}"
+      style: secondary
+      start: 16
+      end: 55
+    - source: "{\"status\": \"success\", \"job_id\": job.id}"
+      style: secondary
+      start: 16
+      end: 55

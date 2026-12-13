@@ -1,8 +1,10 @@
 """Tests for the friends endpoints: friend lists, requests and responses."""
 
 import json
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -61,5 +63,57 @@ class FriendsInputValidationTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200, payload(response))
+        body = payload(response)
+        self.assertEqual(str(body["id"]), str(friendship.id))
+        self.assertEqual(body["status"], Friendship.ACCEPTED)
+        self.assertEqual(body["requester"]["username"], "bobf")
+        self.assertEqual(body["addressee"]["username"], "alicef")
         friendship.refresh_from_db()
         self.assertEqual(friendship.status, Friendship.ACCEPTED)
+
+    def test_respond_decline_is_an_empty_204(self) -> None:
+        friendship = Friendship.objects.create(requester=self.bob, addressee=self.alice)
+        response = self.client.post(
+            reverse("respond_friend_request", kwargs={"friendship_id": friendship.id}),
+            data=json.dumps({"action": "decline"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")
+        self.assertFalse(Friendship.objects.filter(pk=friendship.id).exists())
+
+    def test_send_request_returns_the_friendship(self) -> None:
+        response = self.client.post(
+            reverse("send_friend_request", kwargs={"username": "bobf"})
+        )
+        self.assertEqual(response.status_code, 201, payload(response))
+        body = payload(response)
+        self.assertEqual(body["status"], Friendship.PENDING)
+        self.assertEqual(body["requester"]["username"], "alicef")
+        self.assertEqual(body["addressee"]["username"], "bobf")
+
+        # Sending again is idempotent: the same pending friendship, at 200.
+        again = self.client.post(
+            reverse("send_friend_request", kwargs={"username": "bobf"})
+        )
+        self.assertEqual(again.status_code, 200, payload(again))
+        self.assertEqual(payload(again)["id"], body["id"])
+        self.assertEqual(payload(again)["status"], Friendship.PENDING)
+
+    def test_send_request_integrity_error_without_row_is_409(self) -> None:
+        with patch.object(
+            Friendship.objects, "create", side_effect=IntegrityError("race")
+        ):
+            response = self.client.post(
+                reverse("send_friend_request", kwargs={"username": "bobf"})
+            )
+        self.assertEqual(response.status_code, 409, payload(response))
+        self.assertFalse(Friendship.objects.exists())
+
+    def test_send_request_accepts_a_reverse_pending_request(self) -> None:
+        Friendship.objects.create(requester=self.bob, addressee=self.alice)
+        response = self.client.post(
+            reverse("send_friend_request", kwargs={"username": "bobf"})
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["status"], Friendship.ACCEPTED)

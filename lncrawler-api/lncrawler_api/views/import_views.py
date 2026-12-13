@@ -28,9 +28,10 @@ from lncrawler_api.models.users_models import (
 )
 from lncrawler_api.serializers.import_serializers import (
     ApplyNovelUpdatesImportInputSerializer,
+    NuImportApplyOutputSerializer,
+    NuImportParseOutputSerializer,
     ParseNovelUpdatesImportInputSerializer,
 )
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.services.novelupdates_import_service import (
     folder_name_for,
     match_entries,
@@ -62,8 +63,7 @@ def parse_novelupdates_import(request: Request) -> Response:
         Novel.objects.filter(id__in=novel_ids),
         request.user,
     )
-    serialized = NovelSerializer(novels, many=True, context={"request": request}).data
-    by_id = {str(item["id"]): item for item in serialized}
+    by_id = {str(novel.id): novel for novel in novels}
 
     payload = []
     for entry in entries:
@@ -81,7 +81,11 @@ def parse_novelupdates_import(request: Request) -> Response:
             }
         )
 
-    return Response({"count": len(payload), "entries": payload})
+    serializer = NuImportParseOutputSerializer(
+        {"count": len(payload), "entries": payload},
+        context={"request": request, "novel_data_cache": {}},
+    )
+    return Response(serializer.data)
 
 
 def _resolve_chapter(novel: Novel, chapter_id: int, volume_id: int) -> Chapter | None:
@@ -204,4 +208,4 @@ def apply_novelupdates_import(request: Request) -> Response:
                     if (row.current_chapter_id, row.position) != before:
                         counters["progress_set"] += 1
 
-    return Response(counters)
+    return Response(NuImportApplyOutputSerializer(counters).data)

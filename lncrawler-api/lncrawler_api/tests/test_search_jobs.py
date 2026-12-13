@@ -6,15 +6,17 @@ from typing import Any
 from unittest.mock import patch
 
 from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
 
 from lncrawler_api.models import ExternalSource, Job, NovelFromSource
+from lncrawler_api.serializers.downloader_serializers import SearchStatusSerializer
 from lncrawler_api.services import DownloaderService
 from lncrawler_api.services.downloader_helpers import _format_search_results
 from lncrawler_api.services.downloader_service import (
     InvalidJobInput,
     InvalidJobState,
 )
-from lncrawler_api.tests.helpers import make_novel
+from lncrawler_api.tests.helpers import make_novel, payload
 
 PARTIAL_RESULTS: dict[str, Any] = {
     "status": "success",
@@ -65,17 +67,19 @@ class SearchSnapshotTests(TestCase):
         self.assertEqual(data, {"status": "success", "results": [], "partial": True})
 
     def test_status_counts_source_entries(self) -> None:
-        self.assertEqual(
-            DownloaderService.get_search_status(self.job.id)["result_count"], 2
-        )
+        status = SearchStatusSerializer(
+            DownloaderService.get_search_status(self.job.id)
+        ).data
+        self.assertEqual(status["result_count"], 2)
 
     def test_status_count_is_zero_without_results(self) -> None:
         self.job.search_results = {"status": "success", "direct_novel": True}
         self.job.save(update_fields=["search_results"])
 
-        self.assertEqual(
-            DownloaderService.get_search_status(self.job.id)["result_count"], 0
-        )
+        status = SearchStatusSerializer(
+            DownloaderService.get_search_status(self.job.id)
+        ).data
+        self.assertEqual(status["result_count"], 0)
 
 
 FLAG_RESULTS: dict[str, Any] = {
@@ -223,13 +227,12 @@ class StartDownloadFromSearchTests(TestCase):
         )
 
     def test_url_while_searching_starts_a_new_download_job(self) -> None:
-        data = DownloaderService.start_download(
+        download = DownloaderService.start_download(
             self.search_job.id, novel_url="http://a.invalid/solo"
         )
 
-        self.assertEqual(data["status"], "success")
-        self.assertNotEqual(data["job_id"], str(self.search_job.id))
-        download = Job.objects.get(id=data["job_id"])
+        self.assertNotEqual(download.id, self.search_job.id)
+        download.refresh_from_db()
         self.assertEqual(download.job_type, Job.JOB_TYPE_DOWNLOAD)
         self.assertEqual(download.status, Job.STATUS_CREATED)
         self.assertEqual(download.query, "solo leveling")
@@ -263,12 +266,11 @@ class StartDownloadFromSearchTests(TestCase):
         self.search_job.status = Job.STATUS_SEARCH_COMPLETED
         self.search_job.save(update_fields=["status"])
 
-        data = DownloaderService.start_download(
+        download = DownloaderService.start_download(
             self.search_job.id, novel_url="http://b.invalid/solo"
         )
 
-        self.assertEqual(data["status"], "success")
-        self.assertEqual(data["job_id"], str(self.search_job.id))
+        self.assertEqual(download.id, self.search_job.id)
         self.search_job.refresh_from_db()
         self.assertEqual(self.search_job.target_url, "http://b.invalid/solo")
         self.assertEqual(self.search_job.job_type, Job.JOB_TYPE_DOWNLOAD)
@@ -314,6 +316,84 @@ class FakeApp:
 
     def destroy(self) -> None:
         pass
+
+
+class DownloaderViewShapeTests(TestCase):
+    """The downloader endpoints return serializers, not envelopes."""
+
+    def test_list_jobs_returns_a_bare_list_of_jobs(self) -> None:
+        job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
+        response = self.client.get(reverse("list_jobs"))
+        self.assertEqual(response.status_code, 200)
+        body = payload(response)
+        self.assertEqual([item["id"] for item in body], [str(job.id)])
+
+    def test_job_details_returns_the_job(self) -> None:
+        job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
+        response = self.client.get(reverse("job_details", args=[job.id]))
+        self.assertEqual(response.status_code, 200)
+        body = payload(response)
+        self.assertEqual(body["id"], str(job.id))
+        self.assertEqual(body["status"], Job.STATUS_CREATED)
+        self.assertNotIn("job", body)
+
+    def test_cancel_job_is_204_with_no_body(self) -> None:
+        job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
+        response = self.client.post(reverse("cancel_job", args=[job.id]))
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")
+        job.refresh_from_db()
+        self.assertEqual(job.status, Job.STATUS_FAILED)
+
+    def test_search_status_and_results_shapes(self) -> None:
+        job = Job.objects.create(
+            status=Job.STATUS_SEARCHING,
+            job_type=Job.JOB_TYPE_SEARCH,
+            query="solo leveling",
+            search_results=PARTIAL_RESULTS,
+        )
+        status_response = self.client.get(reverse("get_search_status", args=[job.id]))
+        self.assertEqual(status_response.status_code, 200)
+        status_body = payload(status_response)
+        self.assertEqual(status_body["status"], Job.STATUS_SEARCHING)
+        self.assertEqual(status_body["result_count"], 2)
+        self.assertFalse(status_body["search_completed"])
+
+        results_response = self.client.get(reverse("get_search_results", args=[job.id]))
+        self.assertEqual(results_response.status_code, 200)
+        results_body = payload(results_response)
+        self.assertNotIn("status", results_body)
+        self.assertTrue(results_body["is_partial"])
+        self.assertEqual(
+            results_body["results"][0]["sources"][0]["url"],
+            "http://a.invalid/solo",
+        )
+        self.assertFalse(results_body["results"][0]["sources"][0]["added"])
+
+    def test_download_status_and_results_shapes(self) -> None:
+        job = Job.objects.create(
+            status=Job.STATUS_DOWNLOAD_COMPLETED,
+            job_type=Job.JOB_TYPE_DOWNLOAD,
+            selected_novel={"title": "Solo", "chapters": 3},
+            output_path="solo-out",
+            output_files=[],
+            output_slug="solo/site",
+        )
+        status_response = self.client.get(reverse("get_download_status", args=[job.id]))
+        self.assertEqual(status_response.status_code, 200)
+        status_body = payload(status_response)
+        self.assertNotIn("status", status_body)
+        self.assertEqual(status_body["job_status"], Job.STATUS_DOWNLOAD_COMPLETED)
+        self.assertTrue(status_body["download_completed"])
+
+        results_response = self.client.get(
+            reverse("get_download_results", args=[job.id])
+        )
+        self.assertEqual(results_response.status_code, 200)
+        results_body = payload(results_response)
+        self.assertNotIn("status", results_body)
+        self.assertEqual(results_body["output_slug"], "solo/site")
+        self.assertEqual(results_body["selected_novel"]["title"], "Solo")
 
 
 class SearchMonitorTests(TransactionTestCase):

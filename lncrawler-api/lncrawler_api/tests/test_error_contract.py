@@ -84,7 +84,7 @@ class DownloaderErrorContractTests(TestCase):
     def test_valid_job_type_query_is_accepted(self) -> None:
         response = self.client.get(reverse("list_jobs"), {"job_type": "download"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(payload(response)["jobs"], [])
+        self.assertEqual(payload(response), [])
 
     def test_invalid_json_is_400(self) -> None:
         response = self.client.post(
@@ -109,15 +109,16 @@ class DownloaderErrorContractTests(TestCase):
             {"novel_url": ["Valid URL is required (must start with http)"]},
         )
 
-    def test_success_shape_is_unchanged(self) -> None:
+    def test_start_search_returns_the_job(self) -> None:
         response = self.client.post(
             reverse("start_search"), {"query": "some query"}, format="json"
         )
-        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(response.status_code, 201, payload(response))
         body = payload(response)
-        self.assertEqual(body["status"], "success")
-        self.assertEqual(body["message"], "Search started")
-        self.assertTrue(Job.objects.filter(id=body["job_id"]).exists())
+        self.assertEqual(body["status"], Job.STATUS_CREATED)
+        self.assertEqual(body["job_type"], Job.JOB_TYPE_SEARCH)
+        self.assertNotIn("job_id", body)
+        self.assertTrue(Job.objects.filter(id=body["id"]).exists())
 
 
 class ChapterErrorContractTests(TestCase):

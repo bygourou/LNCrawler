@@ -237,30 +237,3 @@ class Job(models.Model):
         self.output_path = output_path
         self.output_files = output_files
         self.save_fenced(["output_path", "output_files", "updated_at"])
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convert job to dictionary with formatted fields"""
-        result = {
-            "id": str(self.id),
-            "status": self.status,
-            "status_display": self.get_status_display(),
-            "job_type": self.job_type,
-            "query": self.query,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
-            "progress": self.progress,
-            "total_items": self.total_items,
-            "progress_unit": self.progress_unit,
-            "progress_percentage": self.get_progress_percentage(),
-            "search_results": self.search_results,
-            "selected_novel": self.selected_novel,
-            "output_path": self.output_path,
-            "output_files": self.output_files,
-            "error_message": self.error_message,
-        }
-
-        # Include import_message if it exists
-        if self.import_message:
-            result["import_message"] = self.import_message
-
-        return result

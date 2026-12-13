@@ -4,6 +4,16 @@ import { LibraryFolder, LibraryListResponse, ReadingHistory } from '@models/nove
 
 export type LibrarySort = 'custom' | 'title' | 'date_added' | 'rating';
 
+// One library bookmark row, as the bookmark endpoints return it.
+export interface NovelBookmark {
+  id: string;
+  novel: string;
+  folder: string | null;
+  note: string | null;
+  position: number;
+  created_at: string;
+}
+
 export const LIBRARY_SORTS: LibrarySort[] = ['custom', 'title', 'date_added', 'rating'];
 
 interface LibraryQuery {
@@ -26,15 +36,14 @@ export const buildLibraryParams = (query: Pick<LibraryQuery, 'page' | 'pageSize'
 
 const userService = {
   // Bookmark a novel
-  addNovelBookmark: async (novelSlug: string) => {
+  addNovelBookmark: async (novelSlug: string): Promise<NovelBookmark> => {
     const response = await api.post(`/users/bookmarks/novels/${novelSlug}/add/`);
     return response.data;
   },
 
   // Remove a novel bookmark
-  removeNovelBookmark: async (novelSlug: string) => {
-    const response = await api.delete(`/users/bookmarks/novels/${novelSlug}/remove/`);
-    return response.data;
+  removeNovelBookmark: async (novelSlug: string): Promise<void> => {
+    await api.delete(`/users/bookmarks/novels/${novelSlug}/remove/`);
   },
 
   // List bookmarked novels (library) with search/folder/sort
@@ -64,15 +73,14 @@ const userService = {
   updateLibraryItem: async (
     bookmarkId: string,
     data: { note?: string | null; folder?: string | null }
-  ) => {
+  ): Promise<NovelBookmark> => {
     const response = await api.patch(`/users/library/items/${bookmarkId}/`, data);
     return response.data;
   },
 
   // Persist the custom order of the whole library
-  reorderLibrary: async (items: { id: string; position: number }[]) => {
-    const response = await api.post(`/users/library/reorder/`, items);
-    return response.data;
+  reorderLibrary: async (items: { id: string; position: number }[]): Promise<void> => {
+    await api.post(`/users/library/reorder/`, items);
   },
 
   // Save the reading position: the chapter being read, and the progress through it (0..1).
@@ -118,9 +126,8 @@ const userService = {
   },
 
   // Delete a reading history entry
-  deleteReadingHistory: async (historyId: string) => {
-    const response = await api.delete(`/users/reading-history/${historyId}/delete/`);
-    return response.data;
+  deleteReadingHistory: async (historyId: string): Promise<void> => {
+    await api.delete(`/users/reading-history/${historyId}/delete/`);
   },
 };
 

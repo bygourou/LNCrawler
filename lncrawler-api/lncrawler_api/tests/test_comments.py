@@ -271,6 +271,14 @@ class CommentThreadTests(TestCase):
         self.assertIsInstance(payload(response), list)
         self.assertEqual(len(payload(response)), 2)
         self.assertIn(str(novel_comment.id), [item["id"] for item in payload(response)])
+        by_id = {item["id"]: item for item in payload(response)}
+        self.assertEqual(by_id[str(novel_comment.id)]["type"], "novel")
+        chapter_item = next(
+            item for item in payload(response) if item["id"] != str(novel_comment.id)
+        )
+        self.assertEqual(chapter_item["type"], "chapter")
+        self.assertEqual(chapter_item["source_slug"], "site")
+        self.assertEqual(chapter_item["chapter_display_title"], "Chapter 1")
 
 
 class CommentWriteTests(TestCase):
@@ -393,6 +401,7 @@ class CommentWriteTests(TestCase):
         up = self.client.post(
             self.vote_url(comment), {"vote_type": "up"}, format="json"
         )
+        self.assertEqual(payload(up)["id"], str(comment.id))
         self.assertEqual(
             (
                 payload(up)["upvotes"],

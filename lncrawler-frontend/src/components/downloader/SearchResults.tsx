@@ -66,10 +66,8 @@ const SearchResults = () => {
         if ((statusResponse.result_count ?? 0) !== shownCount) {
           const resultsResponse = await searchService.getSearchResults(jobId);
           if (!active) return;
-          if (resultsResponse.status === 'success') {
-            shownCount = countSources(resultsResponse.results);
-            setResults(resultsResponse);
-          }
+          shownCount = countSources(resultsResponse.results);
+          setResults(resultsResponse);
         }
 
         setStatus(statusResponse);
@@ -139,7 +137,7 @@ const SearchResults = () => {
   }
 
   const completed = !!status?.search_completed;
-  const groups = results?.status === 'success' ? results.results : [];
+  const groups = results?.results ?? [];
   const hasResults = groups.length > 0;
 
   if (!completed && !hasResults) {

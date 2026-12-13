@@ -119,7 +119,8 @@ class ReportErrorEndpointTests(TestCase):
             data=json.dumps({"message": "boom", "stack": "at x", "url": "/novels/1"}),
             content_type="application/json",
         )
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(resp.content, b"")
 
     def test_ignores_extension_origin_stack(self) -> None:
         resp = self.client.post(
@@ -136,7 +137,8 @@ class ReportErrorEndpointTests(TestCase):
             ),
             content_type="application/json",
         )
-        self.assertEqual(resp.json(), {"detail": "ignored"})
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(resp.content, b"")
 
     def test_keeps_app_error_with_extension_string_below_top_frame(self) -> None:
         with self.assertLogs("frontend", level="ERROR"):
@@ -154,7 +156,8 @@ class ReportErrorEndpointTests(TestCase):
                 ),
                 content_type="application/json",
             )
-        self.assertEqual(resp.json(), {"detail": "ok"})
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(resp.content, b"")
 
 
 @override_settings(GITHUB_ISSUES_ENABLED=False, ISSUE_REPORTS_TO_DISK=False)
@@ -176,7 +179,7 @@ class FrontendFingerprintTests(TestCase):
                 ),
                 content_type="application/json",
             )
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 204)
         fingerprint: Any = getattr(cm.records[-1], "github_fingerprint", None)
         return fingerprint
 

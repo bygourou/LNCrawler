@@ -67,15 +67,16 @@ export const reviewService = {
     await api.delete(`/reviews/${reviewId}/`);
   },
 
-  // Add a reaction to a review
-  addReaction: async (reviewId: string, reaction: string): Promise<{ message: string }> => {
+  // Add a reaction to a review; returns the created/updated reaction, or
+  // null when toggling the same reaction off (the endpoint answers empty 204,
+  // which api.ts surfaces as null data).
+  addReaction: async (reviewId: string, reaction: string): Promise<ReviewReaction | null> => {
     const response = await api.post(`/reviews/${reviewId}/reactions/add/`, { reaction });
-    return response.data;
+    return response.status === 204 ? null : response.data;
   },
 
-  // Remove a reaction from a review
-  removeReaction: async (reviewId: string): Promise<{ message: string }> => {
-    const response = await api.delete(`/reviews/${reviewId}/reactions/remove/`);
-    return response.data;
+  // Remove a reaction from a review (204, no body)
+  removeReaction: async (reviewId: string): Promise<void> => {
+    await api.delete(`/reviews/${reviewId}/reactions/remove/`);
   }
 };

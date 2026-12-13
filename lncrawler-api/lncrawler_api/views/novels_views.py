@@ -34,16 +34,18 @@ from lncrawler_api.models import (
     WeeklySourceView,
 )
 from lncrawler_api.models.reviews_models import Review
-from lncrawler_api.serializers import NovelSerializer, NovelSourceSerializer
+from lncrawler_api.serializers import NovelSerializer
 from lncrawler_api.serializers.novels_serializers import (
     AutocompleteSuggestionQuerySerializer,
+    AutocompleteSuggestionSerializer,
     HomePageQuerySerializer,
+    HomePageSerializer,
     ListNovelsQuerySerializer,
     NovelDetailQuerySerializer,
     RateNovelInputSerializer,
+    RatingSummarySerializer,
     SearchNovelsQuerySerializer,
 )
-from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
 from lncrawler_api.utils import get_client_ip, resolve_novel_slug
 from lncrawler_api.utils.pagination import paginated_response
 from lncrawler_api.utils.query_helpers import (
@@ -142,11 +144,13 @@ def rate_novel(request: Request, novel_slug: str) -> Response:
     rating_count = novel.ratings.count()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
 
     return Response(
-        {
-            "avg_rating": round(avg_rating, 1) if avg_rating else None,
-            "rating_count": rating_count,
-            "user_rating": rating_value,
-        }
+        RatingSummarySerializer(
+            {
+                "avg_rating": round(avg_rating, 1) if avg_rating else None,
+                "rating_count": rating_count,
+                "user_rating": rating_value,
+            }
+        ).data
     )
 
 
@@ -376,7 +380,7 @@ def autocomplete_suggestion(request: Request) -> Response:
     limit: int = autocomplete_params["limit"]
 
     if len(query) < 1:
-        return Response([])
+        return Response(AutocompleteSuggestionSerializer([], many=True).data)
 
     if search_type in ("tag", "genre"):
         # `genre` is the tag branch restricted to the tags the vote flagged (`is_genre`).
@@ -412,7 +416,7 @@ def autocomplete_suggestion(request: Request) -> Response:
     else:
         raise ValidationError("Invalid search type")
 
-    return Response(suggestions)
+    return Response(AutocompleteSuggestionSerializer(suggestions, many=True).data)
 
 
 # How long the home page's ranking id lists are reused before being recomputed
@@ -611,31 +615,17 @@ def home_page(request: Request) -> Response:
             )
 
     # Serialize all the data
-    response_data = {
-        "top_novels": NovelSerializer(
-            top_novel_cards, many=True, context=serializer_context
-        ).data,
-        "trending_novels": NovelSerializer(
-            trending_novel_cards, many=True, context=serializer_context
-        ).data,
-        "top_rated_novels": NovelSerializer(
-            top_rated_novel_cards, many=True, context=serializer_context
-        ).data,
-        "recently_added": NovelSerializer(
-            recently_added_cards, many=True, context=serializer_context
-        ).data,
-        "recently_updated": NovelSourceSerializer(
-            recently_updated_cards,
-            many=True,
+    return Response(
+        HomePageSerializer(
+            {
+                "top_novels": top_novel_cards,
+                "trending_novels": trending_novel_cards,
+                "top_rated_novels": top_rated_novel_cards,
+                "recently_added": recently_added_cards,
+                "recently_updated": recently_updated_cards,
+                "recent_reviews": recent_reviews,
+                "recommended_novels": recommended_novels,
+            },
             context=serializer_context,
-            profile="card",
-        ).data,
-        "recent_reviews": ReviewSerializer(
-            recent_reviews, many=True, context=serializer_context, profile="card"
-        ).data,
-        "recommended_novels": NovelSerializer(
-            recommended_novels, many=True, context=serializer_context
-        ).data,
-    }
-
-    return Response(response_data)
+        ).data
+    )

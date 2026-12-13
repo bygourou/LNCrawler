@@ -13,7 +13,7 @@ export const novelService = {
     const response = await api.get(`/novels/${novelSlug}/`, { params: { languages } });
     return response.data;
   },
-  
+
   // Get source details by slug
   getSourceDetail: async (
     novelSlug: string,
@@ -24,7 +24,7 @@ export const novelService = {
     const response = await api.get(`/novels/${novelSlug}/${sourceSlug}/`, { params: { languages } });
     return response.data;
   },
-  
+
   // Get chapters by novel and source slugs with pagination. With `around`, the page holding that chapter number is returned instead of `page`.
   getNovelChapters: async (
     novelSlug: string,
@@ -40,7 +40,7 @@ export const novelService = {
     const response = await api.get(`/novels/${novelSlug}/${sourceSlug}/chapters/`, { params });
     return response.data;
   },
-  
+
   // Get chapter content by number
   getChapterContent: async (novelSlug: string, sourceSlug: string, chapterNumber: number) => {
     const response = await api.get(`/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}/`);
@@ -49,7 +49,7 @@ export const novelService = {
 
   voteSource : async (novelSlug: string, sourceSlug: string, voteType: 'up' | 'down') => {
     const response = await api.post(
-      `/novels/${novelSlug}/${sourceSlug}/vote/`, 
+      `/novels/${novelSlug}/${sourceSlug}/vote/`,
       { vote_type: voteType }
     );
     return response.data;
@@ -127,8 +127,8 @@ export const novelService = {
     return response.data;
   },
 
-  // Ask the backend to build the EPUB. Returns { status: 'ready' } when the file
-  // can be downloaded right away, or { status: 'pending', job } when a background
+  // Ask the backend to build the EPUB. Returns { state: 'ready', job: null } when the file
+  // can be downloaded right away, or { state: 'pending', job } when a background
   // job is building it (poll the job, then download once it completes).
   prepareSourceEpub: async (novelSlug: string, sourceSlug: string, volume?: number) => {
     const response = await api.post(

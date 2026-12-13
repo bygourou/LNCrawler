@@ -20,7 +20,7 @@ export const authService = {
       formData.append('password', userData.password);
       formData.append('password2', userData.password2);
       formData.append('profile_pic', userData.profile_pic);
-      
+
       const response = await api.post('/auth/register/', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
@@ -32,29 +32,28 @@ export const authService = {
       return response.data;
     }
   },
-  
+
   // Login user
   _login: async (credentials: { username: string; password: string }) => {
     const response = await api.post('/auth/login/', credentials);
-    
+
     // Store the token in localStorage
     if (response.data.token) {
       localStorage.setItem(AUTH_TOKEN_KEY, response.data.token);
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(response.data.user));
-      
+
       // Set token in axios defaults for future requests
       api.defaults.headers.common['Authorization'] = `Token ${response.data.token}`;
     }
-    
+
     return response.data;
   },
-  
+
   // Logout user
   _logout: async () => {
     try {
       // Revoke the token server-side before dropping it locally.
-      const response = await api.post('/auth/logout/');
-      return response.data;
+      await api.post('/auth/logout/');
     } finally {
       // Clear auth data from storage regardless of the server response.
       localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -62,13 +61,13 @@ export const authService = {
       delete api.defaults.headers.common['Authorization'];
     }
   },
-  
+
   // Get current user profile
   getProfile: async () => {
     const response = await api.get('/auth/profile/');
     return response.data;
   },
-  
+
   // Update user profile
   _updateProfile: async (profileData: {
     username?: string;
@@ -116,17 +115,17 @@ export const authService = {
 
     return response.data;
   },
-  
+
   // Check if a username or email already exists
   checkUserExists: async (field: { username?: string; email?: string }) => {
     const params = new URLSearchParams();
     if (field.username) params.append('username', field.username);
     if (field.email) params.append('email', field.email);
-    
+
     const response = await api.get(`/auth/user-exists/?${params}`);
     return response.data;
   },
-  
+
   // Change password
   changePassword: async (passwordData: {
     old_password: string;
@@ -134,20 +133,19 @@ export const authService = {
     new_password2: string;
   }) => {
     const response = await api.post('/auth/change-password/', passwordData);
-    
+
     // Update token if returned
     if (response.data.token) {
       localStorage.setItem(AUTH_TOKEN_KEY, response.data.token);
       api.defaults.headers.common['Authorization'] = `Token ${response.data.token}`;
     }
-    
+
     return response.data;
   },
 
   // Forgot password
   forgotPassword: async (email: string) => {
-    const response = await api.post('/auth/forgot-password/', { email });
-    return response.data;
+    await api.post('/auth/forgot-password/', { email });
   },
 
   // Reset password
@@ -156,15 +154,14 @@ export const authService = {
     new_password: string;
     new_password2: string;
   }) => {
-    const response = await api.post('/auth/reset-password/', resetData);
-    return response.data;
+    await api.post('/auth/reset-password/', resetData);
   },
 
   // Helper method to check if user is authenticated
   isAuthenticated: () => {
     return !!localStorage.getItem(AUTH_TOKEN_KEY);
   },
-  
+
   // Keep the shared API auth header in sync with localStorage. Needed for
   // cross-tab login/logout, where the storage event fires but this module's
   // in-memory `defaults` is stale.
@@ -176,7 +173,7 @@ export const authService = {
       delete api.defaults.headers.common['Authorization'];
     }
   },
-  
+
   // Helper method to get current user
   getCurrentUser: () => {
     const userStr = localStorage.getItem(AUTH_USER_KEY);

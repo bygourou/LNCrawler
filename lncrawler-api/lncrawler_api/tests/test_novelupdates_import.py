@@ -114,12 +114,47 @@ class NovelUpdatesImportTests(TestCase):
             },
         )
         self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["count"], 5)
         first = payload(response)["entries"][0]
         self.assertEqual(first["title"], "D-Genesis")
         self.assertEqual(first["status"], "matched")
         self.assertEqual(first["folder"], "Reading")
         entries = {entry["title"]: entry for entry in payload(response)["entries"]}
         self.assertEqual(entries["Untracked Thing"]["status"], "unmatched")
+
+    def test_parse_serializes_a_shared_novel_once(self) -> None:
+        from unittest.mock import patch
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from lncrawler_api.serializers.novels_serializers import NovelSerializer
+
+        self.client.force_login(self.user)
+        counts: dict[Any, int] = {}
+        original = NovelSerializer.to_representation
+
+        def counting(serializer: NovelSerializer, instance: Any) -> Any:
+            counts[instance.pk] = counts.get(instance.pk, 0) + 1
+            return original(serializer, instance)
+
+        with patch.object(NovelSerializer, "to_representation", counting):
+            response = self.client.post(
+                reverse("parse_novelupdates_import"),
+                data={
+                    "file": SimpleUploadedFile(
+                        "nu.xml",
+                        self.SAMPLE.encode("utf-8"),
+                        content_type="application/xml",
+                    )
+                },
+            )
+        self.assertEqual(response.status_code, 200, payload(response))
+        # The sample lists D-Genesis twice; both entries reuse one serialization.
+        self.assertEqual(counts.get(self.novel.pk), 1)
+        entries = payload(response)["entries"]
+        matched = [e for e in entries if e["title"] == "D-Genesis"]
+        self.assertEqual(len(matched), 2)
+        self.assertEqual(matched[0]["novel"], matched[1]["novel"])
 
     def _apply(
         self, entries: list[Any]

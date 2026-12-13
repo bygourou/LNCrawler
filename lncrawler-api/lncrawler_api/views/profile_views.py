@@ -19,6 +19,10 @@ from lncrawler_api.models.reviews_models import Review
 from lncrawler_api.models.users_models import ProfilePinnedNovel
 from lncrawler_api.privacy import can_view
 from lncrawler_api.serializers.comments_serializers import CommentSerializer
+from lncrawler_api.serializers.profile_serializers import (
+    ProfileCommentsPageSerializer,
+    ProfilePinnedNovelSerializer,
+)
 from lncrawler_api.serializers.reading_lists_serializers import ReadingListSerializer
 from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
@@ -159,12 +163,14 @@ def user_comments(request: Request, username: str) -> Response:
         },
     ).data
     return Response(
-        {
-            "count": paginator.count,
-            "total_pages": paginator.num_pages,
-            "current_page": page_obj.number,
-            "results": results,
-        }
+        ProfileCommentsPageSerializer(
+            {
+                "count": paginator.count,
+                "total_pages": paginator.num_pages,
+                "current_page": page_obj.number,
+                "results": results,
+            }
+        ).data
     )
 
 
@@ -217,7 +223,7 @@ def pinned_novel(request: Request, novel_id: UUID) -> Response:
             pin.delete()
             raise ValidationError(f"You can pin at most {MAX_PINNED_NOVELS} novels.")
         return Response(
-            {"status": "pinned", "pin_id": pin.id},
+            ProfilePinnedNovelSerializer(pin).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
     ProfilePinnedNovel.objects.filter(

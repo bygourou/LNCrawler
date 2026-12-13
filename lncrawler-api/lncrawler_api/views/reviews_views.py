@@ -14,6 +14,7 @@ from lncrawler_api.models.reviews_models import Review, ReviewReaction
 from lncrawler_api.serializers.reviews_serializers import (
     NovelReviewsQuerySerializer,
     ReactionCreateSerializer,
+    ReactionSerializer,
     ReviewCreateSerializer,
     ReviewSerializer,
 )
@@ -106,21 +107,23 @@ def add_reaction(request: Request, review_id: UUID) -> Response:
         if existing_reaction.reaction == reaction_type:
             # Same reaction - remove it
             existing_reaction.delete()
-            return Response({"message": "Reaction removed"}, status=status.HTTP_200_OK)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         else:
             # Different reaction - update it
             existing_reaction.reaction = reaction_type
             existing_reaction.save()
-            return Response({"message": "Reaction updated"}, status=status.HTTP_200_OK)
+            return Response(ReactionSerializer(existing_reaction).data)
     else:
         # New reaction
-        ReviewReaction.objects.create(
+        reaction = ReviewReaction.objects.create(
             review=review,
             user=request.user if request.user.is_authenticated else None,
             ip_address=ip_address,
             reaction=reaction_type,
         )
-        return Response({"message": "Reaction added"}, status=status.HTTP_201_CREATED)
+        return Response(
+            ReactionSerializer(reaction).data, status=status.HTTP_201_CREATED
+        )
 
 
 @api_view(["DELETE"])
@@ -137,4 +140,4 @@ def remove_reaction(request: Request, review_id: UUID) -> Response:
         )
 
     reaction.delete()
-    return Response({"message": "Reaction removed"}, status=status.HTTP_200_OK)
+    return Response(status=status.HTTP_204_NO_CONTENT)

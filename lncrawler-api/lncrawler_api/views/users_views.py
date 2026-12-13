@@ -11,6 +11,7 @@ from django.db.models import (
     IntegerField,
     Max,
     OuterRef,
+    Prefetch,
     Q,
     QuerySet,
     Subquery,
@@ -40,9 +41,15 @@ from lncrawler_api.serializers.reading_history_serializers import (
 )
 from lncrawler_api.serializers.users_serializers import (
     LibraryFolderInputSerializer,
+    LibraryFolderSerializer,
+    LibraryListSerializer,
     LibraryQuerySerializer,
     ListReadingHistoryQuerySerializer,
+    NovelBookmarkSerializer,
+    ReaderSettingsSlotSerializer,
+    ReaderSettingsSlotSummarySerializer,
     ReaderSettingsWriteSerializer,
+    ReadingHistoryListItemSerializer,
     ReorderLibraryItemInputSerializer,
     SaveReadingPositionInputSerializer,
     SearchUsersQuerySerializer,
@@ -54,7 +61,7 @@ from lncrawler_api.services.reading_history import set_reading_position
 from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
-from lncrawler_api.utils.pagination import paginate
+from lncrawler_api.utils.pagination import paginate, paginated_response
 from lncrawler_api.utils.query_helpers import (
     adult_allowed,
     exclude_adult,
@@ -87,7 +94,6 @@ def _folder_count_annotation(allow_adult: bool) -> Count:
 
 def _delete_owned(
     model: type[Any],
-    removed_message: str,
     not_found_message: str,
     **lookup: Any,
 ) -> Response:
@@ -96,7 +102,7 @@ def _delete_owned(
         model.objects.get(**lookup).delete()
     except model.DoesNotExist:
         raise NotFound(not_found_message) from None
-    return Response({"status": removed_message}, status=status.HTTP_204_NO_CONTENT)
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["POST"])
@@ -125,14 +131,10 @@ def add_novel_bookmark(request: Request, novel_slug: str) -> Response:
         bookmark.position = (last_position + 1) if last_position is not None else 0
         bookmark.save(update_fields=["position"])
         return Response(
-            {"status": "bookmarked", "bookmark_id": bookmark.id},
+            NovelBookmarkSerializer(bookmark).data,
             status=status.HTTP_201_CREATED,
         )
-    else:
-        return Response(
-            {"status": "already bookmarked", "bookmark_id": bookmark.id},
-            status=status.HTTP_200_OK,
-        )
+    return Response(NovelBookmarkSerializer(bookmark).data)
 
 
 @api_view(["DELETE"])
@@ -144,7 +146,6 @@ def remove_novel_bookmark(request: Request, novel_slug: str) -> Response:
     novel = resolve_novel_slug(novel_slug)
     return _delete_owned(
         NovelBookmark,
-        "bookmark removed",
         "Bookmark not found",
         user=cast(CustomUser, request.user),
         novel=novel,
@@ -167,14 +168,6 @@ def list_bookmarked_novels(request: Request) -> Response:
         with_progress=True,
         include_recommendations=True,
     )
-
-
-def _folder_data(folder: LibraryFolder) -> dict[str, Any]:
-    return {
-        "id": str(folder.id),
-        "name": folder.name,
-        "count": getattr(folder, "count", 0),
-    }
 
 
 def _library_response(
@@ -239,7 +232,7 @@ def _library_response(
 
     folder_qs = LibraryFolder.objects.filter(user=owner)
     folder_qs = folder_qs.annotate(count=_folder_count_annotation(allow_adult))
-    folders = [_folder_data(folder) for folder in folder_qs]
+    folders = LibraryFolderSerializer(folder_qs, many=True).data
 
     # Resolve the viewer's own bookmark status up front so the serializer's
     # `is_bookmarked` never runs a query per row. The private list skips it: every item is bookmarked.
@@ -327,7 +320,7 @@ def _library_response(
             many=True,
             context={"request": request, "languages": languages},
         ).data
-    return Response(payload)
+    return Response(LibraryListSerializer(payload).data)
 
 
 @api_view(["GET", "POST"])
@@ -343,12 +336,14 @@ def library_folders(request: Request) -> Response:
             user=cast(CustomUser, request.user),
             name=serializer.validated_data["name"],
         )
-        return Response(_folder_data(folder), status=status.HTTP_201_CREATED)
+        return Response(
+            LibraryFolderSerializer(folder).data, status=status.HTTP_201_CREATED
+        )
 
     folders = LibraryFolder.objects.filter(
         user=cast(CustomUser, request.user)
     ).annotate(count=_folder_count_annotation(adult_allowed(request.user)))
-    return Response([_folder_data(folder) for folder in folders])
+    return Response(LibraryFolderSerializer(folders, many=True).data)
 
 
 @api_view(["PUT", "DELETE"])
@@ -375,7 +370,7 @@ def library_folder_detail(request: Request, folder_id: UUID) -> Response:
         .annotate(count=_folder_count_annotation(adult_allowed(request.user)))
         .get()
     )
-    return Response(_folder_data(folder))
+    return Response(LibraryFolderSerializer(folder).data)
 
 
 @api_view(["PATCH", "PUT"])
@@ -401,14 +396,7 @@ def update_library_item(request: Request, bookmark_id: UUID) -> Response:
             )
     bookmark.save()
 
-    return Response(
-        {
-            "id": str(bookmark.id),
-            "note": bookmark.note,
-            "folder": str(bookmark.folder_id) if bookmark.folder_id else None,
-            "position": bookmark.position,
-        }
-    )
+    return Response(NovelBookmarkSerializer(bookmark).data)
 
 
 @api_view(["POST"])
@@ -438,7 +426,7 @@ def reorder_library(request: Request) -> Response:
 
     if updated:
         NovelBookmark.objects.bulk_update(updated, ["position"])
-    return Response({"status": "reordered", "count": len(updated)})
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 RECOMMENDATION_MAX_SEEDS = 30
@@ -557,32 +545,6 @@ def _history_rows(user: CustomUser) -> QuerySet[ReadingHistory]:
     ).order_by("-last_read_at", "pk")
 
 
-def _history_items(
-    request: Request, rows: Iterable[ReadingHistory]
-) -> list[dict[str, Any]]:
-    """The page's entries as novel cards with ``kind`` and ``at``, loaded in one query."""
-    user = request.user
-    novels = {
-        str(novel.pk): novel
-        for novel in novel_queryset(
-            Novel.objects.filter(pk__in=[row.novel_id for row in rows]),
-            user,
-        )
-    }
-    items: list[dict[str, Any]] = []
-    for row in rows:
-        novel = novels.get(str(row.novel_id))
-        if novel is not None:
-            items.append(
-                {
-                    **NovelSerializer(novel, context={"request": request}).data,
-                    "kind": "read",
-                    "at": row.last_read_at.isoformat(),
-                }
-            )
-    return items
-
-
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_reading_history(request: Request) -> Response:
@@ -593,16 +555,16 @@ def list_reading_history(request: Request) -> Response:
     ListReadingHistoryQuerySerializer(data=request.query_params).is_valid(
         raise_exception=True
     )
-    paginator, page = paginate(
-        request, _history_rows(cast(CustomUser, request.user)), 20, 50
+    user = cast(CustomUser, request.user)
+    rows = _history_rows(user).prefetch_related(
+        Prefetch(
+            "novel",
+            queryset=novel_queryset(Novel.objects.all(), user),
+            to_attr="history_card_novel",
+        )
     )
-    return Response(
-        {
-            "count": paginator.count,
-            "total_pages": paginator.num_pages,
-            "current_page": page.number,
-            "results": _history_items(request, list(page.object_list)),
-        }
+    return paginated_response(
+        request, rows, ReadingHistoryListItemSerializer, default_size=20, max_size=50
     )
 
 
@@ -614,7 +576,6 @@ def delete_reading_history(request: Request, history_id: UUID) -> Response:
     """
     return _delete_owned(
         ReadingHistory,
-        "history entry removed",
         "Reading history entry not found",
         id=history_id,
         user=cast(CustomUser, request.user),
@@ -660,8 +621,10 @@ def search_users(request: Request) -> Response:
     query_serializer.is_valid(raise_exception=True)
     query: str = query_serializer.validated_data["q"]
     if len(query) < 2:
-        return Response([])
-
+        empty = UserSerializer(
+            [], many=True, context={"request": request}, profile="compact"
+        )
+        return Response(empty.data)
     users = (
         get_user_model()
         .objects.filter(username__icontains=query, discoverable=True)
@@ -686,16 +649,7 @@ def list_reader_settings(request: Request) -> Response:
     slots = ReaderSettingsSlot.objects.filter(
         user=cast(CustomUser, request.user)
     ).order_by("slot")
-    return Response(
-        [
-            {
-                "slot": slot.slot,
-                "revision": slot.revision,
-                "updated_at": slot.updated_at,
-            }
-            for slot in slots
-        ]
-    )
+    return Response(ReaderSettingsSlotSummarySerializer(slots, many=True).data)
 
 
 @api_view(["GET", "PUT"])
@@ -714,7 +668,7 @@ def reader_settings_slot(request: Request, slot: str) -> Response:
         saved = get_object_or_404(
             ReaderSettingsSlot, user=cast(CustomUser, request.user), slot=slot
         )
-        return Response(reader_settings_slot_data(saved))
+        return Response(ReaderSettingsSlotSerializer(saved).data)
 
     serializer = ReaderSettingsWriteSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -763,4 +717,4 @@ def reader_settings_slot(request: Request, slot: str) -> Response:
             context=reader_settings_slot_data(current),
         )
 
-    return Response(reader_settings_slot_data(saved_slot))
+    return Response(ReaderSettingsSlotSerializer(saved_slot).data)

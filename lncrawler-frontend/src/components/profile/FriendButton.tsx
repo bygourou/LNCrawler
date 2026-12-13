@@ -5,6 +5,7 @@ import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
 import CheckIcon from '@mui/icons-material/Check';
 import { useTranslation } from 'react-i18next';
 import { friendService } from '@services/friend.service';
+import { profileService } from '@services/profile.service';
 import { useAuth } from '@context/AuthContext';
 import type { FriendshipStatus } from '@models/user_types';
 
@@ -45,6 +46,15 @@ const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, on
             }
         } catch (error) {
             console.error('Friend action failed:', error);
+            // The action may have landed server-side despite the error (or
+            // been rejected because the status was already stale), so
+            // refetch rather than leaving the button showing the old state.
+            try {
+                const profile = await profileService.getPublicProfile(username);
+                update(profile.friendship_status);
+            } catch (refreshError) {
+                console.error('Failed to refresh friendship status:', refreshError);
+            }
         } finally {
             setLoading(false);
         }

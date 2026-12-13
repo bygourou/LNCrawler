@@ -29,11 +29,9 @@ const RunningJobsPage = () => {
 
   const fetchJobs = useCallback(async () => {
     try {
-      const response = await jobService.listJobs(true, 'download');
-      if (response.status === 'success') {
-        setJobs(response.jobs);
-        setError(null);
-      }
+      const jobs = await jobService.listJobs(true, 'download');
+      setJobs(jobs);
+      setError(null);
     } catch (err) {
       console.error('Error fetching running jobs:', err);
       setError(getApiErrorMessage(err, t, 'downloader.jobsLoadFailed'));

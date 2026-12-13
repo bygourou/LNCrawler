@@ -23,6 +23,7 @@ from lncrawler_api.serializers.comments_serializers import (
     VoteOnCommentInputSerializer,
     chapter_comment_context,
 )
+from lncrawler_api.serializers.sources_serializers import VoteSummarySerializer
 from lncrawler_api.utils import get_client_ip, resolve_novel_slug
 from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
 
@@ -32,7 +33,10 @@ MAX_REPLY_DEPTH = 50
 
 def _load_replies(
     root_ids: Iterable[UUID],
-    select_related: Iterable[str] = ("user",),
+    select_related: Iterable[str] = (
+        "user",
+        "chapter__novel_from_source__external_source",
+    ),
     prefetches: Iterable[Any] = (),
 ) -> tuple[dict[UUID | None, list[Comment]], list[UUID]]:
     """Load the replies under ``root_ids`` one level at a time.
@@ -151,17 +155,17 @@ def _threaded_comments_response(
 
     user_votes = viewer_votes(request, [comment.id for comment in roots] + reply_ids)
 
-    return Response(
-        [
-            _serialize_comment(
-                request,
-                comment,
-                comment_children=children,
-                comment_user_votes=user_votes,
-            )
-            for comment in roots
-        ]
+    serializer = CommentSerializer(
+        roots,
+        many=True,
+        profile="thread",
+        context={
+            "request": request,
+            "comment_children": children,
+            "comment_user_votes": user_votes,
+        },
     )
+    return Response(serializer.data)
 
 
 @api_view(["GET"])
@@ -290,15 +294,7 @@ def vote_comment(request: Request, comment_id: UUID) -> Response:
     # Re-fetch comment to get updated vote counts
     comment.refresh_from_db()
 
-    return Response(
-        {
-            "id": str(comment.id),
-            "upvotes": comment.upvotes,
-            "downvotes": comment.downvotes,
-            "vote_score": comment.vote_score,
-        },
-        status=status.HTTP_200_OK,
-    )
+    return Response(VoteSummarySerializer(comment).data)
 
 
 @api_view(["PUT"])

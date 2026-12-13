@@ -62,7 +62,7 @@ class EpubJobTests(MergeTestCase):
     def test_prepare_queues_then_reports_ready(self) -> None:
         response = self.client.post(self._url("prepare_source_epub"))
         self.assertEqual(response.status_code, 202)
-        self.assertEqual(response.json()["status"], "pending")
+        self.assertEqual(response.json()["state"], "pending")
         job_id = response.json()["job"]["id"]
 
         run_epub_job(job_id, epub_job_key(self.source.id))
@@ -76,7 +76,7 @@ class EpubJobTests(MergeTestCase):
 
         response = self.client.post(self._url("prepare_source_epub"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ready"})
+        self.assertEqual(response.json(), {"state": "ready", "job": None})
 
     def test_download_queues_when_not_cached_and_serves_when_fresh(self) -> None:
         response = self.client.get(self._url("download_source_epub"))
@@ -117,7 +117,7 @@ class EpubJobTests(MergeTestCase):
     def test_epub_jobs_hidden_from_job_list(self) -> None:
         enqueue_epub_job(self.source)
         response = self.client.get(reverse("list_jobs"))
-        self.assertEqual(response.json()["jobs"], [])
+        self.assertEqual(response.json(), [])
 
     def test_epub_includes_cover_and_chapter_images(self) -> None:
         import json

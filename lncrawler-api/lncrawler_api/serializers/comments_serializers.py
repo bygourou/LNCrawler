@@ -99,6 +99,18 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]
             "source_slug",
             "edited",
         ],
+        # Thread listings mix novel and chapter comments in one list, so the
+        # chapter labels are derived per comment (null on a novel comment)
+        # and ``type`` follows the comment's own target.
+        "thread": _base_fields
+        + [
+            "type",
+            "chapter_display_title",
+            "chapter_id",
+            "source_name",
+            "source_slug",
+            "edited",
+        ],
         "profile": _base_fields
         + [
             "target_type",
@@ -145,19 +157,44 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]
         return None
 
     def get_type(self, obj: Comment) -> str | None:
+        if self.profile == "thread":
+            return "chapter" if obj.chapter_id else "novel"
         return self.profile
 
+    def _own_chapter(self, obj: Comment) -> Chapter | None:
+        # Chapter labels are carried in the context for a single chapter
+        # comment; otherwise (thread listings) derive them off the comment's
+        # own chapter, which the caller has select_related.
+        chapter = obj.chapter
+        return chapter if obj.chapter_id and chapter is not None else None
+
     def get_chapter_display_title(self, obj: Comment) -> str | None:
-        return cast("str | None", self.context.get("chapter_display_title"))
+        if "chapter_display_title" in self.context:
+            return cast("str | None", self.context.get("chapter_display_title"))
+        chapter = self._own_chapter(obj)
+        return chapter.display_title if chapter is not None else None
 
     def get_chapter_id(self, obj: Comment) -> int | None:
-        return cast("int | None", self.context.get("chapter_id"))
+        if "chapter_id" in self.context:
+            return cast("int | None", self.context.get("chapter_id"))
+        chapter = self._own_chapter(obj)
+        return chapter.chapter_id if chapter is not None else None
 
     def get_source_name(self, obj: Comment) -> str | None:
-        return cast("str | None", self.context.get("source_name"))
+        if "source_name" in self.context:
+            return cast("str | None", self.context.get("source_name"))
+        chapter = self._own_chapter(obj)
+        return (
+            chapter.novel_from_source.external_source.source_name
+            if chapter is not None
+            else None
+        )
 
     def get_source_slug(self, obj: Comment) -> str | None:
-        return cast("str | None", self.context.get("source_slug"))
+        if "source_slug" in self.context:
+            return cast("str | None", self.context.get("source_slug"))
+        chapter = self._own_chapter(obj)
+        return chapter.novel_from_source.source_slug if chapter is not None else None
 
     def _target(self, obj: Comment) -> tuple[str | None, Novel | Chapter | None]:
         novel = obj.novel

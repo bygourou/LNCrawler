@@ -1,12 +1,22 @@
 import api from './api';
 import type { Comment, CommentFormData } from '@models/comments_types';
 
+export interface CommentVoteSummary {
+  id: string;
+  upvotes: number;
+  downvotes: number;
+  vote_score: number;
+}
+
 export const commentService = {
-  voteComment: async (commentId: string, voteType: 'up' | 'down') => {
+  voteComment: async (
+    commentId: string,
+    voteType: 'up' | 'down'
+  ): Promise<CommentVoteSummary> => {
     const response = await api.post(`/comments/${commentId}/vote/`, { vote_type: voteType });
-    return response.data; // Expects { id, upvotes, downvotes, vote_score }
+    return response.data;
   },
-  
+
   editComment: async (commentId: string, data: { message: string; contains_spoiler: boolean }) => {
     const response = await api.put(`/comments/${commentId}/edit/`, data);
     return response.data;

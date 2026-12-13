@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -7,7 +8,12 @@ from rest_framework.response import Response
 from auth_app.models import CustomUser
 from lncrawler_api.models import Job
 from lncrawler_api.serializers.downloader_serializers import (
+    DownloadResultsSerializer,
+    DownloadStatusSerializer,
+    JobSerializer,
     ListJobsQuerySerializer,
+    SearchResultsSerializer,
+    SearchStatusSerializer,
     StartDirectDownloadInputSerializer,
     StartDownloadInputSerializer,
     StartSearchInputSerializer,
@@ -31,21 +37,29 @@ def start_search(request: Request) -> Response:
 
     job = DownloaderService.start_search(query, user=_current_user(request))
 
-    return Response(
-        {"status": "success", "message": "Search started", "job_id": str(job.id)}
-    )
+    return Response(JobSerializer(job).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])
 def get_search_status(request: Request, job_id: UUID) -> Response:
     """Get the status of a search job"""
-    return Response(DownloaderService.get_search_status(job_id))
+    return Response(
+        SearchStatusSerializer(DownloaderService.get_search_status(job_id)).data
+    )
 
 
 @api_view(["GET"])
 def get_search_results(request: Request, job_id: UUID) -> Response:
     """Get the results of a search job"""
-    return Response(DownloaderService.get_search_results(job_id))
+    data = DownloaderService.get_search_results(job_id) or {}
+    return Response(
+        SearchResultsSerializer(
+            {
+                "results": data.get("results") or [],
+                "is_partial": bool(data.get("partial", False)),
+            }
+        ).data
+    )
 
 
 @api_view(["POST"])
@@ -58,7 +72,7 @@ def start_download(request: Request, job_id: UUID) -> Response:
     novel_url = serializer.validated_data.get("novel_url") or None
 
     # Always use JSON format and download all chapters
-    result = DownloaderService.start_download(
+    job = DownloaderService.start_download(
         job_id,
         novel_index=novel_index,
         source_index=source_index,
@@ -66,25 +80,30 @@ def start_download(request: Request, job_id: UUID) -> Response:
         novel_url=novel_url,
     )
 
-    return Response(result)
+    return Response(JobSerializer(job).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(["GET"])
 def get_download_status(request: Request, job_id: UUID) -> Response:
     """Get the status of a download job"""
-    return Response(DownloaderService.get_download_status(job_id))
+    return Response(
+        DownloadStatusSerializer(DownloaderService.get_download_status(job_id)).data
+    )
 
 
 @api_view(["GET"])
 def get_download_results(request: Request, job_id: UUID) -> Response:
     """Get the results of a download job"""
-    return Response(DownloaderService.get_download_results(job_id))
+    return Response(
+        DownloadResultsSerializer(DownloaderService.get_download_results(job_id)).data
+    )
 
 
 @api_view(["POST"])
 def cancel_job(request: Request, job_id: UUID) -> Response:
     """Cancel a running job"""
-    return Response(DownloaderService.cancel_job(job_id))
+    DownloaderService.cancel_job(job_id)
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["GET"])
@@ -105,7 +124,7 @@ def list_jobs(request: Request) -> Response:
             ]
         )
     jobs = jobs.order_by("-created_at")
-    return Response({"status": "success", "jobs": [job.to_dict() for job in jobs]})
+    return Response(JobSerializer(jobs, many=True).data)
 
 
 @api_view(["GET"])
@@ -115,7 +134,7 @@ def job_details(request: Request, job_id: UUID) -> Response:
         job = Job.objects.get(id=job_id)
     except Job.DoesNotExist:
         raise JobNotFound(f"Job with ID {job_id} not found") from None
-    return Response({"status": "success", "job": job.to_dict()})
+    return Response(JobSerializer(job).data)
 
 
 @api_view(["POST"])
@@ -125,8 +144,7 @@ def start_direct_download(request: Request) -> Response:
     serializer.is_valid(raise_exception=True)
     novel_url = serializer.validated_data["novel_url"]
 
-    # Use the existing direct download method from the service
-    result = DownloaderService.start_direct_download(
+    job = DownloaderService.start_direct_download(
         novel_url, user=_current_user(request)
     )
-    return Response(result)
+    return Response(JobSerializer(job).data, status=status.HTTP_201_CREATED)

@@ -14,10 +14,9 @@ from lncrawler_api.services.downloader_service import DownloaderService
 
 class DirectDownloadHostTests(TestCase):
     def test_a_direct_download_names_its_host(self) -> None:
-        result = DownloaderService.start_direct_download(
+        job = DownloaderService.start_direct_download(
             "https://www.NovelFull.com/novel/x"
         )
-        job = Job.objects.get(id=result["job_id"])
         self.assertEqual(job.job_type, Job.JOB_TYPE_DOWNLOAD)
         self.assertEqual(job.host, "novelfull.com")
 
@@ -36,7 +35,7 @@ class DirectDownloadHostTests(TestCase):
         # NULL means "fetches from no site" to the claim rule; an empty string would look like
         # a host of its own and never be claimed.
         result = DownloaderService.start_direct_download("not a url")
-        self.assertIsNone(Job.objects.get(id=result["job_id"]).host)
+        self.assertIsNone(result.host)
 
     def test_a_search_job_has_no_host(self) -> None:
         job = DownloaderService.start_search("some query")

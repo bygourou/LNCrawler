@@ -17,12 +17,15 @@ from rest_framework.views import APIView
 
 from auth_app.models import CustomUser, PasswordResetToken
 from auth_app.serializers import (
+    AuthTokenSerializer,
+    AuthTokenUserSerializer,
     ChangePasswordSerializer,
     ForgotPasswordSerializer,
     LoginSerializer,
     RegisterSerializer,
     ResetPasswordSerializer,
     UserExistsQuerySerializer,
+    UserExistsSerializer,
 )
 from lncrawler_api.serializers.users_serializers import UserSerializer
 
@@ -106,12 +109,10 @@ class RegisterView(generics.CreateAPIView[CustomUser]):
         user = serializer.save()
         token, _created = Token.objects.get_or_create(user=user)
         return Response(
-            {
-                "token": token.key,
-                "user": UserSerializer(
-                    user, context=self.get_serializer_context()
-                ).data,
-            },
+            AuthTokenUserSerializer(
+                {"token": token.key, "user": user},
+                context=self.get_serializer_context(),
+            ).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -132,7 +133,7 @@ class LoginView(APIView):
             # login CSRF / session fixation.
             token, _created = Token.objects.get_or_create(user=user)
             return Response(
-                {"token": token.key, "user": UserSerializer(user).data},
+                AuthTokenUserSerializer({"token": token.key, "user": user}).data,
                 status=status.HTTP_200_OK,
             )
 
@@ -147,9 +148,7 @@ class LogoutView(APIView):
         if auth_token is not None:
             auth_token.delete()
 
-        return Response(
-            {"message": "Successfully logged out."}, status=status.HTTP_200_OK
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class UserProfileView(generics.RetrieveUpdateAPIView[CustomUser]):
@@ -176,7 +175,12 @@ class UserExistsView(APIView):
         email_exists = User.objects.filter(email=email).exists() if email else False
 
         return Response(
-            {"username_exists": username_exists, "email_exists": email_exists}
+            UserExistsSerializer(
+                {
+                    "username_exists": username_exists,
+                    "email_exists": email_exists,
+                }
+            ).data
         )
 
 
@@ -201,10 +205,7 @@ class ChangePasswordView(APIView):
         new_token = Token.objects.create(user=cast(CustomUser, request.user))
 
         return Response(
-            {
-                "message": "Password changed successfully.",
-                "token": new_token.key,  # Return new token
-            },
+            AuthTokenSerializer({"token": new_token.key}).data,
             status=status.HTTP_200_OK,
         )
 
@@ -234,12 +235,7 @@ class ForgotPasswordView(APIView):
 
         # Always return the same response so the endpoint cannot be used to
         # discover which emails are registered.
-        return Response(
-            {
-                "message": "If that email is registered, a password reset link has been sent."
-            },
-            status=status.HTTP_200_OK,
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ResetPasswordView(APIView):
@@ -272,7 +268,4 @@ class ResetPasswordView(APIView):
             # Invalidate all existing auth tokens for security
             Token.objects.filter(user=user).delete()
 
-            return Response(
-                {"message": "Password reset successfully."},
-                status=status.HTTP_200_OK,
-            )
+            return Response(status=status.HTTP_204_NO_CONTENT)

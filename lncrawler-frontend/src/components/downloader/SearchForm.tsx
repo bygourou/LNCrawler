@@ -32,15 +32,11 @@ const SearchForm = () => {
       // If the query is a URL, start direct download instead of search
       if (isUrl(query)) {
         const response = await downloadService.startDirectDownload(query);
-        if (response.status === 'success') {
-          void navigate(`/download/status/${response.job_id}`);
-        }
+        void navigate(`/download/status/${response.id}`);
       } else {
         // Regular search flow
         const response = await searchService.startSearch(query);
-        if (response.status === 'success') {
-          void navigate(`/download/search/${response.job_id}`);
-        }
+        void navigate(`/download/search/${response.id}`);
       }
     } catch (err) {
       console.error('Search error:', err);

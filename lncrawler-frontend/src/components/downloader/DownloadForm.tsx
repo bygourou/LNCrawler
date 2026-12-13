@@ -52,9 +52,7 @@ const DownloadForm = () => {
 
       const response = await downloadService.startDownload(jobId, downloadParams);
 
-      if (response.status === 'success') {
-        void navigate(`/download/status/${response.job_id ?? jobId}`);
-      }
+      void navigate(`/download/status/${response.id ?? jobId}`);
     } catch (err) {
       console.error('Download error:', err);
       setError(getApiErrorMessage(err, t, 'downloader.downloadError'));

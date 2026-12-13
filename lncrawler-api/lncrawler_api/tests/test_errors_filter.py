@@ -61,9 +61,9 @@ class BotUserAgentTests(SimpleTestCase):
             "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
             "bingbot/2.0",
         ):
-            self.assertEqual(
-                self._post(user_agent).json(), {"detail": "ignored"}, user_agent
-            )
+            response = self._post(user_agent)
+            self.assertEqual(response.status_code, 204, user_agent)
+            self.assertEqual(response.content, b"", user_agent)
 
     def test_browser_user_agents_are_reported(self) -> None:
         for user_agent in (
@@ -74,9 +74,9 @@ class BotUserAgentTests(SimpleTestCase):
         ):
             # assertLogs swaps out the GitHub-issue handler, so nothing is filed.
             with self.assertLogs("frontend", level="ERROR"):
-                self.assertEqual(
-                    self._post(user_agent).json(), {"detail": "ok"}, user_agent
-                )
+                response = self._post(user_agent)
+                self.assertEqual(response.status_code, 204, user_agent)
+                self.assertEqual(response.content, b"", user_agent)
 
     def test_render_seo_header_marks_a_bot_even_with_a_browser_user_agent(self) -> None:
         response = self.client.post(
@@ -88,4 +88,5 @@ class BotUserAgentTests(SimpleTestCase):
                 "x-render-seo": "1",
             },
         )
-        self.assertEqual(response.json(), {"detail": "ignored"})
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.content, b"")

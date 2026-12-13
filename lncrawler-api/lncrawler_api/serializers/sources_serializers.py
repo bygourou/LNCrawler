@@ -6,6 +6,7 @@ from rest_framework.utils.serializer_helpers import ReturnDict
 from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
+from lncrawler_api.serializers.downloader_serializers import JobSerializer
 from lncrawler_api.serializers.fields import LanguagesField, PaginationQuerySerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.reading_history_serializers import (
@@ -317,6 +318,38 @@ class NovelSourceSerializer(
         ]
 
 
+class SourceDetailSerializer(NovelSourceSerializer):
+    """The source page payload: the source detail profile plus its novel.
+
+    The nested novel is the detail-profile novel the view fetched with
+    ``novel_queryset`` (the source's own novel relation lacks those
+    annotations); the view passes it in the context as ``novel``.
+    """
+
+    novel = serializers.SerializerMethodField()
+
+    default_profile = "detail"
+    field_profiles: ClassVar[dict[str, list[str]]] = {
+        **NovelSourceSerializer.field_profiles,
+        "detail": [*NovelSourceSerializer.field_profiles["detail"], "novel"],
+    }
+
+    def get_novel(self, obj: NovelFromSource) -> Any:
+        # Imported here: novels_serializers imports this module, so a
+        # module-level import of NovelSerializer would be a cycle.
+        from lncrawler_api.serializers.novels_serializers import NovelSerializer
+
+        novel = self.context.get("novel") or obj.novel
+        return NovelSerializer(
+            novel,
+            context={
+                "request": self.context.get("request"),
+                "languages": self.context.get("languages"),
+            },
+            profile="detail",
+        ).data
+
+
 class SourceDetailQuerySerializer(serializers.Serializer[Any]):
     languages = LanguagesField()
 
@@ -354,3 +387,58 @@ class GalleryImageSerializer(serializers.Serializer[Any]):
     chapter_display_title = serializers.CharField()
     image_url = serializers.CharField()
     image_name = serializers.CharField()
+
+
+class VoteSummarySerializer(serializers.Serializer[Any]):
+    """Vote counts after a vote, on a source (dict) or a comment (object).
+
+    ``id`` and ``user_vote`` are optional so each endpoint emits only its
+    own keys: a source's dict carries no ``id``, a comment carries no
+    ``user_vote`` key of its own.
+    """
+
+    id = serializers.UUIDField(read_only=True, required=False)
+    upvotes = serializers.IntegerField(read_only=True)
+    downvotes = serializers.IntegerField(read_only=True)
+    vote_score = serializers.IntegerField(read_only=True)
+    user_vote = serializers.CharField(read_only=True, required=False)
+
+
+class SourceChaptersSerializer(serializers.Serializer[Any]):
+    """One page of a source's chapter list, with the source it belongs to."""
+
+    novel_id = serializers.CharField()
+    novel_title = serializers.CharField()
+    novel_slug = serializers.CharField()
+    source_id = serializers.CharField()
+    source_name = serializers.CharField()
+    source_slug = serializers.CharField()
+    is_dmca = serializers.BooleanField()
+    count = serializers.IntegerField()
+    total_pages = serializers.IntegerField()
+    current_page = serializers.IntegerField()
+    has_volumes = serializers.BooleanField()
+    chapters = ChapterSerializer(many=True)
+    source_overview_image_url = serializers.CharField(allow_null=True)
+
+
+class SourceGallerySerializer(serializers.Serializer[Any]):
+    """One page of a source's image gallery, with the source it belongs to."""
+
+    novel_id = serializers.CharField()
+    novel_title = serializers.CharField()
+    novel_slug = serializers.CharField()
+    source_id = serializers.CharField()
+    source_name = serializers.CharField()
+    source_slug = serializers.CharField()
+    count = serializers.IntegerField()
+    total_pages = serializers.IntegerField()
+    current_page = serializers.IntegerField()
+    images = GalleryImageSerializer(many=True)
+
+
+class EpubPrepareSerializer(serializers.Serializer[Any]):
+    """State of an EPUB build: ready to download, or pending on ``job``."""
+
+    state = serializers.CharField()
+    job = JobSerializer(required=False, allow_null=True)

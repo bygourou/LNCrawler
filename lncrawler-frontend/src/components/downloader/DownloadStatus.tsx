@@ -46,9 +46,7 @@ const DownloadStatus = () => {
         if (statusResponse.download_completed) {
           const resultsResponse = await downloadService.getDownloadResults(jobId);
           if (!active) return;
-          if (resultsResponse.status === 'success') {
-            setResults(resultsResponse);
-          }
+          setResults(resultsResponse);
         }
 
         setStatus(statusResponse);

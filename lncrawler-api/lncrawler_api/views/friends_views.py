@@ -43,6 +43,14 @@ def friend_user_queryset(user: CustomUser) -> QuerySet[CustomUser]:
     ).distinct()
 
 
+def _friendship_response(
+    request: Request, friendship: Friendship, http_status: int = status.HTTP_200_OK
+) -> Response:
+    """The friendship resource (with its own ``status`` field) as a response body."""
+    serializer = FriendshipSerializer(friendship, context={"request": request})
+    return Response(serializer.data, status=http_status)
+
+
 def _friend_users(user: CustomUser, limit: int | None = None) -> list[CustomUser]:
     friends = friend_user_queryset(user)
     if limit is not None:
@@ -119,12 +127,8 @@ def send_friend_request(request: Request, username: str) -> Response:
                 if existing.addressee_id == request.user.pk:
                     existing.status = Friendship.ACCEPTED
                     existing.save(update_fields=["status", "updated_at"])
-                    return Response(
-                        {"status": "accepted", "friendship_id": existing.id}
-                    )
-                return Response(
-                    {"status": "request_sent", "friendship_id": existing.id}
-                )
+                    return _friendship_response(request, existing)
+                return _friendship_response(request, existing)
 
             pending_count = Friendship.objects.filter(
                 requester=cast(CustomUser, request.user), status=Friendship.PENDING
@@ -142,19 +146,18 @@ def send_friend_request(request: Request, username: str) -> Response:
             | Q(requester=target, addressee=cast(CustomUser, request.user))
         ).first()
         if existing is None:
-            return Response({"status": "request_sent", "friendship_id": None})
+            raise ConflictError(
+                "This friend request changed concurrently, please retry."
+            )
         if existing.status == Friendship.ACCEPTED:
             raise ValidationError("Already friends.")
         if existing.addressee_id == request.user.pk:
             existing.status = Friendship.ACCEPTED
             existing.save(update_fields=["status", "updated_at"])
-            return Response({"status": "accepted", "friendship_id": existing.id})
-        return Response({"status": "request_sent", "friendship_id": existing.id})
+            return _friendship_response(request, existing)
+        return _friendship_response(request, existing)
 
-    return Response(
-        {"status": "request_sent", "friendship_id": friendship.id},
-        status=status.HTTP_201_CREATED,
-    )
+    return _friendship_response(request, friendship, status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])
@@ -176,7 +179,7 @@ def respond_friend_request(request: Request, friendship_id: UUID) -> Response:
         if action == "accept":
             friendship.status = Friendship.ACCEPTED
             friendship.save(update_fields=["status", "updated_at"])
-            return Response({"status": "accepted", "friendship_id": friendship.id})
+            return _friendship_response(request, friendship)
         friendship.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
