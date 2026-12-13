@@ -18,12 +18,14 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from django.test import SimpleTestCase
 
-from ..services.record import read_record
+from ..services.record import Record, read_record
 from ..utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
@@ -31,6 +33,7 @@ from lncrawl.core import app as core_app
 from lncrawl.core import downloader, novel_info
 from lncrawl.core.app import App
 from lncrawl.core.crawler import Crawler
+from lncrawl.core.fingerprint import fingerprint
 from lncrawl.core.keys import chapter_key
 from lncrawl.models import Chapter
 from lncrawl.utils.words import count_words
@@ -42,21 +45,21 @@ NOVEL_URL = SITE + "/novel"
 WORDS = 260
 
 
-def url(number) -> str:
+def url(number: int) -> str:
     return f"{NOVEL_URL}/chapter-{number}"
 
 
-def body(marker):
+def body(marker: str) -> str:
     return f"<p>{marker} " + " ".join(["word"] * WORDS) + "</p>"
 
 
-def chapter(number, url_=None):
+def chapter(number: int, url_: str | None = None) -> Chapter:
     """A TOC entry at ``number`` whose title follows its URL, as an unchanged title must."""
     url_ = url_ or url(number)
     return Chapter(id=number, url=url_, title=f"Chapter {url_.rsplit('-', 1)[-1]}")
 
 
-def key_collisions(logs):
+def key_collisions(logs: Any) -> list[str]:
     """The downloader warnings saying a chapter shares its key with one before it."""
     return [line for line in logs.output if "share the key" in line]
 
@@ -68,16 +71,23 @@ class Site(Crawler):
     source_name = "stub.invalid"
     language = "en"
 
-    def __init__(self, bodies, calls, **kwargs) -> None:
+    def __init__(
+        self,
+        bodies: Mapping[str, str | Callable[[Chapter], str | None]],
+        calls: list[str],
+        **kwargs: Any,
+    ) -> None:
         super().__init__(**kwargs)
         self.bodies = bodies
         self.calls = calls
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str | None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]  # a missing body is None here; the stub has no body to give
         self.calls.append(chapter.url)
         value = self.bodies.get(chapter.url)
         # A callable gives a source whose two entries share one URL different bodies.
-        return value(chapter) if callable(value) else value
+        if callable(value):
+            return value(chapter)  # ty: ignore[invalid-explicit-return]  # ty loses the callable signature here; mypy keeps it
+        return value if isinstance(value, str) else None
 
 
 class CrawlCase(SimpleTestCase):
@@ -87,9 +97,14 @@ class CrawlCase(SimpleTestCase):
         self.tmp = Path(tmp)
         self.source_dir = self.tmp / "a-novel" / "stub.invalid"
 
-    def make_app(self, chapters, bodies, site=Site):
+    def make_app(
+        self,
+        chapters: list[Chapter],
+        bodies: Mapping[str, str | Callable[[Chapter], str | None]],
+        site: type[Site] = Site,
+    ) -> tuple[App, list[str]]:
         """An app ready for ``start_download``, as ``get_novel_info`` leaves it."""
-        calls = []
+        calls: list[str] = []
         # One worker: the order the bodies were fetched in is part of what these tests read.
         crawler = site(bodies, calls, workers=1)
         crawler.novel_url = NOVEL_URL
@@ -103,18 +118,27 @@ class CrawlCase(SimpleTestCase):
         app.chapters = crawler.chapters[:]
         return app, calls
 
-    def crawl(self, chapters, bodies, site=Site):
+    def crawl(
+        self,
+        chapters: list[Chapter],
+        bodies: Mapping[str, str | Callable[[Chapter], str | None]],
+        site: type[Site] = Site,
+    ) -> tuple[App, list[str]]:
         app, calls = self.make_app(chapters, bodies, site)
         app.start_download()
         return app, calls
 
-    def crawl_capturing_early_record(self, chapters, bodies):
+    def crawl_capturing_early_record(
+        self,
+        chapters: list[Chapter],
+        bodies: Mapping[str, str | Callable[[Chapter], str | None]],
+    ) -> tuple[App, list[str], dict[str, Any]]:
         """A crawl that also keeps the record written before the bodies."""
         app, calls = self.make_app(chapters, bodies)
-        early = []
-        real = core_app.fetch_chapter_body
+        early: list[dict[str, Any]] = []
+        real = downloader.fetch_chapter_body
 
-        def snapshot(app_, previous=None):
+        def snapshot(app_: App, previous: Any = None) -> None:
             early.append(
                 json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8"))
             )
@@ -127,15 +151,22 @@ class CrawlCase(SimpleTestCase):
         )
         return app, calls, early[0]
 
-    def record(self):
+    def record(self) -> Record:
         """The record on disk, validated the way the importer validates it."""
         data = json.loads((self.source_dir / "meta.json").read_text(encoding="utf-8"))
         self.assertEqual(data["record_version"], 3)
         return read_record(data)
 
-    def stored(self, body_file):
+    def stored(self, body_file: str | None) -> dict[str, Any]:
         """The body stored under a name: the loose file, or the json.7z member."""
-        return downloader._read_stored_batch(self.source_dir, [(0, body_file)]).get(0)
+        assert (
+            body_file is not None
+        )  # narrowing for mypy; every caller names a stored body
+        stored = downloader._read_stored_batch(self.source_dir, [(0, body_file)]).get(0)
+        assert (
+            stored is not None
+        )  # narrowing for mypy; a missing body fails the test here
+        return stored
 
 
 class ResumedPositionalCrawlTests(CrawlCase):
@@ -198,7 +229,9 @@ class ResumedPositionalCrawlTests(CrawlCase):
 class AdoptedBodyReadTests(CrawlCase):
     """A position-named body adopted before the record exists is read once."""
 
-    def legacy_folder(self, count=3):
+    def legacy_folder(
+        self, count: int = 3
+    ) -> dict[str, str | Callable[[Chapter], str | None]]:
         """A folder with no record: each body sits at the position it was written under."""
         (self.source_dir / "json").mkdir(parents=True)
         for n in range(1, count + 1):
@@ -223,7 +256,7 @@ class AdoptedBodyReadTests(CrawlCase):
         reads = []
         real = downloader._read_json_file
 
-        def spy(path):
+        def spy(path: Path) -> dict[str, Any] | None:
             reads.append(Path(path).relative_to(self.source_dir).as_posix())
             return real(path)
 
@@ -325,16 +358,16 @@ class EarlyRecordTests(CrawlCase):
 class DuplicateKeyTests(CrawlCase):
     """Two TOC entries on one URL (`wtr-lab.com`: 73 chapters on `102429`) keep their own body."""
 
-    def same_url(self):
+    def same_url(self) -> str:
         return NOVEL_URL + "/102429"
 
-    def chapters(self, count=2):
+    def chapters(self, count: int = 2) -> list[Chapter]:
         return [
             Chapter(id=n, url=self.same_url(), title=f"Chapter {chr(64 + n)}")
             for n in range(1, count + 1)
         ]
 
-    def bodies(self):
+    def bodies(self) -> dict[str, Callable[[Chapter], str]]:
         return {self.same_url(): lambda chapter: body(f"dup{chapter.id}")}
 
     def test_two_chapters_with_one_key_get_their_own_body_files(self) -> None:
@@ -397,11 +430,13 @@ class ShortChapterTests(CrawlCase):
         self.assertIsNone(entry.fingerprint)
         self.assertIsNone(entry.norm_length)
 
-        counted = []
-        real = downloader.count_words
-        with mock.patch.object(
-            downloader, "count_words", lambda text: counted.append(text) or real(text)
-        ):
+        counted: list[str | None] = []
+
+        def counting(text: str | None) -> int:
+            counted.append(text)
+            return count_words(text)
+
+        with mock.patch.object(downloader, "count_words", counting):
             _app, calls = self.crawl([chapter(1)], {url(1): body("unused")})
 
         self.assertEqual(calls, [])
@@ -425,12 +460,14 @@ class ArchiveProbeTests(CrawlCase):
         names = {entry.url: entry.body_file for entry in self.record().chapters}
         self.archive()
         # One loose file went missing (the archive is the only copy left).
-        (self.source_dir / names[url(1)]).unlink()
+        first_name = names[url(1)]
+        assert first_name is not None  # narrowing for mypy
+        (self.source_dir / first_name).unlink()
 
-        read = []
+        read: list[tuple[str, dict[str, Any] | None]] = []
         real = downloader._read_archive_chapter
 
-        def spy(source_dir, body_file):
+        def spy(source_dir: Path, body_file: str) -> dict[str, Any] | None:
             found = real(source_dir, body_file)
             read.append((body_file, found))
             return found
@@ -445,6 +482,7 @@ class ArchiveProbeTests(CrawlCase):
         # without even looking at it. (Writing that new body then drops the stale archive, as
         # every chapter write does, so the member is only reachable during the crawl.)
         self.assertEqual([name for name, _found in read], [names[url(1)]])
+        assert read[0][1] is not None  # narrowing for mypy
         self.assertIn("m1", read[0][1]["body"])
         self.assertEqual(calls, [url(9)])
         self.assertTrue(app.chapters[0].success)
@@ -488,6 +526,7 @@ class UnreadableRecordTests(CrawlCase):
         # different chapter's text, record or no record.
         self.crawl([chapter(1)], {url(1): body("stored1")})
         name = self.record().chapters[0].body_file
+        assert name is not None  # narrowing for mypy
         path = self.source_dir / name
         stored = json.loads(path.read_text(encoding="utf-8"))
         stored["url"] = url(9)
@@ -563,7 +602,7 @@ class UnsafeBodyNameTests(CrawlCase):
 
         self.assertFalse((self.source_dir / "-oall.json").exists())
 
-    def refused_crawl(self):
+    def refused_crawl(self) -> tuple[App, list[str]]:
         """The crawl the test just prepared: it warns, fetches, and writes inside ``json/``."""
         with self.assertLogs("lncrawl.core.downloader", level="WARNING") as logs:
             app, calls = self.crawl([chapter(1)], {url(1): body("fresh")})
@@ -572,6 +611,7 @@ class UnsafeBodyNameTests(CrawlCase):
             len([line for line in logs.output if "leaves the source folder" in line]), 1
         )
         self.assertEqual(calls, [url(1)])
+        assert app.chapters[0].body_file is not None  # narrowing for mypy
         self.assertTrue(app.chapters[0].body_file.startswith("json/"))
         self.assertIn("fresh", self.stored(app.chapters[0].body_file)["body"])
         return app, calls
@@ -615,7 +655,7 @@ class SafeBodyNameTests(SimpleTestCase):
 class SourceLockTests(SimpleTestCase):
     """The bounded acquire of one source lock: a deadline from the environment."""
 
-    def lock_file(self):
+    def lock_file(self) -> tuple[Path, int]:
         tmp = Path(tempfile.mkdtemp(prefix="lncrawl-lock-"))
         self.addCleanup(shutil.rmtree, tmp, True)
         return tmp, os.open(
@@ -732,10 +772,10 @@ class BodyFileNameTests(CrawlCase):
     def test_a_new_body_is_indexed_by_the_sources_own_key_override(self) -> None:
         class IdSite(Site):
             @staticmethod
-            def chapter_key(url):
+            def chapter_key(url: str) -> str:
                 return "id:" + url.rsplit("-", 1)[-1]
 
-        calls = []
+        calls: list[str] = []
         crawler = IdSite({url(7): body("seven")}, calls, workers=1)
         crawler.novel_url = NOVEL_URL
         crawler.novel_title = "A Novel"
@@ -771,6 +811,7 @@ class BodyFileNameTests(CrawlCase):
             [app.chapters[0].body_file, app.chapters[1].body_file],
         )
         for entry in record.chapters:
+            assert entry.body_file is not None  # narrowing for mypy
             self.assertTrue(entry.body_file.startswith("json/"))
             # Nothing was downloaded yet, so no chapter claims values it does not have.
             self.assertIsNone(entry.word_count)
@@ -790,7 +831,7 @@ class InsertedChapterTests(CrawlCase):
         self.assertEqual(len(first_calls), 3)
         self.first_files = {c.url: c.body_file for c in self.first.chapters}
 
-    def insert(self):
+    def insert(self) -> tuple[App, list[str]]:
         """The same source again, one chapter inserted at position 2."""
         app, calls = self.crawl(
             [chapter(1), chapter(2, url(4)), chapter(3, url(2)), chapter(4, url(3))],
@@ -851,19 +892,20 @@ class StatsReuseTests(CrawlCase):
         before = {entry.url: entry for entry in self.record().chapters}
 
         # The words and the hash are not taken again for a body that did not change.
-        seen = []
-        real_count, real_hash = downloader.count_words, downloader.fingerprint
+        seen: list[tuple[str, str | None]] = []
 
-        def spy(kind, compute):
-            def counted(text):
+        def spy(
+            kind: str, compute: Callable[[str | None], Any]
+        ) -> Callable[[str | None], Any]:
+            def counted(text: str | None) -> Any:
                 seen.append((kind, text))
                 return compute(text)
 
             return counted
 
         with (
-            mock.patch.object(downloader, "count_words", spy("words", real_count)),
-            mock.patch.object(downloader, "fingerprint", spy("hash", real_hash)),
+            mock.patch.object(downloader, "count_words", spy("words", count_words)),
+            mock.patch.object(downloader, "fingerprint", spy("hash", fingerprint)),
         ):
             _app, calls = self.crawl(
                 [
@@ -877,7 +919,7 @@ class StatsReuseTests(CrawlCase):
 
         self.assertEqual(calls, [url(9)])
         # Only the chapter that was downloaded is counted and hashed.
-        recounted = [text for _kind, text in seen if "marker9" not in text]
+        recounted = [text for _kind, text in seen if "marker9" not in (text or "")]
         self.assertEqual(recounted, [])
         after = {entry.url: entry for entry in self.record().chapters}
         for url_ in (url(1), url(2), url(3)):
@@ -903,6 +945,7 @@ class PlaceholderTests(CrawlCase):
         self.assertIsNotNone(real.fingerprint)
         self.assertIsNotNone(real.norm_length)
         # The file exists (the crawler writes the placeholder line), the values do not.
+        assert placeholder.body_file is not None  # narrowing for mypy
         self.assertTrue((self.source_dir / placeholder.body_file).is_file())
         self.assertIsNone(placeholder.word_count)
         self.assertIsNone(placeholder.fingerprint)
@@ -910,7 +953,9 @@ class PlaceholderTests(CrawlCase):
 
 
 class PreviousRecordLookupTests(CrawlCase):
-    def write_previous(self, meta, files) -> None:
+    def write_previous(
+        self, meta: dict[str, Any], files: dict[str, dict[str, Any]]
+    ) -> None:
         (self.source_dir / "json").mkdir(parents=True, exist_ok=True)
         for name, data in files.items():
             (self.source_dir / "json" / name).write_text(
@@ -921,7 +966,7 @@ class PreviousRecordLookupTests(CrawlCase):
     def test_a_v2_entry_is_matched_by_url_and_keeps_its_position_named_file(
         self,
     ) -> None:
-        stored = {
+        stored: dict[str, Any] = {
             "id": 7,
             "url": url(1),
             "title": "Chapter 1",
@@ -1021,7 +1066,7 @@ class PreviousRecordLookupTests(CrawlCase):
             """The same chapter under another key: the record's URL still names it."""
 
             @staticmethod
-            def chapter_key(url):
+            def chapter_key(url: str) -> str:
                 return "id:" + url.rsplit("-", 1)[-1]
 
         self.crawl([chapter(1)], {url(1): body("one")})
@@ -1145,7 +1190,8 @@ class ArchivedBodyTests(CrawlCase):
         class Bumped(Site):
             version = 2
 
-        crawler = Bumped({url(1): body("new")}, calls := [])
+        calls: list[str] = []
+        crawler = Bumped({url(1): body("new")}, calls)
         crawler.novel_url = NOVEL_URL
         crawler.novel_title = "A Novel"
         crawler.chapters = [chapter(1)]

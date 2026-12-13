@@ -1,6 +1,8 @@
 """Tests for the chat API."""
 
 import json
+import uuid
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -17,7 +19,9 @@ class ChatTests(TestCase):
         self.list_url = reverse("list_chat")
         self.add_url = reverse("add_chat_message")
 
-    def _post(self, payload, authenticated=False):
+    def _post(
+        self, payload: dict[str, Any], authenticated: bool = False
+    ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         if authenticated:
             self.client.force_login(self.user)
         return self.client.post(
@@ -104,7 +108,9 @@ class ChatEditTests(TestCase):
             author_name="anon", message="anon text"
         )
 
-    def _put(self, message_id, payload):
+    def _put(
+        self, message_id: int | uuid.UUID, payload: dict[str, Any]
+    ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         url = reverse("edit_chat_message", args=[message_id])
         return self.client.put(
             url, data=json.dumps(payload), content_type="application/json"

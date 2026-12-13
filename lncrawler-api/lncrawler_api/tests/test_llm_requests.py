@@ -5,15 +5,22 @@ The runner's claims, retries and drop of gone targets are in test_llm_runner.
 """
 
 import json
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from unittest import mock
 
+import requests
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
 from ..models import Candidate, ExternalSource, LLMCall, LLMProviderCooldown, Tag
 from ..services import llm_service, llm_tasks
-from ..services.llm_service import LLMParseError, ProviderUnavailable, RateLimited
+from ..services.llm_service import (
+    LLMParseError,
+    Provider,
+    ProviderUnavailable,
+    RateLimited,
+)
 from ..services.tag_r18_service import queue_r18_candidates
 from .helpers import MergeTestCase, make_novel
 from .llm_helpers import llm_chain
@@ -28,7 +35,7 @@ class TagR18TaskTests(MergeTestCase):
         self.chat = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def make_request(self, tag, **extra):
+    def make_request(self, tag: Tag, **extra: object) -> Candidate:
         return make_candidate("tag_r18", [tag.pk], [tag.name], **extra)
 
     def test_queue_makes_one_candidate_per_non_adult_tag_without_one(self) -> None:
@@ -194,11 +201,11 @@ class LLMBudgetRunTests(MergeTestCase):
         self.chat = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def make_tag_candidate(self, name):
+    def make_tag_candidate(self, name: str) -> Candidate:
         tag = Tag.objects.create(name=name)
         return make_candidate("tag_r18", [tag.pk], [name])
 
-    def make_merge_candidate(self):
+    def make_merge_candidate(self) -> Candidate:
         first = Tag.objects.create(name="M1")
         second = Tag.objects.create(name="M2")
         return make_candidate("tag_merge", [first.pk, second.pk], ["M1", "M2"])
@@ -296,10 +303,19 @@ CHAIN_SETTINGS = {
 }
 
 
-def _answers(replies):
+def _answers(
+    replies: Mapping[str, tuple[str, int, LLMCall | None] | Exception],
+) -> Callable[..., tuple[str, int, LLMCall | None]]:
     """A ``_post_chat`` stand-in: per provider name, a ``(content, tokens, call)`` reply or an exception to raise."""
 
-    def post(messages, max_tokens, purpose, provider=None, **kwargs):
+    def post(
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        purpose: str,
+        provider: Provider | None = None,
+        **kwargs: object,
+    ) -> tuple[str, int, LLMCall | None]:
+        assert provider is not None  # narrowing for mypy; the chain always passes one
         reply_for = replies[provider.name]
         if isinstance(reply_for, Exception):
             raise reply_for
@@ -320,7 +336,7 @@ class ProviderChainTests(MergeTestCase):
         )
         self.ok = (self.reply, 42, None)
 
-    def make_candidate(self):
+    def make_candidate(self) -> Candidate:
         return make_candidate("tag_r18", [self.tag.pk], [self.tag.name])
 
     def test_first_provider_answers(self) -> None:
@@ -337,7 +353,10 @@ class ProviderChainTests(MergeTestCase):
     def test_rate_limit_without_retry_after_falls_through_to_next_provider(
         self,
     ) -> None:
-        replies = {"cerebras": RateLimited(), "groq": self.ok}
+        replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {
+            "cerebras": RateLimited(),
+            "groq": self.ok,
+        }
         with mock.patch.object(
             llm_service, "_post_chat", side_effect=_answers(replies)
         ) as post:
@@ -381,7 +400,10 @@ class ProviderChainTests(MergeTestCase):
 
     def test_every_provider_rate_limited_gives_the_candidate_back(self) -> None:
         candidate = self.make_candidate()
-        replies = {"cerebras": RateLimited(), "groq": RateLimited()}
+        replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {
+            "cerebras": RateLimited(),
+            "groq": RateLimited(),
+        }
         with mock.patch.object(
             llm_service, "_post_chat", side_effect=_answers(replies)
         ):
@@ -391,6 +413,7 @@ class ProviderChainTests(MergeTestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, Candidate.STATUS_PENDING)
         self.assertEqual(candidate.attempts, 0)
+        assert candidate.not_before is not None  # narrowing for mypy
         self.assertAlmostEqual(
             (candidate.not_before - timezone.now()).total_seconds(), 60, delta=5
         )
@@ -542,7 +565,10 @@ class ProviderChainTests(MergeTestCase):
     def test_chat_outage_cools_the_provider_for_five_minutes_and_falls_through(
         self,
     ) -> None:
-        replies = {"cerebras": ProviderUnavailable("HTTP 503: busy"), "groq": self.ok}
+        replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {
+            "cerebras": ProviderUnavailable("HTTP 503: busy"),
+            "groq": self.ok,
+        }
         with mock.patch.object(
             llm_service, "_post_chat", side_effect=_answers(replies)
         ):
@@ -556,7 +582,7 @@ class ProviderChainTests(MergeTestCase):
         )
 
     def test_other_http_error_tries_the_next_provider_without_cooldown(self) -> None:
-        replies = {
+        replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {
             "cerebras": llm_service.LLMError("HTTP 400: unknown model"),
             "groq": self.ok,
         }
@@ -569,7 +595,7 @@ class ProviderChainTests(MergeTestCase):
         self.assertFalse(LLMProviderCooldown.objects.exists())
 
     def test_other_http_error_everywhere_is_raised(self) -> None:
-        replies = {
+        replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {
             "cerebras": llm_service.LLMError("HTTP 400: a"),
             "groq": llm_service.LLMError("HTTP 400: b"),
         }
@@ -580,7 +606,10 @@ class ProviderChainTests(MergeTestCase):
             llm_service.chat([], 10, "tag_r18")
 
     def test_parse_error_is_not_sent_to_the_next_provider(self) -> None:
-        replies = {"cerebras": llm_service.LLMTruncated("cut"), "groq": self.ok}
+        replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {
+            "cerebras": llm_service.LLMTruncated("cut"),
+            "groq": self.ok,
+        }
         with (
             mock.patch.object(
                 llm_service, "_post_chat", side_effect=_answers(replies)
@@ -600,7 +629,7 @@ class ProviderChainTests(MergeTestCase):
             llm_service._post_chat(
                 [], 10, "tag_r18", provider=cerebras, session=session
             )
-        session.post.side_effect = llm_service.requests.ConnectionError("refused")
+        session.post.side_effect = requests.ConnectionError("refused")
         with self.assertRaises(ProviderUnavailable):
             llm_service._post_chat(
                 [], 10, "tag_r18", provider=cerebras, session=session
@@ -622,7 +651,7 @@ class ProviderChainTests(MergeTestCase):
 
     def test_every_provider_down_records_why_on_the_candidate(self) -> None:
         candidate = self.make_candidate()
-        replies = {
+        replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {
             "cerebras": ProviderUnavailable("HTTP 401: bad key"),
             "groq": RateLimited(retry_after="30"),
         }
@@ -664,9 +693,9 @@ class ParseConfidenceTests(SimpleTestCase):
         self.assertEqual(llm_service.parse_confidence("0.9", default=0.5), 0.9)
 
 
-def _strict_violations(node, path="$"):
+def _strict_violations(node: object, path: str = "$") -> list[str]:
     """Where ``node`` has an object strict structured output would reject."""
-    found = []
+    found: list[str] = []
     if isinstance(node, dict):
         if node.get("type") == "object":
             if node.get("additionalProperties") is not False:

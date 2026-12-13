@@ -18,13 +18,13 @@ from ..utils import lncrawler_paths
 from .helpers import MergeTestCase, bare_novel
 
 
-def write_marker(folder, text) -> None:
+def write_marker(folder: str, text: str) -> None:
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "marker.txt"), "w", encoding="utf-8") as handle:
         handle.write(text)
 
 
-def read_marker(folder):
+def read_marker(folder: str) -> str:
     with open(os.path.join(folder, "marker.txt"), encoding="utf-8") as handle:
         return handle.read()
 
@@ -90,7 +90,7 @@ class ImportedFolderNameTests(MergeTestCase):
         self.novel = bare_novel("foo", "foo")
         self.external = ExternalSource.objects.create(source_name="site")
 
-    def _crawl(self, parts, title, url):
+    def _crawl(self, parts: list[str], title: str, url: str) -> str:
         source_dir = os.path.join(self.tmp, *parts)
         write_marker(source_dir, "_".join(parts))
         meta_path = os.path.join(source_dir, "meta.json")
@@ -261,10 +261,12 @@ class ImportedEditionTests(MergeTestCase):
         super().setUp()
         self.novel = bare_novel("foo", "foo")
 
-    def _crawl(self, parts, title, url, edition=_NO_EDITION):
+    def _crawl(
+        self, parts: list[str], title: str, url: str, edition: object = _NO_EDITION
+    ) -> str:
         source_dir = os.path.join(self.tmp, *parts)
         write_marker(source_dir, "_".join(parts))
-        novel = {"title": title, "url": url, "source_key": "site"}
+        novel: dict[str, object] = {"title": title, "url": url, "source_key": "site"}
         if edition is not _NO_EDITION:
             novel["edition"] = edition
         meta_path = os.path.join(source_dir, "meta.json")
@@ -405,7 +407,9 @@ class LegacyEditionImportTests(MergeTestCase):
         self.novel = bare_novel("foo", "foo")
         self.external = ExternalSource.objects.create(source_name="site")
 
-    def _crawl(self, parts, title, url, edition=None):
+    def _crawl(
+        self, parts: list[str], title: str, url: str, edition: str | None = None
+    ) -> str:
         source_dir = os.path.join(self.tmp, *parts)
         write_marker(source_dir, "_".join(parts))
         novel = {"title": title, "url": url, "source_key": "site"}

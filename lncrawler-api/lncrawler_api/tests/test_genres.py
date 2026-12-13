@@ -1,6 +1,7 @@
 """Tests for the genre vote (refresh_name_counts) and genre links in tag merges."""
 
 import itertools
+from collections.abc import Iterable
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -22,7 +23,13 @@ class GenreVoteTestCase(TestCase):
         self.western = Tag.objects.create(name="Western")
         self.plain = Tag.objects.create(name="Plain")
 
-    def _source(self, site_name, genres=(), tag_only=(), plain=True):
+    def _source(
+        self,
+        site_name: str,
+        genres: Iterable[Tag] = (),
+        tag_only: Iterable[Tag] = (),
+        plain: bool = True,
+    ) -> NovelFromSource:
         """One novel/source on a new site named ``site_name``.
 
         ``genres`` are linked as both tag and genre (genres ⊆ tags);
@@ -46,7 +53,7 @@ class GenreVoteTestCase(TestCase):
         source.genres.add(*genres)
         return source
 
-    def _votes(self, tag):
+    def _votes(self, tag: Tag) -> tuple[int, int, bool]:
         tag.refresh_from_db()
         return tag.genre_sites, tag.tag_sites, tag.is_genre
 
@@ -201,7 +208,7 @@ class GenreTagMergeTests(TestCase):
         self.only_source.tags.add(self.source_tag)
         self.only_source.genres.add(self.source_tag)
 
-    def _source(self, url):
+    def _source(self, url: str) -> NovelFromSource:
         return NovelFromSource.objects.create(
             novel=self.novel, external_source=self.external, title="N", source_url=url
         )

@@ -12,9 +12,11 @@ registry, for the reason 3.2 gives: loading 450 crawlers takes seconds and grade
 
 import json
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 from io import StringIO
+from typing import Any, cast
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -31,7 +33,9 @@ from ..models import (
     SourceVote,
     Volume,
 )
+from ..services.folder_guard import locked_move
 from ..services.prune import deletion, purge_apply, purge_v2
+from ..services.prune.common import PruneCommand
 from . import test_purge_v2
 from .helpers import bare_novel
 
@@ -40,7 +44,7 @@ registry = test_purge_v2.registry
 texts = test_purge_v2.texts
 
 
-def read(path):
+def read(path: str) -> str:
     with open(path, encoding="utf-8") as handle:
         return handle.read()
 
@@ -48,21 +52,25 @@ def read(path):
 class ApplyTestCase(test_purge_v2.PurgeTestCase):
     """The evaluator's fixture, plus what only the apply step needs (numbers, votes, jobs)."""
 
-    def apply(self, entries, **options):
+    def apply(self, entries: Any, **options: Any) -> dict[str, Any]:
         """Run the real command with --apply and return the applied report it wrote."""
         stdout = StringIO()
         with patch.object(purge_v2, "load_registry", return_value=entries):
             call_command("purge_library", apply=True, sleep=0, stdout=stdout, **options)
         self.stdout = stdout.getvalue()
-        return json.loads(read(purge_apply.applied_path()))
+        applied: dict[str, Any] = json.loads(read(purge_apply.applied_path()))
+        return applied
 
-    def outcome(self, applied, source):
+    def outcome(
+        self, applied: dict[str, Any], source: NovelFromSource
+    ) -> dict[str, Any]:
         """The applied record of one source."""
         found = [r for r in applied["outcomes"] if r["source"]["id"] == source.id]
         self.assertEqual(len(found), 1, applied["outcomes"])
-        return found[0]
+        record: dict[str, Any] = found[0]
+        return record
 
-    def snapshot(self):
+    def snapshot(self) -> dict[str, Any]:
         """Everything a run must not change when it deletes nothing."""
         return {
             "sources": sorted(NovelFromSource.objects.values_list("id", flat=True)),
@@ -682,10 +690,10 @@ class LockedNovelGuardTests(ApplyTestCase):
         )
         movable = self.comment(dead, 3, "moves")
         reader = self.history(novel, dead, position=3, username="reader")
-        real_locked_move = deletion.locked_move
+        real_locked_move = locked_move
 
         @contextmanager
-        def reparenting_locked_move(locked_novel):
+        def reparenting_locked_move(locked_novel: Novel) -> Iterator[None]:
             # An import merge lands between the apply's pre-lock checks and the lock itself.
             NovelFromSource.objects.filter(pk=dead.pk).update(novel_id=other.pk)
             with real_locked_move(locked_novel):
@@ -720,10 +728,10 @@ class LockedNovelGuardTests(ApplyTestCase):
             translation_type="mtl",
         )
         reader = self.history(novel, mtl, position=2)
-        real_locked_move = deletion.locked_move
+        real_locked_move = locked_move
 
         @contextmanager
-        def reparenting_locked_move(locked_novel):
+        def reparenting_locked_move(locked_novel: Novel) -> Iterator[None]:
             NovelFromSource.objects.filter(pk=mtl.pk).update(novel_id=other.pk)
             with real_locked_move(locked_novel):
                 yield
@@ -757,10 +765,10 @@ class LockedNovelGuardTests(ApplyTestCase):
         )
         attached = self.add_source(other, "attached.example", chapters=3)
         reader = self.history(novel, mtl, position=2)
-        real_locked_move = deletion.locked_move
+        real_locked_move = locked_move
 
         @contextmanager
-        def attaching_locked_move(locked_novel):
+        def attaching_locked_move(locked_novel: Novel) -> Iterator[None]:
             NovelFromSource.objects.filter(pk=attached.pk).update(novel_id=novel.pk)
             with real_locked_move(locked_novel):
                 yield
@@ -784,10 +792,10 @@ class LockedNovelGuardTests(ApplyTestCase):
             chapters=5,
             translation_type="mtl",
         )
-        real_locked_move = deletion.locked_move
+        real_locked_move = locked_move
 
         @contextmanager
-        def deleting_locked_move(locked_novel):
+        def deleting_locked_move(locked_novel: Novel) -> Iterator[None]:
             NovelFromSource.objects.filter(pk=mtl.pk).delete()
             with real_locked_move(locked_novel):
                 yield
@@ -814,10 +822,10 @@ class LockedNovelGuardTests(ApplyTestCase):
             chapters=5,
             translation_type="mtl",
         )
-        real_locked_move = deletion.locked_move
+        real_locked_move = locked_move
 
         @contextmanager
-        def both_gone_locked_move(locked_novel):
+        def both_gone_locked_move(locked_novel: Novel) -> Iterator[None]:
             Novel.objects.filter(pk=novel.pk).delete()
             with real_locked_move(locked_novel):
                 yield
@@ -875,11 +883,11 @@ class LockedNovelGuardTests(ApplyTestCase):
         self.assertTrue(by_source[mtl.id]["novel_deleted"])
         self.assertEqual(by_source[pending.id]["reason"], "mtl_last_source")
 
-        real_locked_move = deletion.locked_move
-        attached = []
+        real_locked_move = locked_move
+        attached: list[bool] = []
 
         @contextmanager
-        def attaching_pending_locked_move(locked_novel):
+        def attaching_pending_locked_move(locked_novel: Novel) -> Iterator[None]:
             if locked_novel.pk == novel.pk and not attached:
                 NovelFromSource.objects.filter(pk=pending.pk).update(novel_id=novel.pk)
                 attached.append(True)
@@ -1007,7 +1015,7 @@ class SafetyTests(ApplyTestCase):
         NovelFromSource.objects.filter(pk=self.live.pk).delete()
         command = self.command()
 
-        applied = command.apply_decisions(report)
+        applied = cast(PruneCommand, command).apply_decisions(report)
 
         record = self.outcome(applied, self.dead)
         self.assertEqual(record["outcome"], "refused")
@@ -1036,7 +1044,7 @@ class SafetyTests(ApplyTestCase):
         }
         command = self.command()
 
-        applied = command.apply_decisions(report)
+        applied = cast(PruneCommand, command).apply_decisions(report)
 
         record = self.outcome(applied, self.dead)
         self.assertEqual(record["outcome"], "refused")
@@ -1065,9 +1073,9 @@ class SafetyTests(ApplyTestCase):
         command.apply = False
 
         with self.assertRaises(AssertionError):
-            command.apply_decisions(report)
+            cast(PruneCommand, command).apply_decisions(report)
 
-    def command(self):
+    def command(self) -> PurgeCommand:
         """A ``purge_library`` command with the attributes the deletion path reads."""
         command = PurgeCommand()
         command.apply = True
@@ -1075,7 +1083,10 @@ class SafetyTests(ApplyTestCase):
         command.deleted = 0
         command.root = self.library
         command.trash_root = os.path.join(self.library, ".prune_trash")
-        command.stdout = StringIO()
+        # the deletion path writes to it; OutputWrapper is not assignable
+        command.stdout = cast(
+            Any, StringIO()
+        )  # OutputWrapper is not assignable; the path only writes
         command.style = no_style()
         return command
 
@@ -1184,13 +1195,13 @@ class KillSwitchTests(ApplyTestCase):
         self.assertTrue(calls[0][1]["apply"])
         self.assertTrue(calls[1][1]["apply"])
 
-    def task_calls(self, value):
+    def task_calls(self, value: str) -> list[tuple[tuple[Any, ...], dict[str, Any]]]:
         """Run the scheduled prune task with the kill-switch set, recording what it runs."""
         from .. import scheduler
 
-        calls = []
+        calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
 
-        def record(*args, **kwargs) -> None:
+        def record(*args: Any, **kwargs: Any) -> None:
             calls.append((args, kwargs))
 
         with (

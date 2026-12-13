@@ -28,8 +28,8 @@ from django.conf import settings
 from django.test import SimpleTestCase
 
 from ..utils.crawler_path import ensure_crawler_on_path
-from ..verify import verify_offline
-from ..verify.checks import CHECK_NAMES, FAIL, NA
+from ..verify import Scorecard, verify_offline
+from ..verify.checks import CHECK_NAMES, FAIL, NA, Check
 from ..verify.sources import build_crawler_class
 
 ensure_crawler_on_path()
@@ -75,7 +75,7 @@ def record_path(relative: str) -> Path:
     return Path(settings.LNCRAWL_OUTPUT_PATH) / relative / "meta.json"
 
 
-def only(scorecard, name):
+def only(scorecard: Scorecard, name: str) -> Check:
     for item in scorecard.checks:
         if item.name == name:
             return item
@@ -154,7 +154,7 @@ class DevLibraryTests(SimpleTestCase):
 class ConstructedTemplateSourceTests(SimpleTestCase):
     """The fifth template source: `novelfull.com`, a record this test owns (see the docstring)."""
 
-    def record(self) -> dict:
+    def record(self) -> dict[str, object]:
         return {
             "record_version": RECORD_VERSION,
             "novel": {

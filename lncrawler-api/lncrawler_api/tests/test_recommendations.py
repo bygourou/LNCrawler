@@ -21,7 +21,7 @@ from ..models import (
     ReadingHistory,
     WeeklySourceView,
 )
-from .helpers import bare_novel, make_novel, make_source
+from .helpers import bare_novel, make_novel, make_source, payload
 
 
 class ProjectionInvariantTests(TestCase):
@@ -139,9 +139,9 @@ class UserLanguagePreferenceTests(TestCase):
 
     def test_defaults_and_round_trip(self) -> None:
         response = self.client.get(reverse("user_profile"))
-        self.assertEqual(response.data["preferred_ui_language"], "")
-        self.assertEqual(response.data["preferred_languages"], [])
-        self.assertTrue(response.data["language_filter_enabled"])
+        self.assertEqual(payload(response)["preferred_ui_language"], "")
+        self.assertEqual(payload(response)["preferred_languages"], [])
+        self.assertTrue(payload(response)["language_filter_enabled"])
 
         response = self.client.patch(
             reverse("user_profile"),
@@ -154,7 +154,7 @@ class UserLanguagePreferenceTests(TestCase):
             ),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 200, payload(response))
         self.user.refresh_from_db()
         self.assertEqual(self.user.preferred_ui_language, "fr")
         self.assertEqual(self.user.preferred_languages, ["fr", "en"])
@@ -184,7 +184,7 @@ class UserLanguagePreferenceTests(TestCase):
             data=json.dumps({"preferred_languages": []}),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.status_code, 200, payload(response))
         self.user.refresh_from_db()
         self.assertEqual(self.user.preferred_languages, [])
 
@@ -217,7 +217,7 @@ class RecommendationDedupTests(TestCase):
         self.client.force_login(user)
         response = self.client.get(reverse("list_bookmarked_novels"))
         self.assertEqual(response.status_code, 200)
-        ids = [n["id"] for n in response.data["recommendations"]]
+        ids = [n["id"] for n in payload(response)["recommendations"]]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertIn(str(target.id), ids)
 
@@ -233,13 +233,13 @@ class HomeRecommendationTests(TestCase):
         )
         response = self.client.get(reverse("home_page"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["recommended_novels"], [])
+        self.assertEqual(payload(response)["recommended_novels"], [])
 
     def test_user_without_history_gets_no_recommendations(self) -> None:
         user = get_user_model().objects.create_user(username="reader", password="x")
         self.client.force_login(user)
         response = self.client.get(reverse("home_page"))
-        self.assertEqual(response.data["recommended_novels"], [])
+        self.assertEqual(payload(response)["recommended_novels"], [])
 
     def test_recommendations_exclude_every_novel_read(self) -> None:
         user = get_user_model().objects.create_user(username="reader", password="x")
@@ -259,8 +259,8 @@ class HomeRecommendationTests(TestCase):
 
         self.client.force_login(user)
         response = self.client.get(reverse("home_page"))
-        self.assertEqual(response.status_code, 200, response.data)
-        ids = [n["id"] for n in response.data["recommended_novels"]]
+        self.assertEqual(response.status_code, 200, payload(response))
+        ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertIn(str(candidate.id), ids)
         self.assertNotIn(str(seed.id), ids)
         self.assertNotIn(str(already.id), ids)
@@ -291,8 +291,8 @@ class HomeRecommendationTests(TestCase):
 
         self.client.force_login(user)
         response = self.client.get(reverse("home_page"))
-        self.assertEqual(response.status_code, 200, response.data)
-        ids = [n["id"] for n in response.data["recommended_novels"]]
+        self.assertEqual(response.status_code, 200, payload(response))
+        ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertIn(str(candidate.id), ids)
         self.assertNotIn(str(older.id), ids)
 
@@ -309,7 +309,7 @@ class HomeRecommendationTests(TestCase):
 
         self.client.force_login(user)
         response = self.client.get(reverse("home_page"))
-        ids = [n["id"] for n in response.data["recommended_novels"]]
+        ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertNotIn(str(removed.id), ids)
 
     def test_recommendations_respect_language_filter(self) -> None:
@@ -325,7 +325,7 @@ class HomeRecommendationTests(TestCase):
 
         self.client.force_login(user)
         response = self.client.get(reverse("home_page"), {"languages": "fr"})
-        ids = [n["id"] for n in response.data["recommended_novels"]]
+        ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertIn(str(fr.id), ids)
         self.assertNotIn(str(ja.id), ids)
 
@@ -343,7 +343,7 @@ class HomeRecommendationTests(TestCase):
             username="reader", password="x", email="reader@example.com"
         )
 
-        def measure(n, tag):
+        def measure(n: int, tag: str) -> int:
             seed = make_novel(f"seed-{tag}", f"seed-{tag}")
             ReadingHistory.objects.create(
                 user=user, novel=seed, source=make_source(seed)
@@ -460,8 +460,8 @@ class RecommendationScoringTests(TestCase):
         self.client.force_login(self.user)
         with mock.patch.object(users_views, "RECOMMENDATION_MAX_SEEDS", 2):
             response = self.client.get(reverse("list_bookmarked_novels"))
-        self.assertEqual(response.status_code, 200, response.data)
-        ids = [item["id"] for item in response.data["recommendations"]]
+        self.assertEqual(response.status_code, 200, payload(response))
+        ids = [item["id"] for item in payload(response)["recommendations"]]
         self.assertEqual(ids[:2], [str(recent_neighbour.id), str(mid_neighbour.id)])
 
     def test_library_languages_filter_excludes_other_language_neighbours(self) -> None:
@@ -480,8 +480,8 @@ class RecommendationScoringTests(TestCase):
         response = self.client.get(
             reverse("list_bookmarked_novels"), {"languages": "en"}
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        ids = [item["id"] for item in response.data["recommendations"]]
+        self.assertEqual(response.status_code, 200, payload(response))
+        ids = [item["id"] for item in payload(response)["recommendations"]]
         self.assertIn(str(english.id), ids)
         self.assertNotIn(str(french.id), ids)
 
@@ -500,7 +500,7 @@ class RecommendationScoringTests(TestCase):
         response = self.client.get(
             reverse("novel_detail_by_slug", kwargs={"novel_slug": seed.slug})
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        ids = [item["id"] for item in response.data["similar_novels"]]
+        self.assertEqual(response.status_code, 200, payload(response))
+        ids = [item["id"] for item in payload(response)["similar_novels"]]
         self.assertIn(str(kept.id), ids)
         self.assertNotIn(str(removed.id), ids)

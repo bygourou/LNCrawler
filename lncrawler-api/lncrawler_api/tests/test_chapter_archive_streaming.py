@@ -18,12 +18,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from django.test import SimpleTestCase
 
 from lncrawl.core import downloader
+from lncrawl.core.app import App
+from lncrawl.models import Chapter
 
 from .test_crawler_bodies import HAS_7Z, CrawlCase, body, chapter, url
 
@@ -38,11 +42,11 @@ class ColdSourceCase(CrawlCase):
         if not HAS_7Z:
             self.skipTest("7z not available")
 
-    def toc(self, count):
+    def toc(self, count: int) -> list[Chapter]:
         """A fresh TOC: a crawl mutates the chapters it is handed, so each one gets its own."""
         return [chapter(number) for number in range(1, count + 1)]
 
-    def archive(self, store=False) -> None:
+    def archive(self, store: bool = False) -> None:
         """Pack ``json/`` into ``json.7z`` and drop the folder, as the compressor does.
 
         ``store=True`` keeps the payload verbatim (``-mx=0``) so a test can corrupt a
@@ -54,7 +58,9 @@ class ColdSourceCase(CrawlCase):
         subprocess.run(command, cwd=self.source_dir, check=True, capture_output=True)
         shutil.rmtree(self.source_dir / "json")
 
-    def cold_source(self, count=6, store=False):
+    def cold_source(
+        self, count: int = 6, store: bool = False
+    ) -> tuple[dict[str, str], dict[str, Any]]:
         """Crawl ``count`` chapters, then pack their bodies: the folder is now cold.
 
         Returns ``(names, bodies_by_name)``: the body file each chapter URL was named, and the
@@ -62,7 +68,10 @@ class ColdSourceCase(CrawlCase):
         """
         bodies = self.site_bodies(count)
         self.crawl(self.toc(count), bodies)
-        names = {entry.url: entry.body_file for entry in self.record().chapters}
+        names: dict[str, str] = {}
+        for entry in self.record().chapters:
+            assert entry.body_file is not None  # narrowing for mypy
+            names[entry.url] = entry.body_file
         bodies_by_name = {
             name: json.loads((self.source_dir / name).read_text(encoding="utf-8"))[
                 "body"
@@ -73,27 +82,35 @@ class ColdSourceCase(CrawlCase):
         self.assertFalse((self.source_dir / "json").exists())
         return names, bodies_by_name
 
-    def site_bodies(self, count, marker="marker"):
+    def site_bodies(self, count: int, marker: str = "marker") -> dict[str, str]:
         return {
             url(number): body(f"{marker}{number}") for number in range(1, count + 1)
         }
 
-    def archive_path(self):
+    def archive_path(self) -> Path:
         return self.source_dir / downloader.ARCHIVE_FILE_NAME
 
-    def streams(self, popen):
+    def streams(self, popen: mock.MagicMock) -> list[Any]:
         """The ``7z x -so`` children started through the patched runner (``run`` uses it too)."""
         return [call.args[0] for call in popen.call_args_list if "-so" in call.args[0]]
 
-    def listings(self, popen):
+    def listings(self, popen: mock.MagicMock) -> list[Any]:
         return [call.args[0] for call in popen.call_args_list if "-slt" in call.args[0]]
 
-    def restored(self, chapters, bodies):
+    def restored(
+        self, chapters: list[Chapter], bodies: dict[str, str]
+    ) -> tuple[dict[int, str | None], App, list[str]]:
         """Crawl, keeping each restored body: ``({chapter id: body}, app, calls)``."""
-        seen = {}
+        seen: dict[int, str | None] = {}
         real = downloader._restore_chapter
 
-        def spy(chapter_, old_chapter, file_name, output_path, previous=None):
+        def spy(
+            chapter_: Chapter,
+            old_chapter: dict[str, Any],
+            file_name: Path,
+            output_path: str,
+            previous: dict[str, Any] | None = None,
+        ) -> None:
             result = real(chapter_, old_chapter, file_name, output_path, previous)
             seen[chapter_.id] = chapter_.body
             return result
@@ -146,11 +163,11 @@ class StreamedRestoreTests(ColdSourceCase):
         # The members are named by key, so the archive's order (its listing order) is not the
         # chapter order: a split that assumed the chapter order would hand out other bodies.
         names, bodies_by_name = self.cold_source(6)
+        members = downloader._list_archive_members(self.archive_path())
+        assert members is not None  # narrowing for mypy; the archive was just built
         listing = [
             downloader._member_name(name)
-            for name, size, is_folder in downloader._list_archive_members(
-                self.archive_path()
-            )
+            for name, size, is_folder in members
             if not is_folder and size
         ]
         self.assertNotEqual(listing, [names[url(number)] for number in range(1, 7)])
@@ -166,18 +183,22 @@ class StreamedRestoreTests(ColdSourceCase):
 class ArchiveIntegrityTests(ColdSourceCase):
     """Each way the split can slip: the pass yields nothing, and the chapters are fetched again."""
 
-    def assert_whole_pass_discarded(self, count, calls, names) -> None:
+    def assert_whole_pass_discarded(
+        self, count: int, calls: list[str], names: dict[str, str]
+    ) -> None:
         # Every chapter of the pass had to be fetched: none of its bodies was accepted.
         self.assertEqual(sorted(calls), [url(number) for number in range(1, count + 1)])
         for number in range(1, count + 1):
             with self.subTest(number=number):
                 self.assertIn(f"fresh{number}", self.stored(names[url(number)])["body"])
 
-    def doctored_listing(self, shorten=0, extra=()):
+    def doctored_listing(
+        self, shorten: int = 0, extra: Iterable[tuple[str, int, bool]] = ()
+    ) -> Callable[[Path], list[tuple[str, int, bool]] | None]:
         """The real listing with a member's size off, or a member the archive does not hold."""
         real = downloader._list_archive_members
 
-        def listing(archive):
+        def listing(archive: Path) -> list[tuple[str, int, bool]] | None:
             members = real(archive)
             if members is None:
                 return None
@@ -226,7 +247,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
         self.assertIn("bytes early", "\n".join(logs.output))
         self.assert_whole_pass_discarded(3, calls, names)
 
-    def corrupt_member(self, marker) -> None:
+    def corrupt_member(self, marker: str) -> None:
         """Flip one byte inside a stored member's payload, so its block CRC no longer matches."""
         data = self.archive_path().read_bytes()
         offset = data.index(marker.encode("utf-8"))
@@ -267,7 +288,7 @@ class ArchiveIntegrityTests(ColdSourceCase):
             stream.hex(),
         ]
 
-        def fake_popen(command, **kwargs):
+        def fake_popen(command: list[str], **kwargs: Any) -> subprocess.Popen[Any]:
             # The stream is the child that lies about its stderr; the listing is the real 7z.
             if "-so" not in command:
                 return real_popen(command, **kwargs)
@@ -293,7 +314,9 @@ class ArchiveIntegrityTests(ColdSourceCase):
         bodies = self.site_bodies(3)
         self.crawl(self.toc(3), bodies)
         names = {entry.url: entry.body_file for entry in self.record().chapters}
-        (self.source_dir / names[url(3)]).unlink()
+        third_name = names[url(3)]
+        assert third_name is not None  # narrowing for mypy
+        (self.source_dir / third_name).unlink()
         self.archive()
 
         with self.assertLogs(LOGGER, level="WARNING") as logs:
@@ -348,7 +371,7 @@ class LockedColdSourceTests(ColdSourceCase):
 class ListingTests(SimpleTestCase):
     """The listing the split depends on, and the names it yields."""
 
-    def temp_dir(self):
+    def temp_dir(self) -> Path:
         folder = Path(tempfile.mkdtemp(prefix="lncrawl-listing-"))
         self.addCleanup(shutil.rmtree, folder, True)
         return folder

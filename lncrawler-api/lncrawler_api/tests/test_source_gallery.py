@@ -1,11 +1,12 @@
 """The source image gallery: chapter images, the overview picture, and paging."""
 
 import os
+from typing import Any
 
 from django.urls import reverse
 
 from ..models import Chapter, ExternalSource, NovelFromSource
-from .helpers import MergeTestCase, make_novel
+from .helpers import MergeTestCase, make_novel, payload
 
 
 class SourceGalleryTests(MergeTestCase):
@@ -30,13 +31,15 @@ class SourceGalleryTests(MergeTestCase):
         for name in ["a.jpg", "b.jpg", "c.jpg"]:
             self.write_file(os.path.join("gallery", "site", "images", name))
 
-    def write_file(self, relative) -> None:
+    def write_file(self, relative: str) -> None:
         path = os.path.join(self.tmp, relative)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as handle:
             handle.write(b"img")
 
-    def get_gallery(self, **params):
+    def get_gallery(
+        self, **params: str | int
+    ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         url = reverse(
             "source_image_gallery",
             kwargs={"novel_slug": "gallery", "source_slug": "site"},
@@ -46,13 +49,13 @@ class SourceGalleryTests(MergeTestCase):
     def test_lists_chapter_images_in_chapter_order(self) -> None:
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 3)
+        self.assertEqual(payload(response)["count"], 3)
         self.assertEqual(
-            [image["image_name"] for image in response.data["images"]],
+            [image["image_name"] for image in payload(response)["images"]],
             ["a.jpg", "b.jpg", "c.jpg"],
         )
         self.assertEqual(
-            response.data["images"][0]["chapter_display_title"], "Chapter 1"
+            payload(response)["images"][0]["chapter_display_title"], "Chapter 1"
         )
 
     def test_overview_picture_is_listed_first(self) -> None:
@@ -61,32 +64,32 @@ class SourceGalleryTests(MergeTestCase):
         self.write_file("gallery/site/overview.png")
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 4)
-        self.assertEqual(response.data["images"][0]["image_name"], "overview.png")
+        self.assertEqual(payload(response)["count"], 4)
+        self.assertEqual(payload(response)["images"][0]["image_name"], "overview.png")
 
     def test_overview_path_without_a_file_is_not_counted(self) -> None:
         self.source.overview_picture_file = "missing.png"
         self.source.save(update_fields=["overview_picture_file"])
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 3)
+        self.assertEqual(payload(response)["count"], 3)
 
     def test_second_page_with_small_page_size(self) -> None:
         response = self.get_gallery(page=2, page_size=2)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["total_pages"], 2)
-        self.assertEqual(response.data["current_page"], 2)
+        self.assertEqual(payload(response)["total_pages"], 2)
+        self.assertEqual(payload(response)["current_page"], 2)
         self.assertEqual(
-            [image["image_name"] for image in response.data["images"]], ["c.jpg"]
+            [image["image_name"] for image in payload(response)["images"]], ["c.jpg"]
         )
 
     def test_non_numeric_page_is_the_first_page(self) -> None:
         response = self.get_gallery(page="abc")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["current_page"], 1)
+        self.assertEqual(payload(response)["current_page"], 1)
 
     def test_source_without_a_source_path_does_not_500(self) -> None:
         NovelFromSource.objects.filter(pk=self.source.pk).update(source_folder=None)
         response = self.get_gallery()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["images"], [])
+        self.assertEqual(payload(response)["images"], [])

@@ -5,6 +5,8 @@ tests read what it leaves behind, and the one behaviour the whole window exists 
 position may be renumbered with plain updates because uniqueness is only checked at COMMIT.
 """
 
+from typing import Any, cast
+
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
 
@@ -12,7 +14,7 @@ from ..models import Chapter, ChapterFingerprint, NovelFromSource, Tag
 from .helpers import bare_novel, make_source
 
 
-def _constraint(name):
+def _constraint(name: str) -> tuple[Any, Any] | None:
     """``(table, definition)`` of a constraint, or ``None`` when it does not exist."""
     with connection.cursor() as cur:
         cur.execute(
@@ -20,10 +22,10 @@ def _constraint(name):
             "FROM pg_constraint WHERE conname = %s",
             [name],
         )
-        return cur.fetchone()
+        return cast("tuple[Any, Any] | None", cur.fetchone())
 
 
-def _column(table, column):
+def _column(table: str, column: str) -> tuple[Any, Any, Any] | None:
     """``(data_type, is_nullable, column_default)`` of a column in the test database."""
     with connection.cursor() as cur:
         cur.execute(
@@ -31,7 +33,7 @@ def _column(table, column):
             "WHERE table_schema = 'public' AND table_name = %s AND column_name = %s",
             [table, column],
         )
-        return cur.fetchone()
+        return cast("tuple[Any, Any, Any] | None", cur.fetchone())
 
 
 class ChapterPositionConstraintTests(TestCase):
@@ -40,6 +42,7 @@ class ChapterPositionConstraintTests(TestCase):
         self.assertIsNotNone(
             definition, "the window migration did not attach chapter_pos_uniq"
         )
+        assert definition is not None  # narrowing for mypy
         table, body = definition
         self.assertEqual(table, "lncrawler_api_chapter")
         # Postgres normalises the definition; the deferral is the point of the swap.
@@ -115,22 +118,28 @@ class V3SchemaTests(TestCase):
         # 3: a database default would freeze one of the two, so there must be none.
         column = _column("lncrawler_api_novelfromsource", "model_version")
         self.assertEqual(column, ("smallint", "NO", None))
-        self.assertEqual(
-            _column("lncrawler_api_novelfromsource", "fingerprinted_at")[1], "YES"
-        )
+        assert column is not None  # narrowing for mypy
+        fingerprinted = _column("lncrawler_api_novelfromsource", "fingerprinted_at")
+        assert fingerprinted is not None  # narrowing for mypy
+        self.assertEqual(fingerprinted[1], "YES")
         # Django drops the column default after ADD COLUMN, whatever the field default is, so
         # every new NOT NULL column is a raw-INSERT obligation for code that inserts rows
         # directly, which must name the column itself.
         self.assertEqual(
             _column("lncrawler_api_chapter", "kind"), ("smallint", "NO", None)
         )
-        self.assertEqual(
-            _column("lncrawler_api_externalsource", "failing_since")[0],
-            "timestamp with time zone",
-        )
-        self.assertEqual(_column("lncrawler_api_chapter", "number")[0], "numeric")
-        self.assertEqual(_column("lncrawler_api_chapter", "body_ref")[1], "YES")
-        self.assertEqual(_column("lncrawler_api_volume", "release_date")[0], "date")
+        failing_since = _column("lncrawler_api_externalsource", "failing_since")
+        assert failing_since is not None  # narrowing for mypy
+        self.assertEqual(failing_since[0], "timestamp with time zone")
+        number = _column("lncrawler_api_chapter", "number")
+        assert number is not None  # narrowing for mypy
+        self.assertEqual(number[0], "numeric")
+        body_ref = _column("lncrawler_api_chapter", "body_ref")
+        assert body_ref is not None  # narrowing for mypy
+        self.assertEqual(body_ref[1], "YES")
+        release_date = _column("lncrawler_api_volume", "release_date")
+        assert release_date is not None  # narrowing for mypy
+        self.assertEqual(release_date[0], "date")
 
     def test_a_new_source_row_is_a_v3_row(self) -> None:
         source = make_source(bare_novel("window-model-version"))

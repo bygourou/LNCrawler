@@ -21,4 +21,7 @@ class CrawlerConstantsTests(SimpleTestCase):
         )
         match = re.search(r'^SOURCE_LOCK_FILE = "([^"]+)"', source, re.MULTILINE)
         self.assertIsNotNone(match)
+        assert (
+            match is not None
+        )  # narrowing for mypy; assertIsNotNone above is the check
         self.assertEqual(chapter_utils.SOURCE_LOCK_FILE, match.group(1))

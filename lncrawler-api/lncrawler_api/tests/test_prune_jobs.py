@@ -15,7 +15,7 @@ from django.utils import timezone
 from ..models import Job
 
 
-def make_job(job_type, status, *, age_days):
+def make_job(job_type: str, status: str, *, age_days: int) -> Job:
     job = Job.objects.create(
         job_type=job_type,
         status=status,
@@ -30,7 +30,7 @@ def make_job(job_type, status, *, age_days):
 
 
 class PruneJobsTests(TestCase):
-    def run_prune(self):
+    def run_prune(self) -> str:
         out = io.StringIO()
         call_command("prune_jobs", "--days", "30", stdout=out)
         return out.getvalue()

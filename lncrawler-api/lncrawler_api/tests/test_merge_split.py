@@ -208,7 +208,9 @@ class ChapterReimportTests(MergeTestCase):
         comment = Comment.objects.create(
             chapter=source.chapters.get(chapter_id=1), author_name="anon", message="hi"
         )
-        meta_path = os.path.join(source.absolute_source_path, "meta.json")
+        source_dir = source.absolute_source_path
+        assert source_dir is not None  # narrowing for mypy
+        meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
             json.dump(
                 {
@@ -247,6 +249,7 @@ class ChapterReimportTests(MergeTestCase):
         )
         # Comments follow the row, which is now chapter 2.
         comment.refresh_from_db()
+        assert comment.chapter is not None  # narrowing for mypy
         self.assertEqual(comment.chapter.chapter_id, 2)
 
     def test_removed_chapter_keeps_comments_and_progress(self) -> None:
@@ -271,7 +274,9 @@ class ChapterReimportTests(MergeTestCase):
         )
         # Chapter 2 is gone and the list renumbers down: chapter 3 becomes
         # chapter 2, reusing the removed row's slot.
-        meta_path = os.path.join(source.absolute_source_path, "meta.json")
+        source_dir = source.absolute_source_path
+        assert source_dir is not None  # narrowing for mypy
+        meta_path = os.path.join(source_dir, "meta.json")
         with open(meta_path, "w", encoding="utf-8") as handle:
             json.dump(
                 {
@@ -307,9 +312,11 @@ class ChapterReimportTests(MergeTestCase):
         # The removed chapter's comment and progress must survive, repointed at
         # the chapter that took over its slot (url /ch3).
         comment.refresh_from_db()
+        assert comment.chapter is not None  # narrowing for mypy
         self.assertEqual(comment.chapter.chapter_id, 2)
         self.assertEqual(comment.chapter.url, "http://x/s/ch3")
         history.refresh_from_db()
+        assert history.current_chapter is not None  # narrowing for mypy
         self.assertEqual(history.current_chapter.chapter_id, 2)
 
 
@@ -449,8 +456,11 @@ class SplitNovelTests(MergeTestCase):
         # A stale redirect that would otherwise steal the new slug on import.
         NovelAlias.objects.create(slug="rezero-webnovel", novel=self.novel)
 
-    def write_meta(self, source, novel_url, chapter_count) -> None:
+    def write_meta(
+        self, source: NovelFromSource, novel_url: str, chapter_count: int
+    ) -> None:
         source_dir = source.absolute_source_path
+        assert source_dir is not None  # narrowing for mypy
         with open(
             os.path.join(source_dir, "meta.json"), "w", encoding="utf-8"
         ) as handle:
@@ -503,6 +513,7 @@ class SplitNovelTests(MergeTestCase):
             )
 
         new.refresh_from_db()
+        assert new.canonical_source is not None  # narrowing for mypy
         self.assertEqual(new.canonical_source.title, "Re:Zero WN")
         self.assertEqual(new.slug, "rezero-webnovel")
         self.assertEqual(new.novel_path, "rezero-webnovel")
@@ -511,6 +522,7 @@ class SplitNovelTests(MergeTestCase):
         self.web_source.refresh_from_db()
         self.ln_source.refresh_from_db()
 
+        assert self.novel.canonical_source is not None  # narrowing for mypy
         self.assertEqual(self.novel.canonical_source.title, "Re:Zero LN")
         self.assertEqual(self.web_source.novel, new)
         self.assertEqual(self.web_source.title, "Re:Zero WN")
@@ -635,7 +647,7 @@ class SplitNovelTests(MergeTestCase):
         self.assertEqual(updated.novel, new)
         self.assertEqual(Novel.objects.filter(slug="rezero-wn").count(), 1)
 
-    def _import_folder(self, folder_name, title):
+    def _import_folder(self, folder_name: str, title: str) -> NovelFromSource:
         source_dir = os.path.join(self.tmp, folder_name, "webnovel")
         os.makedirs(source_dir, exist_ok=True)
         with open(
@@ -710,7 +722,7 @@ class SplitNovelTests(MergeTestCase):
 class SameSiteCoexistenceTests(MergeTestCase):
     """One novel holds the WN and LN of one site, each in its own folder."""
 
-    def _crawl(self, novel_folder, title, url, marker):
+    def _crawl(self, novel_folder: str, title: str, url: str, marker: str) -> str:
         source_dir = os.path.join(self.tmp, novel_folder, "site")
         os.makedirs(source_dir, exist_ok=True)
         with open(
@@ -731,7 +743,7 @@ class SameSiteCoexistenceTests(MergeTestCase):
             )
         return meta_path
 
-    def _marker(self, *parts):
+    def _marker(self, *parts: str) -> str:
         with open(
             os.path.join(self.tmp, *parts, "marker.txt"), encoding="utf-8"
         ) as handle:
@@ -1381,9 +1393,9 @@ class FileJournalTests(MergeTestCase):
 
     def test_failed_second_move_restores_rows_and_the_first_folder(self) -> None:
         real_rename = os.rename
-        calls = []
+        calls: list[tuple[str, str]] = []
 
-        def flaky_rename(src, dst):
+        def flaky_rename(src: str, dst: str) -> None:
             calls.append((src, dst))
             if len(calls) == 2:
                 raise OSError("simulated failure")

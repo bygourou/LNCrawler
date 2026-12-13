@@ -17,11 +17,13 @@ completing — and a verify job never reaching the search fallback.
 import io
 import json
 import tempfile
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 from unittest import mock
 
 from django.core.management import call_command
+from django.db.models import QuerySet
 from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
 
@@ -35,13 +37,20 @@ from ..verify import sources as verify_sources
 
 ensure_crawler_on_path()
 from lncrawl.core.crawler import Crawler
+from lncrawl.models import Chapter, SearchResult, Volume
 
 REGISTRY_FAIL_OPEN = (
     "lncrawler_api.management.commands.enqueue_verify_sweep.load_registry"
 )
 
 
-def make_source(name, *, key=None, status="alive", urls=()):
+def make_source(
+    name: str,
+    *,
+    key: str | None = None,
+    status: str = "alive",
+    urls: Iterable[str] = (),
+) -> ExternalSource:
     external = ExternalSource.objects.create(source_name=name, key=key, status=status)
     for index, url in enumerate(urls):
         novel = Novel.objects.create(slug=f"{name}-{index}".replace(".", "-"))
@@ -54,16 +63,18 @@ def make_source(name, *, key=None, status="alive", urls=()):
     return external
 
 
-def verify_jobs():
+def verify_jobs() -> QuerySet[Job, Job]:
     return Job.objects.filter(job_type=Job.JOB_TYPE_VERIFY).order_by("pk")
 
 
-def payload_of(job):
-    return json.loads(job.query)
+def payload_of(job: Job) -> dict[str, Any]:
+    assert job.query is not None  # narrowing for mypy; every caller enqueues a query
+    payload: dict[str, Any] = json.loads(job.query)
+    return payload
 
 
 class EnqueueSweepTests(TestCase):
-    def run_command(self, *args):
+    def run_command(self, *args: str) -> str:
         out = io.StringIO()
         call_command("enqueue_verify_sweep", *args, stdout=out)
         return out.getvalue()
@@ -192,14 +203,14 @@ class EnqueueSweepTests(TestCase):
 
 
 class FakeScorecard:
-    def __init__(self, verdict="pass") -> None:
+    def __init__(self, verdict: str = "pass") -> None:
         self._verdict = verdict
 
     @property
-    def passes(self):
+    def passes(self) -> bool:
         return self._verdict == "pass"
 
-    def to_json(self):
+    def to_json(self) -> dict[str, Any]:
         return {
             "source": "a.test",
             "mode": "live",
@@ -208,7 +219,7 @@ class FakeScorecard:
         }
 
 
-def make_verify_job(payload, **kwargs):
+def make_verify_job(payload: dict[str, Any], **kwargs: Any) -> Job:
     return Job.objects.create(
         job_type=Job.JOB_TYPE_VERIFY,
         status=Job.STATUS_SEARCHING,
@@ -218,7 +229,9 @@ def make_verify_job(payload, **kwargs):
 
 
 class VerifyDispatchTests(TestCase):
-    def run_dispatch(self, job, payload, verify_live) -> None:
+    def run_dispatch(
+        self, job: Job, payload: Any, verify_live: Callable[..., Any]
+    ) -> None:
         with (
             mock.patch.object(DownloaderService, "_setup_django", lambda: None),
             mock.patch.object(DownloaderService, "_run_search_process") as search,
@@ -257,6 +270,7 @@ class VerifyDispatchTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_SEARCH_COMPLETED)
         self.assertIsNone(job.lease_until)
+        assert job.search_results is not None  # narrowing for mypy
         self.assertEqual(job.search_results["verdict"], "pass")
         self.assertTrue(job.search_results["scorecard_path"].endswith("a.test.json"))
 
@@ -280,6 +294,7 @@ class VerifyDispatchTests(TestCase):
         )
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_SEARCH_COMPLETED)
+        assert job.search_results is not None  # narrowing for mypy
         self.assertEqual(job.search_results["verdict"], "fail")
 
     def test_a_payload_with_no_target_fails_the_job_without_verifying(self) -> None:
@@ -290,6 +305,7 @@ class VerifyDispatchTests(TestCase):
         fake.assert_not_called()
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_FAILED)
+        assert job.error_message is not None  # narrowing for mypy
         self.assertIn("exactly one", job.error_message)
 
     def test_an_overlong_url_rides_in_target_url_and_reaches_verify(self) -> None:
@@ -339,6 +355,7 @@ class VerifyDispatchTests(TestCase):
                 fake.assert_not_called()
                 job.refresh_from_db()
                 self.assertEqual(job.status, Job.STATUS_FAILED)
+                assert job.error_message is not None  # narrowing for mypy
                 self.assertIn("sweep_date", job.error_message)
 
     def test_a_run_that_could_not_be_made_fails_the_job_and_writes_nothing(
@@ -362,6 +379,7 @@ class VerifyDispatchTests(TestCase):
 
         job.refresh_from_db()
         self.assertEqual(job.status, Job.STATUS_FAILED)
+        assert job.error_message is not None  # narrowing for mypy
         self.assertIn("site unreachable", job.error_message)
 
 
@@ -369,7 +387,7 @@ BODY = "word " * 120
 
 
 class DeadlineCrawler(Crawler):
-    base_url: ClassVar[list[str]] = ["https://fake.test/"]
+    base_url: ClassVar[str | list[str]] = ["https://fake.test/"]
     language = "en"
     instances: ClassVar[list[DeadlineCrawler]] = []
 
@@ -377,32 +395,38 @@ class DeadlineCrawler(Crawler):
         super().__init__()
         type(self).instances.append(self)
 
-    def search_novel(self, query):
-        return [{"title": "The Storm", "url": "https://fake.test/novel/the-storm"}]
+    def search_novel(self, query: str) -> list[SearchResult]:
+        return [
+            SearchResult(title="The Storm", url="https://fake.test/novel/the-storm")
+        ]
 
-    def browse_novels(self, offset=0, limit=50):
-        return [{"title": "The Storm", "url": "https://fake.test/novel/the-storm"}]
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        return [
+            SearchResult(title="The Storm", url="https://fake.test/novel/the-storm")
+        ]
 
     def read_novel_info(self) -> None:
         self.novel_title = "The Storm"
         self.novel_author = "A. Writer"
         self.novel_cover = ""
         self.novel_synopsis = ""
-        self.volumes = [{"id": 1, "title": "Volume 1"}]
+        self.volumes = [Volume(id=1, title="Volume 1")]
         for index in range(1, 4):
             self.chapters.append(
-                {
-                    "id": index,
-                    "url": f"https://fake.test/novel/the-storm/{index}",
-                    "title": f"Chapter {index}: The Storm",
-                    "volume": 1,
-                }
+                Chapter(
+                    id=index,
+                    url=f"https://fake.test/novel/the-storm/{index}",
+                    title=f"Chapter {index}: The Storm",
+                    volume=1,
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return BODY
 
-    def download_image(self, url, headers=None, **kwargs):
+    def download_image(
+        self, url: str, headers: Any = None, **kwargs: Any
+    ) -> Image.Image:
         return Image.new("RGB", (400, 600))
 
 
@@ -412,7 +436,7 @@ class RunLiveDeadlineTests(SimpleTestCase):
     def setUp(self) -> None:
         DeadlineCrawler.instances = []
 
-    def run_it(self, **kwargs):
+    def run_it(self, **kwargs: Any) -> DeadlineCrawler:
         with mock.patch.object(
             verify_sources,
             "build_crawler_class",

@@ -8,7 +8,9 @@ from django.contrib.messages import get_messages
 from django.urls import reverse
 from PIL import Image
 
-from ..models import ExternalSource, NovelFromSource, PlaceholderCover
+from auth_app.models import CustomUser
+
+from ..models import ExternalSource, Novel, NovelFromSource, PlaceholderCover
 from ..services.covers.duplicates import duplicate_cover_groups
 from ..services.covers.placeholders import mark_placeholder
 from ..services.covers.resize import generate_cover_min
@@ -20,24 +22,27 @@ class PlaceholderCoverTests(MergeTestCase):
         super().setUp()
         self.external = ExternalSource.objects.create(source_name="placeholder-site")
 
-    def _novel(self, title):
+    def _novel(self, title: str) -> Novel:
         slug = title.lower()
         return make_novel(title=title, slug=slug, novel_path=slug)
 
-    def _image(self, seed):
+    def _image(self, seed: int) -> Image.Image:
         # Seeded noise: each seed gives a different dHash, the same seed the same one.
         raw = random.Random(seed).randbytes(400 * 600)  # noqa: S311 -- fixture data, not a security token
         return Image.frombytes("L", (400, 600), raw).convert("RGB")
 
-    def _covered_source(self, novel, folder, seed):
+    def _covered_source(self, novel: Novel, folder: str, seed: int) -> NovelFromSource:
+        canonical = novel.canonical_source
+        assert canonical is not None  # narrowing for mypy; make_novel sets one
         source = self.make_source(
             novel,
             self.external,
-            novel.canonical_source.title,
+            canonical.title,
             f"http://site/{folder}",
             novel.novel_path,
             folder,
         )
+        assert source.source_path is not None  # narrowing for mypy
         cover_rel = os.path.join(source.source_path, "cover.jpg")
         self._image(seed).save(os.path.join(self.tmp, cover_rel), "JPEG")
         source.cover_file = "cover.jpg"
@@ -46,14 +51,15 @@ class PlaceholderCoverTests(MergeTestCase):
         source.refresh_from_db()
         return source
 
-    def _superuser(self):
+    def _superuser(self) -> CustomUser:
         return get_user_model().objects.create_superuser(
             username="admin", email="admin@example.com", password="pw"
         )
 
-    def _shared_cover(self):
+    def _shared_cover(self) -> tuple[str, list[NovelFromSource]]:
         first = self._covered_source(self._novel("Eta"), "h1", seed=6)
         second = self._covered_source(self._novel("Theta"), "i1", seed=6)
+        assert first.cover_phash is not None  # narrowing for mypy
         return first.cover_phash, [first, second]
 
     def test_duplicate_groups_count_distinct_novels(self) -> None:
@@ -81,19 +87,22 @@ class PlaceholderCoverTests(MergeTestCase):
         shared_b = self._covered_source(self._novel("Gamma"), "c1", seed=2)
         other = self._covered_source(self._novel("Delta"), "d1", seed=4)
         phash = shared_a.cover_phash
+        assert phash is not None  # narrowing for mypy; generated above
         shared_a.cover_url = "http://remote/cover.jpg"
         shared_a.save(update_fields=["cover_url"])
-        shared_files = [
-            os.path.join(self.tmp, rel)
-            for source in (shared_a, shared_b)
-            for rel in (source.cover_path, source.cover_min_path)
-        ]
+        shared_files = []
+        for source in (shared_a, shared_b):
+            assert source.cover_path is not None  # narrowing for mypy
+            assert source.cover_min_path is not None  # narrowing for mypy
+            shared_files.append(os.path.join(self.tmp, source.cover_path))
+            shared_files.append(os.path.join(self.tmp, source.cover_min_path))
         self.assertTrue(all(os.path.exists(path) for path in shared_files))
 
         placeholder = mark_placeholder(phash)
 
         self.assertEqual(placeholder.removed_count, 2)
         self.assertEqual(placeholder.sample_path, f"_placeholders/{phash}.webp")
+        assert placeholder.sample_path is not None  # narrowing for mypy
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, placeholder.sample_path)))
         self.assertFalse(any(os.path.exists(path) for path in shared_files))
         for source in (shared_a, shared_b):
@@ -104,18 +113,22 @@ class PlaceholderCoverTests(MergeTestCase):
             self.assertIsNone(source.cover_url)
         other.refresh_from_db()
         self.assertNotEqual(other.cover_phash, phash)
+        assert other.cover_min_path is not None  # narrowing for mypy
+        assert other.cover_path is not None  # narrowing for mypy
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, other.cover_min_path)))
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, other.cover_path)))
         self.assertNotIn(phash, [g["cover_phash"] for g in duplicate_cover_groups()])
 
     def test_generate_cover_min_drops_blocked_hash(self) -> None:
         reference = self._covered_source(self._novel("Eps"), "e1", seed=5)
+        assert reference.cover_phash is not None  # narrowing for mypy
         PlaceholderCover.objects.create(cover_phash=reference.cover_phash)
 
         novel = self._novel("Zeta")
         source = self.make_source(
             novel, self.external, "Zeta", "http://site/z1", novel.novel_path, "z1"
         )
+        assert source.source_path is not None  # narrowing for mypy
         cover_rel = os.path.join(source.source_path, "cover.jpg")
         self._image(5).save(os.path.join(self.tmp, cover_rel), "JPEG")
         source.cover_file = "cover.jpg"
@@ -130,6 +143,7 @@ class PlaceholderCoverTests(MergeTestCase):
         self.assertIsNone(source.cover_phash)
         self.assertIsNone(source.cover_url)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, cover_rel)))
+        assert source.source_path is not None  # narrowing for mypy
         self.assertFalse(
             os.path.exists(os.path.join(self.tmp, source.source_path, "cover.min.webp"))
         )

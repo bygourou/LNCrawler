@@ -1,6 +1,7 @@
 """Tests for the NovelUpdates import service."""
 
 import json
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -13,7 +14,7 @@ from ..models import (
     NovelFromSource,
     ReadingHistory,
 )
-from .helpers import make_novel
+from .helpers import make_novel, payload
 
 
 class NovelUpdatesImportTests(TestCase):
@@ -109,15 +110,17 @@ class NovelUpdatesImportTests(TestCase):
                 )
             },
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        first = response.data["entries"][0]
+        self.assertEqual(response.status_code, 200, payload(response))
+        first = payload(response)["entries"][0]
         self.assertEqual(first["title"], "D-Genesis")
         self.assertEqual(first["status"], "matched")
         self.assertEqual(first["folder"], "Reading")
-        entries = {entry["title"]: entry for entry in response.data["entries"]}
+        entries = {entry["title"]: entry for entry in payload(response)["entries"]}
         self.assertEqual(entries["Untracked Thing"]["status"], "unmatched")
 
-    def _apply(self, entries):
+    def _apply(
+        self, entries: list[Any]
+    ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         self.client.force_login(self.user)
         return self.client.post(
             reverse("apply_novelupdates_import"),
@@ -136,27 +139,30 @@ class NovelUpdatesImportTests(TestCase):
                 }
             ]
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["bookmarked"], 1)
-        self.assertEqual(response.data["folders_created"], 1)
-        self.assertEqual(response.data["progress_set"], 1)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["bookmarked"], 1)
+        self.assertEqual(payload(response)["folders_created"], 1)
+        self.assertEqual(payload(response)["progress_set"], 1)
 
         bookmark = NovelBookmark.objects.get(user=self.user, novel=self.novel)
+        assert bookmark.folder is not None  # narrowing for mypy
         self.assertEqual(bookmark.folder.name, "Reading")
         history = ReadingHistory.objects.get(user=self.user, novel=self.novel)
+        assert history.current_chapter is not None  # narrowing for mypy
         self.assertEqual(history.current_chapter.chapter_id, 823)
 
         again = self._apply([{"novel_id": str(self.novel.id), "chapter": 823}])
-        self.assertEqual(again.data["already_bookmarked"], 1)
-        self.assertEqual(again.data["bookmarked"], 0)
+        self.assertEqual(payload(again)["already_bookmarked"], 1)
+        self.assertEqual(payload(again)["bookmarked"], 0)
 
     def test_apply_volume_fallback_uses_start_chapter(self) -> None:
         response = self._apply(
             [{"novel_id": str(self.novel.id), "volume": 1, "chapter": 0}]
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["progress_set"], 1)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["progress_set"], 1)
         history = ReadingHistory.objects.get(user=self.user, novel=self.novel)
+        assert history.current_chapter is not None  # narrowing for mypy
         self.assertEqual(history.current_chapter.chapter_id, 1)
 
     def test_apply_requires_authentication(self) -> None:
@@ -175,9 +181,9 @@ class NovelUpdatesImportTests(TestCase):
         response = self._apply(
             [1, "x", None, {"novel_id": str(self.novel.id), "chapter": 1}]
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["bookmarked"], 1)
-        self.assertEqual(response.data["skipped"], 3)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["bookmarked"], 1)
+        self.assertEqual(payload(response)["skipped"], 3)
 
     def test_apply_does_not_regress_progress(self) -> None:
         ReadingHistory.objects.create(
@@ -189,9 +195,10 @@ class NovelUpdatesImportTests(TestCase):
             ),
         )
         response = self._apply([{"novel_id": str(self.novel.id), "chapter": 1}])
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["progress_set"], 0)
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["progress_set"], 0)
         history = ReadingHistory.objects.get(user=self.user, novel=self.novel)
+        assert history.current_chapter is not None  # narrowing for mypy
         self.assertEqual(history.current_chapter.chapter_id, 823)
 
     def test_parse_ambiguous_when_titles_collide(self) -> None:
@@ -211,8 +218,8 @@ class NovelUpdatesImportTests(TestCase):
                 )
             },
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        entry = response.data["entries"][0]
+        self.assertEqual(response.status_code, 200, payload(response))
+        entry = payload(response)["entries"][0]
         self.assertEqual(entry["status"], "ambiguous")
         self.assertIsNone(entry["novel"])
         self.assertEqual(len(entry["candidates"]), 2)

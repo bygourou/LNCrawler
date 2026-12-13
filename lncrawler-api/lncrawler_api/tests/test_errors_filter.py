@@ -2,6 +2,7 @@
 failures; these patterns are the production regression set."""
 
 import json
+from typing import Any
 
 from django.test import SimpleTestCase
 from django.urls import reverse
@@ -45,7 +46,9 @@ class InjectedFrameTests(SimpleTestCase):
 
 
 class BotUserAgentTests(SimpleTestCase):
-    def _post(self, user_agent):
+    def _post(
+        self, user_agent: str
+    ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         return self.client.post(
             reverse("report_error"),
             json.dumps({"message": "boom"}),
