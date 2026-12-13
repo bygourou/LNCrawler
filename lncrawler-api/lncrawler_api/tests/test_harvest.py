@@ -2,7 +2,7 @@
 
 from django.test import TestCase
 
-from ..models import Job
+from ..models import HarvestCandidate, Job
 
 
 class HarvestServiceTests(TestCase):
@@ -18,7 +18,7 @@ class HarvestServiceTests(TestCase):
         self.config.muted_sources = []
         self.config.save()
 
-    def _candidate(self, source, url):
+    def _candidate(self, source: str, url: str) -> HarvestCandidate:
         return self.HarvestCandidate.objects.create(
             source_name=source, novel_url=url, title=url.rsplit("/", 1)[-1]
         )
