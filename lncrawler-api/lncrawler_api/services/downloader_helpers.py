@@ -3,8 +3,8 @@ from typing import Any
 
 from django.conf import settings
 
-from ..utils import lncrawler_paths
-from ..utils.title_signals import edition_label_from_title, same_work
+from lncrawler_api.utils import lncrawler_paths
+from lncrawler_api.utils.title_signals import edition_label_from_title, same_work
 
 # The editions of one work share a novel folder: a same-work check compares the work only.
 _ANY_EDITION = "any"
@@ -17,7 +17,7 @@ def _folder_is_other_work(novel_rel: str | None, title: str) -> bool:
     "(WN)" and an "(LN)" source of one work still share a folder. A sequel title ("Dragon 2") does
     not match a novel named "Dragon", even when it was filed under the suffixed folder "dragon 2".
     """
-    from ..models import Novel
+    from lncrawler_api.models import Novel
 
     if not novel_rel:
         return False
@@ -49,7 +49,7 @@ def choose_crawl_output_path(
     edition label; the title marker is used when it is empty. No folder is
     created here.
     """
-    from ..models import NovelFromSource
+    from lncrawler_api.models import NovelFromSource
 
     url_known = False
     if source_url:
@@ -69,7 +69,7 @@ def choose_crawl_output_path(
     if not url_known and _folder_is_other_work(novel_rel, title):
         # A " 2" sibling folder of another work: the crawl starts a novel of its own. The folder is
         # created at once, so no other pick can take the name before the crawl writes into it.
-        from .novel_naming import create_free_novel_folder
+        from lncrawler_api.services.novel_naming import create_free_novel_folder
 
         return os.path.join(
             settings.LNCRAWL_OUTPUT_PATH,

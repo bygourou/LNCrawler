@@ -17,8 +17,8 @@ from uuid import UUID
 from django.db import OperationalError, transaction
 from django.db.models.functions import Now
 
-from ..db_locks import lock_pks
-from ..models import Job, Novel, NovelFromSource
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models import Job, Novel, NovelFromSource
 
 BUSY_MESSAGE = "This novel is busy, try again later."
 

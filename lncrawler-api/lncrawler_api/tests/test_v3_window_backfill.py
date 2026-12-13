@@ -12,8 +12,8 @@ from unittest.mock import patch
 from django.core.management import call_command
 from django.test import TestCase
 
-from ..models import ExternalSource, Job
-from ..services.source_registry import RegistryEntry
+from lncrawler_api.models import ExternalSource, Job
+from lncrawler_api.services.source_registry import RegistryEntry
 
 
 def _call(command: str, stdout: io.StringIO) -> str:

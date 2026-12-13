@@ -20,9 +20,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
-from ..utils import chapter_utils
-from ..utils.chapter_access import body_path as chapter_body_path
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils.chapter_access import body_path as chapter_body_path
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
@@ -31,7 +31,7 @@ from lncrawl.core.record import ChapterRecord, Record
 from lncrawl.utils.words import count_words
 
 if TYPE_CHECKING:
-    from ..models.chapter_models import Chapter
+    from lncrawler_api.models.chapter_models import Chapter
 
 
 # The first, middle and last body (the 3 samples; live mode fetches the same three).

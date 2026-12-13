@@ -5,7 +5,7 @@ from django.core.paginator import Page, Paginator
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
-from ..models import (
+from lncrawler_api.models import (
     AlternativeTitle,
     ExternalSource,
     Novel,
@@ -13,10 +13,10 @@ from ..models import (
     Tag,
     TagAlias,
 )
-from ..models.sources_models import refresh_novel_adult
-from ..services.novel_naming import refresh_naming
-from ..utils.pagination import paginate
-from .helpers import bare_novel, make_novel, make_source, payload
+from lncrawler_api.models.sources_models import refresh_novel_adult
+from lncrawler_api.services.novel_naming import refresh_naming
+from lncrawler_api.tests.helpers import bare_novel, make_novel, make_source, payload
+from lncrawler_api.utils.pagination import paginate
 
 
 class FuzzyTitleSearchTests(TestCase):

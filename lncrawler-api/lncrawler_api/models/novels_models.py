@@ -9,12 +9,12 @@ from django.db.models import F, QuerySet
 from django.db.models.functions import Upper
 from django.utils import timezone as dj_timezone
 
-from ..db_functions import search_norm
-from ..utils.author_names import normalize_author
-from ..utils.tag_utils import normalize_tag
+from lncrawler_api.db_functions import search_norm
+from lncrawler_api.utils.author_names import normalize_author
+from lncrawler_api.utils.tag_utils import normalize_tag
 
 if TYPE_CHECKING:
-    from .sources_models import NovelFromSource
+    from lncrawler_api.models.sources_models import NovelFromSource
 
 
 class Novel(models.Model):
@@ -527,7 +527,7 @@ class WeeklySourceView(models.Model):
         """
         from django.db import connection, transaction
 
-        from .sources_models import NovelFromSource
+        from lncrawler_api.models.sources_models import NovelFromSource
 
         table = cls._meta.db_table
         source_col = cast(models.Field, cls._meta.get_field("source")).column

@@ -2,9 +2,9 @@
 
 from django.test import TestCase
 
-from ..models import Author, ExternalSource, Novel, NovelFromSource, Tag
-from ..services.novel_rankings import refresh_name_counts
-from .helpers import make_novel, make_source
+from lncrawler_api.models import Author, ExternalSource, Novel, NovelFromSource, Tag
+from lncrawler_api.services.novel_rankings import refresh_name_counts
+from lncrawler_api.tests.helpers import make_novel, make_source
 
 
 class NameCountRefreshTests(TestCase):

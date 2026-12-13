@@ -19,7 +19,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce, Least, Round
 
-from ..models import AlternativeTitle, NovelFromSource
+from lncrawler_api.models import AlternativeTitle, NovelFromSource
 
 
 def normalize_query(query: str) -> str:

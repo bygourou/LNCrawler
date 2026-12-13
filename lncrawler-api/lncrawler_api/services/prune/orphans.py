@@ -12,8 +12,7 @@ from lncrawler_api.services.folder_guard import FolderBusy
 from lncrawler_api.services.merge_service import move_user_data
 from lncrawler_api.services.novel_deletion import delete_novel
 from lncrawler_api.services.novel_operations import file_journal
-
-from .common import PruneCommand, logger
+from lncrawler_api.services.prune.common import PruneCommand, logger
 
 
 def _user_data_counts(novel: Novel) -> dict[str, int]:

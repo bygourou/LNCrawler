@@ -22,8 +22,8 @@ from typing import Any
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
-from ..db_locks import lock_pks
-from ..models import (
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models import (
     Candidate,
     Comment,
     Novel,
@@ -38,13 +38,15 @@ from ..models import (
     Tag,
     TagAlias,
 )
-from ..models.sources_models import refresh_adult_for_tags
-from ..utils.slug import slugify
-from ..utils.tag_utils import normalize_tag
-from .folder_guard import locked_move
-from .manual_merge import pair_candidate, record_manual_merge, record_manual_rename
-from .novel_naming import refresh_naming
-from .novel_operations import (
+from lncrawler_api.models.sources_models import refresh_adult_for_tags
+from lncrawler_api.services.folder_guard import locked_move
+from lncrawler_api.services.manual_merge import (
+    pair_candidate,
+    record_manual_merge,
+    record_manual_rename,
+)
+from lncrawler_api.services.novel_naming import refresh_naming
+from lncrawler_api.services.novel_operations import (
     FileOperationError,
     dedupe_source,
     file_journal,
@@ -53,6 +55,8 @@ from .novel_operations import (
     recount_comment_count,
     source_completeness,
 )
+from lncrawler_api.utils.slug import slugify
+from lncrawler_api.utils.tag_utils import normalize_tag
 
 logger = logging.getLogger("lncrawler_api")
 

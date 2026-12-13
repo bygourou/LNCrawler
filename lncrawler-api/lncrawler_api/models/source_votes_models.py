@@ -2,7 +2,7 @@ from typing import Any, ClassVar
 
 from django.db import models
 
-from .sources_models import NovelFromSource
+from lncrawler_api.models.sources_models import NovelFromSource
 
 
 class SourceVote(models.Model):

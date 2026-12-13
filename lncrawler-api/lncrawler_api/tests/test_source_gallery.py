@@ -5,8 +5,8 @@ from typing import Any
 
 from django.urls import reverse
 
-from ..models import Chapter, ExternalSource, NovelFromSource
-from .helpers import MergeTestCase, make_novel, payload
+from lncrawler_api.models import Chapter, ExternalSource, NovelFromSource
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel, payload
 
 
 class SourceGalleryTests(MergeTestCase):

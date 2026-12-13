@@ -4,9 +4,14 @@ from django.core.cache import cache
 from django.db.models import Prefetch, Q
 from rest_framework import serializers
 
-from ..models import Novel, NovelBookmark, NovelFromSource, ReadingHistory
-from ..utils import get_client_ip
-from ..utils.query_helpers import (
+from lncrawler_api.models import Novel, NovelBookmark, NovelFromSource, ReadingHistory
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
+from lncrawler_api.serializers.reading_history_serializers import (
+    ReadingHistorySerializer,
+)
+from lncrawler_api.serializers.sources_serializers import NovelSourceSerializer
+from lncrawler_api.utils import get_client_ip
+from lncrawler_api.utils.query_helpers import (
     adult_allowed,
     exclude_adult,
     most_viewed_novel_ids,
@@ -14,9 +19,6 @@ from ..utils.query_helpers import (
     rank_sources,
     reading_lists_queryset,
 )
-from .mixins import ProfileFieldsMixin
-from .reading_history_serializers import ReadingHistorySerializer
-from .sources_serializers import NovelSourceSerializer
 
 
 class NovelAggregatesMixin(ProfileFieldsMixin):
@@ -131,7 +133,7 @@ class NovelAggregatesMixin(ProfileFieldsMixin):
             request = self.context.get("request")
             history = None
             if request and request.user.is_authenticated:
-                from ..utils.query_helpers import annotate_reading_history
+                from lncrawler_api.utils.query_helpers import annotate_reading_history
 
                 history = annotate_reading_history(
                     obj.reading_histories.select_related(  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
@@ -390,7 +392,9 @@ class NovelSerializer(
         return result
 
     def get_reading_lists(self, obj: Novel) -> Any:
-        from .reading_lists_serializers import ReadingListSerializer
+        from lncrawler_api.serializers.reading_lists_serializers import (
+            ReadingListSerializer,
+        )
 
         # Only expose public lists, plus private ones the caller owns or helps on.
         request = self.context.get("request")

@@ -23,7 +23,7 @@ class Command(BaseCommand):
     def handle(self, *args: str, **options: Any) -> None:
         from django.db.models import Q
 
-        from ...models import HarvestCandidate, Job
+        from lncrawler_api.models import HarvestCandidate, Job
 
         cutoff = timezone.now() - timedelta(days=options["days"])
         stale = Job.objects.filter(

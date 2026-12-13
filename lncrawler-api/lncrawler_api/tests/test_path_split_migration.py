@@ -15,7 +15,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase, override_settings
 
-from .helpers import drop_leaked_prewindow_index
+from lncrawler_api.tests.helpers import drop_leaked_prewindow_index
 
 BEFORE = [("lncrawler_api", "0119_path_storage_fields")]
 AFTER = [("lncrawler_api", "0121_remove_stored_paths")]

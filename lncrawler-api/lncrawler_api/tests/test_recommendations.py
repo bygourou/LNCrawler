@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     ExternalSource,
     Novel,
@@ -21,7 +21,7 @@ from ..models import (
     ReadingHistory,
     WeeklySourceView,
 )
-from .helpers import bare_novel, make_novel, make_source, payload
+from lncrawler_api.tests.helpers import bare_novel, make_novel, make_source, payload
 
 
 class ProjectionInvariantTests(TestCase):
@@ -336,8 +336,8 @@ class HomeRecommendationTests(TestCase):
         # changes between the two measurements is N.
         from django.test.utils import CaptureQueriesContext
 
-        from ..serializers import NovelSerializer
-        from ..views.users_views import get_novel_recommendations
+        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.views.users_views import get_novel_recommendations
 
         user = get_user_model().objects.create_user(
             username="reader", password="x", email="reader@example.com"
@@ -384,7 +384,7 @@ class RecommendationScoringTests(TestCase):
         )
 
     def test_weighted_similarity_outranks_seed_vote_count(self) -> None:
-        from ..views.users_views import get_novel_recommendations
+        from lncrawler_api.views.users_views import get_novel_recommendations
 
         seed_a = make_novel("seed-a", "seed-a")
         seed_b = make_novel("seed-b", "seed-b")
@@ -403,7 +403,7 @@ class RecommendationScoringTests(TestCase):
         self.assertEqual([novel.id for novel in recommendations], [strong.id, weak.id])
 
     def test_zero_similarity_rows_are_not_recommended(self) -> None:
-        from ..views.users_views import get_novel_recommendations
+        from lncrawler_api.views.users_views import get_novel_recommendations
 
         seed_a = make_novel("seed-a", "seed-a")
         seed_b = make_novel("seed-b", "seed-b")
@@ -425,7 +425,7 @@ class RecommendationScoringTests(TestCase):
         self.assertEqual([novel.id for novel in recommendations], [real.id])
 
     def test_library_seeds_are_most_recently_read_and_capped(self) -> None:
-        from ..views import users_views
+        from lncrawler_api.views import users_views
 
         recent = make_novel("recent", "recent")
         mid = make_novel("mid", "mid")

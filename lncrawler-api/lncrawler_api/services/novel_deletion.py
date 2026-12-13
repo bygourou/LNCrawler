@@ -22,13 +22,13 @@ from uuid import UUID
 from django.conf import settings
 from django.db import transaction
 
-from ..models import Novel, NovelFromSource
-from ..utils import lncrawler_paths
-from ..utils.chapter_utils import SOURCE_LOCK_FILE
-from .epub_service import CACHE_DIRNAME
-from .folder_guard import locked_move
-from .novel_naming import refresh_naming_by_id
-from .novel_operations import FileJournal, file_journal
+from lncrawler_api.models import Novel, NovelFromSource
+from lncrawler_api.services.epub_service import CACHE_DIRNAME
+from lncrawler_api.services.folder_guard import locked_move
+from lncrawler_api.services.novel_naming import refresh_naming_by_id
+from lncrawler_api.services.novel_operations import FileJournal, file_journal
+from lncrawler_api.utils import lncrawler_paths
+from lncrawler_api.utils.chapter_utils import SOURCE_LOCK_FILE
 
 logger = logging.getLogger("lncrawler_api")
 

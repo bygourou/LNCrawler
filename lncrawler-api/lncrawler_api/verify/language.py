@@ -13,7 +13,7 @@ is then `n/a` with the reason, not an ImportError.
 import logging
 from typing import Any, cast
 
-from ..languages import SUPPORTED_LANGUAGES
+from lncrawler_api.languages import SUPPORTED_LANGUAGES
 
 logger = logging.getLogger(__name__)
 

@@ -11,24 +11,27 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
-
-from ..languages import parse_languages
-from ..models import Novel, NovelFromSource, SourceVote, WeeklySourceView
-from ..models.source_helpers import resolve_output_path
-from ..serializers import ChapterSerializer, NovelSerializer, NovelSourceSerializer
-from ..serializers.sources_serializers import GalleryImageSerializer
-from ..services.epub_service import (
+from lncrawler_api.languages import parse_languages
+from lncrawler_api.models import Novel, NovelFromSource, SourceVote, WeeklySourceView
+from lncrawler_api.models.source_helpers import resolve_output_path
+from lncrawler_api.serializers import (
+    ChapterSerializer,
+    NovelSerializer,
+    NovelSourceSerializer,
+)
+from lncrawler_api.serializers.sources_serializers import GalleryImageSerializer
+from lncrawler_api.services.epub_service import (
     cached_epub,
     enqueue_epub_job,
     has_downloadable_chapters,
 )
-from ..utils import build_media_url, get_client_ip, resolve_novel_slug
-from ..utils.bot_detection import is_bot_request
-from ..utils.chapter_access import display_number
-from ..utils.chapter_label import get_labeler
-from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
-from ..utils.pagination import parse_page_size
-from ..utils.query_helpers import novel_queryset, sources_queryset
+from lncrawler_api.utils import build_media_url, get_client_ip, resolve_novel_slug
+from lncrawler_api.utils.bot_detection import is_bot_request
+from lncrawler_api.utils.chapter_access import display_number
+from lncrawler_api.utils.chapter_label import get_labeler
+from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
+from lncrawler_api.utils.pagination import parse_page_size
+from lncrawler_api.utils.query_helpers import novel_queryset, sources_queryset
 
 
 class ArrayLength(Func):

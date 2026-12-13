@@ -6,13 +6,13 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     ExternalSource,
     NovelFromSource,
     ReadingHistory,
 )
-from .helpers import (
+from lncrawler_api.tests.helpers import (
     LanguageAwareSourceTestCase,
     bare_novel,
     make_novel,
@@ -24,7 +24,7 @@ from .helpers import (
 
 class LanguageHelperTests(TestCase):
     def test_parse_languages_splits_dedupes_and_filters(self) -> None:
-        from ..languages import parse_languages
+        from lncrawler_api.languages import parse_languages
 
         self.assertEqual(parse_languages(["fr,en", "fr", "xx", "", None]), ["fr", "en"])
         self.assertEqual(parse_languages(None), [])
@@ -210,7 +210,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
         self.assertEqual(payload(hide)["hidden_adult"], 0)
 
     def test_sitemaps_exclude_adult_novel_and_its_sources(self) -> None:
-        from ..views.sitemap import (
+        from lncrawler_api.views.sitemap import (
             ChapterListSitemap,
             ImageGallerySitemap,
             NovelSitemap,
@@ -237,8 +237,8 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
     def test_source_payload_reports_novel_level_adult_flag(self) -> None:
         # A novel is adult if more than half of its sources are, so a clean
         # source of an adult novel must still report the novel-level flag.
-        from ..serializers import NovelSourceSerializer
-        from ..utils.query_helpers import sources_queryset
+        from lncrawler_api.serializers import NovelSourceSerializer
+        from lncrawler_api.utils.query_helpers import sources_queryset
 
         clean = NovelFromSource.objects.create(
             novel=self.novel,

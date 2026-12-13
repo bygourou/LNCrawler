@@ -2,10 +2,13 @@ from django.contrib import admin
 from django.utils.html import format_html
 
 from auth_app.models import CustomUser
-
-from ..models import Comment, Friendship, ProfilePinnedNovel, Review
-from ._typed import TypedModelAdmin, TypedTabularInline, TypedUserAdmin
-from .display import comment_target, truncate
+from lncrawler_api.admin._typed import (
+    TypedModelAdmin,
+    TypedTabularInline,
+    TypedUserAdmin,
+)
+from lncrawler_api.admin.display import comment_target, truncate
+from lncrawler_api.models import Comment, Friendship, ProfilePinnedNovel, Review
 
 
 # Inline for showing user comments

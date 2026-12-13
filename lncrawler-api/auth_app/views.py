@@ -14,16 +14,15 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
-from lncrawler_api.serializers.users_serializers import UserSerializer
-
-from .models import CustomUser, PasswordResetToken
-from .serializers import (
+from auth_app.models import CustomUser, PasswordResetToken
+from auth_app.serializers import (
     ChangePasswordSerializer,
     ForgotPasswordSerializer,
     LoginSerializer,
     RegisterSerializer,
     ResetPasswordSerializer,
 )
+from lncrawler_api.serializers.users_serializers import UserSerializer
 
 logger = logging.getLogger(__name__)
 User = get_user_model()

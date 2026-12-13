@@ -19,8 +19,8 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from ..management.commands.prune_library import Command
-from ..models import (
+from lncrawler_api.management.commands.prune_library import Command
+from lncrawler_api.models import (
     Chapter,
     Comment,
     ExternalSource,
@@ -29,11 +29,11 @@ from ..models import (
     NovelFromSource,
     WeeklySourceView,
 )
-from ..services.chapter_stats import refresh_chapter_stats
-from ..services.novel_operations import FileJournal
-from ..utils import chapter_utils
-from ..utils.lncrawler_paths import normalize_source_name
-from .helpers import MergeTestCase, bare_novel
+from lncrawler_api.services.chapter_stats import refresh_chapter_stats
+from lncrawler_api.services.novel_operations import FileJournal
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel
+from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
 
 class PruneLibraryTests(MergeTestCase):
@@ -55,7 +55,7 @@ class PruneLibraryTests(MergeTestCase):
         import hashlib
         import uuid as uuidlib
 
-        from ..management.commands.prune_library import Command
+        from lncrawler_api.management.commands.prune_library import Command
 
         for _ in range(30):
             bare_novel(
@@ -84,7 +84,7 @@ class PruneLibraryTests(MergeTestCase):
     def test_empty_source_with_stale_flag_is_rechecked_on_disk(self) -> None:
         from io import StringIO
 
-        from ..management.commands.prune_library import Command
+        from lncrawler_api.management.commands.prune_library import Command
 
         Novel.objects.filter(pk=self.novel.pk).update(
             created_at=timezone.now() - timedelta(days=8)
@@ -112,7 +112,7 @@ class PruneLibraryTests(MergeTestCase):
     def test_window_pages_all_candidates_then_wraps(self) -> None:
         import uuid as uuidlib
 
-        from ..management.commands.prune_library import Command
+        from lncrawler_api.management.commands.prune_library import Command
 
         for _ in range(4):
             bare_novel(

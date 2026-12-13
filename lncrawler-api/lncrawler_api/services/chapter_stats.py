@@ -15,7 +15,7 @@ from typing import Any
 from django.db import DatabaseError, connection, transaction
 from django.db.backends.utils import CursorWrapper
 
-from ..models import Chapter, NovelFromSource
+from lncrawler_api.models import Chapter, NovelFromSource
 
 logger = logging.getLogger("lncrawler_api")
 

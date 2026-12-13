@@ -5,7 +5,7 @@ A ``meta.json`` is a v3 record (``record_version = 3``, validated by the pydanti
 is refused here with a clear error instead of being mapped.
 """
 
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 

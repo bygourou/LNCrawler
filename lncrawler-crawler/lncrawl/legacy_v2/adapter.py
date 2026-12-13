@@ -49,21 +49,21 @@ import re
 from collections.abc import Callable, Iterable
 from typing import Any, Literal, cast
 
-from ..core.dates import parse_date, parse_datetime, parse_year
-from ..core.keys import chapter_key as default_chapter_key
-from ..core.keys import source_key as key_of_url
-from ..core.mtl_flags import DISCLOSURE_RE
-from ..core.novel_info import novel_from_crawler
-from ..core.numbering import KINDS, parse_title
-from ..core.record import (
+from lncrawl.core.dates import parse_date, parse_datetime, parse_year
+from lncrawl.core.keys import chapter_key as default_chapter_key
+from lncrawl.core.keys import source_key as key_of_url
+from lncrawl.core.mtl_flags import DISCLOSURE_RE
+from lncrawl.core.novel_info import novel_from_crawler
+from lncrawl.core.numbering import KINDS, parse_title
+from lncrawl.core.record import (
     ChapterRecord,
     CrawlRecord,
     NovelRecord,
     Record,
     VolumeRecord,
 )
-from ..models import Chapter, Novel, NovelStatus, Volume
-from ..models.base import Model
+from lncrawl.models import Chapter, Novel, NovelStatus, Volume
+from lncrawl.models.base import Model
 
 # The separators `format_novel` splits a tag list on, and the ones it splits alternative
 # titles on (`novel_info.__format_tags`, `__split_values`).

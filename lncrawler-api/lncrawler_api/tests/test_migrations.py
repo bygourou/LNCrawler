@@ -8,7 +8,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from django.utils import timezone
 
-from .helpers import drop_leaked_prewindow_index
+from lncrawler_api.tests.helpers import drop_leaked_prewindow_index
 
 
 class BoardToChatMigrationTests(TransactionTestCase):

@@ -2,7 +2,7 @@ from typing import Any, cast
 
 from django.db.models import Count, QuerySet
 
-from ...models import NovelFromSource
+from lncrawler_api.models import NovelFromSource
 
 
 def duplicate_cover_groups(

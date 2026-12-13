@@ -10,15 +10,18 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from ..models import ExternalSource, Job, Novel, NovelAlias, NovelFromSource
-from ..services import novel_naming
-from ..services.downloader_helpers import choose_crawl_output_path
-from ..services.novel_naming import create_free_novel_folder, sync_novel_naming
-from ..services.novel_operations import FileJournal
-from ..utils.lncrawler_paths import novel_folder_name
-from ..utils.novel_resolution import resolve_novel_slug
-from ..utils.slug import slugify
-from .helpers import MergeTestCase, bare_novel, make_source
+from lncrawler_api.models import ExternalSource, Job, Novel, NovelAlias, NovelFromSource
+from lncrawler_api.services import novel_naming
+from lncrawler_api.services.downloader_helpers import choose_crawl_output_path
+from lncrawler_api.services.novel_naming import (
+    create_free_novel_folder,
+    sync_novel_naming,
+)
+from lncrawler_api.services.novel_operations import FileJournal
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel, make_source
+from lncrawler_api.utils.lncrawler_paths import novel_folder_name
+from lncrawler_api.utils.novel_resolution import resolve_novel_slug
+from lncrawler_api.utils.slug import slugify
 
 
 class SyncTestCase(MergeTestCase):

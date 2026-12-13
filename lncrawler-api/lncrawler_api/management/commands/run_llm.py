@@ -2,8 +2,8 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
 
-from ...models import Candidate
-from ...services import llm_service, llm_tasks
+from lncrawler_api.models import Candidate
+from lncrawler_api.services import llm_service, llm_tasks
 
 
 class Command(BaseCommand):

@@ -4,11 +4,11 @@ from typing import Any, ClassVar, TypedDict, cast
 from django.db.models import QuerySet, Subquery
 from rest_framework import serializers
 
-from ..models import Chapter
-from ..models.comments_models import Comment
-from ..utils import build_media_url
-from ..utils.chapter_access import display_number
-from .mixins import ProfileFieldsMixin
+from lncrawler_api.models import Chapter
+from lncrawler_api.models.comments_models import Comment
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
+from lncrawler_api.utils import build_media_url
+from lncrawler_api.utils.chapter_access import display_number
 
 
 class _NeighbourRow(TypedDict):

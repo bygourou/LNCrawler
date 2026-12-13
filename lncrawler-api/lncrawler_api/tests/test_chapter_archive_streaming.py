@@ -28,8 +28,13 @@ from django.test import SimpleTestCase
 from lncrawl.core import downloader
 from lncrawl.core.app import App
 from lncrawl.models import Chapter
-
-from .test_crawler_bodies import HAS_7Z, CrawlCase, body, chapter, url
+from lncrawler_api.tests.test_crawler_bodies import (
+    HAS_7Z,
+    CrawlCase,
+    body,
+    chapter,
+    url,
+)
 
 LOGGER = "lncrawl.core.downloader"
 

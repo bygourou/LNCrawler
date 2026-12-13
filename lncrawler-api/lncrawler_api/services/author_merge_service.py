@@ -11,11 +11,11 @@ from typing import Any
 
 from django.db import transaction
 
-from ..db_locks import lock_pks
-from ..models import Author, AuthorAlias, Candidate, NovelFromSource
-from ..utils.author_names import normalize_author
-from .manual_merge import pair_candidate, record_manual_merge
-from .merge_service import MergeError
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models import Author, AuthorAlias, Candidate, NovelFromSource
+from lncrawler_api.services.manual_merge import pair_candidate, record_manual_merge
+from lncrawler_api.services.merge_service import MergeError
+from lncrawler_api.utils.author_names import normalize_author
 
 logger = logging.getLogger("lncrawler_api.merge")
 

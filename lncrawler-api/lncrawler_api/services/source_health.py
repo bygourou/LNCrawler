@@ -23,8 +23,8 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import ExternalSource, Job, NovelFromSource
-from ..utils.lncrawler_paths import normalize_source_name
+from lncrawler_api.models import ExternalSource, Job, NovelFromSource
+from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
 logger = logging.getLogger("lncrawler_api")
 

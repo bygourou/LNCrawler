@@ -4,8 +4,8 @@ The LLM judges each candidate (``TagR18Task`` in ``llm_tasks``). A tag that alre
 candidate in any status is skipped, so a rejected or applied tag is never queued again.
 """
 
-from ..models import Candidate, Tag
-from .merge_common import sorted_pk_signature
+from lncrawler_api.models import Candidate, Tag
+from lncrawler_api.services.merge_common import sorted_pk_signature
 
 
 def queue_r18_candidates(limit: int) -> int:

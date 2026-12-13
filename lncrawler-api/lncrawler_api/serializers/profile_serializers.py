@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
-from ..models.users_models import Friendship
-from .users_serializers import UserSerializer
+from lncrawler_api.models.users_models import Friendship
+from lncrawler_api.serializers.users_serializers import UserSerializer
 
 
 class FriendshipSerializer(serializers.ModelSerializer[Friendship]):

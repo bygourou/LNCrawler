@@ -7,9 +7,9 @@ carry it. Search and epub jobs fetch from no site and stay NULL.
 
 from django.test import TestCase
 
-from ..models import HarvestCandidate, Job
-from ..services import harvest_service
-from ..services.downloader_service import DownloaderService
+from lncrawler_api.models import HarvestCandidate, Job
+from lncrawler_api.services import harvest_service
+from lncrawler_api.services.downloader_service import DownloaderService
 
 
 class DirectDownloadHostTests(TestCase):

@@ -97,8 +97,8 @@ from django.core.management.base import BaseCommand, CommandParser
 from django.db.models import Count, F, Max, Q
 from django.utils import timezone
 
-from ...models import NovelFromSource
-from ...utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.models import NovelFromSource
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
@@ -170,7 +170,7 @@ def template_family(cls: type[Any]) -> str | None:
 
 def registry_handles(cls: type[Any]) -> set[str]:
     """The normalized names a crawler answers to: its key, its name, its base hosts."""
-    from ...utils.lncrawler_paths import normalize_source_name
+    from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
     names: list[Any] = [getattr(cls, "key", ""), getattr(cls, "source_name", "")]
     base_urls = getattr(cls, "base_url", []) or []
@@ -188,7 +188,7 @@ def load_enabled_families() -> dict[str, str | None] | None:
     when the registry cannot be loaded at all, so the caller can fall back to the
     unfiltered rows instead of writing an empty list.
     """
-    from ...services.source_registry import crawler_enabled
+    from lncrawler_api.services.source_registry import crawler_enabled
 
     try:
         from lncrawl.core.sources import crawler_list, load_sources
@@ -256,8 +256,8 @@ def source_rows(
     enabled_families: dict[str, str | None] | None = None,
 ) -> list[SourceRow]:
     """One row per `ExternalSource` with novels: identifier, novel count, family, enabled."""
-    from ...models import ExternalSource
-    from ...utils.lncrawler_paths import normalize_source_name
+    from lncrawler_api.models import ExternalSource
+    from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
     if enabled_families is None:
         enabled_families = load_enabled_families()
@@ -311,7 +311,7 @@ def dedupe_sources(sources: Iterable[str]) -> list[str]:
     variants of it — are one source to verify, however their `ExternalSource` rows
     spell it; the first spelling wins and the order is otherwise preserved.
     """
-    from ...utils.lncrawler_paths import normalize_source_name
+    from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
     seen: set[str] = set()
     kept: list[str] = []

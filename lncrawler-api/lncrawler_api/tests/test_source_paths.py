@@ -10,10 +10,10 @@ import tempfile
 
 from django.test import TestCase, override_settings
 
-from ..models import NovelFromSource
-from ..services.novel_operations import file_journal, move_source_to_novel
-from ..utils.media_utils import build_media_url
-from .helpers import bare_novel, make_source
+from lncrawler_api.models import NovelFromSource
+from lncrawler_api.services.novel_operations import file_journal, move_source_to_novel
+from lncrawler_api.tests.helpers import bare_novel, make_source
+from lncrawler_api.utils.media_utils import build_media_url
 
 
 class PathTestCase(TestCase):

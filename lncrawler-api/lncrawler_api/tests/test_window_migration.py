@@ -10,8 +10,8 @@ from typing import Any, cast
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
 
-from ..models import Chapter, ChapterFingerprint, NovelFromSource, Tag
-from .helpers import bare_novel, make_source
+from lncrawler_api.models import Chapter, ChapterFingerprint, NovelFromSource, Tag
+from lncrawler_api.tests.helpers import bare_novel, make_source
 
 
 def _constraint(name: str) -> tuple[Any, Any] | None:

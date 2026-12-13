@@ -9,12 +9,16 @@ from django.urls import reverse
 from PIL import Image
 
 from auth_app.models import CustomUser
-
-from ..models import ExternalSource, Novel, NovelFromSource, PlaceholderCover
-from ..services.covers.duplicates import duplicate_cover_groups
-from ..services.covers.placeholders import mark_placeholder
-from ..services.covers.resize import generate_cover_min
-from .helpers import MergeTestCase, make_novel
+from lncrawler_api.models import (
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    PlaceholderCover,
+)
+from lncrawler_api.services.covers.duplicates import duplicate_cover_groups
+from lncrawler_api.services.covers.placeholders import mark_placeholder
+from lncrawler_api.services.covers.resize import generate_cover_min
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
 
 
 class PlaceholderCoverTests(MergeTestCase):

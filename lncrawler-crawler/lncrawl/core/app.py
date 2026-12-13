@@ -12,15 +12,19 @@ from urllib.parse import urlparse
 
 from slugify import slugify
 
-from ..constants import DEFAULT_OUTPUT_PATH
-from ..models import Chapter
-from ..utils.novelupdates import find_novelupdates_url
-from .crawler import Crawler
-from .downloader import fetch_chapter_body, fetch_chapter_images, prepare_chapter_bodies
-from .exeptions import LNException
-from .novel_info import format_novel, save_metadata
-from .search import run_search
-from .sources import get_search_crawlers, prepare_crawler
+from lncrawl.constants import DEFAULT_OUTPUT_PATH
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.downloader import (
+    fetch_chapter_body,
+    fetch_chapter_images,
+    prepare_chapter_bodies,
+)
+from lncrawl.core.exeptions import LNException
+from lncrawl.core.novel_info import format_novel, save_metadata
+from lncrawl.core.search import run_search
+from lncrawl.core.sources import get_search_crawlers, prepare_crawler
+from lncrawl.models import Chapter
+from lncrawl.utils.novelupdates import find_novelupdates_url
 
 logger = logging.getLogger(__name__)
 

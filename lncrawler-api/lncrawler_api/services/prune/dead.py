@@ -4,9 +4,8 @@ A site with no enabled crawler (a removed file, or a row in
 ``sources/disabled.yaml`` with no crawler at all) counts as dead here.
 """
 
+from lncrawler_api.services.prune.common import logger
 from lncrawler_api.services.source_registry import load_registry
-
-from .common import logger
 
 
 class HandledSourcesMixin:

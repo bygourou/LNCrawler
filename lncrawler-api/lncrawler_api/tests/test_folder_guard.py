@@ -15,26 +15,37 @@ from django.test import TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ..management.commands.prune_epub_cache import Command as PruneEpubCache
-from ..models import Candidate, ExternalSource, Job, LLMCall, Novel, NovelFromSource
-from ..services import candidate_service, llm_tasks
-from ..services.covers import overview
-from ..services.downloader_service import DownloaderService
-from ..services.epub_service import _build_lock
-from ..services.folder_guard import (
+from lncrawler_api.management.commands.prune_epub_cache import Command as PruneEpubCache
+from lncrawler_api.models import (
+    Candidate,
+    ExternalSource,
+    Job,
+    LLMCall,
+    Novel,
+    NovelFromSource,
+)
+from lncrawler_api.services import candidate_service, llm_tasks
+from lncrawler_api.services.covers import overview
+from lncrawler_api.services.downloader_service import DownloaderService
+from lncrawler_api.services.epub_service import _build_lock
+from lncrawler_api.services.folder_guard import (
     BUSY_MESSAGE,
     FolderBusy,
     locked,
     locked_move,
     register_crawl,
 )
-from ..services.merge_service import merge_novels
-from ..services.novel_operations import FileJournal, FileOperationError, file_journal
-from ..services.split_service import move_sources, split_novel
-from ..utils.chapter_utils import source_lock
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..utils.folders import make_subfolders
-from .helpers import MergeTestCase, bare_novel
+from lncrawler_api.services.merge_service import merge_novels
+from lncrawler_api.services.novel_operations import (
+    FileJournal,
+    FileOperationError,
+    file_journal,
+)
+from lncrawler_api.services.split_service import move_sources, split_novel
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel
+from lncrawler_api.utils.chapter_utils import source_lock
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.folders import make_subfolders
 
 ensure_crawler_on_path()
 from lncrawl.core import downloader

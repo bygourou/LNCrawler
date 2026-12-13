@@ -7,7 +7,7 @@ from django.db import models
 from django.db.models import QuerySet
 
 if TYPE_CHECKING:
-    from .novels_models import Novel
+    from lncrawler_api.models.novels_models import Novel
 
 
 class CommentQuerySet(QuerySet["Comment"]):

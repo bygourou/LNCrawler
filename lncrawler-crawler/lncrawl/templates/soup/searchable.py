@@ -3,8 +3,8 @@ from collections.abc import Generator, Iterable
 
 from bs4 import Tag
 
-from ...models import SearchResult
-from .general import GeneralSoupTemplate
+from lncrawl.models import SearchResult
+from lncrawl.templates.soup.general import GeneralSoupTemplate
 
 
 class SearchableSoupTemplate(GeneralSoupTemplate):

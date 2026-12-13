@@ -12,7 +12,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 
-from ...services.source_registry import load_registry, sync_disabled_statuses
+from lncrawler_api.services.source_registry import load_registry, sync_disabled_statuses
 
 
 class Command(BaseCommand):

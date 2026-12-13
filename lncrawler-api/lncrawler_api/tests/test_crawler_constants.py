@@ -4,8 +4,12 @@ import re
 
 from django.test import SimpleTestCase
 
-from ..utils import chapter_utils
-from ..utils.crawler_path import CRAWLER_DIR, META_FILE_NAME, ensure_crawler_on_path
+from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils.crawler_path import (
+    CRAWLER_DIR,
+    META_FILE_NAME,
+    ensure_crawler_on_path,
+)
 
 
 class CrawlerConstantsTests(SimpleTestCase):

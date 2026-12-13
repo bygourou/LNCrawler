@@ -8,9 +8,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from ..models import Chapter
-from ..services.chapter_stats import refresh_chapter_stats
-from .helpers import make_novel, make_source, payload
+from lncrawler_api.models import Chapter
+from lncrawler_api.services.chapter_stats import refresh_chapter_stats
+from lncrawler_api.tests.helpers import make_novel, make_source, payload
 
 
 class ChapterListTests(TestCase):

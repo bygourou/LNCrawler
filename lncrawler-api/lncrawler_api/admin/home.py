@@ -15,7 +15,8 @@ from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
-from ..models import (
+from lncrawler_api.admin.scheduler_admin import operations_context
+from lncrawler_api.models import (
     Candidate,
     HarvestCandidate,
     LLMProviderCooldown,
@@ -24,7 +25,6 @@ from ..models import (
     ScheduledTask,
     Tag,
 )
-from .scheduler_admin import operations_context
 
 HOME_TEMPLATE = "admin/lncrawler_api/home.html"
 

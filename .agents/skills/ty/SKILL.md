@@ -1,158 +1,55 @@
 ---
 name: ty
 description:
-  Guide for using ty, the extremely fast Python type checker and language
-  server. Use this when type checking Python code or setting up type checking in
-  Python projects.
+  Guide for using ty, the fast Python type checker. Use this when type checking
+  Python code.
 ---
 
 # ty
 
-ty is an extremely fast Python type checker and language server. It replaces
-mypy, Pyright, and other type checkers.
+ty is the fast type checker behind the editor and the agent post-edit hook.
 
-## When to use ty
+**In this project mypy (strict, django-stubs, in `lncrawler-api/pyproject.toml`)
+is the reference type checker. Both must pass (`scripts/check.sh` runs both), so
+ty being quieter is never a reason to drop or silence a mypy finding, and mypy
+never excuses a ty one.**
 
-**Always use ty for Python type checking**, especially if you see:
+Pinned `ty==1.4.0`. Config is `[tool.ty.*]` in `lncrawler-api/pyproject.toml`:
+Python 3.15, `python = ".venv"`, `extra-paths = ["../lncrawler-crawler"]` so
+`import lncrawl...` resolves, plus a `missing-attribute = "warn"` override for
+`lncrawler_api/tests/**`.
 
-- `[tool.ty]` section in `pyproject.toml`
-- A `ty.toml` configuration file
+## Run it
 
-## How to invoke ty
-
-- `uv run ty ...` - Use when ty is in the project's dependencies to ensure you
-  use the pinned version or when ty is installed globally and you are in a
-  project so the virtual environment is updated.
-- `uvx ty ...` - Use when ty is not a project dependency, or for quick one-off
-  checks
-- `ty ...` - Use if ty is installed globally
-
-## Commands
-
-### Type checking
-
-```bash
-ty check                      # Check all files in current directory
-ty check path/to/file.py      # Check specific file
-ty check src/                 # Check specific directory
-```
-
-In a uv project, `uv check` runs `ty` with the project's environment. Use
-`ty check path/to/file.py` to select an individual project file. For a script
-with inline dependencies, use `uv check --script script.py`.
-
-### Rule configuration
-
-```bash
-ty check --error possibly-unresolved-reference   # Treat as error
-ty check --warn division-by-zero                 # Treat as warning
-ty check --ignore import-not-found               # Disable rule
-ty explain rule import-not-found                 # Explain the rule and its history
-```
-
-### Python version targeting
-
-```bash
-ty check --python-version 3.12     # Check against Python 3.12
-ty check --python-platform linux   # Target Linux platform
-```
-
-## Configuration
-
-ty is configured in `pyproject.toml` or `ty.toml`:
-
-```toml
-# pyproject.toml
-[tool.ty.environment]
-python-version = "3.12"
-
-[tool.ty.rules]
-possibly-unresolved-reference = "warn"
-division-by-zero = "error"
-
-[tool.ty.src]
-include = ["src/**/*.py"]
-exclude = ["**/migrations/**"]
-
-[tool.ty.terminal]
-output-format = "full"
-```
-
-### Per-file overrides
-
-Use overrides to apply different rules to specific files, such as relaxing rules
-for tests or scripts that have different typing requirements than production
-code:
-
-```toml
-[[tool.ty.overrides]]
-include = ["tests/**", "**/test_*.py"]
-
-[tool.ty.overrides.rules]
-possibly-unresolved-reference = "warn"
-```
-
-## Language server
-
-This plugin automatically configures the ty language server for Python files
-(`.py` and `.pyi`).
-
-## Migrating from other tools
-
-### mypy → ty
-
-```bash
-mypy .                        → ty check
-mypy path/to/file.py          → ty check path/to/file.py
-```
-
-### Pyright → ty
-
-```bash
-pyright .                     → ty check
-pyright path/to/file.py       → ty check path/to/file.py
-```
-
-## Common patterns
-
-### Don't add ignore comments
-
-Fix type errors instead of suppressing them. Only add ignore comments when
-explicitly requested by the user. Use `ty: ignore`, not `type: ignore`, and
-prefer rule-specific ignores:
-
-```python
-# Good: rule-specific ignore
-x = undefined_var  # ty: ignore[unresolved-reference]
-
-# Bad: blanket ty ignore
-x = undefined_var  # ty: ignore
-
-# Bad: tool agnostic blanket ignore
-x = undefined_var  # type: ignore
-```
-
-## Documentation
-
-For detailed information, read the official documentation:
-
-- https://docs.astral.sh/ty/
-
-
----
-
-*Copied from [astral-sh/agent-plugins](https://github.com/astral-sh/agent-plugins) (`plugins/astral/skills/`), © Astral Software Inc. and contributors, MIT License (see upstream `LICENSE-MIT`). Local additions below this file's "## This project" heading are this repo's own.*
-
-## This project
-
-**In this project, mypy (strict mode + the django-stubs plugin, configured in `lncrawler-api/pyproject.toml`) is the reference type checker. ty is for fast feedback only (editor + the agent post-edit hook). Both must pass (`scripts/check.sh` runs both) -- never replace mypy with ty, and never drop a mypy finding because ty is quieter, or vice versa.**
-
-ty is pinned (`ty==1.4.0`) and configured in `[tool.ty.environment]` in `lncrawler-api/pyproject.toml` (Python 3.15, `python = ".venv"`, `extra-paths = ["../lncrawler-crawler"]` so `lncrawl` imports resolve).
+Always `uv run ty` (or the venv binary) so the version matches `uv.lock`. Never
+`uvx ty`.
 
 ```bash
 cd lncrawler-api && uv run ty check . ../lncrawler-crawler/lncrawl ../lncrawler-crawler/sources
-cd lncrawler-api && uv run ty check path/to/file.py   # single file (what the agent hook runs)
+cd lncrawler-api && uv run ty check path/to/file.py   # single file, what the agent hook runs
 scripts/check.sh --only ty                            # from repo root
 ```
 
-Fix type errors in code; do not add blanket ignore comments. If a suppression is genuinely unavoidable, use the narrowest form with a reason comment and expect review -- and remember mypy strict (the reference) does not read `ty: ignore` comments.
+## The config is off-limits
+
+Rule levels, per-file overrides and the Python version live in the API's
+`pyproject.toml`. Do not pass `--error` / `--warn` / `--ignore` /
+`--python-version`, and do not add a `ty.toml`. Ask the user before touching the
+config.
+
+## Suppressions
+
+Fix the type error; do not add an ignore comment. If one is genuinely
+unavoidable, use the narrowest form with a reason comment and expect review:
+
+```python
+x = undefined_var  # ty: ignore[unresolved-reference]  -- re-exported dynamically
+```
+
+Never a blanket `ty: ignore`, and never `# type: ignore` for a ty finding --
+mypy strict is the reference and does not read `ty: ignore` comments.
+
+---
+
+*Derived from [astral-sh/agent-plugins](https://github.com/astral-sh/agent-plugins)
+(MIT, © Astral Software Inc. and contributors), trimmed to what this repo uses.*

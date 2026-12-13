@@ -1,7 +1,7 @@
 from django.contrib import admin
 
-from ..models import Review, ReviewReaction
-from ._typed import TypedModelAdmin
+from lncrawler_api.admin._typed import TypedModelAdmin
+from lncrawler_api.models import Review, ReviewReaction
 
 
 @admin.register(Review)

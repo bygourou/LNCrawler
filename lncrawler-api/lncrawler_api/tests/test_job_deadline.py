@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from typing import Any, ClassVar, Never, cast
@@ -126,7 +126,7 @@ class JobDeadlineTests(SimpleTestCase):
     def test_the_job_process_reads_it_as_a_site_failure(self) -> None:
         # `_run_download_process` fails the job on an expected crawler error, and a deadline
         # is one: no retry, no issue report, the job ends `failed`.
-        from ..services.downloader_helpers import _is_expected_crawler_error
+        from lncrawler_api.services.downloader_helpers import _is_expected_crawler_error
 
         self.assertTrue(_is_expected_crawler_error(JobDeadlineExceeded("late")))
 

@@ -16,20 +16,27 @@ from django.db import connection
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
-from ..models import Author, Candidate, ExternalSource, Novel, NovelFromSource, Tag
-from ..services import llm_tasks
-from ..services.author_merge_service import merge_authors
-from ..services.candidate_blocks import blocked_pairs, pair_key
-from ..services.candidate_service import (
+from lncrawler_api.models import (
+    Author,
+    Candidate,
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    Tag,
+)
+from lncrawler_api.services import llm_tasks
+from lncrawler_api.services.author_merge_service import merge_authors
+from lncrawler_api.services.candidate_blocks import blocked_pairs, pair_key
+from lncrawler_api.services.candidate_service import (
     CandidateError,
     apply_candidate,
     redecide_candidate,
     reject_candidate,
     undo_candidate,
 )
-from ..services.merge_service import merge_tags
-from .helpers import MergeTestCase, bare_novel, make_novel
-from .test_candidate_finders import pair_row
+from lncrawler_api.services.merge_service import merge_tags
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel, make_novel
+from lncrawler_api.tests.test_candidate_finders import pair_row
 
 YES = {"answer": "yes", "confidence": 0.9, "reason": "same work"}
 

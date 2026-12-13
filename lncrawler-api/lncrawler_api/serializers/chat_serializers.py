@@ -2,8 +2,8 @@ from typing import Any
 
 from rest_framework import serializers
 
-from ..models.chat_models import ChatMessage
-from .users_serializers import UserSerializer
+from lncrawler_api.models.chat_models import ChatMessage
+from lncrawler_api.serializers.users_serializers import UserSerializer
 
 PARENT_PREVIEW_LENGTH = 200
 

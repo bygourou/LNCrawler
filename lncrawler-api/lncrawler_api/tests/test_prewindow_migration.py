@@ -13,8 +13,8 @@ attaches it as a constraint, and Postgres renames the index to the constraint's 
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
 
-from ..models import Chapter, ExternalSource, Job
-from .helpers import bare_novel, make_source
+from lncrawler_api.models import Chapter, ExternalSource, Job
+from lncrawler_api.tests.helpers import bare_novel, make_source
 
 INDEXES = {
     # name: (unique, index-definition fragment)

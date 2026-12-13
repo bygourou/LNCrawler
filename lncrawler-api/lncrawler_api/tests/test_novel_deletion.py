@@ -14,9 +14,9 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from ..admin.source_admin import ExternalSourceAdmin, NovelFromSourceAdmin
-from ..management.commands.prune_library import Command
-from ..models import (
+from lncrawler_api.admin.source_admin import ExternalSourceAdmin, NovelFromSourceAdmin
+from lncrawler_api.management.commands.prune_library import Command
+from lncrawler_api.models import (
     ExternalSource,
     Job,
     Novel,
@@ -28,17 +28,17 @@ from ..models import (
     ReadingListItem,
     Review,
 )
-from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
-from ..services.merge_service import merge_novels
-from ..services.novel_deletion import (
+from lncrawler_api.services.folder_guard import BUSY_MESSAGE, FolderBusy
+from lncrawler_api.services.merge_service import merge_novels
+from lncrawler_api.services.novel_deletion import (
     after_source_deleted,
     delete_novel,
     sweep_stale_quarantine,
 )
-from ..services.novel_operations import file_journal
-from ..services.prune.common import PruneCommand
-from ..services.prune.orphans import _alias_target
-from .helpers import MergeTestCase, bare_novel, make_source
+from lncrawler_api.services.novel_operations import file_journal
+from lncrawler_api.services.prune.common import PruneCommand
+from lncrawler_api.services.prune.orphans import _alias_target
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel, make_source
 
 
 class DeleteNovelTests(MergeTestCase):

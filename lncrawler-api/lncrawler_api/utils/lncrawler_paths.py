@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 
-from .slug import slugify
+from lncrawler_api.utils.slug import slugify
 
 logger = logging.getLogger("lncrawler_api")
 

@@ -2,7 +2,7 @@
 
 from django.test import SimpleTestCase
 
-from ..utils.title_signals import (
+from lncrawler_api.utils.title_signals import (
     edition_label_from_title,
     edition_markers,
     effective_edition,

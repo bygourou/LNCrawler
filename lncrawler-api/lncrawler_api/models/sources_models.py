@@ -13,7 +13,7 @@ from django.db.models import Case, Count, Exists, F, OuterRef, Q, QuerySet, Valu
 from django.db.models.functions import Upper
 from django.utils.text import slugify as django_slugify
 
-from .novels_models import (
+from lncrawler_api.models.novels_models import (
     AlternativeTitle,
     Author,
     Editor,
@@ -24,21 +24,20 @@ from .novels_models import (
 )
 
 logger = logging.getLogger("lncrawler_api")
-from ..db_functions import search_norm
-from ..db_locks import lock_pks
-from ..utils import lncrawler_paths
-from ..utils.slug import slugify
-from ..utils.title_signals import edition_label_from_title
-from .chapter_models import Chapter as Chapter  # noqa: PLC0414 -- explicit re-export for mypy
-from .chapter_models import Volume as Volume  # noqa: PLC0414 -- explicit re-export for mypy
-from .external_source_models import ExternalSource
-from .source_helpers import resolve_output_path
+from lncrawler_api.db_functions import search_norm
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models.chapter_models import Chapter as Chapter  # noqa: PLC0414 -- explicit re-export for mypy
+from lncrawler_api.models.chapter_models import Volume as Volume  # noqa: PLC0414 -- explicit re-export for mypy
+from lncrawler_api.models.external_source_models import ExternalSource
+from lncrawler_api.models.source_helpers import resolve_output_path
+from lncrawler_api.utils import lncrawler_paths
+from lncrawler_api.utils.slug import slugify
+from lncrawler_api.utils.title_signals import edition_label_from_title
 
 if TYPE_CHECKING:
     from auth_app.models import CustomUser
-
-    from .downloader_models import Job
-from .source_links import (
+    from lncrawler_api.models.downloader_models import Job
+from lncrawler_api.models.source_links import (
     TAG_IMPORT_ATTEMPTS,
     AuthorImportError,  # noqa: F401 -- accessed as sources_models.AuthorImportError by services.importer
     TagImportError,
@@ -549,7 +548,7 @@ class NovelFromSource(models.Model):
         moved: that raises ``SourceFolderConflict``.
         """
         # Local: the folder guard imports the models.
-        from ..services.folder_guard import locked
+        from lncrawler_api.services.folder_guard import locked
 
         # Only a source folder is added inside the novel folder; the novel folder itself does
         # not move here, so an active crawl of this novel does not block the import.
@@ -667,7 +666,7 @@ class NovelFromSource(models.Model):
         """
         # Local: the importer imports this module's models.
 
-        from ..services.importer import import_source
+        from lncrawler_api.services.importer import import_source
 
         return import_source(meta_json_path, added_by=added_by, job=job)
 
@@ -677,7 +676,7 @@ class NovelFromSource(models.Model):
         """
         try:
             # Use dynamic import to avoid circular dependency
-            from ..services.covers.overview import generate_overview
+            from lncrawler_api.services.covers.overview import generate_overview
 
             return bool(generate_overview(self))
         except Exception as e:  # noqa: BLE001 -- cover generation is best-effort and must never fail the import
@@ -692,7 +691,7 @@ class NovelFromSource(models.Model):
         """
         try:
             # Use dynamic import to avoid circular dependency
-            from ..services.covers.resize import generate_cover_min
+            from lncrawler_api.services.covers.resize import generate_cover_min
 
             return bool(generate_cover_min(self, width, height, quality))
         except Exception as e:  # noqa: BLE001 -- cover generation is best-effort and must never fail the import
@@ -712,9 +711,12 @@ class NovelFromSource(models.Model):
         A folder another row of the novel also uses is left alone.
         """
         # Local: the folder guard and the file journal import the models.
-        from ..services.folder_guard import locked_move
-        from ..services.novel_operations import file_journal
-        from ..utils.lncrawler_paths import new_quarantine_path, remove_quarantined
+        from lncrawler_api.services.folder_guard import locked_move
+        from lncrawler_api.services.novel_operations import file_journal
+        from lncrawler_api.utils.lncrawler_paths import (
+            new_quarantine_path,
+            remove_quarantined,
+        )
 
         with (
             nullcontext(files) if files is not None else file_journal() as journal,

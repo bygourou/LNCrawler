@@ -4,9 +4,9 @@ from typing import TYPE_CHECKING
 from django.http import Http404
 
 if TYPE_CHECKING:
-    from ..models.chapter_models import Chapter
-    from ..models.novels_models import Novel
-    from ..models.sources_models import NovelFromSource
+    from lncrawler_api.models.chapter_models import Chapter
+    from lncrawler_api.models.novels_models import Novel
+    from lncrawler_api.models.sources_models import NovelFromSource
 from django.shortcuts import get_object_or_404
 
 
@@ -22,7 +22,7 @@ def resolve_novel_slug(novel_slug: str, related: Iterable[str] = ()) -> Novel:
     Raises ``Http404`` when neither a novel nor an alias matches, mirroring
     ``get_object_or_404``.
     """
-    from ..models import Novel, NovelAlias
+    from lncrawler_api.models import Novel, NovelAlias
 
     novel = Novel.objects.select_related(*related).filter(slug=novel_slug).first()
     if novel is not None:

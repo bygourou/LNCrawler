@@ -14,18 +14,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
-
-from ..models.novels_models import Novel
-from ..models.users_models import ReadingList, ReadingListCollaborator, ReadingListItem
-from ..serializers import (
+from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.models.users_models import (
+    ReadingList,
+    ReadingListCollaborator,
+    ReadingListItem,
+)
+from lncrawler_api.serializers import (
     ReadingListCollaboratorSerializer,
     ReadingListItemSerializer,
     ReadingListSerializer,
     get_reading_list_role,
 )
-from ..utils.pagination import paginated_response as _paginated_response
-from ..utils.query_helpers import novel_queryset, reading_lists_queryset
-from ..utils.responses import forbidden as _forbidden
+from lncrawler_api.utils.pagination import paginated_response as _paginated_response
+from lncrawler_api.utils.query_helpers import novel_queryset, reading_lists_queryset
+from lncrawler_api.utils.responses import forbidden as _forbidden
 
 User = get_user_model()
 

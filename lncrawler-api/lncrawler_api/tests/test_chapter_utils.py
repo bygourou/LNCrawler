@@ -10,7 +10,7 @@ from django.test import TestCase
 
 class ChapterHasContentTests(TestCase):
     def test_success_true_is_authoritative(self) -> None:
-        from ..utils import chapter_utils
+        from lncrawler_api.utils import chapter_utils
 
         self.assertTrue(
             chapter_utils.chapter_dict_has_content(
@@ -19,7 +19,7 @@ class ChapterHasContentTests(TestCase):
         )
 
     def test_success_false_falls_back_to_body(self) -> None:
-        from ..utils import chapter_utils
+        from lncrawler_api.utils import chapter_utils
 
         # Failed chapter: placeholder body -> False.
         self.assertFalse(
@@ -35,7 +35,7 @@ class ChapterHasContentTests(TestCase):
         )
 
     def test_legacy_dicts_fall_back_to_body_scan(self) -> None:
-        from ..utils import chapter_utils
+        from lncrawler_api.utils import chapter_utils
 
         self.assertFalse(
             chapter_utils.chapter_dict_has_content({"body": chapter_utils.FAIL_MESSAGE})
@@ -54,7 +54,7 @@ class ChapterArchiveWriteTests(TestCase):
         import sys
         from pathlib import Path
 
-        from ..utils import chapter_utils
+        from lncrawler_api.utils import chapter_utils
 
         crawler_path = os.path.abspath(
             os.path.join(

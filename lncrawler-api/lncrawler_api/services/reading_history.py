@@ -3,9 +3,8 @@
 from django.db import transaction
 
 from auth_app.models import CustomUser
-
-from ..models import Chapter, Novel, NovelFromSource
-from ..models.users_models import ReadingHistory
+from lncrawler_api.models import Chapter, Novel, NovelFromSource
+from lncrawler_api.models.users_models import ReadingHistory
 
 
 def set_reading_position(

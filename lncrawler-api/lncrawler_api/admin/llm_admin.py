@@ -6,9 +6,9 @@ from django.db.models import Count, Sum
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 
-from ..models import LLMCall, LLMProviderCooldown
-from ..services import llm_service, llm_tasks
-from ._typed import TypedModelAdmin
+from lncrawler_api.admin._typed import TypedModelAdmin
+from lncrawler_api.models import LLMCall, LLMProviderCooldown
+from lncrawler_api.services import llm_service, llm_tasks
 
 
 def _providers_today() -> list[dict[str, Any]]:

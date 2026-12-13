@@ -13,18 +13,24 @@ import requests
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
-from ..models import Candidate, ExternalSource, LLMCall, LLMProviderCooldown, Tag
-from ..services import llm_service, llm_tasks
-from ..services.llm_service import (
+from lncrawler_api.models import (
+    Candidate,
+    ExternalSource,
+    LLMCall,
+    LLMProviderCooldown,
+    Tag,
+)
+from lncrawler_api.services import llm_service, llm_tasks
+from lncrawler_api.services.llm_service import (
     LLMParseError,
     Provider,
     ProviderUnavailable,
     RateLimited,
 )
-from ..services.tag_r18_service import queue_r18_candidates
-from .helpers import MergeTestCase, make_novel
-from .llm_helpers import llm_chain
-from .test_llm_runner import make_candidate, reply
+from lncrawler_api.services.tag_r18_service import queue_r18_candidates
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
+from lncrawler_api.tests.llm_helpers import llm_chain
+from lncrawler_api.tests.test_llm_runner import make_candidate, reply
 
 
 @override_settings(**llm_chain())

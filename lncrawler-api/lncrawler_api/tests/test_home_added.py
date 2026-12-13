@@ -16,10 +16,10 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
-from ..models import ExternalSource, Job, Novel, NovelFromSource
-from ..services import DownloaderService
-from ..services.novel_naming import refresh_naming
-from .helpers import make_source, payload, set_adult
+from lncrawler_api.models import ExternalSource, Job, Novel, NovelFromSource
+from lncrawler_api.services import DownloaderService
+from lncrawler_api.services.novel_naming import refresh_naming
+from lncrawler_api.tests.helpers import make_source, payload, set_adult
 
 
 class DownloadAttributionTests(TestCase):

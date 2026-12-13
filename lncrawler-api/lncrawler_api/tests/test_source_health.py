@@ -14,11 +14,17 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from ..models import ExternalSource, HarvestCandidate, Job, Novel, NovelFromSource
-from ..services import harvest_service, source_health
-from ..services.importer import _record_anomaly
-from ..utils.lncrawler_paths import job_host
-from .helpers import bare_novel, make_source
+from lncrawler_api.models import (
+    ExternalSource,
+    HarvestCandidate,
+    Job,
+    Novel,
+    NovelFromSource,
+)
+from lncrawler_api.services import harvest_service, source_health
+from lncrawler_api.services.importer import _record_anomaly
+from lncrawler_api.tests.helpers import bare_novel, make_source
+from lncrawler_api.utils.lncrawler_paths import job_host
 
 HTTP_MESSAGE = "HTTP Error 503: Service Unavailable"
 
@@ -410,7 +416,7 @@ class JobLookupTests(HealthTestCase):
 
 class HarvestPauseTests(TestCase):
     def setUp(self) -> None:
-        from ..models import HarvestCandidate, HarvestConfig
+        from lncrawler_api.models import HarvestCandidate, HarvestConfig
 
         self.config = HarvestConfig.get_solo()
         self.config.enabled = True
@@ -462,7 +468,7 @@ class HarvestPauseTests(TestCase):
     def test_a_user_job_still_runs_on_a_paused_site(self) -> None:
         # A user's own download does not come through the feeder and the claim ignores the
         # pause: only harvest respects it.
-        from ..services.downloader_service import DownloaderService
+        from lncrawler_api.services.downloader_service import DownloaderService
 
         ExternalSource.objects.create(
             source_name="paused.example",
@@ -498,8 +504,7 @@ class FailingSiteEndToEndTests(TestCase):
 
     def setUp(self) -> None:
         from lncrawl.core import taskman
-
-        from ..utils.crawler_path import ensure_crawler_on_path
+        from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
         ensure_crawler_on_path()
         taskman.reset_slowdown()

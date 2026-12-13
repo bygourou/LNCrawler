@@ -12,24 +12,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
-
-from ..models.comments_models import Comment
-from ..models.novels_models import Novel
-from ..models.reviews_models import Review
-from ..models.users_models import ProfilePinnedNovel
-from ..privacy import can_view
-from ..serializers.comments_serializers import CommentSerializer
-from ..serializers.reading_lists_serializers import ReadingListSerializer
-from ..serializers.reviews_serializers import ReviewSerializer
-from ..serializers.users_serializers import UserSerializer
-from ..utils.pagination import (
-    paginate,
-    paginated_reviews_response,
-)
-from ..utils.pagination import paginated_response as _paginated_response
-from ..utils.query_helpers import adult_allowed, exclude_adult
-from ..utils.responses import forbidden as _forbidden
-from .comments_views import _load_replies, viewer_votes
+from lncrawler_api.models.comments_models import Comment
+from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.models.reviews_models import Review
+from lncrawler_api.models.users_models import ProfilePinnedNovel
+from lncrawler_api.privacy import can_view
+from lncrawler_api.serializers.comments_serializers import CommentSerializer
+from lncrawler_api.serializers.reading_lists_serializers import ReadingListSerializer
+from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
+from lncrawler_api.serializers.users_serializers import UserSerializer
+from lncrawler_api.utils.pagination import paginate, paginated_reviews_response
+from lncrawler_api.utils.pagination import paginated_response as _paginated_response
+from lncrawler_api.utils.query_helpers import adult_allowed, exclude_adult
+from lncrawler_api.utils.responses import forbidden as _forbidden
+from lncrawler_api.views.comments_views import _load_replies, viewer_votes
 
 User = get_user_model()
 
@@ -60,7 +56,7 @@ def _comment_title_prefetches(viewer: Any) -> list[Any]:
     add ``'replies'`` here: the serializer reads replies from the
     ``comment_children`` map ``user_comments`` passes, so a prefetched
     ``replies`` would never be read — dead weight on every request."""
-    from ..models import ReadingHistory
+    from lncrawler_api.models import ReadingHistory
 
     prefetches: list[Any] = []
     if viewer.is_authenticated:
@@ -91,7 +87,7 @@ def user_library(request: Request, username: str) -> Response:
     viewer = request.user
     if not can_view(viewer, owner, "library"):
         return _forbidden("This user's library is private.")
-    from .users_views import _library_response
+    from lncrawler_api.views.users_views import _library_response
 
     # The public mirror never carries reading progress, not even for its owner.
     return _library_response(
@@ -178,7 +174,7 @@ def user_reading_lists(request: Request, username: str) -> Response:
     is_owner = viewer.is_authenticated and viewer.pk == owner.pk
     if not is_owner and not can_view(viewer, owner, "reading_lists"):
         return _forbidden("This user's reading lists are private.")
-    from ..utils.query_helpers import reading_lists_queryset
+    from lncrawler_api.utils.query_helpers import reading_lists_queryset
 
     query_set = reading_lists_queryset(viewer, full=False).filter(user=owner)
     if not is_owner:
@@ -193,7 +189,7 @@ def user_friends(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "friends"):
         return _forbidden("This user's friends are private.")
-    from .friends_views import friend_user_queryset
+    from lncrawler_api.views.friends_views import friend_user_queryset
 
     friends = friend_user_queryset(owner).order_by("username")
     return _paginated_response(

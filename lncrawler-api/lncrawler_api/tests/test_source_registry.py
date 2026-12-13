@@ -13,9 +13,9 @@ from unittest.mock import patch
 from django.conf import settings
 from django.test import TestCase
 
-from ..models import ExternalSource
-from ..services import source_registry
-from ..services.source_registry import (
+from lncrawler_api.models import ExternalSource
+from lncrawler_api.services import source_registry
+from lncrawler_api.services.source_registry import (
     RegistryEntry,
     backfill_keys,
     entry_for,

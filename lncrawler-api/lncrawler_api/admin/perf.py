@@ -3,7 +3,7 @@ from typing import Any
 from django.db.models import QuerySet
 from django.utils.functional import cached_property
 
-from ._typed import TypedPaginator
+from lncrawler_api.admin._typed import TypedPaginator
 
 
 class CappedCountPaginator(TypedPaginator[Any]):

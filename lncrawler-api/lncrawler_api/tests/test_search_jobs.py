@@ -7,10 +7,10 @@ from unittest.mock import patch
 
 from django.test import TestCase, TransactionTestCase
 
-from ..models import ExternalSource, Job, NovelFromSource
-from ..services import DownloaderService
-from ..services.downloader_helpers import _format_search_results
-from .helpers import make_novel
+from lncrawler_api.models import ExternalSource, Job, NovelFromSource
+from lncrawler_api.services import DownloaderService
+from lncrawler_api.services.downloader_helpers import _format_search_results
+from lncrawler_api.tests.helpers import make_novel
 
 PARTIAL_RESULTS: dict[str, Any] = {
     "status": "success",

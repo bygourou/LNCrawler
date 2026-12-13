@@ -62,8 +62,7 @@ from django.db.models import Case, DateTimeField, F, Q, Value, When
 from django.utils import timezone
 
 from auth_app.models import CustomUser
-
-from ..models import (
+from lncrawler_api.models import (
     AlternativeTitle,
     Chapter,
     ChapterFingerprint,
@@ -76,17 +75,21 @@ from ..models import (
     Volume,
     sources_models,
 )
-from ..models.source_helpers import truncate
-from ..models.source_links import AuthorImportError, TagImportError, _set_source_authors
-from ..models.sources_models import bulk_update_chunked
-from ..services.chapter_stats import STAT_FIELDS, refresh_chapter_stats_sql
-from ..services.novel_naming import refresh_naming
-from ..utils import chapter_utils, lncrawler_paths
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..utils.lncrawler_paths import normalize_source_name
-from ..utils.slug import slugify
-from ..utils.title_signals import edition_label_from_title, same_work
-from .record import read_record
+from lncrawler_api.models.source_helpers import truncate
+from lncrawler_api.models.source_links import (
+    AuthorImportError,
+    TagImportError,
+    _set_source_authors,
+)
+from lncrawler_api.models.sources_models import bulk_update_chunked
+from lncrawler_api.services.chapter_stats import STAT_FIELDS, refresh_chapter_stats_sql
+from lncrawler_api.services.novel_naming import refresh_naming
+from lncrawler_api.services.record import read_record
+from lncrawler_api.utils import chapter_utils, lncrawler_paths
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.lncrawler_paths import normalize_source_name
+from lncrawler_api.utils.slug import slugify
+from lncrawler_api.utils.title_signals import edition_label_from_title, same_work
 
 ensure_crawler_on_path()
 
@@ -1005,7 +1008,7 @@ def _source_key_builder(
         )
         if not spec:
             return chapter_key
-        from ..verify.sources import build_crawler_class
+        from lncrawler_api.verify.sources import build_crawler_class
 
         cls = build_crawler_class(spec)
         builder = getattr(object.__new__(cls), "chapter_key", None)
@@ -1300,7 +1303,7 @@ def _repoint_stale(
 
 def _repoint_user_data(old: Chapter, new: Chapter) -> None:
     """Move the user data of ``old`` onto ``new`` (the two relations that cascade or nullify)."""
-    from ..models import Comment, ReadingHistory
+    from lncrawler_api.models import Comment, ReadingHistory
 
     Comment.objects.filter(chapter=old).update(chapter=new)
     ReadingHistory.objects.filter(current_chapter=old).update(current_chapter=new)

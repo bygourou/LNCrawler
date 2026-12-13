@@ -3,10 +3,10 @@ from collections.abc import Iterable
 
 from bs4 import BeautifulSoup, Tag
 
-from ...core.exeptions import LNException
-from ...models import Chapter, Volume
-from ..soup.general import GeneralSoupTemplate, meta_description
-from .basic import BasicBrowserTemplate
+from lncrawl.core.exeptions import LNException
+from lncrawl.models import Chapter, Volume
+from lncrawl.templates.browser.basic import BasicBrowserTemplate
+from lncrawl.templates.soup.general import GeneralSoupTemplate, meta_description
 
 logger = logging.getLogger(__name__)
 

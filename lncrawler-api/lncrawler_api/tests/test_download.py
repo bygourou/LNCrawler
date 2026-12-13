@@ -6,7 +6,7 @@ from typing import Any, ClassVar, Never, cast
 
 from django.test import TestCase, TransactionTestCase, override_settings
 
-from ..models import Job
+from lncrawler_api.models import Job
 
 
 class ChapterFailureReportingTests(TestCase):
@@ -59,7 +59,7 @@ class DownloadImportFailureTests(TransactionTestCase):
     def test_failed_import_fails_job(self) -> None:
         from unittest import mock
 
-        from ..services import downloader_service as ds
+        from lncrawler_api.services import downloader_service as ds
 
         job = Job.objects.create(
             status=Job.STATUS_CREATED, job_type=Job.JOB_TYPE_DOWNLOAD
@@ -122,7 +122,7 @@ class DownloadExpectedErrorTests(TransactionTestCase):
     def _run_with(self, exc: BaseException) -> Job:
         from unittest import mock
 
-        from ..services import downloader_service as ds
+        from lncrawler_api.services import downloader_service as ds
 
         ds._load_app()  # put the crawler package on sys.path for isinstance
         job = Job.objects.create(
@@ -155,7 +155,7 @@ class DownloadExpectedErrorTests(TransactionTestCase):
         return job
 
     def test_source_error_fails_job_without_error_log(self) -> None:
-        from ..services.downloader_service import _load_app
+        from lncrawler_api.services.downloader_service import _load_app
 
         _load_app()
         from lncrawl.core.exeptions import LNException
@@ -197,7 +197,7 @@ class DownloadCancelTests(TransactionTestCase):
     def test_cancelled_download_is_not_imported(self) -> None:
         from unittest import mock
 
-        from ..services import downloader_service as ds
+        from lncrawler_api.services import downloader_service as ds
 
         job = Job.objects.create(
             status=Job.STATUS_CREATED, job_type=Job.JOB_TYPE_DOWNLOAD
@@ -252,7 +252,7 @@ class DownloadCancelTests(TransactionTestCase):
     def test_monitor_cancels_the_app_when_job_is_cancelled(self) -> None:
         from unittest import mock
 
-        from ..services import downloader_service as ds
+        from lncrawler_api.services import downloader_service as ds
 
         job = Job.objects.create(
             status=Job.STATUS_CREATED, job_type=Job.JOB_TYPE_DOWNLOAD

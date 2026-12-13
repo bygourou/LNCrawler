@@ -4,10 +4,10 @@ from pathlib import Path
 from django.conf import settings
 from PIL import Image
 
-from ...models import NovelFromSource
-from .hashing import dhash_file
-from .overview import generate_overview
-from .placeholders import is_placeholder_hash
+from lncrawler_api.models import NovelFromSource
+from lncrawler_api.services.covers.hashing import dhash_file
+from lncrawler_api.services.covers.overview import generate_overview
+from lncrawler_api.services.covers.placeholders import is_placeholder_hash
 
 logger = logging.getLogger("lncrawler_api")
 

@@ -11,10 +11,16 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from ..models import Chapter, ExternalSource, Novel, NovelFromSource, ReadingHistory
-from ..models.comments_models import Comment, CommentVote
-from ..utils import MAX_MESSAGE_LENGTH
-from .helpers import make_novel, make_source, payload
+from lncrawler_api.models import (
+    Chapter,
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    ReadingHistory,
+)
+from lncrawler_api.models.comments_models import Comment, CommentVote
+from lncrawler_api.tests.helpers import make_novel, make_source, payload
+from lncrawler_api.utils import MAX_MESSAGE_LENGTH
 
 
 class CommentThreadTests(TestCase):

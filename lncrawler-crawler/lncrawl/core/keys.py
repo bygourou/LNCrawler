@@ -26,10 +26,10 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from ..constants import SOURCES_DIR
+from lncrawl.constants import SOURCES_DIR
 
 if TYPE_CHECKING:
-    from .crawler import Crawler
+    from lncrawl.core.crawler import Crawler
 
 # The DB column is `Chapter.key` CharField(max_length=500).
 MAX_KEY_LENGTH = 500

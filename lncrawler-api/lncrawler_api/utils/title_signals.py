@@ -12,7 +12,7 @@ discriminants dropped that way are read back from the raw title here:
 import re
 from difflib import SequenceMatcher
 
-from .text import fold
+from lncrawler_api.utils.text import fold
 
 _PAREN_RE = re.compile(r"[\(\[\{][^)\]\}]*[\)\]\}]")
 _BRACKET_CONTENT_RE = re.compile(r"[\(\[\{]([^)\]\}]*)[\)\]\}]")

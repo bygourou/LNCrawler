@@ -27,10 +27,10 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..verify import Scorecard, verify_offline
-from ..verify.checks import CHECK_NAMES, FAIL, NA, Check
-from ..verify.sources import build_crawler_class
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.verify import Scorecard, verify_offline
+from lncrawler_api.verify.checks import CHECK_NAMES, FAIL, NA, Check
+from lncrawler_api.verify.sources import build_crawler_class
 
 ensure_crawler_on_path()
 from lncrawl.core.record import RECORD_VERSION

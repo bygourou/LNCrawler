@@ -16,11 +16,11 @@ from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
 
-from ..models import Candidate, LLMCall, Novel
-from ..services import llm_service, llm_tasks
-from .helpers import MergeTestCase, make_novel
-from .llm_helpers import llm_chain
-from .test_candidate_apply import novel_pair, two_novels
+from lncrawler_api.models import Candidate, LLMCall, Novel
+from lncrawler_api.services import llm_service, llm_tasks
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
+from lncrawler_api.tests.llm_helpers import llm_chain
+from lncrawler_api.tests.test_candidate_apply import novel_pair, two_novels
 
 
 def _chat_payload(

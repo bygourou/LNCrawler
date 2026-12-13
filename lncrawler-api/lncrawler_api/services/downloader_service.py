@@ -15,18 +15,21 @@ from django.conf import settings
 from django.utils import timezone
 
 from auth_app.models import CustomUser
-
-from ..models import Job, NovelFromSource
-from ..utils import chapter_utils
-from ..utils.crawler_path import CRAWLER_DIR, META_FILE_NAME, ensure_crawler_on_path
-from ..utils.lncrawler_paths import job_host
-from . import job_lease
-from .downloader_helpers import (
+from lncrawler_api.models import Job, NovelFromSource
+from lncrawler_api.services import job_lease
+from lncrawler_api.services.downloader_helpers import (
     _format_search_results,
     _is_expected_crawler_error,
     choose_crawl_output_path,
 )
-from .folder_guard import FolderBusy, register_crawl
+from lncrawler_api.services.folder_guard import FolderBusy, register_crawl
+from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils.crawler_path import (
+    CRAWLER_DIR,
+    META_FILE_NAME,
+    ensure_crawler_on_path,
+)
+from lncrawler_api.utils.lncrawler_paths import job_host
 
 # Configure logger
 logger = logging.getLogger("lncrawler_api")
@@ -96,7 +99,7 @@ def _flag_existing_sources(results: list[dict[str, Any]]) -> None:
     place, so pass a copy. One query covers all sources; the url is also tried
     with and without its trailing slash.
     """
-    from ..models import NovelFromSource
+    from lncrawler_api.models import NovelFromSource
 
     sources = [source for novel in results for source in novel.get("sources", [])]
     urls: set[Any] = {source.get("url") for source in sources if source.get("url")}
@@ -210,7 +213,7 @@ class DownloaderService:
         Returns the matched ``NovelFromSource`` (or ``None``) so the caller can
         keep writing to the directory that source already lives in.
         """
-        from ..models import NovelFromSource
+        from lncrawler_api.models import NovelFromSource
 
         def _most_complete(url: str) -> NovelFromSource | None:
             # The same url can exist on several novels. Prefer the row with the
@@ -262,7 +265,7 @@ class DownloaderService:
             App = _load_app()
             DownloaderService._setup_django()
 
-            from ..models import Job
+            from lncrawler_api.models import Job
 
             job = job_lease.load(job_id)
             # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
@@ -380,7 +383,7 @@ class DownloaderService:
         and the source still sits on that novel, any move of the source must lock that novel
         and sees this crawl (``locked_move``).
         """
-        from ..models import Novel, NovelFromSource
+        from lncrawler_api.models import Novel, NovelFromSource
 
         for _ in range(REGISTER_ATTEMPTS):
             novel_id = (
@@ -411,7 +414,7 @@ class DownloaderService:
         yet cannot be moved, so nothing is registered for it. The caller creates the folder
         (crawl start).
         """
-        from ..models import Novel
+        from lncrawler_api.models import Novel
 
         for _ in range(REGISTER_ATTEMPTS):
             path = choose_crawl_output_path(**choice)
@@ -442,7 +445,7 @@ class DownloaderService:
         job's ``attempt``: a process whose lease was reclaimed wrote no rows and must not write
         the job row either, so it returns without touching it.
         """
-        from .importer import ImportAborted, ImportSkipped
+        from lncrawler_api.services.importer import ImportAborted, ImportSkipped
 
         try:
             # Find meta.json file in the output directory
@@ -452,7 +455,7 @@ class DownloaderService:
                 return False, "meta.json file not found in the output directory"
 
             # Import the model
-            from ..models import NovelFromSource
+            from lncrawler_api.models import NovelFromSource
 
             # One import (a v3 record; a v2 file is refused (UnsupportedRecordVersion) and
             # the job fails); the job row is locked and its attempt checked.
@@ -498,7 +501,7 @@ class DownloaderService:
             App = _load_app()
             DownloaderService._setup_django()
 
-            from ..models import Job
+            from lncrawler_api.models import Job
 
             job = job_lease.load(job_id)
             # A cancel that landed after the supervisor claimed the job keeps its FAILED status.
@@ -568,7 +571,7 @@ class DownloaderService:
                 # get_novel_info() may be out of date.
                 existing_path = None
                 if existing_source is not None:
-                    from ..models import NovelFromSource
+                    from lncrawler_api.models import NovelFromSource
 
                     current = NovelFromSource.objects.filter(
                         pk=existing_source.pk
@@ -712,7 +715,7 @@ class DownloaderService:
         The dedicated crawler worker picks it up and runs it.
         Returns a job object that can be used to track progress.
         """
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         job = Job.objects.create(
             status=Job.STATUS_CREATED,
@@ -752,7 +755,7 @@ class DownloaderService:
         evidence the sweep exists for; only a run that could not be made
         (VerifyError, the exit-2 case) or a malformed payload fails it.
         """
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         job = None
         try:
@@ -801,7 +804,7 @@ class DownloaderService:
                 )
                 return
 
-            from ..verify import VerifyError, verify_live
+            from lncrawler_api.verify import VerifyError, verify_live
 
             try:
                 scorecard = verify_live(
@@ -861,12 +864,12 @@ class DownloaderService:
     @classmethod
     def run_job(cls, job_id: UUID | str, job_type: str, payload: Any) -> None:
         """Execute a claimed job synchronously."""
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         if job_type == Job.JOB_TYPE_DOWNLOAD:
             cls._run_download_process(job_id, payload)
         elif job_type == Job.JOB_TYPE_EPUB:
-            from .epub_service import run_epub_job
+            from lncrawler_api.services.epub_service import run_epub_job
 
             run_epub_job(job_id, payload)
         elif job_type == Job.JOB_TYPE_VERIFY:
@@ -888,7 +891,7 @@ class DownloaderService:
     @classmethod
     def get_search_status(cls, job_id: UUID | str) -> dict[str, Any]:
         """Get the current status of the search"""
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         try:
             job = Job.objects.get(id=job_id)
@@ -916,7 +919,7 @@ class DownloaderService:
     @classmethod
     def get_search_results(cls, job_id: UUID | str) -> dict[str, Any] | None:
         """Get the results of the search"""
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         try:
             job = Job.objects.get(id=job_id)
@@ -966,7 +969,7 @@ class DownloaderService:
                 "message": "Could not determine novel URL",
             }
 
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         if not job:
             job = Job.objects.create(
@@ -1033,7 +1036,7 @@ class DownloaderService:
         Returns:
             Updated job object
         """
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         try:
             job = Job.objects.get(id=job_id)
@@ -1099,7 +1102,7 @@ class DownloaderService:
     @classmethod
     def get_download_status(cls, job_id: UUID | str) -> dict[str, Any]:
         """Get the current status of the download"""
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         try:
             job = Job.objects.get(id=job_id)
@@ -1132,7 +1135,7 @@ class DownloaderService:
     @classmethod
     def get_download_results(cls, job_id: UUID | str) -> dict[str, Any]:
         """Get the results of the download"""
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         try:
             job = Job.objects.get(id=job_id)
@@ -1173,7 +1176,7 @@ class DownloaderService:
     @classmethod
     def cancel_job(cls, job_id: UUID | str) -> dict[str, Any]:
         """Cancel a job (queued or running)."""
-        from ..models import Job
+        from lncrawler_api.models import Job
 
         try:
             job = Job.objects.get(id=job_id)

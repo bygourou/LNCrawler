@@ -12,8 +12,8 @@ from collections.abc import Mapping
 from itertools import combinations
 from typing import Any
 
-from ..models import Candidate
-from .merge_common import ordered_pair
+from lncrawler_api.models import Candidate
+from lncrawler_api.services.merge_common import ordered_pair
 
 # A chain of merges longer than this is treated as a cycle and stops being followed.
 MAX_CHAIN = 100

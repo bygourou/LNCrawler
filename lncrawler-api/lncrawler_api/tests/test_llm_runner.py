@@ -10,14 +10,14 @@ from unittest import mock
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
-from ..models import Author, Candidate, ExternalSource, LLMCall, Novel, Tag
-from ..services import candidate_service, llm_service, llm_tasks
-from ..services.author_merge_service import merge_authors
-from ..services.candidate_service import CandidateError
-from ..services.llm_service import LLMError, RateLimited
-from ..services.merge_service import fold_tag, merge_novels
-from .helpers import MergeTestCase, make_novel
-from .llm_helpers import llm_chain
+from lncrawler_api.models import Author, Candidate, ExternalSource, LLMCall, Novel, Tag
+from lncrawler_api.services import candidate_service, llm_service, llm_tasks
+from lncrawler_api.services.author_merge_service import merge_authors
+from lncrawler_api.services.candidate_service import CandidateError
+from lncrawler_api.services.llm_service import LLMError, RateLimited
+from lncrawler_api.services.merge_service import fold_tag, merge_novels
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
+from lncrawler_api.tests.llm_helpers import llm_chain
 
 
 def make_candidate(
@@ -695,7 +695,7 @@ class RoundTwoFixTests(MergeTestCase):
         self.chat.assert_not_called()
 
     def test_an_undone_merge_entry_is_not_followed(self) -> None:
-        from ..services.candidate_blocks import blocked_pairs, pair_key
+        from lncrawler_api.services.candidate_blocks import blocked_pairs, pair_key
 
         make_candidate("author_merge", [1, 3], status=Candidate.STATUS_REJECTED)
         make_candidate(

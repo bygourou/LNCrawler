@@ -8,10 +8,10 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from ..models.chat_models import ChatMessage
-from ..serializers.chat_serializers import ChatMessageSerializer
-from ..utils import get_client_ip, resolve_author, validate_message
-from ..utils.pagination import paginated_response
+from lncrawler_api.models.chat_models import ChatMessage
+from lncrawler_api.serializers.chat_serializers import ChatMessageSerializer
+from lncrawler_api.utils import get_client_ip, resolve_author, validate_message
+from lncrawler_api.utils.pagination import paginated_response
 
 
 @api_view(["GET"])

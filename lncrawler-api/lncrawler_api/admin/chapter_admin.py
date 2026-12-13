@@ -7,11 +7,11 @@ from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.html import format_html
 
-from ..models import Chapter, Comment
-from ..services.chapter_stats import refresh_chapter_stats
-from ._typed import TypedModelAdmin, TypedTabularInline
-from .display import truncate
-from .perf import CappedCountPaginator
+from lncrawler_api.admin._typed import TypedModelAdmin, TypedTabularInline
+from lncrawler_api.admin.display import truncate
+from lncrawler_api.admin.perf import CappedCountPaginator
+from lncrawler_api.models import Chapter, Comment
+from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 
 
 # Inline for showing comments in Chapter admin

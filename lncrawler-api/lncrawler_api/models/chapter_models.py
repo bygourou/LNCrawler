@@ -3,8 +3,8 @@ from typing import Any, ClassVar
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
-from ..utils import chapter_access, chapter_utils
-from ..utils.chapter_label import format_chapter_label
+from lncrawler_api.utils import chapter_access, chapter_utils
+from lncrawler_api.utils.chapter_label import format_chapter_label
 
 
 class Volume(models.Model):

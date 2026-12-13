@@ -21,12 +21,12 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 
-from ..models import Novel, NovelFromSource
-from ..models.sources_models import refresh_novel_adult
-from ..utils import lncrawler_paths
-from ..utils.slug import slugify
-from ..utils.title_signals import edition_label_from_title, same_work
-from .novel_naming import refresh_naming, refresh_naming_by_id
+from lncrawler_api.models import Novel, NovelFromSource
+from lncrawler_api.models.sources_models import refresh_novel_adult
+from lncrawler_api.services.novel_naming import refresh_naming, refresh_naming_by_id
+from lncrawler_api.utils import lncrawler_paths
+from lncrawler_api.utils.slug import slugify
+from lncrawler_api.utils.title_signals import edition_label_from_title, same_work
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -73,7 +73,7 @@ class FileJournal:
             # Only an orphan source folder (a "novel/source" path that no row claims) is trashed.
             # A novel-level folder at the destination, or the folder of a live source, is never
             # touched: the move is cancelled.
-            from ..models import NovelFromSource
+            from lncrawler_api.models import NovelFromSource
 
             rel = os.path.relpath(dst, settings.LNCRAWL_OUTPUT_PATH)
             if NovelFromSource._folder_owner(rel) is not None:
@@ -162,7 +162,7 @@ def _destination_folder(
     owns that name or a row elsewhere already sits at that path. Then a free
     ``<site> [..]`` name.
     """
-    from ..models import NovelFromSource
+    from lncrawler_api.models import NovelFromSource
 
     taken: set[str] = NovelFromSource._taken_folder_names(
         target_novel, exclude_pk=source.pk
@@ -194,7 +194,7 @@ def move_source_to_novel(
     second source of the same site keeps its own folder (``<site> [..]``).
     ``files`` is the FileJournal of the surrounding operation.
     """
-    from ..models import NovelFromSource
+    from lncrawler_api.models import NovelFromSource
 
     # The caller holds the folder lock of both novels: the folder names are read now, not
     # from objects loaded before it was taken.
@@ -285,7 +285,7 @@ def find_duplicate(
 
 
 def recount_source_votes(source: NovelFromSource) -> None:
-    from ..models import NovelFromSource
+    from lncrawler_api.models import NovelFromSource
 
     up = source.votes.filter(vote_type="up").count()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     down = source.votes.filter(vote_type="down").count()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
@@ -307,7 +307,7 @@ def _repoint_chapter_data(
     when the dedupe runs). Neither relation is unique on the chapter, so
     repointing cannot collide.
     """
-    from ..models import Chapter, Comment
+    from lncrawler_api.models import Chapter, Comment
 
     winner_chapters = list(winner.chapters.all())  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     by_url = {ch.url: ch for ch in winner_chapters if ch.url}
@@ -363,7 +363,12 @@ def dedupe_source(
     It must be passed explicitly: the winner's own ``novel`` can still be the
     original novel at this point, and comments would land on the wrong one.
     """
-    from ..models import NovelFromSource, ReadingHistory, SourceVote, WeeklySourceView
+    from lncrawler_api.models import (
+        NovelFromSource,
+        ReadingHistory,
+        SourceVote,
+        WeeklySourceView,
+    )
 
     loser_novel_id = loser.novel_id
 
@@ -431,7 +436,7 @@ def dedupe_source(
 
 def recount_comment_count(novel: Novel) -> int:
     """Recompute the denormalized novel-level comment count from scratch."""
-    from ..models import Comment
+    from lncrawler_api.models import Comment
 
     novel.comment_count = (
         Comment.objects.filter(novel=novel).count()

@@ -3,11 +3,11 @@ from typing import TYPE_CHECKING
 
 from django.db import transaction
 
-from ..db_locks import lock_pks
-from .novels_models import Author
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models.novels_models import Author
 
 if TYPE_CHECKING:
-    from .sources_models import NovelFromSource
+    from lncrawler_api.models.sources_models import NovelFromSource
 
 TAG_IMPORT_ATTEMPTS = 3
 

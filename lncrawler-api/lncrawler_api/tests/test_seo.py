@@ -6,8 +6,8 @@ from typing import Any
 
 from django.urls import reverse
 
-from ..models import AlternativeTitle, Chapter, NovelFromSource, Tag
-from .helpers import LanguageAwareSourceTestCase
+from lncrawler_api.models import AlternativeTitle, Chapter, NovelFromSource, Tag
+from lncrawler_api.tests.helpers import LanguageAwareSourceTestCase
 
 
 def _ld(response: Any) -> Any:

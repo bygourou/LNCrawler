@@ -2,7 +2,7 @@
 
 from lxml_html_clean import Cleaner
 
-from .text import strip_html
+from lncrawler_api.utils.text import strip_html
 
 # Chapter bodies come from arbitrary third-party sites. Most crawler adapters
 # clean them at ingestion, but some (e.g. wattpad) return raw remote HTML, so we

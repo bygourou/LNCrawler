@@ -26,29 +26,30 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
-
-from ..languages import parse_languages
-from ..models.novels_models import Novel, NovelRating, NovelSimilarity
-from ..models.sources_models import NovelFromSource
-from ..models.users_models import (
+from lncrawler_api.languages import parse_languages
+from lncrawler_api.models.novels_models import Novel, NovelRating, NovelSimilarity
+from lncrawler_api.models.sources_models import NovelFromSource
+from lncrawler_api.models.users_models import (
     LibraryFolder,
     NovelBookmark,
     ReaderSettingsSlot,
     ReadingHistory,
 )
-from ..serializers.novels_serializers import NovelSerializer
-from ..serializers.reading_history_serializers import ReadingHistorySerializer
-from ..serializers.users_serializers import (
+from lncrawler_api.serializers.novels_serializers import NovelSerializer
+from lncrawler_api.serializers.reading_history_serializers import (
+    ReadingHistorySerializer,
+)
+from lncrawler_api.serializers.users_serializers import (
     ReaderSettingsWriteSerializer,
     UserSerializer,
     reader_settings_slot_data,
 )
-from ..services.reading_history import set_reading_position
-from ..utils import resolve_novel_slug
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
-from ..utils.pagination import paginate
-from ..utils.query_helpers import (
+from lncrawler_api.services.reading_history import set_reading_position
+from lncrawler_api.utils import resolve_novel_slug
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
+from lncrawler_api.utils.pagination import paginate
+from lncrawler_api.utils.query_helpers import (
     adult_allowed,
     exclude_adult,
     most_viewed_novel_ids,

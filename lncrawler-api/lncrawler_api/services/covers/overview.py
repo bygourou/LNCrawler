@@ -7,8 +7,8 @@ from typing import ClassVar
 from django.conf import settings
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-from ...models import NovelFromSource
-from .html_text import HTMLTextExtractor
+from lncrawler_api.models import NovelFromSource
+from lncrawler_api.services.covers.html_text import HTMLTextExtractor
 
 logger = logging.getLogger("lncrawler_api")
 

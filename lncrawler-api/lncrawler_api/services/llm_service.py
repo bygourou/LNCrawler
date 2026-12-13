@@ -30,7 +30,7 @@ from django.conf import settings
 from django.db.models import Count, QuerySet, Sum
 from django.utils import timezone
 
-from ..models import LLMCall, LLMProviderCooldown
+from lncrawler_api.models import LLMCall, LLMProviderCooldown
 
 logger = logging.getLogger("lncrawler_api.merge")
 

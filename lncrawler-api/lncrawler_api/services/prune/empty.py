@@ -14,9 +14,8 @@ from lncrawler_api.models import (
     SourceVote,
 )
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
+from lncrawler_api.services.prune.common import PruneCommand
 from lncrawler_api.utils import chapter_access, chapter_utils
-
-from .common import PruneCommand
 
 
 class EmptySourcesMixin:

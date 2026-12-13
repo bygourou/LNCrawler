@@ -13,14 +13,14 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import Candidate, Novel, NovelFromSource, Tag
-from ..models.sources_models import refresh_adult_for_tags
-from . import llm_tasks
-from .author_merge_service import undo_author_entry
-from .folder_guard import BUSY_MESSAGE, FolderBusy
-from .merge_service import MergeError, undo_tag_entry
-from .split_service import SplitError, split_novel
-from .tag_merge_service import NeedsReview, PlanChanged
+from lncrawler_api.models import Candidate, Novel, NovelFromSource, Tag
+from lncrawler_api.models.sources_models import refresh_adult_for_tags
+from lncrawler_api.services import llm_tasks
+from lncrawler_api.services.author_merge_service import undo_author_entry
+from lncrawler_api.services.folder_guard import BUSY_MESSAGE, FolderBusy
+from lncrawler_api.services.merge_service import MergeError, undo_tag_entry
+from lncrawler_api.services.split_service import SplitError, split_novel
+from lncrawler_api.services.tag_merge_service import NeedsReview, PlanChanged
 
 logger = logging.getLogger("lncrawler_api.merge")
 

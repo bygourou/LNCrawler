@@ -29,12 +29,12 @@ from django.db import connection, transaction
 from django.db.models import Count, Q
 from scipy import sparse
 
-from ..db_locks import lock_pks
-from ..models import Candidate, Tag
-from . import embedding_service, llm_service
-from .candidate_blocks import blocked_pairs, pair_key
-from .merge_common import sorted_pk_signature
-from .merge_service import MergeError, apply_rename, fold_tag
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models import Candidate, Tag
+from lncrawler_api.services import embedding_service, llm_service
+from lncrawler_api.services.candidate_blocks import blocked_pairs, pair_key
+from lncrawler_api.services.merge_common import sorted_pk_signature
+from lncrawler_api.services.merge_service import MergeError, apply_rename, fold_tag
 
 logger = logging.getLogger("lncrawler_api.merge")
 

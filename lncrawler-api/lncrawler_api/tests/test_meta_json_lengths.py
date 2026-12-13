@@ -7,7 +7,7 @@ import tempfile
 
 from django.test import TestCase, override_settings
 
-from ..models import NovelFromSource
+from lncrawler_api.models import NovelFromSource
 
 
 class LongMetaTests(TestCase):

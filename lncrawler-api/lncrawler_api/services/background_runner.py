@@ -54,9 +54,10 @@ from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Value, When
 from django.utils import timezone
 
-from ..models import Chapter, ChapterFingerprint, Job, NovelFromSource
-from ..utils import chapter_access
-from ..utils.chapter_utils import (
+from lncrawler_api.models import Chapter, ChapterFingerprint, Job, NovelFromSource
+from lncrawler_api.services.folder_guard import ACTIVE_CRAWL_STATUSES
+from lncrawler_api.utils import chapter_access
+from lncrawler_api.utils.chapter_utils import (
     ArchiveStreamError,
     ChapterReadError,
     SourceLockTimeout,
@@ -64,8 +65,7 @@ from ..utils.chapter_utils import (
     iter_source_chapters,
     source_lock,
 )
-from ..utils.crawler_path import ensure_crawler_on_path
-from .folder_guard import ACTIVE_CRAWL_STATUSES
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 

@@ -20,8 +20,8 @@ from django.conf import settings
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from ..models import ScheduledTask
-from ..scheduler import (
+from lncrawler_api.models import ScheduledTask
+from lncrawler_api.scheduler import (
     DEFAULT_TASK_MAX_RUNTIME,
     HOUR,
     WEEKLY_TASK_MAX_RUNTIME,

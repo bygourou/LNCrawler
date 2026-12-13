@@ -2,13 +2,13 @@
 
 from django.test import TestCase
 
-from ..models import HarvestCandidate, Job
+from lncrawler_api.models import HarvestCandidate, Job
 
 
 class HarvestServiceTests(TestCase):
     def setUp(self) -> None:
-        from ..models import HarvestCandidate, HarvestConfig
-        from ..services import harvest_service
+        from lncrawler_api.models import HarvestCandidate, HarvestConfig
+        from lncrawler_api.services import harvest_service
 
         self.harvest_service = harvest_service
         self.HarvestCandidate = HarvestCandidate
@@ -116,12 +116,12 @@ class HarvestServiceTests(TestCase):
 
 class HarvestCreateCandidatesTests(TestCase):
     def test_long_url_is_stored_and_overlong_url_and_title_are_handled(self) -> None:
-        from ..management.commands.harvest_browse import (
+        from lncrawler_api.management.commands.harvest_browse import (
             MAX_TITLE_LEN,
             MAX_URL_LEN,
             _create_candidates,
         )
-        from ..models import HarvestCandidate
+        from lncrawler_api.models import HarvestCandidate
 
         long_url = "https://a.example/" + "x" * 1500
         too_long_url = "https://a.example/" + "x" * MAX_URL_LEN

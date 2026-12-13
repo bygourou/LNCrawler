@@ -73,10 +73,9 @@ from lncrawler_api.services.novel_operations import (
     recount_comment_count,
     recount_source_votes,
 )
-
-from . import purge_v2
-from .common import PruneCommand, logger
-from .deletion import StaleNovel
+from lncrawler_api.services.prune import purge_v2
+from lncrawler_api.services.prune.common import PruneCommand, logger
+from lncrawler_api.services.prune.deletion import StaleNovel
 
 APPLIED_FILENAME = "purge_applied.json"
 

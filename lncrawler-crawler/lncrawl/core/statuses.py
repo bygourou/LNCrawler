@@ -16,7 +16,7 @@ that pass ``"ongoing"``. Whitespace is the caller's business: every converted ca
 the ``.lower()``/``.strip()`` it had, so the values stay exactly what they were.
 """
 
-from ..models import NovelStatus
+from lncrawl.models import NovelStatus
 
 # The keys the shared parser knows. A local map stays for anything outside this table.
 COMMON_STATUSES = {

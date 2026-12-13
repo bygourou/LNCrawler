@@ -9,16 +9,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
-
-from ..models.reviews_models import Review, ReviewReaction
-from ..serializers.reviews_serializers import (
+from lncrawler_api.models.reviews_models import Review, ReviewReaction
+from lncrawler_api.serializers.reviews_serializers import (
     ReactionCreateSerializer,
     ReviewCreateSerializer,
     ReviewSerializer,
 )
-from ..utils import resolve_novel_slug
-from ..utils.ip_utils import get_client_ip
-from ..utils.pagination import paginated_reviews_response
+from lncrawler_api.utils import resolve_novel_slug
+from lncrawler_api.utils.ip_utils import get_client_ip
+from lncrawler_api.utils.pagination import paginated_reviews_response
 
 
 @api_view(["GET"])

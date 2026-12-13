@@ -10,11 +10,11 @@ from django.urls import path, reverse
 from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 
-from ..models import NovelFromSource, PlaceholderCover
-from ..services.covers.duplicates import duplicate_cover_groups
-from ..services.covers.placeholders import mark_placeholder
-from ..utils.media_utils import build_media_url
-from ._typed import TypedModelAdmin
+from lncrawler_api.admin._typed import TypedModelAdmin
+from lncrawler_api.models import NovelFromSource, PlaceholderCover
+from lncrawler_api.services.covers.duplicates import duplicate_cover_groups
+from lncrawler_api.services.covers.placeholders import mark_placeholder
+from lncrawler_api.utils.media_utils import build_media_url
 
 DUPLICATES_LIMIT = 100
 SAMPLES_PER_GROUP = 5

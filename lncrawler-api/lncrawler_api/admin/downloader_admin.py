@@ -1,7 +1,7 @@
 from django.contrib import admin
 
-from ..models import Job
-from ._typed import TypedModelAdmin
+from lncrawler_api.admin._typed import TypedModelAdmin
+from lncrawler_api.models import Job
 
 
 @admin.register(Job)

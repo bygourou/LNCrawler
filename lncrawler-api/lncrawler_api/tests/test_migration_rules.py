@@ -17,7 +17,7 @@ from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase, TransactionTestCase
 
-from .helpers import drop_leaked_prewindow_index
+from lncrawler_api.tests.helpers import drop_leaked_prewindow_index
 
 APP = "lncrawler_api"
 

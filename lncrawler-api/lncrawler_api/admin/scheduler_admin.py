@@ -13,10 +13,9 @@ from django.urls import path, reverse
 from django.urls.resolvers import URLPattern
 from django.utils import timezone
 
+from lncrawler_api.admin._typed import TypedModelAdmin
 from lncrawler_api.models import HarvestCandidate, HarvestConfig, ScheduledTask
-
-from ..services import harvest_service
-from ._typed import TypedModelAdmin
+from lncrawler_api.services import harvest_service
 
 logger = logging.getLogger("lncrawler_api.harvest")
 
@@ -143,7 +142,7 @@ class ScheduledTaskAdmin(TypedModelAdmin[ScheduledTask]):
         return redirect(reverse("admin:index"))
 
     def _handle_management_action(self, request: HttpRequest) -> None:
-        from ..scheduler import scheduler
+        from lncrawler_api.scheduler import scheduler
 
         action = request.POST.get("action")
         if action in HARVEST_ACTIONS and not cast(AbstractUser, request.user).has_perm(
@@ -205,7 +204,7 @@ def operations_context(request: HttpRequest) -> dict[str, Any] | None:
         "lncrawler_api.change_scheduledtask"
     ):
         return None
-    from ..scheduler import scheduler, scheduler_enabled
+    from lncrawler_api.scheduler import scheduler, scheduler_enabled
 
     counts = {
         status: HarvestCandidate.objects.filter(status=status).count()

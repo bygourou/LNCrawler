@@ -7,10 +7,9 @@ from django.conf import settings
 
 from lncrawler_api.models import Job, Novel, NovelAlias
 from lncrawler_api.services.folder_guard import ACTIVE_CRAWL_STATUSES
+from lncrawler_api.services.prune.common import PruneCommand
 from lncrawler_api.utils.lncrawler_paths import move_and_merge_directory
 from lncrawler_api.utils.slug import slugify
-
-from .common import PruneCommand
 
 
 class UnregisteredFoldersMixin:

@@ -21,7 +21,7 @@ from typing import Any, ClassVar, cast
 
 from django.test import SimpleTestCase
 
-from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from lncrawl.core.keys import chapter_key as default_chapter_key

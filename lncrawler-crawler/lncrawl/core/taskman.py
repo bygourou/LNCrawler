@@ -8,8 +8,12 @@ from threading import Lock, Semaphore
 from types import TracebackType
 from typing import Any, Literal, Self
 
-from ..constants import DEFAULT_WORKERS, MAX_REQUESTS_PER_DOMAIN, RATE_LIMIT_STATUSES
-from ..utils.ratelimit import RateLimiter
+from lncrawl.constants import (
+    DEFAULT_WORKERS,
+    MAX_REQUESTS_PER_DOMAIN,
+    RATE_LIMIT_STATUSES,
+)
+from lncrawl.utils.ratelimit import RateLimiter
 
 logger = logging.getLogger(__name__)
 

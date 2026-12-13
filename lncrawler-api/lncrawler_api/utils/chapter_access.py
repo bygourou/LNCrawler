@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..models.chapter_models import Chapter
+    from lncrawler_api.models.chapter_models import Chapter
 
 
 def body_path(chapter: Chapter) -> str:

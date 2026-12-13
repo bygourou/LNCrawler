@@ -8,15 +8,15 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import (
+from lncrawler_api.models import (
     ExternalSource,
     Novel,
     NovelFromSource,
     NovelRating,
     WeeklySourceView,
 )
-from ..services.novel_rankings import refresh_novel_rankings
-from .helpers import make_novel, make_source, payload
+from lncrawler_api.services.novel_rankings import refresh_novel_rankings
+from lncrawler_api.tests.helpers import make_novel, make_source, payload
 
 
 class NovelRankingRefreshTests(TestCase):

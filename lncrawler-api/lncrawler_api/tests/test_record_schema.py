@@ -12,8 +12,8 @@ from typing import Any, get_args
 from django.test import SimpleTestCase
 from pydantic import ValidationError
 
-from ..services.record import UnsupportedRecordVersion, read_record
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.services.record import UnsupportedRecordVersion, read_record
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from lncrawl.core import numbering

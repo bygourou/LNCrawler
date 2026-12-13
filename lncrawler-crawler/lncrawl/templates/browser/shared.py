@@ -27,8 +27,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
-from ...core.browser import Browser
-from ...core.exeptions import LNException
+from lncrawl.core.browser import Browser
+from lncrawl.core.exeptions import LNException
 
 logger = logging.getLogger(__name__)
 

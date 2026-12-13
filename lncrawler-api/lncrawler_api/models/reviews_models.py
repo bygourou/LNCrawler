@@ -4,8 +4,7 @@ from typing import Any, ClassVar
 from django.db import models
 
 from auth_app.models import CustomUser
-
-from .novels_models import Novel
+from lncrawler_api.models.novels_models import Novel
 
 
 class Review(models.Model):

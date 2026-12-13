@@ -8,11 +8,11 @@ from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
-from ..admin.source_admin import TagAdmin
-from ..models import ExternalSource, NovelFromSource, Tag
-from ..services.merge_service import fold_tag, undo_tag_entry
-from ..services.novel_rankings import refresh_name_counts
-from .helpers import bare_novel
+from lncrawler_api.admin.source_admin import TagAdmin
+from lncrawler_api.models import ExternalSource, NovelFromSource, Tag
+from lncrawler_api.services.merge_service import fold_tag, undo_tag_entry
+from lncrawler_api.services.novel_rankings import refresh_name_counts
+from lncrawler_api.tests.helpers import bare_novel
 
 
 class GenreVoteTestCase(TestCase):

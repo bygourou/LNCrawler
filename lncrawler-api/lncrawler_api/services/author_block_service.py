@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from django.db import transaction
 from django.utils import timezone
 
-from ..models import Author, Candidate
+from lncrawler_api.models import Author, Candidate
 
 logger = logging.getLogger("lncrawler_api.merge")
 

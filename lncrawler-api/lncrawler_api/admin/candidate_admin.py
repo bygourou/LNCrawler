@@ -19,13 +19,13 @@ from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 from django.utils.text import Truncator
 
-from ..models import Author, Candidate, Novel, Tag
-from ..services import candidate_service, llm_tasks
-from ..services.merge_service import MergeError
-from ..services.tag_merge_service import tag_usage
-from ..utils.media_utils import build_media_url
-from ._typed import TypedModelAdmin
-from .merge_common import _pretty_json, undo_and_report
+from lncrawler_api.admin._typed import TypedModelAdmin
+from lncrawler_api.admin.merge_common import _pretty_json, undo_and_report
+from lncrawler_api.models import Author, Candidate, Novel, Tag
+from lncrawler_api.services import candidate_service, llm_tasks
+from lncrawler_api.services.merge_service import MergeError
+from lncrawler_api.services.tag_merge_service import tag_usage
+from lncrawler_api.utils.media_utils import build_media_url
 
 KIND_LABELS = dict(Candidate.KIND_CHOICES)
 

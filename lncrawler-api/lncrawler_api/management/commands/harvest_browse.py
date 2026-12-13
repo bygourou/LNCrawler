@@ -25,7 +25,7 @@ MAX_TITLE_LEN = 512  # matches HarvestCandidate.title max_length
 
 
 def _load_browse_crawlers() -> tuple[list[Any], type[Any]]:
-    from ...services.downloader_service import _load_app
+    from lncrawler_api.services.downloader_service import _load_app
 
     _load_app()
     from lncrawl.core.sources import get_browse_crawlers
@@ -89,7 +89,7 @@ def _harvest_one(
 
 def _create_candidates(found: list[tuple[str, str, str]]) -> int:
     """Upsert (source_name, title, url) tuples, skipping known library URLs."""
-    from ...models import HarvestCandidate, NovelFromSource
+    from lncrawler_api.models import HarvestCandidate, NovelFromSource
 
     urls = list({url for _, _, url in found})
     existing_db_urls: set[str] = set()
@@ -174,7 +174,7 @@ class Command(BaseCommand):
 
         created = _create_candidates(found)
         with transaction.atomic():
-            from ...models import HarvestConfig
+            from lncrawler_api.models import HarvestConfig
 
             config = HarvestConfig.get_solo()
             config.last_harvest_at = timezone.now()

@@ -19,10 +19,10 @@ from concurrent.futures import (
 from difflib import SequenceMatcher
 from typing import Any, cast
 
-from ..constants import _env_int
-from ..models import SearchResult
-from .crawler import Crawler
-from .sources import get_search_crawlers
+from lncrawl.constants import _env_int
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.sources import get_search_crawlers
+from lncrawl.models import SearchResult
 
 logger = logging.getLogger(__name__)
 

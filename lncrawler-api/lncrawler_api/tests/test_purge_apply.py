@@ -22,8 +22,8 @@ from unittest.mock import patch
 from django.core.management import call_command
 from django.core.management.color import no_style
 
-from ..management.commands.purge_library import Command as PurgeCommand
-from ..models import (
+from lncrawler_api.management.commands.purge_library import Command as PurgeCommand
+from lncrawler_api.models import (
     Chapter,
     Comment,
     Job,
@@ -33,11 +33,11 @@ from ..models import (
     SourceVote,
     Volume,
 )
-from ..services.folder_guard import locked_move
-from ..services.prune import deletion, purge_apply, purge_v2
-from ..services.prune.common import PruneCommand
-from . import test_purge_v2
-from .helpers import bare_novel
+from lncrawler_api.services.folder_guard import locked_move
+from lncrawler_api.services.prune import deletion, purge_apply, purge_v2
+from lncrawler_api.services.prune.common import PruneCommand
+from lncrawler_api.tests import test_purge_v2
+from lncrawler_api.tests.helpers import bare_novel
 
 fp = test_purge_v2.fp
 registry = test_purge_v2.registry
@@ -1210,7 +1210,7 @@ class KillSwitchTests(ApplyTestCase):
 
     def task_calls(self, value: str) -> list[tuple[tuple[Any, ...], dict[str, Any]]]:
         """Run the scheduled prune task with the kill-switch set, recording what it runs."""
-        from .. import scheduler
+        from lncrawler_api import scheduler
 
         calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
 

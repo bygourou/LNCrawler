@@ -5,6 +5,31 @@
   // set it back to "Pylance" here only if you also want Pylance hover).
   "python.defaultInterpreterPath": "${workspaceFolder}/lncrawler-api/.venv/bin/python",
   "python.languageServer": "None",
+  // ty: the server starts at the workspace root, where it cannot discover
+  // lncrawler-api/.venv (nor the [tool.ty] config in lncrawler-api/pyproject.toml)
+  // and falls back to the system Python -- hence unresolved django/rest_framework
+  // imports. ty.interpreter only locates the ty *binary* in the venv (pinned
+  // version, instead of the bundled one); it does NOT set the environment the
+  // server resolves imports against. That is ty.configuration below, which
+  // mirrors [tool.ty] from lncrawler-api/pyproject.toml (paths relative to
+  // the workspace root). Keep the two in sync when environment/overrides change.
+  "ty.interpreter": "${workspaceFolder}/lncrawler-api/.venv/bin/python",
+  "ty.configuration": {
+    "environment": {
+      "python": "lncrawler-api/.venv",
+      "python-version": "3.15",
+      "extra-paths": ["lncrawler-crawler"]
+    },
+    "overrides": [
+      {
+        "include": ["lncrawler-api/lncrawler_api/tests/**"],
+        "rules": {
+          "missing-attribute": "warn",
+          "missing-union-attribute": "warn"
+        }
+      }
+    ]
+  },
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": true,

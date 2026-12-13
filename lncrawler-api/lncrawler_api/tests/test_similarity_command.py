@@ -7,8 +7,8 @@ from django.core.management import call_command
 from django.db.models import F
 from django.test import TestCase
 
-from ..management.commands.calculate_similarities import MIN_SIMILARITY
-from ..models import (
+from lncrawler_api.management.commands.calculate_similarities import MIN_SIMILARITY
+from lncrawler_api.models import (
     Author,
     ExternalSource,
     Novel,
@@ -16,7 +16,7 @@ from ..models import (
     NovelSimilarity,
     Tag,
 )
-from .helpers import make_novel
+from lncrawler_api.tests.helpers import make_novel
 
 
 class CalculateSimilaritiesCommandTests(TestCase):

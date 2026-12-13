@@ -14,8 +14,8 @@ from typing import Any
 
 from django.utils import timezone
 
-from ..models import Candidate
-from .merge_common import sorted_pk_signature
+from lncrawler_api.models import Candidate
+from lncrawler_api.services.merge_common import sorted_pk_signature
 
 
 def _json_id(pk: Any) -> Any:

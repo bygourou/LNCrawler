@@ -23,7 +23,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
 
-from ...verify import VerifyError, verify_live, verify_offline
+from lncrawler_api.verify import VerifyError, verify_live, verify_offline
 
 
 class Command(BaseCommand):

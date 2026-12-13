@@ -14,9 +14,8 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request as DRFRequest
 
 from auth_app.models import CustomUser
-
-from ..models import Job
-from ..services import DownloaderService
+from lncrawler_api.models import Job
+from lncrawler_api.services import DownloaderService
 
 
 def _current_user(request: HttpRequest) -> CustomUser | None:

@@ -11,7 +11,7 @@ UserLike = AbstractUser | AnonymousUser | AbstractBaseUser | None
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import JSONObject
 
-from ..models import (
+from lncrawler_api.models import (
     Author,
     AuthorAlias,
     Chapter,
@@ -24,10 +24,10 @@ from ..models import (
     Tag,
     WeeklySourceView,
 )
-from ..models.source_votes_models import SourceVote
-from ..models.sources_models import NovelFromSource
-from ..utils.author_names import normalize_author
-from ..utils.search import matching_novel_ids, normalize_query
+from lncrawler_api.models.source_votes_models import SourceVote
+from lncrawler_api.models.sources_models import NovelFromSource
+from lncrawler_api.utils.author_names import normalize_author
+from lncrawler_api.utils.search import matching_novel_ids, normalize_query
 
 # Account setting values that let adult (R18) content through; 'blur' still
 # shows it (the frontend blurs the covers), only 'no' hides it.

@@ -3,10 +3,10 @@ from typing import Any, ClassVar
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
-from ..models.reviews_models import Review, ReviewReaction
-from ..utils.ip_utils import get_client_ip
-from .mixins import ProfileFieldsMixin
-from .users_serializers import UserSerializer
+from lncrawler_api.models.reviews_models import Review, ReviewReaction
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
+from lncrawler_api.serializers.users_serializers import UserSerializer
+from lncrawler_api.utils.ip_utils import get_client_ip
 
 
 class ReactionSerializer(serializers.ModelSerializer[ReviewReaction]):

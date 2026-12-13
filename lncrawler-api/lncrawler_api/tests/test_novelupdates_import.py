@@ -7,14 +7,14 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     ExternalSource,
     NovelBookmark,
     NovelFromSource,
     ReadingHistory,
 )
-from .helpers import make_novel, payload
+from lncrawler_api.tests.helpers import make_novel, payload
 
 
 class NovelUpdatesImportTests(TestCase):
@@ -31,7 +31,7 @@ class NovelUpdatesImportTests(TestCase):
 </nu_readinglist>"""
 
     def setUp(self) -> None:
-        from ..models import Volume
+        from lncrawler_api.models import Volume
 
         self.user = get_user_model().objects.create_user(
             username="importer", email="importer@example.com", password="pw12345!"
@@ -63,7 +63,7 @@ class NovelUpdatesImportTests(TestCase):
         )
 
     def test_parse_chp_forms(self) -> None:
-        from ..services.novelupdates_import_service import parse_chp
+        from lncrawler_api.services.novelupdates_import_service import parse_chp
 
         self.assertEqual(parse_chp("v0c0"), (0, 0))
         self.assertEqual(parse_chp("v0c1"), (0, 1))
@@ -74,13 +74,13 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(parse_chp(None), (0, 0))
 
     def test_folder_name_strips_manual_suffix(self) -> None:
-        from ..services.novelupdates_import_service import folder_name_for
+        from lncrawler_api.services.novelupdates_import_service import folder_name_for
 
         self.assertEqual(folder_name_for("Reading (Manual)"), "Reading")
         self.assertEqual(folder_name_for("Completed"), "Completed")
 
     def test_parse_reads_lists_titles_and_progress(self) -> None:
-        from ..services.novelupdates_import_service import parse_nu_export
+        from lncrawler_api.services.novelupdates_import_service import parse_nu_export
 
         entries = parse_nu_export(self.SAMPLE.encode("utf-8"))
         self.assertEqual(len(entries), 5)
@@ -91,7 +91,7 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(entries[4]["list_name"], "Completed")
 
     def test_parse_rejects_foreign_xml(self) -> None:
-        from ..services.novelupdates_import_service import parse_nu_export
+        from lncrawler_api.services.novelupdates_import_service import parse_nu_export
 
         with self.assertRaises(ValueError):
             parse_nu_export(b"<foo><bar/></foo>")

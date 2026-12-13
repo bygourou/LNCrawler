@@ -2,9 +2,9 @@ from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 
-from ..models.chat_models import ChatMessage
-from ._typed import TypedModelAdmin, TypedTabularInline
-from .display import parent_link, truncate
+from lncrawler_api.admin._typed import TypedModelAdmin, TypedTabularInline
+from lncrawler_api.admin.display import parent_link, truncate
+from lncrawler_api.models.chat_models import ChatMessage
 
 
 class ChatReplyInline(TypedTabularInline[ChatMessage, ChatMessage]):

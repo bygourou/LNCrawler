@@ -28,7 +28,7 @@ from django.db.models import Max
 from django.utils import timezone
 from loop_backoff import Backoff
 
-from ..utils.lncrawler_paths import job_host, normalize_source_name
+from lncrawler_api.utils.lncrawler_paths import job_host, normalize_source_name
 
 logger = logging.getLogger("lncrawler_api.harvest")
 
@@ -43,7 +43,7 @@ class _Backoff(Protocol):
 if TYPE_CHECKING:
     from django.db.models import QuerySet
 
-    from ..models import HarvestCandidate, HarvestConfig
+    from lncrawler_api.models import HarvestCandidate, HarvestConfig
 
 HARVEST_QUERY_PREFIX = "harvest:"
 
@@ -57,14 +57,14 @@ def harvest_query(source_name: str) -> str:
 
 
 def get_config() -> HarvestConfig:
-    from ..models import HarvestConfig
+    from lncrawler_api.models import HarvestConfig
 
     return HarvestConfig.get_solo()
 
 
 def _active_source_names() -> set[str]:
     """Sources whose candidate is currently queued (i.e. a job is in flight)."""
-    from ..models import HarvestCandidate
+    from lncrawler_api.models import HarvestCandidate
 
     return set(
         HarvestCandidate.objects.filter(
@@ -75,7 +75,7 @@ def _active_source_names() -> set[str]:
 
 def reconcile() -> int:
     """Sync queued candidates with their Job result. Returns rows touched."""
-    from ..models import HarvestCandidate, Job
+    from lncrawler_api.models import HarvestCandidate, Job
 
     queued = list(
         HarvestCandidate.objects.filter(status=HarvestCandidate.STATUS_QUEUED).exclude(
@@ -113,7 +113,7 @@ def pending_candidates(
     config: HarvestConfig | None = None,
 ) -> QuerySet[HarvestCandidate]:
     """Pending, non-muted candidates ordered oldest first."""
-    from ..models import HarvestCandidate
+    from lncrawler_api.models import HarvestCandidate
 
     config = config or get_config()
     muted = list(config.muted_sources or [])
@@ -131,7 +131,7 @@ def _source_last_enqueued() -> dict[str, datetime]:
     new per-source column. ponytail: job retention can prune a source's history,
     which resets it to "never harvested" and jumps it to the front of the queue.
     """
-    from ..models import Job
+    from lncrawler_api.models import Job
 
     rows = (
         Job.objects.filter(query__startswith=HARVEST_QUERY_PREFIX)
@@ -151,7 +151,7 @@ def _paused_source_names() -> set[str]:
     A user-requested job is untouched: it does not come through this feeder, and the claim
     never reads ``paused_until``.
     """
-    from ..models import ExternalSource
+    from lncrawler_api.models import ExternalSource
 
     names: set[str] = set()
     rows = ExternalSource.objects.filter(paused_until__gt=timezone.now()).values_list(
@@ -166,7 +166,7 @@ def _paused_source_names() -> set[str]:
 
 def enqueue_ready(config: HarvestConfig | None = None) -> int:
     """Queue one download Job per idle source, up to the concurrency budget."""
-    from ..models import HarvestCandidate, Job
+    from lncrawler_api.models import HarvestCandidate, Job
 
     config = config or get_config()
     if not config.enabled:

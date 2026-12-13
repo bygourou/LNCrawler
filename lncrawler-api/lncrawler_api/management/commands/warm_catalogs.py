@@ -19,7 +19,7 @@ logger = logging.getLogger("lncrawler_api")
 
 
 def _load_warmable_crawlers(source_filter: str | None) -> list[Any]:
-    from ...services.downloader_service import _load_app
+    from lncrawler_api.services.downloader_service import _load_app
 
     _load_app()
     from lncrawl.core.sources import load_sources

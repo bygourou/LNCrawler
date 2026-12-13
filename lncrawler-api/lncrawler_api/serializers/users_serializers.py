@@ -19,21 +19,24 @@ from rest_framework.utils.serializer_helpers import ReturnDict
 
 from auth_app.models import PRIVACY_CHOICES, PRIVACY_SECTIONS, CustomUser
 from auth_app.serializers import SOCIAL_LINK_KEYS, absolute_media_url
-
-from ..languages import is_supported_language, normalize_language, parse_languages
-from ..models.chapter_models import Chapter
-from ..models.novels_models import Novel, Tag
-from ..models.sources_models import NovelFromSource
-from ..models.users_models import (
+from lncrawler_api.languages import (
+    is_supported_language,
+    normalize_language,
+    parse_languages,
+)
+from lncrawler_api.models.chapter_models import Chapter
+from lncrawler_api.models.novels_models import Novel, Tag
+from lncrawler_api.models.sources_models import NovelFromSource
+from lncrawler_api.models.users_models import (
     Friendship,
     NovelBookmark,
     ProfilePinnedNovel,
     ReaderSettingsSlot,
     ReadingHistory,
 )
-from ..privacy import are_friends, can_view
-from ..utils.query_helpers import novel_queryset
-from .mixins import ProfileFieldsMixin
+from lncrawler_api.privacy import are_friends, can_view
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
+from lncrawler_api.utils.query_helpers import novel_queryset
 
 User = get_user_model()
 
@@ -191,8 +194,8 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         return codes
 
     def get_pinned_novels(self, obj: CustomUser) -> Any:
-        from ..utils.query_helpers import exclude_adult
-        from .novels_serializers import NovelSerializer
+        from lncrawler_api.serializers.novels_serializers import NovelSerializer
+        from lncrawler_api.utils.query_helpers import exclude_adult
 
         pinned = ProfilePinnedNovel.objects.filter(user=obj)
         pinned = exclude_adult(pinned, self._viewer(), "novel__")
@@ -319,7 +322,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         cache_attr = f"_recent_history_cache_{obj.pk}"
         cache = getattr(self, cache_attr, None)
         if cache is None:
-            from ..utils.query_helpers import exclude_adult
+            from lncrawler_api.utils.query_helpers import exclude_adult
 
             history_qs = ReadingHistory.objects.filter(user=obj)
             history_qs = exclude_adult(history_qs, self._viewer(), "novel__")
@@ -381,7 +384,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         ]
 
     def _recent_novel(self, novel: Novel) -> ReturnDict[str, Any]:
-        from .novels_serializers import NovelSerializer
+        from lncrawler_api.serializers.novels_serializers import NovelSerializer
 
         return NovelSerializer(novel, context=self.context).data
 

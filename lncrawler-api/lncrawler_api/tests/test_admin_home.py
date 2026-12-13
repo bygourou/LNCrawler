@@ -11,14 +11,14 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import (
+from lncrawler_api.models import (
     Candidate,
     Comment,
     HarvestCandidate,
     LLMProviderCooldown,
     ScheduledTask,
 )
-from .helpers import bare_novel
+from lncrawler_api.tests.helpers import bare_novel
 
 
 class AdminHomeTests(TestCase):

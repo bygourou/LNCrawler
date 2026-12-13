@@ -12,11 +12,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
-
-from ..models.users_models import Friendship
-from ..serializers.profile_serializers import FriendshipSerializer
-from ..serializers.users_serializers import UserSerializer
-from ..utils.pagination import parse_page_size
+from lncrawler_api.models.users_models import Friendship
+from lncrawler_api.serializers.profile_serializers import FriendshipSerializer
+from lncrawler_api.serializers.users_serializers import UserSerializer
+from lncrawler_api.utils.pagination import parse_page_size
 
 User = get_user_model()
 

@@ -2,9 +2,9 @@ from collections.abc import Generator, Iterable
 
 from bs4 import Tag
 
-from ...models import Chapter, Volume
-from ..soup.optional_volume import OptionalVolumeSoupTemplate
-from .general import GeneralBrowserTemplate
+from lncrawl.models import Chapter, Volume
+from lncrawl.templates.browser.general import GeneralBrowserTemplate
+from lncrawl.templates.soup.optional_volume import OptionalVolumeSoupTemplate
 
 
 class OptionalVolumeBrowserTemplate(GeneralBrowserTemplate, OptionalVolumeSoupTemplate):

@@ -2,7 +2,7 @@ import logging
 
 from bs4 import BeautifulSoup
 
-from .exeptions import LNException
+from lncrawl.core.exeptions import LNException
 
 logger = logging.getLogger(__name__)
 

@@ -7,8 +7,7 @@ from typing import Any
 
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.services.novel_operations import FileJournal
-
-from .common import PruneCommand, logger
+from lncrawler_api.services.prune.common import PruneCommand, logger
 
 
 class TrashMixin:

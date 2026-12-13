@@ -10,11 +10,11 @@ from typing import Any, ClassVar
 
 from bs4 import Tag
 
-from ..models import Chapter, NovelStatus, SearchResult, Volume
-from .cleaner import TextCleaner
-from .exeptions import JobDeadlineExceeded, LockedChapter, RetryErrorGroup
-from .keys import chapter_key as default_chapter_key
-from .scraper import Scraper
+from lncrawl.core.cleaner import TextCleaner
+from lncrawl.core.exeptions import JobDeadlineExceeded, LockedChapter, RetryErrorGroup
+from lncrawl.core.keys import chapter_key as default_chapter_key
+from lncrawl.core.scraper import Scraper
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 

@@ -2,9 +2,9 @@ from collections.abc import Generator, Iterable
 
 from bs4 import Tag
 
-from ...models import Chapter
-from ..soup.chapter_only import ChapterOnlySoupTemplate
-from .general import GeneralBrowserTemplate
+from lncrawl.models import Chapter
+from lncrawl.templates.browser.general import GeneralBrowserTemplate
+from lncrawl.templates.soup.chapter_only import ChapterOnlySoupTemplate
 
 
 class ChapterOnlyBrowserTemplate(GeneralBrowserTemplate, ChapterOnlySoupTemplate):

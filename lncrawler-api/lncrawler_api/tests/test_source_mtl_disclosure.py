@@ -24,7 +24,7 @@ from typing import Any, ClassVar
 
 from django.test import SimpleTestCase
 
-from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from lncrawl.core.mtl_flags import DISCLOSURE_RE, FLAG_DISCLOSURE_RE

@@ -10,7 +10,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-from ...services.novel_naming import DEFAULT_RENAME_LIMIT, sync_novel_naming
+from lncrawler_api.services.novel_naming import DEFAULT_RENAME_LIMIT, sync_novel_naming
 
 
 class Command(BaseCommand):

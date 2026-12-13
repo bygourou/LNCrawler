@@ -11,14 +11,14 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 
-from ..admin.source_admin import ExternalSourceAdmin
-from ..models import ExternalSource, Novel, NovelFromSource
-from ..services.merge_service import merge_novels
-from ..services.novel_naming import choose_canonical, refresh_naming
-from ..services.split_service import move_sources, split_novel
-from ..utils.lncrawler_paths import novel_folder_name, novel_naming_rules
-from ..utils.query_helpers import rank_sources
-from .helpers import MergeTestCase, make_source
+from lncrawler_api.admin.source_admin import ExternalSourceAdmin
+from lncrawler_api.models import ExternalSource, Novel, NovelFromSource
+from lncrawler_api.services.merge_service import merge_novels
+from lncrawler_api.services.novel_naming import choose_canonical, refresh_naming
+from lncrawler_api.services.split_service import move_sources, split_novel
+from lncrawler_api.tests.helpers import MergeTestCase, make_source
+from lncrawler_api.utils.lncrawler_paths import novel_folder_name, novel_naming_rules
+from lncrawler_api.utils.query_helpers import rank_sources
 
 
 def source(
@@ -449,7 +449,7 @@ class CanonicalSourceMigrationTests(TransactionTestCase):
             # re-applying it rebuilds a second, **non**-deferrable unique index on the same
             # columns, which then refuses the plain renumbering. Same cleanup as
             # the other migration round trips.
-            from .helpers import drop_leaked_prewindow_index
+            from lncrawler_api.tests.helpers import drop_leaked_prewindow_index
 
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

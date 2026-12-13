@@ -28,9 +28,9 @@ from django.db import connection, connections
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 
-from ..models import Job, Novel
-from ..services import worker_pool
-from .helpers import bare_novel
+from lncrawler_api.models import Job, Novel
+from lncrawler_api.services import worker_pool
+from lncrawler_api.tests.helpers import bare_novel
 
 
 def _supervisor() -> Any:
@@ -798,8 +798,8 @@ class CommandWorkerTests(TestCase):
     """
 
     def setUp(self) -> None:
-        from ..services import job_lease
-        from ..utils.crawler_path import ensure_crawler_on_path
+        from lncrawler_api.services import job_lease
+        from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
         self.addCleanup(job_lease.unpin)
         ensure_crawler_on_path()

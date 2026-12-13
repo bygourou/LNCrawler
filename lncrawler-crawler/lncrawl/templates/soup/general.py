@@ -4,9 +4,9 @@ from collections.abc import Iterable
 
 from bs4 import BeautifulSoup, Tag
 
-from ...core.crawler import Crawler
-from ...core.exeptions import LNException
-from ...models import Chapter, Volume
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.exeptions import LNException
+from lncrawl.models import Chapter, Volume
 
 logger = logging.getLogger(__name__)
 

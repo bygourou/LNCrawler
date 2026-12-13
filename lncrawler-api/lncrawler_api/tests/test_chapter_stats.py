@@ -8,11 +8,11 @@ from django.contrib.admin.sites import AdminSite
 from django.db import DatabaseError
 from django.test import RequestFactory, TestCase
 
-from ..admin.chapter_admin import ChapterAdmin
-from ..models import Chapter, NovelFromSource
-from ..services import chapter_stats
-from ..services.chapter_stats import refresh_chapter_stats
-from .helpers import make_novel, make_source
+from lncrawler_api.admin.chapter_admin import ChapterAdmin
+from lncrawler_api.models import Chapter, NovelFromSource
+from lncrawler_api.services import chapter_stats
+from lncrawler_api.services.chapter_stats import refresh_chapter_stats
+from lncrawler_api.tests.helpers import make_novel, make_source
 
 
 def add_chapters(

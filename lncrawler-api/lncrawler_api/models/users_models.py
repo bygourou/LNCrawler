@@ -5,8 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models.functions import Greatest, Least
 
-from .novels_models import Novel
-from .sources_models import Chapter, NovelFromSource
+from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.models.sources_models import Chapter, NovelFromSource
 
 
 class LibraryFolder(models.Model):

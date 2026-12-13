@@ -14,13 +14,20 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from ..models import Author, Candidate, ExternalSource, Novel, NovelFromSource, Tag
-from ..services.author_block_service import block_authors
-from ..services.author_merge_service import merge_authors
-from ..services.candidate_blocks import blocked_pairs, pair_key
-from ..services.merge_common import sorted_pk_signature
-from ..services.merge_service import merge_novels, merge_tags
-from .helpers import MergeTestCase, make_novel
+from lncrawler_api.models import (
+    Author,
+    Candidate,
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    Tag,
+)
+from lncrawler_api.services.author_block_service import block_authors
+from lncrawler_api.services.author_merge_service import merge_authors
+from lncrawler_api.services.candidate_blocks import blocked_pairs, pair_key
+from lncrawler_api.services.merge_common import sorted_pk_signature
+from lncrawler_api.services.merge_service import merge_novels, merge_tags
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
 
 
 def row(

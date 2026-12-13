@@ -11,9 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from auth_app.models import CustomUser
-
-from ..models import ReadingHistory
-from .helpers import make_novel, set_adult
+from lncrawler_api.models import ReadingHistory
+from lncrawler_api.tests.helpers import make_novel, set_adult
 
 
 class ReadingHistoryListTests(TestCase):

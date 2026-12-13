@@ -12,8 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from lncrawl.core.keys import chapter_key
-
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     Comment,
     ExternalSource,
@@ -30,7 +29,7 @@ from ..models import (
     SourceVote,
     WeeklySourceView,
 )
-from ..services import (
+from lncrawler_api.services import (
     MergeError,
     SplitError,
     build_merge_plan,
@@ -38,9 +37,9 @@ from ..services import (
     move_sources,
     split_novel,
 )
-from ..services.novel_operations import dedupe_source, file_journal
-from ..utils import resolve_novel_slug
-from .helpers import MergeTestCase, bare_novel, write_chapter
+from lncrawler_api.services.novel_operations import dedupe_source, file_journal
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel, write_chapter
+from lncrawler_api.utils import resolve_novel_slug
 
 
 class MergeNovelsTests(MergeTestCase):
@@ -692,7 +691,7 @@ class SplitNovelTests(MergeTestCase):
         self.assertEqual(Novel.objects.filter(slug="earths-greatest-magus").count(), 1)
 
     def test_split_form_validates_selection_and_slug(self) -> None:
-        from ..admin.novel_admin import SplitNovelForm
+        from lncrawler_api.admin.novel_admin import SplitNovelForm
 
         base = {"sources": [self.web_source.pk], "mode": "new"}
 
@@ -808,7 +807,7 @@ class SameSiteCoexistenceTests(MergeTestCase):
         self.assertEqual(novel.sources.count(), 2)
 
     def test_site_folder_helpers_name_coexisting_sources(self) -> None:
-        from ..utils import lncrawler_paths
+        from lncrawler_api.utils import lncrawler_paths
 
         self.assertEqual(lncrawler_paths.site_name_from_folder("foo [ln]"), "foo")
         self.assertEqual(lncrawler_paths.site_name_from_folder("foo [2]"), "foo")
@@ -841,7 +840,7 @@ class SameSiteCoexistenceTests(MergeTestCase):
         )
 
     def test_edition_is_exposed_on_the_source_card(self) -> None:
-        from ..serializers import NovelSourceSerializer
+        from lncrawler_api.serializers import NovelSourceSerializer
 
         novel = bare_novel("foo-edition", "foo")
         external = ExternalSource.objects.create(source_name="site-edition")

@@ -5,18 +5,18 @@ from collections.abc import Callable, Generator, Iterable
 from concurrent.futures import Future
 from typing import Any
 
-from ...core.browser import Browser, By  # noqa: F401  (By re-exported for sources)
-from ...core.crawler import Crawler
-from ...core.exeptions import (
+from lncrawl.core.browser import Browser, By  # noqa: F401  (By re-exported for sources)
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.exeptions import (
     FallbackToBrowser,
     JobDeadlineExceeded,
     RetryErrorGroup,
     ScraperErrorGroup,
 )
-from ...models import Chapter
-from ...models.search_result import SearchResult
-from . import shared
-from .shared import BrowserLockTimeout
+from lncrawl.models import Chapter
+from lncrawl.models.search_result import SearchResult
+from lncrawl.templates.browser import shared
+from lncrawl.templates.browser.shared import BrowserLockTimeout
 
 logger = logging.getLogger(__name__)
 

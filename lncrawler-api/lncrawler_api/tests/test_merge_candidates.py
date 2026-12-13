@@ -8,8 +8,8 @@ from django.db.models import QuerySet
 from django.test import override_settings
 from django.urls import reverse
 
-from ..management.commands.find_merge_candidates import combo_certainty
-from ..models import (
+from lncrawler_api.management.commands.find_merge_candidates import combo_certainty
+from lncrawler_api.models import (
     AlternativeTitle,
     Author,
     Candidate,
@@ -17,9 +17,9 @@ from ..models import (
     Novel,
     NovelFromSource,
 )
-from ..services.merge_common import sorted_pk_signature
-from ..utils.title_signals import normalize_text
-from .helpers import MergeTestCase, bare_novel, make_novel
+from lncrawler_api.services.merge_common import sorted_pk_signature
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel, make_novel
+from lncrawler_api.utils.title_signals import normalize_text
 
 
 def novel_rows() -> QuerySet[Candidate, Candidate]:
@@ -134,7 +134,7 @@ class SurvivorPickTests(MergeTestCase):
         self.es = ExternalSource.objects.create(source_name="site")
 
     def test_keeps_the_novel_with_more_chapters(self) -> None:
-        from ..services.merge_service import pick_merge_survivor
+        from lncrawler_api.services.merge_service import pick_merge_survivor
 
         thin = bare_novel("thin", "thin")
         fat = bare_novel("fat", "fat")

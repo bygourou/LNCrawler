@@ -1,9 +1,9 @@
 from enum import Enum
 from typing import Any
 
-from .base import Model
-from .chapter import Chapter
-from .volume import Volume
+from lncrawl.models.base import Model
+from lncrawl.models.chapter import Chapter
+from lncrawl.models.volume import Volume
 
 
 class NovelStatus(str, Enum):

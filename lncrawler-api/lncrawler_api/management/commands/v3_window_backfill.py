@@ -19,13 +19,13 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 
-from ...models import Job
-from ...services.source_registry import (
+from lncrawler_api.models import Job
+from lncrawler_api.services.source_registry import (
     backfill_keys,
     load_registry,
     sync_disabled_statuses,
 )
-from ...utils.lncrawler_paths import job_host
+from lncrawler_api.utils.lncrawler_paths import job_host
 
 
 def backfill_job_hosts() -> int:

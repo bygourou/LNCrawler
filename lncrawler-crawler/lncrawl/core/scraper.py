@@ -22,11 +22,11 @@ from tenacity import (
     wait_random_exponential,
 )
 
-from ..assets.user_agents import user_agents
-from ..constants import RATE_LIMIT_STATUSES, TIMEOUT
-from .exeptions import FallbackToBrowser, JobDeadlineExceeded, LNException
-from .soup import SoupMaker
-from .taskman import TaskManager
+from lncrawl.assets.user_agents import user_agents
+from lncrawl.constants import RATE_LIMIT_STATUSES, TIMEOUT
+from lncrawl.core.exeptions import FallbackToBrowser, JobDeadlineExceeded, LNException
+from lncrawl.core.soup import SoupMaker
+from lncrawl.core.taskman import TaskManager
 
 logger = logging.getLogger(__name__)
 

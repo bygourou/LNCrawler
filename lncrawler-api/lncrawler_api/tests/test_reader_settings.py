@@ -5,9 +5,9 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from ..models.users_models import ReaderSettingsSlot
-from ..serializers.users_serializers import READER_SETTINGS_MAX_BYTES
-from .helpers import payload
+from lncrawler_api.models.users_models import ReaderSettingsSlot
+from lncrawler_api.serializers.users_serializers import READER_SETTINGS_MAX_BYTES
+from lncrawler_api.tests.helpers import payload
 
 
 class ReaderSettingsTests(TestCase):

@@ -27,13 +27,13 @@ from django.db.models import QuerySet
 from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
 
-from ..models import ExternalSource, Job, Novel, NovelFromSource
-from ..services.downloader_service import DownloaderService
-from ..services.source_registry import RegistryEntry
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..utils.lncrawler_paths import normalize_source_name
-from ..verify import VerifyError
-from ..verify import sources as verify_sources
+from lncrawler_api.models import ExternalSource, Job, Novel, NovelFromSource
+from lncrawler_api.services.downloader_service import DownloaderService
+from lncrawler_api.services.source_registry import RegistryEntry
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.lncrawler_paths import normalize_source_name
+from lncrawler_api.verify import VerifyError
+from lncrawler_api.verify import sources as verify_sources
 
 ensure_crawler_on_path()
 from lncrawl.core.crawler import Crawler

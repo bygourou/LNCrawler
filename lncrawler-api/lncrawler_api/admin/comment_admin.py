@@ -6,11 +6,8 @@ from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.html import format_html
 
-from ..models import (
-    Comment,
-    CommentVote,
-)
-from ._typed import TypedModelAdmin, TypedTabularInline
+from lncrawler_api.admin._typed import TypedModelAdmin, TypedTabularInline
+from lncrawler_api.models import Comment, CommentVote
 
 
 class _WithReplyTotal(Protocol):
@@ -19,7 +16,7 @@ class _WithReplyTotal(Protocol):
     reply_total: int
 
 
-from .display import comment_target, parent_link, truncate
+from lncrawler_api.admin.display import comment_target, parent_link, truncate
 
 
 # Inline for showing comment votes in Comment admin

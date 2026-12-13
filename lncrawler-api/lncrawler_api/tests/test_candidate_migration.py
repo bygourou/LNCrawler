@@ -9,8 +9,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from django.utils import timezone
 
-from ..models import Candidate, LLMCall
-from .helpers import drop_leaked_prewindow_index
+from lncrawler_api.models import Candidate, LLMCall
+from lncrawler_api.tests.helpers import drop_leaked_prewindow_index
 
 migration = importlib.import_module("lncrawler_api.migrations.0097_candidate_data")
 

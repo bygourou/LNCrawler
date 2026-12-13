@@ -4,7 +4,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from .helpers import LanguageAwareSourceTestCase
+from lncrawler_api.tests.helpers import LanguageAwareSourceTestCase
 
 
 class SeoQueryCountTests(LanguageAwareSourceTestCase):

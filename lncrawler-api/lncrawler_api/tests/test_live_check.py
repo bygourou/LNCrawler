@@ -26,7 +26,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from ..management.commands.live_check import (
+from lncrawler_api.management.commands.live_check import (
     FALLBACK_NOTE,
     SourceRow,
     best_crawled_novel,
@@ -39,9 +39,15 @@ from ..management.commands.live_check import (
     scorecard_filename,
     template_family,
 )
-from ..models import Chapter, ExternalSource, Novel, NovelFromSource, ReadingHistory
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..verify.checks import GATE_SET
+from lncrawler_api.models import (
+    Chapter,
+    ExternalSource,
+    Novel,
+    NovelFromSource,
+    ReadingHistory,
+)
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.verify.checks import GATE_SET
 
 ensure_crawler_on_path()
 

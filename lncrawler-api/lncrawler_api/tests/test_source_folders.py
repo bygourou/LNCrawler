@@ -11,11 +11,11 @@ import os
 
 from django.test import SimpleTestCase
 
-from ..models import ExternalSource, NovelAlias, NovelFromSource
-from ..models.sources_models import SourceFolderConflict
-from ..services.downloader_helpers import choose_crawl_output_path
-from ..utils import lncrawler_paths
-from .helpers import MergeTestCase, bare_novel
+from lncrawler_api.models import ExternalSource, NovelAlias, NovelFromSource
+from lncrawler_api.models.sources_models import SourceFolderConflict
+from lncrawler_api.services.downloader_helpers import choose_crawl_output_path
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel
+from lncrawler_api.utils import lncrawler_paths
 
 
 def write_marker(folder: str, text: str) -> None:

@@ -22,12 +22,11 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from lncrawl.core.fingerprint import hamming, to_signed
-
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     ChapterFingerprint,
     Comment,
@@ -36,9 +35,9 @@ from ..models import (
     NovelFromSource,
     ReadingHistory,
 )
-from ..services.prune import purge_v2
-from ..services.source_registry import RegistryEntry
-from .helpers import bare_novel
+from lncrawler_api.services.prune import purge_v2
+from lncrawler_api.services.source_registry import RegistryEntry
+from lncrawler_api.tests.helpers import bare_novel
 
 MIN_SAMPLE = purge_v2.MIN_SAMPLE
 

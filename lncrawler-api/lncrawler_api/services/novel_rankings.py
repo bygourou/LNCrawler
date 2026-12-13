@@ -10,7 +10,7 @@ genre vote, writing Tag.genre_sites/tag_sites/is_genre.
 from django.conf import settings
 from django.db import connection
 
-from ..models import (
+from lncrawler_api.models import (
     Author,
     ExternalSource,
     Novel,

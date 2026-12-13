@@ -7,7 +7,7 @@ job. Mirrors the sys.path setup done by ``services.downloader_service`` and the
 
 import threading
 
-from .crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 _lock = threading.Lock()
 _cache: dict[str, bool] = {}

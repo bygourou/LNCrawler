@@ -11,8 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from auth_app.models import CustomUser
-
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     ExternalSource,
     Novel,
@@ -24,11 +23,13 @@ from ..models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
-from ..serializers.chapter_serializers import ChapterSerializer
-from ..serializers.reading_history_serializers import ReadingHistorySerializer
-from ..services.chapter_stats import refresh_chapter_stats
-from ..utils.query_helpers import annotate_reading_history
-from .helpers import make_novel, payload
+from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
+from lncrawler_api.serializers.reading_history_serializers import (
+    ReadingHistorySerializer,
+)
+from lncrawler_api.services.chapter_stats import refresh_chapter_stats
+from lncrawler_api.tests.helpers import make_novel, payload
+from lncrawler_api.utils.query_helpers import annotate_reading_history
 
 
 class PaginationRobustnessTests(TestCase):

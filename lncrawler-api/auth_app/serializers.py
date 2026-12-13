@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import CustomUser, PasswordResetToken
+from auth_app.models import CustomUser, PasswordResetToken
 
 User = get_user_model()
 

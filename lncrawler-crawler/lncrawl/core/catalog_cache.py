@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any, cast
 
-from .exeptions import LNException
+from lncrawl.core.exeptions import LNException
 
 logger = logging.getLogger(__name__)
 

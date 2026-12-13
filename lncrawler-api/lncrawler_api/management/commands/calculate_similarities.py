@@ -9,7 +9,7 @@ from django.db import transaction
 from scipy import sparse
 from sklearn.feature_extraction.text import TfidfVectorizer  # type: ignore[import-untyped]  # sklearn ships no stubs or py.typed marker
 
-from ...models import (
+from lncrawler_api.models import (
     Author,
     Novel,
     NovelBookmark,

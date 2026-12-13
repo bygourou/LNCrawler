@@ -8,8 +8,8 @@ from django.db import models
 from django.db.models import F, QuerySet
 from django.db.models.functions import Coalesce
 
-from ..models import Novel, NovelFromSource
-from ..utils.query_helpers import public_novels, public_sources
+from lncrawler_api.models import Novel, NovelFromSource
+from lncrawler_api.utils.query_helpers import public_novels, public_sources
 
 # Parse SITE_URL once
 parsed_site_url = urlparse(settings.SITE_URL)

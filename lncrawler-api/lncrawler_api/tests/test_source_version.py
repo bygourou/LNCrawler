@@ -10,10 +10,10 @@ from unittest import mock
 
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from ..models import Chapter as ChapterRow
-from ..models import NovelFromSource
-from ..services import DownloaderService
-from .helpers import bare_novel, make_source
+from lncrawler_api.models import Chapter as ChapterRow
+from lncrawler_api.models import NovelFromSource
+from lncrawler_api.services import DownloaderService
+from lncrawler_api.tests.helpers import bare_novel, make_source
 
 
 def _load() -> tuple[Any, Any]:

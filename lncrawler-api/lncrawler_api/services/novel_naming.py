@@ -15,15 +15,19 @@ from uuid import UUID
 from django.conf import settings
 from django.db import IntegrityError
 
-from ..models import Novel, NovelAlias, NovelFromSource
-from ..utils.crawler_path import META_FILE_NAME
-from ..utils.lncrawler_paths import novel_folder_name
-from ..utils.query_helpers import RankableSource, language_tier, rank_sources
-from ..utils.slug import slugify
-from .folder_guard import FolderBusy, locked_move
+from lncrawler_api.models import Novel, NovelAlias, NovelFromSource
+from lncrawler_api.services.folder_guard import FolderBusy, locked_move
+from lncrawler_api.utils.crawler_path import META_FILE_NAME
+from lncrawler_api.utils.lncrawler_paths import novel_folder_name
+from lncrawler_api.utils.query_helpers import (
+    RankableSource,
+    language_tier,
+    rank_sources,
+)
+from lncrawler_api.utils.slug import slugify
 
 if TYPE_CHECKING:
-    from .novel_operations import FileJournal
+    from lncrawler_api.services.novel_operations import FileJournal
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -372,7 +376,7 @@ def _locked_change(
     refusal (not counted toward the rename limit), or the message of the skip or failure. Nothing is
     changed on a failure: the journal reverses the disk and the transaction the rows.
     """
-    from .novel_operations import FileOperationError, file_journal
+    from lncrawler_api.services.novel_operations import FileOperationError, file_journal
 
     try:
         with file_journal() as files, locked_move(novel):

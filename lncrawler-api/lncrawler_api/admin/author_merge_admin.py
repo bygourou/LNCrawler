@@ -1,7 +1,7 @@
 from django.contrib import admin
 
-from ..models import AuthorAlias
-from ._typed import TypedModelAdmin
+from lncrawler_api.admin._typed import TypedModelAdmin
+from lncrawler_api.models import AuthorAlias
 
 
 @admin.register(AuthorAlias)

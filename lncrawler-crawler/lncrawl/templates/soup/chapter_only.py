@@ -3,8 +3,8 @@ from collections.abc import Iterable
 
 from bs4 import BeautifulSoup, Tag
 
-from ...models import Chapter
-from .general import GeneralSoupTemplate
+from lncrawl.models import Chapter
+from lncrawl.templates.soup.general import GeneralSoupTemplate
 
 
 class ChapterOnlySoupTemplate(GeneralSoupTemplate):

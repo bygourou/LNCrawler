@@ -15,10 +15,15 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from lncrawl.core.record import Record
-
-from ..models import Chapter, Comment, ExternalSource, NovelFromSource, ReadingHistory
-from ..services.novel_operations import _repoint_chapter_data
-from .helpers import MergeTestCase, make_novel
+from lncrawler_api.models import (
+    Chapter,
+    Comment,
+    ExternalSource,
+    NovelFromSource,
+    ReadingHistory,
+)
+from lncrawler_api.services.novel_operations import _repoint_chapter_data
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
 
 
 class RepointChapterDataTests(MergeTestCase):

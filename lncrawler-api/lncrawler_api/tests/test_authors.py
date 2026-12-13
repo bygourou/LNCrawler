@@ -10,8 +10,8 @@ from django.db.models import QuerySet
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from ..db_locks import lock_pks
-from ..models import (
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models import (
     Author,
     AuthorAlias,
     Candidate,
@@ -19,26 +19,29 @@ from ..models import (
     NovelFromSource,
     source_links,
 )
-from ..models.source_links import (
+from lncrawler_api.models.source_links import (
     AUTHOR_IMPORT_ATTEMPTS,
     AuthorImportError,
     _set_source_authors,
 )
-from ..services.author_block_service import block_authors, unblock_authors
-from ..services.author_merge_service import AuthorMergeRefused, merge_authors
-from ..services.candidate_service import undo_candidate
-from ..services.llm_service import LLMParseError
-from ..services.llm_tasks import REGISTRY, settle
-from ..services.merge_common import sorted_pk_signature
-from ..services.merge_service import MergeError
-from ..services.novel_rankings import refresh_name_counts
-from ..utils.author_names import (
+from lncrawler_api.services.author_block_service import block_authors, unblock_authors
+from lncrawler_api.services.author_merge_service import (
+    AuthorMergeRefused,
+    merge_authors,
+)
+from lncrawler_api.services.candidate_service import undo_candidate
+from lncrawler_api.services.llm_service import LLMParseError
+from lncrawler_api.services.llm_tasks import REGISTRY, settle
+from lncrawler_api.services.merge_common import sorted_pk_signature
+from lncrawler_api.services.merge_service import MergeError
+from lncrawler_api.services.novel_rankings import refresh_name_counts
+from lncrawler_api.tests.helpers import make_novel, payload
+from lncrawler_api.utils.author_names import (
     is_bracketed_original,
     normalize_author,
     romanization_fits,
 )
-from ..utils.query_helpers import _author_ids
-from .helpers import make_novel, payload
+from lncrawler_api.utils.query_helpers import _author_ids
 
 
 def author_rows() -> QuerySet[Candidate]:

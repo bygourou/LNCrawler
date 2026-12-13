@@ -20,15 +20,15 @@ from django.db.models import Q, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
 
-from ..models import Novel, NovelFromSource
-from ..models.chapter_models import Chapter
-from ..models.source_helpers import resolve_output_path
-from ..utils import build_media_url, resolve_novel_slug
-from ..utils.chapter_access import body_path, display_number
-from ..utils.chapter_label import get_labeler
-from ..utils.chapter_utils import get_chapter
-from ..utils.query_helpers import public_novels, rank_sources
-from ..utils.seo import _clean_text, _sanitize_body
+from lncrawler_api.models import Novel, NovelFromSource
+from lncrawler_api.models.chapter_models import Chapter
+from lncrawler_api.models.source_helpers import resolve_output_path
+from lncrawler_api.utils import build_media_url, resolve_novel_slug
+from lncrawler_api.utils.chapter_access import body_path, display_number
+from lncrawler_api.utils.chapter_label import get_labeler
+from lncrawler_api.utils.chapter_utils import get_chapter
+from lncrawler_api.utils.query_helpers import public_novels, rank_sources
+from lncrawler_api.utils.seo import _clean_text, _sanitize_body
 
 SITE_URL = settings.SITE_URL.rstrip("/")
 SITE_NAME = "LNCrawler"

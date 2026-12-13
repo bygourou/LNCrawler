@@ -3,7 +3,7 @@
 from django.urls import reverse
 from django.utils.html import format_html
 
-from ..models import ChatMessage, Comment
+from lncrawler_api.models import ChatMessage, Comment
 
 
 def truncate(text: str, limit: int) -> str:

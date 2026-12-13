@@ -31,14 +31,13 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from auth_app.models import CustomUser
-
-from ..languages import RTL_LANGUAGES
-from ..models import Chapter, Job, NovelFromSource
-from ..utils.chapter_access import body_path, display_number
-from ..utils.chapter_label import format_chapter_label
-from ..utils.chapter_utils import SourceLockTimeout, iter_source_chapters
-from ..utils.folders import make_subfolders
-from . import job_lease
+from lncrawler_api.languages import RTL_LANGUAGES
+from lncrawler_api.models import Chapter, Job, NovelFromSource
+from lncrawler_api.services import job_lease
+from lncrawler_api.utils.chapter_access import body_path, display_number
+from lncrawler_api.utils.chapter_label import format_chapter_label
+from lncrawler_api.utils.chapter_utils import SourceLockTimeout, iter_source_chapters
+from lncrawler_api.utils.folders import make_subfolders
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -669,7 +668,7 @@ def parse_epub_job_key(key: str) -> tuple[int, int | None]:
 
 def active_job(job_type: str, key: str) -> Job | None:
     """The queued or running job of this type and key, or None."""
-    from ..models import Job
+    from lncrawler_api.models import Job
 
     return Job.objects.filter(
         job_type=job_type,
@@ -680,7 +679,7 @@ def active_job(job_type: str, key: str) -> Job | None:
 
 def enqueue_job(job_type: str, key: str, user: CustomUser | None = None) -> Job:
     """Return the active job of this type and key, creating one if none is running."""
-    from ..models import Job
+    from lncrawler_api.models import Job
 
     existing = active_job(job_type, key)
     if existing is not None:
@@ -716,14 +715,14 @@ def enqueue_epub_job(
     source: NovelFromSource, volume: int | None = None, user: CustomUser | None = None
 ) -> Job:
     """Return the active job for this epub, creating one if none is running."""
-    from ..models import Job
+    from lncrawler_api.models import Job
 
     return enqueue_job(Job.JOB_TYPE_EPUB, epub_job_key(source.id, volume), user=user)
 
 
 def run_epub_job(job_id: UUID | str, payload: str) -> None:
     """Supervisor entry point: build the epub described by payload's job key."""
-    from ..models import Job, NovelFromSource
+    from lncrawler_api.models import Job, NovelFromSource
 
     # Fenced on the claim's attempt: a lease-reclaimed zombie must not write this row.
     job = job_lease.load_or_none(job_id)

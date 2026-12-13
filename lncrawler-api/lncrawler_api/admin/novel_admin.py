@@ -12,7 +12,10 @@ from django.urls import path, reverse
 from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 
-from ..models import (
+from lncrawler_api.admin._typed import TypedModelAdmin, TypedTabularInline
+from lncrawler_api.admin.actions import update_action
+from lncrawler_api.admin.display import truncate
+from lncrawler_api.models import (
     Comment,
     Novel,
     NovelAlias,
@@ -22,21 +25,22 @@ from ..models import (
     Review,
     WeeklySourceView,
 )
-from ..models.sources_models import refresh_adult, refresh_novel_adult
-from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
-from ..services.merge_service import MergeError, build_merge_plan, merge_novels
-from ..services.novel_deletion import delete_novel
-from ..services.novel_operations import FileOperationError, file_journal
-from ..services.split_service import (
+from lncrawler_api.models.sources_models import refresh_adult, refresh_novel_adult
+from lncrawler_api.services.folder_guard import BUSY_MESSAGE, FolderBusy
+from lncrawler_api.services.merge_service import (
+    MergeError,
+    build_merge_plan,
+    merge_novels,
+)
+from lncrawler_api.services.novel_deletion import delete_novel
+from lncrawler_api.services.novel_operations import FileOperationError, file_journal
+from lncrawler_api.services.split_service import (
     SplitError,
     build_split_plan,
     split_novel,
 )
-from ..services.split_service import move_sources as move_sources_into_novel
-from ..utils.slug import slugify
-from ._typed import TypedModelAdmin, TypedTabularInline
-from .actions import update_action
-from .display import truncate
+from lncrawler_api.services.split_service import move_sources as move_sources_into_novel
+from lncrawler_api.utils.slug import slugify
 
 # ``Novel`` has no self-referencing FK, so borrow the FK-to-Novel field from
 # ``NovelSimilarity`` to build a working autocomplete widget anywhere we need to

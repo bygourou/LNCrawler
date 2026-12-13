@@ -53,9 +53,9 @@ def run_job(
     search job leaves through ``os._exit(0)``, which skips the ``finally`` blocks of
     the sources it left running in executor threads.
     """
-    from ...models import Job
-    from ...services import job_lease
-    from ...services.downloader_service import DownloaderService
+    from lncrawler_api.models import Job
+    from lncrawler_api.services import job_lease
+    from lncrawler_api.services.downloader_service import DownloaderService
 
     if attempt is not None:
         # The attempt the supervisor claimed this job with, not a re-read of the row: a
@@ -70,7 +70,7 @@ def run_job(
         # A failure to write them must not change the job's result.
         if is_download:
             try:
-                from ...services.source_health import finish_download_job
+                from lncrawler_api.services.source_health import finish_download_job
 
                 finish_download_job(job_id, attempt)
             except Exception:
@@ -141,7 +141,7 @@ class Command(BaseCommand):
 
     def _renew_this_job(self, job_id: str) -> int | None:
         """Take the lease of the one job this process runs, and return its attempt."""
-        from ...services import job_lease
+        from lncrawler_api.services import job_lease
 
         attempt = job_lease.current_attempt(job_id)
         if attempt is not None:
@@ -157,7 +157,7 @@ class Command(BaseCommand):
         ``AppConfig.ready`` -- and constructing one opens no connection and starts no thread;
         the loop and its lease-renewal thread start here, in ``WarmWorker.run``.
         """
-        from ...services.worker_pool import WarmWorker
+        from lncrawler_api.services.worker_pool import WarmWorker
 
         worker = WarmWorker(run_job)
         reason, jobs = worker.run()

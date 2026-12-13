@@ -19,8 +19,8 @@ from typing import cast
 
 from django.conf import settings
 
-from .github_issues import create_issue, fingerprint
-from .redaction import redact
+from api_project.github_issues import create_issue, fingerprint
+from api_project.redaction import redact
 
 _QUEUE_SIZE = 100
 _FLUSH_TIMEOUT = 5.0

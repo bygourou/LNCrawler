@@ -10,19 +10,19 @@ from unittest.mock import patch
 
 from django.urls import reverse
 
-from ..models import Chapter, ExternalSource, Job, NovelFromSource
-from ..services import epub_service
-from ..services.epub_service import (
+from lncrawler_api.models import Chapter, ExternalSource, Job, NovelFromSource
+from lncrawler_api.services import epub_service
+from lncrawler_api.services.epub_service import (
     cached_epub,
     enqueue_epub_job,
     epub_job_key,
     parse_epub_job_key,
     run_epub_job,
 )
-from ..utils import chapter_utils
-from ..utils.chapter_access import body_path
-from ..utils.chapter_utils import SourceLockTimeout
-from .helpers import MergeTestCase, make_novel
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
+from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils.chapter_access import body_path
+from lncrawler_api.utils.chapter_utils import SourceLockTimeout
 
 
 class EpubJobTests(MergeTestCase):
@@ -229,7 +229,7 @@ class EpubJobTests(MergeTestCase):
     def test_epub_metadata_title_page_landmarks_and_volumes(self) -> None:
         from xml.dom import minidom
 
-        from ..models import Tag
+        from lncrawler_api.models import Tag
 
         self.source.synopsis = "Line one\nLine & two"
         self.source.language = "ar"

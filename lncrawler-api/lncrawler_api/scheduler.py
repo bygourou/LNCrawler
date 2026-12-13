@@ -14,8 +14,8 @@ from django.core.management import call_command
 from django.db import close_old_connections
 from django.utils import timezone
 
-from .models import ScheduledTask
-from .services import llm_service
+from lncrawler_api.models import ScheduledTask
+from lncrawler_api.services import llm_service
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -439,7 +439,7 @@ def prune_library_task() -> None:
     # phases 0-2 are skipped outright and Purge v2 only writes its decision table, so the
     # owner's spot-check still has a report during a report week.
     apply = os.getenv("LNCRAWL_PRUNE_APPLY", "1").lower() not in ("0", "false", "no")
-    from .services.novel_deletion import sweep_stale_quarantine
+    from lncrawler_api.services.novel_deletion import sweep_stale_quarantine
 
     def run() -> None:
         if apply:
@@ -488,7 +488,7 @@ def prune_epub_cache_task() -> None:
 # over ~130 sources; a gate failure exits non-zero and fails the task.
 @scheduler.register_task(interval=HOUR, name="live_check", max_runtime=6 * HOUR)
 def live_check_task() -> None:
-    from .management.commands.live_check import (
+    from lncrawler_api.management.commands.live_check import (
         LIVE_CHECK_HOUR,
         default_reports_dir,
         summary_path,
@@ -529,7 +529,10 @@ def warm_catalogs_task() -> None:
 # frequent runs are cheap.
 @scheduler.register_task(interval=300, name="refresh_novel_rankings")  # 5 minutes
 def refresh_novel_rankings_task() -> None:
-    from .services.novel_rankings import refresh_name_counts, refresh_novel_rankings
+    from lncrawler_api.services.novel_rankings import (
+        refresh_name_counts,
+        refresh_novel_rankings,
+    )
 
     logger.info("Refreshing novel ranking projections...")
     try:
@@ -549,7 +552,10 @@ def refresh_novel_rankings_task() -> None:
 # folder renames per run.
 @scheduler.register_task(interval=300, name="sync_novel_naming")  # 5 minutes
 def sync_novel_naming_task() -> None:
-    from .services.novel_naming import DEFAULT_RENAME_LIMIT, sync_novel_naming
+    from lncrawler_api.services.novel_naming import (
+        DEFAULT_RENAME_LIMIT,
+        sync_novel_naming,
+    )
 
     _run_job(
         "Syncing novel names and folders...",
@@ -564,7 +570,7 @@ def sync_novel_naming_task() -> None:
 # and skip_locked, so it never waits on an import that is refreshing its own source.
 @scheduler.register_task(interval=HOUR, name="refresh_chapter_stats")  # hourly
 def refresh_chapter_stats_task() -> None:
-    from .services.chapter_stats import refresh_chapter_stats
+    from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 
     logger.info("Refreshing chapter stats...")
     try:
@@ -581,7 +587,7 @@ def refresh_chapter_stats_task() -> None:
 # a write path skipped its refresh.
 @scheduler.register_task(interval=HOUR, name="reconcile_novel_adult")  # hourly
 def reconcile_novel_adult_task() -> None:
-    from .models.sources_models import refresh_adult, refresh_novel_adult
+    from lncrawler_api.models.sources_models import refresh_adult, refresh_novel_adult
 
     logger.info("Reconciling adult flags...")
     try:
@@ -612,7 +618,7 @@ def reconcile_novel_adult_task() -> None:
     interval=60, name="background_runner", max_runtime=DEFAULT_TASK_MAX_RUNTIME
 )
 def background_runner_task() -> None:
-    from .services.background_runner import run_background_runner
+    from lncrawler_api.services.background_runner import run_background_runner
 
     _run_job(
         "Running background fingerprint backfill...",

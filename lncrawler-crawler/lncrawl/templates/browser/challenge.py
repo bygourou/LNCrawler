@@ -27,8 +27,8 @@ from urllib.parse import urlparse
 
 from PIL import Image
 
-from ...core.scraper import Scraper
-from . import shared
+from lncrawl.core.scraper import Scraper
+from lncrawl.templates.browser import shared
 
 logger = logging.getLogger(__name__)
 

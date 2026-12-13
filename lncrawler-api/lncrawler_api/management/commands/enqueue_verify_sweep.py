@@ -31,9 +31,9 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db.models import Q
 from django.utils import timezone
 
-from ...models import ExternalSource, Job, NovelFromSource
-from ...services.source_registry import entry_for, load_registry
-from ...utils.lncrawler_paths import job_host, normalize_source_name
+from lncrawler_api.models import ExternalSource, Job, NovelFromSource
+from lncrawler_api.services.source_registry import entry_for, load_registry
+from lncrawler_api.utils.lncrawler_paths import job_host, normalize_source_name
 
 ACTIVE_STATUSES = (Job.STATUS_CREATED, Job.STATUS_SEARCHING, Job.STATUS_DOWNLOADING)
 

@@ -1,6 +1,6 @@
 from typing import Any
 
-from .base import Model
+from lncrawl.models.base import Model
 
 
 class Chapter(Model):

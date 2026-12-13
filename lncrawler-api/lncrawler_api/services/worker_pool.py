@@ -165,7 +165,7 @@ def close_job_connections() -> None:
 
 def _renew_lease(job_id: UUID | str, attempt: int, seconds: int) -> bool:
     """Renew on a connection of the renewal thread's own (a thread gets no request cleanup)."""
-    from . import job_lease as lease_service
+    from lncrawler_api.services import job_lease as lease_service
 
     close_old_connections()
     return lease_service.renew(job_id, attempt, seconds)

@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .chapter_access import position_body_path
+from lncrawler_api.utils.chapter_access import position_body_path
 
 logger = logging.getLogger(__name__)
 

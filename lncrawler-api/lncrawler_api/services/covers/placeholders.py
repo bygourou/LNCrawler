@@ -5,8 +5,8 @@ from pathlib import Path
 
 from django.conf import settings
 
-from ...models import NovelFromSource, PlaceholderCover
-from ...utils.folders import make_subfolders
+from lncrawler_api.models import NovelFromSource, PlaceholderCover
+from lncrawler_api.utils.folders import make_subfolders
 
 logger = logging.getLogger("lncrawler_api")
 
@@ -21,7 +21,7 @@ def is_placeholder_hash(phash: str | None) -> bool:
 def mark_placeholder(phash: str) -> PlaceholderCover:
     """Block ``phash`` and remove the cover from every source carrying it."""
     # Imported here: resize imports this module at its top level.
-    from .resize import remove_cover
+    from lncrawler_api.services.covers.resize import remove_cover
 
     placeholder, _ = PlaceholderCover.objects.get_or_create(cover_phash=phash)
     sources = NovelFromSource.objects.filter(cover_phash=phash).select_related("novel")

@@ -2,9 +2,9 @@ from typing import Any, ClassVar, cast
 
 from rest_framework import serializers
 
-from ..models import Chapter, ReadingHistory
-from .chapter_serializers import ChapterSerializer
-from .mixins import ProfileFieldsMixin
+from lncrawler_api.models import Chapter, ReadingHistory
+from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 
 # From this position on the user has finished the chapter, so Continue opens the next one.
 FINISHED_POSITION = 0.95

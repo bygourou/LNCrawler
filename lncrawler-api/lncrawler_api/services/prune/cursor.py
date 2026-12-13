@@ -6,9 +6,8 @@ from typing import Any, cast
 from django.db.models import CharField, QuerySet
 from django.db.models.functions import MD5, Cast, Substr
 
+from lncrawler_api.services.prune.common import PruneCommand
 from lncrawler_api.utils.atomic_json import load_json, write_json_atomic
-
-from .common import PruneCommand
 
 
 class CursorMixin:

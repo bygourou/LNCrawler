@@ -4,10 +4,14 @@ from django.contrib.auth.models import AbstractBaseUser, AbstractUser, Anonymous
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
-from ..models.users_models import ReadingList, ReadingListCollaborator, ReadingListItem
-from .mixins import ProfileFieldsMixin
-from .novels_serializers import NovelSerializer
-from .users_serializers import UserSerializer
+from lncrawler_api.models.users_models import (
+    ReadingList,
+    ReadingListCollaborator,
+    ReadingListItem,
+)
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
+from lncrawler_api.serializers.novels_serializers import NovelSerializer
+from lncrawler_api.serializers.users_serializers import UserSerializer
 
 
 def get_reading_list_role(

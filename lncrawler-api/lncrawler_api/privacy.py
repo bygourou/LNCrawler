@@ -5,7 +5,7 @@ from django.db.models import Q
 
 UserLike = AbstractUser | AnonymousUser | AbstractBaseUser | None
 
-from .models.users_models import Friendship
+from lncrawler_api.models.users_models import Friendship
 
 if TYPE_CHECKING:
     from auth_app.models import CustomUser

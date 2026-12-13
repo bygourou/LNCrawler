@@ -11,8 +11,7 @@ from django.urls import reverse
 from django.utils import formats, timezone
 
 from auth_app.models import CustomUser
-
-from ..models import Author, HarvestConfig, ScheduledTask
+from lncrawler_api.models import Author, HarvestConfig, ScheduledTask
 
 
 def make_staff(username: str, *codenames: str) -> CustomUser:

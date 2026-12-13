@@ -15,7 +15,7 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     ChapterFingerprint,
     ExternalSource,
@@ -23,11 +23,11 @@ from ..models import (
     NovelFromSource,
     ScheduledTask,
 )
-from ..services import background_runner as runner
-from ..utils import chapter_access
-from ..utils.chapter_utils import iter_source_chapters
-from ..utils.crawler_path import ensure_crawler_on_path
-from .helpers import MergeTestCase, bare_novel, make_source
+from lncrawler_api.services import background_runner as runner
+from lncrawler_api.tests.helpers import MergeTestCase, bare_novel, make_source
+from lncrawler_api.utils import chapter_access
+from lncrawler_api.utils.chapter_utils import iter_source_chapters
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from lncrawl.core.fingerprint import fingerprint, to_signed
@@ -82,7 +82,7 @@ def run_with_fake_processing(
 
 class RegistrationTests(TestCase):
     def test_the_runner_is_registered_every_minute_with_a_hang_guard(self) -> None:
-        from ..scheduler import DEFAULT_TASK_MAX_RUNTIME, scheduler
+        from lncrawler_api.scheduler import DEFAULT_TASK_MAX_RUNTIME, scheduler
 
         self.assertIn("background_runner", scheduler.registered_tasks)
         # The default 2 h budget, passed explicitly — a hang guard for the

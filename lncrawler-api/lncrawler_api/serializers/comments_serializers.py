@@ -3,12 +3,12 @@ from typing import Any, ClassVar, cast
 from django.http import HttpRequest
 from rest_framework import serializers
 
-from ..models.chapter_models import Chapter
-from ..models.comments_models import Comment, CommentVote
-from ..models.novels_models import Novel
-from ..utils.ip_utils import get_client_ip
-from .mixins import ProfileFieldsMixin
-from .users_serializers import UserSerializer
+from lncrawler_api.models.chapter_models import Chapter
+from lncrawler_api.models.comments_models import Comment, CommentVote
+from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
+from lncrawler_api.serializers.users_serializers import UserSerializer
+from lncrawler_api.utils.ip_utils import get_client_ip
 
 
 def chapter_comment_context(request: HttpRequest, chapter: Chapter) -> dict[str, Any]:

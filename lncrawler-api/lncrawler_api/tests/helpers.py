@@ -11,10 +11,10 @@ from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
 
-from ..models import Chapter, ExternalSource, Novel, NovelFromSource
-from ..models.sources_models import refresh_novel_adult
-from ..services.chapter_stats import refresh_chapter_stats
-from ..services.novel_naming import refresh_naming
+from lncrawler_api.models import Chapter, ExternalSource, Novel, NovelFromSource
+from lncrawler_api.models.sources_models import refresh_novel_adult
+from lncrawler_api.services.chapter_stats import refresh_chapter_stats
+from lncrawler_api.services.novel_naming import refresh_naming
 
 
 def drop_leaked_prewindow_index() -> None:

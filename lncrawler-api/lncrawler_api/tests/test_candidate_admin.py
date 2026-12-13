@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from ..models import Candidate, Tag
+from lncrawler_api.models import Candidate, Tag
 
 
 class CandidateAdminTests(TestCase):
@@ -123,7 +123,7 @@ class CandidateAdminGuardTests(TestCase):
         from django.contrib import admin as django_admin
         from django.test import RequestFactory
 
-        from ..models import LLMCall
+        from lncrawler_api.models import LLMCall
 
         request = RequestFactory().get("/")
         request.user = self.user
@@ -150,7 +150,7 @@ class CandidateAdminGuardTests(TestCase):
 
         from django.contrib import admin as django_admin
 
-        from ..admin.candidate_admin import CandidateAdmin
+        from lncrawler_api.admin.candidate_admin import CandidateAdmin
 
         model_admin = cast(CandidateAdmin, django_admin.site._registry[Candidate])
 
@@ -197,8 +197,8 @@ class CandidateAdminGuardTests(TestCase):
         self.assertEqual(candidate.status, Candidate.STATUS_APPLIED)
 
     def test_budget_panel_leaves_out_the_copied_request_log(self) -> None:
-        from ..models import LLMCall
-        from ..services import llm_service
+        from lncrawler_api.models import LLMCall
+        from lncrawler_api.services import llm_service
 
         LLMCall.objects.create(kind="tag_r18", provider="p", tokens=10)
         LLMCall.objects.create(
@@ -310,7 +310,7 @@ class CandidateAdminActionTests(TestCase):
     def test_confirmed_novel_undo_runs_the_undo(self) -> None:
         from unittest import mock
 
-        from ..services import candidate_service
+        from lncrawler_api.services import candidate_service
 
         candidate = Candidate.objects.create(
             kind=Candidate.KIND_NOVEL_MERGE,

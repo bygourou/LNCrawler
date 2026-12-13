@@ -34,17 +34,17 @@ from typing import TYPE_CHECKING, Any, cast
 
 from PIL import Image
 
-from ..constants import META_FILE_NAME
-from ..models.chapter import Chapter
-from ..utils.atomic import atomic_temp, atomic_write
-from ..utils.words import count_words
-from .fingerprint import FAIL_MESSAGE, fingerprint
-from .keys import chapter_key as default_chapter_key
-from .record import RECORD_VERSION
+from lncrawl.constants import META_FILE_NAME
+from lncrawl.core.fingerprint import FAIL_MESSAGE, fingerprint
+from lncrawl.core.keys import chapter_key as default_chapter_key
+from lncrawl.core.record import RECORD_VERSION
+from lncrawl.models.chapter import Chapter
+from lncrawl.utils.atomic import atomic_temp, atomic_write
+from lncrawl.utils.words import count_words
 
 if TYPE_CHECKING:
-    from .app import App
-    from .crawler import Crawler
+    from lncrawl.core.app import App
+    from lncrawl.core.crawler import Crawler
 
 logger = logging.getLogger(__name__)
 
@@ -1092,8 +1092,8 @@ def fetch_chapter_body(app: App, previous: PreviousRecord | None = None) -> None
     its block on every ``7z`` call, so reading the archive chapter by chapter would decompress
     it thousands of times for a cold source.
     """
-    from .app import App
-    from .crawler import Crawler
+    from lncrawl.core.app import App
+    from lncrawl.core.crawler import Crawler
 
     assert isinstance(app, App)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
     assert isinstance(app.crawler, Crawler)  # noqa: S101 -- invariant guard narrowing an Optional for the checker

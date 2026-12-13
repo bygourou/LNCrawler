@@ -4,11 +4,11 @@ import os
 
 from PIL import Image
 
-from ..models import ExternalSource, NovelFromSource
-from ..services.covers.hashing import dhash_file
-from ..services.covers.overview import OverviewGenerator
-from ..services.covers.resize import generate_cover_min
-from .helpers import MergeTestCase, make_novel
+from lncrawler_api.models import ExternalSource, NovelFromSource
+from lncrawler_api.services.covers.hashing import dhash_file
+from lncrawler_api.services.covers.overview import OverviewGenerator
+from lncrawler_api.services.covers.resize import generate_cover_min
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel
 
 
 class CoverServiceTests(MergeTestCase):

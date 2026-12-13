@@ -23,8 +23,8 @@ class Command(BaseCommand):
         # Importing the module registers every @scheduler.register_task.
         import watchdog
 
-        from ...scheduler import scheduler
-        from ...services import harvest_service
+        from lncrawler_api.scheduler import scheduler
+        from lncrawler_api.services import harvest_service
 
         state = {"running": True}
         stop_harvest = threading.Event()

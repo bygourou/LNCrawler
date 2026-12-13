@@ -20,9 +20,9 @@ from types import ModuleType
 from typing import cast
 from urllib.parse import urlparse
 
-from ..constants import SOURCES_DIR
-from .crawler import DISABLE_KINDS, Crawler
-from .keys import normalize_source_name, source_key
+from lncrawl.constants import SOURCES_DIR
+from lncrawl.core.crawler import DISABLE_KINDS, Crawler
+from lncrawl.core.keys import normalize_source_name, source_key
 
 logger = logging.getLogger(__name__)
 

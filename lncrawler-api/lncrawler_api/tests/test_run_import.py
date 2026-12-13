@@ -27,9 +27,8 @@ from PIL import Image
 
 from lncrawl.core.fingerprint import fingerprint, to_signed
 from lncrawl.core.record import Record
-
-from ..management.commands.prune_library import Command as PruneCommand
-from ..models import (
+from lncrawler_api.management.commands.prune_library import Command as PruneCommand
+from lncrawler_api.models import (
     Chapter,
     ChapterFingerprint,
     Comment,
@@ -39,13 +38,13 @@ from ..models import (
     NovelAlias,
     NovelFromSource,
 )
-from ..services.folder_guard import FolderBusy
-from ..services.importer import ImportAborted, ImportSkipped
-from ..services.record import UnsupportedRecordVersion
-from ..utils import chapter_access, chapter_utils
-from ..utils.lncrawler_paths import novel_folder_name
-from ..verify import sources as verify_sources
-from .helpers import bare_novel, write_chapter
+from lncrawler_api.services.folder_guard import FolderBusy
+from lncrawler_api.services.importer import ImportAborted, ImportSkipped
+from lncrawler_api.services.record import UnsupportedRecordVersion
+from lncrawler_api.tests.helpers import bare_novel, write_chapter
+from lncrawler_api.utils import chapter_access, chapter_utils
+from lncrawler_api.utils.lncrawler_paths import novel_folder_name
+from lncrawler_api.verify import sources as verify_sources
 
 TITLE = "Story Title"
 URL = "http://site.test/story"

@@ -22,8 +22,8 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from ..languages import parse_languages
-from ..models import (
+from lncrawler_api.languages import parse_languages
+from lncrawler_api.models import (
     Author,
     AuthorAlias,
     Novel,
@@ -34,15 +34,12 @@ from ..models import (
     TagAlias,
     WeeklySourceView,
 )
-from ..models.reviews_models import Review
-from ..serializers import (
-    NovelSerializer,
-    NovelSourceSerializer,
-)
-from ..serializers.reviews_serializers import ReviewSerializer
-from ..utils import get_client_ip, resolve_novel_slug
-from ..utils.pagination import paginated_response
-from ..utils.query_helpers import (
+from lncrawler_api.models.reviews_models import Review
+from lncrawler_api.serializers import NovelSerializer, NovelSourceSerializer
+from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
+from lncrawler_api.utils import get_client_ip, resolve_novel_slug
+from lncrawler_api.utils.pagination import paginated_response
+from lncrawler_api.utils.query_helpers import (
     _canonical_tag_names,
     adult_allowed,
     exclude_adult,
@@ -54,7 +51,7 @@ from ..utils.query_helpers import (
     sources_queryset,
     text_match_ids,
 )
-from ..utils.search import title_rank
+from lncrawler_api.utils.search import title_rank
 
 
 @api_view(["GET"])
@@ -603,7 +600,7 @@ def home_page(request: Request) -> Response:
     # entirely, so the public home path is untouched.
     recommended_novels: list[Any] | QuerySet[Novel] = []
     if request.user.is_authenticated:
-        from .users_views import get_novel_recommendations
+        from lncrawler_api.views.users_views import get_novel_recommendations
 
         # One ordered fetch serves both the similarity seeds (last five) and
         # the exclusion set (every novel already read).

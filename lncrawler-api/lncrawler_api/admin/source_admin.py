@@ -13,7 +13,13 @@ from django.urls import path, reverse
 from django.urls.resolvers import URLPattern
 from django.utils.html import format_html
 
-from ..models import (
+from lncrawler_api.admin._typed import (
+    TypedModelAdmin,
+    TypedModelForm,
+    TypedTabularInline,
+)
+from lncrawler_api.admin.perf import CappedCountPaginator
+from lncrawler_api.models import (
     Author,
     Editor,
     ExternalSource,
@@ -24,20 +30,18 @@ from ..models import (
     Translator,
     Volume,
 )
-from ..models.sources_models import (
+from lncrawler_api.models.sources_models import (
     refresh_adult,
     refresh_adult_for_tags,
     refresh_novel_adult,
 )
-from ..services.author_block_service import block_authors, unblock_authors
-from ..services.chapter_stats import refresh_chapter_stats
-from ..services.folder_guard import BUSY_MESSAGE, FolderBusy
-from ..services.merge_service import MergeError, merge_tags, rename_tag
-from ..services.novel_deletion import after_source_deleted
-from ..services.novel_operations import FileOperationError, file_journal
-from ..utils.tag_utils import normalize_tag
-from ._typed import TypedModelAdmin, TypedModelForm, TypedTabularInline
-from .perf import CappedCountPaginator
+from lncrawler_api.services.author_block_service import block_authors, unblock_authors
+from lncrawler_api.services.chapter_stats import refresh_chapter_stats
+from lncrawler_api.services.folder_guard import BUSY_MESSAGE, FolderBusy
+from lncrawler_api.services.merge_service import MergeError, merge_tags, rename_tag
+from lncrawler_api.services.novel_deletion import after_source_deleted
+from lncrawler_api.services.novel_operations import FileOperationError, file_journal
+from lncrawler_api.utils.tag_utils import normalize_tag
 
 # ``Tag`` has no FK to itself, so borrow the FK-to-Tag field from ``TagAlias``
 # to power an autocomplete widget for picking tags.

@@ -18,20 +18,24 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.html import strip_tags
 
-from ..models import Author, Candidate, LLMCall, Novel, Tag
-from ..models.sources_models import refresh_adult_for_tags
-from ..utils.author_names import (
+from lncrawler_api.models import Author, Candidate, LLMCall, Novel, Tag
+from lncrawler_api.models.sources_models import refresh_adult_for_tags
+from lncrawler_api.services import llm_service
+from lncrawler_api.services import tag_merge_service as tms
+from lncrawler_api.services.author_merge_service import merge_authors, pick_target
+from lncrawler_api.services.folder_guard import FolderBusy
+from lncrawler_api.services.llm_service import LLMError, LLMParseError, RateLimited
+from lncrawler_api.services.merge_service import (
+    MergeError,
+    merge_novels,
+    pick_merge_survivor,
+)
+from lncrawler_api.services.tag_merge_service import NeedsReview, PlanChanged
+from lncrawler_api.utils.author_names import (
     is_bracketed_original,
     normalize_author,
     romanization_fits,
 )
-from . import llm_service
-from . import tag_merge_service as tms
-from .author_merge_service import merge_authors, pick_target
-from .folder_guard import FolderBusy
-from .llm_service import LLMError, LLMParseError, RateLimited
-from .merge_service import MergeError, merge_novels, pick_merge_survivor
-from .tag_merge_service import NeedsReview, PlanChanged
 
 logger = logging.getLogger("lncrawler_api.merge")
 

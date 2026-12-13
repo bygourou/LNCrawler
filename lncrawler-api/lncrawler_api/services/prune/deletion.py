@@ -10,8 +10,7 @@ from lncrawler_api.models.sources_models import refresh_novel_adult
 from lncrawler_api.services.folder_guard import FolderBusy, locked_move
 from lncrawler_api.services.novel_deletion import after_source_deleted
 from lncrawler_api.services.novel_operations import FileJournal, file_journal
-
-from .common import PruneCommand, logger
+from lncrawler_api.services.prune.common import PruneCommand, logger
 
 
 class StaleNovel(Exception):

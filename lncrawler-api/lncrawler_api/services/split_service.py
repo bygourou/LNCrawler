@@ -19,11 +19,10 @@ from uuid import UUID
 from django.conf import settings
 from django.db import transaction
 
-from ..models import Novel, NovelAlias, NovelFromSource, ReadingHistory
-from ..utils.slug import slugify
-from .folder_guard import locked_move
-from .novel_naming import refresh_naming
-from .novel_operations import (
+from lncrawler_api.models import Novel, NovelAlias, NovelFromSource, ReadingHistory
+from lncrawler_api.services.folder_guard import locked_move
+from lncrawler_api.services.novel_naming import refresh_naming
+from lncrawler_api.services.novel_operations import (
     FileJournal,
     FileOperationError,
     dedupe_source,
@@ -33,6 +32,7 @@ from .novel_operations import (
     recount_comment_count,
     source_completeness,
 )
+from lncrawler_api.utils.slug import slugify
 
 logger = logging.getLogger("lncrawler_api")
 

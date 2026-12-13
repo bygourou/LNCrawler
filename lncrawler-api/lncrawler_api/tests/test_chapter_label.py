@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 
-from ..languages import SUPPORTED_LANGUAGES
-from ..utils.chapter_label import (
+from lncrawler_api.languages import SUPPORTED_LANGUAGES
+from lncrawler_api.utils.chapter_label import (
     CHAPTER_LABELS,
     chapter_number_label,
     format_chapter_label,

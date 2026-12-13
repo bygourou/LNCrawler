@@ -3,15 +3,15 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..constants import META_FILE_NAME
-from ..models import Chapter, Novel, NovelStatus, Volume
-from ..utils.atomic import atomic_write
-from ..utils.language import guess_language
-from .crawler import Crawler
-from .exeptions import LNException
+from lncrawl.constants import META_FILE_NAME
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.exeptions import LNException
+from lncrawl.models import Chapter, Novel, NovelStatus, Volume
+from lncrawl.utils.atomic import atomic_write
+from lncrawl.utils.language import guess_language
 
 if TYPE_CHECKING:
-    from .app import App
+    from lncrawl.core.app import App
 
 # Volume/part numbers such as II or XIV; L/C/D/M are left out so words like MIX or DID are not kept upper.
 ROMAN_NUMERAL_RE = re.compile(r"[IVX]+")
@@ -322,7 +322,7 @@ def save_metadata(app: App, completed: bool = False) -> None:
     files are named before the first write (``downloader.prepare_chapter_bodies``), so both
     name the body of every chapter.
     """
-    from ..legacy_v2.adapter import adapt_crawler
+    from lncrawl.legacy_v2.adapter import adapt_crawler
 
     record = adapt_crawler(
         app.crawler, completed=completed, body_files=_body_files(app)

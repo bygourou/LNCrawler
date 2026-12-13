@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from ..models import Job
+from lncrawler_api.models import Job
 
 
 def make_job(job_type: str, status: str, *, age_days: int) -> Job:

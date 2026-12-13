@@ -15,8 +15,8 @@ from decimal import Decimal
 
 from django.test import SimpleTestCase
 
-from ..languages import SHARED_CONSTANTS
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.languages import SHARED_CONSTANTS
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from lncrawl.core import numbering

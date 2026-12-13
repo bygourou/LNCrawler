@@ -2,10 +2,10 @@
 
 import logging
 
-from ..constants import PACKAGE_DIR, ROOT_DIR, SOURCES_DIR
-from .crawler import Crawler
-from .exeptions import *
-from .novel_info import format_novel, save_metadata
+from lncrawl.constants import PACKAGE_DIR, ROOT_DIR, SOURCES_DIR
+from lncrawl.core.crawler import Crawler
+from lncrawl.core.exeptions import *
+from lncrawl.core.novel_info import format_novel, save_metadata
 
 logger = logging.getLogger(__name__)
 

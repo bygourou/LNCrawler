@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
@@ -32,9 +32,8 @@ from lncrawl.core.novel_info import format_novel
 from lncrawl.core.record import Record
 from lncrawl.core.sources import get_crawler_by_url, load_sources, prepare_crawler
 from lncrawl.legacy_v2.adapter import adapt_crawler
-
-from .bodies import Bodies, sample_indexes
-from .checks import Cover
+from lncrawler_api.verify.bodies import Bodies, sample_indexes
+from lncrawler_api.verify.checks import Cover
 
 # How many browse results the `browse` check asks for: one is enough, a handful also
 # gives the run a novel to crawl when no `--url` was passed.
@@ -57,7 +56,7 @@ def normalize_source(name: str) -> str:
     sanitize, lower-case, strip a leading ``www.``) instead of a third variant that
     stripped ``www.`` anywhere in the name.
     """
-    from ..utils.lncrawler_paths import normalize_source_name
+    from lncrawler_api.utils.lncrawler_paths import normalize_source_name
 
     return normalize_source_name(name or "")
 

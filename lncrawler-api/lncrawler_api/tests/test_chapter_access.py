@@ -17,11 +17,11 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from ..models import Chapter, ExternalSource
-from ..serializers import ChapterSerializer, NovelSourceSerializer
-from ..utils import chapter_access, chapter_utils
-from ..utils.chapter_utils import get_chapter
-from .helpers import MergeTestCase, make_novel, make_source
+from lncrawler_api.models import Chapter, ExternalSource
+from lncrawler_api.serializers import ChapterSerializer, NovelSourceSerializer
+from lncrawler_api.tests.helpers import MergeTestCase, make_novel, make_source
+from lncrawler_api.utils import chapter_access, chapter_utils
+from lncrawler_api.utils.chapter_utils import get_chapter
 
 LOGGER = "lncrawler_api.utils.chapter_utils"
 
@@ -205,7 +205,7 @@ class ChapterNumberSerializerTests(TestCase):
     def test_source_detail_carries_genres_and_the_work_and_translation_types(
         self,
     ) -> None:
-        from ..models import Tag
+        from lncrawler_api.models import Tag
 
         fantasy = Tag.objects.create(name="Fantasy", is_genre=True)
         isekai = Tag.objects.create(name="Isekai", is_genre=True)
@@ -224,7 +224,7 @@ class ChapterNumberSerializerTests(TestCase):
         self.assertEqual(data["translation_type"], "mtl")
 
     def test_detail_genres_come_from_is_genre_tags_not_the_genres_link(self) -> None:
-        from ..models import Tag
+        from lncrawler_api.models import Tag
 
         # Pinned semantics: detail `genres` is tags intersect is_genre, not the genres M2M.
         flagged = Tag.objects.create(name="Fantasy", is_genre=True)
@@ -238,7 +238,7 @@ class ChapterNumberSerializerTests(TestCase):
         self.assertEqual(data["tags"], ["Dragons"])
 
     def test_card_profile_keeps_the_full_tag_list(self) -> None:
-        from ..models import Tag
+        from lncrawler_api.models import Tag
 
         fantasy = Tag.objects.create(name="Fantasy", is_genre=True)
         dragons = Tag.objects.create(name="Dragons")

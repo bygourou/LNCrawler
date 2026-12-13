@@ -21,19 +21,22 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from auth_app.models import CustomUser
-
-from ..models.novels_models import Novel
-from ..models.sources_models import Chapter, Volume
-from ..models.users_models import LibraryFolder, NovelBookmark, ReadingHistory
-from ..serializers.novels_serializers import NovelSerializer
-from ..services.novelupdates_import_service import (
+from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.models.sources_models import Chapter, Volume
+from lncrawler_api.models.users_models import (
+    LibraryFolder,
+    NovelBookmark,
+    ReadingHistory,
+)
+from lncrawler_api.serializers.novels_serializers import NovelSerializer
+from lncrawler_api.services.novelupdates_import_service import (
     MAX_UPLOAD_BYTES,
     folder_name_for,
     match_entries,
     parse_nu_export,
 )
-from ..services.reading_history import set_reading_position
-from ..utils.query_helpers import novel_queryset
+from lncrawler_api.services.reading_history import set_reading_position
+from lncrawler_api.utils.query_helpers import novel_queryset
 
 
 @api_view(["POST"])

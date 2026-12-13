@@ -9,7 +9,7 @@ from django.contrib.admin import ModelAdmin
 from django.http import HttpRequest
 from django.utils.html import format_html
 
-from ..services.merge_service import MergeError
+from lncrawler_api.services.merge_service import MergeError
 
 
 def _pretty_json(value: Any) -> str:

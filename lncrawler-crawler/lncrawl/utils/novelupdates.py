@@ -17,7 +17,7 @@ import unicodedata
 from functools import lru_cache
 from urllib.parse import urlencode
 
-from ..core.scraper import DEFAULT_IMPERSONATE as _IMPERSONATE
+from lncrawl.core.scraper import DEFAULT_IMPERSONATE as _IMPERSONATE
 
 logger = logging.getLogger(__name__)
 

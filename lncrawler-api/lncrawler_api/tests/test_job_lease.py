@@ -6,8 +6,8 @@ from datetime import timedelta
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
-from ..models import Job
-from ..services import job_lease
+from lncrawler_api.models import Job
+from lncrawler_api.services import job_lease
 
 
 def make_job(
@@ -104,8 +104,8 @@ class FenceTests(TestCase):
 
     def test_a_stale_attempt_cannot_register_the_crawl(self) -> None:
         # folder_guard.register_crawl writes Job.novel through the fence.
-        from ..services.folder_guard import FolderBusy, register_crawl
-        from .helpers import bare_novel
+        from lncrawler_api.services.folder_guard import FolderBusy, register_crawl
+        from lncrawler_api.tests.helpers import bare_novel
 
         job = self._claimed()
         stale = job_lease.load(job.pk)

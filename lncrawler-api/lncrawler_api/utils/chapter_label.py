@@ -16,7 +16,7 @@ import unicodedata
 from decimal import Decimal
 from functools import cache
 
-from ..languages import SHARED_CONSTANTS, normalize_language
+from lncrawler_api.languages import SHARED_CONSTANTS, normalize_language
 
 CHAPTER_LABELS = _LABELS = SHARED_CONSTANTS["chapter_labels"]
 _TITLE_FORMAT: str = SHARED_CONSTANTS["chapter_title_format"]

@@ -17,8 +17,8 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from ..utils import chapter_utils
-from ..utils.chapter_utils import (
+from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils.chapter_utils import (
     ArchiveStreamError,
     SourceLockTimeout,
     get_chapter,

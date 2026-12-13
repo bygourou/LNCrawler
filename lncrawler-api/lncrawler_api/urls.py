@@ -3,8 +3,8 @@ from django.urls import include, path, re_path
 from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
 
-from . import views
-from .views import (
+from lncrawler_api import views
+from lncrawler_api.views import (
     chat_views,
     comments_views,
     friends_views,
@@ -17,9 +17,9 @@ from .views import (
     sources_views,
     users_views,
 )
-from .views.csrf import get_csrf_token
-from .views.errors_views import report_error
-from .views.sitemap import (
+from lncrawler_api.views.csrf import get_csrf_token
+from lncrawler_api.views.errors_views import report_error
+from lncrawler_api.views.sitemap import (
     ChapterListSitemap,
     ImageGallerySitemap,
     NovelSitemap,

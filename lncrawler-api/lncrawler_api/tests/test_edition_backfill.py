@@ -5,8 +5,8 @@ from importlib import import_module
 from django.apps import apps
 from django.test import TestCase
 
-from ..models import ExternalSource, NovelFromSource
-from .helpers import make_novel
+from lncrawler_api.models import ExternalSource, NovelFromSource
+from lncrawler_api.tests.helpers import make_novel
 
 backfill = import_module(
     "..migrations.0076_backfill_novelfromsource_edition", package=__package__

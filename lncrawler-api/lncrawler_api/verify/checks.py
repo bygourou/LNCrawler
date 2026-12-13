@@ -32,10 +32,9 @@ from typing import Any
 from lncrawl.core import fingerprint as fp
 from lncrawl.core.mtl_flags import flagged, flags_report
 from lncrawl.core.record import ChapterRecord, Record
-
-from ..languages import SUPPORTED_LANGUAGES
-from . import language as language_reader
-from .bodies import Bodies
+from lncrawler_api.languages import SUPPORTED_LANGUAGES
+from lncrawler_api.verify import language as language_reader
+from lncrawler_api.verify.bodies import Bodies
 
 PASS = "pass"  # noqa: S105 -- verdict label, not a credential
 FAIL = "fail"

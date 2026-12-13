@@ -1,8 +1,8 @@
 from typing import Any
 
-from .base import Model
-from .novel import Novel
-from .session import Session
+from lncrawl.models.base import Model
+from lncrawl.models.novel import Novel
+from lncrawl.models.session import Session
 
 
 class MetaInfo(Model):

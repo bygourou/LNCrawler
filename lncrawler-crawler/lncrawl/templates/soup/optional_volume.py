@@ -3,8 +3,8 @@ from collections.abc import Generator, Iterable
 
 from bs4 import BeautifulSoup, Tag
 
-from ...models import Chapter, Volume
-from .general import GeneralSoupTemplate
+from lncrawl.models import Chapter, Volume
+from lncrawl.templates.soup.general import GeneralSoupTemplate
 
 
 class OptionalVolumeSoupTemplate(GeneralSoupTemplate):

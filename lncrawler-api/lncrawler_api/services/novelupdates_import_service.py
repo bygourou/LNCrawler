@@ -22,7 +22,7 @@ from typing import Any
 from django.db.models import Q
 from lxml import etree
 
-from ..models.novels_models import Novel
+from lncrawler_api.models.novels_models import Novel
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 

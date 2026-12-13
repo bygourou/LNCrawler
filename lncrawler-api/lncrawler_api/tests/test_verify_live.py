@@ -30,10 +30,20 @@ from django.core.management import call_command
 from django.test import SimpleTestCase
 from PIL import Image
 
-from ..utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
-from ..verify import Scorecard, VerifyError, verify_live
-from ..verify import sources as verify_sources
-from ..verify.checks import FAIL, INFO, NA, PASS, Check, Cover, browse, cover, search
+from lncrawler_api.utils.crawler_path import CRAWLER_DIR, ensure_crawler_on_path
+from lncrawler_api.verify import Scorecard, VerifyError, verify_live
+from lncrawler_api.verify import sources as verify_sources
+from lncrawler_api.verify.checks import (
+    FAIL,
+    INFO,
+    NA,
+    PASS,
+    Check,
+    Cover,
+    browse,
+    cover,
+    search,
+)
 
 ensure_crawler_on_path()
 from typing import Never

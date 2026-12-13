@@ -12,7 +12,7 @@ that may change after the migration was written.
 
 import re
 
-from .text import fold
+from lncrawler_api.utils.text import fold
 
 MAX_LENGTH = 100
 

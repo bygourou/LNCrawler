@@ -9,17 +9,17 @@ from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
 
-from ..models import (
+from lncrawler_api.models import (
     Chapter,
     ExternalSource,
     Novel,
     NovelFromSource,
     ReadingHistory,
 )
-from ..serializers import ReadingHistorySerializer
-from ..services.reading_history import set_reading_position
-from ..utils.query_helpers import annotate_reading_history
-from .helpers import make_novel, payload
+from lncrawler_api.serializers import ReadingHistorySerializer
+from lncrawler_api.services.reading_history import set_reading_position
+from lncrawler_api.tests.helpers import make_novel, payload
+from lncrawler_api.utils.query_helpers import annotate_reading_history
 
 
 def make_novel_with_sources(

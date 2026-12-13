@@ -8,8 +8,8 @@ from unittest import mock
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from ..models import Job
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.models import Job
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from typing import ClassVar, Never

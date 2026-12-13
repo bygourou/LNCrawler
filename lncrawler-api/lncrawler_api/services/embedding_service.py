@@ -16,7 +16,7 @@ import numpy as np
 import requests
 from django.conf import settings
 
-from . import llm_service
+from lncrawler_api.services import llm_service
 
 PROVIDER_URLS = {
     "mistral": "https://api.mistral.ai/v1/embeddings",

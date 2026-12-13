@@ -13,21 +13,20 @@ from rest_framework.response import Response
 from rest_framework.utils.serializer_helpers import ReturnDict
 
 from auth_app.models import CustomUser
-
-from ..models.chapter_models import Chapter
-from ..models.comments_models import Comment, CommentQuerySet, CommentVote
-from ..models.novels_models import Novel
-from ..serializers.comments_serializers import (
+from lncrawler_api.models.chapter_models import Chapter
+from lncrawler_api.models.comments_models import Comment, CommentQuerySet, CommentVote
+from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.serializers.comments_serializers import (
     CommentSerializer,
     chapter_comment_context,
 )
-from ..utils import (
+from lncrawler_api.utils import (
     get_client_ip,
     resolve_author,
     resolve_novel_slug,
     validate_message,
 )
-from ..utils.novel_resolution import get_chapter_or_404, get_source_or_404
+from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
 
 # How many reply levels are loaded under a page's roots. Deeper replies are not shown.
 MAX_REPLY_DEPTH = 50

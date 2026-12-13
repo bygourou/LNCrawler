@@ -29,8 +29,10 @@ from urllib.parse import urlsplit
 
 from django.test import SimpleTestCase
 
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..utils.lncrawler_paths import normalize_source_name as api_normalize_source_name
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.lncrawler_paths import (
+    normalize_source_name as api_normalize_source_name,
+)
 
 ensure_crawler_on_path()
 from lncrawl.constants import SOURCES_DIR

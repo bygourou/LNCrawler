@@ -99,6 +99,7 @@ select = [
     "DTZ002",
     "DTZ003",
     "DTZ004",
+    "TID252",  # absolute imports only: one import style, greppable module paths
     "T100",
     "EXE001",
     "EXE002",
@@ -445,6 +446,9 @@ select = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["api_project", "auth_app", "lncrawler_api", "lncrawl"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
 # Assertions are the test tool: S101 (assert) is allowed in tests only.

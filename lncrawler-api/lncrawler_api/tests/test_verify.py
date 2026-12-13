@@ -30,9 +30,9 @@ from django.conf import settings
 from django.core.management import call_command
 from django.test import SimpleTestCase
 
-from ..utils import chapter_utils
-from ..utils.crawler_path import ensure_crawler_on_path
-from ..verify import (
+from lncrawler_api.utils import chapter_utils
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.verify import (
     Check,
     RecordError,
     Scorecard,
@@ -40,10 +40,18 @@ from ..verify import (
     load_record,
     verify_offline,
 )
-from ..verify import checks as verify_checks
-from ..verify import language as language_reader
-from ..verify.bodies import Bodies
-from ..verify.checks import CHECK_NAMES, FAIL, GATE_CHECKS, INFO, INFO_CHECKS, NA, PASS
+from lncrawler_api.verify import checks as verify_checks
+from lncrawler_api.verify import language as language_reader
+from lncrawler_api.verify.bodies import Bodies
+from lncrawler_api.verify.checks import (
+    CHECK_NAMES,
+    FAIL,
+    GATE_CHECKS,
+    INFO,
+    INFO_CHECKS,
+    NA,
+    PASS,
+)
 
 ensure_crawler_on_path()
 from lncrawl.core.record import RECORD_VERSION

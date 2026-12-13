@@ -17,9 +17,13 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
 
-from ...models import NovelFromSource
-from ...models.source_helpers import resolve_output_path
-from ...services.epub_service import CACHE_DIRNAME, LOCK_SUFFIX, MAX_CACHE_AGE
+from lncrawler_api.models import NovelFromSource
+from lncrawler_api.models.source_helpers import resolve_output_path
+from lncrawler_api.services.epub_service import (
+    CACHE_DIRNAME,
+    LOCK_SUFFIX,
+    MAX_CACHE_AGE,
+)
 
 logger = logging.getLogger(__name__)
 

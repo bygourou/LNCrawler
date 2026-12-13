@@ -3,14 +3,16 @@ from typing import Any, ClassVar, cast
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
-from ..models import NovelFromSource
-from ..models.chapter_models import Chapter
-from ..utils import build_media_url, get_client_ip
-from ..utils.crawler_registry import has_crawler
-from ..utils.query_helpers import reading_history_queryset
-from .chapter_serializers import ChapterSerializer
-from .mixins import ProfileFieldsMixin
-from .reading_history_serializers import ReadingHistorySerializer
+from lncrawler_api.models import NovelFromSource
+from lncrawler_api.models.chapter_models import Chapter
+from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
+from lncrawler_api.serializers.mixins import ProfileFieldsMixin
+from lncrawler_api.serializers.reading_history_serializers import (
+    ReadingHistorySerializer,
+)
+from lncrawler_api.utils import build_media_url, get_client_ip
+from lncrawler_api.utils.crawler_registry import has_crawler
+from lncrawler_api.utils.query_helpers import reading_history_queryset
 
 
 class NovelSourceSerializer(

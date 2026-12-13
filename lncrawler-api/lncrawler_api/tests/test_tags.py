@@ -24,15 +24,15 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 from django.utils import timezone
 
-from ..admin.novel_admin import NovelAdmin
-from ..admin.source_admin import (
+from lncrawler_api.admin.novel_admin import NovelAdmin
+from lncrawler_api.admin.source_admin import (
     ExternalSourceAdmin,
     NovelFromSourceAdmin,
     TagAdmin,
     TagAdminForm,
 )
-from ..db_locks import lock_pks
-from ..models import (
+from lncrawler_api.db_locks import lock_pks
+from lncrawler_api.models import (
     Candidate,
     ExternalSource,
     LLMCall,
@@ -42,14 +42,14 @@ from ..models import (
     TagAlias,
     sources_models,
 )
-from ..models.source_links import TAG_IMPORT_ATTEMPTS, TagImportError
-from ..models.sources_models import (
+from lncrawler_api.models.source_links import TAG_IMPORT_ATTEMPTS, TagImportError
+from lncrawler_api.models.sources_models import (
     _set_source_tags,
     refresh_adult,
     refresh_adult_for_tags,
     refresh_novel_adult,
 )
-from ..services import (
+from lncrawler_api.services import (
     MergeError,
     embedding_service,
     llm_service,
@@ -58,21 +58,25 @@ from ..services import (
     merge_tags,
     rename_tag,
 )
-from ..services import tag_merge_service as tms
-from ..services.candidate_blocks import blocked_pairs, pair_key
-from ..services.candidate_service import (
+from lncrawler_api.services import tag_merge_service as tms
+from lncrawler_api.services.candidate_blocks import blocked_pairs, pair_key
+from lncrawler_api.services.candidate_service import (
     CandidateError,
     apply_candidate,
     reject_candidate,
     undo_candidate,
 )
-from ..services.merge_common import sorted_pk_signature
-from ..services.novel_operations import file_journal, move_source_to_novel
-from ..services.novel_rankings import refresh_name_counts
-from ..utils.query_helpers import exclude_adult, public_novels, public_sources
-from ..utils.tag_utils import normalize_tag
-from .helpers import bare_novel, make_source, payload
-from .llm_helpers import llm_chain
+from lncrawler_api.services.merge_common import sorted_pk_signature
+from lncrawler_api.services.novel_operations import file_journal, move_source_to_novel
+from lncrawler_api.services.novel_rankings import refresh_name_counts
+from lncrawler_api.tests.helpers import bare_novel, make_source, payload
+from lncrawler_api.tests.llm_helpers import llm_chain
+from lncrawler_api.utils.query_helpers import (
+    exclude_adult,
+    public_novels,
+    public_sources,
+)
+from lncrawler_api.utils.tag_utils import normalize_tag
 
 
 def tag_rows() -> QuerySet[Candidate, Candidate]:
@@ -442,7 +446,7 @@ class TagAdultPropagationTests(TestCase):
         self.assertTrue(source.is_adult)
 
     def test_source_detail_lists_its_r18_tags(self) -> None:
-        from ..serializers import NovelSourceSerializer
+        from lncrawler_api.serializers import NovelSourceSerializer
 
         Tag.objects.create(name="Harem", is_adult=True)
         Tag.objects.create(name="Isekai")
@@ -580,8 +584,8 @@ class NovelMajorityAdultTests(TestCase):
         self.assertEqual(novel_ids, {self.one_of_two.pk, self.clean.pk})
 
     def test_novel_serializer_reports_the_same_rule(self) -> None:
-        from ..serializers import NovelSerializer
-        from ..utils.query_helpers import novel_queryset
+        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.utils.query_helpers import novel_queryset
 
         pks = [
             self.one_of_one.pk,
@@ -741,7 +745,7 @@ class NovelAdultFollowsSourceTests(TestCase):
         self.assertTrue(self._is_adult(self.old))
 
     def test_hourly_reconcile_repairs_a_corrupted_source_flag(self) -> None:
-        from ..scheduler import reconcile_novel_adult_task
+        from lncrawler_api.scheduler import reconcile_novel_adult_task
 
         source = self._source(self.old, "http://old/1")
         refresh_novel_adult()
@@ -755,7 +759,7 @@ class NovelAdultFollowsSourceTests(TestCase):
         self.assertFalse(self._is_adult(self.old))
 
     def test_hourly_reconcile_corrects_a_corrupted_flag(self) -> None:
-        from ..scheduler import reconcile_novel_adult_task
+        from lncrawler_api.scheduler import reconcile_novel_adult_task
 
         self._source(self.old, "http://old/1")
         refresh_novel_adult()

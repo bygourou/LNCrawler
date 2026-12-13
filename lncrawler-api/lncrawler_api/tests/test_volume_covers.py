@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 from bs4 import BeautifulSoup

@@ -28,13 +28,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..services.record import UnsupportedRecordVersion, read_record
-from ..utils.crawler_path import ensure_crawler_on_path
+from lncrawler_api.services.record import UnsupportedRecordVersion, read_record
+from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
 ensure_crawler_on_path()
 
-from .bodies import collect_offline
-from .checks import (
+from lncrawler_api.verify.bodies import collect_offline
+from lncrawler_api.verify.checks import (
     FAIL,
     GATE_CHECKS,
     GATE_SET,
@@ -45,7 +45,7 @@ from .checks import (
     rejected,
     run_checks,
 )
-from .sources import VerifyError, find_record, library, run_live
+from lncrawler_api.verify.sources import VerifyError, find_record, library, run_live
 
 if TYPE_CHECKING:
     from lncrawl.core.record import Record
