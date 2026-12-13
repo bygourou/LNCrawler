@@ -27,9 +27,10 @@ listed while its chapter pages still read.
 import logging
 import re
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, unquote, urljoin, urlparse, urlunparse
 
+from bs4 import Tag
 from slugify import slugify
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -73,7 +74,7 @@ def _path(url: str) -> str:
     return urlparse(url).path.rstrip("/")
 
 
-def _live_match(target: Any, live: Any) -> Any:
+def _live_match(target: str | None, live: set[str]) -> str | None:
     """The live path a stub's target resolves to: the target itself when live, else the one live path
     ending in the same trailing segments (up to two), which is where an old URL redirects. None if
     there is no such single path."""
@@ -118,9 +119,9 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
     ]
     language = "en"
 
-    def _categories(self) -> Any:
+    def _categories(self) -> list[dict[str, Any]]:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
-        return self.get_json(url).get("categories") or []
+        return cast(list[dict[str, Any]], self.get_json(url).get("categories") or [])
 
     def _novel_term(self) -> None:
         # Chapter posts filed under no novel category carry the novel name only in the title,
@@ -134,18 +135,20 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             return None
         for c in (post.get("categories") or {}).values():
             if not _NON_NOVEL.search(c["name"]):
-                return c["name"]
+                return str(c["name"])
         return unescape(title[: m.start()]).strip() or None
 
-    def _posts(self) -> Any:
+    def _posts(self) -> list[dict[str, Any]]:
         # The takedown check and the chapter read both need the posts: fetch them once.
-        if getattr(self, "_post_cache", None) is None:
-            self._post_cache = super()._posts()
-        return self._post_cache
+        cached: list[dict[str, Any]] | None = getattr(self, "_post_cache", None)
+        if cached is None:
+            cached = super()._posts()
+            self._post_cache = cached
+        return cached
 
-    def _takedown_novels(self) -> Any:
+    def _takedown_novels(self) -> set[str]:
         """Names of novels with a takedown or drop notice: a Notice post with that title under the novel's category."""
-        names = set()
+        names: set[str] = set()
         for post in self._posts():
             cats = [
                 unescape(c["name"]) for c in (post.get("categories") or {}).values()
@@ -154,12 +157,12 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 names.update(c for c in cats if not _NON_NOVEL.search(c))
         return names
 
-    def _series_pages(self, slug: str, name: str) -> Any:
+    def _series_pages(self, slug: str, name: str) -> list[str]:
         """Candidate series pages, best first: the home-menu page whose path slug or link text is the
         category's slug or name; else the only menu page extending the slug; else the only one the
         slug abbreviates. Then the blog's own page at the slug."""
         hosts = {urlparse(u).netloc for u in self.base_url}
-        menu: dict[str, Any] = {}  # page URL -> its path slug and link-text slug
+        menu: dict[str, set[str]] = {}  # page URL -> its path slug and link-text slug
         for a in self.get_soup(self.home_url).select("a[href]"):
             href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
             parts = urlparse(href)
@@ -175,7 +178,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         abbr = [
             u for u, keys in menu.items() if any(_abbreviates(slug, k) for k in keys)
         ]
-        found: list[Any] = []
+        found: list[str] = []
         if exact:
             found.append(exact[0])
         elif len(ext) == 1:
@@ -194,25 +197,25 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 logger.info("No series page at %s: %s", page, e)
                 continue
             body = soup.select_one("div.entry-content") or soup
-            author = self._author(str(body))
-            synopsis = self._synopsis(str(body))
+            author = self._author(body)
+            synopsis = self._synopsis(body)
             if not (author or synopsis):
                 continue
             self.novel_author = author or self.novel_author
             self.novel_synopsis = synopsis or self.novel_synopsis
-            self.novel_cover = self._cover(str(body), page) or self.novel_cover
+            self.novel_cover = self._cover(body, page) or self.novel_cover
             return
 
-    def _author(self, body: str) -> str:
+    def _author(self, body: Tag) -> str:
         m = _AUTHOR.search(body.get_text(" ", strip=True))
         return m.group(1).strip() if m else ""
 
-    def _synopsis(self, body: str) -> str:
+    def _synopsis(self, body: Tag) -> str:
         for head in body.find_all(["p", "h1", "h2", "h3", "h4", "strong"]):
             if not _SYNOPSIS_HEAD.match(head.get_text(" ", strip=True)):
                 continue
             start = head.find_parent("p") or head
-            parts: list[Any] = []
+            parts: list[str] = []
             for sib in start.find_next_siblings():
                 if sib.name == "hr":
                     break
@@ -225,17 +228,19 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             return "\n".join(parts)
         return ""
 
-    def _cover(self, body: str, page: int) -> None:
+    def _cover(self, body: Tag, page: str) -> str | None:
         for img in body.select("img"):
-            src = img.get("data-orig-file") or img.get("src") or ""
+            src = str(img.get("data-orig-file") or img.get("src") or "")
             if "/wp-content/uploads/" in src:
                 return urljoin(page, src)
         return None
 
-    def _pages(self) -> Any:
+    def _pages(self) -> list[dict[str, Any]]:
         """Every page of the blog (type=page), 100 per request, following the API's page handles."""
         host = urlparse(self.home_url).netloc
-        pages, handle, seen = [], None, set()
+        pages: list[dict[str, Any]] = []
+        handle: str | None = None
+        seen: set[str] = set()
         for _ in range(_MAX_PAGES):
             url = (
                 f"https://public-api.wordpress.com/rest/v1.1/sites/{host}/posts/"
@@ -252,23 +257,25 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
             seen.add(handle)
         return pages
 
-    def _live_paths(self) -> Any:
+    def _live_paths(self) -> set[str]:
         """Paths of the blog's live posts and pages: the posts listing plus the pages listing, read once."""
-        if getattr(self, "_live_cache", None) is None:
+        cached: set[str] | None = getattr(self, "_live_cache", None)
+        if cached is None:
             urls = [p["URL"] for p in self._posts()] + [p["URL"] for p in self._pages()]
-            self._live_cache = {_path(u) for u in urls if u}
-        return self._live_cache
+            cached = {_path(str(u)) for u in urls if u}
+            self._live_cache = cached
+        return cached
 
-    def _live_url(self, body: str, live: Any) -> None:
+    def _live_url(self, body: str, live: set[str]) -> str | None:
         """The chapter URL of a stub body: its live page on the wordpress.com host, or None when there is none.
         The stub's #PartN fragment is kept: parts of one page are separate chapters."""
         target = self._stub_target(body)
         p = _live_match(target, live)
-        if not p:
+        if not target or not p:
             return None
         return urlunparse(urlparse(target)._replace(path=p + "/"))
 
-    def _dead_stub(self, body: str, live: Any) -> bool:
+    def _dead_stub(self, body: str, live: set[str]) -> bool:
         """True when body is a 'Continue reading here' stub with no live page to read."""
         if not body or not _STUB.search(self.make_soup(body).get_text(" ", strip=True)):
             return False
@@ -289,7 +296,9 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 continue
             if body and _STUB.search(self.make_soup(body).get_text(" ", strip=True)):
                 self._bodies.pop(ch.url, None)
-                ch.url = self._live_url(body, live)
+                live_url = self._live_url(body, live)
+                if live_url is not None:
+                    ch.url = live_url
             # Stubs that share one page hold the same text: keep the first.
             if ch.url in seen:
                 continue
@@ -302,7 +311,10 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
         self.chapters = kept
         if not kept:
             raise LNException(f"No live chapters for {self.novel_url}")
-        self.volumes = [Volume(id=i) for i in sorted({c.volume for c in kept})]
+        self.volumes = [
+            Volume(id=i)
+            for i in sorted({c.volume for c in kept if c.volume is not None})
+        ]
         for i, ch in enumerate(kept, 1):
             ch.id = i
         # The core takes a missing synopsis from the last page's og:description: here the blog tagline
@@ -328,7 +340,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
                 el.decompose()
         return str(soup)
 
-    def _stub_target(self, html: str) -> None:
+    def _stub_target(self, html: str) -> str | None:
         """The page a 'Continue reading here' stub links to, on the wordpress.com host."""
         for a in self.make_soup(html).select("a[href]"):
             if _STUB.search(a.get_text(" ", strip=True)):
@@ -338,7 +350,7 @@ class RainyTranslationsCrawler(WordPressComBlogTemplate):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         live = self._live_paths()
-        counts: dict[str, Any] = {}
+        counts: dict[str, int] = {}
         for post in self._posts():
             name = self.novel_key(post)
             if name and not self._dead_stub(post.get("content") or "", live):
