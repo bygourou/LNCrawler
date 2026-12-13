@@ -17,7 +17,7 @@ from html import unescape
 from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -105,7 +105,7 @@ class DecodedNovelsCrawler(Crawler):
     def _get_json_list(self, path: str) -> list[Any]:
         return cast(list[Any], self.get_json(f"{self.home_url}wp-json/wp/v2/{path}"))
 
-    def _category_id_from_page(self, content: BeautifulSoup) -> int | None:
+    def _category_id_from_page(self, content: Tag) -> int | None:
         # Only links inside the novel's own content: the page chrome links to other novels.
         slugs: list[str] = []
         for a in content.select("a[href]"):

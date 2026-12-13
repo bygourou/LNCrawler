@@ -39,7 +39,7 @@ class Qb23Crawler(Crawler):
 
         def meta(prop: str) -> str | None:
             tag = soup.select_one(f'meta[property="{prop}"]')
-            return tag.get("content") if isinstance(tag, Tag) else None
+            return str(tag.get("content") if isinstance(tag, Tag) else None or "")
 
         self.novel_title = meta("og:novel:book_name") or meta("og:title") or ""
         logger.info("Novel title: %s", self.novel_title)

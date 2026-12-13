@@ -149,7 +149,7 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
         seen = set()
         for el in content.find_all(["h2", "h3", "h4", "p", "a"]):
             if el.name == "a":
-                href = str((el.get("href") or "").split("?")[0]).split("#")[0]
+                href = str(el.get("href") or "").split("?")[0].split("#")[0]
                 text = el.get_text(" ", strip=True)
                 # Chapters sit one level under the series page; volume 1 of some series is at the site root.
                 slug = href.rstrip("/").rsplit("/", 1)[-1]

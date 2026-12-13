@@ -95,14 +95,14 @@ class Virlyce(Crawler):
                         volumes.append(volume)
                         book_heading = None
                     chap_id = len(self.chapters) + 1
-                    chapter = {
-                        "id": chap_id,
-                        "url": self.absolute_url(el["href"]),
-                        "title": el.text.strip(),
-                    }
+                    chapter = Chapter(
+                        id=chap_id,
+                        url=self.absolute_url(el["href"]),
+                        title=el.text.strip(),
+                    )
                     if volume is not None:
-                        chapter["volume"] = volume.id
-                    self.chapters.append(str(Chapter(**chapter)))
+                        chapter.volume = volume.id
+                    self.chapters.append(chapter)
         self.volumes = volumes
 
     def download_chapter_body(self, chapter: Chapter) -> str:

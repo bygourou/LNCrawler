@@ -182,7 +182,7 @@ class RavenArchivesCrawler(Crawler):
                 locked += 1
                 continue
             try:
-                number = int(a.get("data-chapter-number", "0"))
+                number = int(str(a.get("data-chapter-number", "0") or ""))
             except ValueError:
                 number = 0
             title = a.get("data-title") or ""

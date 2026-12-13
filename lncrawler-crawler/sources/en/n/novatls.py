@@ -121,7 +121,10 @@ class NovaTlsCrawler(Crawler):
                 img = link.select_one("img[alt]")
                 if isinstance(img, Tag):
                     title = str(
-                        str(re.sub(r"^Cover of\s+", "", img.get("alt", "")) or "")
+                        str(
+                            re.sub(r"^Cover of\s+", "", str(img.get("alt", "") or ""))
+                            or ""
+                        )
                     )
             if not title:
                 continue

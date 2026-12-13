@@ -162,7 +162,7 @@ class BedboundedPotatoCrawler(Crawler):
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,
-                    url=a["href"],
+                    url=str(a["href"]),
                     title=a.get_text(" ", strip=True),
                     volume=volumes[vol_key],
                 )

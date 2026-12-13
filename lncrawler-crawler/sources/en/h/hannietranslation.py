@@ -175,7 +175,7 @@ class HannieTranslationCrawler(Crawler):
         raw = listed_title
         if not raw:
             og_title = soup.select_one('meta[property="og:title"]')
-            raw = (og_title.get("content") or "").strip() if og_title else ""
+            raw = (str(og_title.get("content") or "")).strip() if og_title else ""
             if not raw:
                 title_el = soup.select_one("h1.entry-title, h1")
                 raw = title_el.get_text(" ", strip=True) if title_el else ""

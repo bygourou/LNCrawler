@@ -117,7 +117,7 @@ class XenForoMixinSB(Crawler):
                         node.name == "hr"
                         or re.search(
                             r"text-align\s*:\s*center",
-                            node.get("style") or "",
+                            str(node.get("style") or "" or ""),
                             re.IGNORECASE,
                         )
                     )

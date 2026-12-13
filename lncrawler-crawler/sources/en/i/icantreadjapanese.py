@@ -183,7 +183,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
                 self.novel_author = m.group(1)
         og = page.select_one('meta[property="og:image"]')
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
     def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():

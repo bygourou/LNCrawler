@@ -116,7 +116,7 @@ class NovelScrollCrawler(WPCategoryTemplate):
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         for a in self.make_soup(data["content"]["rendered"]).select("a[href]"):
             if a.get_text(" ", strip=True).lower() == "toc":
-                return a["href"]
+                return str(a["href"])
         return ""
 
     def _parse_novel_page(self, soup: BeautifulSoup) -> None:

@@ -94,7 +94,7 @@ class AkatsukiCrawler(WPCategoryTemplate):
                 if desc:
                     self.novel_synopsis = desc.get_text("\n", strip=True)
         for img in soup.find_all("img"):
-            src = img.get("src", "")
+            src = str(img.get("src", "") or "")
             if "uploads" in src and "LOGO" not in src:
                 # The page links covers as http://, which the site serves only over https.
                 self.novel_cover = self.absolute_url(src).replace(

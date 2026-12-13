@@ -92,7 +92,8 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
                 if len(lines) < 2 or lines[0].lower() not in self._INDEX_STATUS:
                     continue
                 novels.setdefault(
-                    lines[-1], (urljoin(self.home_url, a["href"]), lines[0].lower())
+                    lines[-1],
+                    (urljoin(self.home_url, str(a["href"])), lines[0].lower()),
                 )
             labels = super().list_labels()
             mapped: dict[str, tuple[str, str, str]] = {}

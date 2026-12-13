@@ -33,7 +33,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
-            href = a.get("href", "")
+            href = str(a.get("href", "") or "")
             match = re.match(
                 r"^https?://infinitenoveltranslations\.net/([^/]+)/$", str(href or "")
             )

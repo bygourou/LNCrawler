@@ -237,7 +237,7 @@ class ReChaptersCrawler(Crawler):
 
     def _status_from_page(self, soup: BeautifulSoup) -> NovelStatus:
         meta = soup.select_one('meta[name="description"]')
-        text = meta.get("content", "") if isinstance(meta, Tag) else ""
+        text = str(meta.get("content", "") if isinstance(meta, Tag) else "" or "")
         match = _STATUS_TEXT_RE.search(text)
         status_text = (str(match.group(1) if match else text or "")).lower()
         if "complete" in status_text:

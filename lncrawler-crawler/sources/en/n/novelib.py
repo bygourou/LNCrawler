@@ -14,7 +14,7 @@ import re
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -47,7 +47,7 @@ def _is_keyword_line(text: str) -> bool:
     )
 
 
-def _strip_trailing_keywords(summary: BeautifulSoup) -> None:
+def _strip_trailing_keywords(summary: Tag) -> None:
     """Drop a 'a、b、c' keyword list that ends the blurb's last paragraph."""
     last = summary.find_all(True, recursive=False)
     if not last:

@@ -145,7 +145,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             if name:
                 yield name
 
-    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
+    def select_chapter_tags(self, soup: Tag) -> Generator[Tag]:
         yield from soup.select(".entry-content .rl-subpages a[href]")
 
     def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter | Volume]:

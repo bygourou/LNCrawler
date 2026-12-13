@@ -42,7 +42,7 @@ class TuuhCrawler(Crawler):
             seen.add(url)
             title = a.get_text(" ", strip=True) or str(a.get("title", "") or "").strip()
             cover = self.image_url(a.select_one("img"))
-            results.append(SearchResult(**(url, title, cover)))
+            results.append(SearchResult(title=title, url=url, cover=cover))
         return results
 
     def search_novel(self, query: str) -> list[SearchResult]:
@@ -75,7 +75,7 @@ class TuuhCrawler(Crawler):
             tag = soup.select_one(f'meta[property="{prop}"]') or soup.select_one(
                 f'meta[name="{prop}"]'
             )
-            return (tag.get("content") or "").strip() if tag else ""
+            return (str(tag.get("content") or "")).strip() if tag else ""
 
         title = meta("og:title")
         if not title:

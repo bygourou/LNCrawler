@@ -30,7 +30,7 @@ class DMTranslations(Crawler):
             if key in seen:
                 continue
             seen.add(key)
-            results.append({"title": title, "url": url})
+            results.append(SearchResult(title=title, url=url))
         return results[:10]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:

@@ -139,7 +139,11 @@ class KonilaCrawler(Crawler):
             h3 = a.select_one("h3")
             title = re.sub(r"^\d+\.\s*", "", h3.get_text(" ", strip=True)) if h3 else ""
             rows.append(
-                (int(a["data-chapter-number"]), self.absolute_url(a["href"]), title)
+                (
+                    int(str(a["data-chapter-number"])),
+                    self.absolute_url(a["href"]),
+                    title,
+                )
             )
         rows.sort()
         if not rows:

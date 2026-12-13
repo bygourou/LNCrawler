@@ -14,7 +14,7 @@ from html import unescape
 from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -79,7 +79,7 @@ class ShanghaiFantasyCrawler(Crawler):
 
     # -- novel --------------------------------------------------------- #
 
-    def _field(self, soup: BeautifulSoup, label: str) -> str:
+    def _field(self, soup: Tag, label: str) -> str:
         """Value of an info-grid row ``<p><span class="font-bold">Label: </span>value</p>``."""
         for span in soup.select("p > span.font-bold"):
             if span.get_text(strip=True).rstrip(":").strip() == label:

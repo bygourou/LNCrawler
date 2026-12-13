@@ -159,9 +159,9 @@ class XbanxiaCrawler(Crawler):
             self.chapters.append(
                 Chapter(
                     id=index,
-                    title=a.get("title")
-                    or a.get_text(strip=True)
-                    or f"Chapter {index}",
+                    title=str(
+                        a.get("title") or a.get_text(strip=True) or f"Chapter {index}"
+                    ),
                     url=url,
                 )
             )

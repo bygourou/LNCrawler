@@ -57,10 +57,10 @@ _TOC = re.compile(r"^table of contents:?$", re.IGNORECASE)
 def _page_title(soup: BeautifulSoup) -> str:
     """Series name of a page: og:title, else <title>, without the site name."""
     meta = soup.select_one('meta[property="og:title"]')
-    raw = (
+    raw = str(
         meta.get("content")
         if meta and meta.get("content")
-        else (soup.title.get_text(" ", strip=True) if soup.title else "")
+        else (soup.title.get_text(" ", strip=True) if soup.title else "") or ""
     )
     return re.split(r"\s+[|–—]\s+", raw)[0].strip()
 

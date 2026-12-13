@@ -57,7 +57,7 @@ class DragonholicCrawler(Crawler):
                 continue
             seen.add(url)
             img = a.select_one("img")
-            title = unescape((img.get("alt") if img else "") or "").strip()
+            title = unescape(str((img.get("alt") if img else "") or "")).strip()
             if not title:
                 title = a.get_text(" ", strip=True)
             status = _STATUS_RE.search(a.get_text(" ", strip=True))

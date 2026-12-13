@@ -56,10 +56,11 @@ class DragonsHeavenCrawler(Crawler):
             img = a.select_one("img")
             heading = a.select_one("h3")
             title = heading.get_text(" ", strip=True) if heading else ""
-            title = (
+            title = str(
                 title
                 or (img.get("alt", "") if img else "")
                 or m.group(1).replace("-", " ")
+                or ""
             )
             info = " · ".join(
                 el.get_text(" ", strip=True)

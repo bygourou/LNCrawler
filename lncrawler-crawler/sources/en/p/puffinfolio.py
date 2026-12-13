@@ -77,7 +77,7 @@ class PuffinFolioCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href^="/novel/"]'):
-            href = a.get("href", "")
+            href = str(a.get("href", "") or "")
             if "/chapter/" in href or href in seen:
                 continue
             seen.add(href)

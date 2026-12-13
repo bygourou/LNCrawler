@@ -28,7 +28,7 @@ class XiaowazCrawler(Crawler):
         )
         prefixes = ("/series-en-cours/", "/series-abandonnees/", "/oeuvres-originales/")
         return [
-            {"title": item["title"]["rendered"], "url": item["link"]}
+            SearchResult(title=item["title"]["rendered"], url=item["link"])
             for item in data
             if any(p in item["link"] for p in prefixes)
         ]

@@ -260,7 +260,7 @@ class DummyNovelsCrawler(Crawler):
             w
             for w in soup.select(".elementor-widget-container")
             if (
-                (w.parent.get("data-widget_type") or "")
+                (str(w.parent.get("data-widget_type") or ""))
                 if isinstance(w.parent, Tag)
                 else ""
             ).startswith("theme-post-content")
@@ -271,7 +271,7 @@ class DummyNovelsCrawler(Crawler):
         best, best_len = None, 0
         for w in soup.select(".elementor-widget-container"):
             if (
-                (w.parent.get("data-widget_type") or "")
+                (str(w.parent.get("data-widget_type") or ""))
                 if isinstance(w.parent, Tag)
                 else ""
             ).startswith("post-comments"):

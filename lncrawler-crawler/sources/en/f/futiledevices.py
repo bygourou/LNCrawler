@@ -38,7 +38,7 @@ _AUTHOR_RE = re.compile(
 )
 
 
-def _text(tag: Tag) -> str:
+def _text(tag: Tag | None) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 

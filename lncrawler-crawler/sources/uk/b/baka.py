@@ -211,7 +211,7 @@ class BakaCrawler(Crawler):
     def _read_chapter_list(self, soup: BeautifulSoup, slug: str) -> None:
         sections: list[Any] = []
         for accent in soup.select("div.accordion"):
-            key = accent.get("data-section-key") or ""
+            key = str(accent.get("data-section-key") or "")
             if not key:
                 continue
             header = accent.select_one(".accordion-header h3")

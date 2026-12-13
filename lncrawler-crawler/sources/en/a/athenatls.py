@@ -17,7 +17,7 @@ import logging
 import re
 from typing import Any, ClassVar, cast
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -108,7 +108,7 @@ class AthenaTLSCrawler(Crawler):
                 )
             )
             for a in vol.select("a.i2-ch"):
-                url = a.get("href")
+                url = str(a.get("href") or "")
                 if not url or url in seen:
                     continue
                 seen.add(url)
@@ -128,7 +128,7 @@ class AthenaTLSCrawler(Crawler):
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
 
-    def _locked_numbers(self, soup: BeautifulSoup) -> set[Any]:
+    def _locked_numbers(self, soup: Tag) -> set[Any]:
         text = str(soup)
         m = _CHLIST_RE.search(text)
         if not m:

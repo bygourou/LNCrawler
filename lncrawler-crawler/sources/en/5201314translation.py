@@ -83,7 +83,7 @@ class Translation5201314Crawler(Crawler):
                     and el.get("href")
                     and not one_shot
                 ):
-                    href = el["href"].split("?")[0]
+                    href = str(el["href"]).split("?")[0]
                     text = el.get_text(" ", strip=True)
                     if (
                         text

@@ -73,7 +73,7 @@ class RanobeHubCrawler(SearchableSoupTemplate):
     def parse_cover(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one('meta[property="og:image"]')
         if isinstance(tag, Tag) and tag.get("content"):
-            return tag["content"]
+            return str(tag["content"])
         img = soup.select_one(".book-cover-image")
         if isinstance(img, Tag):
             src = str(img.get("src") or "")

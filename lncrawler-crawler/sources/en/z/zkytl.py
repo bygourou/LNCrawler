@@ -152,7 +152,12 @@ class ZkytlCrawler(WPCategoryTemplate):
             links: dict[str, list[str]] = {}
             base = self.home_url.rstrip("/") + "/"
             for a in self.get_soup(self.home_url).select("a[href]"):
-                url = urljoin(base, a["href"]).split("?")[0].split("#")[0].rstrip("/")
+                url = (
+                    urljoin(base, str(a["href"]))
+                    .split("?")[0]
+                    .split("#")[0]
+                    .rstrip("/")
+                )
                 text = _norm(a.get_text(" ", strip=True))
                 if text and url.startswith(base):
                     links.setdefault(text, []).append(url.rsplit("/", 1)[-1])

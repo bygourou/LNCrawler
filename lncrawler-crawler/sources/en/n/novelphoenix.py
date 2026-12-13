@@ -54,11 +54,11 @@ class NovelPhoenixCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("li.novel-item a[href*='/novel/']"):
-            href = a.get("href", "")
+            href = str(a.get("href", "") or "")
             if "/chapter" in href:
                 continue
             url = self.absolute_url(href)
-            title = a.get("title") or a.get_text(" ", strip=True)
+            title = str(a.get("title") or a.get_text(" ", strip=True))
             if not title or url in seen:
                 continue
             seen.add(url)

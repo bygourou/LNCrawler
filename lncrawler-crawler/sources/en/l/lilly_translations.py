@@ -70,7 +70,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._menu: list[dict[str, Any]] | None = None
+        self._menu: list[SearchResult] | None = None
         self._cats: list[dict[str, Any]] | None = None
         self._fields: dict[str, Any] = {}
 
@@ -157,7 +157,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
             "toc": _toc_sections(soup),
         }
 
-    def _novel_menu(self) -> list[dict[str, Any]]:
+    def _novel_menu(self) -> list[SearchResult]:
         if self._menu is not None:
             return self._menu
         home = self.get_soup(self.home_url)
@@ -177,7 +177,7 @@ class LillyTranslationsCrawler(WPCategoryTemplate):
         self._menu = out
         return out
 
-    def _results(self, entries: list[dict[str, Any]]) -> list[SearchResult]:
+    def _results(self, entries: list[SearchResult]) -> list[SearchResult]:
         out: list[SearchResult] = []
         for e in entries:
             cat = self._category_for(e["slug"], e["title"])

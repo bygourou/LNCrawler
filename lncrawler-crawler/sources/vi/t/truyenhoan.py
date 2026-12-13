@@ -29,7 +29,7 @@ class TruyenHoanCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
-            href = a.get("href", "")
+            href = str(a.get("href", "") or "")
             if not re.match(
                 r"^https://truyenhoan\.com/[a-z0-9-]+\.\d+/$", str(href or "")
             ):
@@ -130,7 +130,7 @@ class TruyenHoanCrawler(Crawler):
             page_soup = soup if page == 1 else self.get_soup(f"{base}trang-{page}/")
             # Scope to the main list: the novel page also shows a "latest chapters" box first.
             for a in page_soup.select("ul.list-chapter a[href*='/chuong-']"):
-                href = a.get("href", "")
+                href = str(a.get("href", "") or "")
                 if not re.match(
                     r"^https://truyenhoan\.com/[a-z0-9-]+/chuong-\d+\.html$",
                     str(href or ""),

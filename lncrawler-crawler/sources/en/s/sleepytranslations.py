@@ -178,7 +178,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
         tag = soup.select_one(".summary_image img")
         if not isinstance(tag, Tag):
             tag = soup.select_one('meta[property="og:image"]')
-            return tag["content"] if isinstance(tag, Tag) else ""
+            return str(tag["content"] if isinstance(tag, Tag) else "")
         return self.absolute_url(tag.get("data-src") or tag.get("src"))
 
     def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:

@@ -226,7 +226,7 @@ class EsjZoneCrawler(Crawler):
                     title=(
                         str(item.get("data-title") or item.get_text(" ", strip=True))
                     ).strip(),
-                    url=self._mirror(item["href"]),
+                    url=self._mirror(str(item["href"])),
                     volume=volume.id if volume else None,
                     volume_title=volume.title if volume else None,
                 )

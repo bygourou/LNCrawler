@@ -74,7 +74,7 @@ _CREDIT_RE = re.compile(
 _NAV_RE = re.compile(r"^[\s<>|«»\-~]+$")
 
 
-def _text(tag: Tag) -> str:
+def _text(tag: Tag | None) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 

@@ -52,7 +52,7 @@ def _is_keyword_line(text: str) -> bool:
     )
 
 
-def _cut_at_label(summary: BeautifulSoup) -> None:
+def _cut_at_label(summary: Tag) -> None:
     """Remove the first labelled metadata line and everything after it."""
     for s in summary.find_all(string=True):
         m = _LABEL.search(str(s))

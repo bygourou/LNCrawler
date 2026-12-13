@@ -85,7 +85,7 @@ class NoodleBrainSquadCrawler(Crawler):
         for item in soup.select("article.maindet a.tip[href]"):
             results.append(
                 SearchResult(
-                    title=item.get("title") or item.get_text(" ", strip=True),
+                    title=item.get("title") or item.get_text(" ", strip=str(True)),
                     url=self.absolute_url(item["href"]),
                     cover=self.image_url(
                         cast(Tag, item.find_parent("article")).select_one(

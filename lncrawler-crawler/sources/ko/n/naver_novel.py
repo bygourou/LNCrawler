@@ -96,7 +96,7 @@ class NaverNovelCrawler(Crawler):
                     title = node.get_text(" ", strip=True)
             if not title:
                 img = a.select_one("img[alt]")
-                title = (img.get("alt") or "").strip() if img else ""
+                title = (str(img.get("alt") or "")).strip() if img else ""
             if title and not titles.get(key):
                 titles[key] = title
             else:

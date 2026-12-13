@@ -161,7 +161,7 @@ class IndraTranslationsCrawler(Crawler):
         ):
             junk.decompose()
         paras = soup.select("p.td-text-para")
-        paras.sort(key=lambda p: float(p.get("data-order") or 0))
+        paras.sort(key=lambda p: float(str(p.get("data-order") or 0)))
         out: list[Any] = []
         for p in paras:
             text = p.get_text(" ", strip=True)

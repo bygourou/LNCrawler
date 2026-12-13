@@ -14,7 +14,7 @@ announcements, ...) are the only exclusions needed.
 import re
 from typing import Any, ClassVar
 
-from bs4 import BeautifulSoup
+from bs4 import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.models import Chapter, NovelStatus
@@ -47,7 +47,7 @@ class TapToTaleCrawler(WPCategoryTemplate):
         )
 
     @staticmethod
-    def _prose_paragraph(soup: BeautifulSoup) -> list[Any]:
+    def _prose_paragraph(soup: Tag) -> list[Any]:
         """First paragraph of plain prose (no label line), as text lines."""
         for p in soup.find_all("p"):
             lines = [

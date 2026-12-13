@@ -107,7 +107,9 @@ class TwkanCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
         status = soup.select_one("meta[property='og:novel:status']")
-        status_text = status.get("content", "") if isinstance(status, Tag) else ""
+        status_text = str(
+            status.get("content", "") if isinstance(status, Tag) else "" or ""
+        )
         if "連載" in status_text or "未" in status_text:
             self.status = NovelStatus.ongoing
         elif "全本" in status_text or "完" in status_text:

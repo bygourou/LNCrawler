@@ -121,7 +121,7 @@ class TigerTranslations(Crawler):
         # WP search mixes chapter posts and novel overview pages; a novel page is
         # the only one whose .entry-content links to chapters.
         for a in soup.select(".entry-title a"):
-            url = a.get("href", "")
+            url = str(a.get("href", "") or "")
             if not url or url in seen:
                 continue
             seen.add(url)

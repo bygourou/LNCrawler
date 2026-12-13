@@ -129,7 +129,7 @@ class NovelbunCrawler(Crawler):
         self.status = _STATUS.get(fields.get("status", "").lower(), NovelStatus.unknown)
 
         meta = soup.select_one("meta[name='description']")
-        self.novel_synopsis = (meta.get("content") or "").strip() if meta else ""
+        self.novel_synopsis = (str(meta.get("content") or "")).strip() if meta else ""
 
         img = next(
             (

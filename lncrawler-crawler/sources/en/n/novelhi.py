@@ -133,7 +133,7 @@ class NovelHiCrawler(Crawler):
             return None
 
         data = self.get_json(
-            self.absolute_url(path_tag["value"]) + "?token=" + token_tag["value"],
+            self.absolute_url(path_tag["value"]) + "?token=" + str(token_tag["value"]),
             headers={
                 "X-Requested-With": "XMLHttpRequest",
                 "Referer": chapter.url,

@@ -104,7 +104,7 @@ class AniPalaceCrawler(Crawler):
     def _read_chapters(self) -> None:
         toc = self.get_soup(NOVEL_HOME + "toc/")
         for anchor in toc.select("ol li a[href]"):
-            href = anchor.get("href") or ""
+            href = str(anchor.get("href") or "")
             match = _NUMBER_RE.search(str(href))
             group_match = _CHAPTER_RE.search(str(urlparse(href).path))
             if not match or not group_match:

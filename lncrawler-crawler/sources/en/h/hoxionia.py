@@ -98,7 +98,7 @@ class HoxioniaCrawler(Crawler):
         locked = 0
         seen = set()
         for row in soup.select("a.cn-chapter-row"):
-            url = row.get("href")
+            url = str(row.get("href") or "")
             if row.get("data-premium") == "1":
                 locked += 1
                 continue

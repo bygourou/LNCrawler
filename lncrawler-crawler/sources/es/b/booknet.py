@@ -33,7 +33,7 @@ class BooknetCrawler(Crawler):
             a = item.select_one(
                 ".bn_book-row__vert-item-image-link"
             ) or item.select_one("a[href]")
-            if not a or "/book/" not in a.get("href", ""):
+            if not a or "/book/" not in str(a.get("href", "") or ""):
                 continue
             title = item.select_one(".bn_book-row__vert-item-title")
             author = item.select_one(".bn_book-row__vert-item-author")

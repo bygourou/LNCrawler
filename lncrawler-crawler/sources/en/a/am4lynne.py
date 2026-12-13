@@ -178,7 +178,7 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         """
         soup = self.make_soup(post.get("content") or "")
         for img in soup.find_all("img"):
-            src = img.get("src") or ""
+            src = str(img.get("src") or "" or "")
             if "/wp-content/uploads/" in src and "gravatar" not in src:
                 return src
         if post.get("URL"):

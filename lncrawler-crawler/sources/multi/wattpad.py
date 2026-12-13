@@ -30,11 +30,11 @@ class WattpadCrawler(Crawler):
                     headers={"Accept": "*/*"},
                 )
                 return [
-                    {
-                        "title": s["title"],
-                        "url": s["url"],
-                        "cover": self.absolute_url(s.get("cover")),
-                    }
+                    SearchResult(
+                        title=s["title"],
+                        url=s["url"],
+                        cover=self.absolute_url(s.get("cover")),
+                    )
                     for s in data["stories"]
                 ]
             except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl

@@ -158,7 +158,7 @@ class ShinTranslationsCrawler(FictioneerTemplate):
         article = soup.select_one("article[data-age-rating]")
         if (
             article is not None
-            and (article.get("data-age-rating") or "").lower() in _ADULT_RATINGS
+            and (str(article.get("data-age-rating") or "")).lower() in _ADULT_RATINGS
         ):
             self.is_adult = True
         name = soup.select_one("h1")

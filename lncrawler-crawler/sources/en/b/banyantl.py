@@ -79,7 +79,7 @@ class BanyanTLCrawler(WPWebnovelTemplate):
             self.novel_author = ", ".join(n for n in names if n)
 
         meta = soup.select_one('meta[property="og:image"]')
-        cover = meta.get("content", "").strip() if meta is not None else ""
+        cover = str(meta.get("content", "") or "").strip() if meta is not None else ""
         if cover and not _PLACEHOLDER_RE.search(cover):
             self.novel_cover = self.absolute_url(cover)
 

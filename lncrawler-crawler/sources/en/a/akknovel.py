@@ -51,7 +51,7 @@ class AkkNovelCrawler(Crawler):
             img = a.find("img")
             out.append(
                 SearchResult(
-                    title=title or m.group(1).replace("-", " ").title(),
+                    title=str(title or m.group(1).replace("-", " ").title()),
                     url=f"{_SITE}/series/{m.group(1)}",
                     info="",
                     cover=self.image_url(img) if img else None,

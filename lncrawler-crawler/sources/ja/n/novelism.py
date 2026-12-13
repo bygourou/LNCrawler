@@ -60,7 +60,7 @@ class NovelismCrawler(Crawler):
 
         synopsis = soup.select_one('meta[name="description"]')
         if synopsis:
-            self.novel_synopsis = synopsis.get("content", "").strip()
+            self.novel_synopsis = str(synopsis.get("content", "") or "").strip()
 
         author = soup.select_one("a[href*='/user/'] span.sr-only")
         if not author:

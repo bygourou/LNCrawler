@@ -43,13 +43,14 @@ class RenovelsCrawler(Crawler):
                 continue
             seen.add(slug)
             results.append(
-                {
-                    "title": item.get("secondary_name")
+                SearchResult(
+                    title=item.get("secondary_name")
                     or item.get("main_name")
-                    or item.get("en_name"),
-                    "url": f"{self.base_url[0].rstrip('/')}/novel/{slug}",
-                    "cover": self.absolute_url((item.get("img") or {}).get("high")),
-                }
+                    or item.get("en_name")
+                    or "",
+                    url=f"{self.base_url[0].rstrip('/')}/novel/{slug}",
+                    cover=self.absolute_url((item.get("img") or {}).get("high")),
+                )
             )
         return results
 

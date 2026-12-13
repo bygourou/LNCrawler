@@ -43,7 +43,7 @@ class TrxsCrawler(Crawler):
         results: list[SearchResult] = []
         seen: set[str] = set()
         for a in soup.select("a[href]"):
-            href = a.get("href") or ""
+            href = str(a.get("href") or "")
             if not _NOVEL_HREF.search(str(href)) or href in seen:
                 continue
             text = a.get_text(" ", strip=True)

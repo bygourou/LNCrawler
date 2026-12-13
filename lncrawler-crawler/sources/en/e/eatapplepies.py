@@ -166,7 +166,7 @@ class EatApplePiesCrawler(Crawler):
         if len(links) < 2:
             toc = info_soup.select_one('a[href*="table-of-contents"]')
             if isinstance(toc, Tag):
-                toc_page = self._page(str(self._slug(toc["href"])))
+                toc_page = self._page(str(self._slug(str(toc["href"]))))
                 if toc_page:
                     toc_soup = BeautifulSoup(
                         toc_page.get("content", {}).get("rendered", ""), "html.parser"

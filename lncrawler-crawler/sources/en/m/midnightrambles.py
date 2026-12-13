@@ -10,7 +10,7 @@ from html import unescape
 from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
 
-from bs4 import BeautifulSoup
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -115,7 +115,7 @@ class MidnightRamblesCrawler(Crawler):
         self._chapters(soup)
         self.volumes = [Volume(id=1)]
 
-    def _synopsis(self, soup: BeautifulSoup) -> str:
+    def _synopsis(self, soup: Tag) -> str:
         lines = [
             p.get_text(" ", strip=True) for p in soup.find_all(["p", "h2", "h3", "h4"])
         ]
@@ -137,7 +137,7 @@ class MidnightRamblesCrawler(Crawler):
                 out.append(t)
         return "\n".join(out)
 
-    def _chapters(self, soup: BeautifulSoup) -> None:
+    def _chapters(self, soup: Tag) -> None:
         seen = set()
         for a in soup.find_all("a", href=True):
             u = urlparse(str(a["href"]))

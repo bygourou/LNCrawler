@@ -156,7 +156,7 @@ class Wenku8Crawler(BasicBrowserTemplate):
             self.chapters.append(
                 Chapter(
                     id=len(self.chapters) + 1,
-                    url=urljoin(catalog_url, link["href"]),
+                    url=urljoin(catalog_url, str(str(link["href"]))),
                     title=link.get_text(" ", strip=True),
                     volume=volume.id,
                 )

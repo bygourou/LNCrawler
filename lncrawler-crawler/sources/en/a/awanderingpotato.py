@@ -42,7 +42,7 @@ _REST_MAX_PAGES = 50
 _CH_RE = re.compile(r"^(.+?)-(?:ch(?:apter)?-?)?(\d+)(?:-(\d+))?$", re.IGNORECASE)
 
 
-def _text(tag: Tag) -> str:
+def _text(tag: Tag | None) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 

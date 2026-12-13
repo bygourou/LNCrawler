@@ -72,7 +72,7 @@ class XbookcnCrawler(Crawler):
             href = a.get("href")
             title = a.get_text(" ", strip=True)
             if href and title:
-                posts.append((title, href))
+                posts.append(str((title, href)))
         return posts
 
     @staticmethod
@@ -80,7 +80,9 @@ class XbookcnCrawler(Crawler):
         a = soup.select_one("a.blog-pager-older-link") or soup.select_one(
             "#blog-pager-older-link a"
         )
-        return a.get("href") if isinstance(a, Tag) and a.get("href") else None
+        return str(
+            a.get("href") if isinstance(a, Tag) and a.get("href") else None or ""
+        )
 
     def _label_posts(self, label_url: str) -> list[tuple[str, str]]:
         """All posts of one label, following the older-posts pager."""

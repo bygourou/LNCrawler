@@ -39,7 +39,7 @@ class LeafStudioCrawler(Crawler):
             results.append(
                 SearchResult(
                     title=cast(Tag, item.select_one("p.novel-item-title")).text.strip(),
-                    url=item["href"],
+                    url=str(item["href"]),
                     cover=self.image_url(item.select_one("img")),
                 )
             )
@@ -97,7 +97,9 @@ class LeafStudioCrawler(Crawler):
         )
         for item in soup.select("a.free_chap").__reversed__():
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=item.text, url=item["href"])
+                Chapter(
+                    id=len(self.chapters) + 1, title=item.text, url=str(item["href"])
+                )
             )
 
     def download_chapter_body(self, chapter: Chapter) -> str:

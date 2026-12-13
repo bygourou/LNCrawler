@@ -112,7 +112,7 @@ class ExperimentalTranslationsCrawler(Crawler):
         soup = self.get_soup(self.home_url)  # a failure aborts the build
         time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
         for a in soup.select("a[href]"):
-            url = self._internal(a.get("href"), self.home_url)
+            url = self._internal(str(a.get("href") or ""), self.home_url)
             if (
                 url
                 and _INDEX_SLUG_RE.match(urlparse(url).path.strip("/"))
@@ -155,7 +155,7 @@ class ExperimentalTranslationsCrawler(Crawler):
                 if text and len(text) < 90 and _VOLUME_RE.match(text):
                     yield ("volume", text)
             elif isinstance(node, Tag) and node.name == "a":
-                url = self._internal(node.get("href"), page_url)
+                url = self._internal(str(node.get("href") or ""), page_url)
                 if url and not self._is_index(url):
                     yield ("chapter", url, _clean_space(node.get_text(" ")))
 
@@ -193,7 +193,10 @@ class ExperimentalTranslationsCrawler(Crawler):
             if re.match(r"^table of contents$", text, re.IGNORECASE):
                 break
             # The chapter list starts at the first paragraph or heading with a post link.
-            if any(self._internal(a.get("href"), page_url) for a in el.find_all("a")):
+            if any(
+                self._internal(str(a.get("href") or ""), page_url)
+                for a in el.find_all("a")
+            ):
                 break
             if not text or text.startswith("http") or re.fullmatch(r"[―\-–—_ ]+", text):
                 continue
@@ -249,7 +252,7 @@ class ExperimentalTranslationsCrawler(Crawler):
         """Landing-page URLs linked from an index page (chapter, news and gallery posts removed)."""
         out: list[str] = []
         for a in soup.select("a[href]"):
-            url = self._internal(a.get("href"), index_url)
+            url = self._internal(str(a.get("href") or ""), index_url)
             if not url or self._is_index(url) or url in out:
                 continue
             path = urlparse(url).path

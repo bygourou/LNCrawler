@@ -150,7 +150,7 @@ class FourSeasonsForestCrawler(WordPressComBlogTemplate):
         out: list[tuple[Any, ...]] = []
         seen: set[str] = set()
         for a in soup.select("#site-navigation ul.sub-menu a[href]"):
-            href = urljoin(self.home_url, a["href"])
+            href = urljoin(self.home_url, str(a["href"]))
             if href in seen:
                 continue
             seen.add(str(href))

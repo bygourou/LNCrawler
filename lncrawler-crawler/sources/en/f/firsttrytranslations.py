@@ -111,5 +111,5 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
         og = soup.select_one("meta[property='og:image']")
         cover = og["content"] if og else None
         self.novel_cover = (
-            None if not cover or _PLACEHOLDER.search(str(cover)) else cover
+            str(None) if not cover or _PLACEHOLDER.search(str(cover)) else cover
         )

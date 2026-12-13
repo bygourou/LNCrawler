@@ -30,7 +30,7 @@ class CkandawritesOnline(MangaStreamTemplate):
                 a = item.select_one("h2 a[href]") or item.select_one("a.tip[href]")
                 if not a:
                     continue
-                title = (a.get("title") or a.text).strip()
+                title = (str(a.get("title") or a.text)).strip()
                 if not title:
                     continue
                 results.append(

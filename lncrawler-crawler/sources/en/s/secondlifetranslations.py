@@ -39,7 +39,8 @@ class SecondLifeTransCrawler(Crawler):
             f"?search={quote_plus(query)}&per_page=10"
         )
         return [
-            {"title": item["title"]["rendered"], "url": item["link"]} for item in data
+            SearchResult(title=item["title"]["rendered"], url=item["link"])
+            for item in data
         ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
@@ -64,9 +65,9 @@ class SecondLifeTransCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        self.novel_title = cast(Tag, soup.select_one('meta[property="og:title"]'))[
-            "content"
-        ]
+        self.novel_title = str(
+            cast(Tag, soup.select_one('meta[property="og:title"]'))["content"]
+        )
 
         possible_cover = soup.select_one('meta[property="og:image"]')
         if possible_cover:

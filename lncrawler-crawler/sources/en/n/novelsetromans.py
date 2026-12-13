@@ -89,9 +89,9 @@ class NovelSetRomansCrawler(Crawler):
     def _listing_page(self, page: int) -> list[tuple[str, str]]:
         url = f"{_SITE}/" if page == 1 else f"{_SITE}/page/{page}"
         soup = self.make_soup(self.get_response(url).text)
-        out: list[SearchResult] = []
+        out: list[tuple[str, str]] = []
         for h in soup.select("h2.Post-title a[href]"):
-            out.append(SearchResult(**(h["href"], h.get_text(" ", strip=True))))
+            out.append((str(h["href"]), h.get_text(" ", strip=True)))
         return out
 
     def _catalog(self) -> dict[str, dict[str, Any]]:
@@ -175,7 +175,7 @@ class NovelSetRomansCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         groups = self._catalog()
         items = sorted(groups.values(), key=lambda g: g["title"].lower())
-        out: list[SearchResult] = []
+        out: list[tuple[str, str]] = []
         for g in items[offset : offset + limit]:
             first = g["posts"][0]
             out.append(

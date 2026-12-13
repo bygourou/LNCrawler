@@ -72,7 +72,7 @@ def _strip_promos(body: Tag) -> None:
         if el.decomposed:
             continue
         text = el.get_text(" ", strip=True)
-        links = " ".join(a.get("href", "") for a in el.find_all("a"))
+        links = " ".join(str(a.get("href", "") or "") for a in el.find_all("a"))
         is_rec = _PROMO_TITLE_RE.match(text) and (
             " about " in text or "jjwxc.net" in text + links
         )

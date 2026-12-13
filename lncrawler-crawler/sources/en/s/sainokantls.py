@@ -136,7 +136,9 @@ class SainoKanTLSCrawler(Crawler):
 
         for chunk in contents.select(".cdh-chunk"):
             try:
-                text = base64.b64decode(chunk.get("data-content") or "").decode("utf-8")
+                text = base64.b64decode(str(chunk.get("data-content") or "")).decode(
+                    "utf-8"
+                )
             except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 text = ""
             chunk.replace_with(text)

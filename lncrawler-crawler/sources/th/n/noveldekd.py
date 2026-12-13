@@ -62,7 +62,7 @@ class NovelDekDCrawler(Crawler):
             if not link:
                 continue
             title = re.sub(
-                r"^อ่านนิยายเรื่อง", "", link.get("title") or link.get_text(strip=True)
+                r"^อ่านนิยายเรื่อง", "", link.get("title") or link.get_text(strip=str(True))
             ).strip()
             url = self.absolute_url(link["href"])
             if title and url:

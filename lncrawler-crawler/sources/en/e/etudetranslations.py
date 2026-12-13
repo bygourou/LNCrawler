@@ -221,7 +221,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             a = li.select_one("a[href]")
             if a is None or _NOTICE_RE.search(a.get_text(" ", strip=True)):
                 continue
-            out.add(str(_chapter_num(a["href"])))
+            out.add(str(_chapter_num(str(a["href"]))))
         return out
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:

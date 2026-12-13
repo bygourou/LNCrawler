@@ -127,11 +127,13 @@ class SOAFPCrawler(Crawler):
                 continue
             volume_no += 1
             self.volumes.append(
-                Volume(id=volume_no, title=(label.get("data-volume-id") or "").strip())
+                Volume(
+                    id=volume_no, title=(str(label.get("data-volume-id") or "")).strip()
+                )
             )
             skipped += len(details.select("ul.chapter-list li.scheduled"))
             for a in details.select("ul.chapter-list li:not(.scheduled) a[href]"):
-                href = a["href"]
+                href = str(a["href"] or "")
                 name = a.select_one("span:not(.release-date)")
                 self.chapters.append(
                     Chapter(
