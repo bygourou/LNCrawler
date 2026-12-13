@@ -1,16 +1,15 @@
 from django.contrib import admin
-from django.contrib.auth import get_user_model
-from django.contrib.auth.admin import UserAdmin
 from django.utils.html import format_html
 
-from ..models import Comment, Friendship, ProfilePinnedNovel, Review
-from .display import comment_target, truncate
+from auth_app.models import CustomUser
 
-CustomUser = get_user_model()
+from ..models import Comment, Friendship, ProfilePinnedNovel, Review
+from ._typed import TypedModelAdmin, TypedTabularInline, TypedUserAdmin
+from .display import comment_target, truncate
 
 
 # Inline for showing user comments
-class UserCommentInline(admin.TabularInline):
+class UserCommentInline(TypedTabularInline[Comment, CustomUser]):
     model = Comment
     extra = 0
     fields = (
@@ -33,27 +32,27 @@ class UserCommentInline(admin.TabularInline):
     ordering = ("-created_at",)
 
     @admin.display(description="Edit")
-    def admin_link(self, obj):
+    def admin_link(self, obj: Comment) -> str:
         if obj.pk:
             url = f"/admin/lncrawler_api/comment/{obj.pk}/change/"
             return format_html('<a href="{}">{}</a>', url, f"Comment #{obj.pk}")
         return ""
 
     @admin.display(description="Target")
-    def target_display(self, obj):
+    def target_display(self, obj: Comment) -> str:
         return comment_target(obj)
 
     @admin.display(description="Message")
-    def message_preview(self, obj):
+    def message_preview(self, obj: Comment) -> str:
         return truncate(obj.message, 30)
 
     @admin.display(description="Vote Score")
-    def vote_score(self, obj):
-        return obj.vote_score
+    def vote_score(self, obj: Comment) -> int:
+        return int(obj.vote_score)
 
 
 # Inline for showing user reviews
-class UserReviewInline(admin.TabularInline):
+class UserReviewInline(TypedTabularInline[Review, CustomUser]):
     model = Review
     extra = 0
     fields = (
@@ -74,28 +73,25 @@ class UserReviewInline(admin.TabularInline):
     ordering = ("-created_at",)
 
     @admin.display(description="Edit")
-    def admin_link(self, obj):
+    def admin_link(self, obj: Review) -> str:
         if obj.pk:
             url = f"/admin/lncrawler_api/review/{obj.pk}/change/"
             return format_html('<a href="{}">{}</a>', url, f"Review #{obj.pk}")
         return ""
 
     @admin.display(description="Content")
-    def content_preview(self, obj):
+    def content_preview(self, obj: Review) -> str:
         return truncate(obj.content, 50)
 
 
 # Extend the default User admin
 @admin.register(CustomUser)
-class CustomUserAdmin(UserAdmin):
-    inlines = UserAdmin.inlines + (
-        UserCommentInline,
-        UserReviewInline,
-    )
+class CustomUserAdmin(TypedUserAdmin[CustomUser]):
+    inlines = (*TypedUserAdmin.inlines, UserCommentInline, UserReviewInline)
 
 
 @admin.register(Friendship)
-class FriendshipAdmin(admin.ModelAdmin):
+class FriendshipAdmin(TypedModelAdmin[Friendship]):
     list_display = ("requester", "addressee", "status", "created_at")
     list_filter = ("status",)
     search_fields = ("requester__username", "addressee__username")
@@ -103,7 +99,7 @@ class FriendshipAdmin(admin.ModelAdmin):
 
 
 @admin.register(ProfilePinnedNovel)
-class ProfilePinnedNovelAdmin(admin.ModelAdmin):
+class ProfilePinnedNovelAdmin(TypedModelAdmin[ProfilePinnedNovel]):
     list_display = ("user", "novel", "position", "created_at")
     search_fields = ("user__username", "novel__canonical_source__title")
     raw_id_fields = ("user", "novel")

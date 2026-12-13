@@ -20,6 +20,8 @@ merge chain (``candidate_blocks``) is skipped. Re-running is safe.
 
 from collections import defaultdict
 from itertools import combinations
+from typing import Any, cast
+from uuid import UUID
 
 from django.core.management.base import BaseCommand
 from django.db.models import Count
@@ -36,8 +38,8 @@ NOVEL_IDS_CAP = 10
 class Command(BaseCommand):
     help = "Queue probable duplicate authors for LLM judging."
 
-    def handle(self, *args, **options) -> None:
-        self.counts = defaultdict(int)
+    def handle(self, *args: str, **options: Any) -> None:
+        self.counts: defaultdict[str, int] = defaultdict(int)
         self.blocked = blocked_pairs(Candidate.KIND_AUTHOR_MERGE)
 
         self._rule_a()
@@ -50,7 +52,7 @@ class Command(BaseCommand):
             )
         )
 
-    def _store(self, a, b, rule, signals) -> None:
+    def _store(self, a: Author, b: Author, rule: str, signals: dict[str, Any]) -> None:
         """Queue the pair as a pending candidate, or refresh the open one that names it."""
         first, second = ordered_pair(a, b, key=lambda author: author.pk)
         signature = sorted_pk_signature([first.pk, second.pk])
@@ -116,19 +118,24 @@ class Command(BaseCommand):
                 self._store(first, second, "mixed_script", signals)
 
     def _rule_c(self) -> None:
-        by_novel = defaultdict(lambda: defaultdict(set))
+        by_novel: defaultdict[UUID, defaultdict[int, set[int]]] = defaultdict(
+            lambda: defaultdict(set)
+        )
         rows = NovelFromSource.authors.through.objects.order_by().values_list(
             "novelfromsource__novel_id", "novelfromsource_id", "author_id"
         )
         for novel_id, source_id, author_id in rows.iterator(chunk_size=20000):
             by_novel[novel_id][source_id].add(author_id)
 
-        pairs = defaultdict(set)  # (low pk, high pk) -> novel ids
+        pairs: defaultdict[tuple[int, int], set[UUID]] = defaultdict(set)
         for novel_id, sources in by_novel.items():
             for (_, first), (_, second) in combinations(sources.items(), 2):
                 only_first, only_second = first - second, second - first
                 if len(only_first) == 1 and len(only_second) == 1:
-                    pairs[tuple(sorted(only_first | only_second))].add(novel_id)
+                    key = cast(
+                        "tuple[int, int]", tuple(sorted(only_first | only_second))
+                    )
+                    pairs[key].add(novel_id)
 
         authors = Author.objects.in_bulk({pk for key in pairs for pk in key})
         for (low, high), novel_ids in sorted(pairs.items()):

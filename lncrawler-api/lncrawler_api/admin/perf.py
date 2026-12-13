@@ -1,9 +1,12 @@
-from django.core.paginator import Paginator
+from typing import Any
+
 from django.db.models import QuerySet
 from django.utils.functional import cached_property
 
+from ._typed import TypedPaginator
 
-class CappedCountPaginator(Paginator):
+
+class CappedCountPaginator(TypedPaginator[Any]):
     """Paginator that bounds the COUNT(*) so huge tables stay responsive.
 
     Exact count while the queryset has fewer than ``count_cap`` rows, clamped
@@ -16,10 +19,10 @@ class CappedCountPaginator(Paginator):
     deep navigation is ever needed.
     """
 
-    count_cap = 10_000
+    count_cap: int = 10_000
 
     @cached_property
-    def count(self):
+    def count(self) -> int:
         qs = self.object_list
         if isinstance(qs, QuerySet):
             return qs.order_by()[: self.count_cap].count()

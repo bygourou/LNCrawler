@@ -1,4 +1,7 @@
+from typing import Any
+
 from django.contrib import admin
+from django.http import HttpRequest
 from django.utils.text import slugify
 
 # Sidebar/dashboard categories. All models live in the lncrawler_api app (CustomUser
@@ -57,7 +60,9 @@ _POSITION_IN_GROUP = {
 _original_get_app_list = admin.site.get_app_list
 
 
-def _grouped_get_app_list(request, app_label=None):
+def _grouped_get_app_list(
+    request: HttpRequest, app_label: str | None = None
+) -> list[dict[str, Any]]:
     app_list = _original_get_app_list(request, app_label)
 
     # Only the main index/sidebar (no app_label filter) is regrouped, so the
@@ -65,8 +70,8 @@ def _grouped_get_app_list(request, app_label=None):
     if app_label is not None:
         return app_list
 
-    grouped = {}
-    rest = []
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    rest: list[dict[str, Any]] = []
     for app in app_list:
         leftover = []
         for model in app["models"]:
@@ -79,7 +84,7 @@ def _grouped_get_app_list(request, app_label=None):
         if leftover:
             rest.append({**app, "models": leftover})
 
-    result = []
+    result: list[dict[str, Any]] = []
     for name, _models in APP_GROUPS:
         models = grouped.get(name)
         if not models:
@@ -99,4 +104,4 @@ def _grouped_get_app_list(request, app_label=None):
     return result + rest
 
 
-admin.site.get_app_list = _grouped_get_app_list
+admin.site.get_app_list = _grouped_get_app_list  # type: ignore[method-assign]  # deliberate monkeypatch of the default admin site

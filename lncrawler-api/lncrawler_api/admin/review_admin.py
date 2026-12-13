@@ -1,10 +1,11 @@
 from django.contrib import admin
 
 from ..models import Review, ReviewReaction
+from ._typed import TypedModelAdmin
 
 
 @admin.register(Review)
-class ReviewAdmin(admin.ModelAdmin):
+class ReviewAdmin(TypedModelAdmin[Review]):
     list_display = (
         "title",
         "novel",
@@ -25,12 +26,12 @@ class ReviewAdmin(admin.ModelAdmin):
     raw_id_fields = ("novel", "user")
 
     @admin.display(description="Rating")
-    def rating_display(self, obj):
+    def rating_display(self, obj: Review) -> str:
         return "★" * obj.rating
 
     @admin.display(description="Reactions")
-    def reaction_count_display(self, obj):
-        return obj.get_reaction_count
+    def reaction_count_display(self, obj: Review) -> int:
+        return int(obj.get_reaction_count)
 
     fieldsets = (
         (
@@ -45,7 +46,7 @@ class ReviewAdmin(admin.ModelAdmin):
 
 
 @admin.register(ReviewReaction)
-class ReviewReactionAdmin(admin.ModelAdmin):
+class ReviewReactionAdmin(TypedModelAdmin[ReviewReaction]):
     list_display = ("review", "user_or_ip", "reaction_display", "created_at")
     list_filter = ("reaction", "created_at")
     search_fields = (
@@ -58,11 +59,11 @@ class ReviewReactionAdmin(admin.ModelAdmin):
     raw_id_fields = ("review", "user")
 
     @admin.display(description="Reaction")
-    def reaction_display(self, obj):
+    def reaction_display(self, obj: ReviewReaction) -> str:
         return obj.get_reaction_display()
 
     @admin.display(description="User/IP")
-    def user_or_ip(self, obj):
+    def user_or_ip(self, obj: ReviewReaction) -> str:
         return obj.user.username if obj.user else f"Anonymous ({obj.ip_address})"
 
     fieldsets = (

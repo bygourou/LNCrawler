@@ -19,17 +19,18 @@ The JSON scorecard goes to stdout after the text one unless `--json PATH` names 
 
 import json
 import sys
+from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 
 from ...verify import VerifyError, verify_live, verify_offline
 
 
 class Command(BaseCommand):
     help = "The scorecard of one source: a record offline, or one novel with --live."
-    requires_system_checks = []
+    requires_system_checks = ()
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "source",
             help="a meta.json, a novel folder, or a source name (live: a source file or key)",
@@ -46,7 +47,7 @@ class Command(BaseCommand):
             "--json", dest="json_path", default=None, help="write the JSON here"
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         try:
             scorecard = (
                 verify_live(
@@ -79,7 +80,7 @@ class Command(BaseCommand):
             self.stdout.write(payload)
         sys.exit(0 if scorecard.passes else 1)
 
-    def _write_report(self, path, payload) -> None:
+    def _write_report(self, path: str, payload: str) -> None:
         """Write the JSON scorecard atomically, so a reader never sees half a report."""
         from lncrawl.utils.atomic import atomic_write
 

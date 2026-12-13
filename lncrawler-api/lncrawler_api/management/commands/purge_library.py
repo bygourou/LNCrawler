@@ -16,9 +16,10 @@ report exists during a report week with the kill-switch off.
 """
 
 import os
+from typing import Any
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 
 from lncrawler_api.services.prune import purge_apply, purge_v2
 from lncrawler_api.services.prune.deletion import DeletionMixin
@@ -42,7 +43,7 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
         "also delete the sources it decided to delete and write purge_applied.json."
     )
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--apply",
             action="store_true",
@@ -67,11 +68,11 @@ class Command(PurgeApplyMixin, DeletionMixin, TrashMixin, BaseCommand):
             help="Seconds to sleep between deletions.",
         )
 
-    def handle(self, *args, **options) -> None:
-        self.apply = options["apply"]
-        self.sleep = options["sleep"]
-        self.deleted = 0
-        self.root = settings.LNCRAWL_OUTPUT_PATH
+    def handle(self, *args: str, **options: Any) -> None:
+        self.apply: bool = options["apply"]
+        self.sleep: float = options["sleep"]
+        self.deleted: int = 0
+        self.root: str = settings.LNCRAWL_OUTPUT_PATH
         self.trash_root = os.path.join(self.root, purge_v2.TRASH_DIRNAME)
 
         report = purge_v2.evaluate()

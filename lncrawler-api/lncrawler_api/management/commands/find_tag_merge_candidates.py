@@ -7,8 +7,10 @@ is merged here; ``TagMergeTask`` decides, through the ``run_llm`` command.
 Re-running is safe: a group that was already stored, in any status, is skipped by its signature.
 """
 
+from typing import Any
+
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 
 from lncrawler_api.models import Candidate, NovelFromSource
 from lncrawler_api.services import tag_merge_service as tms
@@ -20,14 +22,14 @@ class Command(BaseCommand):
         "Embed new tags and queue clusters of possibly-duplicate tags for LLM judging."
     )
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--skip-embed",
             action="store_true",
             help="Do not call the embeddings API; use stored vectors only.",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         if not options["skip_embed"]:
             embedded = tms.embed_missing()
             self.stdout.write(f"embedded {embedded} tag(s)")

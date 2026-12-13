@@ -1,12 +1,17 @@
+from collections.abc import Mapping
+from typing import Any
+
 from django.contrib import admin
 from django.db.models import Count, Sum
+from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 
 from ..models import LLMCall, LLMProviderCooldown
 from ..services import llm_service, llm_tasks
+from ._typed import TypedModelAdmin
 
 
-def _providers_today():
+def _providers_today() -> list[dict[str, Any]]:
     """Per configured provider, in chain order: today's usage against its caps, the last minute and cooldown."""
     now = timezone.now()
     rows = []
@@ -38,10 +43,10 @@ def _providers_today():
     return rows
 
 
-def _usage_today():
+def _usage_today() -> dict[str, Any]:
     """Today's LLMCall rows per task, and all LLMCall rows of the last minute."""
     today = timezone.localdate()
-    by_kind = {
+    by_kind: dict[str, Mapping[str, Any]] = {
         row["kind"]: row
         # The copied request log is history only: the budget does not count it either.
         for row in LLMCall.objects.filter(created_at__date=today)
@@ -72,7 +77,7 @@ def _usage_today():
 
 
 @admin.register(LLMCall)
-class LLMCallAdmin(admin.ModelAdmin):
+class LLMCallAdmin(TypedModelAdmin[LLMCall]):
     list_display = (
         "id",
         "kind",
@@ -97,18 +102,22 @@ class LLMCallAdmin(admin.ModelAdmin):
     )
     change_list_template = "admin/lncrawler_api/llmcall/change_list.html"
 
-    def has_add_permission(self, request) -> bool:
+    def has_add_permission(self, request: HttpRequest) -> bool:
         return False
 
-    def has_delete_permission(self, request, obj=None) -> bool:
+    def has_delete_permission(
+        self, request: HttpRequest, obj: LLMCall | None = None
+    ) -> bool:
         # The log is the budget ledger and holds the raw replies review pages link to.
         return False
 
-    def changelist_view(self, request, extra_context=None):
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
         extra_context = extra_context or {}
         extra_context["llm_usage"] = _usage_today()
         return super().changelist_view(request, extra_context=extra_context)
 
     @admin.display(description="Error")
-    def error_excerpt(self, obj):
+    def error_excerpt(self, obj: LLMCall) -> str:
         return (obj.error or "")[:120]

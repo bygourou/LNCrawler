@@ -1,9 +1,11 @@
 from datetime import date, timedelta
 from itertools import groupby
+from typing import Any
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.db.models import F
+from django.utils import timezone
 
 from lncrawler_api.models import WeeklySourceView
 
@@ -14,8 +16,10 @@ class Command(BaseCommand):
         "one bucket per ISO week so the table stays small"
     )
 
-    def handle(self, *args, **options) -> None:
-        cutoff = date.today() - timedelta(days=WeeklySourceView.CONSOLIDATION_DAYS)
+    def handle(self, *args: str, **options: Any) -> None:
+        cutoff = timezone.localdate() - timedelta(
+            days=WeeklySourceView.CONSOLIDATION_DAYS
+        )
 
         daily_rows = (
             WeeklySourceView.objects.filter(
@@ -35,7 +39,7 @@ class Command(BaseCommand):
             daily_rows.iterator(chunk_size=2000), key=lambda row: row[0]
         ):
             # Bots and users roll up into separate weekly buckets.
-            per_week = {}
+            per_week: dict[tuple[date, bool], int] = {}
             for _, day, views, is_bot in rows:
                 week_start = day - timedelta(days=day.isoweekday() - 1)
                 key = (week_start, is_bot)

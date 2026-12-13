@@ -5,8 +5,13 @@ Each section is built only for users holding the permission behind its links, an
 every query is a count or a short list.
 """
 
+from typing import Any, cast
+
 from django.contrib import admin
-from django.db.models import Count
+from django.contrib.auth.models import AbstractUser
+from django.db.models import Count, Model
+from django.http import HttpRequest
+from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
@@ -38,20 +43,21 @@ TOOLS = [
 ]
 
 
-def _can(request, model, action):
+def _can(request: HttpRequest, model: type[Model], action: str) -> bool:
     meta = model._meta
-    return request.user.has_perm(f"{meta.app_label}.{action}_{meta.model_name}")
+    user = cast(AbstractUser, request.user)
+    return user.has_perm(f"{meta.app_label}.{action}_{meta.model_name}")
 
 
-def _reverse_or_none(name):
+def _reverse_or_none(name: str) -> str | None:
     try:
         return reverse(name)
     except NoReverseMatch:
         return None
 
 
-def _review_section(request):
-    kinds = []
+def _review_section(request: HttpRequest) -> dict[str, Any] | None:
+    kinds: list[dict[str, Any]] = []
     if _can(request, Candidate, "change"):
         # Same count as the per-kind review links in candidate_admin, in one query.
         counts = {
@@ -69,7 +75,7 @@ def _review_section(request):
             for kind, label in Candidate.KIND_CHOICES
         ]
 
-    failed_harvest = None
+    failed_harvest: dict[str, Any] | None = None
     if _can(request, HarvestCandidate, "view"):
         failed_harvest = {
             "url": reverse("admin:lncrawler_api_harvestcandidate_changelist")
@@ -84,8 +90,8 @@ def _review_section(request):
     return {"kinds": kinds, "failed_harvest": failed_harvest}
 
 
-def _tools_section(request):
-    tools = []
+def _tools_section(request: HttpRequest) -> list[dict[str, str]] | None:
+    tools: list[dict[str, str]] = []
     for label, url_name, model, action in TOOLS:
         if not _can(request, model, action):
             continue
@@ -95,14 +101,16 @@ def _tools_section(request):
     return tools or None
 
 
-def _attention_section(request):
+def _attention_section(request: HttpRequest) -> dict[str, Any] | None:
     show_tasks = _can(request, ScheduledTask, "view")
     show_cooldowns = _can(request, LLMProviderCooldown, "view")
     if not show_tasks and not show_cooldowns:
         return None
 
     now = timezone.now()
-    failed_tasks, expired_locks, cooldowns = [], [], []
+    failed_tasks: list[ScheduledTask] = []
+    expired_locks: list[ScheduledTask] = []
+    cooldowns: list[LLMProviderCooldown] = []
     if show_tasks:
         failed_tasks = list(
             ScheduledTask.objects.filter(status="failed").order_by("name")
@@ -127,7 +135,9 @@ def _attention_section(request):
 _original_index = admin.site.index
 
 
-def _index_with_home(request, extra_context=None):
+def _index_with_home(
+    request: HttpRequest, extra_context: dict[str, Any] | None = None
+) -> TemplateResponse:
     home = {
         "review": _review_section(request),
         "tools": _tools_section(request),
@@ -137,5 +147,5 @@ def _index_with_home(request, extra_context=None):
     return _original_index(request, {**(extra_context or {}), "home": home})
 
 
-admin.site.index = _index_with_home
+admin.site.index = _index_with_home  # type: ignore[method-assign]  # deliberate monkeypatch of the default admin site
 admin.site.index_template = HOME_TEMPLATE

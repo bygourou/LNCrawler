@@ -9,9 +9,11 @@ Usage:
 """
 
 import logging
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 from django.db import transaction
 from django.utils import timezone
 
@@ -22,7 +24,7 @@ MAX_URL_LEN = 2048  # matches HarvestCandidate.novel_url / Job.target_url max_le
 MAX_TITLE_LEN = 512  # matches HarvestCandidate.title max_length
 
 
-def _load_browse_crawlers():
+def _load_browse_crawlers() -> tuple[list[Any], type[Any]]:
     from ...services.downloader_service import _load_app
 
     _load_app()
@@ -32,7 +34,7 @@ def _load_browse_crawlers():
     return get_browse_crawlers(), SearchResult
 
 
-def _normalize(results, search_result_cls):
+def _normalize(results: Any, search_result_cls: type[Any]) -> list[dict[str, str]]:
     out = []
     for item in results or []:
         result = (
@@ -44,8 +46,14 @@ def _normalize(results, search_result_cls):
 
 
 def _harvest_one(
-    crawler_type, offset, limit, timeout, normalize, search_result_cls, retries=1
-):
+    crawler_type: Any,
+    offset: int,
+    limit: int,
+    timeout: float,
+    normalize: Callable[..., Any],
+    search_result_cls: type[Any],
+    retries: int = 1,
+) -> tuple[Any, list[dict[str, str]], str | None]:
     last_error = None
     for attempt in range(retries + 1):
         crawler = None
@@ -70,18 +78,22 @@ def _harvest_one(
             if crawler is not None:
                 try:
                     crawler.close()
-                except Exception:
-                    pass
+                except Exception as close_error:  # noqa: BLE001 -- report and keep going
+                    logger.debug(
+                        "Could not close crawler %s: %s",
+                        crawler_type.__name__,
+                        close_error,
+                    )
     return crawler_type, [], last_error
 
 
-def _create_candidates(found):
+def _create_candidates(found: list[tuple[str, str, str]]) -> int:
     """Upsert (source_name, title, url) tuples, skipping known library URLs."""
     from ...models import HarvestCandidate, NovelFromSource
 
     urls = list({url for _, _, url in found})
-    existing_db_urls = set()
-    existing_candidate_urls = set()
+    existing_db_urls: set[str] = set()
+    existing_candidate_urls: set[str] = set()
     for start in range(0, len(urls), BULK_CHUNK):
         chunk = urls[start : start + BULK_CHUNK]
         existing_db_urls.update(
@@ -96,7 +108,7 @@ def _create_candidates(found):
         )
 
     known = existing_db_urls | existing_candidate_urls
-    to_create = []
+    to_create: list[HarvestCandidate] = []
     for source_name, title, url in found:
         if url in known:
             continue
@@ -124,15 +136,15 @@ def _create_candidates(found):
 
 class Command(BaseCommand):
     help = "One browse scan: record newly discovered novels as harvest candidates."
-    requires_system_checks = []
+    requires_system_checks = ()
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--offset", type=int, default=0)
         parser.add_argument("--limit", type=int, default=50)
         parser.add_argument("--timeout", type=float, default=45.0)
         parser.add_argument("--workers", type=int, default=12)
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         crawlers, search_result_cls = _load_browse_crawlers()
         self.stdout.write(f"Browsing {len(crawlers)} source(s)")
 

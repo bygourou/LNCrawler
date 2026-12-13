@@ -2,6 +2,8 @@ import logging
 import signal
 import threading
 import time
+from types import FrameType
+from typing import Any
 
 from django.core.management.base import BaseCommand
 
@@ -17,7 +19,7 @@ class Command(BaseCommand):
         "long task never stalls it."
     )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: str, **options: Any) -> None:
         # Importing the module registers every @scheduler.register_task.
         import watchdog
 
@@ -27,7 +29,7 @@ class Command(BaseCommand):
         state = {"running": True}
         stop_harvest = threading.Event()
 
-        def _stop(signum, frame) -> None:
+        def _stop(signum: int, frame: FrameType | None) -> None:
             logger.info("Scheduler received signal %s; stopping.", signum)
             state["running"] = False
             stop_harvest.set()
