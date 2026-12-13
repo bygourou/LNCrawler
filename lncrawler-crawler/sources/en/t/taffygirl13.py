@@ -77,7 +77,7 @@ def _page_title(soup: BeautifulSoup) -> str:
     """Series name of a page: og:title, else <title> without the site name."""
     meta = soup.select_one('meta[property="og:title"]')
     raw = (
-        meta.get("content")
+        str(meta.get("content"))
         if meta and meta.get("content")
         else (soup.title.get_text(" ", strip=True) if soup.title else "")
     )
@@ -268,7 +268,7 @@ class TaffyTranslationsCrawler(Crawler):
         for el in content.find_all(["h2", "h3", "h4", "p", "a"]):
             text = el.get_text(" ", strip=True)
             if el.name == "a":
-                href = str((el.get("href") or "").split("?")[0]).split("#")[0]
+                href = str(el.get("href") or "").split("?")[0].split("#")[0]
                 if (
                     not _CHAPTER_RE.search(href)
                     or href == self.novel_url
@@ -338,7 +338,13 @@ class TaffyTranslationsCrawler(Crawler):
             Chapter(id=i, url=url, title=title, volume=max(blk, 1))
             for i, (blk, _, url, title) in enumerate(found, 1)
         )
-        used = sorted({c.volume for c in self.chapters if c.volume > 0})
+        used = sorted(
+            {
+                volume
+                for c in self.chapters
+                if (volume := c.volume) is not None and volume > 0
+            }
+        )
         if len(used) > 1 or (used and used[0] in volume_titles):
             self.volumes = [
                 Volume(id=v, title=volume_titles.get(v, f"Volume {v}")) for v in used
