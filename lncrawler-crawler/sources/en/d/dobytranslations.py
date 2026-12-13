@@ -123,7 +123,10 @@ class DobyTranslationsCrawler(MangaStreamTLTemplate):
         # different slug) lands next to its number; equal numbers keep site order.
         nums = [_chapter_number(li) for li in ordered]
         if all(n is not None for n in nums):
-            ordered = [li for _, li in sorted(zip(nums, ordered), key=lambda p: p[0])]
+            ordered = [
+                li
+                for _, li in sorted(zip(nums, ordered), key=lambda p: cast(int, p[0]))
+            ]
 
         seen = set()
         locked = 0

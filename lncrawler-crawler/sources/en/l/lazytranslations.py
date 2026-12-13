@@ -239,7 +239,8 @@ class LazyTranslationsCrawler(WPCategoryTemplate):
         ids: dict[str, int] = {}
         last = 1
         for ch in self.chapters:
-            name = vol_of.get(_chapter_key(ch.title or ""))
+            vol_key = _chapter_key(ch.title or "")
+            name = vol_of.get(vol_key) if vol_key is not None else None
             if name is not None:
                 ids.setdefault(name, len(ids) + 1)
                 last = ids[name]

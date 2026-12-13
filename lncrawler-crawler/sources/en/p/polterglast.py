@@ -16,7 +16,8 @@ import re
 import unicodedata
 from typing import Any, ClassVar
 
-from bs4 import NavigableString, Tag
+from bs4 import Tag
+from bs4.element import NavigableString
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus

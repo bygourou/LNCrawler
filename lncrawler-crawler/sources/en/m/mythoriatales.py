@@ -23,8 +23,9 @@ import logging
 import random
 import re
 import time
+from collections.abc import MutableMapping
 from datetime import timedelta
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup
 
@@ -148,7 +149,11 @@ class MythoriaTalesCrawler(Crawler):
             "Referer": page_url,
         }
         try:
-            resp = self.post_response(page_url, data=json.dumps(args), headers=headers)
+            resp = self.post_response(
+                page_url,
+                data=cast("MutableMapping[str, Any]", json.dumps(args)),
+                headers=headers,
+            )
         except Exception as exc:
             # HTTP error statuses raise with the response attached: keep its body.
             resp = getattr(exc, "response", None)

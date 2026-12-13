@@ -156,7 +156,7 @@ class MvlempyrIoCrawler(Crawler):
         # Ordered by site rank (1 is the top ranked novel); unranked ones last.
         novels = sorted(
             self._fetch_all_novels(),
-            key=lambda r: r.get("rank") if isinstance(r.get("rank"), int) else 10**9,
+            key=lambda r: int(r["rank"]) if isinstance(r.get("rank"), int) else 10**9,
         )
         return [self._novel_record(r) for r in novels[offset : offset + limit]]
 

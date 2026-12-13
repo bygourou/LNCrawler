@@ -97,9 +97,9 @@ class RulateCrawler(Crawler):
         assert possible_author is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if possible_author:
             parent = possible_author.parent
-            possible_author = parent.find("a") if parent is not None else None
-            if possible_author:
-                self.novel_author = possible_author.text
+            author_tag = parent.find("a") if parent is not None else None
+            if author_tag:
+                self.novel_author = author_tag.text
         logger.info("Novel author: %s", self.novel_author)
 
         # The full text sits in book-description-full; the summary above it is

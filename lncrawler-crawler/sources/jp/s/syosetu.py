@@ -3,7 +3,7 @@ import re
 from collections.abc import Iterator
 from urllib.parse import quote_plus
 
-from bs4 import element, Tag, BeautifulSoup
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -99,9 +99,9 @@ class SyosetuCrawler(Crawler):
                 (self.get_soup, f"{self.novel_url}?p={x}")
                 for x in range(1, page_num + 1)
             ]
-            pages: Iterator[BeautifulSoup] = self.resolve_bounded(calls)
+            pages: Iterator[Tag] = self.resolve_bounded(calls)
         else:
-            pages = iter([soup])  # Iterator[BeautifulSoup]
+            pages = iter([soup])
 
         volume_id = 0
         chapter_id = 0
@@ -110,7 +110,7 @@ class SyosetuCrawler(Crawler):
             if not eplist:
                 continue
             for tag in eplist:
-                if type(tag) is element.NavigableString:
+                if not isinstance(tag, Tag):
                     continue
 
                 if "p-eplist__chapter-title" in tag.attrs.get("class", ""):

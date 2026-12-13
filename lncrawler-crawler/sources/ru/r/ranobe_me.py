@@ -110,8 +110,8 @@ class RanobeMeCrawler(Crawler):
             ]
         if not names:
             return []
-        for node in children[start:]:
-            node.extract()
+        for child in children[start:]:
+            child.extract()
         return names
 
     # -- search / browse ---------------------------------------------- #

@@ -15,6 +15,7 @@
 import json
 import logging
 import re
+from collections.abc import MutableMapping
 from html import escape
 from typing import Any, ClassVar, cast
 from urllib.parse import urlencode
@@ -56,7 +57,11 @@ class BotiTranslationCrawler(Crawler):
         if body is None:
             data = self.get_json(url, headers=_HEADERS)
         else:
-            data = self.post_json(url, data=json.dumps(body), headers=_HEADERS)
+            data = self.post_json(
+                url,
+                data=cast("MutableMapping[str, Any]", json.dumps(body)),
+                headers=_HEADERS,
+            )
         if (
             not isinstance(data, dict)
             or data.get("code") != 0

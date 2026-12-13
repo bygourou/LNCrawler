@@ -165,9 +165,10 @@ class RanobeHubCrawler(SearchableSoupTemplate):
                     seen.add(item["id"])
                     items.append(item)
                     added += 1
-            offset = data.get("nextOffset")
-            if offset is None or not added:
+            next_offset = data.get("nextOffset")
+            if next_offset is None or not added:
                 return items
+            offset = next_offset
         logger.warning("Chapter listing stopped at the page cap for book %s", book_id)
         return items
 

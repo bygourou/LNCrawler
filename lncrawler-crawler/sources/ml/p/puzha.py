@@ -325,6 +325,8 @@ def _is_end_of_pages(error: Exception) -> bool:
     response = getattr(error, "response", None)
     if getattr(response, "status_code", None) == 400:
         return True
+    if response is None:
+        return False
     try:
         return cast(
             bool, response.json().get("code") == "rest_post_invalid_page_number"

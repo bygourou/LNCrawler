@@ -1,6 +1,7 @@
 import json  # noqa: I001 -- see code
 import logging
-from typing import ClassVar, cast
+from typing import Any, ClassVar, cast
+from collections.abc import MutableMapping
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -132,7 +133,9 @@ class WtrLab(Crawler):
         )
         headers = {"Content-Type": "application/json"}
         # Swap: GET-with-body -> proper POST via crawler helper
-        jsonData = self.post_response(url, data=payload, headers=headers).json()
+        jsonData = self.post_response(
+            url, data=cast("MutableMapping[str, Any]", payload), headers=headers
+        ).json()
         title = jsonData["chapter"]["title"]
         chapter.title = f"Chapter {chapter.id}: {str(title[0]).upper() + title[1:]}"
         body = jsonData["data"]["data"]["body"]

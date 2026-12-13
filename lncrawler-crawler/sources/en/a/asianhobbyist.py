@@ -156,10 +156,10 @@ class AsianHobbyistCrawler(Crawler):
         chapters: dict[str, Any] = {}
         for a in links:
             href = a.get("href", "")
-            title = a.get_text(" ", strip=True)
-            if not title or title.lower().startswith("read "):
+            link_text = a.get_text(" ", strip=True)
+            if not link_text or link_text.lower().startswith("read "):
                 continue
-            chapters[self.absolute_url(href)] = title
+            chapters[self.absolute_url(href)] = link_text
 
         for index, url in enumerate(chapters):
             self.chapters.append(Chapter(id=index + 1, title=chapters[url], url=url))

@@ -61,7 +61,9 @@ class WeTruyenCrawler(Crawler):
                 SearchResult(
                     title=_clean(a.get_text()),
                     url=self.absolute_url(a["href"]),
-                    cover=self.absolute_url(cover and cover["data-desk-image"]),
+                    cover=self.absolute_url(
+                        str(cover["data-desk-image"]) if cover else None
+                    ),
                 )
             )
         return results

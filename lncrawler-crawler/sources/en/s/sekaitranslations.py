@@ -14,7 +14,8 @@ so only chapters listed as free are requested.
 import json
 import logging
 import re
-from typing import Any, ClassVar
+from collections.abc import MutableMapping
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -46,7 +47,9 @@ class SekaiTranslationsCrawler(Crawler):
     def _query(self, path: str, args: dict[str, Any]) -> Any:
         payload = json.dumps({"path": path, "args": args, "format": "json"})
         response = self.post_json(
-            API_URL, data=payload, headers={"Content-Type": "application/json"}
+            API_URL,
+            data=cast("MutableMapping[str, Any]", payload),
+            headers={"Content-Type": "application/json"},
         )
         if not isinstance(response, dict) or response.get("status") != "success":
             raise ValueError(f"Convex {path} failed: {str(response)[:200]}")

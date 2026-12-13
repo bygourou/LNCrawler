@@ -93,7 +93,6 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def initialize(self) -> None:
         super().initialize()
         self._post_cache: list[dict[str, Any]] | None = None
-        self._catalog_cache: list[SearchResult] | None = None
         self._story_cache: dict[int, bool] = {}
 
     def _posts(self) -> list[dict[str, Any]]:
@@ -148,7 +147,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         return work[0] if work else None
 
     def _catalog(self) -> list[SearchResult]:
-        if self._catalog_cache is None:
+        if getattr(self, "_catalog_cache", None) is None:
             # url -> [name, chapter posts, whether any of them is in the teaser bucket]
             groups: OrderedDict[str, list[Any]] = OrderedDict()
             for p in self._posts():

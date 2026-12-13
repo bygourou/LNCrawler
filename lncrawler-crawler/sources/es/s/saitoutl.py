@@ -157,8 +157,8 @@ class SaitouTlCrawler(Crawler):
             num = int(m.group(2))
             if num not in numbered:
                 title_tag = a.select_one(".cap__titulo")
-                title = title_tag.get_text(" ", strip=True) if title_tag else ""
-                numbered[num] = "" if title == "Empezar a leer" else title
+                cap_title = title_tag.get_text(" ", strip=True) if title_tag else ""
+                numbered[num] = "" if cap_title == "Empezar a leer" else cap_title
 
         if not numbered:
             raise LNException(f"No chapters listed for '{slug}'")

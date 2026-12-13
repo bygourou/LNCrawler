@@ -211,8 +211,11 @@ class SleepyTranslationsCrawler(MadaraTemplate):
     def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
         toc_url = self.novel_url.rstrip("/") + "/ajax/chapters/"
         toc = self.post_soup(toc_url)
-        rows = [li.select_one("a[href]") for li in toc.select("li.wp-manga-chapter")]
-        rows = [a for a in rows if isinstance(a, Tag) and a.get("href")]
+        rows: list[Tag] = []
+        for li in toc.select("li.wp-manga-chapter"):
+            a = li.select_one("a[href]")
+            if isinstance(a, Tag) and a.get("href"):
+                rows.append(a)
         # Madara returns the latest chapter first.
         yield from reversed(rows)
 

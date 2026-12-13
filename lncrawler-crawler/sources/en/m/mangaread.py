@@ -138,10 +138,11 @@ class MangaReadCrawler(Crawler):
 
         for img in contents.find_all("img"):
             if img.has_attr("data-src"):
-                src_url = img["data-src"]
+                src_url = str(img["data-src"])
                 parent = img.parent
                 img.extract()
                 new_tag = soup.new_tag("img", src=src_url)
-                parent.append(new_tag)
+                if parent is not None:
+                    parent.append(new_tag)
 
         return self.cleaner.extract_contents(contents)

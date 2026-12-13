@@ -220,13 +220,13 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             normalized_soup = BeautifulSoup(normalized_body, "html.parser")
             if has_promo:
                 # get index out of css selector and manually remove it via decompose
-                idx = int(
-                    re.match(
-                        re.compile(".+p:nth-last-child\\((\\d)\\).+"), has_promo.text
-                    )[1]
+                promo_match = re.match(
+                    re.compile(".+p:nth-last-child\\((\\d)\\).+"), has_promo.text
                 )
-                random_self_promo = normalized_soup.find_all("p")[-idx]
-                if isinstance(random_self_promo, Tag):
-                    random_self_promo.decompose()
+                if promo_match is not None:
+                    idx = int(promo_match[1])
+                    random_self_promo = normalized_soup.find_all("p")[-idx]
+                    if isinstance(random_self_promo, Tag):
+                        random_self_promo.decompose()
             return normalized_soup
         return cast(Tag, body_tag)

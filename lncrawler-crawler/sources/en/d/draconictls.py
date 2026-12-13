@@ -139,19 +139,20 @@ class DraconicTlsCrawler(Crawler):
         section = heading.find_parent() or heading
         out: dict[str, str] = {}
         for a in section.select("a[href]"):
-            m = _SERIES_HREF.match(a["href"].split("#")[0])
+            m = _SERIES_HREF.match(str(a["href"]).split("#")[0])
             if m and m.group(1) not in out:
                 out[m.group(1)] = ""
         for img in section.select("img"):
-            node = img
+            node: Tag | None = img
             for _ in range(4):
                 node = node.parent
                 if node is None:
                     break
                 a = node.find("a", href=True)
-                if a and _SERIES_HREF.match(a["href"].split("#")[0]):
+                if a and _SERIES_HREF.match(str(a["href"]).split("#")[0]):
                     slug = cast(
-                        "re.Match[str]", _SERIES_HREF.match(a["href"].split("#")[0])
+                        "re.Match[str]",
+                        _SERIES_HREF.match(str(a["href"]).split("#")[0]),
                     ).group(1)
                     if slug in out and not out[slug]:
                         out[slug] = self.image_url(img) or ""

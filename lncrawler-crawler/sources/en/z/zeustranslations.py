@@ -67,7 +67,7 @@ def _landing_info(soup: BeautifulSoup, title: str) -> tuple[list[str], str, str]
         return lines[i + 1] if i is not None and i + 1 < len(lines) else ""
 
     img = soup.select_one("div.post-series-cover img")
-    cover = img.get("src", "") if img else ""
+    cover = str(img.get("src", "") or "") if img else ""
     return syn, value("Author"), cover
 
 

@@ -180,7 +180,7 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
 
     def _arc_map(self) -> dict[str, tuple[str, str]]:
         """Chapter URL key -> (arc title, link text), in the novel page's order."""
-        page = self._page or None
+        page = self._page if isinstance(self._page, BeautifulSoup) else None
         if page is None:
             return {}
         body = page.select_one("div.post-body")
@@ -194,7 +194,7 @@ class SabishiiDesuCrawler(BloggerLabelTemplate):
             if el.name == "a" and el.get("href"):
                 if current:
                     found.setdefault(
-                        _url_key(el["href"]),
+                        _url_key(str(el["href"])),
                         (current, _clean(el.get_text(" ", strip=True))),
                     )
                 continue

@@ -142,7 +142,7 @@ def _collapse_editions(parts: list[tuple[str, str]]) -> list[tuple[str, str, str
         last[k] = (title, link)
     return [
         (title_of[k], last[k][1], _edition_of(last[k][0]))
-        for k in sorted(first, key=first.get)
+        for k in sorted(first, key=lambda k: first[k])
     ]
 
 

@@ -10,8 +10,9 @@
 
 import logging
 import re
+from collections.abc import MutableMapping
 from html import escape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -81,7 +82,7 @@ class TrxsCrawler(Crawler):
         )
         soup = self.post_soup(
             self.absolute_url("/e/search/index.php"),
-            data=body,
+            data=cast("MutableMapping[str, Any]", body),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             encoding="gbk",
         )

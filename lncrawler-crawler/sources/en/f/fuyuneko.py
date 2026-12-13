@@ -179,7 +179,7 @@ class FuyunekoCrawler(Crawler):
         for page in range(1, _MAX_PAGES + 1):
             if page > 1:
                 time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
-            data = self.get_json(_BASE + path)
+            data = self.get_json(_BASE + (path or ""))
             batch = [x for x in (data.get("items") or []) if isinstance(x, dict)]
             items.extend(batch)
             pg = data.get("pagination") or {}
@@ -333,16 +333,16 @@ class FuyunekoCrawler(Crawler):
         novels: list[Any] = []
         for gid, group in groups.items():
             chapters = sorted(group["chapters"], key=lambda c: c["num"])
-            toc = tocs[gid[1]] if gid[0] == "toc" else None
+            group_toc = tocs[gid[1]] if gid[0] == "toc" else None
             novels.append(
                 {
                     "title": group["name"],
                     "url": chapters[0]["url"],
                     "count": len(chapters),
                     "chapters": chapters,
-                    "toc": toc["slug"] if toc else "",
-                    "translators": [toc["translator"]]
-                    if toc and toc["translator"]
+                    "toc": group_toc["slug"] if group_toc else "",
+                    "translators": [group_toc["translator"]]
+                    if group_toc and group_toc["translator"]
                     else [],
                     "alt": [toc["alt"]] if toc and toc["alt"] else [],
                     "cover": toc["cover"] if toc else None,

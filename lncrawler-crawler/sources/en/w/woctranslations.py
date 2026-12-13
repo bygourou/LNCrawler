@@ -142,7 +142,7 @@ class WoCTranslationsCrawler(WPComHTMLTemplate):
             self.novel_author = _BRACKETS_RE.sub("", m.group(1).split("/")[0]).strip()
         # Links are not always in reading order on the novel page: sort by the chapter number.
         nums = [_CHAPTER_NUM_RE.match(c.title or "") for c in self.chapters]
-        if all(nums) and len({int(n.group(1)) for n in nums}) == len(nums):
+        if all(nums) and len({int(n.group(1)) for n in nums if n}) == len(nums):
             self.chapters.sort(
                 key=lambda c: int(
                     cast("re.Match[str]", _CHAPTER_NUM_RE.match(c.title)).group(1)

@@ -11,7 +11,7 @@ or are not translations and are not listed.
 import re
 from functools import cached_property
 from html import unescape
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -42,7 +42,10 @@ class AmericanFauxCrawler(WPCategoryTemplate):
         nums = [_chapter_no(c.title or "") for c in self.chapters]
         if self.chapters and all(n is not None for n in nums):
             self.chapters = [
-                c for _, c in sorted(zip(nums, self.chapters), key=lambda x: x[0])
+                c
+                for _, c in sorted(
+                    zip(nums, self.chapters), key=lambda x: cast(int, x[0])
+                )
             ]
             for i, chapter in enumerate(self.chapters, 1):
                 chapter.id = i

@@ -196,14 +196,14 @@ class ProjectMaduraiCrawler(Crawler):
         end = body.find(string=re.compile(r"freely distribute this file"))
         if start is not None and end is not None:
             # Collect the run only if the end line follows the start line.
-            run: list[Any] | None = []
+            run: list[Any] = []
+            found_end = False
             for node in start.next_elements:
                 if node is end:
+                    found_end = True
                     break
                 run.append(node)
-            else:
-                run = None
-            if run is not None:
+            if found_end:
                 enclosing = [parent for parent in end.parents]
                 for node in run:
                     # Keep the tags that wrap the end line; only their content before it goes.

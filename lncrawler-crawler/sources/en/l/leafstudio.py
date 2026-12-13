@@ -86,7 +86,7 @@ class LeafStudioCrawler(Crawler):
                 if p.get_text(strip=True).lower() == "description":
                     p.decompose()
             self.novel_synopsis = self.cleaner.extract_contents(desc)
-        self.novel_tags = [item.text for item in soup.select("a.novel_genre")] or None
+        self.novel_tags = [item.text for item in soup.select("a.novel_genre")] or []
         cover = soup.select_one("#novel_cover")
         if not cover:
             logger.debug("Cover #novel_cover not found: %s", self.novel_url)

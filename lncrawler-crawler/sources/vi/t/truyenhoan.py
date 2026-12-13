@@ -44,7 +44,9 @@ class TruyenHoanCrawler(Crawler):
                 SearchResult(
                     title=title,
                     url=href,
-                    cover=self.absolute_url(cover and cover["data-desk-image"]),
+                    cover=self.absolute_url(
+                        str(cover["data-desk-image"]) if cover else None
+                    ),
                 )
             )
         return results

@@ -129,7 +129,8 @@ class DeyonnaaCrawler(BloggerLabelTemplate):
         # Numbered chapters are sorted by number. An unnumbered chapter follows the nearest
         # numbered chapter before it in feed order (publish order); with none before it, it goes first.
         numbered = sorted(
-            (i for i, k in enumerate(keys) if k is not None), key=lambda i: keys[i]
+            (i for i, k in enumerate(keys) if k is not None),
+            key=lambda i: cast(tuple[Any, ...], keys[i]),
         )
         front: list[int] = []
         after: dict[int, list[int]] = {}

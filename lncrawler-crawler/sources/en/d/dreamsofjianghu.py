@@ -347,7 +347,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
             m = _CREDIT.search(body)
             if m:
                 names += [n for n in _credit_names(m.group(1)) if n not in names]
-        self.translators = names or None
+        self.translators = names
 
         meta, text = {}, ""
         for pid, _ in posts[:3]:

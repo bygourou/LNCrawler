@@ -140,7 +140,8 @@ class ShinTranslationsCrawler(FictioneerTemplate):
             raise LNException(f"No volumes on {self.novel_url}")
         numbers = [_VOL_NUM.search(t) for t, _ in cards]
         if all(numbers):
-            ordered = sorted(zip(numbers, cards), key=lambda x: int(x[0].group(1)))
+            matched = [(n, c) for n, c in zip(numbers, cards) if n is not None]
+            ordered = sorted(matched, key=lambda x: int(x[0].group(1)))
             urls = [url for _, (_, url) in ordered]
         else:
             urls = [url for _, url in cards]

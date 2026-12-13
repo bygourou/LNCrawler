@@ -15,7 +15,7 @@ reader-view notes) are removed. The novel page supplies the synopsis.
 """
 
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -111,7 +111,8 @@ class AverTranslationCrawler(BloggerLabelTemplate):
         nums = [_CHAPTER_NUM_RE.search(c.title) for c in self.chapters]
         if self.chapters and all(nums):
             order = sorted(
-                range(len(self.chapters)), key=lambda i: float(nums[i].group(1))
+                range(len(self.chapters)),
+                key=lambda i: float(cast("re.Match[str]", nums[i]).group(1)),
             )
             self.chapters = [self.chapters[i] for i in order]
             for n, chapter in enumerate(self.chapters, 1):

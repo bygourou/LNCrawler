@@ -104,7 +104,7 @@ class SodaDaysCrawler(BloggerLabelTemplate):
             hit = _INFO[self.home_url] = {"ts": time.time(), "posts": posts}
         return cast(list[dict[str, Any]], hit["posts"])
 
-    def _info_of(self, label: str) -> dict[str, Any]:
+    def _info_of(self, label: str) -> dict[str, Any] | None:
         """The one info post carrying the label, or None."""
         hits = [p for p in self._info() if label in p["cats"]]
         return hits[0] if len(hits) == 1 else None

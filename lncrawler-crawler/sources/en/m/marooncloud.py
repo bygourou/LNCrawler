@@ -224,10 +224,10 @@ class MaroonCloudCrawler(Crawler):
             self._add_credits(g, content)
             g["chapters"].append(post)
         for post, content in loose:
-            g = _owner(post["t"], groups)
-            if g is None or len(_text(self.make_soup(content))) < _LOOSE_MIN:
+            owner = _owner(post["t"], groups)
+            if owner is None or len(_text(self.make_soup(content))) < _LOOSE_MIN:
                 continue
-            self._add_credits(g, content)
+            self._add_credits(owner, content)
             g["loose"].append(post)
         out: list[Any] = []
         for g in groups.values():

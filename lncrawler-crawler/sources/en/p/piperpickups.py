@@ -161,7 +161,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             if not votes:
                 logger.warning("No chapter links on novel page %s", path)
                 continue
-            key = max(votes, key=votes.get)
+            key = max(votes, key=lambda k: votes[k])
             catalog[key] = {
                 "title": title,
                 "page": path,
