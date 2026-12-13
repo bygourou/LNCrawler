@@ -7,6 +7,9 @@ remaining tests use real chapter files through ``iter_source_chapters``.
 
 import json
 import os
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from django.test import TestCase
@@ -22,6 +25,7 @@ from ..models import (
 )
 from ..services import background_runner as runner
 from ..utils import chapter_access
+from ..utils.chapter_utils import iter_source_chapters
 from ..utils.crawler_path import ensure_crawler_on_path
 from .helpers import MergeTestCase, bare_novel, make_source
 
@@ -37,29 +41,31 @@ class FakeClock:
 
     def __init__(self) -> None:
         self.now = 0.0
-        self.sleeps = []
+        self.sleeps: list[float] = []
 
-    def monotonic(self):
+    def monotonic(self) -> float:
         return self.now
 
-    def sleep(self, seconds) -> None:
+    def sleep(self, seconds: float) -> None:
         self.sleeps.append(seconds)
         self.now += seconds
 
-    def advance(self, seconds) -> None:
+    def advance(self, seconds: float) -> None:
         self.now += seconds
 
 
-def pending_source():
+def pending_source() -> NovelFromSource:
     novel = bare_novel(f"bg-{os.urandom(4).hex()}")
     return make_source(novel)
 
 
-def run_with_fake_processing(clock, advance_by, **kwargs):
+def run_with_fake_processing(
+    clock: FakeClock, advance_by: float, **kwargs: Any
+) -> tuple[list[int | None], dict[str, Any]]:
     """Patch per-source processing: each source takes ``advance_by`` fake seconds."""
-    calls = []
+    calls: list[int | None] = []
 
-    def fake_process(source):
+    def fake_process(source: NovelFromSource) -> str:
         calls.append(source.pk)
         clock.advance(advance_by)
         NovelFromSource.objects.filter(pk=source.pk).update(
@@ -130,7 +136,7 @@ class BudgetAndOrderTests(TestCase):
         clock = FakeClock()
         entered_at = []
 
-        def fake_process(source):
+        def fake_process(source: NovelFromSource) -> str:
             entered_at.append(clock.now)
             clock.advance(100)
             return runner.DONE
@@ -209,7 +215,9 @@ class RunnerFixture(MergeTestCase):
         super().setUp()
         self.counter = 0
 
-    def make_pending_source(self, chapters=()):
+    def make_pending_source(
+        self, chapters: Iterable[tuple[int, str | None, dict[str, Any]]] = ()
+    ) -> tuple[NovelFromSource, list[Chapter]]:
         """A source (with its own novel/folders) plus chapters per ``chapters`` tuples."""
         self.counter += 1
         novel = bare_novel(f"bg-runner-{self.counter}")
@@ -236,7 +244,10 @@ class RunnerFixture(MergeTestCase):
             rows.append(row)
         return source, rows
 
-    def write_chapter_file(self, source, number, body) -> None:
+    def write_chapter_file(
+        self, source: NovelFromSource, number: int, body: str | None
+    ) -> None:
+        assert source.absolute_source_path is not None
         json_dir = os.path.join(source.absolute_source_path, "json")
         os.makedirs(json_dir, exist_ok=True)
         with open(
@@ -287,16 +298,20 @@ class ProcessingTests(RunnerFixture):
                 ]
             )
         )
+        existing_hashed = fingerprint(existing_body)
+        assert existing_hashed is not None
         stored = ChapterFingerprint.objects.create(
             chapter=already,
-            fingerprint=to_signed(fingerprint(existing_body)[0]),
+            fingerprint=to_signed(existing_hashed[0]),
             norm_length=240,
         )
 
         requested = []
-        real_iter = runner.iter_source_chapters
+        real_iter = iter_source_chapters
 
-        def recording_iter(path, **kwargs):
+        def recording_iter(
+            path: str | Path, **kwargs: Any
+        ) -> Iterator[tuple[str, dict[str, Any]]]:
             requested.append(set(kwargs.get("wanted_names") or ()))
             yield from real_iter(path, **kwargs)
 
@@ -317,6 +332,7 @@ class ProcessingTests(RunnerFixture):
 
         counted_fingerprint = ChapterFingerprint.objects.get(chapter=counted)
         expected = fingerprint(BODY)
+        assert expected is not None
         self.assertEqual(
             (counted_fingerprint.fingerprint, counted_fingerprint.norm_length),
             (to_signed(expected[0]), expected[1]),
@@ -338,7 +354,9 @@ class ProcessingTests(RunnerFixture):
         self.assertEqual(short.word_count, 10)
 
         stored.refresh_from_db()
-        self.assertEqual(stored.fingerprint, to_signed(fingerprint(existing_body)[0]))
+        stored_hashed = fingerprint(existing_body)
+        assert stored_hashed is not None
+        self.assertEqual(stored.fingerprint, to_signed(stored_hashed[0]))
 
         # Idempotent: the finished source is no longer pending, so a second run
         # reads nothing at all.
@@ -400,9 +418,11 @@ class ProcessingTests(RunnerFixture):
         other, (_three,) = self.make_pending_source(chapters=[(1, BODY, {})])
 
         read_paths = []
-        real_iter = runner.iter_source_chapters
+        real_iter = iter_source_chapters
 
-        def recording_iter(path, **kwargs):
+        def recording_iter(
+            path: str | Path, **kwargs: Any
+        ) -> Iterator[tuple[str, dict[str, Any]]]:
             read_paths.append(path)
             yield from real_iter(path, **kwargs)
 

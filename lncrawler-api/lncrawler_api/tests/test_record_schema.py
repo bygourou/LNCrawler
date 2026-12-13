@@ -7,7 +7,7 @@ any kwarg). `read_record` is the single place that decides which version it is l
 
 import json
 from decimal import Decimal
-from typing import get_args
+from typing import Any, get_args
 
 from django.test import SimpleTestCase
 from pydantic import ValidationError
@@ -20,7 +20,7 @@ from lncrawl.core import numbering
 from lncrawl.core.record import RECORD_VERSION, STATUSES, ChapterRecord, Record
 
 
-def chapter(**overrides):
+def chapter(**overrides: Any) -> dict[str, Any]:
     """One valid chapter record, with ``overrides`` merged over it."""
     base = {
         "key": "/novel/the-storm/1",
@@ -33,7 +33,7 @@ def chapter(**overrides):
     return base
 
 
-def meta(**chapter_overrides):
+def meta(**chapter_overrides: Any) -> dict[str, Any]:
     """A minimal valid v3 meta.json, with one chapter overridden by ``chapter_overrides``."""
     return {
         "record_version": RECORD_VERSION,
@@ -133,7 +133,7 @@ class RecordSchemaTests(SimpleTestCase):
 
     def test_the_two_pairs_are_written_together(self) -> None:
         # The importer and the fingerprint pass read these as pairs; half a pair is a contract bug that only shows at import.
-        def broken(**overrides):
+        def broken(**overrides: Any) -> Record:
             payload = meta()
             payload["chapters"] = [chapter(**overrides)]
             return Record.model_validate(payload)
@@ -169,7 +169,9 @@ class RecordSchemaTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             Record.model_validate(meta(published_at="2026-01-01T10:00:00"))
         record = Record.model_validate(meta(published_at="2026-01-01T10:00:00+00:00"))
-        self.assertEqual(record.chapters[0].published_at.year, 2026)
+        published = record.chapters[0].published_at
+        assert published is not None
+        self.assertEqual(published.year, 2026)
 
     def test_the_edition_and_editors_are_fields_since_d22(self) -> None:
         # Both moved out of `extra` into the schema. Defaulted, so a record written before
