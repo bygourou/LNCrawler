@@ -1,12 +1,14 @@
 """Settings for tests that configure the LLM fallback chain (services/llm_service.py)."""
 
+from typing import Any
 
-def llm_chain(name="groq", **caps):
+
+def llm_chain(name: str = "groq", **caps: Any) -> dict[str, Any]:
     """``override_settings`` kwargs that make ``name`` the only provider of the chain.
 
     ``caps`` overrides the provider's fields, e.g. ``daily_tokens=1000`` or ``api_key=""``.
     """
-    entry = {
+    entry: dict[str, Any] = {
         "api_key": "key",
         "model": "m",
         "base_url": "",

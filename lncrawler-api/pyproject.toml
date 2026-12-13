@@ -92,6 +92,20 @@ plugins = ["mypy_django_plugin.main"]
 [tool.django-stubs]
 django_settings_module = "api_project.settings"
 
+# ty has no Django plugin. It cannot resolve reverse FK/M2M relations
+# (`novel.sources`), model managers (`Novel.objects`, `user.objects`,
+# `User.objects.create_user`) or `request.user`'s concrete model, so those
+# show up as missing attributes even though django-stubs resolves them for
+# mypy, which is the reference checker. The tests use them everywhere, so
+# these two rules are downgraded for the test package only instead of
+# carrying ~350 per-line suppressions. Every other rule stays an error there.
+[[tool.ty.overrides]]
+include = ["lncrawler_api/tests/**"]
+
+[tool.ty.overrides.rules]
+missing-attribute = "warn"
+missing-union-attribute = "warn"
+
 [tool.ty.environment]
 python-version = "3.15"
 python = ".venv"
