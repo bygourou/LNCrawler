@@ -483,7 +483,7 @@ class _DownHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"down")
 
-    def log_message(self, *args: Any) -> None:
+    def log_message(self, format: str, *args: Any) -> None:
         pass
 
 

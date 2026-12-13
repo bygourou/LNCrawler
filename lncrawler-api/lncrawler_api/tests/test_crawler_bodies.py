@@ -81,11 +81,13 @@ class Site(Crawler):
         self.bodies = bodies
         self.calls = calls
 
-    def download_chapter_body(self, chapter: Chapter) -> str | None:  # type: ignore[override]  # a missing body is None here; the stub has no body to give
+    def download_chapter_body(self, chapter: Chapter) -> str | None:  # type: ignore[override]  # ty: ignore[incompatible-method-override]  # a missing body is None here; the stub has no body to give
         self.calls.append(chapter.url)
         value = self.bodies.get(chapter.url)
         # A callable gives a source whose two entries share one URL different bodies.
-        return value(chapter) if callable(value) else value
+        if callable(value):
+            return value(chapter)  # ty: ignore[invalid-explicit-return]  # ty loses the callable signature here; mypy keeps it
+        return value if isinstance(value, str) else None
 
 
 class CrawlCase(SimpleTestCase):

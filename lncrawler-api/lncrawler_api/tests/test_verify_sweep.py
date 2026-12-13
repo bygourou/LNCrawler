@@ -387,7 +387,7 @@ BODY = "word " * 120
 
 
 class DeadlineCrawler(Crawler):
-    base_url: ClassVar[list[str]] = ["https://fake.test/"]
+    base_url: ClassVar[str | list[str]] = ["https://fake.test/"]
     language = "en"
     instances: ClassVar[list[DeadlineCrawler]] = []
 
