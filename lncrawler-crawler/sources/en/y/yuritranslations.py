@@ -166,8 +166,10 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
             if m:
                 self.translators = [m.group(1).strip()]
                 break
-        if self._info_post and self._info_post.get("content"):
-            root = self.make_soup(self._info_post["content"])
+        # novel_key() may have stored the novel's info post during the walk above.
+        info_post: dict[str, Any] | None = getattr(self, "_info_post", None)
+        if info_post and info_post.get("content"):
+            root = self.make_soup(info_post["content"])
             fields = _info_fields(root)
             self.novel_author = fields.get("author", "")
             self.novel_synopsis = fields.get("synopsis", "")
