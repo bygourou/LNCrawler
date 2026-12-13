@@ -11,7 +11,7 @@ not read. Locked (password-protected) chapters are skipped.
 
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, ClassVar
 from urllib.parse import urlparse
 
@@ -52,7 +52,9 @@ def _split(value: str) -> list[str]:
 class SnowlymeCrawler(WPComHTMLTemplate):
     base_url: ClassVar[str | list[str]] = ["https://snowlyme.com/"]
     language = "en"
-    novel_index: ClassVar[list[str]] = ["https://snowlyme.com/ongoing-translations/"]
+    novel_index: ClassVar[list[str] | Callable[[], list[str]]] = [
+        "https://snowlyme.com/ongoing-translations/"
+    ]
     novel_link_selector = "figure a[href]"
     chapter_link_re = (
         r"/(?:chapter-\d+(?:-part-\d+)?-[^/]+|[^/]+-chapter-\d+(?:-part-\d+)?)/?$"
