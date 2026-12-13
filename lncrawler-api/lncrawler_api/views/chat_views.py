@@ -4,7 +4,8 @@ from uuid import UUID
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -66,14 +67,9 @@ def add_chat_message(request: Request) -> Response:
 
 
 @api_view(["PUT"])
+@permission_classes([IsAuthenticated])
 def edit_chat_message(request: Request, message_id: UUID) -> Response:
     """Edit the text of a chat message. Only the message's registered author can edit it."""
-    if not request.user.is_authenticated:
-        return Response(
-            {"error": "You must be logged in to edit a message"},
-            status=status.HTTP_401_UNAUTHORIZED,
-        )
-
     chat_message = get_object_or_404(ChatMessage, id=message_id)
 
     if chat_message.user_id is None or chat_message.user_id != request.user.pk:

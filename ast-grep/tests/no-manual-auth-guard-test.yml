@@ -1,0 +1,22 @@
+id: no-manual-auth-guard
+valid:
+  - |
+    def view(request):
+        if request.user.is_authenticated:
+            data["progress"] = 1
+  - |
+    def view(request):
+        x = request.user if request.user.is_authenticated else None
+  - |
+    def view(request):
+        if not request.user.is_authenticated:
+            data["progress"] = 1
+invalid:
+  - |
+    def view(request):
+        if not request.user.is_authenticated:
+            return Response({"error": "login"}, status=401)
+  - |
+    def view(request):
+        if not viewer.user.is_authenticated:
+            return Response({"error": "login"}, status=401)

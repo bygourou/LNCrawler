@@ -1,0 +1,21 @@
+id: no-manual-auth-guard
+language: Python
+severity: error
+message: "Enforce authentication with a permission class (IsAuthenticated), not an if/return in the view."
+note: |
+  Access checks belong in permission classes, where they run before the view body and apply uniformly.
+  An if/return guard is easy to forget on a new endpoint and easy to bypass by reordering code.
+files:
+  - "lncrawler-api/lncrawler_api/views/**"
+  - "lncrawler-api/auth_app/views.py"
+rule:
+  kind: if_statement
+  all:
+    - has:
+        field: condition
+        pattern: "not $X.user.is_authenticated"
+    - has:
+        field: consequence
+        kind: block
+        has:
+          pattern: "return $$$R"

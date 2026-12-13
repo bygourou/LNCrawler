@@ -1,0 +1,42 @@
+id: no-manual-auth-guard
+snapshots:
+  "def view(request):\n    if not request.user.is_authenticated:\n        return Response({\"error\": \"login\"}, status=401)\n":
+    labels:
+    - source: |-
+        if not request.user.is_authenticated:
+                return Response({"error": "login"}, status=401)
+      style: primary
+      start: 23
+      end: 116
+    - source: not request.user.is_authenticated
+      style: secondary
+      start: 26
+      end: 59
+    - source: "return Response({\"error\": \"login\"}, status=401)"
+      style: secondary
+      start: 69
+      end: 116
+    - source: "return Response({\"error\": \"login\"}, status=401)"
+      style: secondary
+      start: 69
+      end: 116
+  "def view(request):\n    if not viewer.user.is_authenticated:\n        return Response({\"error\": \"login\"}, status=401)\n":
+    labels:
+    - source: |-
+        if not viewer.user.is_authenticated:
+                return Response({"error": "login"}, status=401)
+      style: primary
+      start: 23
+      end: 115
+    - source: not viewer.user.is_authenticated
+      style: secondary
+      start: 26
+      end: 58
+    - source: "return Response({\"error\": \"login\"}, status=401)"
+      style: secondary
+      start: 68
+      end: 115
+    - source: "return Response({\"error\": \"login\"}, status=401)"
+      style: secondary
+      start: 68
+      end: 115

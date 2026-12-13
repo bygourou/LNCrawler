@@ -7,7 +7,8 @@ from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.utils.serializer_helpers import ReturnDict
@@ -340,6 +341,7 @@ def vote_comment(request: Request, comment_id: UUID) -> Response:
 
 
 @api_view(["PUT"])
+@permission_classes([IsAuthenticated])
 def edit_comment(request: Request, comment_id: UUID) -> Response:
     """
     Edit a comment. Only the comment owner can edit it.
@@ -349,13 +351,7 @@ def edit_comment(request: Request, comment_id: UUID) -> Response:
         id=comment_id,
     )
 
-    # Check if user is authenticated and is the comment owner
-    if not request.user.is_authenticated:
-        return Response(
-            {"error": "You must be logged in to edit a comment"},
-            status=status.HTTP_401_UNAUTHORIZED,
-        )
-
+    # Only the comment owner can edit it (authentication is enforced by the permission class).
     if comment.user != request.user:
         return Response(
             {"error": "You can only edit your own comments"},
