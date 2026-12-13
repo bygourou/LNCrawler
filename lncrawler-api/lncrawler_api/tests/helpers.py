@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import uuid
+from typing import Any, cast
 
 from django.core.cache import cache
 from django.db import connection
@@ -40,7 +41,7 @@ def drop_leaked_prewindow_index() -> None:
             cur.execute("DROP INDEX chapter_pos_idx")
 
 
-def write_chapter(source_dir, number, body_size=3000):
+def write_chapter(source_dir: str, number: int, body_size: int = 3000) -> str:
     """Write a chapter JSON file big enough to count as real content."""
     json_dir = os.path.join(source_dir, "json")
     os.makedirs(json_dir, exist_ok=True)
@@ -53,7 +54,9 @@ def write_chapter(source_dir, number, body_size=3000):
     return path
 
 
-def make_novel(title, slug, novel_path=None, **source_fields):
+def make_novel(
+    title: str, slug: str, novel_path: str | None = None, **source_fields: Any
+) -> Novel:
     """A novel with one English source titled ``title``; that source names the novel.
 
     ``source_fields`` set other fields of that source (language, votes, ...). The novel's
@@ -65,12 +68,17 @@ def make_novel(title, slug, novel_path=None, **source_fields):
     return novel
 
 
-def bare_novel(slug, novel_path=None):
+def bare_novel(slug: str, novel_path: str | None = None) -> Novel:
     """A novel with no sources yet: the first ``make_source`` call names it."""
     return Novel.objects.create(slug=slug, novel_path=novel_path or slug)
 
 
-def make_source(novel, language="en", external=None, **fields):
+def make_source(
+    novel: Novel,
+    language: str = "en",
+    external: ExternalSource | None = None,
+    **fields: Any,
+) -> NovelFromSource:
     """An English (or ``language``) source of ``novel``, on ``external`` or else on its own external site.
 
     ``fields`` override the defaults (title, source_url) and set any other source field. The
@@ -93,7 +101,7 @@ def make_source(novel, language="en", external=None, **fields):
     return source
 
 
-def set_adult(source, value=True) -> None:
+def set_adult(source: NovelFromSource, value: bool = True) -> None:
     """Save the adult flag of ``source`` and re-derive its novel, as the write paths do."""
     source.is_adult = value
     source.save(update_fields=["is_adult"])
@@ -110,14 +118,14 @@ class MergeTestCase(TestCase):
 
     def make_source(
         self,
-        novel,
-        external_source,
-        title,
-        url,
-        novel_folder,
-        source_folder,
-        chapters=0,
-    ):
+        novel: Novel,
+        external_source: ExternalSource,
+        title: str,
+        url: str,
+        novel_folder: str,
+        source_folder: str,
+        chapters: int = 0,
+    ) -> NovelFromSource:
         abs_dir = os.path.join(self.tmp, novel_folder, source_folder)
         os.makedirs(abs_dir, exist_ok=True)
         for number in range(1, chapters + 1):
@@ -175,5 +183,15 @@ class LanguageAwareSourceTestCase(TestCase):
             downvotes=0,
         )
 
-    def _novel_slugs(self, response):
+    def _novel_slugs(self, response: Any) -> list[str]:
         return [n["slug"] for n in response.data["top_novels"]]
+
+
+def payload(response: object) -> Any:
+    """The parsed body of a response from DRF's test client.
+
+    Django's stubs type a test client response as ``_MonkeyPatchedWSGIResponse``, which has no
+    ``data``; the objects DRF's ``APIClient`` returns do have it, and the tests read it everywhere.
+    One cast here beats a suppression at each of the ~180 call sites.
+    """
+    return cast(Any, response).data
